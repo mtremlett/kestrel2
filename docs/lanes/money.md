@@ -791,3 +791,6 @@ true result on the fixture, not a tuning target.
 
 ### 2026-11-28 — the zoo's room loosened, the desk's five left alone (#2177, R-RUNNER-506)
 Options: raise the desk's own five holdings too (no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone: 20 lines, 20 new a day, 5,000 pounds, still one share an order. The zoo's loss limits scale with its capital (100 and 250 pounds). His words and the full entry: docs/DECISIONS.md, 24 Nov.
+
+### 2026-11-28 - the zoo-cap box met by renaming its test (#2527, money-zoo-cap-20)
+Options: call the box MET with no change (it could then never be ticked, its named check missing) or rename the existing test to the name the box checks. Took the rename: same body (zoo settings, 21st line refused, desk's 6th refused), no product code changed.
