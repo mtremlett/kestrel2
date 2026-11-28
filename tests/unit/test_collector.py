@@ -155,6 +155,6 @@ def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flag
         body = _ask(address)
         return body.replace(b"2026-11-19", b"2026-11-20") if b"reportDate" in body else body
 
-    assert collector.run(tmp_path / "later", both, NOW, _later) == 0
+    assert collector.run(tmp_path, both, NOW, _later) == 0  # the same grown store: old dates agree
     err = capsys.readouterr().err
     assert "earnings NVDA disagree" in err and "2026-11-19" in err and "2026-11-20" in err

@@ -266,8 +266,10 @@ def _ask(address: str) -> bytes:
 
 def _keep(
     store: sqlite3.Connection, source: Source, day: date, key: str, ask: Ask, at: str
-) -> None:
+) -> list[tuple[str, Fact]]:
+    """Keep a source's answers; return the earnings dates it gave this run, for the cross-check."""
     answers = [(subject, ask(address)) for subject, address in source.asks(key, day)]
+    told: list[tuple[str, Fact]] = []
     with store:  # the network is done with: one short write, all of a source's answers or none
         for subject, body in answers:
             store.execute("INSERT INTO raw VALUES (?, ?, ?, ?)", (source.name, subject, at, body))
@@ -277,15 +279,16 @@ def _keep(
                     "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                     (fact.kind, source.name, fact.subject, fact.at, fact.value),
                 )
+                if fact.kind == EARNINGS:
+                    told.append((source.name, fact))
+    return told
 
 
-def _disagreements(store: sqlite3.Connection) -> list[str]:
-    """Tickers whose two vendors hold earnings dates with none in common: told, never settled."""
+def _disagreements(told: list[tuple[str, Fact]]) -> list[str]:
+    """Tickers whose two vendors gave earnings dates today with none in common: told, never settled."""
     held: dict[str, dict[str, set[str]]] = {}
-    for source, subject, at in store.execute(
-        "SELECT source, subject, at FROM fact WHERE kind = ?", (EARNINGS,)
-    ):
-        held.setdefault(subject, {}).setdefault(source, set()).add(at)
+    for source, fact in told:
+        held.setdefault(fact.subject, {}).setdefault(source, set()).add(fact.at)
     return [
         f"earnings {subject} disagree: "
         + " vs ".join(f"{name} {sorted(dates)}" for name, dates in sorted(by.items()))
@@ -300,6 +303,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     skipped: list[str] = []
     failed: list[str] = []
     kept = 0
+    told: list[tuple[str, Fact]] = []
     with closing(sqlite3.connect(root / bars.HISTORY, timeout=bars.WAIT)) as store:
         for table in SCHEMA:
             store.execute(table)
@@ -309,7 +313,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
             try:
-                _keep(store, source, day, key, ask, at)
+                told += _keep(store, source, day, key, ask, at)
                 kept += 1
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
@@ -323,7 +327,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             ) as fault:
                 # the fault's words may hold the address, and so the key: only its kind is told
                 failed.append(f"{source.name}: {type(fault).__name__}")
-        failed.extend(_disagreements(store))
+    failed.extend(_disagreements(told))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
 
