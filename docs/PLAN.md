@@ -877,6 +877,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       zoo setting; the zoo refused at its 21st line and not at the desk's 6th; the desk still refused at its 6th
       Remains (#2177): the intraday zoo round passes no round cap to day._send (desk/running.py:336, up to 20 one-share buys a step; R-MONEY-78).
       {id: money-zoo-cap-20; files: desk/orders.py, tests/unit/test_orders*.py, tests/unit/test_day_standing.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th}
+- [ ] One order cap per desk step, MONEY's half (card money-step-round, R-RUNNER-576; coordinator 333, Sat 28 Nov,
+      before Mon 30 Nov 08:00, pattern 24): a day round and the again round take the step's one round list, as the
+      intraday round does, so every send of a step counts against the one paper.MAX_ORDERS (7 market orders, 120 s
+      each, under the step's 900 s); unhanded, a round keeps its own list as today. Money path: A6 blind review.
+      Gate, written first: a day round handed a list already holding MAX_ORDERS sends nothing and carries its orders
+      {id: money-step-round; files: desk/rounds.py, desk/day.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_again.py::test_a_round_handed_a_full_step_list_sends_nothing_and_carries_its_orders}
 - [ ] SimCity covers four data faults (card simcity-data-gaps, R-RUNNER-336; his Thu 19 Nov 13:00 ask 5): (1) a
       keeper window cutting a line's full history; (2) a unit change, pence against pounds; (3) a rolled bar
       that disagrees with a held one; (4) the hourly P&L on mixed bases. The desk refuses or names each, never
@@ -1076,6 +1082,12 @@ his PC with the desk's own client id (222), never 4001.
       too many): the fixtures of the step's tests give each line bars with a move and a volume, so a buy's expected
       gain clears twice its cost and no fixture buy is flagged; no behaviour changes today
       {id: paper-running-move; files: tests/unit/test_running.py, tests/unit/test_running_tell.py; check: tests/unit/test_running.py::test_the_fixtures_buys_clear_twice_their_round_trip_cost}
+- [ ] One order cap per desk step, PAPER's half (card paper-step-one-cap, R-RUNNER-576; coordinator 333, Sat 28 Nov,
+      before Mon 30 Nov 08:00, pattern 24): the step makes one round list and hands it to every round it runs, the
+      day's, the again and the intraday, so a step where London's day round and an intraday round both fall sends
+      at most paper.MAX_ORDERS market orders and carries the rest. Money path: A6 blind review.
+      Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times
+      {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-step-round; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
 - [x] The paper door keeps the desk's stop and the zoo's stop on one ticker apart (coordinator 284, 28 Nov;
       MONEY's 01:58 ending on zoo-own-side: 'desk/paper.py (per-side stops)'): read, set, move and cancel a
       resting stop by ticker and side, as methods beside today's, so the Broker interface and its one contract
@@ -1318,6 +1330,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         Step 3 built (#1865): the pooled runner behind EPON, LEV and `first` runs the same pre-flight and refuses a set with input gaps; tables end `## NOT PUBLISHED` over 1% FAULT. Remains: DATA mends 77,870 input gaps (R-RUNGS-40), then rerun EPON and tick. Its check is written (O95 I1): the fixture's EPON publishes, and the set's door publishes 1 FAULT in 100 cells and withholds 2 (driven red by a planted `<`).
         (hub-split, 28 Nov, O79: the pre-flight moved to lab/ladder_preflight.py, so the claim names it in place of the cell engine)
         {id: rungs-faults-not-answers; files: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py, lab/ladder_preflight.py, lab/ladder_parts.py, lab/market.py, lab/folds.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_market.py, tests/unit/test_lab_folds.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; after: rungs-rung-map; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
+  - [ ] L20b A NAMED HOLE IS NOT A GAP TO WAIT FOR (card rungs-named-holes, R-RUNNER-575; coordinator 333, Sat 28 Nov;
+        pattern 20): the ladder halts on 19,093 pre-flight gaps while the greenkeeper names 22,252 holes no source
+        holds, so no fill will ever open the set. Decided first in the RUNGS part of docs/DECISIONS.md (options and
+        reason, from the north star and his 28 Nov 'the greenkeeper process needs to backfill them all'): how the
+        pre-flight treats a named hole, with one home for the named mark; then a planted named hole no longer refuses
+        the set and a planted unnamed hole still does. Then R-RUNNER-498: rerun EPON, tick under 1% FAULT
+        {id: rungs-named-holes; files: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py, lab/ladder_preflight.py, lab/market.py, lab/folds.py, tests/unit/test_lab_market.py, tests/unit/test_lab_folds.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_sets.py::test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does}
 - [ ] **STRATEGIES AS DATA (his goal: 1,000+ strategies over 1,000+ tickers):**
   - [x] B1 building blocks written once, each known-answer tested: indicators, entries,
         exits, stops, filters (regime filters among them), sizing. Built: every block has its
