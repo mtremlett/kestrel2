@@ -285,13 +285,16 @@ def _keep(
 
 
 def _flag_disagreements(
-    store: sqlite3.Connection, day: date, said: dict[str, list[Fact]]
+    store: sqlite3.Connection, day: date, today: date, said: dict[str, list[Fact]]
 ) -> list[str]:
     """Tickers whose earnings dates, as the two vendors gave them in this run, differ: kept as
-    `flag` facts and returned as lines to tell."""
+    `flag` facts and returned as lines to tell. Only dates from today on: Alpha Vantage lists no
+    earlier ones, so a report of the last session is no disagreement."""
     dates: dict[str, tuple[set[str], set[str]]] = {}
     for side, name in enumerate(EARNERS):
         for fact in said[name]:
+            if fact.at < str(today):
+                continue
             dates.setdefault(fact.subject, (set(), set()))[side].add(fact.at)
     told = [
         f"{subject}: earnings dates differ: finnhub {sorted(a)}, alphavantage {sorted(b)}"
@@ -340,7 +343,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 # the fault's words may hold the address, and so the key: only its kind is told
                 failed.append(f"{source.name}: {type(fault).__name__}")
         if len(said) == len(EARNERS):
-            skipped += _flag_disagreements(store, day, said)
+            skipped += _flag_disagreements(store, day, now.date(), said)
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
 

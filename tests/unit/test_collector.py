@@ -168,3 +168,12 @@ def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flag
     assert ("flag", "NVDA") not in _held(again)
     collector.run(again, both, NOW, _ask)  # both agree now: the old date is no disagreement
     assert ("flag", "NVDA") not in _held(again)
+
+    def reported(address: str) -> bytes:  # Finnhub alone lists a report of the last session
+        body = _ask(address)
+        return body.replace(b'{"date"', b'{"date": "2026-11-13", "symbol": "NVDA"}, {"date"', 1)
+
+    last = tmp_path / "last"
+    last.mkdir()
+    collector.run(last, both, NOW, lambda a: reported(a) if "finnhub.io" in a else _ask(a))
+    assert ("flag", "NVDA") not in _held(last)  # 13 Nov is before today: not compared
