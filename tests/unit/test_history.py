@@ -267,3 +267,23 @@ def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
         bad = conversation(f"88|{history.ID}|soon")
         paper.start(bad, lambda _: None)
         history.first(bad, lambda _: None, ferg)
+
+
+def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    wire = conversation(f"88|{history.ID}|1615386600", NONE)
+    dials: list[int] = []
+    monkeypatch.setattr(
+        paper, "dial", lambda talk: (dials.append(1), talk(wire, lambda _: None))[1]
+    )
+    #: a line the broker refuses has no first bar known: its pages are asked as before
+    assert history.firsts((ferg, rolls), MONDAY_NOON, paper.Door(231)) == {
+        "FERG": date(2021, 3, 10)
+    }
+    assert dials == [1]
+    monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
+    monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
+    with pytest.raises(Busy, match="09:00-09:30"):
+        history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))

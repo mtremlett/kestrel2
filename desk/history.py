@@ -96,6 +96,21 @@ def first(wire: BinaryIO, send: paper.Send, line: Line) -> date | Refused:
         paper.other(fields)
 
 
+def firsts(lines: Sequence[Line], now: datetime, door: paper.Door) -> dict[str, date]:
+    """Each line's first bar at the broker, by symbol, asked on one conversation as the door's
+    client; a line it refuses has none known, so its pages are asked as any other's. Not
+    asked in a desk round: it raises Busy, and nothing is sent."""
+    if not quiet(now):
+        raise Busy(_busy())
+
+    def talk(wire: BinaryIO, send: paper.Send) -> dict[str, date]:
+        paper.start(wire, send, door)
+        got = {line.symbol: first(wire, send, line) for line in lines}
+        return {symbol: day for symbol, day in got.items() if isinstance(day, date)}
+
+    return paper.dial(talk)
+
+
 def request(line: Line, day: date, since: date, timeframe: str = "1d") -> bytes:
     """The ask for a line's daily bars from since to the end of the day before day (every bar
     of a session still open, or not yet begun, is left out), of the trades (the pound's: a
