@@ -1066,7 +1066,7 @@ his PC with the desk's own client id (222), never 4001.
       each line a volume of 10**7 shares a day, so the 1% liquidity cap money-small feeds from the trading day
       never shrinks their orders; no behaviour changes today; gate: both files green on main with the volume set (#1896)
       {id: paper-small-volume; files: tests/unit/test_running.py, tests/unit/test_running_tell.py}
-- [ ] The step's two ledger reads hand the book what it needs to halt on a gapped stop (for money-time-gaps, its
+- [x] The step's two ledger reads hand the book what it needs to halt on a gapped stop (for money-time-gaps, its
       28 Nov ending: the book's collect takes the lines, the settings and a tell, and halts buying on a stop sold past
       the gap loss, but the step's ledger update and the recovery after a restart still pass none): each records the
       day's rates first and passes them, so a gapped stop halts buying whichever caller finds it. Edits only

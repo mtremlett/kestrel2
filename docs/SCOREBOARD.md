@@ -1278,3 +1278,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | O95 I12/I13: R-RUNGS-48 (reproduce judged on determinism, #2226) and R-RUNGS-33 (variant names resolve, #1655/#1700) closed as met; rungs-b5 waits on nothing. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | Chat seat 295: Fable design items 11, 10, 9, 12, 4, 7, 3(a), 3(b)A live through a green go-live (17:06, 254/254); go-live gate rebuilt (per-HEAD records, stall check, live checkout); 3(b)B, item 5, item 8 and the runner's own book with builders. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | holding-overnight ticked: the first rung prices a one-night holding named by the rule's own spec row; default path unchanged (#2513). |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2529 paper-collect-callers proven by its named test; no code change. |
