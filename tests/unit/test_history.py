@@ -237,3 +237,8 @@ def test_only_a_pacing_refusal_from_the_broker_slows_the_pull(
     keep = lambda _l, _f, got: kept.append(got)  # noqa: E731
     assert history.run(asks, keep, DAY, MONDAY_NOON, waits.append) == 3
     assert waits == [history.PACING]  # the "no security" refusal did not slow it; pacing did
+
+
+def test_a_line_is_asked_under_the_brokers_own_spelling() -> None:
+    rolls = Line("RR", "LSE", "GBP", 1)
+    assert history.request(rolls, DAY, SINCE)[4:].decode().split("\0")[3] == "RR."
