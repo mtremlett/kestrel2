@@ -34,7 +34,7 @@ from desk.book import Switch
 from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
-from desk.lines import YARDSTICK
+from desk.lines import LINES, YARDSTICK
 from desk.orders import Settings
 from desk.running_notes import Desk, Note
 from desk.store import Bar
@@ -194,6 +194,25 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     july += timedelta(minutes=5)
     sent = _step(monkeypatch, summer, july + timedelta(minutes=1), none, tp.EMPTY)
     assert sent == [FILLS, ACCOUNT] and len(book.switch(summer.root)) == 1  # its drill, once
+
+
+def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path)
+    seen = Mock()
+    monkeypatch.setattr(book, "collect", seen)
+    monkeypatch.setattr(clearance, "check", lambda *_: Mock(found=("a stranger",)))
+    monkeypatch.setattr(running, "recover", lambda *args: (args[-1](), ("put right",))[1])
+    broker = Mock()
+    running._collect(desk, broker, MON)  # the step's own ledger read
+    assert not running._clean(desk, broker, LISTED, MON)  # the recovery's, then no order goes
+    assert seen.call_count == 2
+    for call in seen.call_args_list:
+        assert call.args[:4] == (tmp_path, broker, LINES, desk.room)
+        call.args[4]("gap", "words")  # the tell reaches his notes
+    assert [n.what for n in running_notes.notes(tmp_path)].count("gap") == 2
+    assert book.rates_kept(tmp_path)[(MON.date(), "USD")] == RATES["USD"]  # rates kept first
 
 
 def test_what_a_desk_that_died_part_way_left_at_the_broker_is_put_right(
