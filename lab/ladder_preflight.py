@@ -1,12 +1,13 @@
 """ladder_preflight - THE SET RUNNER'S PRE-FLIGHT (L20): each line a set's cells read, its own (or
-its proxy's) and its market's, read once; a gap in a line's bars refuses the set, a day with no
-pound rate is its cell's named reason. Split out of `lab/ladder.py` (O79), which runs it before
-anything is written; it never imports the ladder."""
+its proxy's) and its market's, read once; a gap in a line's bars refuses the set (save a hole the
+greenkeeper named, R-RUNNER-575), a day with no pound rate is its cell's named reason. Split out of
+`lab/ladder.py` (O79), which runs it before anything is written; it never imports the ladder."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from datetime import date
+from types import MappingProxyType
 
 from desk.lines import LINES, Line
 from desk.store import Bar
@@ -14,6 +15,7 @@ from lab import folds, rung
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, _resolve
+from lab.market import Named
 from lab.rung import Rates
 
 
@@ -38,13 +40,17 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
                 yield Cell(c.strategy, line, c.start, c.end), read
 
 
-def preflight(todo: Sequence[Cell], bars: Bars, pounds: Rates) -> None:
-    """The set runner's pre-flight (L20) over `inputs`: a gap in a line's bars refuses the set; a
-    day with no pound rate does not, it is its cell's named reason (`_unrated`), judged again
-    once the one writer fills it from the stored DEXUSUK series (`desk/backfill.py`)."""
+def preflight(
+    todo: Sequence[Cell], bars: Bars, pounds: Rates, known: Named = MappingProxyType({})
+) -> None:
+    """The set runner's pre-flight (L20) over `inputs`: a gap in a line's bars refuses the set,
+    save a hole the greenkeeper named (`market.named`, given as `known`; none given, none
+    excused); a day with no pound rate does not, it is its cell's named reason (`_unrated`),
+    judged again once the one writer fills it from the stored DEXUSUK series (desk/backfill)."""
     folds.preflight(
         ((c, read) for c, read in inputs(todo, bars) if not _unrated(c, ((c.line, read),), pounds)),
         pounds,
+        known,
     )
 
 

@@ -121,11 +121,11 @@ def test_a_dollar_line_with_a_day_unrated_is_a_gap_before_the_folds_start() -> N
     bars = _bars(SHAPE)[4:7]  #: Tuesday to Thursday, 5 to 7 January 2010
     usd = (Cell("breakout_20_10", AAPL, bars[0].day, bars[-1].day), bars)
     rated = {bar.day: Decimal("0.6") for bar in bars}
-    assert folds.gaps([usd, (_window(bars), bars)], rated) == ()
-    (unrated,) = folds.gaps([usd], rated | {bars[1].day: Decimal(0)})
+    assert folds.gaps([usd, (_window(bars), bars)], rated, {}) == ()
+    (unrated,) = folds.gaps([usd], rated | {bars[1].day: Decimal(0)}, {})
     assert unrated == f"AAPL: no rate of pounds per USD to price {bars[1].day} by: 0"
-    folds.preflight([usd], rated)  #: whole: the set starts
+    folds.preflight([usd], rated, {})  #: whole: the set starts
     with pytest.raises(folds.Gaps, match=f"^1 gap in the set's inputs.* {bars[1].day}"):
-        folds.preflight([usd], rated | {bars[1].day: Decimal(0)})
+        folds.preflight([usd], rated | {bars[1].day: Decimal(0)}, {})
     #: 1% FAULT is published; over 1% is not
     assert folds.published(1, 100) and not folds.published(1, 99) and folds.published(0, 0)

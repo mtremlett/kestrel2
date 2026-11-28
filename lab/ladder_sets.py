@@ -35,6 +35,7 @@ from lab import (
     ladder,
     ladder_pool,
     ladder_preflight,
+    market,
     members,
     rulebook,
     scalping,
@@ -343,7 +344,7 @@ def _pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         plan: Plan = ladder.FIRST,
     ) -> str:
-        ladder_preflight.preflight(todo, make(), pounds)
+        ladder_preflight.preflight(todo, make(), pounds, market.named(home))
         return ladder_pool.run(home, make, pounds, todo, now, plan)
 
     return go

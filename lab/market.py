@@ -46,12 +46,14 @@ day the market has no bar on is a data fault: the answer is FAULT and `fault` na
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
+from pathlib import Path
 from statistics import fmean
 
 from desk.lines import Line
@@ -59,6 +61,11 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, rung
 from lab.rung import Answer, Priced, Rates, Verdict
+
+#: THE ONE HOME OF THE NAMED MARK (R-RUNNER-575): the greenkeeper's holes no source holds, a
+#: file it keeps in the data folder, `{"SYMBOL": ["YYYY-MM-DD", ...]}`, read only by `named`.
+HOLES_FILE = "greenkeeper-holes.json"
+Named = Mapping[str, frozenset[date]]
 
 
 @dataclass(frozen=True)
@@ -115,16 +122,39 @@ def judge(
     return Against(verdict, market, len(own), line, wide, Answer.PASS if passed else Answer.FAIL)
 
 
-def gaps(line: Line, bars: Sequence[Bar], rates: Rates, first: date, last: date) -> tuple[str, ...]:
+def named(home: Path) -> Named:
+    """The holes the greenkeeper asked every source for and none holds, by symbol, read once on
+    entry. No file: none named yet, so every hole still refuses its set (closed, never open)."""
+    file = home / HOLES_FILE
+    if not file.is_file():
+        return {}
+    data = json.loads(file.read_text("utf-8"))  # bounded: a day per hole, shrinking as filled
+    if not isinstance(data, dict) or not all(
+        isinstance(days, list) and all(isinstance(d, str) for d in days) for days in data.values()
+    ):
+        raise ValueError(f"{file}: not a symbol's list of ISO days, so no hole is named")
+    return {str(s): frozenset(date.fromisoformat(d) for d in days) for s, days in data.items()}
+
+
+def gaps(
+    line: Line,
+    bars: Sequence[Bar],
+    rates: Rates,
+    first: date,
+    last: date,
+    known: frozenset[date] = frozenset(),
+) -> tuple[str, ...]:
     """A rung's input checked before it is judged (L20), oldest first: each hole inside its bars
-    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too); and
-    each bar there with no rate of pounds to price it by. Empty: it is whole."""
+    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too), save the
+    `known` ones it named (`named`), which no fill will ever open; and each bar there with no
+    rate of pounds to price it by. Empty: it is whole, or holed only where no source holds."""
     days = [bar.day for bar in bars if first <= bar.day <= last]
     if not days:
         return ()
     said = [
         (day, f"{line.symbol} has no bar on {day}, a session of {line.venue}")
         for day in line.holes(days, days[0], days[-1])
+        if day not in known
     ]
     for day in days:
         try:
