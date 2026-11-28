@@ -277,7 +277,9 @@ def _marketed(against: market.Against, beside: Line, rungs: Judged) -> Pair:
     )
 
 
-def _stopped(first: Verdict, rungs: Judged, unrun: Mapping[str, str], one: Deflated) -> Row:
+def _stopped(
+    first: Verdict, rungs: Judged, unrun: Mapping[str, str], one: Deflated
+) -> dict[str, Any]:
     """A line stopped at a hard fail: the rungs judged so far, no shuffle, and the verdict the
     one rule's (`answered`) on them, never a PASS."""
     said = answered({name: a for name, (a, _) in rungs.items()}, one.yearly, stop=True)
