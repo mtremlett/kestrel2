@@ -3030,3 +3030,15 @@ its named check); a guard for every ticked box (yes: the root, since nothing rea
 check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists` RED on main 3a59883d
 listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
 argument, so the books are parsed once.
+
+## 29 Nov - files with Windows line endings never rise (coordinator 335, #2542's blind review)
+#2542 read +908/-857 for a change of +56/-5: a commit turned desk/simcity.py,
+desk/simcity_incidents.py and their test to CRLF, burying the real lines and their history. Its
+format, lint and check jobs all passed. It is the fourth such rewrite (one session's override
+rewrote 400 files on 3 PRs). Options: renormalise main and add `eol=lf` to .gitattributes (no, not
+tonight: 19 files on main hold a CR, PLAN and STATUS among them, so every open PR would conflict, and
+the attribute shows phantom changes in every worktree); a ratchet (yes, this desk's pattern: a
+change may turn a file back to LF and may not add one). Tightened, not loosened:
+`test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
+desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
+again once it was restored.
