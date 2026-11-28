@@ -246,6 +246,7 @@ EVENTS: tuple[Event, ...] = (
     (THROUGH, _through),
     *incidents.DRAWN[1:],
     (simcity_incidents.OLD, simcity_incidents.old_records),
+    (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
 )
 
 

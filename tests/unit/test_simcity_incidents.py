@@ -343,3 +343,19 @@ def test_records_kept_before_the_fx_columns_are_read_and_without_that_the_scenar
     monkeypatch.setattr(day_parts, "BEFORE_FX", ["the read of 16 November is gone"])
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.OLD in broken for broken in result.broken)
+
+
+def test_a_line_the_broker_cannot_define_is_untradeable_not_missed_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """23 November: keeper-live MISSED IDTL (no security definition) beside 2MU (no bar); #2031."""
+    monkeypatch.setattr(
+        simcity, "EVENTS", ((simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),)
+    )
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.UNDEFINED not in str(result.broken)
+    assert simcity_incidents.UNDEFINED in result.census["day.run"]
+    monkeypatch.setattr(keeper_live, "NONE", "the handling of #2031 is gone:")
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.UNDEFINED in broken for broken in result.broken)
