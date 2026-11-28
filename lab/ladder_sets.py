@@ -228,9 +228,12 @@ def publish(
 
 
 def survivorship_said(notes: Sequence[str], lines: int) -> str:
-    """The set's survivorship line: how many of its lines no list corrected."""
+    """The set's survivorship line: how many of its lines no list corrected, and how many it
+    left out for a hole no source holds (`ladder_preflight.holed`)."""
     left = sum(note.endswith(NOT_CORRECTED) for note in notes)
-    return f"survivorship: {left} of {lines} lines not corrected, none guessed"
+    out = sum(f": {ladder_preflight.LEFT_OUT}, " in note for note in notes)
+    holes = f"; {out} left out, a hole no source holds" if out else ""
+    return f"survivorship: {left} of {lines} lines not corrected, none guessed{holes}"
 
 
 def _authors(rules: Sequence[str]) -> list[str]:

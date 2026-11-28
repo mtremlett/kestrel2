@@ -49,6 +49,10 @@ def preflight(todo: Sequence[Cell], bars: Bars, pounds: Rates) -> None:
     )
 
 
+#: How a line the set leaves out for a hole no source holds begins its note (R-RUNNER-575).
+LEFT_OUT = "left out"
+
+
 def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
     """R-RUNNER-575: each cell whose own line (or its proxy) has a hole in its window that the
     greenkeeper named (`market.named`), with why: no source holds it, so no fill will open the
@@ -72,7 +76,7 @@ def _named(one: Cell, bars: Bars, known: Named) -> str | None:
     if not lost:
         return None
     said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"
-    return f"{c.line.symbol} ({c.line.venue}): left out, {said}"
+    return f"{one.line.symbol} ({one.line.venue}): {LEFT_OUT}, {said}"
 
 
 def _unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], pounds: Rates) -> str | None:

@@ -129,14 +129,12 @@ def named(home: Path) -> Named:
     file = home / HOLES_FILE
     if not file.is_file():
         return {}
-    data = json.loads(file.read_text("utf-8"))  # bounded: a day per hole, shrinking as filled
-    if not isinstance(data, dict) or not all(
-        isinstance(days, list) and all(isinstance(d, str) for d in days) for days in data.values()
-    ):
-        raise ValueError(f"{file}: not a symbol's list of ISO days, so no hole is named")
-    try:
+    try:  #: a bad shape, date or JSON text names the file
+        data = json.loads(file.read_text("utf-8"))  # bounded: a day per hole, shrinking as filled
+        if not isinstance(data, dict) or not all(isinstance(d, list) for d in data.values()):
+            raise ValueError("not a symbol's list of ISO days")
         return {str(s): frozenset(map(date.fromisoformat, days)) for s, days in data.items()}
-    except ValueError as bad:
+    except (ValueError, TypeError) as bad:
         raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 

@@ -248,7 +248,7 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
 
     def pool(*a: Any) -> str:
         ran.append(a[3])
-        return "the pool ran"
+        return ladder.run(a[0], a[1](), *a[2:])
 
     monkeypatch.setattr(ladder_pool, "run", pool)
     holed = _door({VUSA: EDGE[:4] + EDGE[5:], ISF: NOISE})  #: VUSA lacks 2010-01-05
@@ -262,9 +262,11 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
     with pytest.raises(folds.Gaps, match="first VUSA has no bar on 2010-01-05"):
         judged()
     named.write_text('{"VUSA": ["2010-01-05"]}', "utf-8")
-    judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
-    assert [c.line for c in ran[0]] == [ISF]
-    for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}'):
+    said = judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
+    assert [c.line for c in ran[0]] == [ISF] and "; 1 left out, a hole no source holds" in said
+    note = "VUSA (LSE): left out, 1 sessions no source holds (the greenkeeper's), the first 2010"
+    assert note in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
+    for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}', '{"VUSA": ['):
         named.write_text(bad, "utf-8")
         with pytest.raises(ValueError, match=f"{market.HOLES_FILE}: .*so no hole is named"):
             judged()

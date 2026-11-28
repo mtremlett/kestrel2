@@ -3041,9 +3041,11 @@ a named hole like a suspension and judge the line on the bars it has: refused by
 since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
 sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
 named hole are left out of the set, each line named in the table's notes with how many sessions and
-the first, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
+the first, counted in the set's closing survivorship line, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
 the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
 validated on entry (a bad shape or date names the file); no file names none, so every hole refuses as
-before. A hole no one named, and any hole in a market line, still refuses the set. The greenkeeper
+before. A hole no one named, and any hole in a market line, still refuses the set (a line with a
+named hole is left out whole, its unnamed holes with it). Lines are left out by their data, never
+their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
 keeps filling: a named day later filled is held, and the next run judges the line again.
 Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
