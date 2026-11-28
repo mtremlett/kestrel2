@@ -221,7 +221,7 @@ def test_a_trade_expected_to_gain_under_twice_its_round_trip_cost_is_flagged() -
     assert not orders.thin(order, 2 * trip)
 
 
-def test_the_zoo_has_its_own_twenty_lines_twenty_new_a_day_and_five_thousand_pounds() -> None:
+def test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th() -> None:
     zoo = orders.ZOO_ROOM
     assert (zoo.capital, zoo.new_lines, zoo.lines) == (Decimal(5_000), 20, 20)
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), orders.ZOO_DAY, {}).quantity
