@@ -155,7 +155,7 @@ def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flag
     assert len(flag) == 1 and "2026-11-19" in flag[0][1] and "2026-11-20" in flag[0][1]
 
     def moved(address: str) -> bytes:  # a date the vendors both moved, after one was missing
-        return _ask(address).replace(b"NVDA,N,2026-11-19", b"NVDA,N,2026-11-18")
+        return _ask(address).replace(b"2026-11-19", b"2026-11-18")
 
     def lacking(address: str) -> bytes:
         if "alphavantage" in address:
