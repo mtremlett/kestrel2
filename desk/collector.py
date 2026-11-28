@@ -46,6 +46,7 @@ SCHEMA = (
 )
 SERIES = ("DGS10", "DGS2", "T10Y2Y", "VIXCLS", "BAMLH0A0HYM2", "FEDFUNDS", "CPIAUCSL", "UNRATE")
 BLS_SERIES = ("CUUR0000SA0", "LNS14000000", "CES0000000001")  #: CPI, unemployment, payrolls
+EARNERS = ("finnhub", "alphavantage-earnings")  #: the two earnings vendors cross-checked
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
@@ -279,12 +280,34 @@ def _keep(
                 )
 
 
+def _flag_disagreements(store: sqlite3.Connection, day: date) -> list[str]:
+    """Tickers whose upcoming earnings dates Finnhub and Alpha Vantage do not give alike, kept
+    as `flag` facts and returned as lines to tell."""
+    dates: dict[str, dict[str, set[str]]] = {}
+    for name, subject, at in store.execute(
+        "SELECT source, subject, at FROM fact WHERE kind = ? AND at >= ?", (EARNINGS, str(day))
+    ):
+        dates.setdefault(subject, {}).setdefault(name, set()).add(at)
+    told: list[str] = []
+    for subject, by in sorted(dates.items()):
+        a, b = (sorted(by.get(name, ())) for name in EARNERS)
+        if a != b:
+            told.append(f"{subject}: earnings dates differ: finnhub {a}, alphavantage {b}")
+            with store:
+                store.execute(
+                    "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
+                    ("flag", "collector", subject, str(day), told[-1]),
+                )
+    return told
+
+
 def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
     """One day's collection into the store under root. Returns the command's exit code."""
     day, at = _last_session(now), now.astimezone(UTC).isoformat()
     skipped: list[str] = []
     failed: list[str] = []
     kept = 0
+    both = 0  # earnings vendors kept: only two can be compared
     with closing(sqlite3.connect(root / bars.HISTORY, timeout=bars.WAIT)) as store:
         for table in SCHEMA:
             store.execute(table)
@@ -296,6 +319,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             try:
                 _keep(store, source, day, key, ask, at)
                 kept += 1
+                both += source.name in EARNERS
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
             except (
@@ -308,6 +332,8 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             ) as fault:
                 # the fault's words may hold the address, and so the key: only its kind is told
                 failed.append(f"{source.name}: {type(fault).__name__}")
+        if both == len(EARNERS):
+            skipped += _flag_disagreements(store, day)
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
 

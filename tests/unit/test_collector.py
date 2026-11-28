@@ -141,3 +141,15 @@ def test_alpha_vantage_earnings_are_kept_raw_and_cross_checked_with_finnhub(tmp_
     assert held[("earnings", "NVDA")] == [("2026-11-19", "")] * 2  # two vendors, one date
     assert ("earnings", "ZZZZ") not in held  # a ticker the desk holds no line for
     assert ("2027-02-01", "") not in held[("earnings", "NVDA")]  # beyond the 14 days asked
+
+
+def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flagged(
+    tmp_path: Path,
+) -> None:
+    def ask(address: str) -> bytes:
+        return _ask(address).replace(b"NVDA,N,2026-11-19", b"NVDA,N,2026-11-20")
+
+    both = {"ALPHAVANTAGE_API_KEY": HIDDEN, "FINNHUB_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, both, NOW, ask) == 0
+    flag = _held(tmp_path)[("flag", "NVDA")]
+    assert len(flag) == 1 and "2026-11-19" in flag[0][1] and "2026-11-20" in flag[0][1]
