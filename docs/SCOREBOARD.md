@@ -626,6 +626,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2461 data-monitor: archive pull covers 1h (London); box not finished. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2470 data-weather first layer: realised volatility recorded daily. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | R-RUNNER-271 desk/keeper.py split under 350 lines, no behaviour change (#2462). |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2528 data-collector earnings cross-check built, tested, blind-reviewed. |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
 
@@ -786,6 +787,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2496 nogo-line-names-cause built in part: a stalled account read ends NO-GO naming it, with the step tally; the early-stopped count remains, box open. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2498 paper-collect-callers done: both ledger reads halt buying on a gapped stop. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2502 paper-running-move ticked, tests only: the step's fixture buys clear their cost. |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2529 paper-collect-callers proven by its named test; no code change. |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2535 paper-running-move ticked: one test added, no product code. |
 
 ### GRID
 

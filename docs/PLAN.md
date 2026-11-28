@@ -484,7 +484,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Remains: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
       Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py; after: data-broker-bars; waits: 2026-11-29; check: tests/unit/test_keeper_live.py::test_the_polled_round_counts_every_request_and_paces_by_keeper_pace}
-- [ ] **A free collector, started now, before anything uses it:** once a day, about 300 calls
+- [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
       London audit sample (Alpha Vantage and EODHD), US macro series and release dates (FRED,
@@ -494,6 +494,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#1663, #1712, #1728, #1752): EODHD, Alpha Vantage London sample, BLS, EIA, BEA (11 sources); the Alpha Vantage earnings CSV's own reader (#1791).
       (plan steward, 28 Nov, coordinator 277: NOT met: #1791 keeps both sources' dates but nothing compares them; the named check never existed, so check: names the test to write, red while two dates disagree unflagged)
       Built (#2426): the named check exists and passes: both vendors' earnings dates kept, agreeing on one date, an unheld ticker and a date past 14 days left out; 13 sources.
+      Built (#2528): the check compares only the dates this run's vendors gave (not stored history); a disagreement is told on stderr, exit code unchanged.
       {id: data-collector; files: desk/collector.py, tests/unit/test_collector.py; after: data-polite; check: tests/unit/test_collector.py::test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flagged}
 - [x] **Every hole in the research store's daily history listed by one rule** (R-RUNGS-40; his
       28 Nov: "if there are gaps then the greenkeeper process needs to backfill them all"): a
@@ -1072,12 +1073,12 @@ his PC with the desk's own client id (222), never 4001.
       each line a volume of 10**7 shares a day, so the 1% liquidity cap money-small feeds from the trading day
       never shrinks their orders; no behaviour changes today; gate: both files green on main with the volume set (#1896)
       {id: paper-small-volume; files: tests/unit/test_running.py, tests/unit/test_running_tell.py}
-- [ ] The step's two ledger reads hand the book what it needs to halt on a gapped stop (for money-time-gaps, its
+- [x] The step's two ledger reads hand the book what it needs to halt on a gapped stop (for money-time-gaps, its
       28 Nov ending: the book's collect takes the lines, the settings and a tell, and halts buying on a stop sold past
       the gap loss, but the step's ledger update and the recovery after a restart still pass none): each records the
       day's rates first and passes them, so a gapped stop halts buying whichever caller finds it. Edits only
       {id: paper-collect-callers; files: desk/running.py, desk/running_parts.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell}
-- [ ] The step's fixtures carry a real move (for money-small, its 28 Nov ending: a thin-trade flag in the day's buy
+- [x] The step's fixtures carry a real move (for money-small, its 28 Nov ending: a thin-trade flag in the day's buy
       flags every fixture buy, since their flat bars give no expected gain, and the step's tests then count one note
       too many): the fixtures of the step's tests give each line bars with a move and a volume, so a buy's expected
       gain clears twice its cost and no fixture buy is flagged; no behaviour changes today
