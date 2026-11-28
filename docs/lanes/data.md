@@ -779,3 +779,7 @@ Decided: volatility first (strongest published evidence), as the box says; windo
 ### 2026-11-28 — keeper split named by what it owns (DATA, #2462)
 
 Decided: the split module is `keeper_round` (the round's judging), not parent plus suffix (`keeper_parts` fails the fragment-name guard, pattern 6); `_kept_in` and `pound_closes` are re-exported from `desk.keeper` rather than editing other lanes' files. Option: edit those callers (rejected, outside the claim).
+
+### 2026-11-28 — the earnings cross-check tells, never fails (DATA, #2528)
+
+Decided: when the two vendors share no earnings date the collector tells it on stderr and the exit code stays; it compares only the dates this run's vendors gave. Options: exit non-zero on any extra date (rejected: vendors legitimately list different dates in a window); window the stored rows (rejected: a date one vendor later moved is hidden by old rows; chose this run's answers, at the source).
