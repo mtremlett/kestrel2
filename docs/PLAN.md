@@ -1583,10 +1583,10 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       its files run, and only green fast-forwards master; red keeps the branch and holds the
       box on its ending. Until this lands no RUNNER box is handed out (design item 8 (b), (e))
       {id: runner-lane; files: runner:runner.py, runner:hooks/covering.py, drives:drive_runnerlane.py; check: drives:drive_runnerlane.py}
-- [ ] Pre-flight for a RUNNER box runs its `drives:` check on an export of master, never
+- [x] Pre-flight for a RUNNER box runs its `drives:` check on an export of master, never
       pytest: green is a tick, never a hand-out
       {id: runner-preflight; files: runner:preflight.py, drives:drive_runnerpreflight.py; check: drives:drive_runnerpreflight.py}
-- [ ] A runner commit may name a RUNNER box id of main's plan beside an O, G or item id
+- [x] A runner commit may name a RUNNER box id of main's plan beside an O, G or item id
       (design item 8 (d))
       {id: runner-boxid; files: runner:hooks/boxid.py, drives:drive_boxid.py; check: drives:drive_boxid.py}
 - [ ] One writer per path from the boxes: at hand-out the runner writes the session's
