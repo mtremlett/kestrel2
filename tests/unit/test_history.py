@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -275,9 +276,12 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
     wire = conversation(f"88|{history.ID}|1615386600", NONE)
     dials: list[int] = []
-    monkeypatch.setattr(
-        paper, "dial", lambda talk: (dials.append(1), talk(wire, lambda _: None))[1]
-    )
+
+    def dial(talk: Callable[[io.BytesIO, paper.Send], object]) -> object:
+        dials.append(1)
+        return talk(wire, lambda _: None)
+
+    monkeypatch.setattr(paper, "dial", dial)
     #: a line the broker refuses has no first bar known: its pages are asked as before
     assert history.firsts((ferg, rolls), MONDAY_NOON, paper.Door(231)) == {
         "FERG": date(2021, 3, 10)
