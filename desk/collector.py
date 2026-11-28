@@ -285,7 +285,7 @@ def _keep(
 
 
 def _disagreements(told: list[tuple[str, Fact]]) -> list[str]:
-    """Tickers whose two vendors gave earnings dates today with none in common: told, never settled."""
+    """Tickers whose two vendors gave no earnings date in common today: told, never settled."""
     held: dict[str, dict[str, set[str]]] = {}
     for source, fact in told:
         held.setdefault(fact.subject, {}).setdefault(source, set()).add(fact.at)
