@@ -3031,17 +3031,19 @@ check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists
 listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
 argument, so the books are parsed once.
 
-## 28 Nov - a hole the greenkeeper named is run around, never waited for (R-RUNNER-575, RUNGS lane)
+## 28 Nov - a line with a hole no source holds is left out, named, never waited for (R-RUNNER-575, RUNGS lane)
 The ladder's pre-flight refused EPON on 19,093 holes while the greenkeeper's own file
-(`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines that it asked every
-source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if there are gaps
-then the greenkeeper process needs to backfill them all"; the north star wants strategies through the
-ladder. Options: (a) keep refusing on every hole: the set never runs; (b) a named hole makes its cell's
-named reason, unjudged: most of the 470 lines carry one, so the set judges almost nothing; (c) a named
-hole is passed by the pre-flight like a recorded suspension, the line judged on the bars it has; a
-rung that counts the missing day still answers FAULT, and the 1% door withholds a table with too many:
-chosen, since it is honest (no bar invented, every fault counted) and the set runs. One home for the
-named mark: `lab/market.py` (`HOLES_FILE`, `named`), the file's one reader, validated on entry; no file names
-none, so every hole refuses as before (closed). An unnamed hole still refuses the set. The greenkeeper
-keeps filling: a named day later filled is simply held, and the next run judges it.
+(`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines (164 with any) that it
+asked every source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if
+there are gaps then the greenkeeper process needs to backfill them all"; the north star wants
+strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) pass
+a named hole like a suspension and judge the line on the bars it has: refused by the blind review,
+since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
+sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
+named hole are left out of the set, each line named in the table's notes with how many sessions and
+the first, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
+the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
+validated on entry (a bad shape or date names the file); no file names none, so every hole refuses as
+before. A hole no one named, and any hole in a market line, still refuses the set. The greenkeeper
+keeps filling: a named day later filled is held, and the next run judges the line again.
 Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.

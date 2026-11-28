@@ -124,7 +124,8 @@ def judge(
 
 def named(home: Path) -> Named:
     """The holes the greenkeeper asked every source for and none holds, by symbol, read once on
-    entry. No file: none named yet, so every hole still refuses its set (closed, never open)."""
+    entry. No file: none named yet, so every hole still refuses its set (closed, never open). A
+    named hole is never excused: the ladder leaves its line's cells out (`ladder_preflight`)."""
     file = home / HOLES_FILE
     if not file.is_file():
         return {}
@@ -133,28 +134,22 @@ def named(home: Path) -> Named:
         isinstance(days, list) and all(isinstance(d, str) for d in days) for days in data.values()
     ):
         raise ValueError(f"{file}: not a symbol's list of ISO days, so no hole is named")
-    return {str(s): frozenset(date.fromisoformat(d) for d in days) for s, days in data.items()}
+    try:
+        return {str(s): frozenset(map(date.fromisoformat, days)) for s, days in data.items()}
+    except ValueError as bad:
+        raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 
-def gaps(
-    line: Line,
-    bars: Sequence[Bar],
-    rates: Rates,
-    first: date,
-    last: date,
-    known: frozenset[date] = frozenset(),
-) -> tuple[str, ...]:
+def gaps(line: Line, bars: Sequence[Bar], rates: Rates, first: date, last: date) -> tuple[str, ...]:
     """A rung's input checked before it is judged (L20), oldest first: each hole inside its bars
-    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too), save the
-    `known` ones it named (`named`), which no fill will ever open; and each bar there with no
-    rate of pounds to price it by. Empty: it is whole, or holed only where no source holds."""
+    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too); and
+    each bar there with no rate of pounds to price it by. Empty: it is whole."""
     days = [bar.day for bar in bars if first <= bar.day <= last]
     if not days:
         return ()
     said = [
         (day, f"{line.symbol} has no bar on {day}, a session of {line.venue}")
         for day in line.holes(days, days[0], days[-1])
-        if day not in known
     ]
     for day in days:
         try:

@@ -237,28 +237,37 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
 def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """R-RUNNER-575: a hole the greenkeeper named (no source holds it) is run around; any other
-    hole still refuses the set, and a malformed file of named holes names itself, never passed."""
+    """R-RUNNER-575: a line with a hole the greenkeeper named (no source holds it) is left out of
+    the set, which judges the rest; any other hole still refuses the set; a malformed file of
+    named holes names itself, never passed."""
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
     from lab.cell import Cell
 
-    ran: list[object] = []
-    monkeypatch.setattr(ladder_pool, "run", lambda *a: ran.append(a))
-    holed, todo = (
-        _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]}),
-        [Cell("trend_50_200", VUSA, START, END)],
-    )
-    go, named = ladder_sets._pooled(lambda: holed), tmp_path / market.HOLES_FILE
-    named.write_text('{"ISF": ["2010-01-06"]}', "utf-8")  #: another day named: 2010-01-05 is not
-    with pytest.raises(folds.Gaps, match="first ISF has no bar on 2010-01-05"):
-        go(tmp_path, holed, {}, todo)
-    named.write_text('{"ISF": ["2010-01-05"]}', "utf-8")
-    go(tmp_path, holed, {}, todo)
-    assert ran  #: the set runs around the hole no fill will ever open
-    named.write_text('{"ISF": "2010-01-05"}', "utf-8")
-    with pytest.raises(ValueError, match="not a symbol's list of ISO days"):
-        go(tmp_path, holed, {}, todo)
+    ran: list[tuple[Cell, ...]] = []
+
+    def pool(*a: Any) -> str:
+        ran.append(a[3])
+        return "the pool ran"
+
+    monkeypatch.setattr(ladder_pool, "run", pool)
+    holed = _door({VUSA: EDGE[:4] + EDGE[5:], ISF: NOISE})  #: VUSA lacks 2010-01-05
+    named, rule = tmp_path / market.HOLES_FILE, ["trend_50_200"]
+
+    def judged() -> str:
+        go = ladder_sets._pooled(lambda: holed)
+        return ladder_sets.epon(tmp_path, holed, {}, [VUSA, ISF], rules=rule, go=go)
+
+    named.write_text('{"VUSA": ["2010-01-06"]}', "utf-8")  #: another day named: not this one
+    with pytest.raises(folds.Gaps, match="first VUSA has no bar on 2010-01-05"):
+        judged()
+    named.write_text('{"VUSA": ["2010-01-05"]}', "utf-8")
+    judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
+    assert [c.line for c in ran[0]] == [ISF]
+    for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}'):
+        named.write_text(bad, "utf-8")
+        with pytest.raises(ValueError, match=f"{market.HOLES_FILE}: .*so no hole is named"):
+            judged()
 
 
 def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_withheld(

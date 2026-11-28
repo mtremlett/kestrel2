@@ -1,13 +1,12 @@
 """ladder_preflight - THE SET RUNNER'S PRE-FLIGHT (L20): each line a set's cells read, its own (or
-its proxy's) and its market's, read once; a gap in a line's bars refuses the set (save a hole the
-greenkeeper named, R-RUNNER-575), a day with no pound rate is its cell's named reason. Split out of
-`lab/ladder.py` (O79), which runs it before anything is written; it never imports the ladder."""
+its proxy's) and its market's, read once; a gap in a line's bars refuses the set, a day with no
+pound rate is its cell's named reason. Split out of `lab/ladder.py` (O79), which runs it before
+anything is written; it never imports the ladder."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from datetime import date
-from types import MappingProxyType
 
 from desk.lines import LINES, Line
 from desk.store import Bar
@@ -40,18 +39,40 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
                 yield Cell(c.strategy, line, c.start, c.end), read
 
 
-def preflight(
-    todo: Sequence[Cell], bars: Bars, pounds: Rates, known: Named = MappingProxyType({})
-) -> None:
-    """The set runner's pre-flight (L20) over `inputs`: a gap in a line's bars refuses the set,
-    save a hole the greenkeeper named (`market.named`, given as `known`; none given, none
-    excused); a day with no pound rate does not, it is its cell's named reason (`_unrated`),
-    judged again once the one writer fills it from the stored DEXUSUK series (desk/backfill)."""
+def preflight(todo: Sequence[Cell], bars: Bars, pounds: Rates) -> None:
+    """The set runner's pre-flight (L20) over `inputs`: a gap in a line's bars refuses the set; a
+    day with no pound rate does not, it is its cell's named reason (`_unrated`), judged again
+    once the one writer fills it from the stored DEXUSUK series (`desk/backfill.py`)."""
     folds.preflight(
         ((c, read) for c, read in inputs(todo, bars) if not _unrated(c, ((c.line, read),), pounds)),
         pounds,
-        known,
     )
+
+
+def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
+    """R-RUNNER-575: each cell whose own line (or its proxy) has a hole in its window that the
+    greenkeeper named (`market.named`), with why: no source holds it, so no fill will open the
+    set, and the line is not whole to judge; the set leaves those cells out, each named, and
+    judges the rest. A hole no one named still refuses the set (`preflight`)."""
+    said: dict[tuple[Line, date, date], str | None] = {}
+    for one in todo:
+        if (key := (one.line, one.start, one.end)) not in said:  #: a line's window, read once
+            said[key] = _named(one, bars, known)
+    return {one: why for one in todo if (why := said[(one.line, one.start, one.end)])}
+
+
+def _named(one: Cell, bars: Bars, known: Named) -> str | None:
+    """The named holes in the bars the cell reads, said; None when it has none."""
+    try:
+        c, own, _ = _resolve(one, bars)
+    except FAILED:
+        return None  #: its bars cannot be read: its cell's to say, as it does now
+    days, held = [b.day for b in own if c.start <= b.day <= c.end], known.get(c.line.symbol, ())
+    lost = [d for d in c.line.holes(days, days[0], days[-1]) if d in held] if days else []
+    if not lost:
+        return None
+    said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"
+    return f"{c.line.symbol} ({c.line.venue}): left out, {said}"
 
 
 def _unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], pounds: Rates) -> str | None:

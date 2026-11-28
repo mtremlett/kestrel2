@@ -159,9 +159,15 @@ def epon(
     records: Mapping[str, members.Record] = members.RECORDS,
 ) -> str:
     """A set: each rule on each line, judged and kept under the plan's own register, then its
-    table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`."""
+    table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
+    line with a hole no source holds is left out, named in the table (R-RUNNER-575)."""
     rules = eponymous() if rules is None else rules
     todo, notes = survivors(rules, lines, records)
+    left = ladder_preflight.holed(todo, bars, market.named(home))
+    todo, notes = (
+        tuple(c for c in todo if c not in left),
+        notes + tuple(dict.fromkeys(left.values())),
+    )
     counts = go(home, bars, pounds, todo, now, plan)  #: a rule's lines together: its pool once
     return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
 
@@ -344,7 +350,7 @@ def _pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         plan: Plan = ladder.FIRST,
     ) -> str:
-        ladder_preflight.preflight(todo, make(), pounds, market.named(home))
+        ladder_preflight.preflight(todo, make(), pounds)
         return ladder_pool.run(home, make, pounds, todo, now, plan)
 
     return go

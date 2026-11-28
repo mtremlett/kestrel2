@@ -221,19 +221,11 @@ def pool(
     return Pooled(tuple(year(y) for y in range(first, last + 1)))
 
 
-def gaps(
-    cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates, known: market.Named
-) -> tuple[str, ...]:
+def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates) -> tuple[str, ...]:
     """Every gap in the pooled lines' inputs over each one's whole window (`market.gaps`), the
-    span every rung reads, not the folded years alone, save the holes the greenkeeper named
-    (`known`): a set with one refuses to start, never a FAULT counted as an answer (L20)."""
-    return tuple(
-        g
-        for c, bars in cells
-        for g in market.gaps(
-            c.line, bars, rates, c.start, c.end, known.get(c.line.symbol, frozenset())
-        )
-    )
+    span every rung reads, not the folded years alone: a set with one refuses to start, never a
+    FAULT counted as an answer (L20)."""
+    return tuple(g for c, bars in cells for g in market.gaps(c.line, bars, rates, c.start, c.end))
 
 
 class Gaps(Exception):
@@ -242,13 +234,11 @@ class Gaps(Exception):
     a set's wait for its own fault."""
 
 
-def preflight(
-    cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates, known: market.Named
-) -> None:
+def preflight(cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates) -> None:
     """The set runner's pre-flight (L20): a set whose inputs have a gap refuses to start
     (`Gaps`), naming how many and the first, so the gap is mended at entry by the one writer,
-    never in a rung; a hole the greenkeeper named (`known`) no source holds, so it never waits."""
-    if found := gaps(cells, rates, known):
+    never in a rung."""
+    if found := gaps(cells, rates):
         many = f"{len(found)} gap" + ("s" if len(found) > 1 else "")
         raise Gaps(f"{many} in the set's inputs: the set refuses to start, first {found[0]}")
 

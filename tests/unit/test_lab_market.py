@@ -148,7 +148,6 @@ def test_what_cannot_be_the_market_it_took_is_refused() -> None:
     assert market.gaps(YARDSTICK, gap, POUND, *span) == (said,)
     shut = replace(YARDSTICK, suspended=frozenset({up[2502].day}))  #: a suspension is no gap
     assert market.gaps(shut, gap, POUND, *span) == ()
-    assert market.gaps(YARDSTICK, gap, POUND, *span, frozenset({up[2502].day})) == ()  #: named
     with pytest.raises(ValueError, match="did not make the verdict"):
         market.judge(verdict, bars[:-1], YARDSTICK, up, POUND)
     with pytest.raises(ValueError, match="never moved"):
