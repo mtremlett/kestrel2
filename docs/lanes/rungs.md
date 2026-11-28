@@ -663,3 +663,18 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 - Land although the box note said "held until the EPON re-run has finished". Options: wait, or land. Took land: additive, no catalogue row names `overnight`, so every existing verdict is priced by the unchanged path.
 - The planted-stop return (G2) for overnight trades is a sale at the stop's level next morning: conservative, one model for every trade; revisit when row 101 is judged.
 - Runner ops' claim-gap order for rungs-pound-gap (`lab/ladder_sets.py`) taken by his standing ruling "always go with recommended"; those files are outside this claim, nothing changed (the box is ticked, #1992).
+
+### 2026-11-28 — spec-only rows in the eponymous test (#2514)
+- How to compare rows when the families differ. Options: (a) compare whole files (breaks once a Python file is gone, because `trials` is the family's size); (b) filter to the Python rules and set `trials` to one value before comparing, plus check every row's trials equals the full family. Took (b): keeps "same names give the same rows" and still checks the trial count.
+- Runner ops' claim gap for rungs-pound-gap taken under his standing ruling "always go with recommended": already met on main, nothing left to do in this claim.
+- Blind review not run: a test-only change.
+
+### 2026-11-28 — row 101 waits for the cell, no stand-in (#2523)
+- Add the row now with an every-other-close stand-in, or land the block and wait? Waited: a control trading half the nights is a false baseline (A5), and row 101 may not name `overnight` before lab/cell.py reads the holding.
+- A new ENTRY name reusing `Always`, rather than letting an entry name a filter block: spec.py refuses a block of the wrong kind, and one class serves both.
+- Runner ops' claim gap (rungs-pound-gap): by his standing ruling, recommended is that runner ops closes it against #1992; no file changed here.
+
+### 2026-11-28 — variant parity: Keltner ties pinned, Zweig left out (#2524)
+- Keltner disagreements: (a) fix the desk's rounding in lab/blocks.py, (b) pin them as known ties that may only shrink, as test_lab_fast does. Took (b): blocks.py is outside the claim; each tie was proved exact first.
+- Zweig's breadth-thrust variants are left out: the fast engine has no breadth firing, so there is no second engine to hold them to.
+- Runner ops' claim gap for rungs-pound-gap: (a) edit the files here, (b) record it for runner ops. Took (b): a drifting claim is pattern 21.

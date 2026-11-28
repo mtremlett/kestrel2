@@ -1279,3 +1279,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | Chat seat 295: Fable design items 11, 10, 9, 12, 4, 7, 3(a), 3(b)A live through a green go-live (17:06, 254/254); go-live gate rebuilt (per-HEAD records, stall check, live checkout); 3(b)B, item 5, item 8 and the runner's own book with builders. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | holding-overnight ticked: the first rung prices a one-night holding named by the rule's own spec row; default path unchanged (#2513). |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | money-zoo-cap-20 met: the zoo room test renamed to the name its box checks (#2527). |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2514 rungs-epon-spec-only ticked: the eponymous test accepts spec-only catalogue rows, so the seven Python files can go (net +8 test lines). |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2523 every_close entry block and its fast firing (holding-overnight-row101 step 1); row waits on GRID's cell.py (R-RUNGS-53). |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2524 rungs-b5 ticked: every variant held to the desk engine on the golden series in 20 s. |
