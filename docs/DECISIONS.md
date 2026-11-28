@@ -2417,6 +2417,19 @@ not bear out is a doubt about the rule, never proof of a loss. Too few days to d
 the PASS standing (LAD-06). Golden verdicts moved: none (the ladder's golden and the registry
 tests pass unchanged); calibration worlds now carry daily bars, as the bootstrap reads them.
 
+## 24 Nov - the zoo's room loosened: 20 lines, 20 new a day, 5,000 pounds (R-RUNNER-506, MONEY lane)
+
+His words, 24 Nov 11:4x: "Yes zoo cap to 20", and 11:5x: "this is a test environment that paper trades so you can
+loosen the number of trades and portfolio sizes as required". Options: raise the desk's own five holdings too
+(no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone, in `desk/orders.py`'s ZOO_ROOM:
+at most 20 zoo lines (new `Settings.lines`, the gate's cap, 5 for the desk), 20 new zoo lines a day (was 10), zoo
+capital 5,000 pounds (was 1,000, so one share of MU, NVDA or MSTR fits). The zoo stays one share an order (B6, his
+22 Nov); the desk's rules, the risk gate and the kill switch are unchanged. Golden numbers moved: none.
+Check: `tests/unit/test_orders.py` (the zoo refused at its 21st line, the desk still at its 6th, each setting
+pinned), seen red on main first; `tests/unit/test_day_standing.py`'s zoo-total test now prices at the new capital.
+The zoo's loss limits stay 2% a day and 5% a week of its capital, so they rise with it, to 100 and 250 pounds
+(was 20 and 50): decided by his "loosen ... portfolio sizes as required"; paper only, the desk's own are unchanged.
+
 ## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling)
 
 **His words.** In chat, Thursday 26 November 2026, about 13:45 UK, offered 20,000 (recommended),
@@ -3006,3 +3019,14 @@ drive check outside the RUNNER book fails the new test as it failed the old patt
 `test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does` RED on a RUNNER box naming
 `desk/day.py`, on a RUNNER box with no check (with `test_every_open_box_names_its_check`), and on a
 RUNGS box planted with a `drives:` check; green on the book as written.
+
+## 28 Nov - a ticked box's check is a test this tree defines (coordinator 324, chat 326's finding)
+Five ticked boxes named a `check:` test that no file on main defines: data-tiers, data-collector,
+money-deep-stack, paper-collect-callers (#2498) and paper-running-move (#2502). money-time-gaps and
+money-small wait on the last two, so they would start on 29 Nov on work nobody proved (failure
+pattern 3). Options: leave them and trust the PRs (no: a tick is its check, his 27 Nov "the box is the
+card"); have each lane write the test (yes, by unticking: the runner hands an open box out again with
+its named check); a guard for every ticked box (yes: the root, since nothing read a ticked box's
+check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists` RED on main 3a59883d
+listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
+argument, so the books are parsed once.
