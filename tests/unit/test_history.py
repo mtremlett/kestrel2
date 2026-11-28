@@ -242,3 +242,28 @@ def test_only_a_pacing_refusal_from_the_broker_slows_the_pull(
 def test_a_line_is_asked_under_the_brokers_own_spelling() -> None:
     rolls = Line("RR", "LSE", "GBP", 1)
     assert history.request(rolls, DAY, SINCE)[4:].decode().split("\0")[3] == "RR."
+
+
+def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
+    #: O75, 28 Nov: as paper 4002 answered FERG (10 March 2021, 14:30 UTC, NYSE's open); every
+    #: hole of FERG's, DATA's, POLN's, SUPN's and PNN's lies before its first bar, and a page
+    #: wholly before it the broker never answers (150 s silent), so it is asked, not waited on
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    sent: list[bytes] = []
+    wire = conversation(f"88|{history.ID}|1615386600")
+    paper.start(wire, sent.append)
+    assert history.first(wire, sent.append, ferg) == date(2021, 3, 10)
+    #: answered, the question is closed: the broker keeps it open under its number, and the next
+    #: line's was refused 321 'Duplicate head time stamp query' (paper 4002, 28 Nov 22:0x)
+    assert sent[-1] == paper.message(history.HEAD_DONE, history.ID)
+    asked = sent[-2][4:].decode().split("\0")[:-1]
+    assert asked[:2] == ["87", str(history.ID)] and asked[3:5] == ["FERG", "STK"]
+    assert asked[-3:] == ["1", "TRADES", "2"]  # trading hours, the trades, epoch seconds
+    refused = conversation(NONE)
+    paper.start(refused, lambda _: None)
+    got = history.first(refused, lambda _: None, rolls)
+    assert isinstance(got, Refused) and "200" in got.reason
+    with pytest.raises(ValueError, match="first bar"):
+        bad = conversation(f"88|{history.ID}|soon")
+        paper.start(bad, lambda _: None)
+        history.first(bad, lambda _: None, ferg)
