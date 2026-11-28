@@ -24,6 +24,7 @@ from desk import (
     kill,
     listing,
     messenger,
+    orders,
     paper,
     running,
     running_notes,
@@ -35,7 +36,7 @@ from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
 from desk.lines import YARDSTICK
-from desk.orders import Settings
+from desk.orders import Order, Settings
 from desk.running_notes import Desk, Note
 from desk.store import Bar
 
@@ -437,3 +438,9 @@ def test_the_days_rate_is_kept_at_its_first_record_and_later_steps_price_at_it(
     two = desk.rates(MON.date())  #: a second step's fetch differs: the kept rate answers
     book.record_rates(tmp_path, MON.date(), two)
     assert one == two == RATES == {c: r for (_, c), r in book.rates_kept(tmp_path).items()}
+
+
+def test_the_fixtures_buys_clear_twice_their_round_trip_cost() -> None:
+    """The fixtures' dip gives a buy a real expected gain: no fixture buy is flagged thin."""
+    order = Order(ID, IITU, 26, Decimal(36), Decimal(1), Decimal("32.4"))
+    assert not orders.thin(order, orders.expected_gain(DIP, order))
