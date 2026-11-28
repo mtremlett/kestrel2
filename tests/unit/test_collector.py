@@ -153,3 +153,18 @@ def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flag
     assert collector.run(tmp_path, both, NOW, ask) == 0
     flag = _held(tmp_path)[("flag", "NVDA")]
     assert len(flag) == 1 and "2026-11-19" in flag[0][1] and "2026-11-20" in flag[0][1]
+
+    def moved(address: str) -> bytes:  # a date the vendors both moved, after one was missing
+        return _ask(address).replace(b"NVDA,N,2026-11-19", b"NVDA,N,2026-11-18")
+
+    def lacking(address: str) -> bytes:
+        if "alphavantage" in address:
+            raise OSError("down")
+        return moved(address)
+
+    again = tmp_path / "again"
+    again.mkdir()
+    collector.run(again, both, NOW, lacking)  # one vendor missing: nothing to compare
+    assert ("flag", "NVDA") not in _held(again)
+    collector.run(again, both, NOW, _ask)  # both agree now: the old date is no disagreement
+    assert ("flag", "NVDA") not in _held(again)

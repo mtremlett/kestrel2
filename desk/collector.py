@@ -267,37 +267,43 @@ def _ask(address: str) -> bytes:
 
 def _keep(
     store: sqlite3.Connection, source: Source, day: date, key: str, ask: Ask, at: str
-) -> None:
+) -> list[Fact]:
+    """Keep a source's answers; return the facts read from them, for this run only."""
     answers = [(subject, ask(address)) for subject, address in source.asks(key, day)]
+    read: list[Fact] = []
     with store:  # the network is done with: one short write, all of a source's answers or none
         for subject, body in answers:
             store.execute("INSERT INTO raw VALUES (?, ?, ?, ?)", (source.name, subject, at, body))
             answer = source.parse(body)
             for fact in source.read(subject, answer, day):
+                read.append(fact)
                 store.execute(
                     "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                     (fact.kind, source.name, fact.subject, fact.at, fact.value),
                 )
+    return read
 
 
-def _flag_disagreements(store: sqlite3.Connection, day: date) -> list[str]:
-    """Tickers whose upcoming earnings dates Finnhub and Alpha Vantage do not give alike, kept
-    as `flag` facts and returned as lines to tell."""
-    dates: dict[str, dict[str, set[str]]] = {}
-    for name, subject, at in store.execute(
-        "SELECT source, subject, at FROM fact WHERE kind = ? AND at >= ?", (EARNINGS, str(day))
-    ):
-        dates.setdefault(subject, {}).setdefault(name, set()).add(at)
-    told: list[str] = []
-    for subject, by in sorted(dates.items()):
-        a, b = (sorted(by.get(name, ())) for name in EARNERS)
-        if a != b:
-            told.append(f"{subject}: earnings dates differ: finnhub {a}, alphavantage {b}")
-            with store:
-                store.execute(
-                    "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
-                    ("flag", "collector", subject, str(day), told[-1]),
-                )
+def _flag_disagreements(
+    store: sqlite3.Connection, day: date, said: dict[str, list[Fact]]
+) -> list[str]:
+    """Tickers whose earnings dates, as the two vendors gave them in this run, differ: kept as
+    `flag` facts and returned as lines to tell."""
+    dates: dict[str, tuple[set[str], set[str]]] = {}
+    for side, name in enumerate(EARNERS):
+        for fact in said[name]:
+            dates.setdefault(fact.subject, (set(), set()))[side].add(fact.at)
+    told = [
+        f"{subject}: earnings dates differ: finnhub {sorted(a)}, alphavantage {sorted(b)}"
+        for subject, (a, b) in sorted(dates.items())
+        if a != b
+    ]
+    with store:
+        for line in told:
+            store.execute(
+                "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
+                ("flag", "collector", line.split(":")[0], str(day), line),
+            )
     return told
 
 
@@ -307,7 +313,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     skipped: list[str] = []
     failed: list[str] = []
     kept = 0
-    both = 0  # earnings vendors kept: only two can be compared
+    said: dict[str, list[Fact]] = {}  # the earnings vendors' facts of this run
     with closing(sqlite3.connect(root / bars.HISTORY, timeout=bars.WAIT)) as store:
         for table in SCHEMA:
             store.execute(table)
@@ -317,9 +323,10 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
             try:
-                _keep(store, source, day, key, ask, at)
+                read = _keep(store, source, day, key, ask, at)
                 kept += 1
-                both += source.name in EARNERS
+                if source.name in EARNERS:
+                    said[source.name] = read
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
             except (
@@ -332,8 +339,8 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             ) as fault:
                 # the fault's words may hold the address, and so the key: only its kind is told
                 failed.append(f"{source.name}: {type(fault).__name__}")
-        if both == len(EARNERS):
-            skipped += _flag_disagreements(store, day)
+        if len(said) == len(EARNERS):
+            skipped += _flag_disagreements(store, day, said)
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
 
