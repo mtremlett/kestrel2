@@ -278,6 +278,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2464 R-RUNNER-482 SimCity scenario for records kept before the FX columns built, green and red driven. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2474 R-RUNNER-438 first step: per-world allowance, 1 contract test; the speed remains. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2479 money-side-stops ticked: the pretend broker rests the desk's and the zoo's stop apart. |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2177 R-RUNNER-506 zoo cap 20 lines / 20 a day / 5,000 pounds. |
+| 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2527 money-zoo-cap-20 met; test renamed, 13 order tests pass. |
 ### DATA
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |

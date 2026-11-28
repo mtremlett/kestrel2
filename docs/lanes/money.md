@@ -788,3 +788,7 @@ true result on the fixture, not a tuning target.
 - records before the FX columns (#2464, R-RUNNER-482): where to place the scenario. Options: `desk/incidents/records.py` (the registry, outside the claim) or the card's `desk/simcity_incidents.py`. Took the card's file, inside the claim; moving it into the registry is a later card with that claim.
 - stops by side (#2479, money-side-stops): the desk's stops stay in `_stops` (test_day reads it) and a zoo dict is added, over re-keying by (ticker, side), to stay inside the claim. The Broker and Restopping Protocols are unchanged: paper has no side methods yet, so PAPER's contract case follows.
 - SimCity's worlds phase (#2474, R-RUNNER-438): options (a) a per-world allowance, (b) speed up worlds, (c) raise LIMIT. Took (a): 20 x 360 = 7200 s keeps the night as it was and --full gets 360 s a world. (b) needs profiling on a real store, which the session lacked; (c) refused (pattern 24), a real hang must still be caught.
+
+### 2026-11-28 - the zoo's own room, and the box's check name (#2177, #2527)
+- zoo room (#2177, R-RUNNER-506): loosen the zoo alone (20 lines, 20 new a day, 5,000 pounds), not the desk's five (his 13 Nov ruling stands). Zoo loss limits scale with its capital (100/250 pounds); words in docs/DECISIONS.md.
+- the box's check (#2527, money-zoo-cap-20): options were MET with no change (the box could never tick, its check name missing) or rename the existing test; took the rename.
