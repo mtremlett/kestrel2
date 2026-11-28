@@ -4,9 +4,8 @@ and publish one record. The same days run again from the same saved data give th
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
@@ -15,9 +14,6 @@ from desk import (
     book_parts,
     day_money,
     halt,
-    handpark,
-    intraday,
-    paper,
     restop,
     strategy,
     venues,
@@ -36,18 +32,26 @@ from desk.day_parts import _unread as _unread
 from desk.day_parts import _watch as _watch
 from desk.day_parts import records as records
 from desk.day_parts import standing as standing
-from desk.halt import Blocker, Stopped
+from desk.day_send import _answer as _answer
+from desk.day_send import _holders as _holders
+from desk.day_send import _send as _send
+from desk.day_send import _sold as _sold
+from desk.day_send import refusal as refusal
+from desk.day_told import RISK_FREE as RISK_FREE
+from desk.day_told import _currency as _currency
+from desk.day_told import _interest as _interest
+from desk.day_told import _peak_fall as _peak_fall
+from desk.day_zoo import _yields as _yields
+from desk.day_zoo import _zoo as _zoo
+from desk.day_zoo import _zoo_full as _zoo_full
+from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
 from desk.orders import (
-    ZOO,
-    ZOO_DAY,
     Order,
     Refused,
     Sale,
     Settings,
-    cost,
     gapped,
-    is_zoo,
     order_id_of,
     pennies,
     size,
@@ -55,7 +59,6 @@ from desk.orders import (
     strategy_of,
     traded_value,
 )
-from desk.risk import Standing
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import Action, Decision
@@ -234,73 +237,6 @@ def _stand_down(
                 tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
 
 
-def _holders(root: Path) -> dict[str, str]:
-    """Each line's last buyer among the desk's strategies; a stranger's buy holds for none."""
-    buys = {f.symbol: strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
-    return {symbol: h for symbol, h in buys.items() if h != "stranger"}
-
-
-#: BIC-05, AG-05: the pounds the book may stand below its highest point (his "£1,500").
-PEAK_FALL = Decimal(1500)
-
-
-def _peak_fall(root: Path, day: date, tell: book.Tell | None) -> None:
-    """ON PAPER A FALL FROM THE BOOK'S HIGHEST POINT PAST PEAK_FALL IS TOLD TO HIM (BIC-05): the
-    profits of the records so far, summed, against their highest running total. Alert only."""
-    if tell is None:
-        return  #: nobody to tell: the records are not summed
-    total = peak = Decimal(0)
-    for record in records(root):
-        total += record.profit or Decimal(0)
-        peak = max(peak, total)
-    if peak - total > PEAK_FALL:
-        tell(
-            f"peak fall {day}",
-            f"DRAWDOWN ALERT: £{peak - total} below its highest; paper, trading on.",
-        )
-
-
-def _currency(
-    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
-) -> None:
-    """BIC-04: what the closed trades so far owe to the currency's move, told apart from what
-    they made by trading, and what the open holdings owe it; told only when there is some."""
-    if tell is None:
-        return
-    split = day_money.fx_split(root, archive, day)
-    if split is None:
-        return  #: nothing has traded, or a fill's day's rate was never kept
-    gain, trading, held = split
-    if gain or held:
-        tell(
-            f"currency {day}",
-            f"CURRENCY: £{gain} of the gross is the currency, £{trading} trading; "
-            f"£{held:.2f} on open holdings.",
-        )
-
-
-#: BIC-03: the yearly rate idle cash is told to earn, and the Sharpe's risk-free rate (4%).
-RISK_FREE = Decimal("0.04")
-
-
-def _interest(
-    root: Path,
-    archive: Mapping[Line, Sequence[Bar]],
-    day: date,
-    settings: Settings,
-    tell: book.Tell | None,
-) -> None:
-    """BIC-03: what the capital's idle cash earned at RISK_FREE from the first fill to this day,
-    told once a day beside the profit, not in it: the day's profit must equal the ledger's and
-    the broker's (day_parts reconcile), which interest is in neither. Only when positive."""
-    if tell is None:
-        return  #: nobody to tell: the sum (a read of every fill's day) is not made
-    earned = day_money.idle_interest(root, archive, day, settings.capital, RISK_FREE)
-    if earned is not None and earned > 0:
-        first = min(f.day for f in book.fills(root))
-        tell(f"interest {day}", f"INTEREST: £{earned:.2f} earned on idle cash since {first}.")
-
-
 def _orders(
     root: Path,
     broker: Broker,
@@ -380,36 +316,6 @@ def _strangers(
     return sold
 
 
-def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
-    """An order's answer, put on the morning's list if it was blocked and taken off if not."""
-    if sent.blocker is None or sent.reason is None:
-        halt.note(root, day, (), (sent.order_id,))
-    else:
-        blocked = halt.Blocked(sent.order_id, sent.blocker, sent.filled, sent.reason)
-        halt.note(root, day, (blocked,))
-    return sent
-
-
-def refusal(
-    root: Path, name: str, line: Line, held: Mapping[str, int]
-) -> tuple[str, Blocker] | None:
-    """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): a line
-    no ISA can hold (line.isa no) or no retail customer may buy (line.retail no), one parked by
-    hand, or one held already; each said with its blocker. None: the buy may be sized."""
-    if line.isa is False or line.retail is False:
-        why = (
-            "is recorded as a line no stocks and shares ISA can hold"
-            if line.isa is False
-            else "is recorded as a line no UK retail customer may buy"
-        )
-        return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if hand := handpark.parked(root).get(line.symbol):
-        return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
-    if held.get(line.symbol):
-        return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
-    return None
-
-
 def _buy(
     root: Path,
     broker: Broker,
@@ -442,146 +348,3 @@ def _buy(
     looked = watch and watch(d.symbol)
     pounds, moves = looked or (None, None)
     return _send(root, broker, order, settings, tell, standing(root, day), pounds, moves, round_)
-
-
-def _send(
-    root: Path,
-    broker: Broker,
-    order: Order | Sale,
-    settings: Settings,
-    tell: book.Tell | None,
-    held: Standing | None,
-    pounds: Mapping[str, Decimal] | None = None,
-    moves: Mapping[str, tuple[float, ...]] | None = None,
-    round_: Sequence[book.Sent] = (),
-) -> book.Sent:
-    """Send through the one door; its refusal is the order's answer, kept with the day's
-    under the blocker the send path names, else the broker door's. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (filled or refused there), the order is CARRIED."""
-    if sum(a.blocker in (None, Blocker.BROKER) for a in round_) >= paper.MAX_ORDERS:
-        words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
-        return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
-    try:
-        sent = book.send(root, broker, order, settings, tell, held, pounds, moves)
-    except Stopped as stopped:
-        sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
-    except Refused as refused:
-        sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
-    return replace(sent, asked=order.quantity)
-
-
-def _sold(root: Path, day: date, zoo: bool) -> set[str]:
-    """The lines one side (orders.is_zoo) sold on day, by its rule or its stop."""
-    return {
-        f.symbol
-        for f in book.fills(root)
-        if f.day == day and f.quantity < 0 and is_zoo(f.order_id) == zoo
-    }
-
-
-def _yields(
-    root: Path,
-    broker: Broker,
-    settings: Settings,
-    told: tuple[date, book.Tell | None],
-    decided: Sequence[Decision],
-    archive: Mapping[Line, Sequence[Bar]],
-    sold: list[book.Sent],
-) -> None:
-    """THE ZOO YIELDS (his 22 Nov): a line a desk rule buys today that a zoo rule holds is first
-    sold out of the zoo, under its rule's id, intended, chained and added to the round's (sold)."""
-    (day, tell), lines = told, {line.symbol: line for line in archive}
-    held, holders = book.positions(root), _holders(root)
-    wanted = {d.symbol: d.day for d in decided if d.action is Action.BUY and d.symbol in held}
-    for symbol, on in wanted.items():  #: once a line, dated as the buy: the paper door's session
-        if (holder := holders.get(symbol, "")).startswith(ZOO):
-            zoo = order_id_of(Decision(holder, symbol, on, Action.SELL))
-            sale = Sale(zoo, lines[symbol], held[symbol], session=on)
-            made = book.intend(root, zoo, (holder, symbol, on), archive[sale.line][-1])
-            sent = _send(root, broker, sale, settings, tell, None, round_=sold)
-            answer = _answer(root, day, sent)
-            book.chain(root, made, answer)
-            sold.append(answer)
-
-
-def _zoo(
-    root: Path,
-    broker: Broker,
-    day: date,
-    tell: book.Tell | None,
-    due: Mapping[str, Line],
-    archive: Mapping[Line, Sequence[Bar]],
-    rates: Mapping[str, Decimal],
-    sent: list[book.Sent],
-) -> None:
-    """THE ZOO'S DAILY ROUND, A MACHINERY TEST, NOT EVIDENCE OF AN EDGE (his 22 Nov ruling): after
-    the desk's own orders, each zoo daily rule (intraday.ZOO_DAILY) decides on each zoo line due
-    today, holding what it bought; a sale sells it, a buy is one share, refused as the desk's are,
-    through the one gate on the zoo's own allowance (ZOO_DAY, standing of the zoo alone). Each
-    answer is added to the round's (sent), after the desk's, under the round's one cap (_send)."""
-    lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
-    held, holders = book.positions(root), _holders(root)
-    opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}
-    for name, rule in intraday.ZOO_DAILY.items():
-        for symbol in lines:
-            line, last = due[symbol], symbol in held and holders.get(symbol) == name
-            with localcontext(strategy.ARITHMETIC):
-                *_, d = strategy._run(name, rule(), symbol, archive[line], last, opened.get(symbol))
-            if d.action is Action.HOLD:
-                continue
-            made = book.intend(
-                root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1]
-            )
-            if d.action is Action.SELL:
-                sale = Sale(order_id_of(d), line, held[symbol], session=d.day)
-                answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
-            else:
-                close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(root, broker, d, line, close, day, tell, sent, rates)
-            book.chain(root, made, answer)
-            sent.append(_answer(root, day, answer))
-
-
-def _zoo_full(root: Path, order: Order, rates: Mapping[str, Decimal]) -> str | None:
-    """Why the zoo's total would pass its pounds with this order (each zoo line held, at its last
-    buy's price and the day's rate, and the order); None while within ZOO_DAY's capital."""
-    zoo = book.side(root, book.positions(root), order.order_id)
-    lines = {ln.symbol: ln for ln in intraday.zoo_lines()}
-    last = {f.symbol: f.price for f in book.fills(root) if f.quantity > 0}
-    spent = sum(
-        (n * last[s] * rates[lines[s].currency] for s, n in zoo.items() if s in lines),
-        start=Decimal(0),
-    ) + cost(order)
-    if spent > ZOO_DAY.capital:
-        return f"{order.order_id}: the zoo would hold {spent} pounds, over its {ZOO_DAY.capital}"
-    return None
-
-
-def _zoo_buy(
-    root: Path,
-    broker: Broker,
-    d: Decision,
-    line: Line,
-    price: tuple[Decimal, Decimal],
-    day: date,
-    tell: book.Tell | None,
-    round_: Sequence[book.Sent],
-    rates: Mapping[str, Decimal],
-) -> book.Sent:
-    """A zoo rule's buy: one share, refused as the desk's own buy is (a line the desk holds stays
-    refused: the zoo's sale would sell its shares), sized on the zoo's side, within its pounds."""
-    held, name = book.positions(root), order_id_of(d)
-    mine = book.side(root, held, name)
-    if no := refusal(root, name, line, held):
-        return book.Sent(name, 0, *no)
-    if d.symbol in _sold(root, day, True) | _sold(root, day, False):
-        return book.Sent(
-            name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
-        )
-    try:
-        order = replace(size(d, line, *price, ZOO_DAY, mine), quantity=1)
-        if full := _zoo_full(root, order, rates):
-            raise Refused(full)
-    except Refused as refused:
-        return book.Sent(name, 0, str(refused), Blocker.GATE)
-    return _send(root, broker, order, ZOO_DAY, tell, standing(root, day, True), round_=round_)
