@@ -279,6 +279,21 @@ def _keep(
                 )
 
 
+def _disagreements(store: sqlite3.Connection) -> list[str]:
+    """Tickers whose two vendors hold earnings dates with none in common: told, never settled."""
+    held: dict[str, dict[str, set[str]]] = {}
+    for source, subject, at in store.execute(
+        "SELECT source, subject, at FROM fact WHERE kind = ?", (EARNINGS,)
+    ):
+        held.setdefault(subject, {}).setdefault(source, set()).add(at)
+    return [
+        f"earnings {subject} disagree: "
+        + " vs ".join(f"{name} {sorted(dates)}" for name, dates in sorted(by.items()))
+        for subject, by in sorted(held.items())
+        if len(by) > 1 and not set.intersection(*by.values())
+    ]
+
+
 def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
     """One day's collection into the store under root. Returns the command's exit code."""
     day, at = _last_session(now), now.astimezone(UTC).isoformat()
@@ -308,6 +323,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             ) as fault:
                 # the fault's words may hold the address, and so the key: only its kind is told
                 failed.append(f"{source.name}: {type(fault).__name__}")
+        failed.extend(_disagreements(store))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
 

@@ -141,3 +141,20 @@ def test_alpha_vantage_earnings_are_kept_raw_and_cross_checked_with_finnhub(tmp_
     assert held[("earnings", "NVDA")] == [("2026-11-19", "")] * 2  # two vendors, one date
     assert ("earnings", "ZZZZ") not in held  # a ticker the desk holds no line for
     assert ("2027-02-01", "") not in held[("earnings", "NVDA")]  # beyond the 14 days asked
+
+
+def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flagged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "later").mkdir()
+    both = {"ALPHAVANTAGE_API_KEY": HIDDEN, "FINNHUB_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, both, NOW, _ask) == 0
+    assert "disagree" not in capsys.readouterr().err  # one date from both: nothing to say
+
+    def _later(address: str) -> bytes:
+        body = _ask(address)
+        return body.replace(b"2026-11-19", b"2026-11-20") if b"reportDate" in body else body
+
+    assert collector.run(tmp_path / "later", both, NOW, _later) == 0
+    err = capsys.readouterr().err
+    assert "earnings NVDA disagree" in err and "2026-11-19" in err and "2026-11-20" in err
