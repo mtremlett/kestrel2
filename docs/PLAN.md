@@ -435,8 +435,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-pence; files: desk/store.py, tests/unit/test_store.py; after: data-written-together}
 - [ ] The full research universe, 5,000 and more, once the grid's first pass works
       Built (#1788): 1,066 lines after the S&P 400 and 600 (docstring corrected, #1814). Remains: the Russell 1000/2000 lists from a published source, added in lab/universe.py once the grid's first pass runs clean (grid-week showed 2,810 cells failing an hour on 22 Nov); no ticker is written from memory.
+      Done in #2605: IHG corrected to the London pound line; IAD and JMGI retired (broker names neither). Remains: IHG resolving at the broker, seen at the next greenkeeper pass.
       {id: data-full-universe; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-research-home; waits: 2026-11-29; check: tests/unit/test_lab_universe.py::test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list}
-- [ ] Every research line is one the broker can name
+- [x] Every research line is one the broker can name
       The broker answers "No security definition" for three research lines (IAD, IHG, JMGI; 29 Nov), so their
       missing days are never asked and the ladder leaves those lines out of every set (coordinator 356, O142).
       Each such line is corrected from a published source (its venue, currency or present name) or retired with
@@ -565,6 +566,12 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
+- [ ] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
+      the desk's supertrend_10_3, trend_50_200 and breakout_20_10 enter the zoo as daily MACHINERY TESTS (one share,
+      one switch, off by default, canon B6: never evidence) on the desk's own lines, each with its source; a read-only
+      study (29 Nov) found them the steadiest of 33 rules at cutting falls, never proven. Gate, written first: each of the
+      three is in the zoo by name and decides on daily bars; the SimCity census names them
+      {id: money-zoo-his-trend; files: desk/intraday.py, tests/unit/test_intraday_zoo.py, desk/simcity*.py, tests/unit/test_simcity*.py; check: tests/unit/test_intraday_zoo.py::test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars}
 - [x] FIRST-LIGHT: the day's rate is kept once (coordinator 169, 22:1x; tag: the first governor slot, coordinator 173): desk-day FAILED 21:43 and 21:48 Mon 23 Nov,
       'USD was kept at 0.764701, not 0.764175': each step fetches the rate again and the day's record refuses
       a second figure, so no paper trade is placed. The day's rate is fixed at its first record and later steps
@@ -1450,6 +1457,25 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
       {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
+- [x] Every rung's verdict on the fixture pinned (O95 I6, pattern 14's debt, B5): the cells' golden pins every
+      cell-row rung; the basket's (rung 12) is pinned beside it (#2642)
+      {id: rungs-golden-basket; files: tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_golden.py::test_the_basket_answer_on_the_fixture_book_is_pinned}
+- [ ] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
+      setting is its author's; DECISIONS 29 Nov), and the rung is driven with no surface handed in: a plateau PASSes,
+      a lone peak FAILs (#2653)
+      {id: rungs-plateau-trials; files: lab/plateau.py, tests/unit/test_lab_plateau.py, docs/DECISIONS.md; check: tests/unit/test_lab_plateau.py::test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails}
+- [ ] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
+      holds a rule back from paper as it does a new row
+      {id: rungs-promotion-figure; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_old_row_without_its_authors_figure_is_never_promoted}
+- [ ] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
+      the parent set
+      {id: rungs-pool-start; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_pool_starts_its_workers_one_way_on_every_machine}
+- [ ] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
+      ladder (O95 I14), and `montecarlo.priced` has its own door test
+      {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
+- [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
+      the luck rung corrects for them (O95 I10, B6; DECISIONS 29 Nov: a grown register judges again)
+      {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
       the one template, each with its author's source, instrument, period and published
@@ -1458,7 +1484,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       on ours. The bar for twenty-one trials is high and most are expected to fail: that is
       the information (BT-15, STR-14). Step 1 built (#1721): each rule's published test written down in `published_epon.TESTED` (only Faber has an author's own test); Step 2 built (#1804, #1829): Faber's printed figures word for word (compounded 10.18%, drawdown 42.24%, ~70% invested), and `lab/reproduce.py` takes an eponymous rule and measures CAGR, drawdown, time invested (R-RUNGS-37). Remains: Faber's figure on file in `reproduce.FIGURES` (tolerances, fixed before a run: CAGR within 0.5 points, drawdown 3, invested 5), which needs the S&P 500 total-return monthly series from 1901 held through the one writer (R-RUNGS-38, 39, DATA) and a monthly line with its own calendar (the desk's Faber rule judges a month-end on the next bar; desk files, outside this claim)
       (waits on R-RUNGS-38: Faber's reproduction needs the S&P 500 series from 1901, held by DATA)
-      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_sets.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
+      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_sets.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
 - [x] The ladder's eponymous test accepts spec-only catalogue rows (R-MONEY-77, #2368; for money-epon-room, which
       deletes seven eponymous Python files once this lands): `both == python` must hold with spec-only rows, so the
       test compares set(both) - set(python) with the catalogue rows of deleted rules; the EPON rule list and its rows
@@ -1653,7 +1679,7 @@ seat to start a builder. A box names only `runner:<path>` (the runner's reposito
 runs it on master before a hand-out (green is a tick), and a box reaches master only green,
 then goes live through the go-live gate. The runner's ratchet holds it under its ceiling, so a box subtracts before it adds.
 
-- [ ] The runner hands out RUNNER boxes and lands what they build: `RUNNER` joins its
+- [x] The runner hands out RUNNER boxes and lands what they build: `RUNNER` joins its
       lanes (its one slot is `BUDGET.json`'s), with its model, effort and reviewer; its
       session starts on a branch of its own worktree of the runner's repository, briefed
       with the box. The runner's repository has no remote, so the branch is never pushed
@@ -1670,7 +1696,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] One writer per path from the boxes: at hand-out the runner writes the session's
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
-      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; check: drives:drive_boxwriters.py}
+      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; waits: 2026-11-30; check: drives:drive_boxwriters.py}
 - [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
