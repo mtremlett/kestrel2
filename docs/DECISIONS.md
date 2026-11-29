@@ -3186,3 +3186,12 @@ bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: th
 carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
 Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
 `rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
