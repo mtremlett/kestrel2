@@ -138,23 +138,14 @@ def named(home: Path) -> Named:
         raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 
-def gaps(line: Line, bars: Sequence[Bar], rates: Rates, first: date, last: date) -> tuple[str, ...]:
+def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:
     """A rung's input checked before it is judged (L20), oldest first: each hole inside its bars
-    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too); and
-    each bar there with no rate of pounds to price it by. Empty: it is whole."""
+    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too). A day
+    with no rate of pounds is no hole: its cell names it (`ladder_preflight._unrated`). Empty:
+    it is whole."""
     days = [bar.day for bar in bars if first <= bar.day <= last]
-    if not days:
-        return ()
-    said = [
-        (day, f"{line.symbol} has no bar on {day}, a session of {line.venue}")
-        for day in line.holes(days, days[0], days[-1])
-    ]
-    for day in days:
-        try:
-            rung.rate(line, rates, day)
-        except ValueError as unrated:  #: named, never passed over: the set refuses on it
-            said.append((day, str(unrated)))
-    return tuple(text for _, text in sorted(said))
+    holes = line.holes(days, days[0], days[-1]) if days else ()
+    return tuple(f"{line.symbol} has no bar on {day}, a session of {line.venue}" for day in holes)
 
 
 def _moves(line: Line, bars: Sequence[Bar], rates: Rates, days: Sequence[date]) -> list[float]:
