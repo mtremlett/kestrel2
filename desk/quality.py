@@ -21,7 +21,7 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from desk import archive, backfill, bars, coverage, history_write, keeper, venues
+from desk import archive, backfill, bars, coverage, history, history_write, keeper, venues
 from desk.bars import Source
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
@@ -586,7 +586,10 @@ if __name__ == "__main__":
         backfill._broker(home, now),
         backfill._archive,
         now,
-        ((Source.BACKFILL, archive.five_pull(now)),),
+        (
+            (Source.IBKR, history.recent(now, home)),
+            (Source.BACKFILL, archive.five_pull(now)),
+        ),
     )
     sys.stdout.write(f"{said}\n")
     sys.exit(0 if " green," in said else 1)

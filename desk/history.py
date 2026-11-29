@@ -20,6 +20,7 @@ from typing import BinaryIO, TypeVar, cast
 from desk import conformance_tape, listing, paper, venues
 from desk.lines import LINES, POUND, Line
 from desk.rollup import Candle
+from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
 
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
@@ -336,3 +337,46 @@ def run(
         return pull(asks, fetch, keep, limit)
 
     return paper.dial(talk)
+
+
+def recent(
+    now: datetime, home: Path, wait: Wait = time.sleep
+) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:
+    """THE MONITOR'S BROKER: one line's finished bars of a pulled intraday span (the last REACH
+    days, a bar still forming left out), in the line's currency, as the writer takes them. A span
+    the broker is not asked for (an hour or more, rolled up locally), a desk round, or no gateway
+    is a Refused in words, so the archive behind it is tried."""
+
+    def pull(line: Line, span: str) -> Sequence[Five | Timed] | Refused:
+        if span not in PULLED or span in DAILY:
+            return Refused(f"the broker is not asked for {span} bars here: they are rolled up")
+        door, day = paper.Door(CLIENT), now.date() + timedelta(1)
+
+        def talk(wire: BinaryIO, send: paper.Send) -> Got:
+            paper.start(wire, send, door)
+            got = ask(wire, send, line, day, day - timedelta(REACH[span]), span)
+            slowed(got, wait)
+            return got
+
+        try:
+            if not quiet(now):
+                raise Busy(_busy())
+            got = paper.dial(talk)
+            one = listing.kept(home, now, LINES, door).get(line.symbol)
+        except (Busy, OSError) as err:
+            return Refused(f"the broker was not asked: {err}")
+        if isinstance(got, Refused):
+            return got
+        if one is None or isinstance(one, listing.Unlisted):
+            return Refused(getattr(one, "reason", f"{line.symbol}: its unit is unknown"))
+        step = timedelta(seconds=SPANS[FIVE if span == "5m" else span].seconds)
+        done = [scaled(c, one.magnifier) for c in cast(tuple[Candle, ...], got)]
+        return [
+            Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+            if span == "5m"
+            else Timed(span, c.start, c.open, c.high, c.low, c.close, c.volume)
+            for c in done
+            if c.start + step <= now
+        ]
+
+    return pull
