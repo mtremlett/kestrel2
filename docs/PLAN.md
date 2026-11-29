@@ -624,7 +624,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       zoo-own-side): the pretend broker (#2479) and the paper account (paper-side-moves) each move and cancel
       one side's stop; the interface the day's step stands on says so, and its one contract test runs both, the
       zoo's stop moved and cancelled while the desk's rests (R-RUNNER-437). Edits only, no new desk/ file
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, tests/unit/test_broker*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      Its only caller names the side too (coordinator 366, 29 Nov; #2608's blind BLOCK, reproduced on main
+      ccf65b2d): desk/restop.py moves every line's stop on the desk's side, so a line the zoo alone holds
+      raises 'no stop rests to be moved' and stops the whole day's step (pattern 20), and the zoo's one share
+      beside the desk's holding sets the desk's stop from the zoo's fill. Each line's stop is moved on its
+      own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
+      to the interface by mypy, not by reading its parameter names. Before Mon 08:00
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
@@ -634,7 +640,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       wire: the desk-day job's zoo round; gate: the evening's 36 refusals (AAPL, TSLA, NVDA among them) replayed as a
       test pass, written first with their refusal words; an A6 blind review before the train
       Blocked (#2379, blind review, reverted): per-side counts need per-side stops and holders first (one broker stop per line under the newest buy's id; day._holders is 'last buyer'; zoo counts can go negative); the intraday round's refusal, PAPER's when this was written (R-MONEY-76), is MONEY's own since the hub split of 28 Nov, in the intraday rounds' module. Waits: operator
-      {id: zoo-own-side; after: money-side-protocol; files: desk/day.py, desk/orders.py, desk/book.py, tests/unit/test_orders*.py, tests/unit/test_day*.py, tests/unit/test_book*.py; check: tests/unit/test_day.py::test_the_evenings_36_zoo_refusals_replayed_each_send_one_share}
+      (hub-split 3, 29 Nov, O79: desk/day.py split; the zoo's round is desk/day_zoo.py, 'held already' and the last buyer desk/day_send.py)
+      {id: zoo-own-side; after: money-side-protocol; files: desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/book.py, tests/unit/test_orders*.py, tests/unit/test_day*.py, tests/unit/test_book*.py; check: tests/unit/test_day.py::test_the_evenings_36_zoo_refusals_replayed_each_send_one_share}
 - [ ] Connors' Double 7's as a desk rule (R-RUNGS-10): `desk/eponymous_connors_double_7.py` is a
       MONEY file, but the ladder finds every eponymous desk module, and RUNGS' published list
       must name it and its test count 21, so neither lane's pull request is green
@@ -818,7 +825,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       profit; a fall from the book's highest point alerted on paper (BIC-03, BIC-04, BIC-05). BIC-05 on main (#1516); BIC-04 on main for closed trades (#1542, #1569) and open holdings (#1596); BIC-03 interest told daily at `RISK_FREE` beside profit (#1560, #1584). Remains: `RISK_FREE` in every Sharpe (lab, R-MONEY-65), then drop "interest inside the day's profit" from the box: interest stays beside profit as its own column and daily line, since profit must equal the ledger (#1861, decided). `RISK_FREE` in every Sharpe is RUNGS's request R-MONEY-65; the saved record is money-saved-fx, done
       (plan steward, 27 Nov, builders lead's order: SimCity globs dropped, the box names no SimCity work; interest is the day's column, its check in test_day.py)
       (hub-split, 28 Nov, O79/O77 A5's split (3): the book's file and test dropped: the Remains name the day's column and lab/'s Sharpe, no book work)
-      {id: money-honest; waits: R-MONEY-65; files: desk/day.py, tests/unit/test_day.py,
+      (hub-split 3, 29 Nov, O79: desk/day.py split; RISK_FREE and the told drawdown, currency and interest are desk/day_told.py)
+      {id: money-honest; waits: R-MONEY-65; files: desk/day_told.py, tests/unit/test_day.py,
       tests/scenes/test_scenes.py; check: tests/unit/test_day.py::test_interest_is_its_own_column_beside_profit_at_risk_free}
 - [x] Currency and interest kept in the day's saved record, beside profit, so a later day
       reads them back unchanged; no golden day's numbers move (R-MONEY-66, split from
