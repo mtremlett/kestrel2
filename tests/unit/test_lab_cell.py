@@ -300,3 +300,23 @@ def test_the_code_versions_read_each_file_once(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(ast, "parse", counting)
     assert cell.rungs() == cell.RUNGS
     assert len(parsed) == len(set(parsed)), f"{len(parsed)} parses of {len(set(parsed))} files"
+
+
+def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Row 101's control buys every close it may: a trade a night, never one long hold."""
+    from dataclasses import replace as swap
+
+    from lab.spec import Holding
+
+    spec = rulebook.specs()["bll_moving_average"]
+    bars = _bars([10] * 200 + [11, 12, 13, 14, 5, 5])
+    days = [bar.day for bar in bars]
+    held = cell.run(_cell(0, 205, "bll_moving_average"), bars).trades
+    assert len(held) == 1 and held[0].bought == days[200], "next_open: one long trade"
+    night = swap(spec, holding=Holding.OVERNIGHT)
+    monkeypatch.setattr(rulebook, "specs", lambda: {"bll_moving_average": night})
+    got = cell.run(_cell(0, 205, "bll_moving_average"), bars).trades
+    assert got == tuple(Trade(days[n], days[n + 1]) for n in range(200, 204))
+    assert cell.run(_cell(0, 203, "bll_moving_average"), bars).trades[-1] == Trade(days[203], None)
