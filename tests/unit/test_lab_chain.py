@@ -41,9 +41,9 @@ def _table() -> dict[str, object]:
 
 
 def test_ranges_are_the_published_value_and_a_step_either_side() -> None:
-    donchian = chain.ranges(BOOK["donchian_channel_breakout"])
+    donchian = rulebook.ranges(BOOK["donchian_channel_breakout"])
     assert donchian == {("entry", "n"): (13, 20, 30), ("exit", "n"): (13, 20, 30)}
-    assert chain.ranges(BOOK["keltner_channel_trend"]) == {
+    assert rulebook.ranges(BOOK["keltner_channel_trend"]) == {
         ("entry", "n"): (7, 10, 15),
         ("exit", "n"): (7, 10, 15),
     }
@@ -52,11 +52,11 @@ def test_ranges_are_the_published_value_and_a_step_either_side() -> None:
 def test_a_parameter_held_to_one_value_is_not_ranged() -> None:
     row = BOOK["donchian_channel_breakout"]
     pinned = replace(row, params={**row.params, "entry": {"n": 2}})  # 2 is the block's low
-    assert ("entry", "n") not in chain.ranges(pinned)
+    assert ("entry", "n") not in rulebook.ranges(pinned)
 
 
 def test_cells_are_every_variant_on_every_line(monkeypatch: pytest.MonkeyPatch) -> None:
-    ranged = {k: replace(v, ranges=chain.ranges(v)) for k, v in BOOK.items()}
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
     made = chain.cells(_table())
     assert len(made) == 18 and all(isinstance(c, Cell) for c in made)
@@ -71,7 +71,7 @@ def test_a_set_chains_into_its_variants_through_the_tapes(
 ) -> None:
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
-    ranged = {k: replace(v, ranges=chain.ranges(v)) for k, v in BOOK.items()}
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
     proven = published.proven.__wrapped__
     #: until `published.proven` knows a variant's base rule (asked of RUNGS), the base is proved
@@ -105,7 +105,7 @@ def test_the_centre_of_a_block_is_reported_never_the_best_corner(
     from test_lab_plateau import _verdict
 
     spec = BOOK["donchian_channel_breakout"]
-    ranged = replace(spec, ranges=chain.ranges(spec))
+    ranged = replace(spec, ranges=rulebook.ranges(spec))
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: {spec.name: ranged})
     made = variants.variants(ranged)
     corner = made[0].setting
@@ -146,7 +146,7 @@ def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
     ]
     table = sets / "EPON.json"
     table.write_text(json.dumps({"rules": rows, "trials": 99}))
-    ranged = {k: replace(v, ranges=chain.ranges(v)) for k, v in BOOK.items()}
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
     ran: list[str] = []
 
@@ -175,3 +175,10 @@ def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
     monkeypatch.setattr(chain, "report", lambda *_: ran.append("reported"))
     assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
     assert capsys.readouterr().out == "EPON: not chained, stopped after a unit: STOP\n"
+
+
+def test_the_book_resolves_every_variant_the_chain_names() -> None:
+    names = {c.strategy for c in chain.cells(_table())}
+    assert "donchian_channel_breakout[entry.n=13,exit.n=13]" in names
+    for name in names:
+        assert rulebook.rule(name).__name__ == "SpecRule"
