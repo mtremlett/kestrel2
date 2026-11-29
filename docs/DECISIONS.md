@@ -3073,3 +3073,13 @@ change may turn a file back to LF and may not add one). Tightened, not loosened:
 `test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
 desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
 again once it was restored.
+## 29 Nov - his ten London lines are studied in the master, never traded (greenkeeper builder 7, O159)
+His 12:4x: "update all and ensure greenkeeper works on them to green them all", for 22 lines, ten of
+them (AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU) on no list. Paper 4002 (client 241) lists
+each on LSE in pounds and gives its ISIN; the issuers' pages (leverageshares.com, BlackRock's) give
+each leverage and underlying. Options: (a) into LINES (no: the desk would size, rank and trade them,
+against the frozen lines of 13 Nov); (b) as research-list entries (no: those carry no ISIN or
+underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, the master's own
+lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
+each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
+UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).

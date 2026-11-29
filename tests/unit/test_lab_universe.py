@@ -16,7 +16,7 @@ import pytest
 from desk import bars as database
 from desk import store, venues
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, Line
+from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar
 from lab import universe
 
@@ -306,3 +306,14 @@ def test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason()
     held = {line.symbol: line for line in universe.FTSE350}
     assert (held["IHG"].venue, held["IHG"].currency) == ("LSE", "GBP"), "London's pound line"
     assert not set(universe.RETIRED) & set(held) and all(universe.RETIRED.values())
+
+
+def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
+    """His 12:4x, 29 Nov: the 22 lines he named, one list the greenkeeper keeps whole."""
+    his = "3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG"
+    assert [ln.symbol for ln in universe.WATCHLIST] == (his + " ICDU IUSU ICSU IESU PLTR").split()
+    master = {ln.symbol: ln for ln in (*LINES, *STUDIED)}
+    assert all(master.get(ln.symbol, ln) is ln for ln in universe.WATCHLIST), "one home of facts"
+    us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
+    assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
+    assert set(universe.WATCHLIST) - set(LINES) - set(STUDIED) <= set(universe.UNIVERSE)
