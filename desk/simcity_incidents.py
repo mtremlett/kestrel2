@@ -8,22 +8,27 @@ held one, the hourly P&L on mixed bases."""
 from __future__ import annotations
 
 import csv
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    conformance,
+    conformance_parts,
     day_parts,
     history_write,
+    keeper,
     keeper_live,
     live,
+    paper,
     pnl,
     store,
     store_parts,
     venues,
 )
 from desk.broker import Disconnected, Fill
+from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
 from desk.rollup import Candle
 from desk.spans import Timed
@@ -109,6 +114,53 @@ def link_lost(life: _Life, on: date) -> None:
         del life.pretend.holdings  # the link is restored
     life.promise(LINK_LOST, named and len(life.pretend.submitted()) == sent)
     life.live(on)
+
+
+SLOW_REASON = (
+    "a slow answer to the read of a cancelled order's reason never ends the conformance round"
+)
+
+
+def slow_reason(life: _Life, on: date) -> bool:
+    """The gateway is slow to give a cancelled order's reason as conformance-london notes a step
+    (20 November, TimeoutError: timed out): the note must be written, the reason marked unread,
+    and the round go on. False on a day London is shut: still owed."""
+    if on not in venues.sessions(YARDSTICK.venue, on, on):
+        life.live(on)  #: London keeps a holiday on a US session: no run is planned, still owed
+        return False
+    line = next(x for x in LINES if x.retail and x.leverage == 1 and x.venue == YARDSTICK.venue)
+    held = [x for x in life.begun(on) if x.venue == YARDSTICK.venue]
+    home = life.desk / f"slow-reason-{on}"
+    with bars.writing(home / keeper.HOT) as round_:
+        round_.daily(line, [b for b in life.market[held[0]] if b.day < on])
+    kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
+    record(home / keeper.DAILY / line.venue, kept)
+    refused = next(x for x in LINES if x.retail is False)
+    run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+
+    def slow(_door: object) -> dict[str, str]:
+        raise TimeoutError("timed out")
+
+    rows, _, note = conformance._noted(  # noqa: SLF001  #: the round's own note, as it writes a step
+        home,
+        home / "trades.csv",
+        run,
+        {},
+        lambda: datetime.combine(on, time(), UTC),
+        paper.Door(conformance.CLIENT),
+    )
+    real = vars(conformance)["reasons"]
+    vars(conformance)["reasons"] = slow  # the read times out
+    try:
+        note("a step", "cancelled")
+        told = rows[-1][4] == "reason not read: timed out"
+    except TimeoutError:  #: the round is ended by a slow reason: the promise fails
+        told = False
+    finally:
+        vars(conformance)["reasons"] = real
+    life.promise(SLOW_REASON, told)
+    life.live(on)
+    return True
 
 
 HISTORY_CUT = (

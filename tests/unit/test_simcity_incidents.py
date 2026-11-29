@@ -16,6 +16,7 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    conformance,
     conformance_parts,
     day,
     day_money,
@@ -401,3 +402,18 @@ def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:
             return none
 
     return read
+
+
+def test_a_slow_reason_read_never_ends_the_conformance_round_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """20 November: conformance-london died on TimeoutError: timed out; #1395 marks it unread."""
+    event = ((simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),)
+    monkeypatch.setattr(simcity, "EVENTS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SLOW_REASON not in str(result.broken)
+    assert simcity_incidents.SLOW_REASON in result.census["day.run"]
+    monkeypatch.setattr(conformance, "TimeoutError", KeyError, raising=False)  #: the handling gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SLOW_REASON in broken for broken in result.broken)
