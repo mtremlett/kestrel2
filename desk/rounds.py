@@ -85,12 +85,18 @@ def _fit(
 
 
 def _round(
-    desk: Desk, broker: placing.Paper, venue: str, now: datetime, only: Collection[str] = ()
+    desk: Desk,
+    broker: placing.Paper,
+    venue: str,
+    now: datetime,
+    only: Collection[str] = (),
+    step: list[book.Sent] | None = None,
 ) -> None:
     """A venue's orders for today, by the money path's own day, on the bars saved before today;
     the round goes on the record with the answer to each order. A line parked by the store, or
     with no bar of the session before, is left out and named. Then each held line's stop is
-    moved to 10% under its fill once (restop). A desk that dies in it runs it again."""
+    moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
+    desk step's one round list (R-RUNNER-576), handed to day.trade."""
     today = now.date()
     kept = desk.held(today)
     saved, out, last = _fit(kept, venue, today)
@@ -103,7 +109,9 @@ def _round(
         _note(desk.root, now, name, words)
 
     rates = desk.rates(today)
-    sent = day.trade(desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo)
+    sent = day.trade(
+        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step
+    )
     restop.move(desk.root, broker, LINES)  #: each held line's stop, under its fill (R-RUNNER-220)
     said, zoo = [
         [
