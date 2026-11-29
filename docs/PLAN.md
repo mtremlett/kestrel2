@@ -761,7 +761,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       by file family, each part its own box and check: this box keeps the callers and `day._stand_down`;
       money-hold-limits takes each rule's hold limit; money-gapped-collect takes `orders.gapped` at `book.collect`)
       (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
-      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged, so `_stand_down` is deleted
+      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged; so `_stand_down` is deleted
       only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
       {id: money-time-gaps; waits: 2026-11-29; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
