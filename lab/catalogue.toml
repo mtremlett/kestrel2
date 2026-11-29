@@ -451,46 +451,14 @@ wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
 # QUARRY: the old desk's library (kestrel2_notes/quarry/quantgpt-library-20nov.json, 175 entries) by
 # family: value 22, quality 15, momentum 20, technical 21, seasonality 18, event 20, flow 17, macro 14,
 # volatility 6, allocation 4, fundamental 5, growth 3, special situations 1, alternative (crypto,
-# prediction markets, memecoins, 24/7 tape) 9. Its rules only are read; its figures never are, and each
-# case below is worked by hand from the rule. A QUARRY row's source starts "QUARRY <family>:".
+# prediction markets, memecoins, 24/7 tape) 9. Its rules only are read; its figures never are.
 # Already rows above (technical): Minervini, Darvas, Weinstein, Faber's 10 months, the Turtles'
 # breakout (Donchian), Connors' RSI(2), Bollinger's squeeze; (momentum) Jegadeesh-Lehmann's reversal.
-# Not entered: value, quality, fundamental, growth, event, flow and special situations need company
+# To enter as set QUARRY technical, cases by hand: Brock, Lakonishok and LeBaron (1992)'s 200-day
+# average and 50-day range break with a ten-day hold. They wait: every row here joins set EPON
+# (lab/ladder_epon.py), whose list is the twenty published rules, until EPON leaves QUARRY rows out.
+# Not to enter: value, quality, fundamental, growth, event, flow and special situations need company
 # accounts or filings; cross-sectional momentum, low volatility and allocation rank many lines at once;
 # seasonality needs a calendar block; CANSLIM needs earnings; the other eleven technical rules (the golden
 # cross, O'Neil's cup, Livermore's pivots, MACD, ADX, KAMA, ...) need blocks lab/blocks.py lacks; the
-# alternative studies trade no line we hold. Each family entered is its own set: QUARRY technical.
-
-[brock_lakonishok_lebaron_vma]
-entry = "every_close"
-exit = "close_below_average"
-stop = "no_stop"
-filter = "close_above_average"
-source = "QUARRY technical: Brock, Lakonishok and LeBaron, Journal of Finance 47(5) (1992), the variable-length moving average 1-200: in the market while the close is over its 200-day average, out on a close under it"
-
-[brock_lakonishok_lebaron_vma.params]
-exit = { n = 200 }
-filter = { n = 200 }
-
-# 200 sessions at 100 (the close on its average, so no buy), 110 lifts it over its average 100.05
-# (buy), 105 stays over 100.075 (held), 99 falls under 100.07 (sell)
-[[brock_lakonishok_lebaron_vma.cases]]
-bars = [[101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [111, 109, 110], [106, 104, 105], [100, 98, 99]]
-wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
-
-[brock_lakonishok_lebaron_trb]
-entry = "highest_high"
-exit = "no_exit"
-stop = "time_stop"
-filter = "no_filter"
-source = "QUARRY technical: Brock, Lakonishok and LeBaron, Journal of Finance 47(5) (1992), the trading range break 1-50 with its ten-day hold: buy a close over the 50 sessions' highest high, sell after ten days held (the paper's highs were closes; here the bar's high)"
-
-[brock_lakonishok_lebaron_trb.params]
-entry = { n = 50 }
-stop = { n = 10 }
-
-# fifty sessions with a high of 11, a close of 12 over it (buy), ten days held whatever the close
-# (a fall to 7 among them), sold on the tenth; a close of 10 under the 13 high since does not buy again
-[[brock_lakonishok_lebaron_trb.cases]]
-bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [13, 11, 12], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [8, 6, 7], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10]]
-wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+# alternative studies trade no line we hold.
