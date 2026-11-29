@@ -3241,3 +3241,23 @@ ruling). `lab/tune.py` is no guard, so this loosens nothing of his.
 for profit.
 (7) **New modules are registered by the box that writes them.** `test_every_module_is_registered_in_the__manifest`
 refuses a registered module that is absent, and a lane may add its own module lines.
+
+## 29 Nov - a ladder cell starts no earlier than its market's first bar (RUNGS lane, rungs-market-start)
+
+A cell already started no earlier than its own line's first bar (`lab/ladder_parts._resolve`). Its market
+(`MARKETS`: SPY in New York, ISF in London) could begin later: ISF is held from 2 Jan 2009, and 253 of EPON's
+346 London lines are older, so their early years were judged with no market beside them and 29 of 1,040
+sampled cells FAULTed at the market rung (EPON canary premortem). Options: (a) start the cell at the later of
+its own first bar and its market's; (b) let the market rung skip the days its market lacks; (c) hold every
+London cell until ISF's history to its listing (28 Apr 2000) is held. Chosen (a): one rule, in the one place
+a cell's start is resolved, so no day is judged without its market and no rung grows an exception (b would be
+a second rule in a rung; c parks the lane on DATA). The market is the cell's own line's venue's, also when a
+proxy stands in (VUAG on SPY is still judged beside ISF). ISF's older history stays DATA's (IBKR first); once
+held, the same rule starts the London cells earlier with no code change. Taken by his standing ruling: "please
+always go with recommended to avoid waiting for me to attend" (13 Nov). Seen red first:
+`tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar` (the
+cell began 2010-01-01, before its market's first bar).
+
+The same run's runner-ops ruling (rungs-eponymous held on R-RUNGS-40; claim gap: rungs-grid-chain needs
+`lab/chain.py` and `tests/unit/test_lab_chain.py`) is outside this claim: left to runner ops to add those files
+to rungs-grid-chain's claim, by his standing ruling above.

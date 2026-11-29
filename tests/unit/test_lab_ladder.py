@@ -301,6 +301,14 @@ def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: 
     assert said.startswith("proxy: SPY for VUAG <br>")
 
 
+def test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar(tmp_path: Path) -> None:
+    pounds = {bar.day: Decimal("0.8") for bar in EDGE}
+    book = {VUSA: EDGE, ISF: NOISE[1000:]}  #: London's market begins 1,000 days after VUSA
+    ladder.run(tmp_path, _door(book), pounds, _set(VUSA))
+    (row,) = _rows(tmp_path)
+    assert row.get("error") is None and row["from"] == NOISE[1000].day.isoformat(), row
+
+
 def test_every_trial_is_counted_before_any_is_run_and_the_count_never_begins_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

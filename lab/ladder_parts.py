@@ -41,11 +41,13 @@ class Shared:
 
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
-    """The cell as judged from its first bar, with its bars (a proxy's where one stands in)."""
+    """The cell as judged from its first bar and its market's (no day is judged without its
+    market), with its bars (a proxy's where one stands in)."""
     own = bars(c.line)
+    beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
-    start = max([c.start, *(bar.day for bar in own[:1])])
+    start = max([c.start, *(bar.day for bar in [*own[:1], *beside[:1]])])
     return Cell(c.strategy, c.line, start, c.end), own, proxy
 
 
