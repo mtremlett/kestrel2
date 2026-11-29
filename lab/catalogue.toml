@@ -468,7 +468,7 @@ entry = "highest_high"
 exit = "no_exit"
 stop = "time_stop"
 filter = "no_filter"
-source = "QUARRY: Brock, Lakonishok and LeBaron, Simple Technical Trading Rules (Journal of Finance, 1992), the trading range break: buy on a close over the 50 sessions' highest high, hold ten sessions"
+source = "QUARRY: Brock, Lakonishok and LeBaron, Simple Technical Trading Rules (Journal of Finance, 1992), the trading range break, long side: buy on a close over the 50 sessions' highest high (the paper's maximum close, read by the highest_high block), hold ten sessions"
 
 [bll_range_break.params]
 entry = { n = 50 }
@@ -485,7 +485,7 @@ entry = "every_close"
 exit = "close_below_average"
 stop = "no_stop"
 filter = "close_above_average"
-source = "QUARRY: Brock, Lakonishok and LeBaron, Simple Technical Trading Rules (Journal of Finance, 1992), the variable moving average (1, 200, 0): in the market while the close is over its 200-day average, out when under"
+source = "QUARRY: Brock, Lakonishok and LeBaron, Simple Technical Trading Rules (Journal of Finance, 1992), the variable moving average (1, 200, 0), long side: in the market while the close is over its 200-day average, out when under"
 
 [bll_moving_average.params]
 exit = { n = 200 }

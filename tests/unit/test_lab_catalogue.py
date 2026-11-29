@@ -111,6 +111,7 @@ def test_quarry_rows_carry_hand_derived_cases() -> None:
     """B6: the old desk's families enter as rows whose source is marked QUARRY, each proven on its
     own hand-worked cases (`Spec.parse`), none a published rule's twin, and none listed in EPON."""
     quarry = {n for n, row in BOOK.items() if row["source"].startswith(ladder_epon.QUARRY)}
-    assert quarry >= {"bll_range_break", "bll_moving_average"}
+    assert quarry >= {"bll_range_break", "bll_moving_average"}  #: a mistyped mark is not one
+    assert quarry == {n for n, row in BOOK.items() if "quarry" in row["source"].lower()}
     assert all(Spec.parse({"name": n, **BOOK[n]}).cases for n in quarry)
     assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
