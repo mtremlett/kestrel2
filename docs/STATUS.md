@@ -271,7 +271,7 @@ The 2,810 failures were one cause (#2638): the clone's pre-#1210 code read the n
   SPY and QQQ; name lines that stay (AAPL, NVDA) so DATA can take them out of the twenty.
 - [ ] R-GRID-7 (later, 2026-11-16 12:00 UK): `lab/cell.py` `rungs()` stats per candidate per module; cache `_file`
   so the import takes seconds, not minutes, on the PC.
-- [ ] R-GRID-9 (blocking, 2026-11-26 17:00 UK): `published.proven` accepts a variant name by proving its base rule (`name.partition("[")[0]`); `rulebook.specs()` carries ranges (`chain.ranges`), so `chain.sweep` runs variants outside tests.
+- [x] R-GRID-9 (blocking, 2026-11-26 17:00 UK): `published.proven` accepts a variant name by proving its base rule (`name.partition("[")[0]`): met in #2302 (lab/published.py:140, verified on main 29 Nov 13:3x); its second half, `rulebook.specs()` carrying ranges, is R-RUNGS-50 below.
 ### Requests to RUNNER
 - [ ] R-GRID-8 (blocking, 21 Nov 11:00 UK): bring the week's clone (HEAD 5e4a6e61) to current main, restart `lab.sweep --days 7`; keep its stdout/stderr files (#1562).
 ### Requests to DATA
