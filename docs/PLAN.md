@@ -732,18 +732,20 @@ day's trading and reconciliation are built, and any broker can stand behind them
       that deal every line's months alike, which worlds and code/data versions in the record
       {id: money-worlds; files: desk/simcity.py, tests/unit/test_simcity*.py;
       after: money-simcity}
-- [ ] Small and illiquid trades: a trade whose expected gain is under twice its round-trip
+- [x] Small and illiquid trades: a trade whose expected gain is under twice its round-trip
       cost is flagged, and no position is above 1% of its line's twenty-day traded value
-      (SIZ-10, TRD-10). On main: the 1% cap in `orders.size` (`orders.traded_value`, `LIQUIDITY`, #1690) and in `orders.gate`, which takes `traded` (#1796), fed by nothing yet. Remains: `day._buy` feeding it (restore 3bf88fa2's day.py change; fixtures volume 10**7 in test_restop, test_running, test_running_tell, which needs a card claiming them); the expected-gain flag (TRD-10): `orders.thin(order, gain)` is on main (#1891, pure, flags rather than skips, not yet called: a Decision carries no expected gain; remains the gain's source and a caller)
+      (SIZ-10, TRD-10). On main: the 1% cap in `orders.size` (`orders.traded_value`, `LIQUIDITY`, #1690) and in `orders.gate`, which takes `traded` (#1796), fed by `day._buy` (#1918), its check in test_day.py (#2580); the expected-gain flag (TRD-10) is the box money-thin-gain (`orders.thin`, #1891)
       (runner ops 108, 23 Nov, stall watch 01:0x: claim adds tests/unit/test_restop.py; the two running tests' fixtures are PAPER's, set first by paper-small-volume)
       (plan steward, 27 Nov, builders lead's order: wide globs narrowed: orders.size/gate/thin, day._buy, the gain's source in strategy.py, SimCity's traded_value in simcity.py, and the fixtures the box names)
       (hub-split, 28 Nov, O79/O77 A5's split (2): this box keeps the 1% cap fed by `day._buy`, its check in test_day.py;
       SimCity's file and test dropped, which its check does not need; the expected-gain flag is money-thin-gain)
       (coordinator 337, 29 Nov 00:5x, the doctor's real loop: the cap is fed on main (#1918, `day._buy` calls `size` with
-      `traded_value`), so a session ends MET and nothing ticks: its named check does not exist. Remains only that check,
+      `traded_value`), so a session ends MET and nothing ticks: its named check does not exist. Owed then: that check,
       written in tests/unit/test_day.py, seen failing with the feed planted out, and the tick in the same change; never MET)
       {id: money-small; waits: 2026-11-29; after: paper-running-move; files: desk/orders.py, desk/day.py, tests/unit/test_orders.py,
-      tests/unit/test_day.py, tests/unit/test_restop.py; check: tests/unit/test_day.py::test_a_buy_is_capped_at_one_percent_of_twenty_day_traded_value}
+      tests/unit/test_day.py, tests/unit/test_restop.py; check: tests/unit/test_day.py::test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value}
+      (coordinator 354, 29 Nov 04:2x, the doctor's real loop 04:20: #2580 wrote the check under another name; it is the same proof,
+      seen failing with day._buy's feed planted out (#2580's body), passing on main b126fd4e; the check points at it and the box ticks)
       (runner ops, 27 Nov: claim gap, strategy.py and its tests are MONEY files (manifest/money.toml:5), no RUNGS request needed)
       (coordinator 54, 22 Nov: not his: SIZ-10 and TRD-10 fix the numbers, a flag under twice the round-trip cost and a cap at 1% of the twenty-day traded value)
 - [ ] A trade whose expected gain is under twice its round-trip cost is flagged (TRD-10; split from money-small by
