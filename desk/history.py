@@ -25,6 +25,7 @@ from desk.store import Answer, Bar, Refused
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
 PACING = 11.0  #: seconds the pull slows after the broker says pacing (its small-bar limit)
 ASK, BARS, NEWS, ID = 20, "17", "4", 9001
+HEAD_ASK, HEAD, HEAD_DONE = 87, "88", 90  #: a line's first bar: the question, answer, its close
 #: A bar's fields in the answer: its day, open, high, low, close, volume, the average and a count.
 WIDTH = 8
 #: The pound in dollars is asked as a forex pair (GBP.USD at IDEALPRO), of the midpoint: it has no
@@ -67,6 +68,49 @@ class Busy(Exception):
 Wait = Callable[[float], object]  #: what lets time pass between asks
 
 
+def _contract(line: Line) -> tuple[object, ...]:
+    """The line as every history question names it: the broker's spelling, a share or fund
+    under its venue's board and currency; the pound as its forex pair."""
+    if line == POUND:
+        return CASH
+    primary = listing.PRIMARY[line.venue]
+    return (0, listing.name(line), "STK", "", 0, "", "", "SMART", primary, line.currency)
+
+
+def first(wire: BinaryIO, send: paper.Send, line: Line) -> date | Refused:
+    """The day of the broker's first bar of a line's trades, over an open conversation, or its
+    words for refusing. No page before it holds a bar, and the broker answers a page wholly
+    before it with silence, never its 162 (O75, 28 Nov: FERG, DATA, POLN, SUPN, PNN)."""
+    send(paper.message(HEAD_ASK, ID, *_contract(line), "", "", 0, 1, "TRADES", 2))
+    while True:
+        fields = paper.receive(wire)
+        if fields[0] == HEAD and fields[1] == str(ID):
+            if len(fields) != 3 or not fields[2].isdigit():
+                raise ValueError(
+                    f"the broker's first bar of a shape the desk cannot read: {fields}"
+                )
+            send(paper.message(HEAD_DONE, ID))  # answered: closed, or the next is a duplicate
+            return datetime.fromtimestamp(int(fields[2]), UTC).date()
+        if fields[0] == NEWS and fields[2] == str(ID):
+            return Refused(f"the broker's {fields[3]}: {fields[4]}")
+        paper.other(fields)
+
+
+def firsts(lines: Sequence[Line], now: datetime, door: paper.Door) -> dict[str, date]:
+    """Each line's first bar at the broker, by symbol, asked on one conversation as the door's
+    client; a line it refuses has none known, so its pages are asked as any other's. Not
+    asked in a desk round: it raises Busy, and nothing is sent."""
+    if not quiet(now):
+        raise Busy(_busy())
+
+    def talk(wire: BinaryIO, send: paper.Send) -> dict[str, date]:
+        paper.start(wire, send, door)
+        got = {line.symbol: first(wire, send, line) for line in lines}
+        return {symbol: day for symbol, day in got.items() if isinstance(day, date)}
+
+    return paper.dial(talk)
+
+
 def request(line: Line, day: date, since: date, timeframe: str = "1d") -> bytes:
     """The ask for a line's daily bars from since to the end of the day before day (every bar
     of a session still open, or not yet begun, is left out), of the trades (the pound's: a
@@ -76,14 +120,10 @@ def request(line: Line, day: date, since: date, timeframe: str = "1d") -> bytes:
     span = (day - since).days
     length = f"{span} D" if span <= 365 else f"{span // 365 + 1} Y"
     end = f"{day:%Y%m%d} 00:00:00 UTC"
-    primary = listing.PRIMARY[line.venue]
-    contract = (0, listing.name(line), "STK", "", 0, "", "", "SMART", primary, line.currency)
-    if line == POUND:
-        contract = CASH
     return paper.message(
         ASK,
         ID,
-        *contract,
+        *_contract(line),
         "",
         "",
         0,
