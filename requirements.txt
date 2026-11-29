@@ -14,3 +14,7 @@ pytest==8.3.4
 numpy==2.1.3
 # parquet reading for the head start's old stores, lab/headstart.py only (his ruling, 14 November; docs/DECISIONS.md)
 pyarrow==22.0.0
+# the test runner across every core (draft: measured before it is proposed)
+pytest-xdist==3.6.1
+# pytest-xdist's process channel, its one dependency
+execnet==2.1.1
