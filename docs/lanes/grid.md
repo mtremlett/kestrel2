@@ -338,3 +338,7 @@ Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pas
 ### 2026-11-29 — grid-week wait dated 2026-11-28 (#2638)
 
 Options: leave the wait at 29 Nov, or date it 28 Nov as the runner's hold ordered. Chose 28 Nov (his "always go with recommended"): the cause of the 2,810 failures is found and fixed on main, so only the clone's restart is outstanding.
+
+### 2026-11-29 — an overnight trade's sale day is the next bar's day (#2648)
+
+Options: price the sale on the same day as the buy, or on the next bar's day. Chose the next bar's day (the rung prices from `bought`; the overnight rule is sold at the next open). No new ruling beyond his standing one. Found, not fixed: `rung_late.py`, `stop_rules.py`, `rung_fit.py` still assume next-open trades; fix before row 101 (RUNGS).
