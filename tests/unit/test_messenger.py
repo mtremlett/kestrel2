@@ -411,3 +411,31 @@ def test_the_evening_message_tells_a_stops_fill_with_its_buy_and_result_after_co
         )
         in told.text
     )
+
+
+def test_each_fill_of_today_is_told_once_in_one_line_zoo_and_desk_alike(tmp_path: Path) -> None:
+    monday, post = date(2026, 11, 30), _posts()
+    book._record(
+        tmp_path,
+        [
+            Fill("E0", "20261127-ma_cross-VUSA", "VUSA", 2, Decimal(80), date(2026, 11, 27)),
+            Fill("E1", "20261130-zoo_gap_and_go_5m-3LGO", "3LGO", 1, Decimal("41.25"), monday),
+            Fill("E2", "20261130-ma_cross-VUSA-r1", "VUSA", -2, Decimal("80.5"), monday),
+            Fill("E3", "20261130-ma_cross-ISF-stop", "ISF", -3, Decimal("8.12"), monday),
+        ],
+    )
+    first = _at("2026-11-30 08:05")
+    told = messenger.fills(tmp_path, first, post)
+    assert [(d.name, d.text) for d in told] == [
+        ("fill E1", "08:05 UK · 3LGO · zoo_gap_and_go_5m · BUY · 1 share · 41.25"),
+        ("fill E2", "08:05 UK · VUSA · ma_cross · SELL · 2 shares · 80.5"),
+        ("fill E3", "08:05 UK · ISF · ma_cross · SELL · 3 shares · 8.12"),
+    ]
+    assert messenger.fills(tmp_path, first + timedelta(minutes=5), post) == told
+    assert post.call_count == 3  #: never twice, and the 27th's fill never told on the 30th
+
+
+def test_a_fill_whose_order_id_names_no_rule_is_told_by_its_order_id(tmp_path: Path) -> None:
+    book._record(tmp_path, [Fill("E9", "a-sale", "ISF", -1, Decimal(8), date(2026, 11, 30))])
+    (told,) = messenger.fills(tmp_path, _at("2026-11-30 14:30"), _posts())
+    assert told.text == "14:30 UK · ISF · order a-sale · SELL · 1 share · 8"
