@@ -624,3 +624,17 @@ def test_a_stop_that_sells_on_its_buys_day_past_the_gap_loss_halts_buying_from_t
     order = Order("o-1", A, 3, *map(Decimal, (50, 1, 45)))  #: limit 5% of 1,000 = 50; lost 90
     book.send(tmp_path, broker, order, Settings(Decimal(1000)), lambda *_: None)
     assert halt.in_force(tmp_path), "the gap sold at the send stands the desk down"
+
+
+def test_a_gap_whose_rate_is_missing_is_refused_before_the_ledger_is_written_and_judged_on_the_next(
+    tmp_path: Path,
+) -> None:
+    broker = _Gapping(WEEK, {})
+    broker.open(TUE)
+    order = Order("o-1", A, 3, *map(Decimal, (50, 1, 45)))
+    with pytest.raises(ValueError, match="no GBP rate"):
+        book.send(tmp_path, broker, order, Settings(Decimal(1000)))
+    assert book.fills(tmp_path) == (), "a sale recorded unjudged is never judged"
+    book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, order, Settings(Decimal(1000)))
+    assert halt.in_force(tmp_path)
