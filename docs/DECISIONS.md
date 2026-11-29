@@ -3118,3 +3118,13 @@ underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, t
 lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
+
+## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
+124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
+pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
+`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
+shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
+it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
+**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
+134 s). The measured result is read on this PR's own run.
