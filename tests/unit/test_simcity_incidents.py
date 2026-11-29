@@ -27,7 +27,7 @@ from desk import (
     paper,
     simcity,
     simcity_incidents,
-    simcity_parts,
+    simcity_night,
     store,
     venues,
     watch,
@@ -306,7 +306,7 @@ def test_a_session_the_store_withdrew_is_a_still_day_the_world_lives_past() -> N
     sessions = venues.sessions(YARDSTICK.venue, date(2019, 5, 20), date(2019, 5, 28))
     bars_ = [Bar(d, *(Decimal(10 + i),) * 4, 5) for i, d in enumerate(sessions)]
     gone = bars_.pop(3)
-    world = simcity_parts._restored(YARDSTICK, bars_)  # noqa: SLF001 - the world's own mending
+    world = simcity_night._restored(YARDSTICK, bars_)  # noqa: SLF001 - the world's own mending
     assert [b.day for b in world] == list(sessions)
     assert world[3] == Bar(gone.day, *(bars_[2].close,) * 4, 0)
     assert day_money.close({YARDSTICK: world}, YARDSTICK, sessions[-1]) == bars_[-1].close

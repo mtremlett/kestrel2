@@ -11,7 +11,7 @@ from functools import partial
 
 from desk import book, orders, strategy
 from desk.orders import Order, pennies
-from desk.simcity_life import _Life, widen
+from desk.simcity_world import _Life, widen
 
 THROUGH = "a gap opens below a resting stop"
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
