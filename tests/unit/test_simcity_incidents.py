@@ -366,3 +366,41 @@ def test_four_data_faults_are_refused_or_named_never_traded(
     result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
         assert any(words in broken for broken in result.broken), f"RED without: {words}"
+
+
+def test_a_link_lost_as_the_day_reads_the_broker_ends_that_day_by_name_and_goes_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """24 November: desk-day died on Disconnected (2110); the scenario is green when the day names
+    it with nothing sent and the next day runs, and the census counts it."""
+    monkeypatch.setattr(
+        simcity, "EVENTS", ((simcity_incidents.LINK_LOST, simcity_incidents.link_lost),)
+    )
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.LINK_LOST not in str(result.broken)
+    assert simcity_incidents.LINK_LOST in result.census["day.run"]
+
+
+def test_a_link_lost_read_as_a_broker_that_agrees_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name, none in (("strangers", ()), ("_compare", ({}, (), set(), ()))):
+        monkeypatch.setattr(book, name, _masked(getattr(book, name), none))
+    monkeypatch.setattr(
+        simcity, "EVENTS", ((simcity_incidents.LINK_LOST, simcity_incidents.link_lost),)
+    )
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    promise = f"{simcity_incidents.LINK_LOST} (in 3 worlds"
+    assert any(broken.startswith(promise) for broken in result.broken), result.broken
+
+
+def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:
+    def read(root: Path, broker: Any) -> Any:
+        try:
+            return real(root, broker)
+        except ConnectionError:  #: the mask: a read that failed is taken to show nothing amiss
+            return none
+
+    return read

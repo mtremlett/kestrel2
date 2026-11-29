@@ -1,7 +1,8 @@
-"""simcity_incidents: SimCity's scenario for the night of 23 November, when desk-day died on
+"""simcity_incidents: SimCity's scenarios for the nights of 23 November, when desk-day died on
 ValueError 'not the desk's records' (the live records.csv was written before the FX columns), and
-its four data faults (R-RUNNER-336): a window cutting a history, a unit change, a rolled bar
-against a held one, the hourly P&L on mixed bases."""
+24 November, when it died on Disconnected (the gateway's 2110, as the day read the broker); and its
+four data faults (R-RUNNER-336): a window cutting a history, a unit change, a rolled bar against a
+held one, the hourly P&L on mixed bases."""
 
 from __future__ import annotations
 
@@ -10,8 +11,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import bars, day_parts, history_write, pnl, store, store_parts
-from desk.broker import Fill
+from desk import bars, day_parts, history_write, pnl, store, store_parts, venues
+from desk.broker import Disconnected, Fill
 from desk.lines import LINES
 from desk.rollup import Candle
 from desk.store import Bar
@@ -39,6 +40,32 @@ def old_records(life: _Life, on: date) -> None:
     life.live(on)
 
 
+LINK_LOST = "a link lost as the day reads the broker ends that day by name; nothing is sent"
+_2110 = "the gateway says 2110: Connectivity between Trader Workstation and server is broken."
+
+
+def link_lost(life: _Life, on: date) -> None:
+    """The gateway's 2110 (24 November, desk-day, Disconnected) arrives as the day reads what the
+    broker holds, before any order: the day must end naming it, nothing sent;
+    the link restored, the same day then runs."""
+    sent = len(life.pretend.submitted())
+
+    def broken() -> object:
+        raise Disconnected(_2110)
+
+    life.pretend.holdings = broken  # type: ignore[method-assign,assignment]  # the read fails
+    try:
+        life.attempt(on)
+    except Disconnected as lost:  #: the day's own word that it cannot know the broker's side
+        named = "2110" in str(lost)
+    else:
+        named = False
+    finally:
+        del life.pretend.holdings  # the link is restored
+    life.promise(LINK_LOST, named and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
 HISTORY_CUT = (
     "the keeper's roll window starts on a Monday, so it never cuts a week of a line's history"
 )
@@ -59,12 +86,15 @@ def _window(now: datetime) -> bool:
 
 
 def _unit() -> bool:
-    day, price = date(2026, 11, 2), Decimal(100)
-    shown = [price, price, price * 100, price, price, price, price, price]
-    given = [Bar(day + timedelta(n), c, c, c, c, 1) for n, c in enumerate(shown)]
-    kept, faults, parked = store.judge(_LINE, given, date(2026, 11, 12))
+    on, price = date(2026, 11, 16), Decimal(100)
+    days = venues.sessions(_LINE.venue, date(2026, 11, 2), on - timedelta(1))
+    given = [
+        Bar(d, c, c, c, c, 1)
+        for d, c in zip(days, [price, price, price * 100, *[price] * (len(days) - 3)], strict=True)
+    ]
+    kept, faults, parked = store.judge(_LINE, given, on)
     gone = given[2].day not in {b.day for b in kept}
-    return gone and parked is not None and any(store_parts.ASTRAY in f.what for f in faults)
+    return gone and parked is not None and store_parts.ASTRAY in parked.reason
 
 
 def _rolled(life: _Life) -> bool:

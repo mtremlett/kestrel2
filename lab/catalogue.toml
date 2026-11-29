@@ -447,3 +447,18 @@ stop = { n = [115, 230, 345] }
 [[zweig_breadth_thrust.cases]]
 bars = [[0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.3, 0.3, 0.3], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+# QUARRY: the old desk's library (kestrel2_notes/quarry/quantgpt-library-20nov.json, 175 entries) by
+# family: value 22, quality 15, momentum 20, technical 21, seasonality 18, event 20, flow 17, macro 14,
+# volatility 6, allocation 4, fundamental 5, growth 3, special situations 1, alternative (crypto,
+# prediction markets, memecoins, 24/7 tape) 9. Its rules only are read; its figures never are.
+# Already rows above (technical): Minervini, Darvas, Weinstein, Faber's 10 months, the Turtles'
+# breakout (Donchian), Connors' RSI(2), Bollinger's squeeze; (momentum) Jegadeesh-Lehmann's reversal.
+# To enter as set QUARRY technical, cases by hand: Brock, Lakonishok and LeBaron (1992)'s 200-day
+# average and 50-day range break with a ten-day hold. They wait: every row here joins set EPON
+# (lab/ladder_epon.py), whose list is the twenty published rules, until EPON leaves QUARRY rows out.
+# Not to enter: value, quality, fundamental, growth, event, flow and special situations need company
+# accounts or filings; cross-sectional momentum, low volatility and allocation rank many lines at once;
+# seasonality needs a calendar block; CANSLIM needs earnings; the other eleven technical rules (the golden
+# cross, O'Neil's cup, Livermore's pivots, MACD, ADX, KAMA, ...) need blocks lab/blocks.py lacks; the
+# alternative studies trade no line we hold.

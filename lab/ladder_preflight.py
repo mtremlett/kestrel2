@@ -14,6 +14,7 @@ from lab import folds, rung
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, _resolve
+from lab.market import Named
 from lab.rung import Rates
 
 
@@ -46,6 +47,36 @@ def preflight(todo: Sequence[Cell], bars: Bars, pounds: Rates) -> None:
         ((c, read) for c, read in inputs(todo, bars) if not _unrated(c, ((c.line, read),), pounds)),
         pounds,
     )
+
+
+#: How a line the set leaves out for a hole no source holds begins its note (R-RUNNER-575).
+LEFT_OUT = "left out"
+
+
+def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
+    """R-RUNNER-575: each cell whose own line (or its proxy) has a hole in its window that the
+    greenkeeper named (`market.named`), with why: no source holds it, so no fill will open the
+    set, and the line is not whole to judge; the set leaves those cells out, each named, and
+    judges the rest. A hole no one named still refuses the set (`preflight`)."""
+    said: dict[tuple[Line, date, date], str | None] = {}
+    for one in todo:
+        if (key := (one.line, one.start, one.end)) not in said:  #: a line's window, read once
+            said[key] = _named(one, bars, known)
+    return {one: why for one in todo if (why := said[(one.line, one.start, one.end)])}
+
+
+def _named(one: Cell, bars: Bars, known: Named) -> str | None:
+    """The named holes in the bars the cell reads, said; None when it has none."""
+    try:
+        c, own, _ = _resolve(one, bars)
+    except FAILED:
+        return None  #: its bars cannot be read: its cell's to say, as it does now
+    days, held = [b.day for b in own if c.start <= b.day <= c.end], known.get(c.line.symbol, ())
+    lost = [d for d in c.line.holes(days, days[0], days[-1]) if d in held] if days else []
+    if not lost:
+        return None
+    said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"
+    return f"{one.line.symbol} ({one.line.venue}): {LEFT_OUT}, {said}"
 
 
 def _unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], pounds: Rates) -> str | None:
