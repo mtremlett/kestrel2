@@ -39,14 +39,12 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
                 yield Cell(c.strategy, line, c.start, c.end), read
 
 
-def preflight(todo: Sequence[Cell], bars: Bars, pounds: Rates) -> None:
-    """The set runner's pre-flight (L20) over `inputs`: a gap in a line's bars refuses the set; a
-    day with no pound rate does not, it is its cell's named reason (`_unrated`), judged again
-    once the one writer fills it from the stored DEXUSUK series (`desk/backfill.py`)."""
-    folds.preflight(
-        ((c, read) for c, read in inputs(todo, bars) if not _unrated(c, ((c.line, read),), pounds)),
-        pounds,
-    )
+def preflight(todo: Sequence[Cell], bars: Bars) -> None:
+    """The set runner's pre-flight (L20) over every line of `inputs`: a gap in a line's bars
+    refuses the set; a day with no pound rate does not, it is its cell's named reason
+    (`_unrated`), judged again once the one writer fills it from the stored DEXUSUK series
+    (`desk/backfill.py`), and never hides the same line's missing session (O95 I2)."""
+    folds.preflight(inputs(todo, bars))
 
 
 #: How a line the set leaves out for a hole no source holds begins its note (R-RUNNER-575).
