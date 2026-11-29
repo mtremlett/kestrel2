@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
-from desk.broker import Crash, Disconnected, Fault, Fill, Pretend
+from desk.broker import Crash, Disconnected, Fault, Fill, Pretend, SideStopping
 from desk.lines import Line
 from desk.orders import Order, Sale
+from desk.placing import Paper
 from desk.store import Bar
 
 A, B = Line("A", "LSE", "GBP", 1), Line("B", "US", "USD", 1)
@@ -154,3 +156,22 @@ def test_the_zoos_stop_and_the_desks_stop_on_one_ticker_rest_apart() -> None:
     broker.cancel_stop("A")
     with pytest.raises(ValueError, match="A: no stop rests to be moved"):
         broker.restop("A", Decimal(46))
+
+
+@pytest.mark.parametrize("kind", [Pretend, Paper])
+def test_every_restopping_broker_moves_one_sides_stop_alone(kind: type) -> None:
+    """The interface names the side: both brokers take zoo= on a move and a cancel (the paper
+    one's behaviour is test_placing_restop's); the pretend one's zoo stop moves, then goes,
+    while the desk's rests."""
+    for name in ("restop", "cancel_stop"):
+        assert getattr(SideStopping, name).__annotations__["return"] == "None"
+        assert inspect.signature(getattr(kind, name)).parameters["zoo"].default is False
+    if kind is Pretend:
+        broker = _broker(
+            None, _order("20251110-s-A", A, 10, "45"), _order("20251110-zoo_x-A", A, 1)
+        )
+        restopping: SideStopping = broker
+        restopping.restop("A", Decimal(46), zoo=True)
+        assert broker.resting_stops(True)["A"][1] == Decimal(46)
+        restopping.cancel_stop("A", zoo=True)
+        assert broker.resting_stops() == {"A": (10, Decimal(45))}
