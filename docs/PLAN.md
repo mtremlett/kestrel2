@@ -636,8 +636,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       raises 'no stop rests to be moved' and stops the whole day's step (pattern 20), and the zoo's one share
       beside the desk's holding sets the desk's stop from the zoo's fill. Each line's stop is moved on its
       own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
-      to the interface by mypy, not by reading its parameter names. Before Mon 08:00
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      to the interface by mypy, not by reading its parameter names. `Restopping.restop` names the side; its callers
+      are desk/restop.py and SimCity's check (runner ops 387, K1). Before Mon 08:00
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
