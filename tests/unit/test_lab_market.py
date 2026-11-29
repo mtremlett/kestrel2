@@ -141,7 +141,7 @@ def test_what_cannot_be_the_market_it_took_is_refused() -> None:
     lost = market.judge(verdict, bars, YARDSTICK, up[:2500] + up[2501:], POUND)
     assert lost.answer is Answer.FAULT and (lost.line, lost.wide, lost.days) == (None, None, 0)
     assert f"VUAG has no bar on {hole} to set beside it" in lost.fault
-    #: L20: before a set starts, its input is read against the one calendar and the rates
+    #: L20: before a set starts, its input is read against the one calendar
     gap, span = up[:2502] + up[2503:], (up[0].day, up[-1].day)
     assert market.gaps(YARDSTICK, up, *span) == () == market.gaps(AAPL, [], *span)
     said = f"VUAG has no bar on {up[2502].day}, a session of LSE"
