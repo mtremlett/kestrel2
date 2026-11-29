@@ -643,6 +643,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2585 data-monitor: stale intraday spans are now filled by the 5-minute monitor. |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2587 DATA keeper receipt: append-only, no replace, readers never refuse the keeper. |
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
 |---|---|---|---|---|---|---|---|
