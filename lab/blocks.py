@@ -400,6 +400,7 @@ BLOCKS: Mapping[str, Spot] = {
     "darvas_stop": Spot(Kind.STOP, DarvasStop, {"n": _DAYS}),
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
+    "after_one_night": Spot(Kind.EXIT, Always, {}),  #: its sale, the bar after it bought
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
