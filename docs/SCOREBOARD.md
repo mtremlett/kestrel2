@@ -1285,3 +1285,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2523 every_close entry block and its fast firing (holding-overnight-row101 step 1); the row waits on GRID's cell.py (R-RUNGS-53). |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2524 rungs-b5 ticked: every variant held to the desk engine on the golden series in 20 s. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | money-zoo-cap-20 met: the zoo room test renamed to the name its box checks (#2527). |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2547 money-step-round built: day round and again round can share the step's one order cap.
