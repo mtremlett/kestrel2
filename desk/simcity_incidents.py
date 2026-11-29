@@ -30,6 +30,8 @@ from desk.spans import Timed
 from desk.store import Bar
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from desk.simcity import _Life
 
 OLD = "records kept before currency and interest are read, never refused, and the day goes on"
@@ -167,10 +169,19 @@ def _bases() -> bool:
     return len(rows) == 2 and all("since" in x for x in rows) and "since bought" in text
 
 
-def data_faults(life: _Life, on: date) -> None:
-    """Four data faults, each driven through the desk's own door: the desk names or refuses it."""
-    life.promise(HISTORY_CUT, _window(datetime.combine(on, datetime.min.time(), UTC)))
-    life.promise(UNIT_CHANGE, _unit())
-    life.promise(DISAGREE, _rolled(life))
-    life.promise(BASES, _bases())
-    life.live(on)
+def _lives(
+    words: str, holds: Callable[[_Life, date], bool]
+) -> tuple[str, Callable[[_Life, date], None]]:
+    def event(life: _Life, on: date) -> None:
+        life.promise(words, holds(life, on))
+        life.live(on)
+
+    return words, event
+
+
+DATA_EVENTS: tuple[tuple[str, Callable[[_Life, date], None]], ...] = (
+    _lives(HISTORY_CUT, lambda _life, on: _window(datetime.combine(on, datetime.min.time(), UTC))),
+    _lives(UNIT_CHANGE, lambda _life, _on: _unit()),
+    _lives(DISAGREE, lambda life, _on: _rolled(life)),
+    _lives(BASES, lambda _life, _on: _bases()),
+)

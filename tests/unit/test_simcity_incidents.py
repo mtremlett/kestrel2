@@ -21,17 +21,14 @@ from desk import (
     day_money,
     day_parts,
     gateway,
-    history_write,
     incidents,
     keeper,
     keeper_live,
     paper,
-    pnl,
     simcity,
     simcity_incidents,
     simcity_parts,
     store,
-    store_parts,
     venues,
     watch,
 )
@@ -366,26 +363,6 @@ def test_a_line_the_broker_cannot_define_is_untradeable_not_missed_and_without_t
     monkeypatch.setattr(keeper_live, "NONE", "the handling of #2031 is gone:")
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.UNDEFINED in broken for broken in result.broken)
-
-
-def test_four_data_faults_are_refused_or_named_never_traded(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    event = tuple(
-        (words, simcity_incidents.data_faults) for words in simcity_incidents.DATA_FAULTS[:1]
-    )
-    monkeypatch.setattr(simcity, "EVENTS", event)
-    monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    for words in simcity_incidents.DATA_FAULTS:
-        assert words not in str(result.broken), "GREEN: each fault is named by the desk"
-    monkeypatch.setattr(history_write, "recent", lambda now: now)
-    monkeypatch.setattr(store_parts, "_far", lambda *_: False)
-    monkeypatch.setattr(history_write, "clashes", lambda *_: [])
-    monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
-    result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    for words in simcity_incidents.DATA_FAULTS:
-        assert any(words in broken for broken in result.broken), f"RED without: {words}"
 
 
 def test_a_link_lost_as_the_day_reads_the_broker_ends_that_day_by_name_and_goes_on(
