@@ -21,7 +21,7 @@ from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows
 import desk
 from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, ladder, ladder_epon, ladder_sets, rulebook, rung, tape, verdict
+from lab import cell, ladder, ladder_epon, ladder_set_epon, rulebook, rung, tape, verdict
 from lab.cell import Cell, Record
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
@@ -88,7 +88,7 @@ def test_the_rows_are_the_rows_there_were_cold_warm_and_with_no_tapes(
     todo = tuple(Cell(rule, VUSA, ladder.START, ladder.END) for rule in rules)
 
     def asked(home: Path) -> str:
-        return ladder.run(home, _door(BOOK), {}, todo, CLOCK, ladder_sets.EPON)
+        return ladder.run(home, _door(BOOK), {}, todo, CLOCK, ladder_set_epon.EPON)
 
     asked(tmp_path / "cold")
     cold, made = (tmp_path / "cold" / "ladder" / "EPON.jsonl").read_bytes(), len(sims)
