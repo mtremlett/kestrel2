@@ -28,7 +28,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, Line
+from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import HEAVY as HEAVY
@@ -43,7 +43,7 @@ def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tu
     """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
     desk also trades is the instrument master's own line, so its facts have one home; the two
     may not disagree."""
-    master = {(line.symbol, line.venue): line for line in LINES}
+    master = {(line.symbol, line.venue): line for line in (*LINES, *STUDIED)}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
@@ -227,6 +227,16 @@ YARDSTICKS = _lines("LSE", "GBP", "ISF")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = tuple(
     dict.fromkeys(SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + FTSE350 + ETFS + YARDSTICKS)
+)
+#: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
+#: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
+#: every span. Not in UNIVERSE: being watched widens no study.
+WATCHLIST = tuple(
+    map(
+        {ln.symbol: ln for ln in (*UNIVERSE, *STUDIED, *LINES)}.__getitem__,
+        """3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG
+        ICDU IUSU ICSU IESU PLTR""".split(),
+    )
 )
 #: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
 #: traded: a reference series (R-RUNGS-5, R-PAPER-16), kept apart from the traded bars above.
