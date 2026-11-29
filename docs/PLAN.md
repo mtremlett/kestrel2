@@ -750,7 +750,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (hub-split, 28 Nov, O79/O77 A5's split (1): the 20-file claim clashed with 7 of MONEY's 9 startable boxes; split
       by file family, each part its own box and check: this box keeps the callers and `day._stand_down`;
       money-hold-limits takes each rule's hold limit; money-gapped-collect takes `orders.gapped` at `book.collect`)
-      {id: money-time-gaps; waits: 2026-11-29; after: paper-collect-callers; files: desk/day.py,
+      (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
+      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged, so `_stand_down` is deleted
+      only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
+      {id: money-time-gaps; waits: 2026-11-29; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
       desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller}
 - [ ] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
@@ -766,7 +769,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] A gap that jumps the stop is judged at `book.collect` by `orders.gapped` (STP-10; split from money-time-gaps by
       hub-split, 28 Nov): once the callers pass lines, settings and tell, `orders.gap_loss`/`gapped` read at `book.collect`,
       and SimCity's gap scenario holds it against the loss limit
-      {id: money-gapped-collect; waits: 2026-11-29; after: money-time-gaps; files: desk/orders.py, tests/unit/test_orders.py, desk/simcity.py,
+      {id: money-gapped-collect; waits: 2026-11-29; after: paper-collect-callers; files: desk/orders.py, tests/unit/test_orders.py, desk/simcity.py,
       tests/unit/test_simcity.py, tests/unit/test_simcity_gaps.py, desk/book.py, tests/unit/test_book.py; check: tests/unit/test_simcity_gaps.py::test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit}
 - [x] Fills realistic: spread and slippage in every fill, from the one cost model (TRD-09)
       {id: money-fills; files: desk/broker.py, desk/orders.py, desk/book.py,
