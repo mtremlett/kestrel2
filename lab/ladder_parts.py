@@ -42,11 +42,16 @@ class Shared:
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
     """The cell as judged from its first bar and its market's (no day is judged without its
-    market), with its bars (a proxy's where one stands in, beside the proxy's own market)."""
+    market), with its bars (a proxy's where one stands in, beside the proxy's own market). A
+    market the keeper refuses has no first bar to start from: the cell's own row and the basket's
+    retail rung each read it again and name that gap (#2293)."""
     own = bars(c.line)
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
-    beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+    try:
+        beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+    except keeper.Stale:  #: named where the market is judged, never here (#2293)
+        beside = ()
     start = max([c.start, *(bar.day for bar in [*own[:1], *beside[:1]])])
     return Cell(c.strategy, c.line, start, c.end), own, proxy
 
