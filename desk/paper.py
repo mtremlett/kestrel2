@@ -28,6 +28,7 @@ from desk.lines import Line
 
 HOST, PORT = "127.0.0.1", 4002  #: the paper port on this machine: the only door the desk dials
 DESK = 222  #: the desk's own client id at the gateway (docs/DECISIONS.md)
+ZOO_CLIENT = 224  #: the zoo's own client id: its stops rest under it
 VERSION = "176"  #: the one version of the gateway's language the desk reads
 #: How long the knock and every conversation wait at each step; a gateway silent for longer has
 #: not answered. Measured 15 Nov 2026 (docs/DECISIONS.md, R-RUNNER-180): the knock 0.01 s and a

@@ -347,10 +347,10 @@ class Paper:
 
     def _side(self, zoo: bool) -> tuple[Paper, int]:
         """The paper account as one side speaks to it, and the other side's client id: the zoo's
-        stops rest under the client id after the desk's (paper.stops_of), so only the side's own
+        stops rest under their own client id (paper.ZOO_CLIENT), so only the side's own
         are read, moved or cancelled."""
         client = self._door.client
-        mine, other = (client + 1, client) if zoo else (client, client + 1)
+        mine, other = (paper.ZOO_CLIENT, client) if zoo else (client, paper.ZOO_CLIENT)
         door = replace(self._door, client=mine)
         return Paper(
             self._listings, self._root, self._clock, door, self._stamp, self._within
