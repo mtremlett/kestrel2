@@ -1878,7 +1878,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the one door, once per job per hour, and the hourly report names every job late over 60 minutes; no new loop
       or seat. Its drive fails first on a planted job 61 minutes late that the report does not name
       {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
-- [ ] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
+- [x] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
       pytest of its own, and the checks that exist run in one pytest. Sun 29 Nov the card stock took 30 minutes a
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
