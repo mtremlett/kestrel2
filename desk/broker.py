@@ -98,12 +98,19 @@ class Broker(Protocol):
 
 
 class Restopping(Broker, Protocol):
-    """A broker that can move the stop resting on a line, as the day's step asks."""
+    """A broker that can move and cancel the stop resting on a line, as the day's step asks.
+    Each names the side whose stop it is, the desk's or the zoo's (orders.is_zoo): the two
+    rest apart on one ticker, and the other side's is never touched."""
 
-    def restop(self, symbol: str, level: Decimal) -> None:
-        """Move the line's one resting stop to level (the line's currency), for all the shares
-        held: the new one rests before the old is taken off, so the line is never bare. A line
-        with no stop resting is an error raised; one already at that level is left as it is."""
+    def restop(self, symbol: str, level: Decimal, zoo: bool = False) -> None:
+        """Move the side's one resting stop on the line to level (the line's currency), for the
+        shares that side holds: the new one rests before the old is taken off, so the line is
+        never bare. No stop of that side resting is an error raised; one already at that level
+        is left as it is."""
+
+    def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
+        """Cancel the side's resting stop on the line. None of that side resting is an error
+        raised."""
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ import pytest
 from desk import book, day, restop, venues
 from desk.broker import Pretend
 from desk.lines import Line
-from desk.orders import Settings
+from desk.orders import Order, Settings
 from desk.store import Bar
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
@@ -72,3 +72,19 @@ def test_a_stops_row_for_a_line_sold_to_nothing_is_history_and_never_sent(tmp_pa
     assert restop.move(tmp_path, broker, [LINE]) == {} and sends == []
     assert broker.resting_stops() == {}, "no stop was rested on a line held at 0"
     assert book.levels(tmp_path) == {"1-stop": Decimal("8.1")}, "the history is left as it was"
+
+
+def test_each_lines_stop_is_moved_on_its_own_buyers_side(tmp_path: Path) -> None:
+    """A line the zoo alone holds is moved on the zoo's side, not refused as the desk's; a zoo
+    share beside the desk's holding moves the zoo's stop and leaves the desk's where it rests."""
+    bars = _bars("8.5")
+    for name, buys in (("zoo", ["zoo_x"]), ("both", ["s", "zoo_x"])):
+        broker, root = Pretend({LINE: bars}, {}), tmp_path / name
+        broker.open(DAYS[21])
+        for strategy in buys:
+            order = Order(f"20250203-{strategy}-A", LINE, 1, Decimal(9), Decimal(1), Decimal("8.1"))
+            book.send(root, broker, order, ROOM)
+        restop.move(root, broker, [LINE])
+        assert broker.resting_stops(zoo=True)["A"][1] == Decimal("7.65")
+        assert broker.resting_stops().get("A", (0, Decimal("8.1")))[1] == Decimal("8.1")
+        assert ("A" in broker.resting_stops()) == (name == "both")

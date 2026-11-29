@@ -13,7 +13,7 @@ from desk import book
 from desk.book_parts import keep
 from desk.broker import Restopping
 from desk.lines import Line
-from desk.orders import stop_under
+from desk.orders import is_zoo, stop_under
 
 
 def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Decimal]:
@@ -43,7 +43,7 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     moved: dict[str, Decimal] = {}
     for symbol, (name, level) in due.items():
         if symbol in resting:
-            broker.restop(symbol, level)
+            broker.restop(symbol, level, is_zoo(name))  #: on its own buyer's side
             kept[name] = level
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])
             moved[symbol] = level
