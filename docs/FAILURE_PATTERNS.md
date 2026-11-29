@@ -42,8 +42,8 @@ attempt does not restore it the commit is reverted, never patched over.
 **8. Two homes for one fact.** The same number, list or rule written down in two places,
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
-→ *Caught by:* the manifest names one owner per concept; duplicates are merged on sight.
-→ *Caught by:* `test_constants_with_two_homes_never_rise`: a constant name in two modules may fall, never rise.
+→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
+own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
@@ -62,10 +62,10 @@ time: built in #111, its proof found 14 minutes short of seven days in #118, a h
 able to stop the week for good in #125. Three changes in a row to one file.
 → *Caught by:* `lab/sweep.py`'s tests run a compressed week (minutes for days) through the
 same code, a hung pass among them, so a defect shows there before the real run; and the
-runner halts a lane whose second `fix` touches a file another `fix` touched within ten
-landed changes.
-→ *Debt:* that halt reads the change's title, and #125 was titled `feat`; the daily audit
-caught it instead.
+runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
+→ *Debt:* that halt reads the change's title, and #125 was titled `feat` (the daily audit caught it).
+Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live
+(#1334, #1597; I14, a line the database lacks: `test_a_line_missing_from_history_is_a_named_fault_never_a_stop`).
 
 **12. The blocked box handed out again.** A box that cannot be finished inside its lane
 (seven days of time, a book not yet bought, another lane's change) is handed to session
