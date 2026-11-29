@@ -129,7 +129,7 @@ money-census-book, money-door-writer and money-loss-words are done (#1983, #1991
 - [ ] R-MONEY-72 (later, opened 23 Nov): `desk/broker.py` fills a London ETF market buy at once; make it leave such a buy unfilled until the hour IBKR fills, once a probe pins that hour (tapes trades-london-20261123-0835.csv vs -0906.csv).
 ### Requests to RUNGS
 - [x] R-MONEY-77: done in #2514 (the ladder's eponymous test accepts spec-only rows).
-- [ ] R-MONEY-65 (later, opened 2026-11-22, #1560, #1584): every Sharpe in lab/ subtracts `day.RISK_FREE` (BIC-03); `book.interest` is the cash side.
+- [ ] R-MONEY-65 (later, opened 2026-11-22, #1560, #1584): every Sharpe in lab/ subtracts `day_told.RISK_FREE` (re-exported by `desk.day`; hub-split 3) (BIC-03); `book.interest` is the cash side.
 - [ ] R-MONEY-33 (later): ladder, cells and fast grid also run `strategy.WIRING` names (a grid twin for `ema_9_21`) and the `EPONYMOUS` rules (R-RUNNER-87); promotion keeps refusing the first.
 - [ ] R-MONEY-34 (blocking): `lab/rung.py` and `lab/ladder.py` use `desk.carry.pounds_per_dollar` (R-RUNNER-45); F1: 32 US cells fail on 2025-04-21.
 - [ ] R-MONEY-13 (later): the first rung prices each leg with `orders.charges`; a sale is charged as a purchase.
