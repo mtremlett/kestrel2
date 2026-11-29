@@ -13,10 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import Rule, _run
-from lab import cell, ladder_epon, rulebook
+from lab import ladder_epon, rulebook
 from lab.spec import Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
@@ -68,7 +67,6 @@ PINNED: dict[str, str] = {
     "keltner_channel_trend": "740e0378cdb11415",
     "mansfield_rs_momentum": "91df48c7a44471e5",
     "minervini_breakout": "89b5f189c037b8a0",
-    "overnight_baseline": "5002430787796e62",
     "raschke_swing": "a90ea8d722dbccf4",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -117,12 +115,3 @@ def test_quarry_rows_carry_hand_derived_cases() -> None:
     assert quarry == {n for n, row in BOOK.items() if "quarry" in row["source"].lower()}
     assert all(Spec.parse({"name": n, **BOOK[n]}).cases for n in quarry)
     assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
-
-
-def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
-    """Row 101, the control: the first rung buys it at every close and sells it the next day,
-    one trade a night (the last still held), never one long hold or every other night."""
-    bars, line = _bars(0, 6), next(line for line in LINES if line.symbol == "AAPL")
-    got = cell.run(cell.Cell("overnight_baseline", line, bars[0].day, bars[-1].day), bars)
-    nights = zip([b.day for b in bars], [*[b.day for b in bars[1:]], None], strict=True)
-    assert got.trades == tuple(cell.Trade(bought, sold) for bought, sold in nights)

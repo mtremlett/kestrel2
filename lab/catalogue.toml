@@ -463,22 +463,6 @@ wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
 # cross, O'Neil's cup, Livermore's pivots, MACD, ADX, KAMA, ...) need blocks lab/blocks.py lacks; the
 # alternative studies trade no line we hold.
 
-[overnight_baseline]
-entry = "every_close"
-exit = "after_one_night"
-stop = "no_stop"
-filter = "no_filter"
-holding = "overnight"
-source = "GAP research, set-catalogue row 101 (R6 ON00, R5 A01, R3 #1, R7 G1, R2 A1): buy every line at every close with no filter, sell at the next open; the control every other overnight row must beat after costs"
-
-[overnight_baseline.params]
-
-# bought at every close, sold the bar after (held one night): the case alternates as the desk's
-# own engine steps it; the first rung's overnight holding (`lab.cell`) buys every close
-[[overnight_baseline.cases]]
-bars = [[11, 9, 10], [12, 10, 11], [10, 8, 9], [11, 9, 10]]
-wants = [1, 0, 1, 0]
-
 [bll_range_break]
 entry = "highest_high"
 exit = "no_exit"
