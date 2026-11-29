@@ -791,3 +791,6 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 
 ### 2026-11-29 — SimCity `never_refreshed` joins simcity_incidents.py (#2607)
 Options: A, add a sibling to the existing stale scenario in `desk/simcity_incidents.py` (chosen); B, change `desk/incidents/stale.py` (outside the claim). Why A: stale.py covers only a venue a session short, not one with no record at all (24 Nov desk-day, "AAPL: no US bars ... never refreshed"). Red proof is by masking the door's refusal, not by checking out the 24 Nov revision, since the desk already refuses rightly. Non-blocking review notes: the scenario's fresh records are unread (the bare venue is hit first); its body nearly repeats stale.py, so one helper could serve both.
+
+### 2026-11-29 — SimCity `slow_reason`: red by swapping the TimeoutError name (#2659)
+Options: edit product code inside the test, or make the module's `TimeoutError` name another class (chosen). Why: it removes the round's handling in the test and touches no product code.
