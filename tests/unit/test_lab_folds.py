@@ -117,6 +117,15 @@ def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_l
     assert faulty.worst.outside is empty and faulty.answer is Answer.FAULT and not faulty.passed
 
 
+def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions() -> None:
+    bars = _bars(SHAPE)[4:7]  #: Tuesday to Thursday, 5 to 7 January 2010
+    window = Cell("breakout_20_10", AAPL, bars[0].day, bars[-1].day)
+    late = (window, bars[1:])  #: a market set beside the window that begins a session into it
+    assert folds.gaps([late]) == (f"AAPL has no bar on {bars[0].day}, a session of US",)
+    with pytest.raises(folds.Gaps, match=f"^1 gap in the set's inputs.* {bars[0].day}"):
+        folds.preflight([late])  #: refused at once, never a night of market FAULTs
+
+
 def test_a_line_missing_a_session_is_a_gap_before_the_folds_start() -> None:
     bars = _bars(SHAPE)[4:7]  #: Tuesday to Thursday, 5 to 7 January 2010
     usd = (Cell("breakout_20_10", AAPL, bars[0].day, bars[-1].day), bars)

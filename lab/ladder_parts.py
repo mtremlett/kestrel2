@@ -41,11 +41,17 @@ class Shared:
 
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
-    """The cell as judged from its first bar, with its bars (a proxy's where one stands in)."""
+    """The cell as judged from its first bar, with its bars (a proxy's where one stands in): no
+    earlier than its market's first move either (its second bar), since the market rung sets each
+    day beside the market's move from the close before."""
     own = bars(c.line)
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
-    start = max([c.start, *(bar.day for bar in own[:1])])
+    try:
+        beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+    except keeper.Stale:  #: a market the keeper refuses is the market rung's named gap, not this
+        beside = ()
+    start = max([c.start, *(bar.day for bar in own[:1]), *(bar.day for bar in beside[1:2])])
     return Cell(c.strategy, c.line, start, c.end), own, proxy
 
 

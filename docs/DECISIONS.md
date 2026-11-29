@@ -3217,3 +3217,24 @@ same way; it replaces nothing but the PC's missing system files. **Measured:** d
 a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
 test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
 `test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+
+## 29 Nov - a cell starts no earlier than its market's first bar; the canary's two re-read criteria (RUNGS builder 8)
+The EPON canary (two rules on AZN, SPY, ISF at 93da77d9, its own folder) matched 36 of 36 hand-worked
+figures, blind-reviewed. Its premortem (20 rules on 60 random EPON lines) read 54 of 1,040 cells FAULT
+(5.2%, over L20's 1%). 29 of them were the market rung's "ISF has no bar on 2000-01-04": London's market
+line begins 2009-01-02, and 253 of EPON's 346 London lines are older. The pre-flight never saw it:
+`market.gaps` counted a line's holes from its own first bar inside the window, so a market that begins
+late read as whole. Options: (a) the market rung judges only the days its market holds (rejected: a
+fault met inside a rung, L20 decision d); (b) a longer London market line (open: DATA backfills ISF to its
+listing, 28 Apr 2000, IBKR first; days before a market existed can never be filled); (c) a cell starts
+no earlier than its market's first bar, as it already starts no earlier than its own (`_resolve`), and
+the pre-flight counts a market's holes from the cell's start (taken, with (b)): no day is judged without
+its market, and a market short of its window refuses the set at once, never a night ending NOT PUBLISHED.
+Driven: both new tests failed on main (the market's late start uncounted; the cell judged from 2010 with
+no market beside it), green with the change. Every cell's key changes (lab/market.py, ladder_parts).
+The other 25 premortem FAULTs are rules that never close a trade on a line (raschke_swing 12 of 60: its
+one exit is a close under the buying day's low); no input fault, so no data fix; with the operator seat.
+**Two canary criteria re-read, not met as written and correct by rule:** (1) "times 6 trials": the luck
+rung corrects each rule among its own lines (L18, #1924), so 3 a rule and 2 for the baskets, the register
+holding 6; (2) VUSA became AZN: VUSA is not on EPON's research list and has a hole (no bar 2012-05-28, an
+LSE session), so the pre-flight refused it, correctly; AZN (London, pounds, stamp duty) took its place.
