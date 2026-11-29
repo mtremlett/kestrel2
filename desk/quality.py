@@ -266,15 +266,17 @@ Pulls = Sequence[tuple[Source, Pull]]  #: the sources in the order they are trie
 
 
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
-    """Each intraday cell holding no bar (daily gaps have `gaps`) asked of the pulls in order,
-    the broker first and the free archives behind it, the first answer written through the one
-    writer under its own source; a cell holding a bar asks nothing. What was written, in words."""
+    """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
+    pulls in order, the broker first and the free archives behind it, the first answer written
+    through the one writer under its own source; a fresh cell asks
+    nothing. What was written, in words."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
             if span == "daily" or span in OFFERED.get(line.symbol, ()):
                 continue
-            if cell(path, line, span, now) != "holds no bar":
+            why = cell(path, line, span, now)
+            if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
                 continue
             for source, pull in pulls:
                 got = pull(line, span)
