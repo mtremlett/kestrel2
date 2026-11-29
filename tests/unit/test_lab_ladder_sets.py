@@ -20,7 +20,11 @@ from lab import (
     ladder_kept,
     ladder_parts,
     ladder_pool,
+    ladder_set_epon,
+    ladder_set_var,
     ladder_sets,
+    ladder_survivors,
+    ladder_table,
     market,
     members,
     rulebook,
@@ -44,7 +48,7 @@ TRANSFERRED = (("a", "PASS"), ("a", "FAIL"), ("b", None), ("c", "REFUSED"))  #: 
 
 
 def test_a_line_is_traded_only_while_a_member_and_a_london_line_says_it_is_not_corrected() -> None:
-    cells, notes = ladder_sets.survivors(
+    cells, notes = ladder_survivors.survivors(
         ["breakout_20_10"], [STAYS, LEFT, JOINED, LONDON], {"SP500": RECORD}
     )
     spans = {c.line.symbol: (c.start, c.end) for c in cells}
@@ -60,7 +64,7 @@ def test_a_line_is_traded_only_while_a_member_and_a_london_line_says_it_is_not_c
 def test_the_real_lists_trade_a_leaver_only_up_to_its_leaving() -> None:
     gone = next(c for c in members.RECORDS["SP500"].changes if not c.joined)
     line = Line(gone.symbol, "US", "USD", 1)
-    (cell,), _ = ladder_sets.survivors(["breakout_20_10"], [line], members.RECORDS)
+    (cell,), _ = ladder_survivors.survivors(["breakout_20_10"], [line], members.RECORDS)
     assert cell.end < gone.day
 
 
@@ -107,7 +111,7 @@ def test_a_basket_row_carries_the_market_its_lines_venue_is_set_beside(
     monkeypatch.setattr(basket, "row", spy)
     todo = [Cell("breakout_20_10", VUSA, START, END)]
     door = _door({VUSA: EDGE, ISF: EDGE})
-    ladder_sets.baskets(door, {}, todo, ["breakout_20_10"], ladder_sets.EPON)
+    ladder_table.baskets(door, {}, todo, ["breakout_20_10"], ladder_set_epon.EPON)
     (against,) = seen
     assert against is not None
     assert (against.line, against.bars, against.rates) == (ISF, EDGE, {})
@@ -131,7 +135,7 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     monkeypatch.setattr(basket, "row", spy)
     monkeypatch.setattr(verdict, "stress_answer", lambda *_: next(said))  #: THIN, then FAIL
     todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
-    ladder_sets.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
+    ladder_table.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
     assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
 
 
@@ -147,7 +151,7 @@ def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Pat
         for i in range(2)
     ]
     table = verdict.write_table(tmp_path, "T", "q?", rows, rules, 3, (2, 5))
-    ladder_sets.condense(table, rows, rules, ("X: not corrected",))
+    ladder_table.condense(table, rows, rules, ("X: not corrected",))
     text = table.read_text(encoding="utf-8")
     assert (
         sum(ln.startswith("| ") for ln in text.splitlines()) == 4
@@ -170,7 +174,7 @@ def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path:
         close = Decimal(str(round(100 * math.exp(0.0004 * n + wave), 4)))
         series.append(Bar(date(2015, 1, 1) + timedelta(days=n), close, close, close, close, 1))
     held = [Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)]
-    said = ladder_sets.weather_line(tmp_path, lambda _: series, held)
+    said = ladder_set_epon.weather_line(tmp_path, lambda _: series, held)
     layers = json.loads((tmp_path / "ladder" / "sets" / "weather.json").read_text())["layers"]
     assert [x["layer"] for x in layers] == ["volatility", "drawdown", "breadth"]
     assert all(x["worst_fold"] and x["trend_worst_fold"] and x["trials"] == 3 for x in layers)
@@ -215,7 +219,7 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
         said = capsys.readouterr().out
         assert f"SET VAR: {len(made)} variants entered, {len(made)} trials" in said
     register = tmp_path / "ladder" / "VAR.trials.jsonl"
-    assert trials.count(register, ladder_sets.VAR.question) == len(made)
+    assert trials.count(register, ladder_set_var.VAR.question) == len(made)
     with pytest.raises(SystemExit, match="lab.transfer"):  #: set 2 before its study: refused
         ladder_sets.main(env, ["transfer"], door, lambda: noon)
     scored = [transfer.Row(r, None, (), "X on US", None, a) for r, a in TRANSFERRED]
@@ -255,8 +259,8 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
     named, rule = tmp_path / market.HOLES_FILE, ["trend_50_200"]
 
     def judged() -> str:
-        go = ladder_sets._pooled(lambda: holed)
-        return ladder_sets.epon(tmp_path, holed, {}, [VUSA, ISF], rules=rule, go=go)
+        go = ladder_set_epon.pooled(lambda: holed)
+        return ladder_set_epon.epon(tmp_path, holed, {}, [VUSA, ISF], rules=rule, go=go)
 
     named.write_text('{"VUSA": ["2010-01-06"]}', "utf-8")  #: another day named: not this one
     with pytest.raises(folds.Gaps, match="first VUSA has no bar on 2010-01-05"):
@@ -284,23 +288,23 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     rule = ["trend_50_200"]
     holed = _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]})  #: ISF lacks a session (L20)
     with pytest.raises(folds.Gaps, match="refuses to start, first ISF has no bar on 2010-01-05"):
-        ladder_sets.epon(
-            tmp_path, holed, {}, [VUSA], rules=rule, go=ladder_sets._pooled(lambda: holed)
+        ladder_set_epon.epon(
+            tmp_path, holed, {}, [VUSA], rules=rule, go=ladder_set_epon.pooled(lambda: holed)
         )
     assert not ran and not (tmp_path / "ladder").exists()
     dollar, todo = _door({AAPL: EDGE, SPY: NOISE}), [Cell(rule[0], AAPL, START, END)]
     pounds = {bar.day: Decimal("0.8") for bar in EDGE if bar != EDGE[50]}  #: a pound day missing
-    ladder_sets._pooled(lambda: dollar)(tmp_path, dollar, pounds, todo)
+    ladder_set_epon.pooled(lambda: dollar)(tmp_path, dollar, pounds, todo)
     assert ran  #: its cell's named gap (`ladder.preflight`), never a refused set
     ran.clear()  #: O95 I2: an unrated pound day never hides the same line's missing session
     both = _door({AAPL: EDGE[:4] + EDGE[5:], SPY: NOISE})
     with pytest.raises(folds.Gaps, match="refuses to start, first AAPL has no bar on 2010-01-05"):
-        ladder_sets._pooled(lambda: both)(tmp_path, both, pounds, todo)
+        ladder_set_epon.pooled(lambda: both)(tmp_path, both, pounds, todo)
     assert not ran
     monkeypatch.setattr(ladder_pool, "run", lambda *a: ladder.run(a[0], a[1](), *a[2:]))
     whole = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_sets.epon(
-        tmp_path, whole, {}, [VUSA, ISF], rules=rule, go=ladder_sets._pooled(lambda: whole)
+    said = ladder_set_epon.epon(
+        tmp_path, whole, {}, [VUSA, ISF], rules=rule, go=ladder_set_epon.pooled(lambda: whole)
     )
     assert "NOT PUBLISHED: " in said
     assert "## NOT PUBLISHED" in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
@@ -313,7 +317,7 @@ def test_epon_publishes_with_under_one_percent_faults(tmp_path: Path) -> None:
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
     book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_sets.epon(
+    said = ladder_set_epon.epon(
         tmp_path, book, {}, [VUSA, ISF], rules=["breakout_20_10"], go=ladder.run
     )
     table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
@@ -382,7 +386,7 @@ def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -
 
     noon, rule = datetime(2026, 11, 14, 12, tzinfo=UTC), ["breakout_20_10"]
     book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_sets.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run)
+    said = ladder_set_epon.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1].startswith("SET EPON: 1 rules, ")
     assert said.splitlines()[-1].endswith(f" passed, table {table}")
@@ -415,7 +419,7 @@ def test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_unc
         raise ladder_pool.Stopped("STOP")
 
     def judged() -> str:
-        return ladder_sets.epon(
+        return ladder_set_epon.epon(
             tmp_path, lambda _line: (), {}, [STAYS], rules=["breakout_20_10"], go=stopped
         )
 
@@ -433,5 +437,5 @@ def test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_unc
     monkeypatch.setattr(ladder_sets, "_judged", lambda *_: stopped())
     assert ladder_sets.main({"KESTREL2_DATA": str(tmp_path)}, [], door) == 0
     assert capsys.readouterr().out == "stopped after a unit: STOP\n"
-    _, notes = ladder_sets.survivors(["breakout_20_10"], [STAYS, LONDON], {"SP500": RECORD})
-    assert ladder_sets.survivorship_said(notes, 2).startswith("survivorship: 1 of 2 lines not")
+    _, notes = ladder_survivors.survivors(["breakout_20_10"], [STAYS, LONDON], {"SP500": RECORD})
+    assert ladder_survivors.survivorship_said(notes, 2).startswith("survivorship: 1 of 2 lines not")

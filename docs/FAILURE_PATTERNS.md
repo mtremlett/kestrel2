@@ -27,8 +27,8 @@ is never fixed. The predecessor carried 2,221.
 
 **5. The test that reads the live desk.** A test passes on the operator's machine because it
 reads his real data or broker, or runs his PC's own tools (mypy 2.3.0 for the pinned 1.14.1, #2233).
-→ *Caught by:* a guard forbids machine-specific paths; `test_the_check_runs_the_pinned_tools`;
-and GitHub runs the whole check on a machine with no access to any of it.
+→ *Caught by:* a guard on machine paths; `test_the_check_runs_the_pinned_tools`; GitHub runs it with none of it.
+Twin: `lab/ladder_pool.py` forked on GitHub, spawned on the PC (I11): `test_the_pool_starts_its_workers_one_way_on_every_machine`.
 
 **6. The second version of a file.** `_v2`, `_new`, `_fixed`, or a file named after the
 session that wrote it. The predecessor had 1,218 session-named test files.
@@ -96,11 +96,11 @@ halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/t
 judges, counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so
 nothing showed a judgement drift until a reviewer read the code. → *Caught by:* the rung registry,
 the module split, the churn guard. Twin, `lab/ladder_sets.py` (#1992, 9db3dee8, #2218): 'stopped
-part-way' reached the table writer as text. → *Caught by:* a typed `ladder_pool.Stopped` (O95 I5).
+part-way' reached the table writer as text. → *Caught by:* a typed `Stopped` (`lab/ladder_pool.py`, O95 I5).
 Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row (cell, stopped line,
 basket), each short a gate. → *Caught by:* one `verdict.answered`. Twin, `lab/folds.py` (#2488,
 #2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's filter between them.
-→ *Caught by:* it reads holes only; a test plants both on one line. *Debt:* a golden verdict per rung (B5).
+→ *Caught by:* it reads holes only; a test plants both on one line.
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run

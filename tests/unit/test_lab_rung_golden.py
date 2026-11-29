@@ -6,7 +6,7 @@ from pathlib import Path
 
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 
-from lab import ladder, ladder_sets
+from lab import ladder, ladder_table
 from lab.cell import Cell
 
 GOLDEN = [
@@ -147,7 +147,7 @@ def test_the_basket_answer_on_the_fixture_book_is_pinned() -> None:
     basket's (rung 12) beside the cells' above, so a drift in its judgement shows here."""
     todo = [Cell("breakout_20_10", line, ladder.START, ladder.END) for line in (VUSA, ISF)]
     door = _door({VUSA: EDGE, ISF: NOISE})
-    (row,) = ladder_sets.baskets(door, {}, todo, [todo[0].strategy], ladder.FIRST)
+    (row,) = ladder_table.baskets(door, {}, todo, [todo[0].strategy], ladder.FIRST)
     assert (row["answer"], {k: tuple(v) for k, v in row["rungs"].items()}) == BASKET
 
 

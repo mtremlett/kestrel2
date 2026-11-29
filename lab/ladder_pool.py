@@ -14,6 +14,7 @@ runs `AHEAD` rules before the group that reads them, so a rule's rows are writte
 from __future__ import annotations
 
 import json
+import multiprocessing
 import os
 import sys
 import threading
@@ -36,6 +37,9 @@ from lab.ladder import FIRST, Plan
 from lab.rung import Rates
 
 SPARE = 2  #: cores left to the rest of the PC
+#: How every machine starts a worker (O95 I11): Linux would fork, handing the worker whatever
+#: the parent had set, which Windows never does; one way, so GitHub's run is the PC's
+START = "spawn"
 RESERVE = 0.2  #: the share of the PC's memory kept free of the pool
 PEAK = 5 * 2**30  #: bytes one worker reaches at its peak, as measured overnight
 BELOW_NORMAL = 0x4000  #: Windows' BELOW_NORMAL_PRIORITY_CLASS
@@ -297,7 +301,10 @@ def run(
     tally: Counter[str] = Counter()
     tapes = home / ladder.FOLDER / tape.FOLDER
     size = size or workers(*memory())
-    inner = ProcessPoolExecutor(size, initializer=_begin, initargs=(make_bars, pounds, tapes))
+    way = multiprocessing.get_context(START)
+    inner = ProcessPoolExecutor(
+        size, mp_context=way, initializer=_begin, initargs=(make_bars, pounds, tapes)
+    )
     with inner, results.open("ab") as out:
         out.truncate(last.end)
         why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began))
