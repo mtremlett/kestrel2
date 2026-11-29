@@ -1,0 +1,37 @@
+"""trend - THE TREND AND MARKET FILTERS ON A NEW BUY (his 26 Nov, R-RUNNER-544): no buy in a line
+whose last close is under its own 200-day average, nor while its venue's index line is under its
+own. A line or index with under 200 closes cannot be judged and does not refuse. Sales never
+pass here."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from decimal import Decimal
+
+from desk.halt import Blocker
+from desk.lines import Line
+from desk.store import Bar
+
+TREND_SESSIONS = 200  #: sessions in the average
+INDEX = {"LSE": "ISF", "US": "SPY"}  #: each venue's index line, read from the one price door
+
+
+def _under(bars: Sequence[Bar]) -> bool:
+    """Whether the last close is under the mean of the last sessions; False if too young."""
+    if len(bars) < TREND_SESSIONS:
+        return False
+    closes = [Decimal(b.close) for b in bars[-TREND_SESSIONS:]]
+    return closes[-1] < sum(closes) / TREND_SESSIONS
+
+
+def refusal(
+    name: str, line: Line, bars: Sequence[Bar], archive: Mapping[str, Sequence[Bar]]
+) -> tuple[str, Blocker] | None:
+    """Why the buy of line is refused, with its blocker, or None. archive: bars by symbol."""
+    index = INDEX[line.venue]
+    if _under(bars):
+        return f"{name}: not sent, {line.symbol} closed under its 200-day average", Blocker.GATE
+    if _under(archive.get(index, ())):
+        words = f"{index}, the {line.venue} index line, closed under its 200-day average"
+        return f"{name}: not sent, {words}", Blocker.GATE
+    return None
