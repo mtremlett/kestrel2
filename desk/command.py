@@ -266,6 +266,12 @@ def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[st
         return [f"the account read after the run stalled: {why}"]
 
 
+def _tally(total: int, failed: list[str], unrun: int) -> str:
+    """How many steps passed of all, with those never run told apart from those that failed."""
+    passed = total - unrun - len([f for f in failed if " stopped, " not in f])
+    return f" ({passed} of {total} steps passed{f', {unrun} not run' * bool(unrun)})"
+
+
 def rehearse(
     root: Path, now: datetime, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> tuple[bool, str]:
@@ -310,10 +316,7 @@ def rehearse(
     left = placing.Paper(listing.read(LINES, door), desk.root, lambda: now, door).cancel()
     if wrong := _amiss(desk, on, left, _changes(found, before, door)):
         steps = f"; steps that failed: {', '.join(failed)}" * bool(failed)
-        ran = len(moments) - unrun
-        passed = ran - len([f for f in failed if " stopped, " not in f])
-        left = f", {unrun} not run" * bool(unrun)
-        tally = f" ({passed} of {len(moments)} steps passed{left})"
+        tally = _tally(len(moments), failed, unrun)
         return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{steps}{tally}"
     words = " ".join(note.words for note in running_notes.notes(desk.root))
     orders, sent = words.count(" shares done"), words.count(": the broker says ")
