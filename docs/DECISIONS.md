@@ -3171,6 +3171,16 @@ long jobs run at below-normal priority, so the desk's trading rounds keep the pr
 held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
 with a drive that fails first on a planted nearly-full PC.
 
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
+
 ## 29 Nov - a ladder cell's key names numpy and keeps its trials (O95 I10, RUNGS builder 7)
 I10 asked two things of a cell's key in `lab/ladder.py`: hold no register count, so a growing
 register re-judges nothing, and hold the numpy version. Read on main: the count is the luck rung's
@@ -3195,3 +3205,15 @@ the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, whic
 test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
 ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
 shared. The version test was driven red with an empty planted change.
+
+## 29 Nov - the tests run on every core; two new pinned tools (TEST SPEED builder 1; his words 15:5x: "yes approve both")
+Asked "Approve the two new test tools, pytest-xdist and tzdata?", he answered "yes approve both" (Sun 29 Nov 15:5x,
+through the operator seat). **pytest-xdist 3.6.1** (with **execnet 2.1.1**, its one dependency) runs the unit and
+scenes steps across every core (`-n auto`): it replaces a parallel runner we would otherwise write and keep inside
+check.py, the only other way to use the cores GitHub's runners and the PC already have. **tzdata 2024.2** is the
+time-zone database that Windows lacks: `zoneinfo` found no "UTC" or "Europe/London" on the PC, so
+`test_lab_headstart.py` was red there (never on GitHub's Linux) and a drive run under the desk's .venv failed the
+same way; it replaces nothing but the PC's missing system files. **Measured:** draft #2679 green three times in
+a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
+test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
+`test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
