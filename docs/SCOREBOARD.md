@@ -285,6 +285,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2592 money-simcity-withdrawn-day ticked: a world lives past a withdrawn day; test seen failing first. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2591 money-thin-gain ticked: the day's buy flags a thin expected gain (TRD-10). |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2603 simcity-data-gaps done: four data faults live in the night. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2659 R-RUNNER-412 built: one SimCity scenario, one test. |
 ### DATA
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
