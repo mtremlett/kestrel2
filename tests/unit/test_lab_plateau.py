@@ -15,7 +15,7 @@ from test_lab_rung import FREE, _walk, line_of
 
 from desk import strategy
 from desk.lines import LINES
-from lab import cell, plateau, rulebook, rung, variants, verdict
+from lab import cell, ladder, plateau, rulebook, rung, trials, variants, verdict
 from lab.cell import Cell, Key, Trade
 from lab.plateau import Grid, Setting
 from lab.rung import Answer, Priced, Verdict
@@ -254,3 +254,22 @@ def test_the_verdict_builds_the_plateau_itself_from_the_rules_variants_on_the_ce
 
 def _deep(depth: int, tried: int) -> str:
     return f"its setting {depth} steps deep among {tried} tried,"
+
+
+def test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: O95 I8 (B6, docs/DECISIONS.md): the cell's setting is its author's, written before any
+    #: result; its variants can only fail it, so, like a fold, they are no trial of the set.
+    #: Driven with no surface handed in: a plateau around the setting PASSes, a lone peak FAILs
+    rule, book = "donchian_channel_breakout", rulebook.specs()
+    c = Cell(rule, line_of("VUSA"), DAY, DAY + timedelta(days=9))
+    assert ladder.names(c) == [trials.name(c)]
+    setting = {v.spec.name: v.setting for v in variants.variants(book[rule])}
+    for edge, answer in ((PASS, Answer.PASS), (FAIL, Answer.FAIL)):
+        gains = {name: PASS if s == (20, 20) else edge for name, s in setting.items()}
+        monkeypatch.setattr(
+            verdict, "ready", lambda one, *_, g=gains: _verdict(g[one.strategy], one.strategy)
+        )
+        said = verdict._plateaued(c, (), {}, _verdict(PASS, rule), None)
+        assert said[0] is answer, said

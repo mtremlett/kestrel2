@@ -56,7 +56,7 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
     every = sorted(
         f.relative_to(ROOT).as_posix() for f in (ROOT / "tests" / "unit").glob("test_*.py")
     )
-    for parts in (1, 2, 3, 5):
+    for parts in (1, 2, 3, 5, 8):
         got = [
             a
             for i in range(1, parts + 1)
