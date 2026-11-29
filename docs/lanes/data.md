@@ -783,3 +783,7 @@ Decided: the split module is `keeper_round` (the round's judging), not parent pl
 ### 2026-11-28 — the earnings cross-check tells, never fails (DATA, #2528)
 
 Decided: when the two vendors share no earnings date the collector tells it on stderr and the exit code stays; it compares only the dates this run's vendors gave. Options: exit non-zero on any extra date (rejected: vendors legitimately list different dates in a window); window the stored rows (rejected: a date one vendor later moved is hidden by old rows; chose this run's answers, at the source).
+
+### 2026-11-29 — the monitor's broker pull asks no 1h, 4h or 1wk bars (DATA, #2552)
+
+Decided: `history.recent` pulls only finished 1m, 5m, 15m and 30m bars; 1h, 4h, 1wk and daily are rolled locally, following the 16 Nov ruling. Options: ask the broker for them (refused by the writer's marks); roll them up (chosen).
