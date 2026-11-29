@@ -6,7 +6,8 @@ from pathlib import Path
 
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 
-from lab import ladder
+from lab import ladder, ladder_sets
+from lab.cell import Cell
 
 GOLDEN = [
     (
@@ -117,6 +118,37 @@ GOLDEN = [
         },
     ),
 ]
+
+
+#: rung 12, the basket (L18, easing 2): the fixture book's one rule, its two lines pooled
+BASKET = (
+    "PASS",
+    {
+        "first": (
+            "PASS",
+            "157 trades judged, their mean gain after every cost (Interactive Brokers UK, fixed "
+            "pricing (schedule read 13 November 2026)) 4.46 standard errors above nothing; 30 "
+            "trades and 2 asked",
+        ),
+        "luck": ("PASS", "its chance of 7.7e-06, times 1 trials, is 7.7e-06; 0.05 or under asked"),
+        "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
+        "yearly": ("PASS", "a yearly Sharpe of 1.09; over 2.0 is doubted"),
+        "retail": (
+            "PASS",
+            "basket 345.7% return, 4.4% worst fall, Sharpe 0.055; market 22.1%, 33.2%, 0.008; "
+            "its Sharpe, or 80% of its return with 60% of its fall, asked",
+        ),
+    },
+)
+
+
+def test_the_basket_answer_on_the_fixture_book_is_pinned() -> None:
+    """O95 I6 (pattern 14's debt, B5): every rung's verdict on the fixture is pinned, the
+    basket's (rung 12) beside the cells' above, so a drift in its judgement shows here."""
+    todo = [Cell("breakout_20_10", line, ladder.START, ladder.END) for line in (VUSA, ISF)]
+    door = _door({VUSA: EDGE, ISF: NOISE})
+    (row,) = ladder_sets.baskets(door, {}, todo, [todo[0].strategy], ladder.FIRST)
+    assert (row["answer"], {k: tuple(v) for k, v in row["rungs"].items()}) == BASKET
 
 
 def test_the_ladder_answers_on_the_fixture_book_are_pinned(tmp_path: Path) -> None:
