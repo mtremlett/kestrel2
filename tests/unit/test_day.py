@@ -68,7 +68,7 @@ class Door:
     def __init__(self, inner: Pretend) -> None:
         self.report, self.place, self.fills = inner.report, inner.place, inner.fills
         self.holdings, self.stops, self.cancel = inner.holdings, inner.stops, inner.cancel
-        self.restop = inner.restop
+        self.restop, self.cancel_stop = inner.restop, inner.cancel_stop
 
 
 def test_a_buy_into_a_gap_down_open_is_refused_or_stopped_under_the_market(tmp_path: Path) -> None:
