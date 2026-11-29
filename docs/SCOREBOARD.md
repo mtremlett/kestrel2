@@ -279,6 +279,11 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2474 R-RUNNER-438 first step: per-world allowance, 1 contract test; the speed remains. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2479 money-side-stops ticked: the pretend broker rests the desk's and the zoo's stop apart. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2177 R-RUNNER-506 zoo cap 20 lines / 20 a day / 5,000 pounds. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2566 simcity-data-gaps: four data-fault promises, green on main's desk, red when each refusal is removed (census wiring remains, R-MONEY-81). |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2580 money-small ticked: the 1% liquidity cap is proven fed by the day. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2542 R-RUNNER-483 built: one SimCity scenario, red without #2031's handling. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2592 money-simcity-withdrawn-day ticked: a world lives past a withdrawn day; test seen failing first. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2591 money-thin-gain ticked: the day's buy flags a thin expected gain (TRD-10). |
 ### DATA
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
