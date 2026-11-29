@@ -80,10 +80,15 @@ def test_the_zoo_is_thirty_three_machines_over_every_regime_and_none_a_candidate
     assert all(m.source for m in ZOO)
 
 
-def test_the_zoo_trades_nine_plain_london_lines_and_seven_us_securities_all_isa() -> None:
+def test_the_zoo_trades_twelve_london_lines_his_leveraged_three_too_and_seven_us_all_isa() -> None:
     lines = intraday.zoo_lines()
     london = [line for line in lines if line.venue == "LSE"]
-    assert len(london) == 9 and all(line.leverage == 1 for line in london)
+    assert len(london) == 12 and all(line.isa for line in london)
+    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} == {
+        ("3LGO", 3),
+        ("2MU", 2),
+        ("5QQQ", 5),
+    }
     us = [line for line in lines if line.venue == "US"]
     assert len(us) == 7 and all(line.isin for line in us)
 
