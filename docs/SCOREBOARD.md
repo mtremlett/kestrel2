@@ -1310,3 +1310,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 PAPER paper-step-one-cap done: one order cap per desk step. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2568 PAPER nogo-line-names-cause ticked: its early-stopped tally test now exists. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2606 PAPER paper-side-moves done: the paper account moves and cancels one side's stop alone. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2605 DATA data-unlisted-lines done: no line stays out of the sets by our own mistake. |

@@ -788,3 +788,7 @@ Decided: `fill_cells` pulls for a cell of kind gap or stale, never for a hole or
 ### 2026-11-29 — a short polled round keeps the rate (DATA, #2553)
 
 Decided: `keeper.polled` keeps the rate unless the round asked it whole (a pacing refusal still halves). Options: also lower it to what was asked (rejected: a shut venue is no evidence of a lower capacity). Standing ruling "always go with recommended".
+
+### 2026-11-29 — unlisted research lines: IHG corrected, IAD and JMGI retired (DATA, #2605)
+
+Decided: IHG becomes London's pound line (ISIN GB00BHJYC057, from the exchange and brokers' pages); IAD and JMGI are retired in `lab/universe.py` (RETIRED, with the reason). Options for IAD and JMGI: (a) keep and wait for the broker's name; (b) retire with reason. Chose (b), the box's own wording and the standing ruling "always go with recommended". They can return if the broker's name is recorded. The list is 345 London lines, 2,063 in all.
