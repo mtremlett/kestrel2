@@ -237,3 +237,23 @@ DATA_EVENTS: tuple[tuple[str, Callable[[_Life, date], None]], ...] = (
     _lives(DISAGREE, lambda life, _on: _rolled(life)),
     _lives(BASES, lambda _life, _on: _bases()),
 )
+
+
+NEVER = "a venue the keeper never refreshed is refused by the price store's door, naming its line"
+
+
+def never_refreshed(life: _Life, on: date) -> None:
+    """24 November, desk-day: Stale, AAPL: no US bars held, never refreshed. Every venue but one
+    was refreshed to the day; the one has no record at all. The door must refuse, naming it."""
+    lines = sorted(life.market, key=lambda x: x.symbol)
+    stored, bare = life.desk / "keeper-never", lines[0].venue
+    for venue in {x.venue for x in lines} - {bare}:
+        fresh = Kept(on - timedelta(days=1), datetime.combine(on, time(), UTC), 1, {}, frozenset())
+        record(stored / keeper.DAILY / venue, fresh)
+    try:
+        keeper.saved(stored, on, lines)
+    except keeper.Stale as refusal:  #: the keeper's own word that the venue was never refreshed
+        life.promise(NEVER, lines[0].symbol in str(refusal) and "never refreshed" in str(refusal))
+    else:
+        life.promise(NEVER, False)
+    life.live(on)

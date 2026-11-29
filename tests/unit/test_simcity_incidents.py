@@ -51,6 +51,7 @@ from desk.incidents.stale import REFUSED, STALE, stale
 from desk.incidents.unbarred import UNBARRED, unbarred
 from desk.incidents.unheld import UNHELD, unheld
 from desk.incidents.unreachable import SHUT
+from desk.keeper_rotate import Kept
 from desk.lines import YARDSTICK
 from desk.simcity_census import Census
 from desk.store import Bar
@@ -392,6 +393,21 @@ def test_a_link_lost_read_as_a_broker_that_agrees_is_red(
     result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
     promise = f"{simcity_incidents.LINK_LOST} (in 3 worlds"
     assert any(broken.startswith(promise) for broken in result.broken), result.broken
+
+
+def test_a_venue_never_refreshed_is_refused_naming_its_line_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """24 November: desk-day Stale, AAPL: no US bars held, never refreshed; the census counts it."""
+    never = simcity_incidents.NEVER
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: lived on a plain morning
+    kept = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert never not in str(kept.broken) and never in kept.census["day.run"]
+    fresh = Kept(NOW.date(), NOW, 1, {}, frozenset())
+    monkeypatch.setattr(keeper, "_kept", lambda _folder: fresh)
+    monkeypatch.setattr(bars, "daily", lambda _hot, _line: ())
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(never in broken for broken in red.broken)
 
 
 def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:

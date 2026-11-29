@@ -88,6 +88,8 @@ EVENTS: tuple[Event, ...] = (
     *simcity_incidents.DATA_EVENTS,
 )
 
+MORNINGS = (incidents.LONE, (simcity_incidents.NEVER, simcity_incidents.never_refreshed))
+
 
 def run(
     root: Path,
@@ -161,10 +163,10 @@ def _live(life: _Life) -> None:
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
             life.done |= {scenario} if ran else set()
-        elif incidents.LONE[0] not in life.done:  #: once, on a plain morning; no draw
-            census.now(incidents.LONE[0])
-            incidents.LONE[1](life, on)
-            life.done.add(incidents.LONE[0])
+        elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
+            census.now(owed[0][0])
+            owed[0][1](life, on)
+            life.done.add(owed[0][0])
         else:
             life.live(on)
     census.now(RECKONING)

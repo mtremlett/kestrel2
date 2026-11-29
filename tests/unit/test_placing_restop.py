@@ -19,6 +19,8 @@ from test_placing import (
     _paper,
 )
 
+from desk import conformance, history, live, paper
+
 
 def test_a_resting_stop_is_moved_with_the_new_one_sent_before_the_old_is_cancelled(
     monkeypatch: pytest.MonkeyPatch,
@@ -39,11 +41,12 @@ def test_a_resting_stop_is_moved_with_the_new_one_sent_before_the_old_is_cancell
 def test_the_zoos_stop_moves_and_cancels_and_the_desks_rests(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    assert paper.ZOO_CLIENT not in {paper.DESK, conformance.CLIENT, history.CLIENT, live.CLIENT}
     desk = _order("7", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 25)  #: 26 held: 25 and 1
-    zoo = _order("8", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 1, "223")
+    zoo = _order("8", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 1, str(paper.ZOO_CLIENT))
     both = _account([HELD], *desk, *zoo)
-    held = _order("41", "SELL STP", f"{ID}-stop", "PreSubmitted", 1, "223")[1]
-    ended = _order("8", "SELL STP", "x", "Cancelled", 0, "223")[1]
+    held = _order("41", "SELL STP", f"{ID}-stop", "PreSubmitted", 1, str(paper.ZOO_CLIENT))[1]
+    ended = _order("8", "SELL STP", "x", "Cancelled", 0, str(paper.ZOO_CLIENT))[1]
     cancel = _wire(("4", "1", "8", "")).getvalue()
     sent = _gateway(monkeypatch, both, [held], [ended])
     _paper().restop("IITU", Decimal("33"), zoo=True)

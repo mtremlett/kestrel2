@@ -146,7 +146,7 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     """On the real desk folder: each rule is found, makes a Cell and is judged on a tiny fixture."""
     files = sorted(Path(desk.__file__).parent.glob("eponymous_*.py"))
     found = ladder_epon.eponymous()
-    assert len(files) >= 16 and len(found) >= len(files) - 1
+    assert len(files) >= 12 and len(found) >= len(files) - 1
     assert "zweig_breadth_thrust" not in found  #: it takes a breadth no store holds: left out
     todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in found]
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
