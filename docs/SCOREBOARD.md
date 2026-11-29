@@ -627,6 +627,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2470 data-weather first layer: realised volatility recorded daily. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | R-RUNNER-271 desk/keeper.py split under 350 lines, no behaviour change (#2462). |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2528 data-collector earnings cross-check built, tested, blind-reviewed. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2552 data-monitor: gap fill asks the broker first for intraday cells (one step, not ticked). |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
 
