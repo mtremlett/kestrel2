@@ -613,6 +613,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       cancelling the zoo's stop never touches the desk's. The paper door has them first (paper-side-stops); its
       contract case in the paper door's contract test is PAPER's, after this box. On main (#2479): the pretend broker rests them apart; the Protocol gains the side methods when PAPER adds them to the door. Edits only, no new desk/ file
       {id: money-side-stops; after: paper-side-stops; files: desk/broker.py, tests/unit/test_broker*.py; check: tests/unit/test_broker.py::test_the_zoos_stop_and_the_desks_stop_on_one_ticker_rest_apart}
+- [ ] The Broker interface names the side of a stop it moves or cancels (coordinator 358, 29 Nov; for
+      zoo-own-side): the pretend broker (#2479) and the paper account (paper-side-moves) each move and cancel
+      one side's stop; the interface the day's step stands on says so, and its one contract test runs both, the
+      zoo's stop moved and cancelled while the desk's rests (R-RUNNER-437). Edits only, no new desk/ file
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, tests/unit/test_broker*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
@@ -622,7 +627,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       wire: the desk-day job's zoo round; gate: the evening's 36 refusals (AAPL, TSLA, NVDA among them) replayed as a
       test pass, written first with their refusal words; an A6 blind review before the train
       Blocked (#2379, blind review, reverted): per-side counts need per-side stops and holders first (one broker stop per line under the newest buy's id; day._holders is 'last buyer'; zoo counts can go negative); the intraday round's refusal, PAPER's when this was written (R-MONEY-76), is MONEY's own since the hub split of 28 Nov, in the intraday rounds' module. Waits: operator
-      {id: zoo-own-side; after: money-side-stops; files: desk/day.py, desk/orders.py, desk/book.py, tests/unit/test_orders*.py, tests/unit/test_day*.py, tests/unit/test_book*.py; check: tests/unit/test_day.py::test_the_evenings_36_zoo_refusals_replayed_each_send_one_share}
+      {id: zoo-own-side; after: money-side-protocol; files: desk/day.py, desk/orders.py, desk/book.py, tests/unit/test_orders*.py, tests/unit/test_day*.py, tests/unit/test_book*.py; check: tests/unit/test_day.py::test_the_evenings_36_zoo_refusals_replayed_each_send_one_share}
 - [ ] Connors' Double 7's as a desk rule (R-RUNGS-10): `desk/eponymous_connors_double_7.py` is a
       MONEY file, but the ladder finds every eponymous desk module, and RUNGS' published list
       must name it and its test count 21, so neither lane's pull request is green
@@ -1129,6 +1134,14 @@ his PC with the desk's own client id (222), never 4001.
       stay green until money-side-stops adds them there. Gate: a gateway tape with two stops on one ticker, the
       zoo's cancelled, the desk's still resting. Edits only, no new desk/ file
       {id: paper-side-stops; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_two_stops_on_one_ticker_rest_apart_by_side}
+- [ ] The paper account moves and cancels one side's stop alone (coordinator 358, 29 Nov; for zoo-own-side,
+      whose run ended BLOCKED three times on 'desk/paper.py, desk/broker.py ... lack set, move and cancel of
+      stops by side'): the paper door reads a side's stops (`paper.stops_of`, #2476), but the paper account
+      behind the send path moves and cancels a line's stop by ticker alone. Moving or cancelling the zoo's stop
+      reads and touches the zoo's alone, the desk's resting as it was, and the desk's the same way round, never
+      unprotected meanwhile (R-RUNNER-437, his 22 Nov zoo ruling, paper only). Gate: a gateway tape with two
+      stops on one ticker, the zoo's moved then cancelled, the desk's untouched. Edits only, no new desk/ file
+      {id: paper-side-moves; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_the_zoos_stop_moves_and_cancels_and_the_desks_rests}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
