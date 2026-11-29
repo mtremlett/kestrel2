@@ -323,8 +323,8 @@ def rehearse(
         return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{tally}"
     words = " ".join(note.words for note in running_notes.notes(desk.root))
     orders, sent = words.count(" shares done"), words.count(": the broker says ")
-    counts = (on, len(moments), len(failed) + bool(stopped), orders, sent, len(said), UNSENT * (not sent))
-    return True, GO.format(*counts)
+    counts = (on, len(moments), len(failed) + bool(stopped), orders, sent, len(said))
+    return True, GO.format(*counts, UNSENT * (not sent))
 
 
 def hourly(desk: Desk, now: datetime) -> None:
