@@ -267,8 +267,9 @@ Pulls = Sequence[tuple[Source, Pull]]  #: the sources in the order they are trie
 
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
-    pulls in order, the broker first and the free archives behind it, the first answer written through the one
-    writer under its own source; a fresh cell asks nothing. What was written, in words."""
+    pulls in order, the broker first and the free archives behind it, the first answer written
+    through the one writer under its own source; a fresh cell asks
+    nothing. What was written, in words."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
