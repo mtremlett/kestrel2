@@ -341,8 +341,8 @@ def test_records_kept_before_the_fx_columns_are_read_and_without_that_the_scenar
 ) -> None:
     """23 November: desk-day died on ValueError 'not the desk's records'; #1967 reads them."""
     event = ((simcity_incidents.OLD, simcity_incidents.old_records),)
-    monkeypatch.setattr(simcity, "MORNINGS", event)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity, "EVENTS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
     result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.OLD not in str(result.broken)
     assert simcity_incidents.OLD in result.census["day.run"]

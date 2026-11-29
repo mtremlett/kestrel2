@@ -168,7 +168,7 @@ def _live(life: _Life) -> None:
             life.done |= {scenario} if ran else set()
         elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
             census.now(owed[0][0])
-            ran = owed[0][1](life, on) is not False  #: False: London shut today, still owed
+            ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
             life.live(on)
