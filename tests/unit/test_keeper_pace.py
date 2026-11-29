@@ -22,16 +22,18 @@ def test_pace(minutes: int, rate: int, refusals: int, expected: int) -> None:
     assert keeper.pace(minutes, rate, refusals) == expected
 
 
-def test_a_polled_run_keeps_its_rate_between_runs(tmp_path: Path) -> None:
-    """The first run asks the floor; a clean round raises the rate kept for the next."""
-    now = datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
+def test_a_polled_run_raises_its_rate_only_on_a_round_that_asked_it_whole(tmp_path: Path) -> None:
+    """A clean round that asked the whole rate raises it; one that could not (a venue shut, fewer
+    lines than the rate) measured nothing and keeps it."""
 
     def ask(_line: Line, when: datetime) -> tuple[Timed, ...]:
         price = Decimal(5)
         return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
 
-    keeper.polled(tmp_path, now, 5, ask)
-    assert (tmp_path / "polled_5.rate").read_text() == "33"
+    keeper.polled(tmp_path, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo), 5, ask)
+    assert (tmp_path / "polled_5.rate").read_text() == "27"  # London only: part of the rate asked
+    keeper.polled(tmp_path, datetime(2026, 11, 17, 15, tzinfo=bars.EPOCH.tzinfo), 5, ask)
+    assert (tmp_path / "polled_5.rate").read_text() == "33"  # both venues: the whole rate asked
 
 
 @pytest.mark.parametrize("minutes", [5, 15, 60])
