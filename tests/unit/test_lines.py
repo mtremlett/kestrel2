@@ -12,8 +12,10 @@ from desk.lines import (
     ADJUSTED,
     LINES,
     NO_TAX,
+    POLLED_LINES,
     REFERENCE,
     STAMP_DUTY,
+    STUDIED,
     YARDSTICK,
     Line,
     require_traded,
@@ -156,3 +158,25 @@ def test_the_four_inverse_lines_are_london_funds_that_move_against_their_index()
     for line in inverse.values():
         assert (line.venue, line.currency, line.isa, line.retail) == ("LSE", "GBP", None, None)
         assert "inverse" in line.source.lower() or "short" in line.source.lower()
+
+
+def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded() -> None:
+    """His 12:4x, 29 Nov: ten London lines the broker lists in pounds, kept whole, never traded."""
+    isins = {ln.symbol: ln.isin for ln in STUDIED}
+    assert isins == {
+        "AI3": "XS2779861751", "3SMH": "XS2399367502", "SOX4": "XS2779861082",
+        "MUSK": "XS3388189477", "3NVD": "XS2820604770", "3AMD": "XS2337090422",
+        "ICDU": "IE00B4MCHD36", "IUSU": "IE00B4KBBD01", "ICSU": "IE00B40B8R38",
+        "IESU": "IE00B42NKQ00",
+    }  # fmt: skip
+    leverage = {ln.symbol: ln.leverage for ln in STUDIED if ln.leverage != 1}
+    assert leverage == {"AI3": 3, "3SMH": 3, "SOX4": 4, "MUSK": 3, "3NVD": 3, "3AMD": 3}
+    assert {(ln.venue, ln.currency, ln.uk_tax) for ln in STUDIED} == {("LSE", "GBP", NO_TAX)}
+    assert all(ln.underlying and ln.source for ln in STUDIED)
+    assert {ln.symbol for ln in STUDIED}.isdisjoint(ln.symbol for ln in LINES), "never traded"
+    named = {ln.symbol: ln.underlying for ln in (*LINES, *STUDIED)}
+    assert named["3NVD"] == named["NVDA"] and named["3AMD"] == named["AMD"]
+    assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
+    every = (*LINES, *STUDIED, *POLLED_LINES)
+    assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
+    assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"

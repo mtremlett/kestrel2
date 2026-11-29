@@ -244,7 +244,7 @@ def test_health_is_judged_by_the_receipts_alone_whatever_the_clock_has_done(tmp_
         supervisor.attend(tmp_path, [STEP], Mock(return_value=naive), run)
 
 
-def test_the_ledger_of_what_he_did_measures_how_long_the_desk_has_run_without_him(
+def test_seven_days_without_an_operator_action_are_counted_from_the_ledger(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     clock, run, jobs = Mock(return_value=T0), Mock(return_value=DONE), [OFTEN]

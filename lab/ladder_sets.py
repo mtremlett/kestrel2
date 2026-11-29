@@ -11,6 +11,7 @@ on their own trial count. `variants` names set VAR before any result (canon B6):
 of every ranged catalogue row entered as a trial in its own register; none is judged yet (GC).
 `transfer` publishes set 2, the grid's transfer study, from the file `lab/transfer.py` wrote.
 A set that ends with its `SET` line is told to his phone once (LAD-09), through the one door.
+A set refused by its pre-flight for gaps in its inputs exits `WAITS` (3) for the store's next fill.
 """
 
 from __future__ import annotations
@@ -28,10 +29,13 @@ from desk.lines import LINES, Line
 from lab import (
     basket,
     batch,
+    folds,
     history_bars,
     intraday,
     ladder,
     ladder_pool,
+    ladder_preflight,
+    market,
     members,
     rulebook,
     scalping,
@@ -44,11 +48,16 @@ from lab import (
 )
 from lab.batch import Bars
 from lab.cell import Cell
-from lab.ladder import END, FOLDER, START, Kept, Plan, eponymous, run
+from lab.ladder import END, FOLDER, START, Plan, run
+from lab.ladder_epon import eponymous
+from lab.ladder_kept import Kept
 from lab.ladder_parts import FAILED, Shared, _made, _resolve, faults
 from lab.published_epon import TESTED
 from lab.rung import Answer, Rates, Verdict
 
+#: The command's exit when a set's pre-flight finds gaps in its inputs (`folds.Gaps`): it waits for
+#: the greenkeeper's next fill of the store, an event; never 1, a fault, which halts the job.
+WAITS = 3
 EPON = Plan("EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON")
 LEV = Plan("LEV", "set LEV: does a trend rule earn on a leveraged line the store holds?", "LEV")
 VAR = Plan("VAR", "set VAR: does a variant of a ranged catalogue row earn on a line?", "VAR")
@@ -150,9 +159,15 @@ def epon(
     records: Mapping[str, members.Record] = members.RECORDS,
 ) -> str:
     """A set: each rule on each line, judged and kept under the plan's own register, then its
-    table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`."""
+    table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
+    line with a hole no source holds is left out, named in the table (R-RUNNER-575)."""
     rules = eponymous() if rules is None else rules
     todo, notes = survivors(rules, lines, records)
+    left = ladder_preflight.holed(todo, bars, market.named(home))
+    todo, notes = (
+        tuple(c for c in todo if c not in left),
+        notes + tuple(dict.fromkeys(left.values())),
+    )
     counts = go(home, bars, pounds, todo, now, plan)  #: a rule's lines together: its pool once
     return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
 
@@ -190,8 +205,8 @@ def publish(
     todo, rules, notes = judged
     last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
     kept = [last.get(tuple(batch.row(c))) for c in todo]
-    if counts.startswith(ladder_pool.STOPPED) or None in kept:  #: no table of a pass cut short
-        return counts  #: by STOP, nor of cells never judged: older rows would stand as this pass
+    if None in kept:  #: no table of cells never judged: older rows would stand as this pass
+        return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
     count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
     rows = [cast(verdict.Row, row) for row in kept]
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
@@ -213,9 +228,12 @@ def publish(
 
 
 def survivorship_said(notes: Sequence[str], lines: int) -> str:
-    """The set's survivorship line: how many of its lines no list corrected."""
+    """The set's survivorship line: how many of its lines no list corrected, and how many it
+    left out for a hole no source holds (`ladder_preflight.holed`)."""
     left = sum(note.endswith(NOT_CORRECTED) for note in notes)
-    return f"survivorship: {left} of {lines} lines not corrected, none guessed"
+    out = sum(f": {ladder_preflight.LEFT_OUT}, " in note for note in notes)
+    holes = f"; {out} left out, a hole no source holds" if out else ""
+    return f"survivorship: {left} of {lines} lines not corrected, none guessed{holes}"
 
 
 def _authors(rules: Sequence[str]) -> list[str]:
@@ -277,7 +295,7 @@ def baskets(
             except FAILED:
                 continue
         firsts = [first for first in firsts if not first.refused]
-        stressed = next((a for a in stresses if a is not Answer.PASS), Answer.PASS)
+        stressed = min(stresses, default=Answer.PASS)  #: the least of its lines' stress
         pooled += [(rule, firsts, stressed)] if firsts else []
     return [  #: charged the baskets the set judges, never a rule that gave none
         basket.row(plan.tag, rule, firsts, len(pooled), stressed, _against(firsts[0], bars, pounds))
@@ -335,7 +353,7 @@ def _pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         plan: Plan = ladder.FIRST,
     ) -> str:
-        ladder.preflight(todo, make(), pounds)
+        ladder_preflight.preflight(todo, make())
         return ladder_pool.run(home, make, pounds, todo, now, plan)
 
     return go
@@ -377,7 +395,7 @@ def leveraged(lines: Sequence[Line]) -> tuple[Line, ...]:
 def told(home: Path, said: str, now: datetime, door: Callable[[], messenger.Post]) -> str:
     """A finished set's summary sent once a day for each `SET` line it ends with (a set judged
     again to another answer is told again), through `messenger.send`, its record in the ladder's
-    folder; a set with no `SET` line (stopped, or cells left unjudged) is not told. Its line says
+    folder; a set with no `SET` line (cells left unjudged) is not told. Its line says
     the message's number, or why his phone was not told."""
     ended = [one for one in said.split(NL) if one.startswith("SET ")]
     if not ended:
@@ -400,7 +418,7 @@ def main(
     (five-minute rules), `scalping` set SCALP (one-minute rules); `variants` only enters set
     VAR's trials; `transfer` publishes set 2, the grid's study. The sets run on the pool
     (R-RUNNER-110): every core but two. A finished set is told to his phone by `told`; 1 when
-    it could not be."""
+    it could not be. A set whose inputs have gaps exits `WAITS`, told on stderr, nothing written."""
     if not env.get("KESTREL2_DATA"):
         sys.exit("ladder: KESTREL2_DATA names no data folder, so the set has no home")
     home = Path(env["KESTREL2_DATA"])
@@ -421,7 +439,14 @@ def main(
     if argv == ["variants"]:  #: names a family; reads no bars
         sys.stdout.write(entered(home) + NL)
         return 0
-    said = transferred(home) if argv == ["transfer"] else _judged(home, argv)
+    try:
+        said = transferred(home) if argv == ["transfer"] else _judged(home, argv)
+    except folds.Gaps as gaps:  #: no table, no phone: the set waits for the store's next fill
+        sys.stderr.write(f"ladder: the set waits for the store's next fill: {gaps}{NL}")
+        raise SystemExit(WAITS) from None
+    except ladder_pool.Stopped as stopped:  #: the runner's own ask: no table, no phone, not red
+        sys.stdout.write(f"{stopped}{NL}")
+        return 0
     sys.stdout.write(said + NL)
     phone = told(home, said, now(), partial(door, env))
     sys.stdout.write(phone + NL)

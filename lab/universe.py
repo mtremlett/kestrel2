@@ -28,7 +28,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, Line
+from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import HEAVY as HEAVY
@@ -43,7 +43,7 @@ def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tu
     """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
     desk also trades is the instrument master's own line, so its facts have one home; the two
     may not disagree."""
-    master = {(line.symbol, line.venue): line for line in LINES}
+    master = {(line.symbol, line.venue): line for line in (*LINES, *STUDIED)}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
@@ -99,10 +99,17 @@ NASDAQ100 = _lines(
     """,
 )
 #: The FTSE 100 and the FTSE 250, less the three members London quotes in euros (BCG, MTLN,
-#: PEY), a currency no line can state yet; then the five it quotes in dollars. Each is
+#: PEY), a currency no line can state yet; then the four it quotes in dollars. Each is
 #: charged a UK share's stamp duty on a purchase, an assumption not confirmed name by name:
 #: a member registered outside the UK may pay none, and one registered in Ireland pays
 #: Ireland's 1%, a rate no line can state yet (docs/STATUS.md, the data lane's).
+#: Corrected 29 Nov: IHG is London's pound line (ISIN GB00BHJYC057), not a dollar one.
+#: RETIRED, the broker naming neither (IAD Invesco Asia Dragon Trust, JMGI JPMorgan Emerging
+#: Markets Growth & Income: real London trusts, but no broker name on record for either).
+#: Likewise America's BLFS and TCBI (no contract at the broker), and CWEN-A, Clearway's class A,
+#: for which the broker names none; its class C, CWEN, stays (O75, 29 Nov: EPON lost them silently).
+NO_DEFINITION = "no security definition at the broker, 29 Nov"
+RETIRED = {sym: NO_DEFINITION for sym in ("IAD", "JMGI", "BLFS", "CWEN-A", "TCBI")}
 FTSE350 = _lines(
     "LSE",
     "GBP",
@@ -116,8 +123,8 @@ FTSE350 = _lines(
     BRWM BMY BOY BREE BPT BUT BYIT CLDN CGT CWR CHG CSN CTY CKN CBG CMCX COA CORD COST CWK CURY
     CVSG DLN DSCV DOM DRX DOCS DNLM EDIN EWI ELM ENOG ENQ ENT ESCT EWG FCSS FEML FEV FSV FGT FGP
     FGEN FSG FRAS FCH GFRD GAMA GCP GEN GNS DATA GSCT GDWN GFTU GRI GPE UKW GNC GRG HFD HMSO
-    HANA HBR HVPE HAS HTWS HFEL HSL HRI HGT HICL HIK HILS HFG HOC BOWL HTG ICGT INCH IHP INPP
-    IWG IAD IPO ITV JMAT JSG JAM JCH JEMI JMGI JEDT JEGI JGGI JFJ JUP KNOS KLR KIE LRE LWDB EMG
+    HANA HBR HVPE HAS HTWS HFEL HSL HRI HGT HICL HIK HILS HFG HOC BOWL HTG ICGT IHG INCH IHP INPP
+    IWG IPO ITV JMAT JSG JAM JCH JEMI JEDT JEGI JGGI JFJ JUP KNOS KLR KIE LRE LWDB EMG
     MEGP MRC MRCH MNO MTRO PAGE MAB MTO GROW MNDI MNKS MONY MOON MGAM MGNS MUT MYI NCC NBPE N91
     NAIT NAS OCI OCDO OSB OXB OXIG ONT PHI PAF PINT PIN PAG PPET PNN PSN PNL PETS PTEC PLUS PCGH
     POLN PPH PFD PHP PRN QQ QLT RNK RPI RAT RSW RHIM RMV RCP ROSE ROR RS1 RICA SAFE SAGA SVS ATR
@@ -126,7 +133,7 @@ FTSE350 = _lines(
     SMWH WIX WIZZ WKP WWH XPP XPS YNGA ZIG
     """,
     STAMP_DUTY,
-) + _lines("LSE", "USD", "BPCR CPG IHG MNTN RTW", STAMP_DUTY)
+) + _lines("LSE", "USD", "BPCR CPG MNTN RTW", STAMP_DUTY)
 #: The 200 with the highest median value traded a day over sixty sessions to 12 November 2026,
 #: from a field of 330 plain funds and funds built to make two or three times their market's
 #: daily move. Not in the field: a fund that moves against its market (a line's leverage is
@@ -171,7 +178,7 @@ MIDCAP400 = _lines(
     PBF PCTY PEGA PEN PFGC PII PINS PK PLNT PNFP POR POST PPC PR PRI PSN PVH QLYS R RBA RBC REXR
     RGA RGEN RGLD RH RLI RMBS RNR ROIV RPM RRC RRX RS RYAN RYN SAIA SAIC SANM SARO SBRA SCI SEIC
     SF SFM SGI SHC SIGI SIRI SITM SLAB SLGN SLM SMG SMTC SN SNX SOLS SON SPXC SR SSB SSD ST STAG
-    STRL STWD SUI SWX SYNA TCBI TEX THC THG THO TKR TLN TNL TOL TOST TREX TRU TTC TTEK TTMI TXNM
+    STRL STWD SUI SWX SYNA TEX THC THG THO TKR TLN TNL TOL TOST TREX TRU TTC TTEK TTMI TXNM
     TXRH UBSI UFPI UGI ULS UMBF UNM USFD UTHR VAL VC VFC VIAV VICR VLY VMI VNO VNOM VNT VOYA VVV
     WAL WCC WEX WFRD WH WHR WING WLK WMG WMS WPC WSO WTFC WTRG WTS WWD XPO XRAY YETI ZION
     """,
@@ -184,10 +191,10 @@ SMALLCAP600 = _lines(
     ADUS AEO AESI AGNT AGO AGX AGYS AHCO AIN AIR AKR ALG ALGT ALHC ALKS ALRM AMN AMPH AMR AMRX
     AMSF AMTM ANDE ANIP AORT AOSL APAM APLE APOG ARCB ARLO AROC ARR ASO ASTE ASTH ATEN ATMU AUB
     AVA AWI AWR AX AZTA AZZ BANC BANF BANR BBT BCC BCPC BFAM BFH BFS BGC BHE BJRI BKE BKU BL
-    BLFS BLKB BMI BNL BOH BOOT BOX BRC BTU BXMT CACC CAG CAKE CALM CALX CALY CARG CASH CATY CBRL
+    BLKB BMI BNL BOH BOOT BOX BRC BTU BXMT CACC CAG CAKE CALM CALX CALY CARG CASH CATY CBRL
     CBU CC CCOI CCS CE CENT CENTA CENX CERT CFFN CHCO CHEF CLSK CNK CNMD CNR CNS CNXC CNXN COCO
     COHU COLL CON CORT COTY CPB CPF CPK CRC CRGY CRI CRK CRSR CRVL CSR CSW CTS CUBI CURB CVBF
-    CVCO CVI CVSA CWEN CWEN-A CWK CWST CWT CXM CXW CZR DAN DAVE DBD DCH DCOM DEA DEI DFH DFIN
+    CVCO CVI CVSA CWEN CWK CWST CWT CXM CXW CZR DAN DAVE DBD DCH DCOM DEA DEI DFH DFIN
     DGII DIOD DLX DMC DNOW DORM DRH DV DXC DXPE EAT EBC ECG ECPG EFC EFOR EGBN EIG EMN ENOV ENPH
     ENR ENVA EPAC EPAM EPC EPRT ESE ESI ETSY EVTC EXTR EYE EZPW FA FBK FBNC FBP FBRT FCF FCPT
     FELE FFBC FG FHB FIBK FIVN FIZZ FLO FMC FORM FOXF FRPT FSS FTDR FTRE FUL FULT FUN GBX GEO
@@ -220,6 +227,16 @@ YARDSTICKS = _lines("LSE", "GBP", "ISF")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = tuple(
     dict.fromkeys(SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + FTSE350 + ETFS + YARDSTICKS)
+)
+#: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
+#: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
+#: every span. Not in UNIVERSE: being watched widens no study.
+WATCHLIST = tuple(
+    map(
+        {ln.symbol: ln for ln in (*UNIVERSE, *STUDIED, *LINES)}.__getitem__,
+        """3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG
+        ICDU IUSU ICSU IESU PLTR""".split(),
+    )
 )
 #: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
 #: traded: a reference series (R-RUNGS-5, R-PAPER-16), kept apart from the traded bars above.

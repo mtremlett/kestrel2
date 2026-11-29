@@ -28,7 +28,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from lab import batch, cell, ladder, tape, tune, verdict
+from lab import batch, cell, ladder, ladder_kept, tape, tune, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import YEARS
@@ -54,6 +54,14 @@ _kept = ExitStack()  #: holds the worker's tape context open
 
 STOP = "STOP"  #: the file the runner writes in the ladder's folder to ask a pass to end
 STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its answer
+
+
+class Stopped(Exception):
+    """A pass cut short by STOP, why in its one argument: typed (O95 I5), so no table, chain or
+    phone is made of a part-way pass by reading its words."""
+
+    def __str__(self) -> str:
+        return f"{STOPPED}: {self.args[0]}"
 
 
 def _asked(stop: Path, began: float) -> str | None:
@@ -270,12 +278,13 @@ def run(
     size: int | None = None,
     memory: Callable[[], tuple[int, int]] = _memory,
 ) -> str:
-    """`ladder.run` on the pool: the same register, results file and keys; one line of counts."""
+    """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
+    A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept."""
     if cell.code_version(module=ladder.ME) != cell.RUNGS[ladder.ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
     results, count = ladder.begun(home, todo, plan)
-    last = ladder.Kept(results)
+    last = ladder_kept.Kept(results)
     stamp = now()
     stop, began = home / ladder.FOLDER / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
@@ -293,7 +302,7 @@ def run(
         out.truncate(last.end)
         why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began))
     if why:
-        return f"{STOPPED}: {why}"
+        raise Stopped(why)
     return (
         f"ladder set {plan.tag} on {size} cores: {len(todo)} cells, judged against "
         f"{count} trials: {tally['judged']} judged now, {tally['kept']} kept from before, "

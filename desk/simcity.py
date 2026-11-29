@@ -7,14 +7,9 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
-import random
-from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from functools import partial
-from itertools import pairwise
 from pathlib import Path
 from shutil import rmtree
 from types import ModuleType
@@ -23,25 +18,26 @@ from desk import (
     book,
     broker,
     day,
-    day_money,
-    halt,
     incidents,
     kill,
     orders,
     simcity_incidents,
     strategy,
 )
-from desk.broker import Crash, Fault, Pretend, Report
-from desk.lines import YARDSTICK, Line
-from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
+from desk.broker import Fault
+from desk.orders import Settings
 from desk.simcity_census import Census
+from desk.simcity_checks import THROUGH as THROUGH
+from desk.simcity_checks import _stops as _stops
+from desk.simcity_checks import _through as _through
+from desk.simcity_checks import _told as _told
+from desk.simcity_life import RESTART as RESTART
+from desk.simcity_life import Rates as Rates
+from desk.simcity_life import _Life as _Life
+from desk.simcity_life import _market as _market
+from desk.simcity_life import history as history
 from desk.simcity_parts import MONTH, Archive, Night, _behind, _gapped, _killed
-from desk.simcity_parts import _market as dealt
-from desk.store import Bar
-from desk.store_parts import upto
 from desk.strategy import Action
-
-Rates = Mapping[str, Decimal]  #: the pounds per unit of each currency, every day of the night
 
 __all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_parts, 2
 
@@ -53,12 +49,10 @@ HEADER = (
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, day, kill)
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
-FAULTY = 4  #: of the orders at the broker's door, one in so many finds a fault waiting
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 FORGOTTEN = 8  #: of the stops cancelled by hand, one in so many is never put back
 RULES = "the rules alone, on all the data"
 DAY = "a day of the desk"
-RESTART = "the desk dies mid-send and is started again"
 FAULTS = "the broker's faults"
 BEHIND = "a position appears behind the desk's back"
 UNSTOPPED = "a stop is cancelled by hand"
@@ -66,164 +60,6 @@ GAPPED = "every line opens at its low"
 STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
-
-
-class _Counted(Pretend):
-    """One world's pretend broker: one in FAULTY orders finds a seeded fault waiting, counted."""
-
-    def __init__(self, archive: Archive, rng: random.Random) -> None:
-        super().__init__(archive, {})
-        self._rng, self.met = rng, Counter[Fault | None]()
-        self.buys = 0  #: the orders to buy that reached the door
-        self.bought = Counter[str]()  #: and of which line each was
-
-    def place(self, order: Order | Sale) -> Report:
-        self.buys += isinstance(order, Order)
-        self.bought[order.line.symbol] += isinstance(order, Order)
-        if self._rng.randrange(FAULTY) == 0:
-            self._faults[order.line.symbol] = self._rng.choice(tuple(Fault))
-        waiting = self._faults.get(order.line.symbol)
-        try:
-            return super().place(order)
-        finally:  #: counted however the order ended, an error raised to the desk too
-            self.met[None if order.line.symbol in self._faults else waiting] += 1
-
-    def reopen(self, on: date, market: Archive) -> None:
-        """The market's bars for the day as the world has made them again."""
-        self._bars.update(
-            {(x.symbol, b.day): b for x, bars in market.items() for b in bars if b.day == on}
-        )
-
-    def retest(self, symbol: str, on: date) -> None:
-        """The day's bar as the world made it again is tried against the line's resting stop."""
-        self._test(symbol, self._bars.get((symbol, on)))
-
-    def lose_stop(self, symbol: str) -> Callable[[], None]:
-        """Cancel a resting stop by hand; what is given back puts it back as it was."""
-        stop = self._stops[symbol]
-        self.cancel_stop(symbol)
-        return lambda: self.put_stop_back(symbol, stop.level)
-
-
-class _Life:
-    """One desk's life in one world: its market, its broker, and its promises kept or not."""
-
-    def __init__(
-        self, desk: Path, archive: Archive, room: Settings, rates: Rates, seed: int, census: Census
-    ) -> None:
-        self.desk, self.room, self.rates, self.seed, self.census = desk, room, rates, seed, census
-        self.rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
-        self.market = _market(archive, self.rng)
-        self.pretend = _Counted(self.market, self.rng)
-        self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
-        self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
-        self.records, self.deaths, self.trips = list[day.Record](), 0, 0
-        self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
-        self.stopped = ""  #: the day the desk said it could not go on, and its words
-
-    def begun(self, on: date) -> list[Line]:
-        """The lines with a bar before the day, by name: the only lines a scenario may choose."""
-        return sorted(
-            (x for x, bars in self.market.items() if bars[0].day < on), key=lambda x: x.symbol
-        )
-
-    def promise(self, words: str, kept: bool) -> None:
-        self.kept[words] = kept and self.kept.get(words, True)
-
-    def live(self, on: date) -> day.Record:
-        """One day whole, from the data saved by its end, and its record."""
-        saved = {
-            x: list(bars[: upto(bars, on)]) for x, bars in self.market.items() if bars[0].day < on
-        }
-        scenario, buys = self.census.scenario, self.pretend.bought.copy()
-        record = self._run(saved, on)
-        self.census.now(scenario)
-        odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
-            self.desk, on
-        )
-        quiet = not any(self.pretend.bought[name] > buys[name] for name in odd)
-        self.promise("nothing is bought on a line the book is not the broker's on", quiet)
-        held, stopped = book.positions(self.desk), dict(self.pretend.stops())
-        net = Counter[str]()  #: shares of a stranger's not sold: none of the desk's lines
-        for f in book.fills(self.desk):
-            net[f.symbol] += f.quantity * (orders.strategy_of(f.order_id) == "stranger")
-        own = len(held.keys() - {s for s, n in net.items() if n > 0})
-        self.promise(f"never more than {HOLDINGS} lines are held", own <= HOLDINGS)
-        self.promise("no order is left working at a day's end", not self.pretend.working())
-        bare = {*held} - {*stopped} - {*record.mismatches}
-        self.promise("a line held with no stop at the broker is named that day", not bare)
-        mine = dict(self.pretend.holdings())  #: a line whose shares are not the book's is not
-        told = {b.reason.partition(":")[0] for b in halt.morning(self.desk, on)[halt.Blocker.BOOK]}
-        untold = {s for s, n in held.items() if s not in stopped and mine.get(s) == n} - told
-        self.promise("a line held with no stop is on that day's list, with its stop", not untold)
-        named = odd and held == stopped == mine
-        self.promise("no line is named on a day the book is the broker's", not named)
-        self.records.append(record)
-        return record
-
-    def _run(self, saved: Archive, on: date) -> day.Record:
-        try:
-            return day.run(self.desk, saved, self.pretend, self.room, on, self.rates, True)
-        except Crash:  #: the desk died mid-send: it is started again, and runs the same day
-            self.deaths += 1
-            self.census.now(RESTART)
-            return self._run(saved, on)
-
-
-THROUGH = "a gap opens below a resting stop"
-BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
-
-
-def history(bars: Sequence[Bar]) -> list[Decimal]:
-    """The line's own gaps in the saved days: each open over the close before it."""
-    return [b.open / a.close for a, b in pairwise(bars)]
-
-
-def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]:
-    """A WORLD'S MARKET with its overnight gaps: the days dealt again (simcity_parts), then each
-    day opened away from the world's close before it by a gap drawn from the line's own saved
-    history before that day, point-in-time; a copy of the world's draw does it, so no other
-    draw moves. A line's first day, with no history before it, keeps the open it was dealt."""
-    market, draw = dealt(archive, rng), random.Random()  # noqa: S311 - a repeatable draw
-    draw.setstate(rng.getstate())
-    for line, bars in market.items():
-        gaps = history(archive[line])
-        for at in range(1, len(bars)):
-            if gaps[: at - 1]:
-                start = pennies(bars[at - 1].close * draw.choice(gaps[: at - 1]))
-                bars = (*bars[:at], widen(bars[at], start), *bars[at + 1 :])
-        market[line] = tuple(bars)
-    return market
-
-
-def widen(bar: Bar, start: Decimal) -> Bar:
-    """The bar opened at start, its range stretched to hold the open."""
-    return replace(bar, open=start, high=max(bar.high, start), low=min(bar.low, start))
-
-
-def _through(life: _Life, on: date) -> bool:
-    """A held line opens below its resting stop: the stop sells at the open, not at its level,
-    and the day's record counts the loss beyond the stop. False when no stop rests: still owed."""
-    stops = life.pretend.resting_stops()
-    if not stops:
-        return False
-    symbol, (shares, level) = next(iter(stops.items()))
-    start = pennies(level * BELOW)
-    life.market = {
-        x: tuple(widen(b, start) if x.symbol == symbol and b.day == on else b for b in bars)
-        for x, bars in life.market.items()
-    }
-    life.pretend.reopen(on, life.market)
-    life.pretend.retest(symbol, on)
-    record = life.live(on)
-    sold = [
-        f for f in book.fills(life.desk) if f.symbol == symbol and f.day == on and f.quantity < 0
-    ]
-    life.promise(
-        "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
-    )
-    life.promise("the day of a gap through a stop is recorded", record.profit is not None)
-    return True
 
 
 def _unstopped(life: _Life, on: date) -> None:
@@ -246,7 +82,12 @@ EVENTS: tuple[Event, ...] = (
     (THROUGH, _through),
     *incidents.DRAWN[1:],
     (simcity_incidents.OLD, simcity_incidents.old_records),
+    (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
+    (simcity_incidents.LINK_LOST, simcity_incidents.link_lost),
+    *simcity_incidents.DATA_EVENTS,
 )
+
+MORNINGS = (incidents.LONE, (simcity_incidents.NEVER, simcity_incidents.never_refreshed))
 
 
 def run(
@@ -301,84 +142,6 @@ def run(
     return night
 
 
-def _stops(life: _Life) -> None:
-    """The first stop resting is moved to the level it has, and a buy sized at that stop is sold
-    at its own price: no scenario's draw decides whether these parts run (R-RUNNER-391)."""
-    symbol, (shares, level) = next(iter(life.pretend.resting_stops().items()))
-    life.pretend.restop(symbol, level)
-    life.promise(
-        "a stop moved to its own level stays there",
-        life.pretend.resting_stops()[symbol][1] == level,
-    )
-    line = next(x for x in life.market if x.symbol == symbol)
-    order = Order(f"stops-{symbol}", line, shares, level * 2, life.rates[line.currency], level)
-    kept = orders.gap_loss(order, order.price) == 0 and not orders.gapped(
-        order, order.price, life.room
-    )
-    life.promise("a sale at the price it was sized at loses nothing to a gap", kept)
-    life.promise("a trade gaining nothing is flagged thin", orders.thin(order, Decimal(0)))
-    gain = orders.expected_gain(life.market[line], order)
-    life.promise("a trade expects a gain of no less than nothing", gain >= 0)
-    buy = strategy.Decision("rule", symbol, life.records[-1].day, strategy.Action.BUY)
-    price, fx, held = Decimal(100), life.rates[line.currency], book.positions(life.desk)
-    gap = orders.stop_under(line, price) - 1  #: the live price gaps under the signal's stop
-    try:
-        orders.size(buy, line, price, fx, life.room, held, gap)
-        refused = False
-    except orders.Refused:
-        refused = True
-    life.promise("a gap down past the stop refuses the buy", refused)
-    traded = orders.traded_value(life.market[line], fx)
-    try:
-        bought = orders.size(buy, line, price, fx, life.room, {}, None, traded).quantity
-    except orders.Refused:
-        bought = 0
-    life.promise(
-        "a buy is held to a hundredth of the traded pounds", bought * price * fx <= traded / 100
-    )
-
-
-def _apart(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
-    """BIC-04: the trips' gross is their trading at the buy's rate plus the currency's move."""
-    money = {line.symbol: line.currency for line in life.market}
-    rate: book.Rate = lambda currency, _day: life.rates[currency]  # noqa: E731 - the night's own pound
-    traded = sum(
-        (
-            -t.sell.quantity * (t.sell.price - t.buy.price) * rate(money[t.buy.symbol], t.buy.day)
-            for t in trips
-        ),
-        Decimal(0),
-    )
-    gross = sum((t.gross for t in trips), Decimal(0))
-    unit = {line.symbol: Decimal(1) for line in life.market}
-    held = partial(book.open_currency_gain, life.desk, life.market)
-    return traded + book.currency_gain(life.market, trips, rate) == gross and all(
-        held({k: v * 2 for k, v in unit.items()}, d, rate) == 2 * held(unit, d, rate)
-        for d in {t.sell.day for t in trips}
-    )
-
-
-def _told(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
-    """Each trip has its story, and the profit attributed by line, and by days held, is each the
-    trips' own total; currency and trading add up to the gross (BIC-04)."""
-    cuts = (  # strategy, line, holding time, cost: each cut of the profit table (TRD-12)
-        lambda t: orders.strategy_of(t.buy.order_id),
-        lambda t: t.buy.symbol,
-        lambda t: (t.sell.day - t.buy.day).days,
-        lambda t: t.costs.total,
-    )
-    totals = (sum(book.attributed(trips, by).values(), Decimal(0)) for by in cuts)
-    whole = len(book.told(trips, life.market)) == len(trips)
-    chained = all(c.order_id and c.bar_day <= c.session for c in book.chains(life.desk))
-    return (
-        whole
-        and chained
-        and _apart(life, trips)
-        and _earns(life, trips)
-        and all(total == sum((t.profit for t in trips), Decimal(0)) for total in totals)
-    )
-
-
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning. On one in EVENTFUL of the mornings it holds a line
     under its stop after a plain record, a thing is done to it, each in the seed's order."""
@@ -399,10 +162,10 @@ def _live(life: _Life) -> None:
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
             life.done |= {scenario} if ran else set()
-        elif incidents.LONE[0] not in life.done:  #: once, on a plain morning; no draw
-            census.now(incidents.LONE[0])
-            incidents.LONE[1](life, on)
-            life.done.add(incidents.LONE[0])
+        elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
+            census.now(owed[0][0])
+            owed[0][1](life, on)
+            life.done.add(owed[0][0])
         else:
             life.live(on)
     census.now(RECKONING)
@@ -429,17 +192,6 @@ def _live(life: _Life) -> None:
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
     life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
-
-
-def _earns(life: _Life, trips: Iterable[book.RoundTrip]) -> bool:
-    """BIC-03: on the first fill day no rate pays nothing, and a rate pays on idle cash."""
-    day = min((t.buy.day for t in trips), default=None)
-    if day is None:
-        return True
-    args = (life.desk, life.market, Decimal(10_000))
-    return 0 < book.interest(*args, Decimal("0.0365"), day, day) < 2 and not book.interest(
-        *args, Decimal(0), day, day
-    )
 
 
 def _night(

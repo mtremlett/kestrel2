@@ -38,6 +38,7 @@ from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, _run
 from lab import grid, rulebook
+from lab.spec import Holding
 
 ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
@@ -229,7 +230,20 @@ def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
     return held
 
 
+def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
+    """An overnight rule is flat at every close and sold at the next open, so each close it
+    buys at is a trade of its own: bought that day, sold the day after (None on the last bar)."""
+    rule = rulebook.rule(cell.strategy)()
+    with localcontext(ARITHMETIC):
+        wanted = [bar.day for bar in bars if rule.step(bar, False)]
+    after = dict(zip([bar.day for bar in bars], [bar.day for bar in bars[1:]], strict=False))
+    return tuple(Trade(day, after.get(day)) for day in wanted if day >= cell.start)
+
+
 def _trades(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
+    spec = rulebook.specs().get(cell.strategy.partition("[")[0])
+    if spec is not None and spec.holding is Holding.OVERNIGHT:
+        return _nights(cell, bars)
     held = _held(cell, bars)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
     before = [False, *held[:-1]]

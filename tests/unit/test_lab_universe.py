@@ -16,7 +16,7 @@ import pytest
 from desk import bars as database
 from desk import store, venues
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, Line
+from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar
 from lab import universe
 
@@ -37,7 +37,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     mid, small = universe.MIDCAP400, universe.SMALLCAP600
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
     sizes = [len(part) for part in parts]
-    assert sizes == [len(set(part)) for part in parts] == [503, 101, 347, 200, 400, 603]
+    assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 200, 399, 601]
     american = universe.SP500 + universe.NASDAQ100 + universe.ETFS + mid + small
     assert {(line.venue, line.currency) for line in american} == {("US", "USD")}
     assert {line.venue for line in universe.FTSE350} == {"LSE"}
@@ -45,9 +45,9 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     assert {line.uk_tax for line in universe.FTSE350} == {STAMP_DUTY}
     assert {line.uk_tax for line in american} == {NO_TAX}
     dollars = {line.symbol for line in universe.FTSE350 if line.currency == "USD"}
-    assert dollars == {"BPCR", "CPG", "IHG", "MNTN", "RTW"}
+    assert dollars == {"BPCR", "CPG", "MNTN", "RTW"}
     named = [(line.symbol, line.venue) for line in universe.UNIVERSE]
-    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 2065
+    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 2060
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
     assert all(re.fullmatch("[A-Z0-9]+(-[A-Z])?", symbol) for symbol, _ in named)
@@ -300,3 +300,23 @@ def test_breadth_counts_each_sessions_advances_and_declines_and_skips_a_line_wit
     assert list(counted) == [b.day for b in held[1:]]
     for before, bar in zip(held, held[1:], strict=False):
         assert counted[bar.day] == ((2, 0) if bar.close > before.close else (0, 2))
+
+
+def test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason() -> None:
+    held = {line.symbol: line for line in universe.FTSE350}
+    assert (held["IHG"].venue, held["IHG"].currency) == ("LSE", "GBP"), "London's pound line"
+    assert not set(universe.RETIRED) & set(held) and all(universe.RETIRED.values())
+    #: America's three the broker names no contract for (29 Nov): retired, never dropped silently
+    assert {"BLFS", "CWEN-A", "TCBI"} <= set(universe.RETIRED)
+    assert not set(universe.RETIRED) & {line.symbol for line in universe.UNIVERSE}
+
+
+def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
+    """His 12:4x, 29 Nov: the 22 lines he named, one list the greenkeeper keeps whole."""
+    his = "3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG"
+    assert [ln.symbol for ln in universe.WATCHLIST] == (his + " ICDU IUSU ICSU IESU PLTR").split()
+    master = {ln.symbol: ln for ln in (*LINES, *STUDIED)}
+    assert all(master.get(ln.symbol, ln) is ln for ln in universe.WATCHLIST), "one home of facts"
+    us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
+    assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
+    assert not set(STUDIED) & set(universe.UNIVERSE), "being watched widens no study"

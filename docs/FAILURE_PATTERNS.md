@@ -92,25 +92,25 @@ halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/t
 `test_every_withdraw_rule_of_the_keeper_and_the_writer_is_pinned_by_a_row` each mark rule (27 Nov).
 
 **14. The judge fixed from the outside in.** `lab/ladder.py` took four fixes in ten changes
-(#402 and #419, two blind reviews; #405, a missing market day; #410, a failed cell judged
-again; #427, the "rungs built" count read from a docstring). Each review found a new edge
-in the one 400-line module that judges, counts, keeps tapes and writes the table, and each
-fix was true; no rung had a golden verdict pinned, so nothing showed a judgement drift
-until a reviewer read the code.
-→ *Caught by:* the rung registry, the module split, the churn guard. Twin, `lab/ladder_sets.py`
-(#1992, 9db3dee8, #2218): 'stopped part-way' reaches the table writer as text, not a typed
-result. → *Caught by:* `test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_uncorrected`.
-→ *Debt:* a typed pass outcome (A2); a golden verdict per rung on the fixture (B5).
+(#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that
+judges, counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so
+nothing showed a judgement drift until a reviewer read the code. → *Caught by:* the rung registry,
+the module split, the churn guard. Twin, `lab/ladder_sets.py` (#1992, 9db3dee8, #2218): 'stopped
+part-way' reached the table writer as text. → *Caught by:* a typed `ladder_pool.Stopped` (O95 I5).
+Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row (cell, stopped line,
+basket), each short a gate. → *Caught by:* one `verdict.answered`. Twin, `lab/folds.py` (#2488,
+#2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's filter between them.
+→ *Caught by:* it reads holes only; a test plants both on one line. *Debt:* a golden verdict per rung (B5).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
 found a broker behaviour the pretend lacked (orders refused as duplicates, #435; a stop
 "triggered" by a cancel and a market sell, 16 Nov). Twin: `desk/history.py` met IBKR's bar
-answers one shape at a time (#739 the store's marks, #2053 its Busy text, #2460 a decimal
-volume '2831.4' that stopped the greenkeeper's whole run, 28 Nov).
+answers one shape at a time (#739, #2053, #2460 a decimal volume); `desk/listing.py`, built for 22
+lines, met the research list's 400 shares one answer at a time (#2264, #2492, 'RR.', 28 Nov).
 → *Caught by:* every run keeps its tape (the broker's own words); a step whose sides differ is
-a finding (#557); the module split (`desk/conformance_parts.py`); history reads each bar field
-once, at entry, refusing an unknown shape in IBKR's words. *Debt:* no table of IBKR's bars.
+a finding (#557); `desk/conformance_parts.py`; history reads each bar field once, refusing an unknown
+shape in IBKR's words; 'no unit' names each unlisted line. *Debt:* no table of IBKR's answers.
 
 **16. The request rebuilt in parallel.** One piece of work reaches several sessions through
 different doors and is built two to four times: on 16 November R-RUNNER-190 four times through
@@ -131,11 +131,11 @@ check reads a session's question against the recorded rulings.
 **18. The hand list beside the code.** A rule kept by hand drifts from what the code does: the
 trading-path merge hold missed `desk/bars.py`, which the trading day imports (16 November);
 conformance was scheduled inside the desk's rounds; a job pointed at a moved function; the hourly
-report repeated a state long past. Twins: `lab/basket.py` pairs a basket's sale days to its market
-line's bars by its own date lookup (#2217 a holiday, #2353 a stale line); `desk/keeper_live.py`'s
-roll kept its own list of spans, so the long store's 15m and 30m never came (O12, 27 Nov).
+report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353);
+`desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
+hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans. *Debt:* trading path from imports; the basket on the one calendar.
+edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar.
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
@@ -155,10 +155,10 @@ promises pin a refusal's wording, were fixed with it each time (#1755, #1909, #2
 → *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text, not a type.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
-to a file outside it instead of stopping: #857 rewrote a lab test outside its card, and #902
-renamed its new test to another lane's name (19 November).
-→ *Caught by:* the runner disarms a pull request whose Claim line is not the claim its card
-gave, so it never lands; a card's files are fixed only by runner ops, with the cause.
+outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).
+Twin: a claim too narrow from the start (#2608 changed the Broker interface, its caller unclaimed).
+→ *Caught by:* the runner disarms a PR whose Claim line is not its card's (runner ops alone fix a
+card's files); K1 holds an interface box until it names each `Class.member` and claims its callers.
 
 **22. The done request handed out again.** A request found already met on main is left
 open in the lane's list, so every later session checks it again and lands an empty change:

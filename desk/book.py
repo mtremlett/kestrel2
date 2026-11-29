@@ -194,7 +194,7 @@ def send(
             report = _place(root, broker, order, tell)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-    collect(root, broker)  #: a stop sold on the day of its buy is in no answer
+    collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day: no answer
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
@@ -282,26 +282,30 @@ def collect(
     """Write in the ledger every fill the broker gives that it lacks. Given the lines and the
     settings, a stop's sale newly read that lost past the gap limit (STP-10, orders.gapped) halts
     buying, once for each, until he lifts it: a gap is held against the limit as it is collected."""
-    before = {f.execution_id for f in fills(root)}
-    _record(root, broker.fills())
-    known, buys = {line.symbol: line for line in lines}, {f.order_id: f for f in fills(root)}
-    for sale in (f for f in fills(root) if f.execution_id not in before and f.quantity < 0):
+    held, told = fills(root), broker.fills()
+    known = {line.symbol: line for line in lines}
+    buys = {f.order_id: f for f in (*held, *told) if f.quantity > 0}
+    seen, gaps = {f.execution_id for f in held}, []
+    for sale in (f for f in told if f.execution_id not in seen and f.quantity < 0):
         buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
-        if settings is None or buy is None or line is None or buy.quantity < 0:
+        if settings is None or buy is None or line is None:
             continue
         priced = Order(
             buy.order_id,
             line,
             -sale.quantity,
             buy.price,
-            rate(root, line.currency, buy.day),
+            rate(root, line.currency, buy.day),  #: read before the ledger is written
             stop_under(line, buy.price),
         )
         if gapped(priced, sale.price, settings):
-            why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-            halt.stop(root, broker, datetime.now(UTC), why, by="gap")
-            if tell:
-                tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+            gaps.append(sale)
+    _record(root, told)
+    for sale in gaps:
+        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
+        halt.stop(root, broker, datetime.now(UTC), why, by="gap")
+        if tell:
+            tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
 
 
 def reconcile(root: Path, broker: Broker) -> tuple[str, ...]:

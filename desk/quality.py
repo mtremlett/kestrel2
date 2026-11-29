@@ -12,6 +12,7 @@ import csv
 import filecmp
 import json
 import os
+import re
 import shutil
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -21,7 +22,7 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from desk import archive, backfill, bars, coverage, history_write, keeper, venues
+from desk import archive, backfill, bars, coverage, history, history_write, keeper, venues
 from desk.bars import Source
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
@@ -265,15 +266,17 @@ Pulls = Sequence[tuple[Source, Pull]]  #: the sources in the order they are trie
 
 
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
-    """Each intraday cell holding no bar (daily gaps have `gaps`) asked of the pulls in order,
-    the broker first and the free archives behind it, the first answer written through the one
-    writer under its own source; a cell holding a bar asks nothing. What was written, in words."""
+    """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
+    pulls in order, the broker first and the free archives behind it, the first answer written
+    through the one writer under its own source; a fresh cell asks
+    nothing. What was written, in words."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
             if span == "daily" or span in OFFERED.get(line.symbol, ()):
                 continue
-            if cell(path, line, span, now) != "holds no bar":
+            why = cell(path, line, span, now)
+            if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
                 continue
             for source, pull in pulls:
                 got = pull(line, span)
@@ -538,17 +541,38 @@ def announce(said: str, told: str | None) -> str:
     return f"{said}\n" + (f"SEND: {told}\n" if told else "")
 
 
+def woken(said: str, seen: frozenset[str]) -> tuple[str, str]:
+    """The kind of the worst red cell in a freshness line and the model it wakes."""
+    found = re.search(r"worst \S+ \((\w+)\):", said)
+    if not found:
+        raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
+    red_kind = found.group(1)
+    return red_kind, escalate(red_kind, seen)
+
+
 def watch(state: Path, said: str, green: bool, now: datetime) -> str | None:
-    """One check of the alarm with its state (since, sent) kept in a file between runs, replaced
-    whole; returns the message to send, if any."""
-    held = json.loads(state.read_text("utf-8")) if state.exists() else {}  # bounded: two timestamps
+    """One check of the alarm with its state (since, sent, the kinds seen) kept in a file between
+    runs, replaced whole; returns the message to send, if any. The first red also names the model
+    its worst fault's kind wakes: Opus for a kind never seen, Sonnet for one seen."""
+    held = json.loads(state.read_text("utf-8")) if state.exists() else {}  # bounded: few kinds
     since, sent = (
         datetime.fromisoformat(held[k]) if held.get(k) else None for k in ("since", "sent")
     )
+    seen = frozenset(held.get("seen", ()))
     since, sent, told = alarm(since, sent, green, said, now)
+    if told and told.startswith("data quality RED:"):
+        red_kind, model = woken(said, seen)
+        told += f" (wakes {model}: {red_kind})"
+        seen |= {red_kind}
     temp = state.with_suffix(".tmp")
     temp.write_text(
-        json.dumps({"since": since and since.isoformat(), "sent": sent and sent.isoformat()}),
+        json.dumps(
+            {
+                "since": since and since.isoformat(),
+                "sent": sent and sent.isoformat(),
+                "seen": sorted(seen),
+            }
+        ),
         "utf-8",
     )
     temp.replace(state)
@@ -586,7 +610,10 @@ if __name__ == "__main__":
         backfill._broker(home, now),
         backfill._archive,
         now,
-        ((Source.BACKFILL, archive.five_pull(now)),),
+        (
+            (Source.IBKR, history.recent(now, home)),
+            (Source.BACKFILL, archive.five_pull(now)),
+        ),
     )
     sys.stdout.write(f"{said}\n")
     sys.exit(0 if " green," in said else 1)

@@ -62,6 +62,5 @@ def test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule(
         opened.days(ONE, [Bar(d, *(Decimal(5),) * 4, 0) for d in old if d != lost])
         opened.days(TWO, _series("20"))
     assert history_bars.holes(tmp_path) == {ONE: (lost,)}
-    rates = {d: Decimal(1) for d in old}
-    named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), rates, *old[::5])
+    named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), *old[::5])
     assert named == (f"{ONE.symbol} has no bar on {lost}, a session of {ONE.venue}",)
