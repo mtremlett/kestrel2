@@ -1325,3 +1325,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2652 RUNGS R-MONEY-82: the eponymous-file floor is 12 (was 16), after MONEY deletes seven twins.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2636 RUNGS R-RUNGS-49: the desk's Keltner block no longer fires on a close exactly on its band; the fast engine matches the desk with no tie list.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2670 RUNGS R-RUNGS-45: lab/folds.py docstrings agree that a fold is no trial.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2717 RUNGS rungs-market-preflight: #2715 closed on the churn guard, its mechanism written for a pattern; no box ticked.
