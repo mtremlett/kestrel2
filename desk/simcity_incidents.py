@@ -281,6 +281,6 @@ def shut_wait(life: _Life, on: date) -> None:
     reached the runner's 3600 s and posted a false NO-GO. The door of the rehearsal's account
     must give an order seconds, so a Friday's orders wait inside the rehearsal's own limit."""
     door = placing.Shut(paper.DESK)
-    waits = FRIDAYS * placing._wait(door)  # noqa: SLF001  #: the one wait of each door
-    life.promise(SHUT_WAIT, waits < command.RUN_SECONDS)
+    each = placing._wait(door) + 6  # noqa: SLF001  #: the door's one wait, and 6 s more an order
+    life.promise(SHUT_WAIT, FRIDAYS * each + 3 * 30 < command.RUN_SECONDS)  #: three 30 s dials
     life.live(on)
