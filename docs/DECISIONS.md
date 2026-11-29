@@ -3127,7 +3127,10 @@ pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SEC
 shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
 it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
 **Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
-134 s). The measured result is read on this PR's own run.
+134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
+259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
+if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
+would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
 
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
