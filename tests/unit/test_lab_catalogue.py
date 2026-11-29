@@ -15,7 +15,7 @@ import pytest
 
 from desk.store import Bar
 from desk.strategy import Rule, _run
-from lab import rulebook
+from lab import ladder_epon, rulebook
 from lab.spec import Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
@@ -49,6 +49,8 @@ def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
 # Each row's decisions on the five fixture series, hashed: the proof of identical trades that
 # outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
 PINNED: dict[str, str] = {
+    "bll_moving_average": "4fab7fe6f28a97c1",
+    "bll_range_break": "a12800c338d9dabb",
     "bollinger_squeeze": "17ee5331ac438f40",
     "clenow_momentum": "445d61ba0c4fa625",
     "connors_percent_b": "c0a6ebcfcd27e3f4",
@@ -103,3 +105,12 @@ def _decides_as_its_twin_and_pin(name: str) -> None:
         print_.update(repr(mine).encode())
     assert seen >= {"BUY", "SELL"}, f"{name}: the five fixture series never buy and sell"
     assert PINNED.get(name) == print_.hexdigest()[:16], f"{name}: {print_.hexdigest()[:16]}"
+
+
+def test_quarry_rows_carry_hand_derived_cases() -> None:
+    """B6: the old desk's families enter as rows whose source is marked QUARRY, each proven on its
+    own hand-worked cases (`Spec.parse`), none a published rule's twin, and none listed in EPON."""
+    quarry = {n for n, row in BOOK.items() if row["source"].startswith(ladder_epon.QUARRY)}
+    assert quarry >= {"bll_range_break", "bll_moving_average"}
+    assert all(Spec.parse({"name": n, **BOOK[n]}).cases for n in quarry)
+    assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
