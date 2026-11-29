@@ -13,14 +13,17 @@ import hashlib
 import importlib
 import json
 import tomllib
+from dataclasses import replace
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import desk
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
 from lab import universe, variants
-from lab.spec import Spec, SpecRule
+from lab.blocks import BLOCKS
+from lab.spec import PLACES, Ranges, Spec, SpecRule
 
 if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types only
     from lab.cell import Cell
@@ -96,10 +99,46 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     is made again from its row, kept out of `rules()`; any other name is refused."""
     book = rules(folder)
     if name not in book and "[" in name:
-        return variants.rule(specs(folder=folder), name)
+        return _variant(name, folder)
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
+
+
+_CENT = Decimal("0.0001")
+
+
+def _step(value: int | Decimal, num: int, den: int) -> int | Decimal:
+    """The value times num/den: whole numbers rounded half up, decimals to four places."""
+    scaled = Decimal(value) * num / den
+    if isinstance(value, int):
+        return int(scaled.quantize(1, rounding=ROUND_HALF_UP))
+    return scaled.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def ranges(spec: Spec) -> Ranges:
+    """The row's settings at their published value and a step either side, lowest first."""
+    made: dict[tuple[str, str], tuple[int | Decimal, ...]] = {}
+    for place in PLACES:
+        for param, value in spec.params[place].items():
+            held = BLOCKS[getattr(spec, place)].params[param]
+            around = (_step(value, 2, 3), value, _step(value, 3, 2))
+            kept = sorted({min(max(v, held.low), held.high) for v in around})
+            if len(kept) >= 3:
+                made[(place, param)] = tuple(kept)
+    return made
+
+
+def _variant(name: str, folder: Path | None) -> type[Rule]:
+    """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
+    book = specs(folder=folder)
+    try:
+        return variants.rule(book, name)
+    except ValueError:
+        row = book.get(name.partition("[")[0])
+        if row is None:
+            raise
+        return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
 
 
 def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
