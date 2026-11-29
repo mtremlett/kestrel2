@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import io
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import conformance_tape, history, live, paper
+from desk import conformance_tape, history, listing, live, paper
 from desk.bars import Five
 from desk.history import Busy
 from desk.lines import LINES, POUND, Line
@@ -237,3 +238,78 @@ def test_only_a_pacing_refusal_from_the_broker_slows_the_pull(
     keep = lambda _l, _f, got: kept.append(got)  # noqa: E731
     assert history.run(asks, keep, DAY, MONDAY_NOON, waits.append) == 3
     assert waits == [history.PACING]  # the "no security" refusal did not slow it; pacing did
+
+
+def test_a_line_is_asked_under_the_brokers_own_spelling() -> None:
+    rolls = Line("RR", "LSE", "GBP", 1)
+    assert history.request(rolls, DAY, SINCE)[4:].decode().split("\0")[3] == "RR."
+
+
+def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pence = Listing(VUAG, "1", "LSE", 100, ((Decimal(0), Decimal("0.5")),))
+    monkeypatch.setattr(listing, "kept", lambda *_: {"VUAG": pence})
+    first = datetime(
+        2026, 11, 16, 11, 0, tzinfo=UTC
+    )  # the 11:00 bar ended, the 12:00 one still forms
+    wire = conversation(
+        TAPE.replace("20261112", str(int(first.timestamp()))).replace(
+            "20261113", str(int((first + timedelta(hours=1)).timestamp()))
+        )
+    )
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    pull = history.recent(MONDAY_NOON + timedelta(minutes=20), tmp_path, lambda _: None)
+    got = pull(VUAG, "30m")
+    assert isinstance(got, list) and [b.start for b in got] == [first]
+    assert got[0].open == Decimal("1.107") and "rolled up" in str(pull(VUAG, "1h"))
+    assert isinstance(pull(VUAG, "1d"), Refused)
+    assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
+
+
+def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
+    #: O75, 28 Nov: as paper 4002 answered FERG (10 March 2021, 14:30 UTC, NYSE's open); every
+    #: hole of FERG's, DATA's, POLN's, SUPN's and PNN's lies before its first bar, and a page
+    #: wholly before it the broker never answers (150 s silent), so it is asked, not waited on
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    sent: list[bytes] = []
+    wire = conversation(f"88|{history.ID}|1615386600")
+    paper.start(wire, sent.append)
+    assert history.first(wire, sent.append, ferg) == date(2021, 3, 10)
+    #: answered, the question is closed: the broker keeps it open under its number, and the next
+    #: line's was refused 321 'Duplicate head time stamp query' (paper 4002, 28 Nov 22:0x)
+    assert sent[-1] == paper.message(history.HEAD_DONE, history.ID)
+    asked = sent[-2][4:].decode().split("\0")[:-1]
+    assert asked[:2] == ["87", str(history.ID)] and asked[3:5] == ["FERG", "STK"]
+    assert asked[-3:] == ["1", "TRADES", "2"]  # trading hours, the trades, epoch seconds
+    refused = conversation(NONE)
+    paper.start(refused, lambda _: None)
+    got = history.first(refused, lambda _: None, rolls)
+    assert isinstance(got, Refused) and "200" in got.reason
+    with pytest.raises(ValueError, match="first bar"):
+        bad = conversation(f"88|{history.ID}|soon")
+        paper.start(bad, lambda _: None)
+        history.first(bad, lambda _: None, ferg)
+
+
+def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    wire = conversation(f"88|{history.ID}|1615386600", NONE)
+    dials: list[int] = []
+
+    def dial(talk: Callable[[io.BytesIO, paper.Send], object]) -> object:
+        dials.append(1)
+        return talk(wire, lambda _: None)
+
+    monkeypatch.setattr(paper, "dial", dial)
+    #: a line the broker refuses has no first bar known: its pages are asked as before
+    assert history.firsts((ferg, rolls), MONDAY_NOON, paper.Door(231)) == {
+        "FERG": date(2021, 3, 10)
+    }
+    assert dials == [1]
+    monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
+    monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
+    with pytest.raises(Busy, match="09:00-09:30"):
+        history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))

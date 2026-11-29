@@ -21,6 +21,7 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_sets,
+    market,
     members,
     rulebook,
     scalping,
@@ -31,6 +32,7 @@ from lab import (
 )
 from lab.ladder import END, START
 from lab.members import Change, Record
+from lab.rung import Answer
 
 STAYS, LEFT, JOINED = (Line(s, "US", "USD", 1) for s in ("STAY", "LEFT", "NEW"))
 RECORD = Record(
@@ -109,6 +111,28 @@ def test_a_basket_row_carries_the_market_its_lines_venue_is_set_beside(
     (against,) = seen
     assert against is not None
     assert (against.line, against.bars, against.rates) == (ISF, EDGE, {})
+
+
+def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from test_lab_ladder import EDGE, ISF, VUSA, _door
+
+    from lab import basket
+    from lab.cell import Cell
+
+    seen: list[Answer] = []
+    row, said = basket.row, iter((Answer.THIN, Answer.FAIL))
+
+    def spy(*a: Any) -> Any:
+        seen.append(a[4])
+        return row(*a)
+
+    monkeypatch.setattr(basket, "row", spy)
+    monkeypatch.setattr(verdict, "stress_answer", lambda *_: next(said))  #: THIN, then FAIL
+    todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
+    ladder_sets.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
+    assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
 
 
 def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Path) -> None:
@@ -208,6 +232,44 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     )
     with pytest.raises(SystemExit, match="intraday"):
         ladder_sets.main(env, ["nonsense"])
+
+
+def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-RUNNER-575: a line with a hole the greenkeeper named (no source holds it) is left out of
+    the set, which judges the rest; any other hole still refuses the set; a malformed file of
+    named holes names itself, never passed."""
+    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
+
+    from lab.cell import Cell
+
+    ran: list[tuple[Cell, ...]] = []
+
+    def pool(*a: Any) -> str:
+        ran.append(a[3])
+        return ladder.run(a[0], a[1](), *a[2:])
+
+    monkeypatch.setattr(ladder_pool, "run", pool)
+    holed = _door({VUSA: EDGE[:4] + EDGE[5:], ISF: NOISE})  #: VUSA lacks 2010-01-05
+    named, rule = tmp_path / market.HOLES_FILE, ["trend_50_200"]
+
+    def judged() -> str:
+        go = ladder_sets._pooled(lambda: holed)
+        return ladder_sets.epon(tmp_path, holed, {}, [VUSA, ISF], rules=rule, go=go)
+
+    named.write_text('{"VUSA": ["2010-01-06"]}', "utf-8")  #: another day named: not this one
+    with pytest.raises(folds.Gaps, match="first VUSA has no bar on 2010-01-05"):
+        judged()
+    named.write_text('{"VUSA": ["2010-01-05"]}', "utf-8")
+    said = judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
+    assert [c.line for c in ran[0]] == [ISF] and "; 1 left out, a hole no source holds" in said
+    note = "VUSA (LSE): left out, 1 sessions no source holds (the greenkeeper's), the first 2010"
+    assert note in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
+    for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}', '{"VUSA": ['):
+        named.write_text(bad, "utf-8")
+        with pytest.raises(ValueError, match=f"{market.HOLES_FILE}: .*so no hole is named"):
+            judged()
 
 
 def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_withheld(

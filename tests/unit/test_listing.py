@@ -230,3 +230,21 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
     (tmp_path / listing.KEPT / "2026-11-16.json").write_text('{"IITU": {}, "AAPL": {}}')
     with pytest.raises(ValueError, match="cannot read"):
         listing.kept(tmp_path, at, (IITU, AAPL))
+
+
+@pytest.mark.parametrize(
+    ("symbol", "theirs"),
+    [("RR", "RR."), ("BT-A", "BT.A"), ("IITU", "IITU"), ("3LGO", "3LGO")],
+)
+def test_a_london_line_is_asked_and_known_by_the_brokers_own_spelling(
+    symbol: str, theirs: str
+) -> None:
+    #: O75, 28 Nov: the broker found none of RR, BA, NG, AV, UU, TW, QQ, JD or BT-A as the
+    #: archive spells them and listed all nine as RR. ... BT.A (paper 4002, client 241, 21:2x)
+    line = Line(symbol, "LSE", "GBP", 1, NO_TAX)
+    wire = io.BytesIO(_frame(*OPEN, _but(_but(IITU_IS, 2, theirs), 20, "LSE"), ENDS[0], PENCE))
+    sent: list[bytes] = []
+    listed = listing.converse(wire, sent.append, (line,))[symbol]
+    assert sent[2] == _frame(f"9|8|0|0|{theirs}|STK||0.0|||SMART|LSEETF|GBP|||0|||".split("|"))
+    assert isinstance(listed, Listing) and listed.line == line
+    assert listing.name(line) == theirs and listing.name(AAPL) == "AAPL"
