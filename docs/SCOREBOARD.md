@@ -861,6 +861,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2430 grid-week-clone: a pass on a clone behind main is refused by name; failed cells say why in the log. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2638 grid-week cause found: 2,810 failures were one old-code error; wait set to 2026-11-28. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2648 R-RUNGS-53 met: an overnight rule's cell trades once per buying close. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2702 grid-his-22 not yet ticked: `rulebook.held_cells` gives his 22 lines by the 28 nameable daily rules; variants remain. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
 
 ### RUNGS
 

@@ -1,7 +1,7 @@
 """chain - A PUBLISHED SET MAKES ITS VARIANTS: each rule of a set's table that has a catalogue
 row is tried at settings fixed here, before any result, and written once (canon B6).
 
-`ranges` puts each parameter of a row at its published value and one step either side (x2/3
+`rulebook.ranges` puts each parameter of a row at its published value and one step either side (x2/3
 and x3/2, whole numbers rounded half up), held inside its block's range; a parameter left with
 under three values is not ranged. `cells` makes every variant (`lab.variants`) of each such
 rule on each line the rule's rows name, over the row's own window. `sweep` runs them by the
@@ -20,7 +20,6 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -38,33 +37,9 @@ from lab import (
     verdict,
 )
 from lab.batch import Bars
-from lab.blocks import BLOCKS
 from lab.cell import Cell
 from lab.rung import Rates, Verdict
-from lab.spec import PLACES, Ranges, Spec
-
-_CENT = Decimal("0.0001")
-
-
-def _step(value: int | Decimal, num: int, den: int) -> int | Decimal:
-    """The value times num/den: whole numbers rounded half up, decimals to four places."""
-    scaled = Decimal(value) * num / den
-    if isinstance(value, int):
-        return int(scaled.quantize(1, rounding=ROUND_HALF_UP))
-    return scaled.quantize(_CENT, rounding=ROUND_HALF_UP)
-
-
-def ranges(spec: Spec) -> Ranges:
-    """The row's settings at their published value and a step either side, lowest first."""
-    made: dict[tuple[str, str], tuple[int | Decimal, ...]] = {}
-    for place in PLACES:
-        for param, value in spec.params[place].items():
-            held = BLOCKS[getattr(spec, place)].params[param]
-            around = (_step(value, 2, 3), value, _step(value, 3, 2))
-            kept = sorted({min(max(v, held.low), held.high) for v in around})
-            if len(kept) >= 3:
-                made[(place, param)] = tuple(kept)
-    return made
+from lab.spec import Spec
 
 
 def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
@@ -74,7 +49,7 @@ def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
     made = []
     for rule in table["rules"]:
         spec = book.get(rule["rule"])
-        if spec is None or not (tried := ranges(spec)):
+        if spec is None or not (tried := rulebook.ranges(spec)):
             continue
         found = variants.variants(replace(spec, ranges=tried))
         for row in rule["cells"]:
@@ -104,7 +79,7 @@ def sweep(
 def centre(spec: Spec, firsts: Mapping[str, Verdict]) -> plateau.Chosen:
     """The centre of the plateau of the row's variants' first rungs, by variant name: the
     deepest setting, never the best score; its `passed` says whether a plateau stands."""
-    ranged = replace(spec, ranges=ranges(spec))
+    ranged = replace(spec, ranges=rulebook.ranges(spec))
     tried = {v.setting: firsts[v.spec.name] for v in variants.variants(ranged)}
     return plateau.choose(tuple(ranged.ranges.values()), tried)
 
@@ -114,7 +89,7 @@ def _line(
 ) -> dict[str, Any]:
     """One rule on one line: the centre of its plateau, or why there is none."""
     own = bars(line)
-    ranged = replace(spec, ranges=ranges(spec))
+    ranged = replace(spec, ranges=rulebook.ranges(spec))
     firsts = {}
     try:
         for v in variants.variants(ranged):
@@ -139,7 +114,7 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
     rows = []
     for rule in table["rules"]:
         spec = book.get(rule["rule"])
-        if spec is None or not ranges(spec):
+        if spec is None or not rulebook.ranges(spec):
             continue
         for row in rule["cells"]:
             _, symbol, venue, start, end = row["cell"]

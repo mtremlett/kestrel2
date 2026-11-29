@@ -649,7 +649,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
       to the interface by mypy, not by reading its parameter names. `Restopping.restop` names the side; its callers
       are desk/restop.py and SimCity's check (runner ops 387, K1). Before Mon 08:00
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      #2713 (29 Nov) closed on its blind BLOCK: the paper account rests no zoo stop on the zoo's side; re-issued after paper-zoo-stop-rests (coordinator 403)
+      {id: money-side-protocol; after: paper-zoo-stop-rests; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
@@ -1178,6 +1179,16 @@ his PC with the desk's own client id (222), never 4001.
       stops on one ticker, the zoo's moved then cancelled, the desk's untouched. Edits only, no new desk/ file
       Done in #2606. Found, not fixed: `place`/`parts.due` size the desk's stop for all shares held; zoo client id is desk+1 (R-PAPER-47 names it once in paper.py).
       {id: paper-side-moves; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_the_zoos_stop_moves_and_cancels_and_the_desks_rests}
+- [ ] A zoo buy's stop rests on the zoo's own side, and both brokers list both sides' stops (coordinator 403,
+      29 Nov; #2713's blind BLOCK on 4fbc82d9, reproduced with the fixtures of the restop tests): the paper
+      account rests a zoo buy's stop through the desk's own client, never under the zoo's (paper.ZOO_CLIENT), so
+      moving the zoo's stop by side finds none and stops the day's step (pattern 20); and the paper account's
+      stops list only the desk's own side while the pretend broker lists both, so a gate reading them disagrees
+      between the two. A zoo buy's stop rests under the zoo's client; the paper account's stops list each side's
+      stops as the pretend broker does. Paper only; edits only, no new desk/ file. Money path: A6 blind review.
+      Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
+      the desk's stop untouched, and the stops listed on both sides
+      {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
@@ -1856,7 +1867,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
       {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; waits: 2026-11-30; check: drives:drive_boxwriters.py}
-- [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
+- [x] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
 - [ ] TRAWL 24x7 (his ask, 29 Nov 18:3x): a `trawl` job in `daily.py` runs `python -m lab.trawl standard`. When a pass
@@ -1867,11 +1878,19 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the one door, once per job per hour, and the hourly report names every job late over 60 minutes; no new loop
       or seat. Its drive fails first on a planted job 61 minutes late that the report does not name
       {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
-- [ ] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
+- [x] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
       pytest of its own, and the checks that exist run in one pytest. Sun 29 Nov the card stock took 30 minutes a
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
       {id: runner-preflight-once; files: runner:preflight.py, drives:drive_preflightonce.py; check: drives:drive_preflightonce.py}
+- [ ] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
+      built its commit (sweep 272/272) and the 20:03 restart cut it before landing; each start since took its folder
+      for a kestrel2 lane's, named its branch lane/<folder>, pushed to a remote the runner's repository lacks ('origin'
+      does not appear) and could not tidy it, so the work sat stranded until runner ops landed it by hand. A RUNNER
+      run's leftover is told by its own repository: its branch kept (its work's only copy), its folders tidied from
+      the runner's and the drives' repositories, the box offered again with that branch named; its drive fails first
+      on a planted leftover RUNNER folder with a commit, which a start must neither push nor lose
+      {id: runner-leftover-kept; files: runner:procs.py, runner:runnerlane.py, drives:drive_runnerleftover.py; check: drives:drive_runnerleftover.py}
 
 ## The requirements
 
