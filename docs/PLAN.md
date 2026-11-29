@@ -530,6 +530,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
       fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
       {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
+- [ ] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15): Shiller's free
+      monthly table (the open CSV, no spend) is fetched once, built into the 1901 monthly line by `lab/shiller.py`
+      (#2308, built and pure), and entered through the one writer with source `shiller`, a second run adding nothing;
+      held in the history database for RUNGS's one door (rungs-epon-first) to reproduce Faber's 1901-2012 test. Gate,
+      written first: a tiny committed table enters once, the database holds it month for month, a second entry writes nothing
+      {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_1901_line_enters_once_and_reads_back}
 
 ## Phase 2 — the money path, in simulation
 
