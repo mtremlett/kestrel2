@@ -732,18 +732,20 @@ day's trading and reconciliation are built, and any broker can stand behind them
       that deal every line's months alike, which worlds and code/data versions in the record
       {id: money-worlds; files: desk/simcity.py, tests/unit/test_simcity*.py;
       after: money-simcity}
-- [ ] Small and illiquid trades: a trade whose expected gain is under twice its round-trip
+- [x] Small and illiquid trades: a trade whose expected gain is under twice its round-trip
       cost is flagged, and no position is above 1% of its line's twenty-day traded value
-      (SIZ-10, TRD-10). On main: the 1% cap in `orders.size` (`orders.traded_value`, `LIQUIDITY`, #1690) and in `orders.gate`, which takes `traded` (#1796), fed by nothing yet. Remains: `day._buy` feeding it (restore 3bf88fa2's day.py change; fixtures volume 10**7 in test_restop, test_running, test_running_tell, which needs a card claiming them); the expected-gain flag (TRD-10): `orders.thin(order, gain)` is on main (#1891, pure, flags rather than skips, not yet called: a Decision carries no expected gain; remains the gain's source and a caller)
+      (SIZ-10, TRD-10). On main: the 1% cap in `orders.size` (`orders.traded_value`, `LIQUIDITY`, #1690) and in `orders.gate`, which takes `traded` (#1796), fed by `day._buy` (#1918), its check in test_day.py (#2580); the expected-gain flag (TRD-10) is the box money-thin-gain (`orders.thin`, #1891)
       (runner ops 108, 23 Nov, stall watch 01:0x: claim adds tests/unit/test_restop.py; the two running tests' fixtures are PAPER's, set first by paper-small-volume)
       (plan steward, 27 Nov, builders lead's order: wide globs narrowed: orders.size/gate/thin, day._buy, the gain's source in strategy.py, SimCity's traded_value in simcity.py, and the fixtures the box names)
       (hub-split, 28 Nov, O79/O77 A5's split (2): this box keeps the 1% cap fed by `day._buy`, its check in test_day.py;
       SimCity's file and test dropped, which its check does not need; the expected-gain flag is money-thin-gain)
       (coordinator 337, 29 Nov 00:5x, the doctor's real loop: the cap is fed on main (#1918, `day._buy` calls `size` with
-      `traded_value`), so a session ends MET and nothing ticks: its named check does not exist. Remains only that check,
+      `traded_value`), so a session ends MET and nothing ticks: its named check does not exist. Owed then: that check,
       written in tests/unit/test_day.py, seen failing with the feed planted out, and the tick in the same change; never MET)
       {id: money-small; waits: 2026-11-29; after: paper-running-move; files: desk/orders.py, desk/day.py, tests/unit/test_orders.py,
-      tests/unit/test_day.py, tests/unit/test_restop.py; check: tests/unit/test_day.py::test_a_buy_is_capped_at_one_percent_of_twenty_day_traded_value}
+      tests/unit/test_day.py, tests/unit/test_restop.py; check: tests/unit/test_day.py::test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value}
+      (coordinator 354, 29 Nov 04:2x, the doctor's real loop 04:20: #2580 wrote the check under another name; it is the same proof,
+      seen failing with day._buy's feed planted out (#2580's body), passing on main b126fd4e; the check points at it and the box ticks)
       (runner ops, 27 Nov: claim gap, strategy.py and its tests are MONEY files (manifest/money.toml:5), no RUNGS request needed)
       (coordinator 54, 22 Nov: not his: SIZ-10 and TRD-10 fix the numbers, a flag under twice the round-trip cost and a cap at 1% of the twenty-day traded value)
 - [ ] A trade whose expected gain is under twice its round-trip cost is flagged (TRD-10; split from money-small by
@@ -759,7 +761,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       by file family, each part its own box and check: this box keeps the callers and `day._stand_down`;
       money-hold-limits takes each rule's hold limit; money-gapped-collect takes `orders.gapped` at `book.collect`)
       (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
-      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged, so `_stand_down` is deleted
+      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged; so `_stand_down` is deleted
       only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
       {id: money-time-gaps; waits: 2026-11-29; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
@@ -1108,12 +1110,12 @@ his PC with the desk's own client id (222), never 4001.
       too many): the fixtures of the step's tests give each line bars with a move and a volume, so a buy's expected
       gain clears twice its cost and no fixture buy is flagged; no behaviour changes today
       {id: paper-running-move; files: tests/unit/test_running.py, tests/unit/test_running_tell.py; check: tests/unit/test_running.py::test_the_fixtures_buys_clear_twice_their_round_trip_cost}
-- [ ] One order cap per desk step, PAPER's half (card paper-step-one-cap, R-RUNNER-576; coordinator 333, Sat 28 Nov,
+- [x] One order cap per desk step, PAPER's half (card paper-step-one-cap, R-RUNNER-576; coordinator 333, Sat 28 Nov,
       before Mon 30 Nov 08:00, pattern 24): the step makes one round list and hands it to every round it runs, the
       day's, the again and the intraday, so a step where London's day round and an intraday round both fall sends
       at most paper.MAX_ORDERS market orders and carries the rest. Money path: A6 blind review.
       Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times.
-      #2556 closed on its blind review's BLOCK (29 Nov): re-issued after money-again-carried, its test not stubbing _round
+      #2556 closed on its blind review's BLOCK (29 Nov): re-issued after money-again-carried, its test not stubbing _round; landed #2563, blind review APPROVE; found, not fixed: rounds._round writes the again note even when handed a full list (R-PAPER-46 to MONEY)
       {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-again-carried; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
 - [x] The paper door keeps the desk's stop and the zoo's stop on one ticker apart (coordinator 284, 28 Nov;
       MONEY's 01:58 ending on zoo-own-side: 'desk/paper.py (per-side stops)'): read, set, move and cancel a
@@ -1132,13 +1134,13 @@ his PC with the desk's own client id (222), never 4001.
       a whole Friday is 313 orders at about 10 s each, plus three 30 s gateway dial timeouts, so the 3300 s ran
       out at Friday's 17:50 bar, NO-GO, nothing left working; the planted rehearsal holds a Friday's 313 orders (#2469, #2489: shut-market wait 3 s, seen red at 5 s and green at 3 s; remains: the per-order cost is estimated, the next real rehearsal's tape confirms it and that the broker cancels a short-lived buy cleanly)
       {id: paper-rehearsal-wait; files: desk/command.py, desk/placing.py, tests/unit/test_command.py, tests/unit/test_placing.py; check: tests/unit/test_command.py::test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working}
-- [ ] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
+- [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
       passed'); a failed step is told by its first fault's message, not its class alone. The account left as
       found stays unproven, so it stays NO-GO. The tally counts only the steps that ran: a rehearsal stopped early
       at step 10 of 199 reads '9 of 199 steps passed, 190 not run', never '198 of 199' (O105/O109, coordinator 318,
-      28 Nov: #2496 landed with its blind review BLOCKED on this, so the box stays open; #2496 built the stalled-read line and the 'N of M' tally, but the check named below does not exist yet. Remains: the early-stopped count and that test)
+      28 Nov: #2496 landed with its blind review BLOCKED on this, so the box stays open; #2496 built the stalled-read line and the 'N of M' tally, but the check named below does not exist yet. done: #2512 the early-stopped count, #2568 its test)
       {id: nogo-line-names-cause; files: desk/command.py, tests/unit/test_command*.py; check: tests/unit/test_command.py::test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran}
 
 ## Phase 4 — the ladder
