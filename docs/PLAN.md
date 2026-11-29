@@ -1138,8 +1138,8 @@ his PC with the desk's own client id (222), never 4001.
       zoo's cancelled, the desk's still resting. Edits only, no new desk/ file
       {id: paper-side-stops; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_two_stops_on_one_ticker_rest_apart_by_side}
 - [ ] The paper account moves and cancels one side's stop alone (coordinator 358, 29 Nov; for zoo-own-side,
-      whose run ended BLOCKED three times on 'desk/paper.py, desk/broker.py ... lack set, move and cancel of
-      stops by side'): the paper door reads a side's stops (`paper.stops_of`, #2476), but the paper account
+      whose run ended BLOCKED three times on the paper side lacking set, move and cancel of
+      stops by side; `placing.Paper.restop` keys a stop by ticker alone): the paper door reads a side's stops (`paper.stops_of`, #2476), but the paper account
       behind the send path moves and cancels a line's stop by ticker alone. Moving or cancelling the zoo's stop
       reads and touches the zoo's alone, the desk's resting as it was, and the desk's the same way round, never
       unprotected meanwhile (R-RUNNER-437, his 22 Nov zoo ruling, paper only). Gate: a gateway tape with two
