@@ -10,12 +10,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import day_parts, history_write, pnl
+from desk import bars, day_parts, history_write, pnl, store, store_parts
 from desk.broker import Fill
 from desk.lines import LINES
 from desk.rollup import Candle
 from desk.store import Bar
-from desk.store_parts import moves
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -61,9 +60,11 @@ def _window(now: datetime) -> bool:
 
 def _unit() -> bool:
     day, price = date(2026, 11, 2), Decimal(100)
-    shown = [price, price, price * 100, price]
-    kept = [Bar(day + timedelta(n), c, c, c, c, 1) for n, c in enumerate(shown)]
-    return moves(_LINE, kept) == (kept[2].day, kept[3].day)
+    shown = [price, price, price * 100, price, price, price, price, price]
+    given = [Bar(day + timedelta(n), c, c, c, c, 1) for n, c in enumerate(shown)]
+    kept, faults, parked = store.judge(_LINE, given, date(2026, 11, 12))
+    gone = given[2].day not in {b.day for b in kept}
+    return gone and parked is not None and any(store_parts.ASTRAY in f.what for f in faults)
 
 
 def _rolled(life: _Life) -> bool:
@@ -72,9 +73,14 @@ def _rolled(life: _Life) -> bool:
     fives = tuple(Candle(start + timedelta(minutes=5 * n), price, price, price, price, 1, "ibkr")
                   for n in range(24))  # fmt: skip
     keep(_LINE, "5m", fives)
-    keep(_LINE, "15m", (Candle(start, price, price, price, price + 1, 9, "ibkr"),))
-    told = history_write.clashes(life.desk / "rolled-bars.db", _LINE, start + timedelta(days=1))
-    return told == [f"{_LINE.symbol} 15m 2026-11-02 08:00: rolled and held differ"]
+    keep(_LINE, "15m", (Candle(start, price, price + 1, price, price + 1, 9, "ibkr"),))
+    path, end = life.desk / "rolled-bars.db", start + timedelta(days=1)
+    history_write.roll(path, _LINE, end)
+    told = history_write.clashes(path, _LINE, end)
+    held = bars.timed(path, _LINE, "15m", start, end)[0]
+    return held.close == price + 1 and told == [
+        f"{_LINE.symbol} 15m 2026-11-02 08:00: rolled and held differ"
+    ]
 
 
 def _bases() -> bool:

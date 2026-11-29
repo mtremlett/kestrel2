@@ -31,6 +31,7 @@ from desk import (
     simcity_incidents,
     simcity_parts,
     store,
+    store_parts,
     venues,
     watch,
 )
@@ -359,7 +360,7 @@ def test_four_data_faults_are_refused_or_named_never_traded(
     for words in simcity_incidents.DATA_FAULTS:
         assert words not in str(result.broken), "GREEN: each fault is named by the desk"
     monkeypatch.setattr(history_write, "recent", lambda now: now)
-    monkeypatch.setattr(simcity_incidents, "moves", lambda *_: ())
+    monkeypatch.setattr(store_parts, "_far", lambda *_: False)
     monkeypatch.setattr(history_write, "clashes", lambda *_: [])
     monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
     result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
