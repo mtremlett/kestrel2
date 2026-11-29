@@ -231,13 +231,18 @@ def _out(spread: Spread) -> list[str]:
 
 def priced(home: Path) -> Gains:
     """The gains of a job from its line's bars and the pound, both from the history database (the
-    one door for prices); a grid job's bars as the grid reads them there (`batch.stored`)."""
+    one door for prices); a grid job's bars as the grid reads them there (`batch.stored`). A line
+    the database lacks is its cell's named fault, never a stop of the pass."""
     pounds = cache(lambda: history_bars.pounds(home))
     settings = Settings(CAPITAL)
     stores = {"ladder": history_bars.reader(home), "grid": batch.stored(home / LIVE)}
 
     def gains(job: Job) -> Sequence[Decimal] | str:
-        bars = stores[job.source](job.cell.line)
+        read = stores[job.source]
+        try:
+            bars = read(job.cell.line)
+        except LookupError as missing:  #: a line the database lacks: this cell's fault (O95 I14)
+            raise ValueError(f"{job.cell}: {missing}") from missing
         if job.trades is None:
             record = cell.run(job.cell, bars)
         else:

@@ -14,8 +14,10 @@ and bars. A setting of the grid with no verdict was never tried, and a failure l
 surface is that: leaving it out cannot draw its neighbours together. What this module cannot
 see is the caller's to keep: that the grid was written down before any result; that the
 window is in-sample, a setting being chosen on history only and judged afterwards by the
-folds rung (`lab/folds.py`); and that every setting of the grid is entered as a trial the
-luck rung counts (`lab/trials.py`), the centre's neighbours as much as the centre.
+folds rung (`lab/folds.py`); and, where a caller picks a setting by its plateau (`choose`), that
+every setting of the grid is entered as a trial the luck rung counts (`lab/trials.py`), the
+centre's neighbours as much as the centre. The rung (below) picks nothing: the cell's setting
+is its author's, and its variants can only fail it, so, as a fold, they are no trial (O95 I8).
 
 THE DEPTH. One step from a setting is every setting whose parameters are each the same value
 or the next one on the grid, above or below: eight neighbours for two parameters, the corners

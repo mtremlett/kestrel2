@@ -788,3 +788,7 @@ Decided: `fill_cells` pulls for a cell of kind gap or stale, never for a hole or
 ### 2026-11-29 — a short polled round keeps the rate (DATA, #2553)
 
 Decided: `keeper.polled` keeps the rate unless the round asked it whole (a pacing refusal still halves). Options: also lower it to what was asked (rejected: a shut venue is no evidence of a lower capacity). Standing ruling "always go with recommended".
+
+### 2026-11-29 — IAD and JMGI retired, IHG corrected (DATA, #2605)
+
+Decided: IHG is London's pound line (ISIN GB00BHJYC057, published by the exchange and brokers' pages), where it was filed as dollars. IAD and JMGI are real London trusts but the broker names neither and no broker name or ISIN is on record, so `lab/universe.py` RETIRES them with the reason. Options: (a) keep and wait for the broker's name; (b) retire with reason (chosen: the box's own wording, standing ruling "always go with recommended"). They can return if the broker's name is recorded. Open: IHG resolving at the broker is seen at the next greenkeeper pass.
