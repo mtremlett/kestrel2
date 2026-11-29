@@ -114,11 +114,6 @@ def test_a_range_off_the_row_or_outside_its_block_is_refused(ranges: object) -> 
         variants.variants(Spec.parse({**ROW_RAW, "ranges": {}}))
 
 
-#: Bars where the desk's Keltner block, dividing by 3, rounds a close exactly on a band to beyond
-#: it (each checked an exact tie in fractions, 28 Nov): the desk's fault, owed in lab/blocks.py.
-KELTNER_TIES = {"walk 5": {85, 86, 87}, "walk 9": {374}, "walk 36": {860, 1094}}
-
-
 def test_every_variant_matches_the_desk_engine_before_it_is_judged() -> None:
     begun = time.monotonic()
     book = {name: Spec.parse({"name": name, **row}) for name, row in BOOK.items()}
@@ -132,6 +127,5 @@ def test_every_variant_matches_the_desk_engine_before_it_is_judged() -> None:
         for each in made:
             found, desk = fast.held(each.spec, shared).tolist(), _desk(each.spec, bars)
             apart = {k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b}
-            ties = KELTNER_TIES.get(label, set()) if "keltner" in each.spec.name else set()
-            assert apart <= ties, f"{each.spec.name} on {label}: the engines part at {apart}"
+            assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
     assert len(made) > 150 and time.monotonic() - begun < 80, "every variant, quicker than 80 s"

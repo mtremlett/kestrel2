@@ -3118,6 +3118,20 @@ underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, t
 lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
+
+## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
+124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
+pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
+`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
+shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
+it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
+**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
+134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
+259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
+if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
+would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
+
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
 EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
@@ -3132,3 +3146,27 @@ enters every setting of its grid; the docstring now says which. Check:
 `test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails`, driven
 RED twice: a cell costing a variant trial in `ladder.names`, and the rung passing at one step deep
 (a lone peak PASSed); green on the true code.
+
+## 29 Nov - the ratchets read main's tree once (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** the guards took 510 s on the PC (13:4x), 490 s of it six ratchets in `tests/guards/test_ratchets.py`,
+each running `git show` once per Python file at main's commit (436 files, six times; a process start is
+cheap on GitHub's Linux, 27 s there, and slow on Windows). **Change:** one `_sources` reads a commit's files
+through a single `git cat-file --batch`, cached for all six; nothing they count or judge changed.
+**Proof:** a script outside the tree compared the old and new readers on main and on the working tree
+(desk+lab 214 files, with tests 436): identical text and identical counts for every measure; one read
+33.5 s -> 0.8 s. Driven (A7): a planted undocumented, unused, duplicated function with a whole-file read,
+a replace and a second `SOURCE` in `desk/audit.py` failed all six ratchets with their own messages; removed,
+all pass. **Seconds:** `pytest tests/guards` 510 s -> 16 s on the PC.
+
+## 29 Nov - high CPU and memory never stop the work; the work adapts (his ruling)
+
+His words, Sun 29 Nov 14:0x, relayed by the operator seat: "cpu and mem will always be high. we need to keep going and
+live with this environment. do not stop progression based on high cpu or mem. ok?" He also confirmed his antivirus
+already leaves the whole project folder alone, so that request is dropped.
+
+Options: (a) keep the memory and CPU holds and wait for a quiet PC; (b) remove every hold and let the work adapt to the
+PC it has. Decided (b), his ruling. No long job (the EPON ladder included) and no build session waits on a CPU or memory
+figure. Instead the ladder sizes its worker count to the memory free when it starts and between batches, down to one;
+long jobs run at below-normal priority, so the desk's trading rounds keep the processor; the desk's own rounds are never
+held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
+with a drive that fails first on a planted nearly-full PC.
