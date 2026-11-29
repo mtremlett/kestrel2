@@ -542,7 +542,9 @@ def announce(said: str, told: str | None) -> str:
 def woken(said: str, seen: frozenset[str]) -> tuple[str, str]:
     """The kind of the worst red cell in a freshness line and the model it wakes."""
     found = re.search(r"worst \S+ \((\w+)\):", said)
-    red_kind = found.group(1) if found else "stale"
+    if not found:
+        raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
+    red_kind = found.group(1)
     return red_kind, escalate(red_kind, seen)
 
 
