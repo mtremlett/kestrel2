@@ -122,8 +122,9 @@ def test_the_set_from_the_specs_matches_the_python_rules_beside_rows_whose_file_
     empty.write_text("")
     python, both = ladder_epon.eponymous(book=empty), ladder_epon.eponymous()
     assert both[: len(python)] == python  #: the one spec left out takes a breadth, run by a caller
-    assert set(rulebook.specs()) - set(both) == {"zweig_breadth_thrust"}
-    assert set(both) - set(python) == set(rulebook.specs()) - set(python) - {"zweig_breadth_thrust"}
+    left = {"zweig_breadth_thrust", *_quarry()}  #: a breadth taker and the QUARRY rows (B6)
+    assert set(rulebook.specs()) - set(both) == left
+    assert set(both) - set(python) == set(rulebook.specs()) - set(python) - left
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
     rows = []
     for home, rules in ((tmp_path / "a", python), (tmp_path / "b", both)):
@@ -161,5 +162,10 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
 def test_a_catalogue_row_with_no_python_file_is_listed_through_its_spec_not_refused(
     tmp_path: Path,
 ) -> None:
-    """With no eponymous file in the folder every spec row is still listed, no KeyError."""
-    assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs())
+    """With no eponymous file in the folder every spec row but QUARRY's is listed, no KeyError."""
+    assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs()) - _quarry()
+
+
+def _quarry() -> set[str]:
+    """The catalogue's QUARRY rows, by their mark: never in set EPON."""
+    return {n for n, s in rulebook.specs().items() if s.source.startswith(ladder_epon.QUARRY)}

@@ -1,6 +1,6 @@
 """ladder_epon - THE EPONYMOUS RULES THE LADDER LISTS: every rule of every `desk/eponymous_*.py`,
-then any the catalogue's specs add, each listed once; a rule that takes data is left out. Split out
-of `lab/ladder.py` (O79), whose sets judge them; it never imports the ladder."""
+then any the catalogue's specs add, each listed once; a rule that takes data, or a QUARRY row, is
+left out. Split out of `lab/ladder.py` (O79), whose sets judge them; it never imports the ladder."""
 
 from __future__ import annotations
 
@@ -13,13 +13,16 @@ from desk.strategy import Rule
 from lab import rulebook
 
 DESK = Path(desk.__file__).parent  #: the one list of eponymous files: this folder
+#: The one mark of a QUARRY row (B6): its source starts so. The old desk's families, entered as
+#: rows with cases worked by hand; set EPON is the published rules alone, so it never lists them.
+QUARRY = "QUARRY:"
 
 
 def eponymous(folder: Path = DESK, book: Path | None = None) -> tuple[str, ...]:
     """Every rule of every `desk/eponymous_*.py`, then any the catalogue's specs add; a file with no
-    `EPONYMOUS` is refused. A rule that takes data (Zweig's breadth) is left out. A name in both is
-    one rule, listed once: the specs are read beside the Python rules, so none goes unregistered
-    when the Python ones go."""
+    `EPONYMOUS` is refused. A rule that takes data (Zweig's breadth) or a QUARRY row is left out.
+    A name in both is one rule, listed once: the specs are read beside the Python rules, so none
+    goes unregistered when the Python ones go."""
     for path in sorted(folder.glob("eponymous_*.py")):
         module = importlib.import_module(f"{desk.__name__}.{path.stem}")
         if not hasattr(module, "EPONYMOUS"):
@@ -29,7 +32,9 @@ def eponymous(folder: Path = DESK, book: Path | None = None) -> tuple[str, ...]:
     return python + tuple(
         n
         for n, spec in rulebook.specs(book, folder).items()
-        if n not in python and not _needs_data(every.get(n) or rulebook._made(spec))
+        if n not in python
+        and not spec.source.startswith(QUARRY)
+        and not _needs_data(every.get(n) or rulebook._made(spec))
     )
 
 
