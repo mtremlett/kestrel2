@@ -100,7 +100,7 @@ part-way' reached the table writer as text. → *Caught by:* a typed `Stopped` (
 Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row (cell, stopped line,
 basket), each short a gate. → *Caught by:* one `verdict.answered`. Twin, `lab/folds.py` (#2488,
 #2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's filter between them.
-→ *Caught by:* it reads holes only; a test plants both on one line. *Debt:* a golden verdict per rung (B5).
+→ *Caught by:* it reads holes only; a test plants both on one line.
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run

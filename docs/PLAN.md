@@ -531,12 +531,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
       fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
       {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
-- [ ] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15): Shiller's free
-      monthly table (the open CSV, no spend) is fetched once, built into the 1901 monthly line by `lab/shiller.py`
-      (#2308, built and pure), and entered through the one writer with source `shiller`, a second run adding nothing;
-      held in the history database for RUNGS's one door (rungs-epon-first) to reproduce Faber's 1901-2012 test. Gate,
-      written first: a tiny committed table enters once, the database holds it month for month, a second entry writes nothing
-      {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_1901_line_enters_once_and_reads_back}
+- [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
+      `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,
+      source Shiller, and reads it back. Run on the real store 29 Nov (his yes): 1,470 months, January 1901 to June
+      2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
+      the line from January 1901 in the store, and a second run adds nothing
+      {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
 
 ## Phase 2 — the money path, in simulation
 
@@ -638,8 +638,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       raises 'no stop rests to be moved' and stops the whole day's step (pattern 20), and the zoo's one share
       beside the desk's holding sets the desk's stop from the zoo's fill. Each line's stop is moved on its
       own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
-      to the interface by mypy, not by reading its parameter names. Before Mon 08:00
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      to the interface by mypy, not by reading its parameter names. `Restopping.restop` names the side; its callers
+      are desk/restop.py and SimCity's check (runner ops 387, K1). Before Mon 08:00
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
@@ -1462,17 +1463,17 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] Every rung's verdict on the fixture pinned (O95 I6, pattern 14's debt, B5): the cells' golden pins every
       cell-row rung; the basket's (rung 12) is pinned beside it (#2642)
       {id: rungs-golden-basket; files: tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_golden.py::test_the_basket_answer_on_the_fixture_book_is_pinned}
-- [ ] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
+- [x] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
       setting is its author's; DECISIONS 29 Nov), and the rung is driven with no surface handed in: a plateau PASSes,
       a lone peak FAILs (#2653)
       {id: rungs-plateau-trials; files: lab/plateau.py, tests/unit/test_lab_plateau.py, docs/DECISIONS.md; check: tests/unit/test_lab_plateau.py::test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails}
-- [ ] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
+- [x] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
       holds a rule back from paper as it does a new row
       {id: rungs-promotion-figure; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_old_row_without_its_authors_figure_is_never_promoted}
-- [ ] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
+- [x] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
       the parent set
       {id: rungs-pool-start; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_pool_starts_its_workers_one_way_on_every_machine}
-- [ ] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
+- [x] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
       {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
 - [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as

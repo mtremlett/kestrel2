@@ -21,7 +21,7 @@ from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows
 import desk
 from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, ladder, ladder_epon, ladder_set_epon, rulebook, rung, tape, verdict
+from lab import cell, ladder, ladder_epon, ladder_set_epon, published, rulebook, rung, tape, verdict
 from lab.cell import Cell, Record
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
@@ -41,7 +41,12 @@ def uneased(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def sims(monkeypatch: pytest.MonkeyPatch) -> list[Cell]:
-    """Every simulation the cell engine is asked for, in order."""
+    """Every simulation the cell engine is asked for, in order. The rules' publications are
+    proven first: `published.proven` simulates each once per process and keeps the answer, so
+    counted here its simulation fell to whichever test ran first (alone or in parallel, the
+    settings test counted two, 29 Nov); proven before the count, each count is its own test's."""
+    for rule in RULES:
+        published.proven(rule)
     asked: list[Cell] = []
     real = cell.run
 

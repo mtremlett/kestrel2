@@ -41,8 +41,8 @@ FAST: list[Step] = [
 FULL: list[Step] = [
     *FAST,
     ("types", ["mypy"]),
-    ("unit", ["pytest", "tests/unit", "-q", "--durations=15"]),
-    ("scenes", ["pytest", "tests/scenes", "-q"]),
+    ("unit", ["pytest", "tests/unit", "-q", "--durations=15", "-n", "auto"]),
+    ("scenes", ["pytest", "tests/scenes", "-q", "-n", "auto"]),
 ]
 
 UNIT_DIR = "tests/unit"
