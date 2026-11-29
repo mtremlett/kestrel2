@@ -265,9 +265,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       bar's source and arrival time kept (DQ-12, DQ-10)
       Built (#820): desk/keeper_receipt.py; each receipt line names the newest bars that arrived, with moment and source; restart drill pinned.
       {id: data-keeper-receipts; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, desk/keeper_receipt.py; after: data-kept-hot}
-- [ ] The keeper's receipt is written and read under one lock: a reader holding the day's
+- [x] The keeper's receipt is written and read under one lock: a reader holding the day's
       receipt open while the keeper writes it is never refused, and no line is lost (pattern
       19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
+      Built (#2587): append-only, no lock, no replace; each line carries what the call saw, the next call reads the last whole line from the tail; a torn line is skipped (arrivals said again, never lost). Accepted: a line over 32 KB, the first call after deploy, a clock set back over midnight (repeats only).
       {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
 - [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
@@ -1136,13 +1137,14 @@ his PC with the desk's own client id (222), never 4001.
       stay green until money-side-stops adds them there. Gate: a gateway tape with two stops on one ticker, the
       zoo's cancelled, the desk's still resting. Edits only, no new desk/ file
       {id: paper-side-stops; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_two_stops_on_one_ticker_rest_apart_by_side}
-- [ ] The paper account moves and cancels one side's stop alone (coordinator 358, 29 Nov; for zoo-own-side,
-      whose run ended BLOCKED three times on 'desk/paper.py, desk/broker.py ... lack set, move and cancel of
-      stops by side'): the paper door reads a side's stops (`paper.stops_of`, #2476), but the paper account
+- [x] The paper account moves and cancels one side's stop alone (coordinator 358, 29 Nov; for zoo-own-side,
+      whose run ended BLOCKED three times on the paper side lacking set, move and cancel of
+      stops by side; `placing.Paper.restop` keys a stop by ticker alone): the paper door reads a side's stops (`paper.stops_of`, #2476), but the paper account
       behind the send path moves and cancels a line's stop by ticker alone. Moving or cancelling the zoo's stop
       reads and touches the zoo's alone, the desk's resting as it was, and the desk's the same way round, never
       unprotected meanwhile (R-RUNNER-437, his 22 Nov zoo ruling, paper only). Gate: a gateway tape with two
       stops on one ticker, the zoo's moved then cancelled, the desk's untouched. Edits only, no new desk/ file
+      Done in #2606. Found, not fixed: `place`/`parts.due` size the desk's stop for all shares held; zoo client id is desk+1 (R-PAPER-47 names it once in paper.py).
       {id: paper-side-moves; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_the_zoos_stop_moves_and_cancels_and_the_desks_rests}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended

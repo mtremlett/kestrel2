@@ -23,7 +23,18 @@ from typing import IO, Any
 
 import pytest
 
-from desk import book, day, orders, simcity, strategy, venues
+from desk import (
+    book,
+    day,
+    history_write,
+    orders,
+    pnl,
+    simcity,
+    simcity_incidents,
+    store_parts,
+    strategy,
+    venues,
+)
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.incidents.gateway_silent import STOP_SILENT
 from desk.incidents.unbarred import UNBARRED
@@ -470,8 +481,8 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
 ) -> None:
     monkeypatch.setattr(owner, name, broken_desk)
     monkeypatch.setattr(
-        simcity, "EVENTS", simcity.EVENTS[first:-10]
-    )  #: not the unheard hour nor the parked yardstick: each has its own test
+        simcity, "EVENTS", simcity.EVENTS[first:-14]
+    )  #: not the unheard hour, the parked yardstick nor the data faults: each has its own test
     night = busy(monkeypatch, tmp_path, (0, 1))
     for promise in promises:
         assert promise not in str(sound.broken), "broken on a sound desk"
@@ -506,3 +517,24 @@ def test_scenarios_choose_only_lines_that_have_begun_so_a_late_line_halts_and_fa
     night = simcity.run(tmp_path, young, ROOM, RATES, NOW, (3,))
     assert late.symbol in night.left
     assert not [b for b in night.broken if "FAULT" in b or "stops on" in b], night.broken
+
+
+def test_the_nights_events_live_the_four_data_faults(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    named = tuple(words for words, _ in simcity_incidents.DATA_EVENTS)
+    assert named == simcity_incidents.DATA_FAULTS
+    assert all(e in simcity.EVENTS for e in simcity_incidents.DATA_EVENTS)
+    monkeypatch.setattr(simcity, "EVENTS", simcity_incidents.DATA_EVENTS)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert words not in str(result.broken), "GREEN: each fault is named by the desk"
+        assert words in result.census["day.run"], f"the census names: {words}"
+    monkeypatch.setattr(history_write, "recent", lambda now: now)
+    monkeypatch.setattr(store_parts, "_far", lambda *_: False)
+    monkeypatch.setattr(history_write, "clashes", lambda *_: [])
+    monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
+    result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert any(words in broken for broken in result.broken), f"RED without: {words}"
