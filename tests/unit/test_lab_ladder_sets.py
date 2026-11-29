@@ -13,12 +13,15 @@ import pytest
 from desk import messenger
 from desk.lines import LINES, Line
 from lab import (
+    folds,
     history_bars,
     intraday,
     ladder,
     ladder_kept,
+    ladder_parts,
     ladder_pool,
     ladder_sets,
+    market,
     members,
     rulebook,
     scalping,
@@ -29,6 +32,7 @@ from lab import (
 )
 from lab.ladder import END, START
 from lab.members import Change, Record
+from lab.rung import Answer
 
 STAYS, LEFT, JOINED = (Line(s, "US", "USD", 1) for s in ("STAY", "LEFT", "NEW"))
 RECORD = Record(
@@ -107,6 +111,28 @@ def test_a_basket_row_carries_the_market_its_lines_venue_is_set_beside(
     (against,) = seen
     assert against is not None
     assert (against.line, against.bars, against.rates) == (ISF, EDGE, {})
+
+
+def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from test_lab_ladder import EDGE, ISF, VUSA, _door
+
+    from lab import basket
+    from lab.cell import Cell
+
+    seen: list[Answer] = []
+    row, said = basket.row, iter((Answer.THIN, Answer.FAIL))
+
+    def spy(*a: Any) -> Any:
+        seen.append(a[4])
+        return row(*a)
+
+    monkeypatch.setattr(basket, "row", spy)
+    monkeypatch.setattr(verdict, "stress_answer", lambda *_: next(said))  #: THIN, then FAIL
+    todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
+    ladder_sets.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
+    assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
 
 
 def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Path) -> None:
@@ -208,6 +234,44 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
         ladder_sets.main(env, ["nonsense"])
 
 
+def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-RUNNER-575: a line with a hole the greenkeeper named (no source holds it) is left out of
+    the set, which judges the rest; any other hole still refuses the set; a malformed file of
+    named holes names itself, never passed."""
+    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
+
+    from lab.cell import Cell
+
+    ran: list[tuple[Cell, ...]] = []
+
+    def pool(*a: Any) -> str:
+        ran.append(a[3])
+        return ladder.run(a[0], a[1](), *a[2:])
+
+    monkeypatch.setattr(ladder_pool, "run", pool)
+    holed = _door({VUSA: EDGE[:4] + EDGE[5:], ISF: NOISE})  #: VUSA lacks 2010-01-05
+    named, rule = tmp_path / market.HOLES_FILE, ["trend_50_200"]
+
+    def judged() -> str:
+        go = ladder_sets._pooled(lambda: holed)
+        return ladder_sets.epon(tmp_path, holed, {}, [VUSA, ISF], rules=rule, go=go)
+
+    named.write_text('{"VUSA": ["2010-01-06"]}', "utf-8")  #: another day named: not this one
+    with pytest.raises(folds.Gaps, match="first VUSA has no bar on 2010-01-05"):
+        judged()
+    named.write_text('{"VUSA": ["2010-01-05"]}', "utf-8")
+    said = judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
+    assert [c.line for c in ran[0]] == [ISF] and "; 1 left out, a hole no source holds" in said
+    note = "VUSA (LSE): left out, 1 sessions no source holds (the greenkeeper's), the first 2010"
+    assert note in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
+    for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}', '{"VUSA": ['):
+        named.write_text(bad, "utf-8")
+        with pytest.raises(ValueError, match=f"{market.HOLES_FILE}: .*so no hole is named"):
+            judged()
+
+
 def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_withheld(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -219,7 +283,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     monkeypatch.setattr(ladder_pool, "run", lambda *a: ran.append(a))  #: the pool never begun
     rule = ["trend_50_200"]
     holed = _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]})  #: ISF lacks a session (L20)
-    with pytest.raises(ValueError, match="refuses to start, first ISF has no bar on 2010-01-05"):
+    with pytest.raises(folds.Gaps, match="refuses to start, first ISF has no bar on 2010-01-05"):
         ladder_sets.epon(
             tmp_path, holed, {}, [VUSA], rules=rule, go=ladder_sets._pooled(lambda: holed)
         )
@@ -235,6 +299,26 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     )
     assert "NOT PUBLISHED: " in said
     assert "## NOT PUBLISHED" in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
+
+
+def test_epon_publishes_with_under_one_percent_faults(tmp_path: Path) -> None:
+    """L20: set EPON's table is published while at most 1% of its cells FAULT: the fixture's
+    set, none of its cells a FAULT, is published; the set's own door publishes 1 FAULT in 100
+    cells and withholds 2, naming the rung and its share."""
+    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
+
+    book = _door({VUSA: EDGE, ISF: NOISE})
+    said = ladder_sets.epon(
+        tmp_path, book, {}, [VUSA, ISF], rules=["breakout_20_10"], go=ladder.run
+    )
+    table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
+    assert "NOT PUBLISHED" not in said + table and "| breakout_20_10 | " in table
+    sound = {"rungs": {"first": ["PASS", "judged"], "folds": ["PASS", "judged"]}}
+    fault = {"rungs": {"first": ["PASS", "judged"], "folds": ["FAULT", "no years"]}}
+    one = [fault] + [sound] * 99
+    assert ladder_parts.faults(one) == (["FAULT: 1 of 100 cells at rung folds: no years"], True)
+    stop, shown = ladder_parts.faults([fault, *one[:-1]])
+    assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
 
 
 def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a_crash(
@@ -260,6 +344,29 @@ def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a
     assert said.err.startswith("ladder: the set waits for the store's next fill: ")
     assert "refuses to start, first ISF has no bar on 2010-01-05" in said.err
     assert not phone and not said.out and not (tmp_path / "ladder").exists()  #: no register
+
+
+def test_only_a_gap_refusal_waits_and_no_cell_takes_it_for_its_own_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
+
+    from lab.cell import Cell
+
+    def planted(*_: object) -> str:
+        raise ValueError("a planted fault")
+
+    monkeypatch.setattr(ladder_sets, "_judged", planted)
+    with pytest.raises(ValueError, match="a planted fault"):  #: a fault ends the command as one
+        ladder_sets.main({"KESTREL2_DATA": str(tmp_path)}, [], lambda _: len)
+
+    def holed(*_: object) -> dict[str, Any]:
+        raise folds.Gaps("a planted gap")
+
+    monkeypatch.setattr(verdict, "judge", holed)  #: a gap met inside a cell's rungs
+    todo, whole = [Cell("breakout_20_10", VUSA, START, END)], _door({VUSA: EDGE, ISF: NOISE})
+    with pytest.raises(folds.Gaps, match="a planted gap"):  #: the set waits, never judged around it
+        ladder.run(tmp_path, whole, {}, todo)
 
 
 def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -> None:

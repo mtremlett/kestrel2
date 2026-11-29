@@ -122,6 +122,38 @@ def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_s
     assert held.blocker is Blocker.HELD and "A is held already" in str(held.reason)
 
 
+def test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value(tmp_path: Path) -> None:
+    """SIZ-10: the day feeds each line's own bars to the size, so a thin line buys fewer shares
+    than the same line trading 10**7 a day, and never over 1% of the pounds it traded."""
+    on, bought = DAYS[21], {}
+    for name, volume in (("deep", 10**7), ("thin", 100)):
+        bars = {k: tuple(replace(b, volume=volume) for b in v) for k, v in ARCHIVE.items()}
+        before = {k: tuple(b for b in v if b.day < on) for k, v in bars.items()}
+        broker = Pretend(bars, {})
+        broker.open(on)
+        root = tmp_path / name
+        day.trade(root, before, broker, FIVE, on, {"GBP": Decimal(1)}, strangers=True)
+        bought[name] = book.positions(root)["A"]
+    traded = sum(b.close * 100 for b in ARCHIVE[ARCHIVE_LINES["A"]][1:21])
+    assert 0 < bought["thin"] < bought["deep"]
+    assert bought["thin"] * 9 <= traded / 100
+
+
+def test_a_buy_whose_expected_gain_is_under_twice_its_round_trip_cost_is_flagged(
+    tmp_path: Path,
+) -> None:
+    """TRD-10: the flat fixture moves a penny or so a day, under twice its round trip: the buy is
+    told as THIN and still sent (a flag, never a skip)."""
+    on, told = DAYS[21], list[str]()
+    before = {k: tuple(b for b in v if b.day < on) for k, v in ARCHIVE.items()}
+    broker = Pretend(ARCHIVE, {})
+    broker.open(on)
+    rates = {"GBP": Decimal(1)}
+    sent = day.trade(tmp_path, before, broker, FIVE, on, rates, lambda *said: told.append(said[1]))
+    assert [t for t in told if "THIN" in str(t)], told
+    assert book.positions(tmp_path).get("A") and sent[0].reason is None
+
+
 def test_a_day_the_book_is_not_the_brokers_buys_nothing_and_sells_only_lines_that_agree(
     tmp_path: Path,
 ) -> None:

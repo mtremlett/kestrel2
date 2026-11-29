@@ -46,12 +46,14 @@ day the market has no bar on is a data fault: the answer is FAULT and `fault` na
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
+from pathlib import Path
 from statistics import fmean
 
 from desk.lines import Line
@@ -59,6 +61,11 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, rung
 from lab.rung import Answer, Priced, Rates, Verdict
+
+#: THE ONE HOME OF THE NAMED MARK (R-RUNNER-575): the greenkeeper's holes no source holds, a
+#: file it keeps in the data folder, `{"SYMBOL": ["YYYY-MM-DD", ...]}`, read only by `named`.
+HOLES_FILE = "greenkeeper-holes.json"
+Named = Mapping[str, frozenset[date]]
 
 
 @dataclass(frozen=True)
@@ -113,6 +120,22 @@ def judge(
         wide = fit(own, _moves(market, held, rates, days))
     passed = min(line.t, wide.t) >= rung.T_PASS
     return Against(verdict, market, len(own), line, wide, Answer.PASS if passed else Answer.FAIL)
+
+
+def named(home: Path) -> Named:
+    """The holes the greenkeeper asked every source for and none holds, by symbol, read once on
+    entry. No file: none named yet, so every hole still refuses its set (closed, never open). A
+    named hole is never excused: the ladder leaves its line's cells out (`ladder_preflight`)."""
+    file = home / HOLES_FILE
+    if not file.is_file():
+        return {}
+    try:  #: a bad shape, date or JSON text names the file
+        data = json.loads(file.read_text("utf-8"))  # bounded: a day per hole, shrinking as filled
+        if not isinstance(data, dict) or not all(isinstance(d, list) for d in data.values()):
+            raise ValueError("not a symbol's list of ISO days")
+        return {str(s): frozenset(map(date.fromisoformat, days)) for s, days in data.items()}
+    except (ValueError, TypeError) as bad:
+        raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 
 def gaps(line: Line, bars: Sequence[Bar], rates: Rates, first: date, last: date) -> tuple[str, ...]:

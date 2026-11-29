@@ -17,42 +17,7 @@ settled entries into one short summary entry; git keeps every word.
 ### 2026-11-13 — summary: the kill switch first, files err wide, each strategy declares itself (folded 27 November; git keeps every word)
 - The kill switch refuses on the send path (`desk/kill.py`, `desk/broker.py`), the gate staying a pure rule; costs wait for it; file lists err wide so a session is never stranded; each strategy declares what it is (#76, #92). Decided by the lane as the desk's mentor.
 
-### 2026-11-13 — the kill switch and its drill (#95, money-kill)
-
-**Decided**, by the lane as the desk's mentor.
-- *The stops stay.* Options: (a) cancel everything, stops included; (b) cancel and sell all held;
-  (c) cancel working orders, keep the stops. Chosen (c): removing stops would leave holdings
-  unprotected when something is wrong; selling all is a trading decision. The message says what is held.
-- *Sales are refused too* (not only buys): all new orders stop, the one promise simple enough to
-  trust in an emergency; the stops at the broker still sell.
-- *The switch goes on the record before the broker is asked*: the desk is stopped even if the
-  broker's line is down.
-- *The send path reads the switch itself* (`desk/book.py`), not callers: nothing bypasses it (B1).
-  It reads twice, before the broker is asked and at the last moment before the order goes; each
-  reading was removed in turn and the tests caught both.
-- *An order the broker already has is still recorded while the switch is on*: recording sends
-  nothing, and refusing would leave the book wrong.
-- *Only the operator releases it*, with a reason; no timer. A pull never fails for want of a
-  reason ("no reason given"). A record that cannot be read stops the desk (fail shut).
-- *The drill is real, on a scratch desk at the pretend broker* (options: pull the real switch; a
-  checklist): it stops no real trading, cannot be ticked without being run, and fails by name.
-  "Monthly" is 31 days. The pretend broker gains one fault, an order left working.
-- *Branch:* finished on `lane/money-1113-203647-s1` as asked; nothing pushed to `lane/money-1113-212543-s1`.
-
-### 2026-11-13 — the costs whole (money-costs, #101)
-
-**Decided**, by the lane as the desk's mentor, under his ruling "always go with recommended".
-- *Spread: 0.05% of a leg's value, assumed.* Options: nothing until measured; one flat assumed rate; a measured figure per line. Chosen the flat rate now, measurement asked for (R-MONEY-10): a result with no spread flatters every strategy (canon B4).
-- *Slippage: 0.05% a leg, assumed.* Same options, same choice.
-- *A leveraged line pays its leverage times as much.* Options: one rate; times leverage; per line. Chosen times leverage: 3LGO pays 0.15% a leg, 5QQQ 0.25%.
-- *A stop's sale slips three times as far* (the spread is not multiplied). Options: as any sale; a multiple; modelled from each day's fall. Chosen three times: a stop sells into a fall.
-- *Spread and slippage are taken off the profit, not counted in an order's cost.* Options: inside the fifth of capital; profit only. Chosen profit only: they are the fill being worse than the sizing price, not a bill; it keeps the numbers research has judged.
-- *UK tax is part of an order's cost.* Options: profit only; also in the order's cost. Chosen both: it is cash leaving with the purchase.
-- *The regulators' fees (SEC, FINRA) go in the commission line.* Options: a sixth line; with commission. Chosen with commission: scene 7 names five lines.
-- *The FINRA fee is charged though on holiday to the end of 2026.* Options: nought until January; the published rate. Chosen the rate: a date is a special case; the error is a fraction of a penny, on the safe side.
-- *The leg is a typed word* (`orders.Leg`, read in `orders.leg_of`). Options: a sign and a flag; three words. Chosen three words.
-
-**Evidence.** Fourteen months: costs £161.54 → £338.78, profit £967.23 → £791.66. Blind review: no wrong money. 35 breaks, 34 caught, the missed one (UK tax left out of the total) now caught.
+- Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
 
 ### 2026-11-13 — the three emergencies in numbers (money-emergencies, #108)
 
@@ -788,3 +753,35 @@ true result on the fixture, not a tuning target.
 - records before the FX columns (#2464, R-RUNNER-482): where to place the scenario. Options: `desk/incidents/records.py` (the registry, outside the claim) or the card's `desk/simcity_incidents.py`. Took the card's file, inside the claim; moving it into the registry is a later card with that claim.
 - stops by side (#2479, money-side-stops): the desk's stops stay in `_stops` (test_day reads it) and a zoo dict is added, over re-keying by (ticker, side), to stay inside the claim. The Broker and Restopping Protocols are unchanged: paper has no side methods yet, so PAPER's contract case follows.
 - SimCity's worlds phase (#2474, R-RUNNER-438): options (a) a per-world allowance, (b) speed up worlds, (c) raise LIMIT. Took (a): 20 x 360 = 7200 s keeps the night as it was and --full gets 360 s a world. (b) needs profiling on a real store, which the session lacked; (c) refused (pattern 24), a real hang must still be caught.
+
+### 2026-11-28 — the zoo's room loosened, the desk's five left alone (#2177, R-RUNNER-506)
+Options: raise the desk's own five holdings too (no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone: 20 lines, 20 new a day, 5,000 pounds, still one share an order. The zoo's loss limits scale with its capital (100 and 250 pounds). His words and the full entry: docs/DECISIONS.md, 24 Nov.
+
+### 2026-11-28 - the zoo-cap box met by renaming its test (#2527, money-zoo-cap-20)
+Options: call the box MET with no change (it could then never be ticked, its named check missing) or rename the existing test to the name the box checks. Took the rename: same body (zoo settings, 21st line refused, desk's 6th refused), no product code changed.
+
+### 2026-11-29 — the step's one order cap: strangers append into the caller's list (#2547)
+- Options: (a) `_strangers` keeps its own local list, which lets strangers exceed the step cap; (b) it appends into the caller's list, so every send of a step counts against paper.MAX_ORDERS.
+- Decided (b): one cap for every send. Unhanded, a round keeps its own list as before.
+- Remains: PAPER's paper-step-one-cap hands the one list from running.py (R-MONEY-79).
+
+### 2026-11-29 — SimCity `link_lost` joins simcity_incidents.py (#2549)
+- Options: (a) a new module in desk/incidents/ (needs a claim outside this card); (b) join the existing desk/simcity_incidents.py, desk/ being at its file ceiling. Decided (b). tests/unit/test_simcity.py slices EVENTS[first:-8] now one more event sits at the end.
+- Remains: moving both scenarios into desk/incidents/ (optional, another claim).
+
+### 2026-11-29 — day._stand_down's body kept as backstop (#2555)
+- Options: delete now (running_parts.py and conformance callers still collect without settings, so their sales go unjudged); keep until those callers pass settings. Decided keep.
+
+### 2026-11-29 — held-back note on zoo-own-side; carried marker (#2569)
+- zoo-own-side needs desk/broker.py, test_broker*, desk/paper.py: outside the claim, left as is ("always go with recommended", his 13 Nov). The marker name `again, carried` was chosen over skipping the note, so he is still told what happened.
+
+### 2026-11-29 — SimCity's four data faults: the roll window, not the nightly judge (#2566)
+- Options for "keeper window cutting full history": (a) the roll window never starting mid-week (`history_write.recent`, the code that cuts); (b) also the nightly whole-history judge. Decided (a).
+- The scenario is green on the desk as it is and red for each fault when its door is removed; not yet drawn by the night's census (wiring in desk/simcity.py is outside the claim: R-MONEY-81 to PAPER).
+
+### 2026-11-29 — SimCity sums trip cuts at 60 digits; only an undefined line is exempt from MISSED (#2542)
+- The 'each trade is told' promise judges attribution, not 28-digit rounding: world 7's days-held cut differed from the total by 1E-24. Options: a tolerance (loosens the promise, rejected); sum at 60 digits (chosen). Remains: round trip profit once at its source in desk/book.py (B4), its own card.
+- Options: call a line the broker cannot define and a line with no bar both untradeable (rejected: a silent market is a real fault); only the undefined line is exempt from MISSED (chosen).
+
+### 2026-11-29 — the thin-gain flag takes its gain from `orders.expected_gain` (#2591)
+- Options: a gain field on Decision (invents a forecast no rule makes); the line's mean daily move, already on main (chosen). strategy.py untouched. TRD-10: it flags and still sends.

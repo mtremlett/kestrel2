@@ -653,3 +653,12 @@ Options: a longer job timeout or skipping the send (both rejected by the card); 
 
 ### 2026-11-28 — a side is the placing client id (#2476)
 Options: the order ref prefix (a hand list, pattern 18) or the client id (desk 222, the zoo's 223), the only thing the gateway tells apart. Client id chosen. His 13 Nov: "always go with recommended".
+
+### 2026-11-28 — recovery takes its collect as a required argument (#2498)
+Options: a default collect for `recover` (a caller could forget it and a gapped stop would not halt buying) or a required argument handed by the caller. Required chosen, so every ledger read goes through the one `running._collect`, which records the day's rates and then calls `book.collect` with the lines, the settings and a tell. paper-watcher, held back for lack of `desk/` room, is runner ops' claim gap: a deletion card of 100+ desk/ lines, taken on his "always go with recommended".
+
+### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
+The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
+
+### 2026-11-29 — a side's client id is the desk's plus one (#2606)
+Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.

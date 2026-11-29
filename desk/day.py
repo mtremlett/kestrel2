@@ -46,6 +46,7 @@ from desk.orders import (
     Sale,
     Settings,
     cost,
+    expected_gain,
     gapped,
     is_zoo,
     order_id_of,
@@ -53,6 +54,7 @@ from desk.orders import (
     size,
     stop_under,
     strategy_of,
+    thin,
     traded_value,
 )
 from desk.risk import Standing
@@ -158,26 +160,26 @@ def trade(
     strangers: bool = False,
     zoo: bool = False,
     live: Mapping[str, Decimal] | None = None,
+    step: list[book.Sent] | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
     before it. A line sold this morning, by its rule or its stop, is not bought again today. A line
-    the book is not the broker's on is refused its buy, and its sale where shares differ; the
-    others trade. rates are the day's pounds per unit of each currency. Nothing is sent for a day
-    that is over: its record made, or a later fill in the ledger. Every signal has its answer, each
-    not filled whole on the morning's list (halt.morning) under its blocker, with the lines no rule
-    could decide; the desk dying leaves none unlisted (_unreached). A place the broker disagrees
-    with is told through tell (book.send). A position the desk did not make is sold first
-    (_strangers), when strangers is set (the scripted wire lacks the broker's holdings read). A
-    strategy in killed (lab/promotion.py) buys nothing, said so; what it holds is still sold. The
-    zoo trades after the desk (_zoo), selling first a line it buys. live: prices."""
+    the book is not the broker's on is refused its buy, and its sale where shares differ. rates are
+    the day's pounds per unit of each currency. Nothing is sent for a day that is over. Every signal
+    has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
+    the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set.
+    A strategy in killed buys nothing. The zoo trades after (_zoo). live: prices. step: the desk
+    step's one round list (R-RUNNER-576): each send counts against paper.MAX_ORDERS."""
     _stand_down(root, archive, broker, settings, tell)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
     if made := [record.day for record in records(root) if record.day >= day]:
         raise ValueError(f"{day}: the day is over, the records running to {made[-1]}")
     book.record_rates(root, day, rates)
-    sent = _strangers(root, archive, broker, settings, day, tell) if strangers else []
+    first = len(sent := [] if step is None else step)
+    if strangers:
+        _strangers(root, archive, broker, settings, day, tell, sent)
     held, holders = book.positions(root), _holders(root)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
     if unpriced := sorted({line.currency for line in due.values()} - set(rates)):
@@ -195,7 +197,7 @@ def trade(
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
-    return tuple(sent)
+    return tuple(sent[first:])
 
 
 def _stand_down(
@@ -350,12 +352,13 @@ def _strangers(
     settings: Settings,
     day: date,
     tell: book.Tell | None,
-) -> list[book.Sent]:
+    sold: list[book.Sent],
+) -> None:
     """THE POSITIONS THE DESK DID NOT MAKE (TRD-06): each is named (told, and on the morning's
     list when it cannot be sold), booked at its line's last close, sold at the market as the
-    round's first sales, under its one cap. A name in no line of the desk's is left for a hand."""
+    round's first sales, under its one cap, their answers added to sold. A name in no line of
+    the desk's is left for a hand."""
     lines, found = {line.symbol: line for line in archive}, dict(book.strangers(root, broker))
-    sold = list[book.Sent]()
     listed = halt.morning(root, day).values() if halt.stopped(root, day) is not None else ()
     old = [b.order_id for blocked in listed for b in blocked if "-stranger-" in b.order_id]
     idle = [b.order_id for blocked in listed for b in blocked if "not reached" in b.reason]
@@ -377,7 +380,6 @@ def _strangers(
             answer = _send(root, broker, sale, settings, tell, None, round_=sold)
             sold.append(_answer(root, day, answer))
             book.chain(root, made, answer)
-    return sold
 
 
 def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
@@ -439,6 +441,8 @@ def _buy(
         order = size(d, line, *price, settings, mine, market, traded_value(bars, price[1]))
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
+    if tell and thin(order, expected_gain(bars, order)):  #: TRD-10: flagged, never skipped
+        tell(f"thin {name}", f"THIN: {name} expects under twice its round-trip cost; sent anyway.")
     looked = watch and watch(d.symbol)
     pounds, moves = looked or (None, None)
     return _send(root, broker, order, settings, tell, standing(root, day), pounds, moves, round_)
