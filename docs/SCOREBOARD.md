@@ -1291,3 +1291,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2524 rungs-b5 ticked: every variant held to the desk engine on the golden series in 20 s. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | money-zoo-cap-20 met: the zoo room test renamed to the name its box checks (#2527). |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2547 money-step-round built: day round and again round can share the step's one order cap.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2551 rungs-named-holes built: a line with a hole no source holds is left out of EPON, named in the table, so 22,252 named holes no longer halt the set. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2557 RUNGS B6 step 1: the old desk's 175 strategies listed by family; its two technical rows built, held back until set EPON leaves QUARRY rows out. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2576 rungs-quarry-rows: the old desk's technical families enter as two QUARRY rows with hand-worked cases, kept out of EPON (B6). |
