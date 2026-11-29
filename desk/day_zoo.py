@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
-from desk import book, intraday, strategy
+from desk import book, intraday, strategy, trend
 from desk.broker import Broker
 from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, _sold, refusal
@@ -79,7 +79,19 @@ def _zoo(
                 answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
             else:
                 close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(root, broker, d, line, close, day, tell, sent, rates)
+                answer = _zoo_buy(
+                    root,
+                    broker,
+                    d,
+                    line,
+                    close,
+                    day,
+                    tell,
+                    sent,
+                    rates,
+                    archive[line],
+                    trend.index_bars(archive, line.venue),
+                )
             book.chain(root, made, answer)
             sent.append(_answer(root, day, answer))
 
@@ -109,12 +121,14 @@ def _zoo_buy(
     tell: book.Tell | None,
     round_: Sequence[book.Sent],
     rates: Mapping[str, Decimal],
+    bars: Sequence[Bar] = (),
+    index: Sequence[Bar] = (),
 ) -> book.Sent:
     """A zoo rule's buy: one share, refused as the desk's own buy is (a line the desk holds stays
     refused: the zoo's sale would sell its shares), sized on the zoo's side, within its pounds."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
-    if no := refusal(root, name, line, held):
+    if no := refusal(root, name, line, held, bars, index):
         return book.Sent(name, 0, *no)
     if d.symbol in _sold(root, day, True) | _sold(root, day, False):
         return book.Sent(

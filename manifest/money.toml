@@ -33,6 +33,7 @@
 "desk/eponymous_weinstein_stage.py" = "Stan Weinstein's stage analysis (price above a rising 30-week average) as a rule under the one template, author, source and range of its setting written down; not traded by the paper desk"
 "desk/intraday.py" = "the one engine, intraday: a rule declares its bar span and decides on one session bar at a time; the backtest and the desk's step at a bar agree; and the zoo, thirty textbook rules (daily, 15- and 5-minute; Grimes's ten among the daily) kept as MACHINERY NOT EDGE on fixed lines of the master"
 "desk/grimes.py" = "Adam Grimes's ten setups (AG-01 to AG-10) from the reviewed catalogue, at its defaults, long only, on the daily bar under the one engine: its shared blocks (K, ATRb, M, MX, the swings, TR, LEG, IMP, LS, DIV, CLX, CoC, PQ) worked once a bar, and its one management module MGMT; a paper MACHINERY TEST, never evidence, never a candidate"
+"desk/trend.py" = "the trend and market filters on a new buy: none in a line under its own 200-day average, none while its venue's index line is under its own; the rule only, desk.day_send applies it"
 "desk/day.py" = "the desk's day: run once for a date, publish one record, replay it"
 "desk/day_money.py" = "the day's money read at its end: what the book is worth, its heat, and the pounds it controls per underlying market"
 "desk/day_parts.py" = "the day's published record: its fields and verdict, and the records file that keeps it, read and written; desk.day gives them to its callers"
