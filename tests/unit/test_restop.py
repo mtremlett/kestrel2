@@ -12,7 +12,7 @@ import pytest
 from desk import book, day, restop, venues
 from desk.broker import Pretend
 from desk.lines import Line
-from desk.orders import Settings
+from desk.orders import Order, Settings
 from desk.store import Bar
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
@@ -55,7 +55,7 @@ def test_a_fills_stop_rests_ten_percent_under_the_fill_and_is_moved_once(
 
 def test_a_thin_line_is_bought_to_one_percent_of_its_traded_pounds(tmp_path: Path) -> None:
     """SIZ-10 through the day: bars trading 100 shares a day cap the buy at 1% of ~20,000 pounds."""
-    thin = tuple(Bar(b.day, b.open, b.high, b.low, b.close, 100) for b in _bars("9"))
+    thin = tuple(Bar(b.day, b.open, b.high, b.low, b.close, 100) for b in _bars("8.5"))
     broker = Pretend({LINE: thin}, {})
     broker.open(DAYS[21])
     day.trade(tmp_path, {LINE: thin[:21]}, broker, ROOM, DAYS[21], POUNDS)
@@ -66,9 +66,25 @@ def test_a_stops_row_for_a_line_sold_to_nothing_is_history_and_never_sent(tmp_pa
     """R-RUNNER-512: stops.csv is a history of levels by buy, not a register of live stops; a
     row whose line the broker holds at 0 is never placed or moved (a stop on nothing is a short)."""
     (tmp_path / book.STOPS).write_text("stop,level\n1-stop,8.1\n", encoding="utf-8")
-    broker = Pretend({LINE: _bars("9")}, {})
+    broker = Pretend({LINE: _bars("8.5")}, {})
     sends: list[object] = []
     broker.restop = lambda *a: sends.append(a)  # type: ignore[method-assign]
     assert restop.move(tmp_path, broker, [LINE]) == {} and sends == []
     assert broker.resting_stops() == {}, "no stop was rested on a line held at 0"
     assert book.levels(tmp_path) == {"1-stop": Decimal("8.1")}, "the history is left as it was"
+
+
+@pytest.mark.parametrize("desks", [False, True])
+def test_each_stop_is_moved_on_its_own_buyers_side(tmp_path: Path, desks: bool) -> None:
+    """A line the zoo alone holds is restopped on the zoo's side; with the desk's shares beside
+    it, each side's stop moves apart and the desk's is never set from the zoo's fill."""
+    broker = Pretend({LINE: _bars("8.5")}, {})
+    broker.open(DAYS[21])
+    buys = [("20250131-zoo_x-A", 1)] + ([("20250131-s-A", 10)] if desks else [])
+    for order_id, shares in buys:
+        order = Order(order_id, LINE, shares, Decimal(9), Decimal(1), Decimal("8.1"))
+        book.send(tmp_path, broker, order, ROOM)
+    moved = restop.move(tmp_path, broker, {LINE: _bars("8.5")[:21]})
+    assert moved == {"A": Decimal("7.65")}
+    assert ("A" in broker.resting_stops()) == desks
+    assert broker.resting_stops(zoo=True) == {"A": (1, Decimal("7.65"))}

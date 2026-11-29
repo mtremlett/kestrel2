@@ -29,7 +29,7 @@ def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
 
     class Broker:
         stops = staticmethod(lambda: tuple((s, 1) for s in rests))
-        restop = staticmethod(lambda s, level: sent.append((s, level)))
+        restop = staticmethod(lambda s, level, _zoo=False: sent.append((s, level)))
 
     for venue in ("LSE", "US", "LSE"):  #: the last round finds the levels kept
         rounds._round(_desk(tmp_path)[0], Broker(), venue, MON)  # type: ignore[arg-type]
