@@ -11,7 +11,17 @@ from typing import Any
 
 import pytest
 
-from lab import chain, history_bars, ladder, ladder_sets, published, rulebook, trials, variants
+from lab import (
+    chain,
+    history_bars,
+    ladder,
+    ladder_pool,
+    ladder_sets,
+    published,
+    rulebook,
+    trials,
+    variants,
+)
 from lab.cell import Cell
 
 BOOK = rulebook.specs()
@@ -154,3 +164,14 @@ def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
     later = (sets / "EPON-chain.json").stat().st_mtime + 5
     os.utime(table, (later, later))
     assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
+    capsys.readouterr()
+    os.utime(table, (later + 5, later + 5))
+    (sets / "LEV.json").write_text(table.read_text())  #: both stale: a stop ends the run there
+
+    def stopped(*_: Any, **__: Any) -> str:
+        raise ladder_pool.Stopped("STOP")
+
+    monkeypatch.setattr(chain, "sweep", stopped)  #: a pass cut short is never reported (I5)
+    monkeypatch.setattr(chain, "report", lambda *_: ran.append("reported"))
+    assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
+    assert capsys.readouterr().out == "EPON: not chained, stopped after a unit: STOP\n"

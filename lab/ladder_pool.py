@@ -56,6 +56,14 @@ STOP = "STOP"  #: the file the runner writes in the ladder's folder to ask a pas
 STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its answer
 
 
+class Stopped(Exception):
+    """A pass cut short by STOP, why in its one argument: typed (O95 I5), so no table, chain or
+    phone is made of a part-way pass by reading its words."""
+
+    def __str__(self) -> str:
+        return f"{STOPPED}: {self.args[0]}"
+
+
 def _asked(stop: Path, began: float) -> str | None:
     """Why the runner asked this pass to stop, or None. A STOP older than the pass's start is
     removed and ignored; one written after it is read and left for the pass to remove."""
@@ -270,7 +278,8 @@ def run(
     size: int | None = None,
     memory: Callable[[], tuple[int, int]] = _memory,
 ) -> str:
-    """`ladder.run` on the pool: the same register, results file and keys; one line of counts."""
+    """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
+    A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept."""
     if cell.code_version(module=ladder.ME) != cell.RUNGS[ladder.ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
@@ -293,7 +302,7 @@ def run(
         out.truncate(last.end)
         why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began))
     if why:
-        return f"{STOPPED}: {why}"
+        raise Stopped(why)
     return (
         f"ladder set {plan.tag} on {size} cores: {len(todo)} cells, judged against "
         f"{count} trials: {tally['judged']} judged now, {tally['kept']} kept from before, "
