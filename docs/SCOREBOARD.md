@@ -280,6 +280,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2479 money-side-stops ticked: the pretend broker rests the desk's and the zoo's stop apart. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2177 R-RUNNER-506 zoo cap 20 lines / 20 a day / 5,000 pounds. |
 ### DATA
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2569 money-again-carried: an again round's carried orders stay owed (desk/rounds.py, 3 lines).
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
 |---|---|---|---|---|---|---|---|
@@ -1290,3 +1293,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2547 money-step-round built: day round and again round can share the step's one order cap.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2512, #2568 nogo-line-names-cause ticked: the rehearsal tally counts only steps that ran, its early-stop test now exists. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 paper-step-one-cap done: one order cap per desk step. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2551 rungs-named-holes built: a line with a hole no source holds is left out of EPON, named in the table, so 22,252 named holes no longer halt the set. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2557 RUNGS B6 step 1: the old desk's 175 strategies listed by family; its two technical rows built, held back until set EPON leaves QUARRY rows out. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2576 rungs-quarry-rows: the old desk's technical families enter as two QUARRY rows with hand-worked cases, kept out of EPON (B6). |
