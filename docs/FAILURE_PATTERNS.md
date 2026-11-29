@@ -131,11 +131,11 @@ check reads a session's question against the recorded rulings.
 **18. The hand list beside the code.** A rule kept by hand drifts from what the code does: the
 trading-path merge hold missed `desk/bars.py`, which the trading day imports (16 November);
 conformance was scheduled inside the desk's rounds; a job pointed at a moved function; the hourly
-report repeated a state long past. Twins: `lab/basket.py` pairs a basket's sale days to its market
-line's bars by its own date lookup (#2217 a holiday, #2353 a stale line); `desk/keeper_live.py`'s
-roll kept its own list of spans, so the long store's 15m and 30m never came (O12, 27 Nov).
+report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353);
+`desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
+hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans. *Debt:* trading path from imports; the basket on the one calendar.
+edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar.
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
