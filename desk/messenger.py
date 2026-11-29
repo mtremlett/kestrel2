@@ -34,6 +34,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
+from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
 from desk.lines import LINES
@@ -41,7 +42,7 @@ from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
-from desk.orders import Leg, Refused, leg_of
+from desk.orders import Leg, Refused, leg_of, strategy_of
 from desk.supervisor import WAIT
 
 MESSAGES = "messages.db"
@@ -331,6 +332,32 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
         if record.execute(taken, (name,)).fetchone():
             return None
     return send(root, now, name, words(), post)
+
+
+def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
+    """EACH FILL OF TODAY, TOLD ONCE (his 29 Nov), the zoo's and the desk's alike, at the first
+    asking after the ledger holds it: one line under the broker's own id, a correction's revision
+    dropped (book._revision), so never twice. The time
+    is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
+    A fill of an earlier day is never told late."""
+    local = gateway._uk(now)
+    return tuple(
+        send(root, now, f"fill {book._revision(fill.execution_id)[0]}", _fill(local, fill), post)
+        for fill in book.fills(root)
+        if fill.day == local.date()
+    )
+
+
+def _fill(local: datetime, fill: Fill) -> str:
+    """A fill in one line: time UK, ticker, rule, side, shares, price. An order id no rule reads
+    from is told as itself: one odd fill never stops his other messages (pattern 20)."""
+    try:
+        rule = strategy_of(fill.order_id)
+    except ValueError:
+        rule = f"order {fill.order_id}"
+    side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
+    many = f"{shares} share{'s' if shares != 1 else ''}"
+    return f"{local:%H:%M} UK · {fill.symbol} · {rule} · {side} · {many} · {fill.price}"
 
 
 def remind(root: Path, now: datetime, post: Post) -> Delivery | None:

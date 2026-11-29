@@ -201,14 +201,16 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
 
 def _say(desk: Desk, now: datetime, known: Known) -> None:
     """Everything he is owed at a moment, each under its own name and so once: a gateway that
-    is his to look at, at any hour; the morning and evening message; and, in his waking
-    hours, his weekly login's reminder and each thing the desk did in the last day (notes)."""
+    is his to look at, at any hour; the morning and evening message; each fill of
+    today (messenger.fills); and, in his waking hours, his weekly login's reminder and each
+    thing the desk did in the last day (notes)."""
     root, post, local = desk.root, desk.post, gateway._uk(now)
     if known.state is State.HIS:
         since = local - timedelta(hours=gateway.WAKES.hour)
         messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
     messenger.morning(root, now, known, post, desk.room.capital)
     messenger.idle(root, now, post)
+    messenger.fills(root, now, post)
     messenger.evening(root, now, known, post)
     if desk.mail:
         messenger.summary(root, now, desk.mail)
