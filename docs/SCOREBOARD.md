@@ -289,12 +289,14 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2569 money-again-carried: an again round's carried orders stay owed (desk/rounds.py, 3 lines).
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2631 data-shiller-line: Shiller's 1901 line enters the one store once and reads back through bars.daily. |
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
 |---|---|---|---|---|---|---|---|
 | 2026-11-13 | 3 of 7 | 968 | 9 | 1524 | 12 of 12 proven | green | The rehearsal data is now fourteen months on each venue's own calendar, and each of the five rules buys and sells on every clean line in it; holidays laid on the wrong calendar were each refused by the store. The scenes still see its last six weeks until the money lane's scene 2 counts two calendars; then the move is one line. |
 | 2026-11-13 | 4 of 7 | 1126 | 166 | 1972 | 12 of 12 proven | green | One line the archive refuses is now parked alone, with its reason, and the other lines carry on; the store keeps no bars for it, so none from an earlier day can be read as today's. Tests seen failing first; six deliberate breaks each caught; a blind review's blocking finding (a half-delivered answer stopped everything) fixed. |
 | 2026-11-13 | 4 of 7 | 1190 | 266 | 2138 | 14 of 14 proven | green | A frozen feed is now caught: a week of the archive repeating one bar, or one price with nothing traded, is dropped and parks a line whose recent days it touches. On the real archive the longest real run is three days, so no clean line is parked by it. Tests seen failing first; nine deliberate breaks each caught; a blind review, nothing blocking, its one design point taken. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2607 R-RUNNER-530 SimCity scenario for a never-refreshed venue, green and red proven. |
 | 2026-11-13 | 4 of 7 | 1201 | 266 | 2143 | 14 of 14 proven | green | A line suspended for a day no longer has to sit out three months: once the suspension is recorded on the line, the missing day is no gap; a gap nobody has recorded still parks the line and says how to bring it back. The store's tests were merged where they repeated each other, fifteen lines fewer, the same cases. Tests seen failing first; four deliberate breaks each caught; a blind review, nothing blocking, its two small points taken. |
 | 2026-11-13 | 4 of 7 | 1211 | 283 | 2176 | 14 of 14 proven | green | A real one-day crash is no longer thrown away as a wrong unit: only a price a hundredfold out is dropped, and any other move is kept and parks the line until it is recorded. On the real archive this kept 5QQQ's crash of 7 April 2025; the same four lines park, no clean line is touched. Tests seen failing first; seven deliberate breaks each caught; a blind review, nothing blocking, its one finding of the same kind fixed. |
 | 2026-11-13 | 5 of 7 | 1400 | 556 | 2545 | 14 of 14 proven | green | The research list is built: 1,065 tickers (the S&P 500, the Nasdaq 100, the FTSE 350 and the 200 most-traded US funds), kept in the lab where the trading core cannot reach it, and one command that fetches each ticker's bars since 2010 through the store's checks. Driven on the real archive: all 1,065 answered, 4.1 million bars, 864 clean, 201 parked for large one-day moves nobody has recorded. Tests seen failing first; thirty-one deliberate breaks, thirty caught (two after their tests were added), the last changing nothing; a blind review's two blocking findings fixed or decided. |
@@ -858,6 +860,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-27 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2247 R-RUNNER-367 done: lab.chain command, called by the sweep's pass. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2430 grid-week-clone: a pass on a clone behind main is refused by name; failed cells say why in the log. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2638 grid-week cause found: 2,810 failures were one old-code error; wait set to 2026-11-28. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2648 R-RUNGS-53 met: an overnight rule's cell trades once per buying close. |
 
 ### RUNGS
 
@@ -1313,3 +1316,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 PAPER paper-step-one-cap done: one order cap per desk step. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2568 PAPER nogo-line-names-cause ticked: its early-stopped tally test now exists. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2606 PAPER paper-side-moves done: the paper account moves and cancels one side's stop alone. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2640 PAPER R-RUNNER-577 done: the zoo's stops rest under their own client id, 224.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2666 PAPER R-RUNNER-578 typed-result half: the rehearsal's stop is a typed value, not matched in text.
