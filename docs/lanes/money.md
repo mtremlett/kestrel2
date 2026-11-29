@@ -774,3 +774,14 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 
 ### 2026-11-29 — held-back note on zoo-own-side; carried marker (#2569)
 - zoo-own-side needs desk/broker.py, test_broker*, desk/paper.py: outside the claim, left as is ("always go with recommended", his 13 Nov). The marker name `again, carried` was chosen over skipping the note, so he is still told what happened.
+
+### 2026-11-29 — SimCity's four data faults: the roll window, not the nightly judge (#2566)
+- Options for "keeper window cutting full history": (a) the roll window never starting mid-week (`history_write.recent`, the code that cuts); (b) also the nightly whole-history judge. Decided (a).
+- The scenario is green on the desk as it is and red for each fault when its door is removed; not yet drawn by the night's census (wiring in desk/simcity.py is outside the claim: R-MONEY-81 to PAPER).
+
+### 2026-11-29 — SimCity sums trip cuts at 60 digits; only an undefined line is exempt from MISSED (#2542)
+- The 'each trade is told' promise judges attribution, not 28-digit rounding: world 7's days-held cut differed from the total by 1E-24. Options: a tolerance (loosens the promise, rejected); sum at 60 digits (chosen). Remains: round trip profit once at its source in desk/book.py (B4), its own card.
+- Options: call a line the broker cannot define and a line with no bar both untradeable (rejected: a silent market is a real fault); only the undefined line is exempt from MISSED (chosen).
+
+### 2026-11-29 — the thin-gain flag takes its gain from `orders.expected_gain` (#2591)
+- Options: a gain field on Decision (invents a forecast no rule makes); the line's mean daily move, already on main (chosen). strategy.py untouched. TRD-10: it flags and still sends.
