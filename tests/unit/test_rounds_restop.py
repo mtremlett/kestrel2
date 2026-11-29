@@ -12,9 +12,9 @@ import test_placing as tp
 from test_reports import AAPL, IITU
 from test_running import DAY, FLAT_, MON, _desk
 
-from desk import book, day, venues, restop, rounds, running_notes
-from desk.book_parts import keep
+from desk import book, day, restop, rounds, running_notes, venues
 from desk.bars import Five, writing
+from desk.book_parts import keep
 from desk.broker import Fill
 from desk.lines import YARDSTICK
 from desk.orders import Refused, Sale
