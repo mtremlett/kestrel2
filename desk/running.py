@@ -187,11 +187,11 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     if check and not _clean(desk, broker, listings, now):
         due, live, again = [], [], {}
+    placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
     for venue in due:
-        rounds._round(desk, broker, venue, now)
+        rounds._round(desk, broker, venue, now, step=placed)
     for venue, symbols in again.items():  #: once more, the same check, gate and send
-        rounds._round(desk, broker, venue, now, symbols)
-    placed: list[book.Sent] = []
+        rounds._round(desk, broker, venue, now, symbols, placed)
     for venue in live:  #: the intraday rounds, after the day's own, their orders due today
         bar_rounds._intraday(desk, bar, venue, now, placed)
     for on in owed:  #: a missed session's rates are kept first, as its own day would have

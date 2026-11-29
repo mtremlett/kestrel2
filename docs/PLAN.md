@@ -731,6 +731,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (plan steward, 27 Nov, builders lead's order: wide globs narrowed: orders.size/gate/thin, day._buy, the gain's source in strategy.py, SimCity's traded_value in simcity.py, and the fixtures the box names)
       (hub-split, 28 Nov, O79/O77 A5's split (2): this box keeps the 1% cap fed by `day._buy`, its check in test_day.py;
       SimCity's file and test dropped, which its check does not need; the expected-gain flag is money-thin-gain)
+      (coordinator 337, 29 Nov 00:5x, the doctor's real loop: the cap is fed on main (#1918, `day._buy` calls `size` with
+      `traded_value`), so a session ends MET and nothing ticks: its named check does not exist. Remains only that check,
+      written in tests/unit/test_day.py, seen failing with the feed planted out, and the tick in the same change; never MET)
       {id: money-small; waits: 2026-11-29; after: paper-running-move; files: desk/orders.py, desk/day.py, tests/unit/test_orders.py,
       tests/unit/test_day.py, tests/unit/test_restop.py; check: tests/unit/test_day.py::test_a_buy_is_capped_at_one_percent_of_twenty_day_traded_value}
       (runner ops, 27 Nov: claim gap, strategy.py and its tests are MONEY files (manifest/money.toml:5), no RUNGS request needed)
@@ -878,12 +881,22 @@ day's trading and reconciliation are built, and any broker can stand behind them
       zoo setting; the zoo refused at its 21st line and not at the desk's 6th; the desk still refused at its 6th
       Remains (#2177): the intraday zoo round passes no round cap to day._send (desk/running.py:336, up to 20 one-share buys a step; R-MONEY-78).
       {id: money-zoo-cap-20; files: desk/orders.py, tests/unit/test_orders*.py, tests/unit/test_day_standing.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th}
-- [ ] One order cap per desk step, MONEY's half (card money-step-round, R-RUNNER-576; coordinator 333, Sat 28 Nov,
+- [x] One order cap per desk step, MONEY's half (card money-step-round, R-RUNNER-576; coordinator 333, Sat 28 Nov,
       before Mon 30 Nov 08:00, pattern 24): a day round and the again round take the step's one round list, as the
       intraday round does, so every send of a step counts against the one paper.MAX_ORDERS (7 market orders, 120 s
       each, under the step's 900 s); unhanded, a round keeps its own list as today. Money path: A6 blind review.
       Gate, written first: a day round handed a list already holding MAX_ORDERS sends nothing and carries its orders
+      Done (#2547): day.trade takes the step's list; remains in PAPER's paper-step-one-cap (running.py hands it to _round, again rounds, _intraday).
       {id: money-step-round; files: desk/rounds.py, desk/day.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_again.py::test_a_round_handed_a_full_step_list_sends_nothing_and_carries_its_orders}
+- [ ] A round the step's list carried is owed again (card money-again-carried, R-RUNNER-576; coordinator 339, Sun 29
+      Nov 01:1x, before Mon 30 Nov 08:00): #2556's blind review BLOCKED paper-step-one-cap on two roots here. An
+      again round that meets the step's list spent still records 'orders <venue> again' (desk/rounds.py), so the
+      orders it carried never go that day (London 10 and New York 6 on the first clean step: 2 lost); and intraday
+      orders, sells too, carried by a spent list never reach the morning's list. A round records itself made only
+      for what it sent; what it carried stays owed. Money path: A6 blind review. Gate, written first, through the
+      real cap (no stubbed round): a step whose list is spent by the day round leaves the again round owed, and the
+      next step sends its carried orders
+      {id: money-again-carried; files: desk/rounds.py, tests/unit/test_rounds_again.py; after: money-step-round; check: tests/unit/test_rounds_again.py::test_an_again_round_the_step_list_carried_is_owed_next_step}
 - [ ] SimCity covers four data faults (card simcity-data-gaps, R-RUNNER-336; his Thu 19 Nov 13:00 ask 5): (1) a
       keeper window cutting a line's full history; (2) a unit change, pence against pounds; (3) a rolled bar
       that disagrees with a held one; (4) the hourly P&L on mixed bases. The desk refuses or names each, never
@@ -1014,11 +1027,11 @@ his PC with the desk's own client id (222), never 4001.
       Done: Monday 16 Nov's London and US files compared; ids, the stop step, the gate's refusal, the broker's reasons and the soak command landed (#433, #452, #488, #512, #565, #572, #610, #686). The stop step is judged on fills and holdings (#779). Remains: a part fill is unseen (the paper broker gave none at 1, 16 or 18 shares); the next live US run to confirm 6 of 6
       {id: paper-conformance; files: *; after: paper-gateway, paper-check, paper-stops,
       paper-drill; waits: 2026-11-16}
-- [ ] The desk's own process supervised: one supervisor, health judged from outside by dated
+- [x] The desk's own process supervised: one supervisor, health judged from outside by dated
       receipts, surviving a reboot, a dropped network and a broker disconnect; a ledger of
       operator actions proving seven days without one, bar the ruled Gateway re-login (OPS-01, OPS-02, OPS-04, OPS-10, NS-01)
-      Done: the step is the first registered job (#490), `tell` sends what health finds (#499), the hours and the 03:00 window (#1631, #1639). Remains: seven days counted (time, not code). Windows starting it is its own box below (his, coordinator 54)
-      {id: paper-supervised; files: desk/supervisor.py, tests/unit/test_supervisor.py; waits: 2026-11-29; check: tests/unit/test_supervisor.py::test_seven_days_without_an_operator_action_are_counted_from_the_ledger}
+      Done: the step is the first registered job (#490), `tell` sends what health finds (#499), the hours and the 03:00 window (#1631, #1639). Nothing remains in code (#2550); the real seven days run on the PC. Windows starting it is its own box below (his, coordinator 54)
+      {id: paper-supervised; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_seven_days_without_an_operator_action_are_counted_from_the_ledger}
 - [x] The kill drill: a test in test_supervisor.py kills the supervisor's real step child mid-run and sees it restarted with a dated receipt (G3 split, runner ops 123); never the live desk in market hours (#1993: the real `supervise` loop, the step's child killed from outside, receipts dated 08:00 and 08:05)
       {id: paper-supervised-drill; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-running}
 - [ ] Windows starts the supervisor and `tell` at boot: a new Windows task on his PC (his yes in chat, Sun 22 Nov 09:5x: "Yes, add it")
@@ -1087,8 +1100,9 @@ his PC with the desk's own client id (222), never 4001.
       before Mon 30 Nov 08:00, pattern 24): the step makes one round list and hands it to every round it runs, the
       day's, the again and the intraday, so a step where London's day round and an intraday round both fall sends
       at most paper.MAX_ORDERS market orders and carries the rest. Money path: A6 blind review.
-      Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times
-      {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-step-round; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
+      Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times.
+      #2556 closed on its blind review's BLOCK (29 Nov): re-issued after money-again-carried, its test not stubbing _round
+      {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-again-carried; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
 - [x] The paper door keeps the desk's stop and the zoo's stop on one ticker apart (coordinator 284, 28 Nov;
       MONEY's 01:58 ending on zoo-own-side: 'desk/paper.py (per-side stops)'): read, set, move and cancel a
       resting stop by ticker and side, as methods beside today's, so the Broker interface and its one contract
@@ -1432,7 +1446,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
       [overnight_baseline] in lab/catalogue.toml (row 101 of set-catalogue.md, source named), buy every close and
       sell the next open, an always-true entry block in lab/blocks.py and its firing in lab/fast.py only if none
-      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's lab/cell.py, R-RUNGS-53); its verdict shows in-sample and out-of-sample side by side, as the control
+      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's cell change, R-RUNGS-53); its verdict shows in-sample and out-of-sample side by side, as the control
       {id: holding-overnight-row101; after: holding-overnight; waits: R-RUNGS-53; files: lab/catalogue.toml, lab/blocks.py, lab/fast.py, tests/unit/test_lab_catalogue*.py, tests/unit/test_lab_fast*.py; check: tests/unit/test_lab_catalogue.py::test_the_overnight_baseline_buys_every_close_and_holds_one_night}
 - [ ] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
       same holding model: decided before the open on data up to close[t-1], bought at open[t], sold at close[t],
