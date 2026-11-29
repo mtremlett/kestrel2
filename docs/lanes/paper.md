@@ -659,3 +659,6 @@ Options: a default collect for `recover` (a caller could forget it and a gapped 
 
 ### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
 The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
+
+### 2026-11-29 — a side's client id is the desk's plus one (#2606)
+Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
