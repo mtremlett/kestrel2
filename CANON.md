@@ -193,5 +193,6 @@ Every rule names its check. A lesson is done only when its gate exists; owed gat
   review ends in deletions and failing checks, never in new cards. Check: RUNNER_BUDGET
   only down; the notes OWED.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and
-  writes a line here only when no line covers it. Short leash (Karpathy): small steps, each
-  verified before the next; a seat hands over at 70% by writing, then ends.
+  writes a line here only when no line covers it. Short leash (Karpathy): small steps, each verified;
+  at 70% a seat writes, schedules its own successor (a relayed start never runs), then ends.
+  Check: the hourly wake names a stream with no LIVE builder.
