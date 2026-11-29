@@ -1872,6 +1872,14 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
       {id: runner-preflight-once; files: runner:preflight.py, drives:drive_preflightonce.py; check: drives:drive_preflightonce.py}
+- [ ] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
+      built its commit (sweep 272/272) and the 20:03 restart cut it before landing; each start since took its folder
+      for a kestrel2 lane's, named its branch lane/<folder>, pushed to a remote the runner's repository lacks ('origin'
+      does not appear) and could not tidy it, so the work sat stranded until runner ops landed it by hand. A RUNNER
+      run's leftover is told by its own repository: its branch kept (its work's only copy), its folders tidied from
+      the runner's and the drives' repositories, the box offered again with that branch named; its drive fails first
+      on a planted leftover RUNNER folder with a commit, which a start must neither push nor lose
+      {id: runner-leftover-kept; files: runner:procs.py, runner:runnerlane.py, drives:drive_runnerleftover.py; check: drives:drive_runnerleftover.py}
 
 ## The requirements
 
