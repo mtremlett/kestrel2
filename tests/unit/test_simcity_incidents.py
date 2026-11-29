@@ -177,7 +177,6 @@ def test_a_store_a_session_short_is_refused_and_without_the_refusal_is_red(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((STALE, stale),))
-    monkeypatch.setattr(simcity, "MORNINGS", simcity.MORNINGS[:2])  #: the third waits its day
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     assert not any(
         REFUSED in b for b in simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1,)).broken

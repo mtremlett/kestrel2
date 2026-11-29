@@ -124,19 +124,28 @@ SLOW_REASON = (
 def slow_reason(life: _Life, on: date) -> bool:
     """The gateway is slow to give a cancelled order's reason as conformance-london notes a step
     (20 November, TimeoutError: timed out): the note must be written, the reason marked unread,
-    and the round go on. False on a day London is shut: still owed."""
+    and the round go on. False on a day it cannot be set up: still owed."""
     if on not in venues.sessions(YARDSTICK.venue, on, on):
         life.live(on)  #: London keeps a holiday on a US session: no run is planned, still owed
         return False
-    line = next(x for x in LINES if x.retail and x.leverage == 1 and x.venue == YARDSTICK.venue)
-    held = [x for x in life.begun(on) if x.venue == YARDSTICK.venue]
+    held = [
+        x for x in life.begun(on) if x.venue == YARDSTICK.venue and x.retail and x.leverage == 1
+    ]
+    if not held:
+        life.live(on)  #: no London line has begun: still owed
+        return False
+    line = held[0]
     home = life.desk / f"slow-reason-{on}"
     with bars.writing(home / keeper.HOT) as round_:
-        round_.daily(line, [b for b in life.market[held[0]] if b.day < on])
+        round_.daily(line, [b for b in life.market[line] if b.day < on])
     kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
     record(home / keeper.DAILY / line.venue, kept)
     refused = next(x for x in LINES if x.retail is False)
-    run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+    try:
+        run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+    except conformance_parts.Barless:
+        life.live(on)  #: the line has no bar of the session before: still owed
+        return False
 
     def slow(_door: object) -> dict[str, str]:
         raise TimeoutError("timed out")
