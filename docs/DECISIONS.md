@@ -3073,3 +3073,23 @@ change may turn a file back to LF and may not add one). Tightened, not loosened:
 `test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
 desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
 again once it was restored.
+
+## 29 Nov - the basket's verdict on the fixture is pinned beside the cells' (O95 I6, RUNGS lane)
+Pattern 14's last debt was "a golden verdict per rung on the fixture" (B5). Read on main: the
+cells' golden (`test_lab_rung_golden.py`, #919, re-pinned #993) already pins all eighteen rung
+names a cell row carries, answer and reason, on the edge line; every rung of the map also has a
+known-answer row (`test_every_rung_of_the_map_has_a_known_answer_row_that_passes`). The one rung
+judged with no pinned verdict was 12, the basket (`ladder_sets.baskets`, easing 2), which reaches
+only the published table and was tested through spies on its arguments alone.
+
+**The new golden (B5, the desk approves, his 22 Nov).** `BASKET`: the fixture book's one rule
+(breakout_20_10) with its edge and noise lines pooled is a PASS on 157 trades, 4.46 standard errors
+above nothing, a yearly Sharpe of 1.09, its retail rung 345.7% against the market's 22.1%. These are
+today's numbers from the unchanged code; no answer moves. Options weighed: (a) pin the basket's
+row beside the cells' (taken: the smallest test that fails on a drift in rung 12); (b) pin the whole
+published table (rejected: it also carries the date-free survivorship and author lines, which other
+tests own); (c) leave the spies (rejected: they show which arguments reach the rung, never what it
+answers).
+
+**Driven (A7).** The test with one planted wrong figure (yearly Sharpe 1.10) failed with the diff
+naming the basket's rungs; with the true figure, green.
