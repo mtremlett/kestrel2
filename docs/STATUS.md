@@ -99,7 +99,7 @@ money-census-book, money-door-writer and money-loss-words are done (#1983, #1991
 ### Requests to PAPER
 - [ ] R-MONEY-79 (blocking, opened 2026-11-29, #2547; with R-MONEY-78, #2177): `desk/running.py` hands the step's one list to `rounds._round` (`step=`), the again rounds and `_intraday` (paper-step-one-cap), so every send counts against paper.MAX_ORDERS; the intraday zoo round (~336) passes `day._send` no cap (up to 20 buys x 120 s vs 900 s, pattern 24).
 - [ ] R-MONEY-80 (later, opened 2026-11-29 12:00 UK, #2569): `desk/bar_rounds.py` records orders carried by a spent list (sells too) on the morning's halt list, so `_again` sends them.
-- [ ] R-MONEY-81 (later, opened 2026-11-29 12:00 UK, #2566): wire `simcity_incidents.data_faults` into `desk/simcity.py` EVENTS (one line) so the night's census names the four data faults; its scenario is green on main.
+- [x] R-MONEY-81: done in #2603 (data_faults is one of SimCity's EVENTS; the census names the four).
 - [ ] R-DATA-73 (later, opened 2026-11-22 23:50 UK, #1834): confirm the broker's daily bars via `history.priced` answer for all twenty lines, so the daily record check runs green (data-second-source waits).
 - [ ] R-MONEY-58 (blocking, opened 2026-11-20 19:00 UK): finish R-PAPER-35 in your files: goflat Sale and conformance_parts Sales get `session=`, then `Paper._cleared` compares `list(last)` to `[order.session, now.date()]`.
 - [ ] R-MONEY-60 (blocking, opened 2026-11-20 20:00 UK): wire `Order.market` from the live price in `desk/day.py` `_buy` and the broker door, and rest the first stop at `orders.stop_under(line, fill price)` in `desk/broker.py` `Pretend._execute` and `desk/placing.py`, so R-RUNNER-407 can finish (#1255, #1437, #1448: sizing and the scene are done, only the wiring is open; conformance-us stays held until it and a Z3 rehearsal are GO).
@@ -128,7 +128,7 @@ money-census-book, money-door-writer and money-loss-words are done (#1983, #1991
 - [ ] R-MONEY-44 (blocking): `tests/scenes/rehearsal.py` Lines need `isa=True`, then `day._buy` refuses any line not recorded yes (#278).
 - [ ] R-MONEY-72 (later, opened 23 Nov): `desk/broker.py` fills a London ETF market buy at once; make it leave such a buy unfilled until the hour IBKR fills, once a probe pins that hour (tapes trades-london-20261123-0835.csv vs -0906.csv).
 ### Requests to RUNGS
-- [x] R-MONEY-77: done in #2514 (the ladder's eponymous test accepts spec-only rows).
+- [ ] R-MONEY-82 (later, opened 2026-11-29): open a RUNGS box: `tests/unit/test_lab_ladder_epon.py:149` requires 16 `desk/eponymous_*.py` files (main has 19); lower the floor to 12, the count after money-epon-room deletes seven.
 - [ ] R-MONEY-65 (later, opened 2026-11-22, #1560, #1584): every Sharpe in lab/ subtracts `day.RISK_FREE` (BIC-03); `book.interest` is the cash side.
 - [ ] R-MONEY-33 (later): ladder, cells and fast grid also run `strategy.WIRING` names (a grid twin for `ema_9_21`) and the `EPONYMOUS` rules (R-RUNNER-87); promotion keeps refusing the first.
 - [ ] R-MONEY-34 (blocking): `lab/rung.py` and `lab/ladder.py` use `desk.carry.pounds_per_dollar` (R-RUNNER-45); F1: 32 US cells fail on 2025-04-21.
