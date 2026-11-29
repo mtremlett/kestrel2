@@ -294,7 +294,7 @@ def test_a_session_the_store_withdrew_is_no_end_of_the_world(
     archive = {x: [b for b in bs if x != YARDSTICK or b.day not in gone] for x, bs in SHORT.items()}
     monkeypatch.setattr(simcity, "EVENTFUL", 1_000_000)  # no scenario: the plain days alone
     result = simcity.run(tmp_path, archive, ROOM, RATES, NOW, (1, 2, 3))
-    assert not [b for b in result.broken if "stops on" in b]
+    assert not [b for b in result.broken if "stops on" in b], result.broken
 
 
 def test_a_session_the_store_withdrew_is_a_still_day_the_world_lives_past() -> None:
@@ -369,7 +369,8 @@ def test_a_link_lost_read_as_a_broker_that_agrees_is_red(
     )
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    assert any(simcity_incidents.LINK_LOST in broken for broken in result.broken)
+    promise = f"{simcity_incidents.LINK_LOST} (in 3 worlds"
+    assert any(broken.startswith(promise) for broken in result.broken), result.broken
 
 
 def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:

@@ -130,13 +130,17 @@ class _Life:
     def promise(self, words: str, kept: bool) -> None:
         self.kept[words] = kept and self.kept.get(words, True)
 
-    def live(self, on: date) -> day.Record:
-        """One day whole, from the data saved by its end, and its record."""
+    def attempt(self, on: date) -> day.Record:
+        """The desk's day alone, from the data saved by its end: no promise is judged on it."""
         saved = {
             x: list(bars[: upto(bars, on)]) for x, bars in self.market.items() if bars[0].day < on
         }
+        return self._run(saved, on)
+
+    def live(self, on: date) -> day.Record:
+        """One day whole, and its record."""
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
-        record = self._run(saved, on)
+        record = self.attempt(on)
         self.census.now(scenario)
         odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
             self.desk, on

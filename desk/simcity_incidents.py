@@ -48,15 +48,18 @@ def link_lost(life: _Life, on: date) -> None:
     def broken() -> object:
         raise Disconnected(_2110)
 
-    life.pretend.holdings = broken  # type: ignore[method-assign,assignment]  # the world's broker, link down
+    reads = ("holdings",)
+    for read in reads:  # the read of what the broker holds fails: the link is down
+        setattr(life.pretend, read, broken)
     try:
-        life.live(on)
+        life.attempt(on)
     except Disconnected as lost:  #: the day's own word that it cannot know the broker's side
         named = "2110" in str(lost)
     else:
         named = False
     finally:
-        del life.pretend.holdings  # the link is restored
+        for read in reads:
+            delattr(life.pretend, read)  # the link is restored
     still = len(life.pretend.submitted()) == sent and book.positions(life.desk) == before
     life.promise(LINK_LOST, named and still)
     life.live(on)
