@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import conformance_tape, history, live, paper
+from desk import conformance_tape, history, listing, live, paper
 from desk.bars import Five
 from desk.history import Busy
 from desk.lines import LINES, POUND, Line
@@ -243,6 +243,28 @@ def test_only_a_pacing_refusal_from_the_broker_slows_the_pull(
 def test_a_line_is_asked_under_the_brokers_own_spelling() -> None:
     rolls = Line("RR", "LSE", "GBP", 1)
     assert history.request(rolls, DAY, SINCE)[4:].decode().split("\0")[3] == "RR."
+
+
+def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pence = Listing(VUAG, "1", "LSE", 100, ((Decimal(0), Decimal("0.5")),))
+    monkeypatch.setattr(listing, "kept", lambda *_: {"VUAG": pence})
+    first = datetime(
+        2026, 11, 16, 11, 0, tzinfo=UTC
+    )  # the 11:00 bar ended, the 12:00 one still forms
+    wire = conversation(
+        TAPE.replace("20261112", str(int(first.timestamp()))).replace(
+            "20261113", str(int((first + timedelta(hours=1)).timestamp()))
+        )
+    )
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    pull = history.recent(MONDAY_NOON + timedelta(minutes=20), tmp_path, lambda _: None)
+    got = pull(VUAG, "30m")
+    assert isinstance(got, list) and [b.start for b in got] == [first]
+    assert got[0].open == Decimal("1.107") and "rolled up" in str(pull(VUAG, "1h"))
+    assert isinstance(pull(VUAG, "1d"), Refused)
+    assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
 
 
 def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
