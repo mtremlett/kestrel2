@@ -764,3 +764,13 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 - Options: (a) `_strangers` keeps its own local list, which lets strangers exceed the step cap; (b) it appends into the caller's list, so every send of a step counts against paper.MAX_ORDERS.
 - Decided (b): one cap for every send. Unhanded, a round keeps its own list as before.
 - Remains: PAPER's paper-step-one-cap hands the one list from running.py (R-MONEY-79).
+
+### 2026-11-29 — SimCity `link_lost` joins simcity_incidents.py (#2549)
+- Options: (a) a new module in desk/incidents/ (needs a claim outside this card); (b) join the existing desk/simcity_incidents.py, desk/ being at its file ceiling. Decided (b). tests/unit/test_simcity.py slices EVENTS[first:-8] now one more event sits at the end.
+- Remains: moving both scenarios into desk/incidents/ (optional, another claim).
+
+### 2026-11-29 — day._stand_down's body kept as backstop (#2555)
+- Options: delete now (running_parts.py and conformance callers still collect without settings, so their sales go unjudged); keep until those callers pass settings. Decided keep.
+
+### 2026-11-29 — held-back note on zoo-own-side; carried marker (#2569)
+- zoo-own-side needs desk/broker.py, test_broker*, desk/paper.py: outside the claim, left as is ("always go with recommended", his 13 Nov). The marker name `again, carried` was chosen over skipping the note, so he is still told what happened.
