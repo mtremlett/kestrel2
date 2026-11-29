@@ -330,8 +330,14 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     sent = [
         quality.watch(state, "x", ok, at) for ok, at in ((False, NOW), (False, soon), (True, later))
     ]
-    assert sent == ["data quality RED: x", None, "back to green, red for 31 minutes"]
+    assert sent == [
+        "data quality RED: x (wakes opus: stale)",
+        None,
+        "back to green, red for 31 minutes",
+    ]
     assert quality.watch(state, "", True, later) is None
+    again = quality.watch(state, "worst a/b/c (stale): why", False, later)  # a kind now seen
+    assert again == "data quality RED: worst a/b/c (stale): why (wakes sonnet: stale)"
     assert quality.announce("l", "x") == "l\nSEND: x\n"
     assert quality.announce("l", None) == "l\n"
 
