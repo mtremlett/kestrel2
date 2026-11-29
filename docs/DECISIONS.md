@@ -3251,12 +3251,14 @@ sampled cells FAULTed at the market rung (EPON canary premortem). Options: (a) s
 its own first bar and its market's; (b) let the market rung skip the days its market lacks; (c) hold every
 London cell until ISF's history to its listing (28 Apr 2000) is held. Chosen (a): one rule, in the one place
 a cell's start is resolved, so no day is judged without its market and no rung grows an exception (b would be
-a second rule in a rung; c parks the lane on DATA). The market is the cell's own line's venue's, also when a
-proxy stands in (VUAG on SPY is still judged beside ISF). ISF's older history stays DATA's (IBKR first); once
+a second rule in a rung; c parks the lane on DATA). The market is the judged line's: a proxy is set beside its
+own (SPY for VUAG beside SPY, as the market rung reads it; blind review). ISF's older history stays DATA's (IBKR first); once
 held, the same rule starts the London cells earlier with no code change. Taken by his standing ruling: "please
 always go with recommended to avoid waiting for me to attend" (13 Nov). Seen red first:
 `tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar` (the
-cell began 2010-01-01, before its market's first bar).
+cell began 2010-01-01, before its market's first bar); the proxy test, London's market absent (a Stale error row).
+Open: the pool reads a market that is no cell of its rule through `ladder_preflight._priced` over the rule's
+widest window, so an unrated market day before a line's own start drops that line from the folds.
 
 The same run's runner-ops ruling (rungs-eponymous held on R-RUNGS-40; claim gap: rungs-grid-chain needs
 `lab/chain.py` and `tests/unit/test_lab_chain.py`) is outside this claim: left to runner ops to add those files
