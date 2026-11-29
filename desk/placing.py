@@ -401,8 +401,16 @@ class Paper:
         return tuple((lines.get(h.name, h.name), h.shares) for h in paper.read(self._door).holdings)
 
     def stops(self) -> tuple[tuple[str, Decimal], ...]:
-        """The desk's own stops the broker is holding to sell, entry by entry."""
-        return self._orders().stops
+        """Every stop the broker is holding to sell for the desk, each side's (the desk's, then
+        the zoo's), entry by entry, as the pretend broker lists them."""
+        account = paper.read(self._door)
+        return tuple(
+            stop
+            for zoo in (False, True)
+            for stop in reports.orders(
+                account.orders, self._listings, self._side(zoo)[0]._door
+            ).stops
+        )
 
     def cancel(self) -> tuple[str, ...]:
         """THE KILL SWITCH'S QUESTION: every order of the desk's own still working is sent

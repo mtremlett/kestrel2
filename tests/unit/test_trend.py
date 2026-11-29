@@ -7,13 +7,17 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import ClassVar
 
-from desk import day, trend, venues
+import pytest
+
+from desk import book, day, day_zoo, intraday, trend, venues
 from desk.broker import Pretend
 from desk.halt import Blocker
-from desk.lines import Line
+from desk.lines import LINES, Line
 from desk.orders import Settings
 from desk.store import Bar
+from desk.strategy import CLOSES, Declared, Timeframe
 
 UP = [100 + i for i in range(200)]
 DOWN = UP[::-1]
@@ -63,3 +67,34 @@ def test_the_day_refuses_a_filtered_buy_on_the_morning_list_and_sends_an_unfilte
         settings = Settings(Decimal(10_000), new_lines=5, correlation=Decimal(2))
         first = day.trade(tmp_path / str(n), past, broker, settings, on, {"GBP": Decimal(1)})[0]
         assert (first.order_id.endswith("A"), first.blocker) == (True, blocker)
+
+
+class _AlwaysIn:
+    """A zoo rule that always wants to be in."""
+
+    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
+
+    def step(self, bar: Bar, holding: bool) -> bool:
+        return bar.volume >= 0 or holding  #: every bar has a volume: always in
+
+
+def test_the_zoo_refuses_a_filtered_buy_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A zoo rule that always wants in: under its 200-day average it is refused with the cause,
+    over it (and the index over its own) it buys."""
+    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 6, 30))[:210]
+    line = intraday.zoo_lines()[0]
+    index = Line("ISF", "LSE", "GBP", 1)
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo-t": _AlwaysIn})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (line,))
+    for n, own in enumerate((DOWN + [1] * 10, UP + [999] * 10)):
+        archive = {line: _bars(own, days), index: _bars(UP + [999] * 10, days)}
+        sent: list[book.Sent] = []
+        (tmp_path / str(n)).mkdir()
+        broker = Pretend(archive, {})
+        day_zoo._zoo(
+            tmp_path / str(n), broker, days[-1], None, {line.symbol: line}, archive,
+            {"GBP": Decimal(1)}, sent,
+        )  # fmt: skip
+        assert (n == 0) == any("200-day" in str(s.reason) for s in sent)

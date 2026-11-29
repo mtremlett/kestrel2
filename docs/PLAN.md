@@ -1874,7 +1874,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       ends the next begins, beside the ladder and never under its lock, at below-normal priority, its rate and ETA
       in the hourly report. Its drive fails first on a planted finished pass with no successor started
       {id: runner-trawl-job; files: runner:daily.py, drives:drive_trawljob.py; after: grid-trawl-pass; waits: 2026-12-03; check: drives:drive_trawljob.py}
-- [ ] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
+- [x] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
       the one door, once per job per hour, and the hourly report names every job late over 60 minutes; no new loop
       or seat. Its drive fails first on a planted job 61 minutes late that the report does not name
       {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
