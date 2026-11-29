@@ -336,12 +336,13 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
 
 def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     """EACH FILL OF TODAY, TOLD ONCE (his 29 Nov), the zoo's and the desk's alike, at the first
-    asking after the ledger holds it: one line under the broker's own id, so never twice. The time
+    asking after the ledger holds it: one line under the broker's own id, a correction's revision
+    dropped (book._revision), so never twice. The time
     is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
     A fill of an earlier day is never told late."""
     local = gateway._uk(now)
     return tuple(
-        send(root, now, f"fill {fill.execution_id}", _fill(local, fill), post)
+        send(root, now, f"fill {book._revision(fill.execution_id)[0]}", _fill(local, fill), post)
         for fill in book.fills(root)
         if fill.day == local.date()
     )

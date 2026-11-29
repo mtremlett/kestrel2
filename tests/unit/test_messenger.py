@@ -439,3 +439,12 @@ def test_a_fill_whose_order_id_names_no_rule_is_told_by_its_order_id(tmp_path: P
     book._record(tmp_path, [Fill("E9", "a-sale", "ISF", -1, Decimal(8), date(2026, 11, 30))])
     (told,) = messenger.fills(tmp_path, _at("2026-11-30 14:30"), _posts())
     assert told.text == "14:30 UK · ISF · order a-sale · SELL · 1 share · 8"
+
+
+def test_a_fill_the_broker_corrects_is_never_told_again(tmp_path: Path) -> None:
+    monday, post, at = date(2026, 11, 30), _posts(), _at("2026-11-30 09:05")
+    book._record(tmp_path, [Fill("0001.01", "20261130-ma_cross-ISF", "ISF", 3, Decimal(8), monday)])
+    (first,) = messenger.fills(tmp_path, at, post)
+    book._record(tmp_path, [Fill("0001.02", "20261130-ma_cross-ISF", "ISF", 3, Decimal(9), monday)])
+    assert messenger.fills(tmp_path, at.replace(hour=10), post) == (first,)
+    assert first.name == "fill 0001" and post.call_count == 1
