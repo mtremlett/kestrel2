@@ -3108,3 +3108,136 @@ tests own); (c) leave the known answers alone (rejected: they pin PASS or FAIL, 
 
 **Driven (A7).** The test with one planted wrong figure (yearly Sharpe 1.10) failed with the diff
 naming the basket's rungs; with the true figure, green.
+## 29 Nov - his ten London lines are studied in the master, never traded (greenkeeper builder 7, O159)
+His 12:4x: "update all and ensure greenkeeper works on them to green them all", for 22 lines, ten of
+them (AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU) on no list. Paper 4002 (client 241) lists
+each on LSE in pounds and gives its ISIN; the issuers' pages (leverageshares.com, BlackRock's) give
+each leverage and underlying. Options: (a) into LINES (no: the desk would size, rank and trade them,
+against the frozen lines of 13 Nov); (b) as research-list entries (no: those carry no ISIN or
+underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, the master's own
+lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
+each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
+UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
+
+## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
+124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
+pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
+`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
+shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
+it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
+**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
+134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
+259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
+if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
+would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
+
+## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
+The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
+EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
+cell's own line and window, and the register counts the cell alone (`ladder.names`). Options: (a)
+enter every variant cell, as `plateau.py`'s docstring put on the caller: EPON's register would grow
+about nine times (90,444 lines, 15 MB, to some 800,000) and every cell's luck bar would rise for
+looks that chose nothing; (b) count them none, as a fold is counted none; chosen. B6's count is of
+the trials a winner was picked from, and the rung picks nothing: the cell's setting is its author's,
+written before any result, and its neighbours can only fail it, never lift it, so they cannot make
+a lucky pass more likely. A caller that does pick a setting by its plateau (`plateau.choose`) still
+enters every setting of its grid; the docstring now says which. Check:
+`test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails`, driven
+RED twice: a cell costing a variant trial in `ladder.names`, and the rung passing at one step deep
+(a lone peak PASSed); green on the true code.
+
+## 29 Nov - the ratchets read main's tree once (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** the guards took 510 s on the PC (13:4x), 490 s of it six ratchets in `tests/guards/test_ratchets.py`,
+each running `git show` once per Python file at main's commit (436 files, six times; a process start is
+cheap on GitHub's Linux, 27 s there, and slow on Windows). **Change:** one `_sources` reads a commit's files
+through a single `git cat-file --batch`, cached for all six; nothing they count or judge changed.
+**Proof:** a script outside the tree compared the old and new readers on main and on the working tree
+(desk+lab 214 files, with tests 436): identical text and identical counts for every measure; one read
+33.5 s -> 0.8 s. Driven (A7): a planted undocumented, unused, duplicated function with a whole-file read,
+a replace and a second `SOURCE` in `desk/audit.py` failed all six ratchets with their own messages; removed,
+all pass. **Seconds:** `pytest tests/guards` 510 s -> 16 s on the PC.
+
+## 29 Nov - high CPU and memory never stop the work; the work adapts (his ruling)
+
+His words, Sun 29 Nov 14:0x, relayed by the operator seat: "cpu and mem will always be high. we need to keep going and
+live with this environment. do not stop progression based on high cpu or mem. ok?" He also confirmed his antivirus
+already leaves the whole project folder alone, so that request is dropped.
+
+Options: (a) keep the memory and CPU holds and wait for a quiet PC; (b) remove every hold and let the work adapt to the
+PC it has. Decided (b), his ruling. No long job (the EPON ladder included) and no build session waits on a CPU or memory
+figure. Instead the ladder sizes its worker count to the memory free when it starts and between batches, down to one;
+long jobs run at below-normal priority, so the desk's trading rounds keep the processor; the desk's own rounds are never
+held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
+with a drive that fails first on a planted nearly-full PC.
+
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
+
+## 29 Nov - a ladder cell's key names numpy and keeps its trials (O95 I10, RUNGS builder 7)
+I10 asked two things of a cell's key in `lab/ladder.py`: hold no register count, so a growing
+register re-judges nothing, and hold the numpy version. Read on main: the count is the luck rung's
+(`verdict.judge` corrects every answer for the trials of its question, B6), and it grows only when
+new cells enter the set's register (`trials.enter`). A key without it would keep, under the old
+count, answers whose luck correction is now wrong. The ladder's own test already pins the intended
+behaviour (`test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed`: "the set grown
+by a dollar line ... three trials now, so all are judged again"). Options: (a) drop the count
+(rejected: stale luck answers, B6); (b) key the dear rungs without it and redo only the luck rung
+when it grows (rejected for now: a restructure of the one judging module, pattern 14, for a cost met
+only when a set grows, never on EPON's first run); (c) keep the count, add numpy (taken). The
+bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: the key now
+carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
+Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
+`rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
+
+## 29 Nov - the tests run on every core; two new pinned tools (TEST SPEED builder 1; his words 15:5x: "yes approve both")
+Asked "Approve the two new test tools, pytest-xdist and tzdata?", he answered "yes approve both" (Sun 29 Nov 15:5x,
+through the operator seat). **pytest-xdist 3.6.1** (with **execnet 2.1.1**, its one dependency) runs the unit and
+scenes steps across every core (`-n auto`): it replaces a parallel runner we would otherwise write and keep inside
+check.py, the only other way to use the cores GitHub's runners and the PC already have. **tzdata 2024.2** is the
+time-zone database that Windows lacks: `zoneinfo` found no "UTC" or "Europe/London" on the PC, so
+`test_lab_headstart.py` was red there (never on GitHub's Linux) and a drive run under the desk's .venv failed the
+same way; it replaces nothing but the PC's missing system files. **Measured:** draft #2679 green three times in
+a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
+test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
+`test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+
+## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
+He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
+ladder". The operator seat named the stream TRAWL. Its cards wait for 2026-12-03, after Thursday's weekly reset.
+The gap map is `kestrel2_notes/backtest-gap-map.md`: of 27 items, 6 exist, 11 are partial and 10 are missing.
+Decided by rule, with no question to him:
+(1) **One engine, no second backtester** (B2, pattern 8). The old desk's `mark_the_trend/backtest.py --mode
+123456` (an untested 8,791-line engine; its last full run crashed on 26 Apr with 0 winners) is a quarry. Only
+its presets idea is ported (6, 10 and 20 values per dimension, then every value) and its 100,000 combo
+budget. His rules become rows of the spec book, run by the fast engine already held to the desk's.
+(2) **Every setting is a trial, entered before the run** (B6). With millions of trials the luck bar rises,
+so a winner is a plateau's centre, judged on its worst fold and its deflated Sharpe. A daily Sharpe over 2 is
+flagged, never a winner.
+(3) **Rows over 1,000 variants are held to the desk's engine on their corners, published setting and quick
+sample.** The alternative, every one of 19,306 EMA_CROSS pairs, would break the test's 20 s. Rows on main
+keep every variant held.
+(4) **No GPU card.** LAD-15 stays dropped. The trawl's measured ETA (grid-trawl-eta) is the benchmark A4 asks
+for, and a GPU card is written only if exhaustive needs more than a weekend on the CPU.
+(5) **The memory ceiling rises to 95%** (his ask). Load shrinks the workers and never stops them (his 29 Nov
+ruling). `lab/tune.py` is no guard, so this loosens nothing of his.
+(6) **AVWAP's earnings anchor is not carded.** There is no free source of earnings dates, and paid data waits
+for profit.
+(7) **New modules are registered by the box that writes them.** `test_every_module_is_registered_in_the__manifest`
+refuses a registered module that is absent, and a lane may add its own module lines.

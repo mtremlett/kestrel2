@@ -24,6 +24,7 @@ Approved in the after-first-light queue, 14 November 2026 (docs/DECISIONS.md).
 from __future__ import annotations
 
 import ast
+import functools
 import re
 import subprocess
 from collections.abc import Callable, Sized
@@ -100,21 +101,12 @@ def _whole_reads(source: str) -> list[tuple[int, int]]:
 
 def _count(ref: str, measure: Measure = _undocumented) -> dict[str, int]:
     """Each product file at a commit, with how many things `measure` finds in it."""
-    files = _git("ls-tree", "-r", "--name-only", ref, "--", *ROOT_DIRS).splitlines()
-    return {
-        path: len(measure(_git("show", f"{ref}:{path}"))) for path in files if path.endswith(".py")
-    }
+    return {path: len(measure(source)) for path, source in _sources(ref).items()}
 
 
 def _count_tree(measure: Measure = _undocumented) -> dict[str, int]:
     """Each product file in the working tree, as the change stands."""
-    files = _git("ls-files", "--cached", "--others", "--exclude-standard", "--", *ROOT_DIRS)
-    paths = [ROOT / p for p in files.splitlines() if p.endswith(".py")]
-    return {
-        p.relative_to(ROOT).as_posix(): len(measure(p.read_text(encoding="utf-8")))
-        for p in paths
-        if p.exists()  # a file this change deletes counts nothing
-    }
+    return {path: len(measure(source)) for path, source in _sources(None).items()}
 
 
 def test_undocumented_public_definitions_never_rise() -> None:
@@ -181,16 +173,43 @@ DUPLICATE_NODES = 25
 USED_IN = ("desk", "lab", "tests", "check.py")
 
 
+@functools.cache
 def _sources(ref: str | None, dirs: tuple[str, ...] = ROOT_DIRS) -> dict[str, str]:
-    """Each Python file under dirs, at a commit, or in the working tree when ref is None."""
+    """Each Python file under dirs, at a commit, or in the working tree when ref is None (a
+    file this change deletes is not there). Read once for every ratchet: a commit's files
+    through one `git cat-file --batch`, never a `git show` per file (thousands of process
+    starts, 490 s of the PC's guards on 29 Nov), with newlines as a text read gives them."""
     if ref is not None:
         listed = _git("ls-tree", "-r", "--name-only", ref, "--", *dirs).splitlines()
-        return {p: _git("show", f"{ref}:{p}") for p in listed if p.endswith(".py")}
+        paths = [p for p in listed if p.endswith(".py")]
+        return dict(zip(paths, _blobs(ref, paths), strict=True))
     tracked = _git("ls-files", "--cached", "--others", "--exclude-standard", "--", *dirs)
-    paths = [ROOT / p for p in tracked.splitlines() if p.endswith(".py")]
+    files = [ROOT / p for p in tracked.splitlines() if p.endswith(".py")]
     return {
-        p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8") for p in paths if p.exists()
+        p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8") for p in files if p.exists()
     }
+
+
+def _blobs(ref: str, paths: list[str]) -> list[str]:
+    """Each file's text at a commit, in the order asked, from one git process."""
+    out = subprocess.run(  # noqa: S603
+        ["git", "cat-file", "--batch"],  # noqa: S607
+        cwd=ROOT,
+        input="".join(f"{ref}:{p}\n" for p in paths).encode("utf-8"),
+        capture_output=True,
+        check=True,
+    ).stdout
+    texts: list[str] = []
+    at = 0
+    for path in paths:
+        end = out.index(b"\n", at)
+        header = out[at:end].split()
+        assert header[1:2] == [b"blob"], f"git cat-file found no file {ref}:{path}: {header!r}"
+        size = int(header[2])
+        body = out[end + 1 : end + 1 + size].decode("utf-8")
+        texts.append(body.replace("\r\n", "\n").replace("\r", "\n"))
+        at = end + 1 + size + 1
+    return texts
 
 
 def _duplicates(sources: dict[str, str]) -> list[str]:

@@ -239,23 +239,25 @@ def _amiss(desk: Desk, on: date, left: Sequence[str], changes: Sequence[str]) ->
 
 def _live(
     desk: Desk, moments: Sequence[datetime], clock: Callable[[], datetime]
-) -> tuple[list[str], int]:
+) -> tuple[list[str], str, int]:
     """A step at each moment, as the day's: one that fails is named and the next carries on; the
-    run stops, named, if a market comes near by the clock or its own time (RUN_SECONDS) is spent.
-    Also the steps not run, which the tally never counts as passed."""
+    run stops, named apart from the failures, if a market comes near by the clock or its own time
+    (RUN_SECONDS) is spent. Also the steps not run, which the tally never counts as passed."""
     failed, began = list[str](), clock()
     for n, at in enumerate(moments):
         if (clock() - began).total_seconds() + STEP_BOUND > RUN_SECONDS:
-            failed.append(f"{at:%H:%M} UTC stopped, the rehearsal's {RUN_SECONDS} s were spent")
-            return failed, len(moments) - n
+            return (
+                failed,
+                f"{at:%H:%M} UTC stopped, the rehearsal's {RUN_SECONDS} s were spent",
+                len(moments) - n,
+            )
         if near := trading(clock()):
-            failed.append(f"{at:%H:%M} UTC stopped, {' and '.join(near)} near")
-            return failed, len(moments) - n
+            return failed, f"{at:%H:%M} UTC stopped, {' and '.join(near)} near", len(moments) - n
         try:
             running.step(desk, at)
         except Exception as fault:  # noqa: BLE001 - a failed step is the rehearsal's finding
             failed.append(f"{at:%H:%M} UTC {type(fault).__name__}: {str(fault) or repr(fault)}")
-    return failed, 0
+    return failed, "", 0
 
 
 def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[str]:
@@ -266,10 +268,12 @@ def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[st
         return [f"the account read after the run stalled: {why}"]
 
 
-def _tally(total: int, failed: list[str], unrun: int) -> str:
-    """How many steps passed of all, with those never run told apart from those that failed."""
-    passed = total - unrun - len([f for f in failed if " stopped, " not in f])
-    return f" ({passed} of {total} steps passed{f', {unrun} not run' * bool(unrun)})"
+def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
+    """The steps that failed, named, and how many passed of all, those never run told apart."""
+    named = [*failed, *filter(None, [stopped])]
+    steps = f"; steps that failed: {', '.join(named)}" * bool(named)
+    passed = f" ({total - unrun - len(failed)} of {total} steps passed"
+    return f"{steps}{passed}{f', {unrun} not run' * bool(unrun)})"
 
 
 def rehearse(
@@ -312,16 +316,15 @@ def rehearse(
     door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     desk = replace(desk, door=door, zoo=(root / ZOO_ON).exists())  #: the desk's switch, rehearsed
-    failed, unrun = _live(desk, moments, clock)
+    failed, stopped, unrun = _live(desk, moments, clock)
     left = placing.Paper(listing.read(LINES, door), desk.root, lambda: now, door).cancel()
     if wrong := _amiss(desk, on, left, _changes(found, before, door)):
-        steps = f"; steps that failed: {', '.join(failed)}" * bool(failed)
-        tally = _tally(len(moments), failed, unrun)
-        return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{steps}{tally}"
+        tally = _tally(len(moments), failed, stopped, unrun)
+        return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{tally}"
     words = " ".join(note.words for note in running_notes.notes(desk.root))
     orders, sent = words.count(" shares done"), words.count(": the broker says ")
-    counts = (on, len(moments), len(failed), orders, sent, len(said), UNSENT * (not sent))
-    return True, GO.format(*counts)
+    counts = (on, len(moments), len(failed) + bool(stopped), orders, sent, len(said))
+    return True, GO.format(*counts, UNSENT * (not sent))
 
 
 def hourly(desk: Desk, now: datetime) -> None:

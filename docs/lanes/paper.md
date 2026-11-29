@@ -662,3 +662,9 @@ The box paper-supervised waited on its own named test, not on more code: the led
 
 ### 2026-11-29 — a side's client id is the desk's plus one (#2606)
 Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
+
+### 2026-11-29 — the zoo's stops rest under client id 224 (#2640)
+Options: move conformance's id instead (rejected: it is pinned in clearance and its folder); 224 as the free id beside 222 desk, 223 conformance, 225 history, 226 live (chosen, one owned constant `paper.ZOO_CLIENT`). Supersedes the 2026-11-29 desk-plus-one entry. Remains: no production code rests a zoo stop under 224 yet; R-PAPER-48.
+
+### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
+Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
