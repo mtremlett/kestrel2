@@ -172,7 +172,7 @@ Windows tasks: `python -m desk.supervisor install ROOT` (#2102, #2110; each task
 ### Own, to PAPER
 
 - [ ] R-PAPER-25 (later, 15 Nov): tie a buy's stop and later sales in one OCA group once proved on the Gateway; then cancel-first (#296) can go.
-- [ ] R-PAPER-45 (later, opened 28 Nov 12:00 UK): per-side set/move/cancel of a stop in `desk/placing.py` beside `paper.stops_of` (settle/restop/_cancelled treat all a line's desk-client stops as one); a claim naming `desk/placing.py`.
+- [ ] R-PAPER-47 (blocking, opened 29 Nov 12:00 UK): name the zoo's client id once in `desk/paper.py` (now desk+1 = 223, the same as `conformance.CLIENT`); placing and `stops_of` read it. The paper account now moves and cancels a stop by side (#2606; `place`/`parts.due` still size the desk's stop for all shares held).
 - [ ] R-PAPER-34 (later, opened 19 Nov): set `paper.FILL_SECONDS` from the measured `order_times.csv` (broker's first accepted time and fill time), once some mornings are kept; why IBKR gave no fill in 30 s (auction?) is uninvestigated.
 
 ### Done for other lanes
