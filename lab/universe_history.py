@@ -60,11 +60,6 @@ def noon(path: Path) -> str:
     return f"the pound before the archive's: {added} noon-rate days added"
 
 
-SHILLER = (
-    "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"  #: his table, open
-)
-
-
 def enter_shiller(path: Path, table: str) -> int:
     """The S&P 500 total-return line from January 1901 (lab.shiller) kept as a bar on the first
     day of each month, source Shiller; only months the database holds none for; how many."""
@@ -77,13 +72,6 @@ def enter_shiller(path: Path, table: str) -> int:
             for c in shiller.total_return(table)
         ),
     )
-
-
-def shillers(path: Path) -> str:
-    """Shiller's table asked of its open address and let in; one line saying how many months."""
-    with urlopen(SHILLER, timeout=60) as answer:  # noqa: S310 - one fixed public address
-        added = enter_shiller(path, answer.read().decode("utf-8"))
-    return f"the S&P 500 from 1901: {added} months added"
 
 
 def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:
