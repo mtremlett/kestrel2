@@ -1453,17 +1453,18 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
       {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
-- [ ] Every rung's verdict on the fixture pinned (O95 I6, pattern 14's debt, B5): the cells' golden pins every
+- [x] Every rung's verdict on the fixture pinned (O95 I6, pattern 14's debt, B5): the cells' golden pins every
       cell-row rung; the basket's (rung 12) is pinned beside it (#2642)
       {id: rungs-golden-basket; files: tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_golden.py::test_the_basket_answer_on_the_fixture_book_is_pinned}
-- [ ] The plateau's variants are entered as trials before they run (O95 I8, B6: a winner records how many trials
-      it was picked from), and the plateau rung is driven with no surface handed in: a plateau PASSes, a lone peak FAILs
-      {id: rungs-plateau-trials; files: lab/verdict.py, lab/plateau.py, lab/trials.py, tests/unit/test_lab_plateau.py; check: tests/unit/test_lab_plateau.py::test_the_plateaus_variants_are_counted_as_trials_and_a_lone_peak_fails}
+- [ ] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
+      setting is its author's; DECISIONS 29 Nov), and the rung is driven with no surface handed in: a plateau PASSes,
+      a lone peak FAILs (#2653)
+      {id: rungs-plateau-trials; files: lab/plateau.py, tests/unit/test_lab_plateau.py, docs/DECISIONS.md; check: tests/unit/test_lab_plateau.py::test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails}
 - [ ] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
       holds a rule back from paper as it does a new row
       {id: rungs-promotion-figure; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_old_row_without_its_authors_figure_is_never_promoted}
-- [ ] One pool start method on every machine, and the two ladder tests that flake under load made deterministic
-      (O95 I11; CANON A3: a flaky test is a bug)
+- [ ] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
+      the parent set
       {id: rungs-pool-start; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_pool_starts_its_workers_one_way_on_every_machine}
 - [ ] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
