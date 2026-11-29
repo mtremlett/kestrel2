@@ -3170,3 +3170,19 @@ figure. Instead the ladder sizes its worker count to the memory free when it sta
 long jobs run at below-normal priority, so the desk's trading rounds keep the processor; the desk's own rounds are never
 held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
 with a drive that fails first on a planted nearly-full PC.
+
+## 29 Nov - a ladder cell's key names numpy and keeps its trials (O95 I10, RUNGS builder 7)
+I10 asked two things of a cell's key in `lab/ladder.py`: hold no register count, so a growing
+register re-judges nothing, and hold the numpy version. Read on main: the count is the luck rung's
+(`verdict.judge` corrects every answer for the trials of its question, B6), and it grows only when
+new cells enter the set's register (`trials.enter`). A key without it would keep, under the old
+count, answers whose luck correction is now wrong. The ladder's own test already pins the intended
+behaviour (`test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed`: "the set grown
+by a dollar line ... three trials now, so all are judged again"). Options: (a) drop the count
+(rejected: stale luck answers, B6); (b) key the dear rungs without it and redo only the luck rung
+when it grows (rejected for now: a restructure of the one judging module, pattern 14, for a cost met
+only when a set grows, never on EPON's first run); (c) keep the count, add numpy (taken). The
+bootstrap and Monte Carlo rungs draw with numpy, so another numpy is other draws: the key now
+carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
+Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
+`rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.

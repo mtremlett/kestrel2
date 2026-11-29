@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
@@ -191,6 +192,20 @@ def test_a_rule_edited_judges_again_only_its_own_cells(
     said = ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
     assert "2 judged now, 2 kept from before" in said
     assert [r["cell"][0] for r in _rows(tmp_path)[4:]] == [RULES[0]] * 2
+
+
+def test_a_cells_key_names_the_numpy_version_and_keeps_its_trials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bootstrap and Monte Carlo rungs draw with numpy, so another numpy judges again;
+    the trials stay in the key, as the luck rung corrects for them (B6, DECISIONS 29 Nov)."""
+    book, todo = {VUSA: EDGE, ISF: NOISE}, _set(VUSA, ISF)
+    at = datetime(2026, 11, 14, tzinfo=UTC)
+    assert "2 judged now" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    assert "0 judged now, 2 kept" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    monkeypatch.setattr(np, "__version__", "0.0.0")
+    assert "2 judged now, 0 kept" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    assert [row["trials"] for row in _rows(tmp_path)] == [2, 2, 2, 2]
 
 
 def test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed(
