@@ -103,14 +103,15 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
 
 
 def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
-    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book, variants
-    and catalogue rows too, over one window: the cells the grid owes him, so no line he holds
-    goes unjudged. Enter their `trials.name`s in the register before any is run (B6)."""
+    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
+    register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
+    `trials.rule_hash` finds no class `Variant`), over one window. Enter their `trials.name`s
+    in the register before any is run (B6)."""
     from lab.cell import Cell  # the cycle: cell reads the book, so it is read when asked
 
     return tuple(
         Cell(name, line, start, end)
         for line in universe.WATCHLIST
         for name, make in rules(folder).items()
-        if make.declared.bar is Timeframe.DAILY
+        if make.declared.bar is Timeframe.DAILY and name not in VARIANTS
     )

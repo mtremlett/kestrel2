@@ -119,8 +119,8 @@ def test_the_spec_book_is_read_once_per_text_and_an_edited_file_is_read_again(
 def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path) -> None:
     first, last = date(2020, 1, 2), date(2026, 11, 27)
     made = rulebook.held_cells(first, last)
-    daily = {n for n, r in rulebook.rules().items() if r.declared.bar.name == "DAILY"}
-    assert {*STRATEGIES, *VARIANTS} <= daily
+    daily = {n for n, r in rulebook.rules().items() if r.declared.bar.name == "DAILY"} - {*VARIANTS}
+    assert {*STRATEGIES} <= daily
     assert {(c.line, c.strategy) for c in made} == {
         (ln, n) for ln in universe.WATCHLIST for n in daily
     }
@@ -128,6 +128,4 @@ def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path
     register = tmp_path / "trials"
     trials.start(register)
     trials.ask(register, "his 22")
-    #: a desk variant is a made class (`Variant`): the register cannot hash its code yet (Remains)
-    named = [c for c in made if c.strategy not in VARIANTS]
-    assert trials.enter(register, "his 22", [trials.name(c) for c in named]) == len(named)
+    assert trials.enter(register, "his 22", [trials.name(c) for c in made]) == len(made)
