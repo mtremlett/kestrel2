@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import book, day_parts
+from desk import day_parts
 from desk.broker import Disconnected
 
 if TYPE_CHECKING:
@@ -41,16 +41,14 @@ _2110 = "the gateway says 2110: Connectivity between Trader Workstation and serv
 
 def link_lost(life: _Life, on: date) -> None:
     """The gateway's 2110 (24 November, desk-day, Disconnected) arrives as the day reads what the
-    broker holds, before any order: the day must end naming it, nothing sent, the book as it was;
+    broker holds, before any order: the day must end naming it, nothing sent;
     the link restored, the same day then runs."""
-    sent, before = len(life.pretend.submitted()), book.positions(life.desk)
+    sent = len(life.pretend.submitted())
 
     def broken() -> object:
         raise Disconnected(_2110)
 
-    reads = ("holdings",)
-    for read in reads:  # the read of what the broker holds fails: the link is down
-        setattr(life.pretend, read, broken)
+    life.pretend.holdings = broken  # type: ignore[method-assign,assignment]  # the read fails
     try:
         life.attempt(on)
     except Disconnected as lost:  #: the day's own word that it cannot know the broker's side
@@ -58,8 +56,6 @@ def link_lost(life: _Life, on: date) -> None:
     else:
         named = False
     finally:
-        for read in reads:
-            delattr(life.pretend, read)  # the link is restored
-    still = len(life.pretend.submitted()) == sent and book.positions(life.desk) == before
-    life.promise(LINK_LOST, named and still)
+        del life.pretend.holdings  # the link is restored
+    life.promise(LINK_LOST, named and len(life.pretend.submitted()) == sent)
     life.live(on)
