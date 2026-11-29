@@ -84,11 +84,14 @@ EVENTS: tuple[Event, ...] = (
     (simcity_incidents.OLD, simcity_incidents.old_records),
     (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
     (simcity_incidents.LINK_LOST, simcity_incidents.link_lost),
-    (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),
     *simcity_incidents.DATA_EVENTS,
 )
 
-MORNINGS = (incidents.LONE, (simcity_incidents.NEVER, simcity_incidents.never_refreshed))
+MORNINGS = (
+    incidents.LONE,
+    (simcity_incidents.NEVER, simcity_incidents.never_refreshed),
+    (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),
+)
 
 
 def run(
@@ -165,8 +168,8 @@ def _live(life: _Life) -> None:
             life.done |= {scenario} if ran else set()
         elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
             census.now(owed[0][0])
-            owed[0][1](life, on)
-            life.done.add(owed[0][0])
+            ran = owed[0][1](life, on) is not False  #: False: London shut today, still owed
+            life.done |= {owed[0][0]} if ran else set()
         else:
             life.live(on)
     census.now(RECKONING)
