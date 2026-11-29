@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from functools import partial
 from itertools import pairwise
 from pathlib import Path
@@ -250,6 +250,7 @@ EVENTS: tuple[Event, ...] = (
     (THROUGH, _through),
     *incidents.DRAWN[1:],
     (simcity_incidents.OLD, simcity_incidents.old_records),
+    (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
     (simcity_incidents.LINK_LOST, simcity_incidents.link_lost),
 )
 
@@ -372,7 +373,10 @@ def _told(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
         lambda t: (t.sell.day - t.buy.day).days,
         lambda t: t.costs.total,
     )
-    totals = (sum(book.attributed(trips, by).values(), Decimal(0)) for by in cuts)
+    with localcontext() as exact:  # profits carry 28 digits: grouped sums must not round apart
+        exact.prec = 60
+        totals = [sum(book.attributed(trips, by).values(), Decimal(0)) for by in cuts]
+        every = sum((t.profit for t in trips), Decimal(0))
     whole = len(book.told(trips, life.market)) == len(trips)
     chained = all(c.order_id and c.bar_day <= c.session for c in book.chains(life.desk))
     return (
@@ -380,7 +384,7 @@ def _told(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
         and chained
         and _apart(life, trips)
         and _earns(life, trips)
-        and all(total == sum((t.profit for t in trips), Decimal(0)) for total in totals)
+        and all(total == every for total in totals)
     )
 
 
