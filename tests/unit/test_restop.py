@@ -74,17 +74,16 @@ def test_a_stops_row_for_a_line_sold_to_nothing_is_history_and_never_sent(tmp_pa
     assert book.levels(tmp_path) == {"1-stop": Decimal("8.1")}, "the history is left as it was"
 
 
-@pytest.mark.parametrize("desks", [False, True])
-def test_each_stop_is_moved_on_its_own_buyers_side(tmp_path: Path, desks: bool) -> None:
-    """A line the zoo alone holds is restopped on the zoo's side; with the desk's shares beside
-    it, each side's stop moves apart and the desk's is never set from the zoo's fill."""
+@pytest.mark.parametrize("zoo", [False, True])
+def test_a_stop_is_moved_on_its_own_buyers_side(tmp_path: Path, zoo: bool) -> None:
+    """A line the zoo alone holds is restopped on the zoo's side, the desk's on the desk's."""
     broker = Pretend({LINE: _bars("8.5")}, {})
     broker.open(DAYS[21])
-    buys = [("20250131-zoo_x-A", 1)] + ([("20250131-s-A", 10)] if desks else [])
-    for order_id, shares in buys:
-        order = Order(order_id, LINE, shares, Decimal(9), Decimal(1), Decimal("8.1"))
-        book.send(tmp_path, broker, order, ROOM)
+    prefix = "zoo_x-" if zoo else "s-"
+    buy = Order(f"20250131-{prefix}A", LINE, 1, Decimal(9), Decimal(1), Decimal("8.1"))
+    book.send(tmp_path, broker, buy, ROOM)
     moved = restop.move(tmp_path, broker, {LINE: _bars("8.5")[:21]})
     assert moved == {"A": Decimal("7.65")}
-    assert ("A" in broker.resting_stops()) == desks
-    assert broker.resting_stops(zoo=True) == {"A": (1, Decimal("7.65"))}
+    assert broker.resting_stops(zoo=zoo) == {"A": (1, Decimal("7.65"))}
+    assert broker.resting_stops(zoo=not zoo) == {}
+

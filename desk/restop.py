@@ -28,7 +28,7 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     due = _due(root, {line.symbol: line for line in lines}, kept)
     resting = {symbol for symbol, _ in broker.stops()} if due else set()  #: asked only when due
     moved: dict[str, Decimal] = {}
-    for (symbol, zoo), (name, level) in due.items():
+    for symbol, (name, level, zoo) in due.items():
         if symbol in resting:
             broker.restop(symbol, level, zoo)
             kept[name] = level
@@ -39,25 +39,21 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
 
 def _due(
     root: Path, named: dict[str, Line], kept: dict[str, Decimal]
-) -> dict[tuple[str, bool], tuple[str, Decimal]]:
-    """Each held side's stop (symbol, zoo's or not) whose level is not yet the one its newest
-    buy's fill is due: the stop's name and the level."""
-    paid: dict[tuple[str, bool], dict[str, list[tuple[int, Decimal]]]] = {}
-    held: dict[tuple[str, bool], int] = {}
+) -> dict[str, tuple[str, Decimal, bool]]:
+    """Each held line's stop whose level is not yet the one its newest buy's fill is due: the
+    stop's name, the level and whether the buyer was the zoo (a line has one holder, the side of
+    its newest buy, as book.side reads it; a sale under another side's id changes nothing)."""
+    paid: dict[str, dict[str, list[tuple[int, Decimal]]]] = {}
     for fill in book.fills(root):
-        side = fill.symbol, is_zoo(fill.order_id)
-        held[side] = held.get(side, 0) + fill.quantity
         if fill.quantity > 0:
-            paid.setdefault(side, {}).setdefault(fill.order_id, []).append(
+            paid.setdefault(fill.symbol, {}).setdefault(fill.order_id, []).append(
                 (fill.quantity, fill.price)
             )
-    due: dict[tuple[str, bool], tuple[str, Decimal]] = {}
-    for side, shares_held in held.items():
-        if shares_held <= 0:
-            continue
-        order_id, fills = list(paid[side].items())[-1]
+    due: dict[str, tuple[str, Decimal, bool]] = {}
+    for symbol in book.positions(root):
+        order_id, fills = list(paid[symbol].items())[-1]
         shares = sum(quantity for quantity, _ in fills)
-        level = stop_under(named[side[0]], sum((q * p for q, p in fills), Decimal(0)) / shares)
+        level = stop_under(named[symbol], sum((q * p for q, p in fills), Decimal(0)) / shares)
         if kept.get(name := f"{order_id}-stop") != level:
-            due[side] = name, level
+            due[symbol] = name, level, is_zoo(order_id)
     return due
