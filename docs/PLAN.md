@@ -926,7 +926,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       keeper window cutting a line's full history; (2) a unit change, pence against pounds; (3) a rolled bar
       that disagrees with a held one; (4) the hourly P&L on mixed bases. The desk refuses or names each, never
       trades on it; the night's census names the four, RED before their fixes and GREEN after
-      {id: simcity-data-gaps; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents*.py; check: tests/unit/test_simcity_incidents.py::test_four_data_faults_are_refused_or_named_never_traded}
+      Remains (coordinator 354/358, 29 Nov): the four are built (`simcity_incidents.data_faults`, its check passes on main) but
+      not one of SimCity's events (`simcity.EVENTS`) nor drawn (`incidents.DRAWN`), so the night never lives them and the census
+      cannot name them; the box's old check passing is why the runner called it met. Edits only, no new desk/ file
+      {id: simcity-data-gaps; files: desk/simcity.py, desk/simcity_incidents.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents*.py; check: tests/unit/test_simcity.py::test_the_nights_events_live_the_four_data_faults}
 - [ ] SimCity's full run outlives its limit (card simcity-full-phase-limit, R-RUNNER-438; coordinator 225, 27 Nov
       02:5x: LIMIT is NOT raised, pattern 24): a weekend `desk.simcity --full` ends inside the runner's 6 h and
       SimCity's own phase limit still names a real hang. Time one deep world on #2187's parent and merge, same
