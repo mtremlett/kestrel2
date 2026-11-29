@@ -794,6 +794,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2529 paper-collect-callers proven by its named test; no code change. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2535 paper-running-move ticked: one test added, no product code. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2550 paper-supervised ticked: the seven-days ledger test carries the box's check name; no behaviour change. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2512 nogo-line-names-cause: tally counts only steps that ran.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 paper-step-one-cap done: one order cap per desk step.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2568 nogo-line-names-cause ticked, its check now exists (test only).
 
 ### GRID
 

@@ -659,3 +659,6 @@ Options: a default collect for `recover` (a caller could forget it and a gapped 
 
 ### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
 The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
+
+### 2026-11-29 — one round list per desk step (#2563)
+Options: leave the day's, again and intraday rounds each with its own 7-order cap (a step where London's day round and an intraday round both fall could send 14 market orders, pattern 24) or make one list in `running._work` and hand it to all three. One list chosen, so a step sends at most `paper.MAX_ORDERS` and carries the rest. Found by review, outside the claim: `rounds._round` writes the again note even when handed a full list, so a carried order can be lost for the day; asked of MONEY as R-PAPER-46. Taken on his "always go with recommended".
