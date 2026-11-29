@@ -139,12 +139,13 @@ def named(home: Path) -> Named:
 
 
 def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:
-    """A rung's input checked before it is judged (L20), oldest first: each hole inside its bars
-    from first to last, by the one rule (`Line.holes`, which the greenkeeper reads too). A day
+    """A rung's input checked before it is judged (L20), oldest first: each hole from first, the
+    cell's start, to its last bar by last, by the one rule (`Line.holes`, which the greenkeeper
+    reads too): a market that begins after its window is short by its missing sessions. A day
     with no rate of pounds is no hole: its cell names it (`ladder_preflight._unrated`). Empty:
     it is whole."""
     days = [bar.day for bar in bars if first <= bar.day <= last]
-    holes = line.holes(days, days[0], days[-1]) if days else ()
+    holes = line.holes(days, first, days[-1]) if days else ()
     return tuple(f"{line.symbol} has no bar on {day}, a session of {line.venue}" for day in holes)
 
 
