@@ -42,7 +42,7 @@ def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
 def test_a_round_hands_the_day_each_lines_live_price_from_the_fast_store(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """R-MONEY-74: the close of the latest five-minute bar today; none before one has ended, never yesterday's."""
+    """R-MONEY-74: the latest ended five-minute bar today; none before one ends, never old."""
     seen: list[object] = []
 
     def trade(*_: object, live: object, **__: object) -> tuple[()]:
