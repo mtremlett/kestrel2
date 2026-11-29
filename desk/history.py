@@ -77,7 +77,7 @@ def request(line: Line, day: date, since: date, timeframe: str = "1d") -> bytes:
     length = f"{span} D" if span <= 365 else f"{span // 365 + 1} Y"
     end = f"{day:%Y%m%d} 00:00:00 UTC"
     primary = listing.PRIMARY[line.venue]
-    contract = (0, line.symbol, "STK", "", 0, "", "", "SMART", primary, line.currency)
+    contract = (0, listing.name(line), "STK", "", 0, "", "", "SMART", primary, line.currency)
     if line == POUND:
         contract = CASH
     return paper.message(

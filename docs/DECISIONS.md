@@ -2417,6 +2417,19 @@ not bear out is a doubt about the rule, never proof of a loss. Too few days to d
 the PASS standing (LAD-06). Golden verdicts moved: none (the ladder's golden and the registry
 tests pass unchanged); calibration worlds now carry daily bars, as the bootstrap reads them.
 
+## 24 Nov - the zoo's room loosened: 20 lines, 20 new a day, 5,000 pounds (R-RUNNER-506, MONEY lane)
+
+His words, 24 Nov 11:4x: "Yes zoo cap to 20", and 11:5x: "this is a test environment that paper trades so you can
+loosen the number of trades and portfolio sizes as required". Options: raise the desk's own five holdings too
+(no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone, in `desk/orders.py`'s ZOO_ROOM:
+at most 20 zoo lines (new `Settings.lines`, the gate's cap, 5 for the desk), 20 new zoo lines a day (was 10), zoo
+capital 5,000 pounds (was 1,000, so one share of MU, NVDA or MSTR fits). The zoo stays one share an order (B6, his
+22 Nov); the desk's rules, the risk gate and the kill switch are unchanged. Golden numbers moved: none.
+Check: `tests/unit/test_orders.py` (the zoo refused at its 21st line, the desk still at its 6th, each setting
+pinned), seen red on main first; `tests/unit/test_day_standing.py`'s zoo-total test now prices at the new capital.
+The zoo's loss limits stay 2% a day and 5% a week of its capital, so they rise with it, to 100 and 250 pounds
+(was 20 and 50): decided by his "loosen ... portfolio sizes as required"; paper only, the desk's own are unchanged.
+
 ## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling)
 
 **His words.** In chat, Thursday 26 November 2026, about 13:45 UK, offered 20,000 (recommended),
@@ -2992,3 +3005,53 @@ an administrator console (his hand, not his answer: no session elevates or enter
 hard line on credentials); the install receipt (`test_the_install_receipt_proves_both_tasks_started_at_boot`)
 ticks paper-supervisor-windows; only then the runner's JOBS step is retired, as a runner order. Until
 then the runner's stand-in stays the one scheduler and the supervisor is not started by hand.
+## 28 Nov - the runner lane's book (design item 8, O113; Fable design builder A10, O89 L7)
+His aim, 28 Nov: the build runs on its own. Seats cannot start builders without his typed turn, so the
+runner's own remaining work becomes boxes the runner hands out itself. Options: (a) keep runner work in
+open-orders.md and seat-started builders: not autonomous, and two homes for work (pattern 8); (b) runner
+boxes in a separate file the runner reads: an eleventh document (the set is fixed); (c) a sixth book in
+PLAN, `### The runner lane's book`: chosen. A RUNNER box names only `runner:` and `drives:` files and a
+`drives:` drive as its check, which the runner runs on master (this repository cannot); every other
+lane's box names none of them, and its check stays a test. `manifest.toml` gains `runner = []` with an
+empty `manifest/runner.toml`, and `BUDGET.json` one RUNNER slot, so the hub-crowding rule holds it to
+one open box per file. The guard is tightened, not loosened: no box that failed before passes now (a
+drive check outside the RUNNER book fails the new test as it failed the old pattern). Driven:
+`test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does` RED on a RUNNER box naming
+`desk/day.py`, on a RUNNER box with no check (with `test_every_open_box_names_its_check`), and on a
+RUNGS box planted with a `drives:` check; green on the book as written.
+
+## 28 Nov - a ticked box's check is a test this tree defines (coordinator 324, chat 326's finding)
+Five ticked boxes named a `check:` test that no file on main defines: data-tiers, data-collector,
+money-deep-stack, paper-collect-callers (#2498) and paper-running-move (#2502). money-time-gaps and
+money-small wait on the last two, so they would start on 29 Nov on work nobody proved (failure
+pattern 3). Options: leave them and trust the PRs (no: a tick is its check, his 27 Nov "the box is the
+card"); have each lane write the test (yes, by unticking: the runner hands an open box out again with
+its named check); a guard for every ticked box (yes: the root, since nothing read a ticked box's
+check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists` RED on main 3a59883d
+listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
+argument, so the books are parsed once.
+
+## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
+After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
+stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
+BT-A, IHG, JMGI or IAD. Asked of paper 4002 (client 241, questions only, 21:2x), it listed nine of
+them under its own spelling, RR. BA. NG. AV. UU. TW. QQ. JD. and BT.A, each on LSE in pence; IHG,
+JMGI and IAD it lists under neither spelling. Options: (a) a broker name per line in the research
+list, nine hand entries beside the archive's name (two names to drift, and the next two-letter member
+fails again); (b) one rule at the broker door, `desk/listing.name`: a class after a dot, a name of
+one or two letters closed by a dot, as the broker spells every London share; chosen. The listing
+and the history ask both read it, so a line is asked and recognised by one spelling; a contract of
+any other name, kind, currency or exchange is still another thing. Trading lines are unchanged
+(none is under three letters or has a class). IHG, JMGI and IAD stay named "no unit" until their
+reference data (the broker's name, or an ISIN) is recorded: DATA's.
+## 29 Nov - files with Windows line endings never rise (coordinator 335, #2542's blind review)
+#2542 read +908/-857 for a change of +56/-5: a commit turned desk/simcity.py,
+desk/simcity_incidents.py and their test to CRLF, burying the real lines and their history. Its
+format, lint and check jobs all passed. It is the fourth such rewrite (one session's override
+rewrote 400 files on 3 PRs). Options: renormalise main and add `eol=lf` to .gitattributes (no, not
+tonight: 19 files on main hold a CR, PLAN and STATUS among them, so every open PR would conflict, and
+the attribute shows phantom changes in every worktree); a ratchet (yes, this desk's pattern: a
+change may turn a file back to LF and may not add one). Tightened, not loosened:
+`test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
+desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
+again once it was restored.

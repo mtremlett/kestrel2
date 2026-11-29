@@ -53,8 +53,11 @@ WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator")
 BOX = re.compile(r"^- \[[ x]\] (.*(?:\n[ \t]+\S.*)*)", re.MULTILINE)  #: a box, wrapped lines too
 #: a lane book's item at any depth, its wrapped lines (never a nested box's) read with it
 ITEM = re.compile(r"^([ \t]*)- \[([ x])\] (.*(?:\n[ \t]+(?!- \[)\S.*)*)", re.MULTILINE)
-#: a check is a pytest node id: a test file under tests/ and its test function
-CHECK = re.compile(r"tests/[a-z0-9_/]+\.py::test_[a-z0-9_]+")
+#: a check is a pytest node id: a test file under tests/ and its test function; a RUNNER box's,
+#: a drive of the runner's drives folder (the runner runs it; this repository cannot)
+CHECK = re.compile(r"tests/[a-z0-9_/]+\.py::test_[a-z0-9_]+|drives:drive_[a-z0-9_]+\.py")
+RUNNER = "runner"  #: the lane whose boxes change the runner, never a file of this repository
+OUTSIDE = ("runner:", "drives:")  #: a RUNNER box's files: the runner's repository and its drives
 #: never in a box's files: a lane never changes manifest.toml, its own manifest file is its own
 #: outside any claim, and the train folds the documents, so naming one only queues boxes (G30)
 HUBS = ("manifest.toml", "manifest/*.toml", "docs/STATUS.md", "docs/PLAN.md")
@@ -267,10 +270,10 @@ def test_every_open_request_has_its_own_box() -> None:
     assert not loose, f"requests inside another's line; give each its own `- [ ]` line: {loose}"
 
 
-def _open_work(plan: str) -> dict[str, list[str]]:
-    """Each lane's open boxes, as the runner reads its books (`slots.boxes`): every item under
-    `### The <lane> lane's book` up to the next heading, at any depth, its wrapped lines
-    joined; a box with boxes under it is an umbrella, not work."""
+def _open_work(plan: str, mark: str = " ") -> dict[str, list[str]]:
+    """Each lane's open boxes (mark "x": its ticked ones), as the runner reads its books
+    (`slots.boxes`): every item under `### The <lane> lane's book` up to the next heading, at
+    any depth, its wrapped lines joined; a box with boxes under it is an umbrella, not work."""
     work: dict[str, list[str]] = {}
     for book in re.finditer(r"^### The ([a-z]+) lane's book.*$", plan, re.MULTILINE):
         rest = plan[book.end() :]
@@ -279,7 +282,7 @@ def _open_work(plan: str) -> dict[str, list[str]]:
         work[book[1]] = [
             " ".join(item[3].split())
             for item, after in zip(items, [*items[1:], None], strict=True)
-            if item[2] == " " and not (after and len(after[1]) > len(item[1]))
+            if item[2] == mark and not (after and len(after[1]) > len(item[1]))
         ]
     return work
 
@@ -313,10 +316,60 @@ def test_every_open_box_names_its_check() -> None:
     )
 
 
+def test_every_ticked_box_names_a_test_that_exists() -> None:
+    """A TICK IS ITS CHECK (chat 326, 28 Nov): a ticked box's `check:` names a test function
+    this tree defines. paper-collect-callers (#2498) and paper-running-move (#2502) were ticked
+    naming tests no file held, so money-time-gaps and money-small, waiting on them, would
+    start on work nobody proved (failure pattern 3). A drives: check is the runner's to run."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    missing = []
+    for lane, boxes in _open_work(plan, "x").items():
+        for text in boxes:
+            fields = _box_fields(text)
+            for check in (c for c in fields.get("check", []) if c.startswith("tests/")):
+                path, _, name = check.partition("::")
+                source = (
+                    (ROOT / path).read_text(encoding="utf-8") if (ROOT / path).is_file() else ""
+                )
+                if not re.search(rf"^\s*(?:async )?def {re.escape(name)}\(", source, re.MULTILINE):
+                    missing.append(f"{lane}: {(fields.get('id') or ['?'])[0]} {check}")
+    assert (
+        not missing
+    ), f"a ticked box's check is a test this tree defines; untick or write it: {missing}"
+
+
+def test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does() -> None:
+    """THE RUNNER LANE'S BOOK (design item 8, O113: the runner hands out its own work, so the
+    build needs no seat to start builders). A RUNNER box names only `runner:` and `drives:`
+    files and a `drives:` drive as its check, which the runner runs; a lane box of this
+    repository names neither, and its check stays a test this repository runs."""
+    wrong = []
+    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
+        for text in boxes:
+            fields = _box_fields(text)
+            name = (fields.get("id") or [text[:60]])[0]
+            ours = [*fields.get("files", []), *fields.get("check", [])]
+            if lane == RUNNER:
+                wrong += [f"{lane}: {name} names {p}" for p in ours if not p.startswith(OUTSIDE)]
+                if not any(c.startswith("drives:") for c in fields.get("check", [])):
+                    wrong.append(f"{lane}: {name} names no drives: check")
+            else:
+                wrong += [f"{lane}: {name} names {p}" for p in ours if p.startswith(OUTSIDE)]
+    assert not wrong, (
+        "a RUNNER box names only runner:/drives: files and a drives: check; a box of any "
+        f"other lane names none of them: {wrong}"
+    )
+
+
 def _checks(plan: str) -> dict[str, list[str]]:
-    """Each open lane box's id with the checks its note names."""
+    """Each open lane box's id with the tests its note names (a RUNNER box's drive is run by
+    the runner's pre-flight, never here)."""
     fields = (_box_fields(text) for boxes in _open_work(plan).values() for text in boxes)
-    return {f["id"][0]: f.get("check", []) for f in fields if f.get("id")}
+    return {
+        f["id"][0]: [c for c in f.get("check", []) if not c.startswith(OUTSIDE)]
+        for f in fields
+        if f.get("id")
+    }
 
 
 def _passes_at(base: str, check: str) -> bool:
