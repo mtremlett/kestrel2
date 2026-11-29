@@ -826,7 +826,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       profit; a fall from the book's highest point alerted on paper (BIC-03, BIC-04, BIC-05). BIC-05 on main (#1516); BIC-04 on main for closed trades (#1542, #1569) and open holdings (#1596); BIC-03 interest told daily at `RISK_FREE` beside profit (#1560, #1584). Remains: `RISK_FREE` in every Sharpe (lab, R-MONEY-65), then drop "interest inside the day's profit" from the box: interest stays beside profit as its own column and daily line, since profit must equal the ledger (#1861, decided). `RISK_FREE` in every Sharpe is RUNGS's request R-MONEY-65; the saved record is money-saved-fx, done
       (plan steward, 27 Nov, builders lead's order: SimCity globs dropped, the box names no SimCity work; interest is the day's column, its check in test_day.py)
       (hub-split, 28 Nov, O79/O77 A5's split (3): the book's file and test dropped: the Remains name the day's column and lab/'s Sharpe, no book work)
-      (hub-split 3, 29 Nov, O79: desk/day.py split; RISK_FREE and the told drawdown, currency and interest are desk/day_told.py)
+      (hub-split 3, 29 Nov, O79: the day's module split; RISK_FREE and the told drawdown, currency and interest are desk/day_told.py)
       {id: money-honest; waits: R-MONEY-65; files: desk/day_told.py, tests/unit/test_day.py,
       tests/scenes/test_scenes.py; check: tests/unit/test_day.py::test_interest_is_its_own_column_beside_profit_at_risk_free}
 - [x] Currency and interest kept in the day's saved record, beside profit, so a later day
