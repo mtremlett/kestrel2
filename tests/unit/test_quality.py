@@ -434,6 +434,21 @@ def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_ga
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked
 
 
+def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
+    path, one = seeded(tmp_path, set()), Decimal(600)
+    old, new = datetime(2026, 11, 10, 15, tzinfo=UTC), datetime(2026, 11, 16, 15, tzinfo=UTC)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.timed(SPY, "1h", [Timed("1h", old, one, one, one, one, 5)])
+    assert "newest 2026-11-10" in str(quality.cell(path, SPY, "1h", NOW))
+
+    def pull(_line: object, _span: str) -> list[Timed]:
+        return [Timed("1h", new, one, one, one, one, 5)]
+
+    wrote = quality.fill_cells(path, [SPY], ((bars.Source.IBKR, pull),), NOW)
+    assert any(w.startswith("SPY/1h:") for w in wrote)
+    assert quality.cell(path, SPY, "1h", NOW) is None
+
+
 def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_back_clears_it(
     tmp_path: Path,
 ) -> None:
