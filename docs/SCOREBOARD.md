@@ -1276,6 +1276,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-27 | 7 of 7 | - | - | - | 14 of 14 proven | green | RUNGS L15b ticked: the known-answer kit's crowd, a planted edge, goes forward through every rung; its noise twin is refused. |
 | 2026-11-27 | 7 of 7 | - | - | - | 14 of 14 proven | green | RUNGS E13 (R-RUNNER-572): rung 15, one bar late; an edge paid only on the next open fails, one that lasts passes. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | DATA data-history-holes ticked (O75, R-RUNGS-40): one rule of a hole, Line.holes; history_bars.holes lists 32,856 on 470 research lines for the greenkeeper. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2605 DATA data-unlisted-lines done; no line stays out of the sets by our own mistake. |
 
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | RUNGS: known-answer kit checked on main (noise refused, edge heard); docstring corrected; waits on a reproduce request (#2328). |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | RUNGS: catalogue rows pinned by trade fingerprint, so the eponymous twins can be deleted without losing proof; box open (#2345). |
