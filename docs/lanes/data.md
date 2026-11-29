@@ -163,6 +163,10 @@ Options: judge vouching again for each old bar (rejected: the check must not rep
 ### 2026-11-26 — #2208 (R-RUNNER-524): the live-day copy is silent in `keep` (DATA)
 Options: add a report line, or stay silent. Silent keeps the output the runner and tests read unchanged. The `--live` one-minute round does not copy; the next five-minute round does.
 
+### 2026-11-29 — the keeper receipt is never replaced under a reader (DATA, #2587)
+
+Decided: the receipt is append-only, with no second file: each line carries what the call saw, one append says both, and the next call reads the last whole line from the file's tail (yesterday's file at midnight). A line torn by a kill is skipped, so arrivals are said again, never lost. Options: a lock file, a retry, an in-place write, or no second file; chose none (pattern 19, A2 less code, no lock, no retry). The in-place write was tried first and could still be refused, and readers lose atomicity (coordinator's blind review, CHANGES e4b59eb2). Accepted, repeats only and never a loss: a line over 32 KB, the first call after deploy (old lines carry no held), a clock set back across midnight.
+
 ## LADDER (until 13 November; since then GRID and RUNGS)
 
 ### 2026-11-13 — the ladder's unit of work: days only, the whole history, keyed by what it read
