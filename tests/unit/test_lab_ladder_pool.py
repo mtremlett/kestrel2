@@ -108,8 +108,9 @@ def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one
         count(*args)
 
     monkeypatch.setattr(ladder, "_count", plant)
-    said = ladder_pool.run(tmp_path / "cut", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
-    assert said == "stopped after a unit: main moved" and not stop.exists()
+    with pytest.raises(ladder_pool.Stopped, match="^stopped after a unit: main moved$"):
+        ladder_pool.run(tmp_path / "cut", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    assert not stop.exists()  #: a typed outcome, never a line of counts read by its words (I5)
     assert _rows(tmp_path / "cut") == _rows(serial)[:2]
 
 
