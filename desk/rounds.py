@@ -95,8 +95,9 @@ def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decima
             held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
         except LookupError:  # the store never held this line: no live price, never a guess
             continue
-        if held:
-            out[line.symbol] = held[-1].close
+        ended = [bar for bar in held if bar.start + watch.BAR <= now]  #: never a bar still forming
+        if ended:
+            out[line.symbol] = ended[-1].close
     return out
 
 

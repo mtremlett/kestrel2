@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,9 +12,11 @@ import test_placing as tp
 from test_reports import AAPL, IITU
 from test_running import DAY, FLAT_, MON, _desk
 
-from desk import book, day, restop, rounds, running_notes
+from desk import book, day, venues, restop, rounds, running_notes
 from desk.book_parts import keep
+from desk.bars import Five, writing
 from desk.broker import Fill
+from desk.lines import YARDSTICK
 from desk.orders import Refused, Sale
 
 
@@ -48,8 +51,20 @@ def test_a_round_hands_the_day_each_lines_live_price_from_the_fast_store(
 
     monkeypatch.setattr(day, "trade", trade)
     monkeypatch.setattr(restop, "move", lambda *_: {})
-    rounds._round(_desk(tmp_path)[0], None, "LSE", MON + timedelta(minutes=30))  # type: ignore[arg-type]
-    assert seen == [{"VUAG": Decimal(40)}]
+    desk, _ = _desk(tmp_path)
+    opened = venues.hours("LSE", MON.date()).open
+    prior = venues.hours("LSE", venues.sessions("LSE", date(2026, 11, 1), MON.date())[-2]).open
+    hot = tmp_path / "live.db"
+    with writing(hot) as store:  #: yesterday's, the first, the last ended, and one still forming
+        at = {
+            prior: 9,
+            opened: 2,
+            opened + timedelta(minutes=25): 3,
+            opened + timedelta(minutes=30): 4,
+        }
+        store.five(YARDSTICK, [Five(t, *(Decimal(p),) * 4, 1) for t, p in at.items()])
+    rounds._round(replace(desk, hot=hot), None, "LSE", opened + timedelta(minutes=32))  # type: ignore[arg-type]
+    assert seen == [{"VUAG": Decimal(3)}]
 
 
 def test_a_held_line_left_out_of_a_round_is_told_apart_with_its_stop(
