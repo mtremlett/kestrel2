@@ -3073,6 +3073,21 @@ change may turn a file back to LF and may not add one). Tightened, not loosened:
 `test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
 desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
 again once it was restored.
+## 29 Nov - three American lines retired, the broker naming none (greenkeeper builder 6, O75)
+His 11:3x: is every line the sets read held? EPON's list held no daily bar for BLFS or CWEN-A, and
+TCBI's four bars (23-27 Nov) sit after the window, so EPON left all three out and said nothing
+(pattern 10). Asked of paper 4002 (client 241, questions only, 12:0x), the broker answers "No
+security definition" for BLFS, TCBI and CWEN-A; CWEN-A as "CWEN A" or "CWEN.A" too, while CWEN
+(Clearway's class C, already a line) is listed. Options: (a) leave them in and name the drop in
+EPON's note (the set still reads lines no one can fill, every run); (b) retire them in
+`lab/universe.py`'s RETIRED with the reason, as IAD and JMGI were (#2605); chosen. Nothing held is
+deleted. A line returns when its broker name is recorded. Check:
+`test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason` (RETIRED meets no line
+of the list). Not done here, and why: the pound's 25 "holes" are American bank holidays (FRED
+publishes no noon rate on them) and the rates' own rule carries the last rate over them, so no set
+lacks a rate (0 unrated days in EPON's window); and five-minute bars are held for the desk's 22 lines
+only, which is the INTRADAY set as written (every line the store holds them for). Widening it to the
+research list is a research choice, and it would cost about 52,000 asks at IBKR's half year.
 
 ## 29 Nov - the basket's verdict on the fixture is pinned beside the cells' (O95 I6, RUNGS lane)
 Pattern 14's last debt was "a golden verdict per rung on the fixture" (B5). Read on main: the
