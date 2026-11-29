@@ -106,11 +106,11 @@ Twin, `lab/verdict.py` (#2491, O95 I3b, I7): the one rule was written again for 
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
 found a broker behaviour the pretend lacked (orders refused as duplicates, #435; a stop
 "triggered" by a cancel and a market sell, 16 Nov). Twin: `desk/history.py` met IBKR's bar
-answers one shape at a time (#739 the store's marks, #2053 its Busy text, #2460 a decimal
-volume '2831.4' that stopped the greenkeeper's whole run, 28 Nov).
+answers one shape at a time (#739, #2053, #2460 a decimal volume); `desk/listing.py`, built for 22
+lines, met the research list's 400 shares one answer at a time (#2264, #2492, 'RR.', 28 Nov).
 → *Caught by:* every run keeps its tape (the broker's own words); a step whose sides differ is
-a finding (#557); the module split (`desk/conformance_parts.py`); history reads each bar field
-once, at entry, refusing an unknown shape in IBKR's words. *Debt:* no table of IBKR's bars.
+a finding (#557); `desk/conformance_parts.py`; history reads each bar field once, refusing an unknown
+shape in IBKR's words; 'no unit' names each unlisted line. *Debt:* no table of IBKR's answers.
 
 **16. The request rebuilt in parallel.** One piece of work reaches several sessions through
 different doors and is built two to four times: on 16 November R-RUNNER-190 four times through

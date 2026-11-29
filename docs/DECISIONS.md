@@ -3049,3 +3049,27 @@ named hole is left out whole, its unnamed holes with it). Lines are left out by 
 their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
 keeps filling: a named day later filled is held, and the next run judges the line again.
 Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
+## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
+After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
+stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
+BT-A, IHG, JMGI or IAD. Asked of paper 4002 (client 241, questions only, 21:2x), it listed nine of
+them under its own spelling, RR. BA. NG. AV. UU. TW. QQ. JD. and BT.A, each on LSE in pence; IHG,
+JMGI and IAD it lists under neither spelling. Options: (a) a broker name per line in the research
+list, nine hand entries beside the archive's name (two names to drift, and the next two-letter member
+fails again); (b) one rule at the broker door, `desk/listing.name`: a class after a dot, a name of
+one or two letters closed by a dot, as the broker spells every London share; chosen. The listing
+and the history ask both read it, so a line is asked and recognised by one spelling; a contract of
+any other name, kind, currency or exchange is still another thing. Trading lines are unchanged
+(none is under three letters or has a class). IHG, JMGI and IAD stay named "no unit" until their
+reference data (the broker's name, or an ISIN) is recorded: DATA's.
+## 29 Nov - files with Windows line endings never rise (coordinator 335, #2542's blind review)
+#2542 read +908/-857 for a change of +56/-5: a commit turned desk/simcity.py,
+desk/simcity_incidents.py and their test to CRLF, burying the real lines and their history. Its
+format, lint and check jobs all passed. It is the fourth such rewrite (one session's override
+rewrote 400 files on 3 PRs). Options: renormalise main and add `eol=lf` to .gitattributes (no, not
+tonight: 19 files on main hold a CR, PLAN and STATUS among them, so every open PR would conflict, and
+the attribute shows phantom changes in every worktree); a ratchet (yes, this desk's pattern: a
+change may turn a file back to LF and may not add one). Tightened, not loosened:
+`test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
+desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
+again once it was restored.
