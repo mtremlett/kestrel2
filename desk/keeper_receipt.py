@@ -19,12 +19,20 @@ from desk import bars
 from desk.lines import Line
 
 RECEIPTS = "receipts"
+TAIL = 32768  #: bytes read back from a day file: a dozen lines of 22 lines x 2 spans
+
+
+def _tail(path: Path) -> bytes:
+    """The last `TAIL` bytes of a file that grows all day: whole lines, bar the first."""
+    with path.open("rb") as held:
+        held.seek(max(0, path.stat().st_size - TAIL))
+        return held.read()
 
 
 def _seen(folder: Path) -> dict[str, str]:
     """The newest bars the last whole receipt line saw, by line and span; none before the first."""
     for day in sorted(folder.glob("*.jsonl"), reverse=True):
-        for row in reversed(day.read_text("utf-8").splitlines()):
+        for row in reversed(_tail(day).decode("utf-8").splitlines()):
             try:
                 held: dict[str, str] | None = json.loads(row).get("held")
             except json.JSONDecodeError:  # a line torn by a kill: the one before it is the last
