@@ -197,6 +197,9 @@ def main(env: Mapping[str, str]) -> int:
             pounds, own = history_bars.pounds(home), make()
             sweep(home, own, pounds, tag, go=partial(_pooled, make))
             report(home, own, pounds, tag)
+        except ladder_pool.Stopped as stopped:  #: the runner's own ask: chained next run, not red
+            sys.stdout.write(f"{tag}: not chained, {stopped}" + chr(10))
+            continue
         except (ValueError, OSError, KeyError) as why:  # said on its line, and the exit is 1
             sys.stdout.write(f"{tag}: not chained: {why}" + chr(10))
             failed = True

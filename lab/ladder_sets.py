@@ -205,8 +205,8 @@ def publish(
     todo, rules, notes = judged
     last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
     kept = [last.get(tuple(batch.row(c))) for c in todo]
-    if counts.startswith(ladder_pool.STOPPED) or None in kept:  #: no table of a pass cut short
-        return counts  #: by STOP, nor of cells never judged: older rows would stand as this pass
+    if None in kept:  #: no table of cells never judged: older rows would stand as this pass
+        return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
     count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
     rows = [cast(verdict.Row, row) for row in kept]
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
@@ -444,6 +444,9 @@ def main(
     except folds.Gaps as gaps:  #: no table, no phone: the set waits for the store's next fill
         sys.stderr.write(f"ladder: the set waits for the store's next fill: {gaps}{NL}")
         raise SystemExit(WAITS) from None
+    except ladder_pool.Stopped as stopped:  #: the runner's own ask: no table, no phone, not red
+        sys.stdout.write(f"{stopped}{NL}")
+        return 0
     sys.stdout.write(said + NL)
     phone = told(home, said, now(), partial(door, env))
     sys.stdout.write(phone + NL)
