@@ -1189,8 +1189,8 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
       the desk's stop untouched, and the stops listed on both sides.
       Remains (#2724 landed the listing of both sides): a zoo buy's stop under the zoo's client, with fills, report,
-      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py, perhaps desk/book.py)
-      {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
+      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py; the book's per-side counts are MONEY's, zoo-own-side; claim widened by runner ops 405, K1)
+      {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, desk/clearance.py, desk/reports.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py, tests/unit/test_clearance.py, tests/unit/test_reports.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
