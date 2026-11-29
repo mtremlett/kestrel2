@@ -1294,3 +1294,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2551 rungs-named-holes built: a line with a hole no source holds is left out of EPON, named in the table, so 22,252 named holes no longer halt the set. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2557 RUNGS B6 step 1: the old desk's 175 strategies listed by family; its two technical rows built, held back until set EPON leaves QUARRY rows out. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2576 rungs-quarry-rows: the old desk's technical families enter as two QUARRY rows with hand-worked cases, kept out of EPON (B6). |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2512 PAPER nogo-line-names-cause: the rehearsal tally counts only the steps that ran. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 PAPER paper-step-one-cap done: one order cap per desk step. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2568 PAPER nogo-line-names-cause ticked: its early-stopped tally test now exists. |
