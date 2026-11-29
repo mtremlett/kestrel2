@@ -43,7 +43,7 @@ attempt does not restore it the commit is reverted, never patched over.
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
 → *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
-own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
+own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`). Twin: a cell's judged days in `lab/ladder_parts.py` and `lab/market.py` (#405, #2613, ISF begun 2009): `test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar`; *Debt:* one function.
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
