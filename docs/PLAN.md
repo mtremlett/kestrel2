@@ -1678,7 +1678,7 @@ seat to start a builder. A box names only `runner:<path>` (the runner's reposito
 runs it on master before a hand-out (green is a tick), and a box reaches master only green,
 then goes live through the go-live gate. The runner's ratchet holds it under its ceiling, so a box subtracts before it adds.
 
-- [ ] The runner hands out RUNNER boxes and lands what they build: `RUNNER` joins its
+- [x] The runner hands out RUNNER boxes and lands what they build: `RUNNER` joins its
       lanes (its one slot is `BUDGET.json`'s), with its model, effort and reviewer; its
       session starts on a branch of its own worktree of the runner's repository, briefed
       with the box. The runner's repository has no remote, so the branch is never pushed
