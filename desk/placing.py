@@ -345,14 +345,38 @@ class Paper:
                 f"being cancelled, sold perhaps: {odd}"
             )
 
-    def restop(self, symbol: str, level: Decimal) -> None:
-        """MOVE A RESTING STOP: the line's one stop is moved to level (the line's currency), for
-        all the shares held, by resting the new one first and cancelling the old one after
-        (settle): never unprotected meanwhile. One already at that level sends nothing."""
+    def _side(self, zoo: bool) -> Paper:
+        """The paper account as one side speaks to it: the zoo's stops rest under the client id
+        after the desk's (paper.stops_of), so only that side's are read, moved or cancelled."""
+        door = replace(self._door, client=self._door.client + 1) if zoo else self._door
+        return Paper(self._listings, self._root, self._clock, door, self._stamp, self._within)
+
+    def restop(self, symbol: str, level: Decimal, zoo: bool = False) -> None:
+        """MOVE A RESTING STOP: the line's one stop of one side (the desk's, or the zoo's) is
+        moved to level (the line's currency), for all the shares held, by resting the new one
+        first and cancelling the old one after (settle): never unprotected meanwhile. The
+        other side's stop on the ticker is not read or touched. One already at that level
+        sends nothing."""
+        if zoo:
+            self._side(zoo).restop(symbol, level)
+            return
         if not isinstance(listed := self._listings[symbol], Listing):
             raise ValueError(f"{symbol}: the broker does not list it, no stop is moved")
         held, stops = on(paper.read(self._door), listed, self._door)
         self.settle(listed, held, stops, parts.moved(listed, held, stops, level))
+
+    def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
+        """CANCEL ONE SIDE'S STOP on the line, the other side's resting as it was. A stop that
+        sold as it was cancelled is Unprotected (settle); none resting is an error."""
+        if zoo:
+            self._side(zoo).cancel_stop(symbol)
+            return
+        if not isinstance(listed := self._listings[symbol], Listing):
+            raise ValueError(f"{symbol}: the broker does not list it, no stop is cancelled")
+        held, stops = on(paper.read(self._door), listed, self._door)
+        if not stops:
+            raise ValueError(f"{symbol}: no stop rests to be cancelled")
+        self.settle(listed, held, stops, None)
 
     def fills(self) -> tuple[Fill, ...]:
         """The desk's own fills of today, as its ledger keeps them (reports.fills)."""
