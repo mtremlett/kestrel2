@@ -292,6 +292,11 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     pounds = {bar.day: Decimal("0.8") for bar in EDGE if bar != EDGE[50]}  #: a pound day missing
     ladder_sets._pooled(lambda: dollar)(tmp_path, dollar, pounds, todo)
     assert ran  #: its cell's named gap (`ladder.preflight`), never a refused set
+    ran.clear()  #: O95 I2: an unrated pound day never hides the same line's missing session
+    both = _door({AAPL: EDGE[:4] + EDGE[5:], SPY: NOISE})
+    with pytest.raises(folds.Gaps, match="refuses to start, first AAPL has no bar on 2010-01-05"):
+        ladder_sets._pooled(lambda: both)(tmp_path, both, pounds, todo)
+    assert not ran
     monkeypatch.setattr(ladder_pool, "run", lambda *a: ladder.run(a[0], a[1](), *a[2:]))
     whole = _door({VUSA: EDGE, ISF: NOISE})
     said = ladder_sets.epon(

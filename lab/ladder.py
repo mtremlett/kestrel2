@@ -155,7 +155,7 @@ def run(
     if cell.code_version(module=ME) != cell.RUNGS[ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = cells() if todo is None else todo
-    preflight(todo, bars, pounds)
+    preflight(todo, bars)
     results, count = begun(home, todo, plan)
     last = Kept(results)
     shared = Shared(todo)

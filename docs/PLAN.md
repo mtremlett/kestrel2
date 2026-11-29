@@ -618,7 +618,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       zoo-own-side): the pretend broker (#2479) and the paper account (paper-side-moves) each move and cancel
       one side's stop; the interface the day's step stands on says so, and its one contract test runs both, the
       zoo's stop moved and cancelled while the desk's rests (R-RUNNER-437). Edits only, no new desk/ file
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, tests/unit/test_broker*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      Its only caller names the side too (coordinator 366, 29 Nov; #2608's blind BLOCK, reproduced on main
+      ccf65b2d): desk/restop.py moves every line's stop on the desk's side, so a line the zoo alone holds
+      raises 'no stop rests to be moved' and stops the whole day's step (pattern 20), and the zoo's one share
+      beside the desk's holding sets the desk's stop from the zoo's fill. Each line's stop is moved on its
+      own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
+      to the interface by mypy, not by reading its parameter names. Before Mon 08:00
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
