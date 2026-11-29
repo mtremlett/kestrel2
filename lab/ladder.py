@@ -211,8 +211,7 @@ def _one(
         )
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
         parts = [mine.code, mine.data, market, pool.data, str(count), f"capital {CAPITAL}"]
-        parts += [f"numpy {np.__version__}"]  #: the bootstrap and Monte Carlo rungs draw with it
-        parts += [f"{d} {pounds[d]}" for d in days]
+        parts += [f"{d} {pounds[d]}" for d in days] + [f"numpy {np.__version__}"]
         parts += [tape.rule_code(c.strategy)] + [one.key.code + one.key.data for one in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key
