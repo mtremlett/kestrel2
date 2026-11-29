@@ -6,11 +6,12 @@ cancelled or the round cap carried (`_again`, R-RUNNER-395)."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
-from desk import bar_rounds, book, conformance_tape, day, halt, placing, restop, venues, watch
+from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import is_zoo
 from desk.running_notes import DAY, MACHINERY, ORDERS, VENUES, Desk, Saved, _note, notes
@@ -84,6 +85,37 @@ def _fit(
     return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
+def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
+    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
+    session in the fast store, so a gap-down open is sized and stopped by it. A line the store
+    never held, or with no bar yet today, has none."""
+    out = dict[str, Decimal]()
+    for line in lines:
+        try:
+            held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
+        except LookupError:  # the store never held this line: no live price, never a guess
+            continue
+        if held:
+            out[line.symbol] = held[-1].close
+    return out
+
+
+def _trade(
+    desk: Desk,
+    broker: placing.Paper,
+    saved: Mapping[Line, Sequence[Bar]],
+    now: datetime,
+    tell: book.Tell,
+    step: list[book.Sent] | None,
+) -> Sequence[book.Sent]:
+    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74)."""
+    today, live = now.date(), _live(desk.hot, saved, now)
+    rates = desk.rates(today)
+    return day.trade(
+        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step, live=live
+    )
+
+
 def _round(
     desk: Desk,
     broker: placing.Paper,
@@ -108,10 +140,7 @@ def _round(
     ) -> None:  #: kept as a note: told at his next step until delivered
         _note(desk.root, now, name, words)
 
-    rates = desk.rates(today)
-    sent = day.trade(
-        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step
-    )
+    sent = _trade(desk, broker, saved, now, tell, step)
     restop.move(desk.root, broker, LINES)  #: each held line's stop, under its fill (R-RUNNER-220)
     said, zoo = [
         [

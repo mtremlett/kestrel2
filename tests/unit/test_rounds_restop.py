@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -34,6 +34,22 @@ def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
     for venue in ("LSE", "US", "LSE"):  #: the last round finds the levels kept
         rounds._round(_desk(tmp_path)[0], Broker(), venue, MON)  # type: ignore[arg-type]
     assert sent == [("IB1T", Decimal("4.39425")), ("MSTR", Decimal("94.428"))]
+
+
+def test_a_round_hands_the_day_each_lines_live_price_from_the_fast_store(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R-MONEY-74: the close of the latest five-minute bar today; none for a line never held."""
+    seen: list[object] = []
+
+    def trade(*_: object, live: object, **__: object) -> tuple[()]:
+        seen.append(live)
+        return ()
+
+    monkeypatch.setattr(day, "trade", trade)
+    monkeypatch.setattr(restop, "move", lambda *_: {})
+    rounds._round(_desk(tmp_path)[0], None, "LSE", MON + timedelta(minutes=30))  # type: ignore[arg-type]
+    assert seen == [{"VUAG": Decimal(40)}]
 
 
 def test_a_held_line_left_out_of_a_round_is_told_apart_with_its_stop(
