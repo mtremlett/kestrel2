@@ -1295,8 +1295,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       reports its rate and an ETA that shrinks as cells finish
       {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_reports_cells_per_second_and_its_eta}
 - [ ] TRAWL, the board, ticker by ticker: `lab/trawl_board.py` reads a pass's cells. Each is judged after
-      costs, in-sample and out-of-sample side by side, on its worst fold (`lab/folds.py`), with a deflated
-      Sharpe from its family's trial count. A winner is the plateau's centre (`lab/plateau.py`), never a lone
+      costs, in-sample and out-of-sample side by side, on its worst fold (read from `lab.folds`), with a deflated
+      Sharpe from its family's trial count. A winner is the plateau's centre (read from `lab.plateau`), never a lone
       peak. A daily Sharpe over 2 is flagged red and is never a winner. A winner is re-run on the desk's
       engine and must match. The board writes `trawl-winners.json` for the ladder (BT-10, LAD-04, LAD-08,
       BT-08, B2). Gate: a planted lone peak is refused, its plateau's centre wins
@@ -1652,7 +1652,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         held to a published worked table where a free one exists (StockCharts' ChartSchool), else a hand-derived
         case recorded. Gate: both blocks' known answers
         {id: rungs-trawl-block-macd; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_macd_and_adx_known_answers}
-  - [ ] TRAWL, SuperTrend as a block: `supertrend_up` and `supertrend_down` on the bands `lab/published.py`'s reference
+  - [ ] TRAWL, SuperTrend as a block: `supertrend_up` and `supertrend_down` on the bands `lab.published`'s reference
         script already holds, so SUPER_TREND ranges in the spec book. Gate: the block matches the desk's
         `supertrend_10_3` decisions on the golden data
         {id: rungs-trawl-block-supertrend; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-macd; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_the_supertrend_block_matches_the_desk_rule}
