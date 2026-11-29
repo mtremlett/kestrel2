@@ -288,7 +288,11 @@ def test_a_line_the_desks_sizing_refuses_is_a_judged_outcome_and_the_set_carries
 def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: Path) -> None:
     vuag = next(line for line in LINES if line.symbol == "VUAG")
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
-    book = {vuag: EDGE[1500:], SPY: EDGE, ISF: NOISE}  #: VUAG began 1,500 days after SPY
+    #: VUAG began 1,500 days after SPY; London's market is not held: the proxy is set beside SPY
+    book = {vuag: EDGE[1500:], SPY: EDGE}
+    ladder.run(tmp_path / "bare", _door(book), pounds, _set(vuag))
+    assert _rows(tmp_path / "bare")[0]["from"] == EDGE[0].day.isoformat()
+    book[ISF] = NOISE[1000:]  #: London's market, begun late, never clamps SPY standing in
     ladder.run(tmp_path, _door(book), pounds, _set(vuag, VUSA))
     short, plain = _rows(tmp_path)  #: VUSA has no proxy; VUAG's cell stays VUAG, never SPY
     assert short["cell"][1] == "VUAG" and short["proxy"] == "proxy: SPY for VUAG"
