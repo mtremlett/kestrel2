@@ -60,24 +60,9 @@ Nineteen settled and built entries folded into one; git keeps every word (`git l
 - Research CSVs carry no source: shelf-equal bars are Stooq, the rest Yahoo, on his "go with recommended" (#548). A 4h bar starts at UTC multiples of 4h, a week on Monday 00:00 UTC (#547).
 - A pulled bar wins over a rolled one and any difference in OHLCV is a fault, recorded (#571). The dividend-adjusted twin is a separate tagged Line, since the store key holds one source per day (#544).
 
-### 2026-11-16 — SGLN's 15 April 2013 close is a recorded real move, so SGLN clears (R-RUNGS-16); R-MONEY-28, R-RUNGS-3, 5, 9, 15 already on main (#582)
+### 2026-11-16 to 17 — SGLN's 2013 move, the backfill door and the 1993 calendar, folded (#574-#594)
 
-- Record SGLN's step in MOVES (the designed place, as for 2MU and 5QQQ) rather than loosen the
-  store rule (failure pattern 13: no rule tuning on live lines). Options: record the move
-  (chosen: it is real, the bars around it are consistent), or widen the daily-range test
-  (rejected: would hide real bad prints on other lines).
-
-### 2026-11-17 — desk/backfill.py fills a missing daily bar for any named line and day (R-RUNNER-224) (#574)
-
-- Yahoo's source name is the existing Source.BACKFILL ("archive, backfilled"), options: a new
-  Source.YF, or reuse; reused because it already means the archive's fill of a past day and
-  fills only where none is held.
-
-### 2026-11-17 — the calendar's sessions reach back to 1993 (R-RUNGS-5, R-RUNGS-9) (#594)
-
-- whether to widen the hours too (option A) or sessions only (option B, chosen: the 2007 US
-  clock rule is wrong before 2007, and store/bars use `KNOWN` as the hours' span). Option A
-  needs the older clock rules; do it when an intraday history before 2010 arrives.
+Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `desk/backfill.py` fills a missing daily bar for any named line and day; the calendar's sessions reach back to 1993. Git keeps the options.
 
 ### 2026-11-17 — history pull plan, pacing and resume (R-RUNNER-216, step) (#605)
 
@@ -787,3 +772,15 @@ Decided: when the two vendors share no earnings date the collector tells it on s
 ### 2026-11-29 — the monitor's broker pull asks no 1h, 4h or 1wk bars (DATA, #2552)
 
 Decided: `history.recent` pulls only finished 1m, 5m, 15m and 30m bars; 1h, 4h, 1wk and daily are rolled locally, following the 16 Nov ruling. Options: ask the broker for them (refused by the writer's marks); roll them up (chosen).
+
+### 2026-11-29 — the first red names its model in plain code (DATA, #2575)
+
+Decided: `kind()` already names a red's kind deterministically, so the first red message ends "(wakes opus: <kind>)" for a kind never seen and "(wakes sonnet: <kind>)" for one seen; no Haiku call. Options: a Haiku call to name the kind (spends tokens; his terms say plain code until red); the plain function (chosen).
+
+### 2026-11-29 — the monitor fills stale cells only (DATA, #2585)
+
+Decided: `fill_cells` pulls for a cell of kind gap or stale, never for a hole or a source fault. Options: fill every red cell (rejected: a pull cannot mend a day that moved off IBKR). #2578 chose a test-only step for a missing golden day because the rest needs the runner or a ruling outside the claim.
+
+### 2026-11-29 — a short polled round keeps the rate (DATA, #2553)
+
+Decided: `keeper.polled` keeps the rate unless the round asked it whole (a pacing refusal still halves). Options: also lower it to what was asked (rejected: a shut venue is no evidence of a lower capacity). Standing ruling "always go with recommended".
