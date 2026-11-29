@@ -56,8 +56,8 @@ def reader(home: Path) -> Bars:
 
 
 def holes(home: Path) -> dict[Line, tuple[date, ...]]:
-    """R-RUNGS-40: each research line's holes over its whole daily history, from its first bar
-    to its last, by the one rule the ladder's pre-flight refuses a set on (`Line.holes`), for the
+    """R-RUNGS-40: each research or desk line's holes over its whole daily history, first bar
+    to last, by the one rule the ladder's pre-flight refuses a set on (`Line.holes`), for the
     greenkeeper to fill through the one writer; a line with none is left out. The desk's own
     lines are listed too: the first set and the grid read them (O75, 29 Nov: EQQQ's 80)."""
     path, found = database(home), dict[Line, tuple[date, ...]]()
