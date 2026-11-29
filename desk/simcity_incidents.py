@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    command,
     conformance,
     conformance_parts,
     day_parts,
@@ -22,6 +23,7 @@ from desk import (
     keeper_live,
     live,
     paper,
+    placing,
     pnl,
     store,
     store_parts,
@@ -265,4 +267,20 @@ def never_refreshed(life: _Life, on: date) -> None:
         life.promise(NEVER, lines[0].symbol in str(refusal) and "never refreshed" in str(refusal))
     else:
         life.promise(NEVER, False)
+    life.live(on)
+
+
+SHUT_WAIT = (
+    "a rehearsal's shut market gives each order seconds, so a Friday's orders end inside its limit"
+)
+FRIDAYS = 313  #: the orders of a whole Friday's rehearsal (28 November's measure)
+
+
+def shut_wait(life: _Life, on: date) -> None:
+    """22 November, the rehearsal: zoo orders waited 120 s each in a shut market, would have
+    reached the runner's 3600 s and posted a false NO-GO. The door of the rehearsal's account
+    must give an order seconds, so a Friday's orders wait inside the rehearsal's own limit."""
+    door = placing.Shut(paper.DESK)
+    waits = FRIDAYS * placing._wait(door)  # noqa: SLF001  #: the one wait of each door
+    life.promise(SHUT_WAIT, waits < command.RUN_SECONDS)
     life.live(on)
