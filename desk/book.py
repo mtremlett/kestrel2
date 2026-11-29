@@ -194,7 +194,7 @@ def send(
             report = _place(root, broker, order, tell)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-    collect(root, broker)  #: a stop sold on the day of its buy is in no answer
+    collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day: no answer
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
