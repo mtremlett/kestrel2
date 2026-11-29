@@ -3118,3 +3118,17 @@ underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, t
 lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
+## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
+The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
+EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
+cell's own line and window, and the register counts the cell alone (`ladder.names`). Options: (a)
+enter every variant cell, as `plateau.py`'s docstring put on the caller: EPON's register would grow
+about nine times (90,444 lines, 15 MB, to some 800,000) and every cell's luck bar would rise for
+looks that chose nothing; (b) count them none, as a fold is counted none; chosen. B6's count is of
+the trials a winner was picked from, and the rung picks nothing: the cell's setting is its author's,
+written before any result, and its neighbours can only fail it, never lift it, so they cannot make
+a lucky pass more likely. A caller that does pick a setting by its plateau (`plateau.choose`) still
+enters every setting of its grid; the docstring now says which. Check:
+`test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails`, driven
+RED twice: a cell costing a variant trial in `ladder.names`, and the rung passing at one step deep
+(a lone peak PASSed); green on the true code.
