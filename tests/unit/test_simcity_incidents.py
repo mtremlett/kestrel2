@@ -371,9 +371,8 @@ def test_a_line_the_broker_cannot_define_is_untradeable_not_missed_and_without_t
 def test_four_data_faults_are_refused_or_named_never_traded(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    event = tuple(
-        (words, simcity_incidents.data_faults) for words in simcity_incidents.DATA_FAULTS[:1]
-    )
+    event = tuple(e for e in simcity.EVENTS if e[1] is simcity_incidents.data_faults)
+    assert len(event) == 1, "the night lives the four data faults"
     monkeypatch.setattr(simcity, "EVENTS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
