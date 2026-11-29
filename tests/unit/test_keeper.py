@@ -6,6 +6,8 @@ a venue the archive answers nothing for is a miss."""
 from __future__ import annotations
 
 import importlib
+import importlib.util
+import sys
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -409,9 +411,23 @@ def test_a_live_run_asks_the_two_lines_due_keeps_their_minutes_and_names_a_stale
 def test_a_change_to_any_store_rule_module_changes_the_rules_version(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Each version is a fresh import's, of a private copy of the module: a reload swapped the
+    classes every later test in the process shares, so `keeper.Stale` raised after it escaped
+    `ladder_parts.FAILED`, which holds the first (the pool's stale-market test, in parallel,
+    29 Nov)."""
+
+    def fresh() -> str:
+        spec = importlib.util.spec_from_file_location("keeper_copy", str(keeper.__file__))
+        assert spec is not None and spec.loader is not None
+        copy = importlib.util.module_from_spec(spec)
+        with monkeypatch.context() as m:
+            m.setitem(sys.modules, "keeper_copy", copy)  #: its dataclasses look themselves up
+            spec.loader.exec_module(copy)
+        return str(copy.RULES)
+
     before, real = keeper.RULES, Path.read_bytes
     parts = Path(str(store.__file__)).with_name("store_parts.py")
-    monkeypatch.setattr(Path, "read_bytes", lambda p: real(p) + (b"#" if p == parts else b""))
-    assert before != importlib.reload(keeper).RULES
-    monkeypatch.undo()
-    assert before == importlib.reload(keeper).RULES
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_bytes", lambda p: real(p) + (b"#" if p == parts else b""))
+        assert before != fresh()
+    assert before == fresh()
