@@ -33,6 +33,14 @@ def test_a_worlds_opens_differ_from_the_prior_closes_by_the_lines_own_gaps_and_b
         assert all(b.low <= min(b.open, b.close) <= b.high for b in made)
 
 
+def test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    night = busy(monkeypatch, tmp_path, (0, 1))
+    assert not [b for b in night.broken if "loss limit" in b], night.broken
+
+
 def test_a_gap_through_a_resting_stop_sells_at_the_open_below_it_and_is_counted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

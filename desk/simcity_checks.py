@@ -9,7 +9,8 @@ from datetime import date
 from decimal import Decimal, localcontext
 from functools import partial
 
-from desk import book, orders, strategy
+from desk import book, halt, orders, strategy
+from desk.broker import Fill
 from desk.orders import Order, pennies
 from desk.simcity_life import _Life, widen
 
@@ -39,7 +40,31 @@ def _through(life: _Life, on: date) -> bool:
         "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
     )
     life.promise("the day of a gap through a stop is recorded", record.profit is not None)
+    life.promise("a gap past the loss limit halts buying, and only that", _judged(life, sold))
     return True
+
+
+def _judged(life: _Life, sold: list[Fill]) -> bool:
+    """Each sale the gap made is weighed as `book.collect` weighs it (orders.gapped, against the
+    loss limit): buying is halted by the gap exactly when one of them lost past it."""
+    buys = {f.order_id: f for f in book.fills(life.desk) if f.quantity > 0}
+    line = {x.symbol: x for x in life.market}
+    over = False
+    for sale in sold:
+        buy = buys.get(sale.order_id.removesuffix("-stop"))
+        if buy is None:  #: a stop put back has no buy of its own: collect leaves it unjudged too
+            continue
+        held = line[sale.symbol]
+        order = Order(
+            buy.order_id,
+            held,
+            -sale.quantity,
+            buy.price,
+            life.rates[held.currency],
+            orders.stop_under(held, buy.price),
+        )
+        over = over or orders.gapped(order, sale.price, life.room)
+    return over == any(h.by == "gap" for h in halt.kept(life.desk))
 
 
 def _stops(life: _Life) -> None:
