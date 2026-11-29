@@ -97,7 +97,8 @@ def test_the_zoo_is_off_by_default_and_trades_one_share_labelled_only_behind_its
     assert running_notes.MACHINERY in running_notes.notes(tmp_path)[-1].words
     later = open_ + timedelta(minutes=6)  # his waking hours: each note of the day is told...
     running._say(zoo, later, running.UNASKED)
-    assert not any("zoo_flip" in str(call) for call in post.call_args_list)  # ...not the zoo's
+    zoo_said = [c.args[0] for c in post.call_args_list if "zoo_flip" in c.args[0]]
+    assert zoo_said == [f"{later:%H:%M} UK · VUAG · zoo_flip · BUY · 1 share · 40"]  # its fill
     assert "1 of 2 orders filled" in bar_rounds.zoo_hour(tmp_path, later)  # it is the hour's line
 
 

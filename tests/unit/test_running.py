@@ -149,12 +149,13 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     assert book.fills(tmp_path) == (FILL,) and clearance.checks(tmp_path) == (Check(MON, ()),)
     words = f"London, today's orders: {ID}, 26 shares done. {OUT.format('Fri 13', 'SMGB')}"
     assert running_notes.notes(tmp_path) == (Note(MON, "orders LSE", words),)
-    morning, orders = _told(post)  # he is told, each thing once
+    morning, filled, orders = _told(post)  # he is told, each thing once, each fill in a line
+    assert filled == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in morning and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
     later = MON + timedelta(minutes=5)
-    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 2
+    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 3
     # New York opens, the kill switch on: the account is checked again, and its round is done
     # with every order refused in the switch's words. Nothing of it is asked for again today
     book.turn(tmp_path, Switch.ON, later, "his word")
@@ -163,7 +164,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     said = running_notes.notes(tmp_path)[-1]
     assert said[:2] == (OPEN, "orders US") and len(clearance.checks(tmp_path)) == 2
     assert "bollinger_pullback-AAPL, 0 shares done" in said.words and "his word" in said.words
-    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[2:] == [said[2]]
+    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[3:] == [said[2]]
     assert _told(desk.held) == [MON.date()] * 7  # five looks of the crash watch, two rounds
     assert [(at, to) for at, to, _ in book.switch(tmp_path)][:-1] == [(MON, Switch.DRILLED)]
     # yesterday's round is not today's, and a line with no bar of the session before is left
@@ -307,8 +308,9 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert clearance.checks(tmp_path) == (Check(MON, (NAMED,)), Check(MON, ()))
     what = [note.what for note in running_notes.notes(tmp_path)]
     assert what == ["recovered", "orders LSE"] and book.positions(tmp_path) == {}
-    assert "IITU left under no stop, none of it held" in _told(post)[1]
-    assert _told(post)[2] == "London, today's orders: none sent in this round."
+    assert _told(post)[1] == "09:05 UK · IITU · order a-sale · SELL · 26 shares · 37.55"
+    assert "IITU left under no stop, none of it held" in _told(post)[2]
+    assert _told(post)[3] == "London, today's orders: none sent in this round."
     # started again only once the markets are shut, it is put right before the day's record,
     # which then carries a profit: the book is the broker's
     assert _step(monkeypatch, late, SHUT, *put, tp.EMPTY, tp.EMPTY) == [*wire, ACCOUNT, ACCOUNT]
@@ -440,7 +442,8 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
             _step(monkeypatch, broken, now, [MADE, END])
     assert book.fills(broken.root) == (FILL,) and len(book.switch(broken.root)) == 2
     assert not (clearance.checks(broken.root) or day.records(broken.root))
-    _, failed, _ = _told(bell)  # the morning message, one line of it in his words, the evening's
+    _, fill, failed, _ = _told(bell)  # the morning, its fill, one line in his words, the evening's
+    assert fill == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert "Failed: today's rehearsal of the kill switch did not pass, so the desk" in failed
     assert "NOT kept: the kill switch's drill at 2026-11-16 09:05 UTC broke: ['the ord" in failed
 

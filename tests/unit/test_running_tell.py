@@ -36,12 +36,13 @@ def test_a_broker_that_disagrees_after_an_order_has_gone_reaches_him_once_naming
     rounds._round(desk, broker, "LSE", MON)  # type: ignore[arg-type]
     post.side_effect = [
         1,
+        2,
         Undelivered("down"),
         7,
         8,
         9,
         10,
-    ]  #: the morning goes, the disagreement fails once
+    ]  #: the morning goes, then its fill, and the disagreement fails once
     with pytest.raises(Undelivered):
         running._say(desk, MON, running.UNASKED)
     for _ in range(2):
