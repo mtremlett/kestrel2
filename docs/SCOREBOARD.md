@@ -1315,3 +1315,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2606 PAPER paper-side-moves done: the paper account moves and cancels one side's stop alone. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2640 PAPER R-RUNNER-577 done: the zoo's stops rest under their own client id, 224.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2666 PAPER R-RUNNER-578 typed-result half: the rehearsal's stop is a typed value, not matched in text.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2631 DATA data-shiller-line (R-RUNGS-38): Shiller's 1901 S&P 500 line enters the one store as source SHILLER, once, and reads back through bars.daily. |

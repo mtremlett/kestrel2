@@ -795,3 +795,6 @@ Decided: IHG is London's pound line (ISIN GB00BHJYC057, published by the exchang
 
 ### 2026-11-29 — Shiller's .xls converted once outside the repository (DATA, data-shiller-line)
 Options: a spreadsheet library in requirements.txt (rejected: one file, once); a one-off conversion (chosen). `raw/shiller_20261129/` keeps `ie_data.xls` (sha256 0df9392b…db68), `ie_data.csv` (b9e97220…ac1b) and the script (`xls_to_csv.py.txt`, system Python, xlrd 2.0.2, `-I`). July-September 2023 have a price and no dividend and are left out: a total return needs both.
+
+### 2026-11-29 — Shiller's months held as daily-span bars on the 1st (DATA, #2631)
+The store has no calendar-month span (spans are fixed-length). Options: (a) add a monthly span to desk/spans.py (a store-wide change touching many readers); (b) hold one bar a month in the daily span on the 1st (chosen: smallest, reads through the one door, no new code path; his standing "always go with recommended"). Only months not held are written, so a second run adds nothing. Open: the monthly span remains R-RUNNER-531's.
