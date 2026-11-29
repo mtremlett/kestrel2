@@ -228,6 +228,8 @@ YARDSTICKS = _lines("LSE", "GBP", "ISF")
 UNIVERSE = tuple(
     dict.fromkeys(SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + FTSE350 + ETFS + YARDSTICKS)
 )
+#: Every line research reads, each once: the desk's lines, then the list's (one home, pattern 8).
+EVERY = tuple(dict.fromkeys((*LINES, *UNIVERSE)))
 #: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
 #: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
 #: every span. Not in UNIVERSE: being watched widens no study.

@@ -41,9 +41,8 @@ Rows = Callable[[Line, Path], list[Bar]]
 
 def order() -> list[Line]:
     """The yardsticks, the other lines, then the research list, each once."""
-    every = dict.fromkeys((*LINES, *universe.UNIVERSE))
     first = [line for line in LINES if line.symbol in YARDSTICKS]
-    return [*first, *(line for line in every if line not in first)]
+    return [*first, *(line for line in universe.EVERY if line not in first)]
 
 
 def _d(x: float | str) -> Decimal:

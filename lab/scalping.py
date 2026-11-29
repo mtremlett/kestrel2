@@ -26,7 +26,7 @@ from desk import bars as store
 from desk import intraday, orders, venues
 from desk.command import CAPITAL
 from desk.intraday import IntradayRule, Span
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.orders import Leg, Settings
 from desk.rollup import Candle
 from desk.strategy import Action, Decision
@@ -165,8 +165,7 @@ def lines(home: Path) -> tuple[Line, ...]:
         raise FileNotFoundError(f"{file}: no live database to take the scalping set's lines from")
     with closing(sqlite3.connect(file)) as held:
         kept = set(held.execute(HELD, ("1m",)).fetchall())
-    both = dict.fromkeys((*LINES, *universe.UNIVERSE))
-    return tuple(line for line in both if (line.venue, line.symbol) in kept)
+    return tuple(line for line in universe.EVERY if (line.venue, line.symbol) in kept)
 
 
 def trial(rule: str, line: Line) -> str:

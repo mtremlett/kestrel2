@@ -320,3 +320,13 @@ def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
     us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
     assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
     assert not set(STUDIED) & set(universe.UNIVERSE), "being watched widens no study"
+
+
+def test_every_line_research_reads_is_one_list_with_one_home() -> None:
+    """The desk's lines then the research list's, each once, built in one place (pattern 8)."""
+    assert tuple(dict.fromkeys((*LINES, *universe.UNIVERSE))) == universe.EVERY
+    assert len(set(universe.EVERY)) == len(universe.EVERY) and universe.EVERY[0] is LINES[0]
+    lab = Path(universe.__file__).parent
+    built = "(*LINES, *universe.UNIVERSE)"
+    copies = [p.name for p in lab.glob("*.py") if built in p.read_text("utf-8")]
+    assert not copies, f"a second home of every line: {copies}"
