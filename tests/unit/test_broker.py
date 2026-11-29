@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from desk.broker import Crash, Disconnected, Fault, Fill, Pretend
+from desk.broker import Crash, Disconnected, Fault, Fill, Pretend, SideStops
 from desk.lines import Line
 from desk.orders import Order, Sale
 from desk.store import Bar
@@ -154,3 +154,5 @@ def test_the_zoos_stop_and_the_desks_stop_on_one_ticker_rest_apart() -> None:
     broker.cancel_stop("A")
     with pytest.raises(ValueError, match="A: no stop rests to be moved"):
         broker.restop("A", Decimal(46))
+    side: SideStops = broker  #: the pretend broker keeps the interface the paper account does
+    assert side.stops() == ()
