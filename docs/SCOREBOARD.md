@@ -280,6 +280,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2479 money-side-stops ticked: the pretend broker rests the desk's and the zoo's stop apart. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2177 R-RUNNER-506 zoo cap 20 lines / 20 a day / 5,000 pounds. |
 ### DATA
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2569 money-again-carried: an again round's carried orders stay owed (desk/rounds.py, 3 lines).
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
 |---|---|---|---|---|---|---|---|
