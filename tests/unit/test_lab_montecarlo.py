@@ -156,3 +156,19 @@ def test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv(
     assert priced(job) == priced(replace(job, trades=None)), "its trades were made on these bars"
     with pytest.raises(ladder.FAILED, match="NONE on US"):  # counted as one failure, never a stop
         priced(replace(job, cell=replace(todo, line=replace(BOEING, symbol="NONE"))))
+
+
+def test_a_line_missing_from_history_is_a_named_fault_never_a_stop(tmp_path: Path) -> None:
+    #: O95 I14: the history database raises LookupError for a line it lacks, which no cell's
+    #: failure caught (`ladder.FAILED`), so one such line stopped the whole pass
+    home, one = _home(tmp_path), Decimal("1.3")
+    with bars.writing(home / bars.LIVE, Source.ARCHIVE) as opened:
+        days = [START - timedelta(n) for n in range(-200, 30)]
+        opened.daily(POUND, [Bar(d, one, one, one, one, 0) for d in days])
+    lost = replace(BOEING, symbol="NONE")
+    job = montecarlo.Job("ladder", cell.Cell("breakout_20_10", lost, START, DAY), "made", None)
+    with pytest.raises(ladder.FAILED, match="NONE"):
+        montecarlo.priced(home)(job)
+    assert montecarlo.run(home, montecarlo.priced(home)) == (
+        "0 resampled now, 0 kept from before, 2 could not be resampled"
+    )
