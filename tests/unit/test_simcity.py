@@ -31,6 +31,7 @@ from desk import (
     pnl,
     simcity,
     simcity_incidents,
+    simcity_life,
     store_parts,
     strategy,
     venues,
@@ -51,7 +52,7 @@ ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.7
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
-WORLD = simcity._Counted  #: a world's broker, kept for a test that puts another in its place
+WORLD = simcity_life._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
 def drawn(seed: int) -> random.Random:
@@ -62,7 +63,7 @@ def busy(patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...]) -> simc
     """The ten weeks in some worlds, with something done to the desk every morning it is fit
     for it and a fault waiting for every order."""
     patch.setattr(simcity, "EVENTFUL", 1)
-    patch.setattr(simcity, "FAULTY", 1)
+    patch.setattr(simcity_life, "FAULTY", 1)
     return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
 
 
@@ -214,7 +215,7 @@ def test_a_days_work_does_not_grow_with_the_days_the_desk_has_lived(
     monkeypatch.setattr(simcity, "Census", Quiet)
     monkeypatch.setattr(simcity._Life, "live", counted)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: the same plain days, nothing done to them
-    monkeypatch.setattr(simcity, "FAULTY", 10**9)
+    monkeypatch.setattr(simcity_life, "FAULTY", 10**9)
     night = simcity.run(tmp_path, market, ROOM, {"GBP": Decimal(1)}, NOW, (7,))
     assert night.trips >= 20 and len(calls) >= 320, f"{night.trips} trips in {len(calls)} days"
     then, now = (sum(calls[at : at + 40]) / 40 for at in (200, 280))
@@ -388,23 +389,23 @@ def test_a_desk_that_stops_is_a_red_night_and_a_night_that_dies_is_an_error_and_
 def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_used_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    door = simcity._Counted(SHORT, drawn(0))
+    door = simcity_life._Counted(SHORT, drawn(0))
     order = orders.Order("o-1", LINES[0], 1, Decimal(50), Decimal(1), Decimal(45))
-    monkeypatch.setattr(simcity, "FAULTY", 1)  #: a fault waits for every order
+    monkeypatch.setattr(simcity_life, "FAULTY", 1)  #: a fault waits for every order
     door.place(order)  #: no market has opened yet: the fault still waits on its line
     door.open(SESSIONS[1])
     for n in (2, 3):
         with suppress(Crash, Disconnected):
             door.place(replace(order, order_id=f"o-{n}"))
     assert (door.met[None], sum(door.met.values()), door.buys) == (1, 3, 3), door.met
-    monkeypatch.setattr(simcity, "FAULTY", 10**9)  #: and for none
+    monkeypatch.setattr(simcity_life, "FAULTY", 10**9)  #: and for none
     assert door.place(replace(order, order_id="o-4")).reason is None and door.met[None] == 2
 
 
 def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_shares_sold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity, "FAULTY", 10**9)
+    monkeypatch.setattr(simcity_life, "FAULTY", 10**9)
     life, seen = (
         simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH)),
         list[object](),
@@ -464,8 +465,8 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         (book, "_settle", lambda *_: None, ["left working"], 0),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0),
-        (simcity, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
-        (simcity, "_Counted", lambda _, rng: WORLD(SHORT, rng), ["inside its day's range"], 0),
+        (simcity_life, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
+        (simcity_life, "_Counted", lambda _, rng: WORLD(SHORT, rng), ["inside its day's range"], 0),
         (book, "_unless_killed", lambda *_: None, ["nothing reaches the", "drill is on the"], 4),
     ],
 )
