@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import re
 import tomllib
 from datetime import date, timedelta
 from decimal import Decimal
@@ -50,6 +51,8 @@ def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
 # outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
 PINNED: dict[str, str] = {
     "bollinger_squeeze": "17ee5331ac438f40",
+    "brock_lakonishok_lebaron_trb": "ad85e1980298f565",
+    "brock_lakonishok_lebaron_vma": "f13c77fb02936de1",
     "clenow_momentum": "445d61ba0c4fa625",
     "connors_percent_b": "c0a6ebcfcd27e3f4",
     "connors_rsi2": "e49cc20b59ae9a43",
@@ -103,3 +106,21 @@ def _decides_as_its_twin_and_pin(name: str) -> None:
         print_.update(repr(mine).encode())
     assert seen >= {"BUY", "SELL"}, f"{name}: the five fixture series never buy and sell"
     assert PINNED.get(name) == print_.hexdigest()[:16], f"{name}: {print_.hexdigest()[:16]}"
+
+
+#: The old desk's families entered as sets of rows, each row's source opening "QUARRY <family>:".
+QUARRY = {"technical": {"brock_lakonishok_lebaron_vma", "brock_lakonishok_lebaron_trb"}}
+
+
+def test_quarry_rows_carry_hand_derived_cases() -> None:
+    """Each QUARRY row is in its family's set, names its author's year and no figure (the old
+    desk's numbers are never read), has no Python twin, and a hand case that buys and then sells."""
+    found: dict[str, set[str]] = {}
+    for name, row in BOOK.items():
+        if (said := row["source"]).startswith("QUARRY "):
+            found.setdefault(said[7:].partition(":")[0], set()).add(name)
+            assert re.search(r"\(\d{4}\)", said) and not re.search(r"\d%", said), name
+            assert name not in RULES and any(
+                "1, 0" in ", ".join(map(str, case["wants"])) for case in row["cases"]
+            ), name
+    assert found == QUARRY
