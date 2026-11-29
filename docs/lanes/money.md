@@ -785,3 +785,6 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 
 ### 2026-11-29 — the thin-gain flag takes its gain from `orders.expected_gain` (#2591)
 - Options: a gain field on Decision (invents a forecast no rule makes); the line's mean daily move, already on main (chosen). strategy.py untouched. TRD-10: it flags and still sends.
+
+### 2026-11-29 — his three trend rules head the zoo (money-zoo-his-trend)
+- The daily zoo gives a line to the first rule that buys it. Options: add them last (they would get only lines 23 earlier rules left, maybe none on Monday); first (chosen: he asked for them to trade Monday). One share, one switch, as every zoo rule.
