@@ -542,6 +542,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
       hours roll to one 2h bar, and a 2h bar never crosses the session break
       {id: data-trawl-2h; files: desk/spans.py, desk/rollup.py, tests/unit/test_spans.py, tests/unit/test_rollup.py; waits: 2026-12-03; check: tests/unit/test_rollup.py::test_two_hour_bars_roll_from_the_hour_inside_the_session}
+- [ ] The predecessor's requirements traced (O185, his Sun 29 Nov 19:0x): its 248 V2 requirement ids enter as data,
+      a table each id's trace to a box or a refusal, read by a test that fails on any untraced id; a privacy review
+      of the copy first; no eleventh document
+      {id: data-v2-trace; files: tests/guards/test_requirements_trace.py, tests/guards/requirements_v2.tsv; waits: 2026-12-03; check: tests/guards/test_requirements_trace.py::test_every_v2_requirement_is_traced}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1306,6 +1310,9 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
       95% and a fully busy PC still runs one worker
       {id: grid-trawl-tune95; files: lab/tune.py, tests/unit/test_lab_tune.py; waits: 2026-12-03; check: tests/unit/test_lab_tune.py::test_the_ceiling_is_95_percent_and_load_never_stops_the_pass}
+- [ ] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
+      rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
+      {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
 ### The rungs lane's book
 
@@ -1855,6 +1862,10 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       ends the next begins, beside the ladder and never under its lock, at below-normal priority, its rate and ETA
       in the hourly report. Its drive fails first on a planted finished pass with no successor started
       {id: runner-trawl-job; files: runner:daily.py, drives:drive_trawljob.py; after: grid-trawl-pass; waits: 2026-12-03; check: drives:drive_trawljob.py}
+- [ ] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
+      the one door, once per job per hour, and the hourly report names every job late over 60 minutes; no new loop
+      or seat. Its drive fails first on a planted job 61 minutes late that the report does not name
+      {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
 
 ## The requirements
 
