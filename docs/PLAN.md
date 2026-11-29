@@ -565,6 +565,12 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
+- [ ] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
+      the desk's supertrend_10_3, trend_50_200 and breakout_20_10 enter the zoo as daily MACHINERY TESTS (one share,
+      one switch, off by default, canon B6: never evidence) on the desk's own lines, each with its source; a read-only
+      study (29 Nov) found them the steadiest of 33 rules at cutting falls, never proven. Gate, written first: each of the
+      three is in the zoo by name and decides on daily bars; the SimCity census names them
+      {id: money-zoo-his-trend; files: desk/intraday.py, tests/unit/test_intraday_zoo.py, desk/simcity*.py, tests/unit/test_simcity*.py; check: tests/unit/test_intraday_zoo.py::test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars}
 - [x] FIRST-LIGHT: the day's rate is kept once (coordinator 169, 22:1x; tag: the first governor slot, coordinator 173): desk-day FAILED 21:43 and 21:48 Mon 23 Nov,
       'USD was kept at 0.764701, not 0.764175': each step fetches the rate again and the day's record refuses
       a second figure, so no paper trade is placed. The day's rate is fixed at its first record and later steps
