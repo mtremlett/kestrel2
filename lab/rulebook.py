@@ -13,13 +13,17 @@ import hashlib
 import importlib
 import json
 import tomllib
+from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import desk
-from desk.strategy import STRATEGIES, VARIANTS, Rule
-from lab import variants
+from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
+from lab import universe, variants
 from lab.spec import Spec, SpecRule
+
+if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types only
+    from lab.cell import Cell
 
 DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
@@ -96,3 +100,18 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
+
+
+def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
+    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
+    register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
+    `trials.rule_hash` finds no class `Variant`), over one window. Enter their `trials.name`s
+    in the register before any is run (B6)."""
+    from lab.cell import Cell  # the cycle: cell reads the book, so it is read when asked
+
+    return tuple(
+        Cell(name, line, start, end)
+        for line in universe.WATCHLIST
+        for name, make in rules(folder).items()
+        if make.declared.bar is Timeframe.DAILY and name not in VARIANTS
+    )
