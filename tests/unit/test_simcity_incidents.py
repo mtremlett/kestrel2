@@ -399,8 +399,7 @@ def test_a_venue_never_refreshed_is_refused_naming_its_line_and_without_that_is_
 ) -> None:
     """24 November: desk-day Stale, AAPL: no US bars held, never refreshed; the census counts it."""
     never = simcity_incidents.NEVER
-    monkeypatch.setattr(simcity, "EVENTS", ((never, simcity_incidents.never_refreshed),))
-    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: lived on a plain morning
     kept = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert never not in str(kept.broken) and never in kept.census["day.run"]
     fresh = Kept(NOW.date(), NOW, 1, {}, frozenset())
