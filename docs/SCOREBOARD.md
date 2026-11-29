@@ -855,6 +855,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-26 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2227 R-RUNNER-366 built: chain.report writes the plateau centre per rule and line, PRE-REVIEW. |
 | 2026-11-27 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2247 R-RUNNER-367 done: lab.chain command, called by the sweep's pass. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2430 grid-week-clone: a pass on a clone behind main is refused by name; failed cells say why in the log. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2638 grid-week cause found: 2,810 failures were one old-code error; wait set to 2026-11-28. |
 
 ### RUNGS
 
