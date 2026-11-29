@@ -3217,3 +3217,27 @@ same way; it replaces nothing but the PC's missing system files. **Measured:** d
 a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
 test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
 `test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+
+## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
+He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
+ladder". The operator seat named the stream TRAWL. Its cards wait for 2026-12-03, after Thursday's weekly reset.
+The gap map is `kestrel2_notes/backtest-gap-map.md`: of 27 items, 6 exist, 11 are partial and 10 are missing.
+Decided by rule, with no question to him:
+(1) **One engine, no second backtester** (B2, pattern 8). The old desk's `mark_the_trend/backtest.py --mode
+123456` (an untested 8,791-line engine; its last full run crashed on 26 Apr with 0 winners) is a quarry. Only
+its presets idea is ported (6, 10 and 20 values per dimension, then every value) and its 100,000 combo
+budget. His rules become rows of the spec book, run by the fast engine already held to the desk's.
+(2) **Every setting is a trial, entered before the run** (B6). With millions of trials the luck bar rises,
+so a winner is a plateau's centre, judged on its worst fold and its deflated Sharpe. A daily Sharpe over 2 is
+flagged, never a winner.
+(3) **Rows over 1,000 variants are held to the desk's engine on their corners, published setting and quick
+sample.** The alternative, every one of 19,306 EMA_CROSS pairs, would break the test's 20 s. Rows on main
+keep every variant held.
+(4) **No GPU card.** LAD-15 stays dropped. The trawl's measured ETA (grid-trawl-eta) is the benchmark A4 asks
+for, and a GPU card is written only if exhaustive needs more than a weekend on the CPU.
+(5) **The memory ceiling rises to 95%** (his ask). Load shrinks the workers and never stops them (his 29 Nov
+ruling). `lab/tune.py` is no guard, so this loosens nothing of his.
+(6) **AVWAP's earnings anchor is not carded.** There is no free source of earnings dates, and paid data waits
+for profit.
+(7) **New modules are registered by the box that writes them.** `test_every_module_is_registered_in_the__manifest`
+refuses a registered module that is absent, and a lane may add its own module lines.
