@@ -70,10 +70,12 @@ def test_a_receipt_says_each_newest_bar_that_arrived_once_and_survives_a_kill(
     day = tmp_path / receipt.RECEIPTS / "2026-11-16.jsonl"
     with day.open("a", encoding="utf-8") as out:
         out.write('{"at": "torn')  # a kill in the middle of a line
-    (tmp_path / receipt.RECEIPTS / receipt.SEEN).unlink()  # a kill before the record was swapped in
-    assert receipt.write(tmp_path, NOW, [], [], held) == held  # said again, never lost
+    assert receipt.write(tmp_path, NOW, [], [], held) == {}  # a torn line is skipped, none lost
     rows = day.read_text("utf-8").splitlines()
-    assert json.loads(rows[-1])["arrived"] == held and len(rows) == 4
+    assert len(rows) == 4 and "torn" in rows[2]
+    with day.open("w", encoding="utf-8") as out:  # the whole last line killed away
+        out.write("")
+    assert receipt.write(tmp_path, NOW, [], [], held) == held  # said again, never lost
 
 
 def test_a_session_no_daily_source_holds_is_bridged_from_the_five_minute_bars_held(

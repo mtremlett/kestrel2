@@ -16,18 +16,26 @@ NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 def test_a_reader_holding_the_receipt_never_refuses_the_keeper(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows refuses a replace of an open file: the receipt is never replaced, and a torn
-    record says the arrivals again."""
+    """Windows refuses a replace of an open file: the receipt only ever grows by an append."""
 
-    def refused(self: Path, *_: object) -> Path:
-        raise PermissionError(f"{self} is held open by a reader")
+    def refused(*_: object) -> object:
+        raise PermissionError("held open by a reader")
 
     receipt.write(tmp_path, NOW, ["one"], [], {"X:A 5m": "t 1"})
     folder = tmp_path / receipt.RECEIPTS
-    monkeypatch.setattr(Path, "replace", refused)
-    with (folder / "2026-11-23.jsonl").open("rb"), (folder / receipt.SEEN).open("rb"):
+    for name in ("replace", "rename", "write_text", "write_bytes"):
+        monkeypatch.setattr(Path, name, refused)
+    day = folder / "2026-11-23.jsonl"
+    with day.open("rb"):
         assert receipt.write(tmp_path, NOW, ["two"], [], {"X:A 5m": "t 2"}) == {"X:A 5m": "t 2"}
-    lines = (folder / "2026-11-23.jsonl").read_text("utf-8").splitlines()
-    assert [json.loads(ln)["done"] for ln in lines] == [["one"], ["two"]]
-    (folder / receipt.SEEN).write_text('{"X:A', encoding="utf-8")  # killed mid-write
-    assert receipt.write(tmp_path, NOW, [], [], {"X:A 5m": "t 2"}) == {"X:A 5m": "t 2"}
+    assert [json.loads(ln)["done"] for ln in day.read_text("utf-8").splitlines()] == [
+        ["one"],
+        ["two"],
+    ]
+    assert sorted(p.name for p in folder.iterdir()) == [day.name]
+
+
+def test_the_first_call_of_a_day_reads_what_the_day_before_saw(tmp_path: Path) -> None:
+    """The newest bars are carried across midnight in the last whole line."""
+    receipt.write(tmp_path, NOW, ["one"], [], {"X:A 5m": "t 1"})
+    assert receipt.write(tmp_path, NOW.replace(day=24), [], [], {"X:A 5m": "t 1"}) == {}

@@ -2,12 +2,11 @@
 that did anything: what was done, what was missed and which newest bars ARRIVED (DQ-10, DQ-12).
 
 A bar arrived at the first call that found it as a line's newest bar of a span, and the receipt
-says its span, moment and source (as the store holds them) beside the call's time. What the last
-call saw is kept in `newest.json`, written AFTER the receipt line is appended: a keeper killed
-between the two, or in the middle of the write, says the arrivals again at its restart, never not
-at all. A receipt line torn by a kill is ended before the next is written. Nothing is replaced or
-renamed: Windows refuses that to a file a reader holds open (pattern 19, 23 Nov), and an append or
-an in-place write is never refused for it."""
+says its span, moment and source (as the store holds them) beside the call's time. What the call
+saw (`held`) is carried in its own receipt line, so one append says both: a keeper killed in the
+middle of the line leaves a torn line, skipped, and says the arrivals again at its restart, never
+not at all. A torn line is ended before the next is written. Nothing is replaced, renamed or
+rewritten: Windows refuses that to a file a reader holds open (pattern 19, 23 Nov)."""
 
 from __future__ import annotations
 
@@ -20,18 +19,19 @@ from desk import bars
 from desk.lines import Line
 
 RECEIPTS = "receipts"
-SEEN = "newest.json"  #: in `receipts`: each line's newest bar of each span, as the last call saw
 
 
 def _seen(folder: Path) -> dict[str, str]:
-    """The newest bars the last call saw, by line and span; none before the first call."""
-    if not (folder / SEEN).is_file():
-        return {}
-    try:
-        seen: dict[str, str] = json.loads((folder / SEEN).read_text("utf-8"))
-        return seen
-    except json.JSONDecodeError:  # a write torn by a kill: every arrival is said again
-        return {}
+    """The newest bars the last whole receipt line saw, by line and span; none before the first."""
+    for day in sorted(folder.glob("*.jsonl"), reverse=True):
+        for row in reversed(day.read_text("utf-8").splitlines()):
+            try:
+                held: dict[str, str] | None = json.loads(row).get("held")
+            except json.JSONDecodeError:  # a line torn by a kill: the one before it is the last
+                continue
+            if held is not None:  # a line of the earlier form carries none
+                return held
+    return {}
 
 
 def newest(hot: Path, lines: Sequence[Line]) -> dict[str, str]:
@@ -54,11 +54,12 @@ def write(
     """The call's receipt line, with the bars of `held` that are new since the last call; given
     back: those arrivals."""
     (folder := home / RECEIPTS).mkdir(exist_ok=True)
-    arrived = {name: said for name, said in held.items() if _seen(folder).get(name) != said}
-    line = json.dumps({"at": now.isoformat(), "done": done, "missed": missed, "arrived": arrived})
+    seen = _seen(folder)
+    arrived = {name: said for name, said in held.items() if seen.get(name) != said}
+    fields = {"at": now.isoformat(), "done": done, "missed": missed, "arrived": arrived}
+    line = json.dumps({**fields, "held": held})
     path = folder / f"{now.date()}.jsonl"
     torn = path.is_file() and not path.read_bytes().endswith(b"\n")
     with path.open("a", encoding="utf-8", newline="\n") as out:
         out.write(("\n" if torn else "") + line + "\n")
-    (folder / SEEN).write_text(json.dumps(held), encoding="utf-8")
     return arrived
