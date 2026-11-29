@@ -13,10 +13,13 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import StringIO
 
+from desk.lines import Line
 from desk.rollup import Candle
 
 FROM_SHILLER = "shiller"
 JANUARY_1901 = date(1901, 1, 1)
+#: A reference series, never traded: its months sit as daily-span bars on their first day.
+LINE = Line("SPXTR", "US", "USD", 1, underlying="S&P 500 total return", source="Shiller")
 _TENTHOUSANDTH = Decimal("0.0001")  #: the store keeps every price to a ten-thousandth
 
 
