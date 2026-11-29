@@ -252,7 +252,7 @@ EVENTS: tuple[Event, ...] = (
     (simcity_incidents.OLD, simcity_incidents.old_records),
     (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
     (simcity_incidents.LINK_LOST, simcity_incidents.link_lost),
-    (simcity_incidents.HISTORY_CUT, simcity_incidents.data_faults),
+    *simcity_incidents.DATA_EVENTS,
 )
 
 

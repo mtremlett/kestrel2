@@ -368,16 +368,18 @@ def test_a_line_the_broker_cannot_define_is_untradeable_not_missed_and_without_t
     assert any(simcity_incidents.UNDEFINED in broken for broken in result.broken)
 
 
-def test_four_data_faults_are_refused_or_named_never_traded(
+def test_the_nights_events_live_the_four_data_faults(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    event = tuple(e for e in simcity.EVENTS if e[1] is simcity_incidents.data_faults)
-    assert len(event) == 1, "the night lives the four data faults"
-    monkeypatch.setattr(simcity, "EVENTS", event)
+    named = tuple(words for words, _ in simcity_incidents.DATA_EVENTS)
+    assert named == simcity_incidents.DATA_FAULTS
+    assert all(e in simcity.EVENTS for e in simcity_incidents.DATA_EVENTS)
+    monkeypatch.setattr(simcity, "EVENTS", simcity_incidents.DATA_EVENTS)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
         assert words not in str(result.broken), "GREEN: each fault is named by the desk"
+        assert words in result.census["day.run"], f"the census names: {words}"
     monkeypatch.setattr(history_write, "recent", lambda now: now)
     monkeypatch.setattr(store_parts, "_far", lambda *_: False)
     monkeypatch.setattr(history_write, "clashes", lambda *_: [])
