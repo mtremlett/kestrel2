@@ -129,3 +129,10 @@ def test_a_line_missing_a_session_is_a_gap_before_the_folds_start() -> None:
         folds.preflight([holed])
     #: 1% FAULT is published; over 1% is not
     assert folds.published(1, 100) and not folds.published(1, 99) and folds.published(0, 0)
+
+
+def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions() -> None:
+    bars = _bars(SHAPE)[4:7]  #: Tuesday to Thursday, 5 to 7 January 2010
+    late = (Cell("breakout_20_10", AAPL, bars[0].day, bars[-1].day), bars[2:])
+    said = [f"AAPL has no bar on {bar.day}, a session of US" for bar in bars[:2]]
+    assert folds.gaps([late]) == tuple(said)
