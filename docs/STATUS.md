@@ -250,9 +250,9 @@ pass runs each strategy on its declared universe (22 lines); all-on-all is `--tr
 its seconds: cold transfer 5,330 cells in 17 min, declared about 8 min, far inside the 48 h weekend (LAD-10 done).
 `lab/chain.py` (#2190, #2202, #2227; R-RUNNER-364 to 366), `python -m lab.chain` chains the EPON and LEV set tables older than their chain file (#2247; sweep's pass calls it, a failed chain does not fail the pass): a published set's variants at x2/3 and x3/2, `sweep` runs them under the set's plan, `report` writes each plateau's centre per rule and line (PRE-REVIEW). Remains: the real ladder refuses a variant name (R-GRID-9); 
 ### Next step
-grid-week (waits: 2026-11-28): the pass runs old code (pre-#1210) on the new-format store, so 2,810 of 5,325 cells fail
+grid-week (waits: 2026-12-06, seven days after runner ops restart the clone on current main): the pass runs old code (pre-#1210) on the new-format store, so 2,810 of 5,325 cells fail
 each hour (#1370, and 348 LSE/US stale `*.faults.csv` notes swept as phantom tickers until `held()` skipped them again, #1612, and again #2021 after #2007 dropped the filter; a failure now names its file, line and function; each pass line carries `why`, its three commonest errors, #1563, #1748: failed cells read `Invalid isoformat string: ''`, last written 21 Nov 03:27 under code 86bce5; a raising pass is logged and the week carries on, #1562). A pass on a clone behind main is now refused by name (`StaleClone`, #2430) and failed pass lines carry `why`. The week must restart unbroken once the runner updates
-its clone (R-GRID-8; frozen at 6793651f of 14 Nov, main's code runs these cells fine, #1555, #1700): 7 days not before 29 Nov, then read `sweep.unbroken(Path(KESTREL2_DATA))`.
+its clone (R-GRID-8; frozen at 6793651f of 14 Nov, main's code runs these cells fine, #1555, #1700): 7 days not before 6 Dec, then read `sweep.unbroken(Path(KESTREL2_DATA))`.
 The 2,810 failures were one cause (#2638): the clone's pre-#1210 code read the new-format store (`Invalid isoformat string: ''`); main runs the cell clean (29 Nov), nothing more to fix in lab/batch.py, and old journals heal on a full pass (#2007). The week log has no pass 15 Nov 11:22 to 21 Nov 00:21 UTC and none after 21 Nov 22:25; log and err files are empty, so the 15 Nov stop's trigger is unproven. Restart the job from current main (runner ops). Every other box is ticked. Open: R-DATA-7 (`batch.stored` now reads through `universe.read`, #618; remains: a cell keeping
 `History.moves` and `.rescaled` in its record, which changes the cell's record and key), R-RUNGS-2 (declared sweep enters every cell in the register), R-RUNGS-4.
 ### Done for other lanes
@@ -261,6 +261,7 @@ The 2,810 failures were one cause (#2638): the clone's pre-#1210 code read the n
 - R-RUNNER-365: done in #2202
 - R-RUNNER-366: done in #2227
 - R-RUNNER-367: done in #2247
+- R-RUNGS-53: done in #2648 (`lab/cell.py` trades an overnight rule once per buying close)
 - R-RUNNER-451: #2021; R-RUNNER-465: #2073; R-RUNNER-474: #2104; R-DATA-61: #1555; R-RUNGS-34 rule half #1700, pound half #1683
 - R-RUNNER-89: #281; R-RUNNER-128: #360; R-RUNNER-140: #330; R-RUNNER-164: #397; R-RUNNER-167: #359; R-RUNNER-170: #372; R-RUNNER-112: #449
 ### Requests to MONEY
