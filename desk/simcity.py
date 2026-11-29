@@ -227,6 +227,16 @@ def _through(life: _Life, on: date) -> bool:
         "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
     )
     life.promise("the day of a gap through a stop is recorded", record.profit is not None)
+    buy = next(f for f in reversed(book.fills(life.desk)) if f.symbol == symbol and f.quantity > 0)
+    line = next(x for x in life.market if x.symbol == symbol)
+    fx, stop = book.rate(life.desk, line.currency, buy.day), orders.stop_under(line, buy.price)
+    for f in sold:
+        priced = Order(buy.order_id, line, -f.quantity, buy.price, fx, stop)
+        halted = any(h.why.startswith(f"{f.order_id}:") for h in halt.kept(life.desk))
+        life.promise(
+            "a gap through a stop is judged at collect against the loss limit",
+            halted == orders.gapped(priced, f.price, life.room),
+        )
     return True
 
 
