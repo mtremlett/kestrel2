@@ -709,3 +709,7 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 ### 2026-11-29 — a fold's wording, not its code (#2670)
 - R-RUNGS-45: options (a) change the wording only, (b) also delete `Folded.trials`. Took (a): the request asks only for wording, and deleting the property changes behaviour, which canon A8 forbids mixing with a wording change. `Folded.trials` and test_lab_folds.py:87's comment stay as found, not fixed.
 - rungs-grid-chain claim gap again: runner ops widens the claim or re-cards under GRID (his standing ruling; options as in #2652).
+
+### 2026-11-29 — #2715 closed on the churn guard; a claim gap recorded (#2717)
+Runner ops' ruling (his 13 Nov: "please always go with recommended to avoid waiting for me to attend"): rungs-grid-chain needs lab/chain.py and tests/unit/test_lab_chain.py. Options: (a) edit them here, (b) record it for runner ops to widen the box's claim. Took (b): neither file is in this session's claim.
+#2715 (the pre-flight counts a market's holes from the cell's start) was red on the churn guard alone: `lab/market.py` would hold three fixes in ten changes and FAILURE_PATTERNS names no mechanism. Options: (a) retitle it `feat`, (b) leave it open and red, (c) close it with the mechanism named and keep its branch. Took (c): (a) is a relabel the canon forbids (A3), (b) leaves a red slot the runner re-hands, and the guard says a lane records the finding and ends.

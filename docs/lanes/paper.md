@@ -668,3 +668,6 @@ Options: move conformance's id instead (rejected: it is pinned in clearance and 
 
 ### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
 Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
+
+### 2026-11-29 — stops listed on both sides; the zoo's stop placement held back (#2724)
+Options: ship the zoo buy's stop under the zoo's client piecemeal (a blind review BLOCKED it: fills, report, clearance, cancel, sale and _putback still ask as the desk, so a one-share zoo buy would stop all trading, pattern 20), or land only the listing. Listing chosen; the listing is inert today. Remains: one change across placing, clearance, reports and the sale path; `desk/restop.py` raises ValueError on a zoo-only stop until money-side-protocol tells the sides apart.

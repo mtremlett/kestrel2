@@ -1187,7 +1187,9 @@ his PC with the desk's own client id (222), never 4001.
       between the two. A zoo buy's stop rests under the zoo's client; the paper account's stops list each side's
       stops as the pretend broker does. Paper only; edits only, no new desk/ file. Money path: A6 blind review.
       Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
-      the desk's stop untouched, and the stops listed on both sides
+      the desk's stop untouched, and the stops listed on both sides.
+      Remains (#2724 landed the listing of both sides): a zoo buy's stop under the zoo's client, with fills, report,
+      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py, perhaps desk/book.py)
       {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
@@ -1555,8 +1557,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] A market short of its window refuses the set: the pre-flight counts a market's holes from the cell's
       start, not from the market's own first bar (EPON canary premortem, 29 Nov: ISF begins 2009-01-02,
       253 of EPON's 346 London lines are older, 29 of 1,040 sampled cells FAULT at market)
-      {id: rungs-market-preflight; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
-- [ ] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
+      {id: rungs-market-preflight; waits: operator; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
+- [x] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
       (`ladder_parts._resolve`): no day is judged without its market (DECISIONS 29 Nov, options and reason).
       ISF's own history to its listing, 28 Apr 2000, is DATA's (IBKR first); until it is held the
       London cells start at ISF's first held bar
@@ -1883,7 +1885,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
       {id: runner-preflight-once; files: runner:preflight.py, drives:drive_preflightonce.py; check: drives:drive_preflightonce.py}
-- [ ] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
+- [x] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
       built its commit (sweep 272/272) and the 20:03 restart cut it before landing; each start since took its folder
       for a kestrel2 lane's, named its branch lane/<folder>, pushed to a remote the runner's repository lacks ('origin'
       does not appear) and could not tidy it, so the work sat stranded until runner ops landed it by hand. A RUNNER
