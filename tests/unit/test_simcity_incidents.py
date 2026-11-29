@@ -26,6 +26,7 @@ from desk import (
     keeper,
     keeper_live,
     paper,
+    placing,
     simcity,
     simcity_incidents,
     simcity_parts,
@@ -433,3 +434,18 @@ def test_a_slow_reason_read_never_ends_the_conformance_round_and_without_that_is
     monkeypatch.setattr(conformance, "TimeoutError", KeyError, raising=False)  #: the handling gone
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SLOW_REASON in broken for broken in result.broken)
+
+
+def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: zoo orders waited 120 s each in the rehearsal; its shut door gives 3 s."""
+    event = ((simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SHUT_WAIT not in str(result.broken)
+    assert simcity_incidents.SHUT_WAIT in result.census["day.run"]
+    monkeypatch.setattr(placing, "SHUT_SECONDS", paper.FILL_SECONDS)  #: the short wait gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)
