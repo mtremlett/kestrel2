@@ -632,6 +632,11 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2528 data-collector earnings cross-check built, tested, blind-reviewed. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2552 data-monitor: gap fill asks the broker first for intraday cells (one step, not ticked). |
 
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2578 data-monitor: one test assertion added (a missing golden day turns the monitor red); no box finished. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2575 data-monitor: the first red alarm names the model it wakes (Opus new kind, Sonnet seen kind). |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2553 data-ibkr-capacity: the ramp no longer rises on a short round; box not finished. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2585 data-monitor: stale intraday spans are now filled by the 5-minute monitor. |
+
 ### LADDER (until 13 November; since then GRID and RUNGS)
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
