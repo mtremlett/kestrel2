@@ -63,8 +63,9 @@ def test_a_round_hands_the_day_each_lines_live_price_from_the_fast_store(
             opened + timedelta(minutes=30): 4,
         }
         store.five(YARDSTICK, [Five(t, *(Decimal(p),) * 4, 1) for t, p in at.items()])
-    rounds._round(replace(desk, hot=hot), None, "LSE", opened + timedelta(minutes=32))  # type: ignore[arg-type]
-    assert seen == [{"VUAG": Decimal(3)}]
+    for minutes in (3, 30, 32):  #: no bar of today ended yet; one ends exactly now; one forming
+        rounds._round(replace(desk, hot=hot), None, "LSE", opened + timedelta(minutes=minutes))  # type: ignore[arg-type]
+    assert seen == [{}, {"VUAG": Decimal(3)}, {"VUAG": Decimal(3)}]
 
 
 def test_a_held_line_left_out_of_a_round_is_told_apart_with_its_stop(
