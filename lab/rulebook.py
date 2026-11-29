@@ -13,12 +13,14 @@ import hashlib
 import importlib
 import json
 import tomllib
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import desk
-from desk.strategy import STRATEGIES, VARIANTS, Rule
-from lab import variants
+from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
+from lab import universe, variants
+from lab.cell import Cell
 from lab.spec import Spec, SpecRule
 
 DESK = Path(desk.__file__).parent  #: the folder of eponymous files
@@ -96,3 +98,15 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
+
+
+def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
+    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book, variants
+    and catalogue rows too, over one window: the cells the grid owes him, so no line he holds
+    goes unjudged. Enter their `trials.name`s in the register before any is run (B6)."""
+    return tuple(
+        Cell(name, line, start, end)
+        for line in universe.WATCHLIST
+        for name, make in rules(folder).items()
+        if make.declared.bar is Timeframe.DAILY
+    )

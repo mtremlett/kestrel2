@@ -14,7 +14,7 @@ import desk
 from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS, _run
-from lab import rulebook, spec, variants
+from lab import rulebook, spec, trials, universe, variants
 from lab.cell import Cell
 from lab.rulebook import CATALOGUE
 
@@ -114,3 +114,20 @@ def test_the_spec_book_is_read_once_per_text_and_an_edited_file_is_read_again(
     assert rulebook.specs(book) == first and parsed[0] == once, "the same text parsed again"
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     assert rulebook.specs(book)["donchian_channel_breakout"].source.startswith("R. Faith")
+
+
+def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path) -> None:
+    first, last = date(2020, 1, 2), date(2026, 11, 27)
+    made = rulebook.held_cells(first, last)
+    daily = {n for n, r in rulebook.rules().items() if r.declared.bar.name == "DAILY"}
+    assert {*STRATEGIES, *VARIANTS} <= daily
+    assert {(c.line, c.strategy) for c in made} == {
+        (ln, n) for ln in universe.WATCHLIST for n in daily
+    }
+    assert len(made) == len(universe.WATCHLIST) * len(daily) == len(set(made)), "each once"
+    register = tmp_path / "trials"
+    trials.start(register)
+    trials.ask(register, "his 22")
+    #: a desk variant is a made class (`Variant`): the register cannot hash its code yet (Remains)
+    named = [c for c in made if c.strategy not in VARIANTS]
+    assert trials.enter(register, "his 22", [trials.name(c) for c in named]) == len(named)
