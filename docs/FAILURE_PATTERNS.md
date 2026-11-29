@@ -155,10 +155,10 @@ promises pin a refusal's wording, were fixed with it each time (#1755, #1909, #2
 → *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text, not a type.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
-to a file outside it instead of stopping: #857 rewrote a lab test outside its card, and #902
-renamed its new test to another lane's name (19 November).
-→ *Caught by:* the runner disarms a pull request whose Claim line is not the claim its card
-gave, so it never lands; a card's files are fixed only by runner ops, with the cause.
+outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).
+Twin: a claim too narrow from the start (#2608 changed the Broker interface, its caller unclaimed).
+→ *Caught by:* the runner disarms a PR whose Claim line is not its card's (runner ops alone fix a
+card's files); K1 holds an interface box until it names each `Class.member` and claims its callers.
 
 **22. The done request handed out again.** A request found already met on main is left
 open in the lane's list, so every later session checks it again and lands an empty change:
