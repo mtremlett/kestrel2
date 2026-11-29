@@ -395,7 +395,7 @@ def leveraged(lines: Sequence[Line]) -> tuple[Line, ...]:
 def told(home: Path, said: str, now: datetime, door: Callable[[], messenger.Post]) -> str:
     """A finished set's summary sent once a day for each `SET` line it ends with (a set judged
     again to another answer is told again), through `messenger.send`, its record in the ladder's
-    folder; a set with no `SET` line (stopped, or cells left unjudged) is not told. Its line says
+    folder; a set with no `SET` line (cells left unjudged) is not told. Its line says
     the message's number, or why his phone was not told."""
     ended = [one for one in said.split(NL) if one.startswith("SET ")]
     if not ended:

@@ -166,6 +166,7 @@ def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
     assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
     capsys.readouterr()
     os.utime(table, (later + 5, later + 5))
+    (sets / "LEV.json").write_text(table.read_text())  #: both stale: a stop ends the run there
 
     def stopped(*_: Any, **__: Any) -> str:
         raise ladder_pool.Stopped("STOP")
