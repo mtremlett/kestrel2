@@ -709,3 +709,13 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 ### 2026-11-29 — a fold's wording, not its code (#2670)
 - R-RUNGS-45: options (a) change the wording only, (b) also delete `Folded.trials`. Took (a): the request asks only for wording, and deleting the property changes behaviour, which canon A8 forbids mixing with a wording change. `Folded.trials` and test_lab_folds.py:87's comment stay as found, not fixed.
 - rungs-grid-chain claim gap again: runner ops widens the claim or re-cards under GRID (his standing ruling; options as in #2652).
+
+### 2026-11-29 — #2715 closed on the churn guard (#2717)
+- Runner ops' claim gap for rungs-grid-chain (lab/chain.py, tests/unit/test_lab_chain.py), by his standing words "please always go with recommended to avoid waiting for me to attend". Options: (a) edit them here; (b) record it for runner ops to widen the claim. Took (b): neither file is in the claim.
+- #2715 tripped the churn guard on `lab/market.py` and FAILURE_PATTERNS names no mechanism for it. Options: (a) retitle it `feat` to pass (a relabel, canon A3); (b) leave it open and red (the runner re-hands a red slot); (c) close it with the mechanism named and keep its branch. Took (c). Reopens when an operator-started session records the pattern; rungs-market-preflight waits on the operator.
+
+### 2026-11-29 — a cell starts with its market's first bar (#2723)
+- A cell starts at the later of its own first bar and its market's. Options: (a) clamp the start in `_resolve`; (b) let the market rung skip days its market lacks; (c) hold London cells until ISF's full history is held. Took (a): one rule in the one place a start is resolved, no exception in a rung, no wait on DATA. His standing ruling (13 Nov).
+- A proxied cell is set beside the judged line's market (SPY's for VUAG), because every caller and the market rung already read it, and London's market must never clamp or refuse SPY's longer history.
+- A market the keeper refuses has no first bar. Options: (a) raise in `_resolve`, which drops the line from every pool and basket and loses the gap the basket names (#2293); (b) catch `keeper.Stale` there and leave the start to the cell's own bars; (c) clamp in each of `_resolve`'s four callers, outside the claim. Took (b): one exception type, reason on the line, and every path that sets a day beside the market reads it again and names the gap.
+- Runner ops' ruling: rungs-eponymous is held on R-RUNGS-40; widening rungs-grid-chain's claim is left to runner ops.

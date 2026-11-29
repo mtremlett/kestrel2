@@ -1326,3 +1326,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2636 RUNGS R-RUNGS-49: the desk's Keltner block no longer fires on a close exactly on its band; the fast engine matches the desk with no tie list.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2670 RUNGS R-RUNGS-45: lab/folds.py docstrings agree that a fold is no trial.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2724 PAPER paper-zoo-stop-rests step 1: the paper account's stops list both sides, as the pretend broker's do; no box ticked.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2717 RUNGS rungs-market-preflight: #2715 closed on the churn guard, its mechanism written for a pattern; no box ticked.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2723 RUNGS rungs-market-start: a cell starts no earlier than its market's first bar; no day judged without its market.
