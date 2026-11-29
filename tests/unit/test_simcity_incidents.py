@@ -21,10 +21,12 @@ from desk import (
     day_money,
     day_parts,
     gateway,
+    history_write,
     incidents,
     keeper,
     keeper_live,
     paper,
+    pnl,
     simcity,
     simcity_incidents,
     simcity_parts,
@@ -343,3 +345,23 @@ def test_records_kept_before_the_fx_columns_are_read_and_without_that_the_scenar
     monkeypatch.setattr(day_parts, "BEFORE_FX", ["the read of 16 November is gone"])
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.OLD in broken for broken in result.broken)
+
+
+def test_four_data_faults_are_refused_or_named_never_traded(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    event = tuple(
+        (words, simcity_incidents.data_faults) for words in simcity_incidents.DATA_FAULTS[:1]
+    )
+    monkeypatch.setattr(simcity, "EVENTS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert words not in str(result.broken), "GREEN: each fault is named by the desk"
+    monkeypatch.setattr(history_write, "recent", lambda now: now)
+    monkeypatch.setattr(simcity_incidents, "moves", lambda *_: ())
+    monkeypatch.setattr(history_write, "clashes", lambda *_: [])
+    monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
+    result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert any(words in broken for broken in result.broken), f"RED without: {words}"

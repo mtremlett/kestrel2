@@ -1,14 +1,21 @@
 """simcity_incidents: SimCity's scenario for the night of 23 November, when desk-day died on
-ValueError 'not the desk's records' (the live records.csv was written before the FX columns)."""
+ValueError 'not the desk's records' (the live records.csv was written before the FX columns), and
+its four data faults (R-RUNNER-336): a window cutting a history, a unit change, a rolled bar
+against a held one, the hourly P&L on mixed bases."""
 
 from __future__ import annotations
 
 import csv
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import day_parts
+from desk import day_parts, history_write, pnl
+from desk.broker import Fill
+from desk.lines import LINES
+from desk.rollup import Candle
+from desk.store import Bar
+from desk.store_parts import moves
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -30,4 +37,61 @@ def old_records(life: _Life, on: date) -> None:
     except ValueError:  #: the refusal of 23 November: the promise fails, the day goes on
         read = False
     life.promise(OLD, read)
+    life.live(on)
+
+
+HISTORY_CUT = (
+    "the keeper's roll window starts on a Monday, so it never cuts a week of a line's history"
+)
+UNIT_CHANGE = "a day in pence among pounds is named a move the market did not make, and parked"
+DISAGREE = "a rolled bar that disagrees with a held one is named, never written over the held"
+BASES = "the hourly P&L names each figure's base, a held line's close and a bought line's buy"
+DATA_FAULTS = (HISTORY_CUT, UNIT_CHANGE, DISAGREE, BASES)
+_LINE = next(x for x in LINES if x.symbol == "VUAG")
+_EQQQ = next(x for x in LINES if x.symbol == "EQQQ")
+
+
+def _window(now: datetime) -> bool:
+    asked = [now + timedelta(days=n) for n in range(7)]
+    return all(
+        w.weekday() == 0 and w.hour == 0 and asked_ - w >= history_write.ROLL_REACH
+        for asked_, w in ((a, history_write.recent(a)) for a in asked)
+    )
+
+
+def _unit() -> bool:
+    day, price = date(2026, 11, 2), Decimal(100)
+    shown = [price, price, price * 100, price]
+    kept = [Bar(day + timedelta(n), c, c, c, c, 1) for n, c in enumerate(shown)]
+    return moves(_LINE, kept) == (kept[2].day, kept[3].day)
+
+
+def _rolled(life: _Life) -> bool:
+    start, price = datetime(2026, 11, 2, 8, tzinfo=UTC), Decimal(100)
+    keep = history_write.keeper(life.desk / "rolled-bars.db", {_LINE.symbol: 1})
+    fives = tuple(Candle(start + timedelta(minutes=5 * n), price, price, price, price, 1, "ibkr")
+                  for n in range(24))  # fmt: skip
+    keep(_LINE, "5m", fives)
+    keep(_LINE, "15m", (Candle(start, price, price, price, price + 1, 9, "ibkr"),))
+    told = history_write.clashes(life.desk / "rolled-bars.db", _LINE, start + timedelta(days=1))
+    return told == [f"{_LINE.symbol} 15m 2026-11-02 08:00: rolled and held differ"]
+
+
+def _bases() -> bool:
+    mon, fri = date(2026, 11, 16), date(2026, 11, 13)
+    buy = Fill("e3", "o3", _EQQQ.symbol, 1, Decimal(310), mon)
+    closes = {_LINE.symbol: Decimal(100), _EQQQ.symbol: Decimal(300)}
+    last = {_LINE.symbol: Decimal(101), _EQQQ.symbol: Decimal(312)}
+    text = pnl.report(datetime(2026, 11, 16, 14, tzinfo=UTC), fri, LINES, {_LINE.symbol: 10},
+                      [buy], closes, last, {}, Decimal(1000), pnl.Mood.TRADING)  # fmt: skip
+    rows = [x for x in text.splitlines() if " sh " in x]
+    return len(rows) == 2 and all("since" in x for x in rows) and "since bought" in text
+
+
+def data_faults(life: _Life, on: date) -> None:
+    """Four data faults, each driven through the desk's own door: the desk names or refuses it."""
+    life.promise(HISTORY_CUT, _window(datetime.combine(on, datetime.min.time(), UTC)))
+    life.promise(UNIT_CHANGE, _unit())
+    life.promise(DISAGREE, _rolled(life))
+    life.promise(BASES, _bases())
     life.live(on)
