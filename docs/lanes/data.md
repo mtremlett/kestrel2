@@ -8,6 +8,10 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
+### 2026-11-29 — IAD and JMGI retired, IHG corrected (DATA, #2605)
+
+Decided: IHG is London's pound line (ISIN GB00BHJYC057, from the exchange and brokers' pages), not dollars. IAD and JMGI are real London trusts but the broker names neither and no broker name or ISIN is on record, so `lab/universe.py` RETIRED holds them with the reason. Options: (a) keep them and wait for the broker's name; (b) retire with reason. Chose (b), the box's own wording and the standing ruling "always go with recommended". They return if the broker's name is recorded. The list is 345 London lines, 2,063 in all.
+
 ### 2026-11-13 to 14 — the first day's decisions, folded (the oldest settled entries)
 
 Sixteen entries (some bullets since dropped), each settled and built, folded into one; git keeps every word (the file
