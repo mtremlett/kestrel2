@@ -881,11 +881,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       zoo setting; the zoo refused at its 21st line and not at the desk's 6th; the desk still refused at its 6th
       Remains (#2177): the intraday zoo round passes no round cap to day._send (desk/running.py:336, up to 20 one-share buys a step; R-MONEY-78).
       {id: money-zoo-cap-20; files: desk/orders.py, tests/unit/test_orders*.py, tests/unit/test_day_standing.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th}
-- [ ] One order cap per desk step, MONEY's half (card money-step-round, R-RUNNER-576; coordinator 333, Sat 28 Nov,
+- [x] One order cap per desk step, MONEY's half (card money-step-round, R-RUNNER-576; coordinator 333, Sat 28 Nov,
       before Mon 30 Nov 08:00, pattern 24): a day round and the again round take the step's one round list, as the
       intraday round does, so every send of a step counts against the one paper.MAX_ORDERS (7 market orders, 120 s
       each, under the step's 900 s); unhanded, a round keeps its own list as today. Money path: A6 blind review.
       Gate, written first: a day round handed a list already holding MAX_ORDERS sends nothing and carries its orders
+      Done (#2547): day.trade takes the step's list; remains in PAPER's paper-step-one-cap (running.py hands it to _round, again rounds, _intraday).
       {id: money-step-round; files: desk/rounds.py, desk/day.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_again.py::test_a_round_handed_a_full_step_list_sends_nothing_and_carries_its_orders}
 - [ ] SimCity covers four data faults (card simcity-data-gaps, R-RUNNER-336; his Thu 19 Nov 13:00 ask 5): (1) a
       keeper window cutting a line's full history; (2) a unit change, pence against pounds; (3) a rolled bar
