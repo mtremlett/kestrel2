@@ -52,7 +52,7 @@ ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.7
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
-WORLD = simcity._Counted  #: a world's broker, kept for a test that puts another in its place
+WORLD = simcity_life._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
 def drawn(seed: int) -> random.Random:
@@ -389,7 +389,7 @@ def test_a_desk_that_stops_is_a_red_night_and_a_night_that_dies_is_an_error_and_
 def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_used_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    door = simcity._Counted(SHORT, drawn(0))
+    door = simcity_life._Counted(SHORT, drawn(0))
     order = orders.Order("o-1", LINES[0], 1, Decimal(50), Decimal(1), Decimal(45))
     monkeypatch.setattr(simcity_life, "FAULTY", 1)  #: a fault waits for every order
     door.place(order)  #: no market has opened yet: the fault still waits on its line
@@ -465,8 +465,8 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         (book, "_settle", lambda *_: None, ["left working"], 0),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0),
-        (simcity, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
-        (simcity, "_Counted", lambda _, rng: WORLD(SHORT, rng), ["inside its day's range"], 0),
+        (simcity_life, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
+        (simcity_life, "_Counted", lambda _, rng: WORLD(SHORT, rng), ["inside its day's range"], 0),
         (book, "_unless_killed", lambda *_: None, ["nothing reaches the", "drill is on the"], 4),
     ],
 )

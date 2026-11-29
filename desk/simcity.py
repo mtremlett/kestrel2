@@ -33,7 +33,6 @@ from desk.simcity_checks import _through as _through
 from desk.simcity_checks import _told as _told
 from desk.simcity_life import RESTART as RESTART
 from desk.simcity_life import Rates as Rates
-from desk.simcity_life import _Counted as _Counted
 from desk.simcity_life import _Life as _Life
 from desk.simcity_life import _market as _market
 from desk.simcity_life import history as history
