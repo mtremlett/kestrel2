@@ -32,7 +32,7 @@ from desk.grimes import GRIMES
 from desk.lines import LINES, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
-from desk.strategy import WIRING, Action, Rule
+from desk.strategy import STRATEGIES, WIRING, Action, Rule
 from desk.strategy_parts import ZERO, _Exponential, _Wilder, rsi
 
 
@@ -159,9 +159,10 @@ def today(
     )
 
 
-# THE ZOO (the operator, 21 November 2026): thirty textbook rules kept as MACHINERY, NOT EDGE,
+# THE ZOO (the operator, 21 November 2026): textbook rules kept as MACHINERY, NOT EDGE,
 # to exercise the desk on every regime and on daily, 15- and 5-minute bars while the ladder
-# looks for edge. None is in STRATEGIES or RULES; none reaches money without the whole ladder.
+# looks for edge. None is a zoo name in STRATEGIES or RULES; none reaches money without the
+# whole ladder.
 GAP = Decimal("0.01")  #: a gap: the session opens a hundredth or more from the last close
 STRETCH = Decimal("0.005")  #: the VWAP scalp buys a close this share under the session's VWAP
 
@@ -339,8 +340,11 @@ class Machine:
 
 
 _FILES = (bands, squeeze, breakouts, clenow, connors, three_day, faber, keltner, momentum, raschke)
-#: The desk's daily rules the zoo may name: the wiring rule and the eponymous files' rules.
+#: His three trend rules (29 November 2026), the desk's own, taken as a MACHINERY TEST too.
+_HIS = ("supertrend_10_3", "trend_50_200", "breakout_20_10")
+#: The desk's daily rules the zoo may name: his three, the wiring rule and the files' rules.
 _DAILY: Mapping[str, type[Rule]] = {
+    **{name: STRATEGIES[name] for name in _HIS},
     **WIRING,
     **{name: rule for file in (*_FILES, williams) for name, rule in file.EPONYMOUS.items()},
     **GRIMES,  #: Grimes's ten setups (desk/grimes.py), a MACHINERY TEST since his 22 Nov ruling
@@ -365,9 +369,13 @@ _T, _MR, _MO, _V, _R = (
     Regime.RANGE,
 )
 _G, _S = Regime.GAPPER, Regime.SCALP
-#: The twenty, their sources cited in full on the pull request that chose them (21 November 2026);
+#: His three first (29 November 2026): the daily round gives a line to the first rule that buys it.
+#: Then twenty, their sources cited in full on the pull request that chose them (21 November 2026);
 #: then Grimes's ten (22 November 2026), each a setup of his catalogue's section 3.
 ZOO: tuple[Machine, ...] = (
+    _daily("supertrend_10_3", Regime.TREND, "Seban, the Supertrend indicator"),
+    _daily("trend_50_200", Regime.TREND, "the golden cross, the 50 and 200-day averages"),
+    _daily("breakout_20_10", Regime.TREND, "Donchian; Faith, Way of the Turtle (2007)"),
     _daily("ema_9_21", _T, "the 9/21 exponential cross, the desk's wiring rule"),
     _daily("donchian_channel_breakout", _T, "Faith, Way of the Turtle (2007)"),
     _daily("faber_tactical", _T, "Faber (2007), the 10-month average"),
