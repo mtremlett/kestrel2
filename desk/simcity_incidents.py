@@ -1,5 +1,6 @@
-"""simcity_incidents: SimCity's scenario for the night of 23 November, when desk-day died on
-ValueError 'not the desk's records' (the live records.csv was written before the FX columns)."""
+"""simcity_incidents: SimCity's scenarios for the nights of 23 November, when desk-day died on
+ValueError 'not the desk's records' (the live records.csv was written before the FX columns), and
+24 November, when it died on Disconnected (the gateway's 2110, as the day read the broker)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,8 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import day_parts
+from desk import book, day_parts
+from desk.broker import Disconnected
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -30,4 +32,31 @@ def old_records(life: _Life, on: date) -> None:
     except ValueError:  #: the refusal of 23 November: the promise fails, the day goes on
         read = False
     life.promise(OLD, read)
+    life.live(on)
+
+
+LINK_LOST = "a link lost as the day reads the broker ends that day by name; nothing is sent"
+_2110 = "the gateway says 2110: Connectivity between Trader Workstation and server is broken."
+
+
+def link_lost(life: _Life, on: date) -> None:
+    """The gateway's 2110 (24 November, desk-day, Disconnected) arrives as the day reads what the
+    broker holds, before any order: the day must end naming it, nothing sent, the book as it was;
+    the link restored, the same day then runs."""
+    sent, before = len(life.pretend.submitted()), book.positions(life.desk)
+
+    def broken() -> object:
+        raise Disconnected(_2110)
+
+    life.pretend.holdings = broken  # type: ignore[method-assign,assignment]  # the world's broker, link down
+    try:
+        life.live(on)
+    except Disconnected as lost:  #: the day's own word that it cannot know the broker's side
+        named = "2110" in str(lost)
+    else:
+        named = False
+    finally:
+        del life.pretend.holdings  # the link is restored
+    still = len(life.pretend.submitted()) == sent and book.positions(life.desk) == before
+    life.promise(LINK_LOST, named and still)
     life.live(on)
