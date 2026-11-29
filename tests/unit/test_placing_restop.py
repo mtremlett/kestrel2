@@ -62,3 +62,14 @@ def test_the_zoos_stop_moves_and_cancels_and_the_desks_rests(
     with pytest.raises(ValueError, match="no stop rests"):
         _paper().cancel_stop("IITU")  #: the desk has none: the zoo's is not taken for it
     assert sent == [ACCOUNT]
+
+
+def test_the_stops_of_both_sides_are_listed_as_the_pretend_broker_lists_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = _order("7", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 25)
+    zoo = _order("8", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 1, str(paper.ZOO_CLIENT))
+    _gateway(monkeypatch, _account([HELD], *desk, *zoo))
+    assert _paper().stops() == (("IITU", Decimal(25)), ("IITU", Decimal(1)))
+    _gateway(monkeypatch, _account([HELD], *zoo))
+    assert _paper().stops() == (("IITU", Decimal(1)),)  #: the zoo's alone, the desk's none
