@@ -127,7 +127,8 @@ def _round(
     held = _held_out(desk.root, out, kept[1], last)
     out = [symbol for symbol in out if symbol not in held]
     left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
-    name = ORDERS.format(venue) + " again" * bool(only)
+    carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
+    name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
     _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()))
 
 
