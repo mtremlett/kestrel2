@@ -103,6 +103,11 @@ NASDAQ100 = _lines(
 #: charged a UK share's stamp duty on a purchase, an assumption not confirmed name by name:
 #: a member registered outside the UK may pay none, and one registered in Ireland pays
 #: Ireland's 1%, a rate no line can state yet (docs/STATUS.md, the data lane's).
+#: Corrected 29 Nov: IHG is London's pound line (ISIN GB00BHJYC057), not a dollar one.
+#: RETIRED, the broker naming neither (IAD Invesco Asia Dragon Trust, JMGI JPMorgan Emerging
+#: Markets Growth & Income: real London trusts, but no broker name on record for either).
+NO_DEFINITION = "no security definition at the broker, 29 Nov"
+RETIRED = {"IAD": NO_DEFINITION, "JMGI": NO_DEFINITION}
 FTSE350 = _lines(
     "LSE",
     "GBP",
@@ -116,8 +121,8 @@ FTSE350 = _lines(
     BRWM BMY BOY BREE BPT BUT BYIT CLDN CGT CWR CHG CSN CTY CKN CBG CMCX COA CORD COST CWK CURY
     CVSG DLN DSCV DOM DRX DOCS DNLM EDIN EWI ELM ENOG ENQ ENT ESCT EWG FCSS FEML FEV FSV FGT FGP
     FGEN FSG FRAS FCH GFRD GAMA GCP GEN GNS DATA GSCT GDWN GFTU GRI GPE UKW GNC GRG HFD HMSO
-    HANA HBR HVPE HAS HTWS HFEL HSL HRI HGT HICL HIK HILS HFG HOC BOWL HTG ICGT INCH IHP INPP
-    IWG IAD IPO ITV JMAT JSG JAM JCH JEMI JMGI JEDT JEGI JGGI JFJ JUP KNOS KLR KIE LRE LWDB EMG
+    HANA HBR HVPE HAS HTWS HFEL HSL HRI HGT HICL HIK HILS HFG HOC BOWL HTG ICGT IHG INCH IHP INPP
+    IWG IPO ITV JMAT JSG JAM JCH JEMI JEDT JEGI JGGI JFJ JUP KNOS KLR KIE LRE LWDB EMG
     MEGP MRC MRCH MNO MTRO PAGE MAB MTO GROW MNDI MNKS MONY MOON MGAM MGNS MUT MYI NCC NBPE N91
     NAIT NAS OCI OCDO OSB OXB OXIG ONT PHI PAF PINT PIN PAG PPET PNN PSN PNL PETS PTEC PLUS PCGH
     POLN PPH PFD PHP PRN QQ QLT RNK RPI RAT RSW RHIM RMV RCP ROSE ROR RS1 RICA SAFE SAGA SVS ATR
@@ -126,7 +131,7 @@ FTSE350 = _lines(
     SMWH WIX WIZZ WKP WWH XPP XPS YNGA ZIG
     """,
     STAMP_DUTY,
-) + _lines("LSE", "USD", "BPCR CPG IHG MNTN RTW", STAMP_DUTY)
+) + _lines("LSE", "USD", "BPCR CPG MNTN RTW", STAMP_DUTY)
 #: The 200 with the highest median value traded a day over sixty sessions to 12 November 2026,
 #: from a field of 330 plain funds and funds built to make two or three times their market's
 #: daily move. Not in the field: a fund that moves against its market (a line's leverage is
