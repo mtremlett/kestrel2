@@ -888,6 +888,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a day round handed a list already holding MAX_ORDERS sends nothing and carries its orders
       Done (#2547): day.trade takes the step's list; remains in PAPER's paper-step-one-cap (running.py hands it to _round, again rounds, _intraday).
       {id: money-step-round; files: desk/rounds.py, desk/day.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_again.py::test_a_round_handed_a_full_step_list_sends_nothing_and_carries_its_orders}
+- [ ] A round the step's list carried is owed again (card money-again-carried, R-RUNNER-576; coordinator 339, Sun 29
+      Nov 01:1x, before Mon 30 Nov 08:00): #2556's blind review BLOCKED paper-step-one-cap on two roots here. An
+      again round that meets the step's list spent still records 'orders <venue> again' (desk/rounds.py), so the
+      orders it carried never go that day (London 10 and New York 6 on the first clean step: 2 lost); and intraday
+      orders, sells too, carried by a spent list never reach the morning's list. A round records itself made only
+      for what it sent; what it carried stays owed. Money path: A6 blind review. Gate, written first, through the
+      real cap (no stubbed round): a step whose list is spent by the day round leaves the again round owed, and the
+      next step sends its carried orders
+      {id: money-again-carried; files: desk/rounds.py, tests/unit/test_rounds_again.py; after: money-step-round; check: tests/unit/test_rounds_again.py::test_an_again_round_the_step_list_carried_is_owed_next_step}
 - [ ] SimCity covers four data faults (card simcity-data-gaps, R-RUNNER-336; his Thu 19 Nov 13:00 ask 5): (1) a
       keeper window cutting a line's full history; (2) a unit change, pence against pounds; (3) a rolled bar
       that disagrees with a held one; (4) the hourly P&L on mixed bases. The desk refuses or names each, never
@@ -1091,8 +1100,9 @@ his PC with the desk's own client id (222), never 4001.
       before Mon 30 Nov 08:00, pattern 24): the step makes one round list and hands it to every round it runs, the
       day's, the again and the intraday, so a step where London's day round and an intraday round both fall sends
       at most paper.MAX_ORDERS market orders and carries the rest. Money path: A6 blind review.
-      Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times
-      {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-step-round; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
+      Gate, written first: such a step, the pretend broker never filling, asks the broker at most MAX_ORDERS times.
+      #2556 closed on its blind review's BLOCK (29 Nov): re-issued after money-again-carried, its test not stubbing _round
+      {id: paper-step-one-cap; files: desk/running.py, tests/unit/test_running_cap.py; after: money-again-carried; check: tests/unit/test_running_cap.py::test_a_step_with_a_day_and_an_intraday_round_sends_at_most_the_cap}
 - [x] The paper door keeps the desk's stop and the zoo's stop on one ticker apart (coordinator 284, 28 Nov;
       MONEY's 01:58 ending on zoo-own-side: 'desk/paper.py (per-side stops)'): read, set, move and cancel a
       resting stop by ticker and side, as methods beside today's, so the Broker interface and its one contract
@@ -1436,7 +1446,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
       [overnight_baseline] in lab/catalogue.toml (row 101 of set-catalogue.md, source named), buy every close and
       sell the next open, an always-true entry block in lab/blocks.py and its firing in lab/fast.py only if none
-      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's lab/cell.py, R-RUNGS-53); its verdict shows in-sample and out-of-sample side by side, as the control
+      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's cell change, R-RUNGS-53); its verdict shows in-sample and out-of-sample side by side, as the control
       {id: holding-overnight-row101; after: holding-overnight; waits: R-RUNGS-53; files: lab/catalogue.toml, lab/blocks.py, lab/fast.py, tests/unit/test_lab_catalogue*.py, tests/unit/test_lab_fast*.py; check: tests/unit/test_lab_catalogue.py::test_the_overnight_baseline_buys_every_close_and_holds_one_night}
 - [ ] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
       same holding model: decided before the open on data up to close[t-1], bought at open[t], sold at close[t],
