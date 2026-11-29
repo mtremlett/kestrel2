@@ -1288,3 +1288,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2524 rungs-b5 ticked: every variant held to the desk engine on the golden series in 20 s. |
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | money-zoo-cap-20 met: the zoo room test renamed to the name its box checks (#2527). |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2547 money-step-round built: day round and again round can share the step's one order cap.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2512, #2568 nogo-line-names-cause ticked: the rehearsal tally counts only steps that ran, its early-stop test now exists. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2563 paper-step-one-cap done: one order cap per desk step. |
