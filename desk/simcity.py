@@ -211,7 +211,7 @@ def _through(life: _Life, on: date) -> bool:
     stops = life.pretend.resting_stops()
     if not stops:
         return False
-    symbol, (shares, level) = next(iter(stops.items()))
+    symbol, (_, level) = next(iter(stops.items()))
     start = pennies(level * BELOW)
     life.market = {
         x: tuple(widen(b, start) if x.symbol == symbol and b.day == on else b for b in bars)
@@ -227,6 +227,20 @@ def _through(life: _Life, on: date) -> bool:
         "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
     )
     life.promise("the day of a gap through a stop is recorded", record.profit is not None)
+    fills = book.fills(life.desk)
+    buys = {f.order_id: f for f in fills if f.quantity > 0}
+    line = next(x for x in life.market if x.symbol == symbol)
+    for f in sold:
+        buy = buys.get(f.order_id.removesuffix("-stop"))
+        if buy is None:  #: a sale that is not a stop's on a buy of the book's: collect skips it too
+            continue
+        stop = orders.stop_under(line, buy.price)
+        priced = Order(buy.order_id, line, -f.quantity, buy.price, life.rates[line.currency], stop)
+        past = orders.gapped(priced, f.price, life.room)
+        life.promise("a gap through a stop stays inside the loss limit", not past)
+        life.promise(
+            "a gap past the loss limit halts buying", not past or bool(halt.in_force(life.desk))
+        )
     return True
 
 

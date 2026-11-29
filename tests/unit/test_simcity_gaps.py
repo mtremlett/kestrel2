@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from test_simcity import MARKET, busy
 
-from desk import simcity
+from desk import book, orders, simcity
 from desk.simcity import THROUGH, _through, history
 from desk.store import Bar
 
@@ -40,3 +40,16 @@ def test_a_gap_through_a_resting_stop_sells_at_the_open_below_it_and_is_counted(
     night = busy(monkeypatch, tmp_path, (0, 1))
     assert THROUGH in {s for ran in night.census.values() for s in ran}, "no scenario counted"
     assert not [b for b in night.broken if "gap through a stop" in b or "never happened" in b]
+    assert not [b for b in night.broken if "loss limit" in b], "sizing keeps a gap inside the limit"
+
+
+def test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    monkeypatch.setattr(orders, "gapped", lambda *_: True)  #: the world says the gap is past
+    monkeypatch.setattr(book, "gapped", lambda *_: False)  #: collect judges no gap
+    night = busy(monkeypatch, tmp_path, (0, 1))
+    assert any(
+        "a gap past the loss limit halts buying" in b for b in night.broken
+    ), "a gap past the limit was collected and buying was not halted"
