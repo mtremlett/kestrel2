@@ -3132,3 +3132,14 @@ enters every setting of its grid; the docstring now says which. Check:
 `test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails`, driven
 RED twice: a cell costing a variant trial in `ladder.names`, and the rung passing at one step deep
 (a lone peak PASSed); green on the true code.
+
+## 29 Nov - the ratchets read main's tree once (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** the guards took 510 s on the PC (13:4x), 490 s of it six ratchets in `tests/guards/test_ratchets.py`,
+each running `git show` once per Python file at main's commit (436 files, six times; a process start is
+cheap on GitHub's Linux, 27 s there, and slow on Windows). **Change:** one `_sources` reads a commit's files
+through a single `git cat-file --batch`, cached for all six; nothing they count or judge changed.
+**Proof:** a script outside the tree compared the old and new readers on main and on the working tree
+(desk+lab 214 files, with tests 436): identical text and identical counts for every measure; one read
+33.5 s -> 0.8 s. Driven (A7): a planted undocumented, unused, duplicated function with a whole-file read,
+a replace and a second `SOURCE` in `desk/audit.py` failed all six ratchets with their own messages; removed,
+all pass. **Seconds:** `pytest tests/guards` 510 s -> 16 s on the PC.
