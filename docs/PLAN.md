@@ -1867,22 +1867,30 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
       {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; waits: 2026-11-30; check: drives:drive_boxwriters.py}
-- [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
+- [x] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
 - [ ] TRAWL 24x7 (his ask, 29 Nov 18:3x): a `trawl` job in `daily.py` runs `python -m lab.trawl standard`. When a pass
       ends the next begins, beside the ladder and never under its lock, at below-normal priority, its rate and ETA
       in the hourly report. Its drive fails first on a planted finished pass with no successor started
       {id: runner-trawl-job; files: runner:daily.py, drives:drive_trawljob.py; after: grid-trawl-pass; waits: 2026-12-03; check: drives:drive_trawljob.py}
-- [ ] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
+- [x] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
       the one door, once per job per hour, and the hourly report names every job late over 60 minutes; no new loop
       or seat. Its drive fails first on a planted job 61 minutes late that the report does not name
       {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
-- [ ] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
+- [x] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
       pytest of its own, and the checks that exist run in one pytest. Sun 29 Nov the card stock took 30 minutes a
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
       {id: runner-preflight-once; files: runner:preflight.py, drives:drive_preflightonce.py; check: drives:drive_preflightonce.py}
+- [ ] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
+      built its commit (sweep 272/272) and the 20:03 restart cut it before landing; each start since took its folder
+      for a kestrel2 lane's, named its branch lane/<folder>, pushed to a remote the runner's repository lacks ('origin'
+      does not appear) and could not tidy it, so the work sat stranded until runner ops landed it by hand. A RUNNER
+      run's leftover is told by its own repository: its branch kept (its work's only copy), its folders tidied from
+      the runner's and the drives' repositories, the box offered again with that branch named; its drive fails first
+      on a planted leftover RUNNER folder with a commit, which a start must neither push nor lose
+      {id: runner-leftover-kept; files: runner:procs.py, runner:runnerlane.py, drives:drive_runnerleftover.py; check: drives:drive_runnerleftover.py}
 
 ## The requirements
 

@@ -16,6 +16,7 @@ from desk import (
     halt,
     restop,
     strategy,
+    trend,
     venues,
 )
 from desk.broker import Broker, Crash, Restopping
@@ -270,13 +271,23 @@ def _orders(
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
+    by_symbol = {line.symbol: bars for line, bars in archive.items()}
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
         price = archive[line][-1].close, rates[line.currency]
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        answer = _answer(root, day, _barred(d) if d.strategy in killed else _buy(*args, sent, now))
+        no = trend.refusal(order_id_of(d), line, archive[line], by_symbol)
+        answer = _answer(
+            root,
+            day,
+            _barred(d)
+            if d.strategy in killed
+            else book.Sent(order_id_of(d), 0, *no)
+            if no
+            else _buy(*args, sent, now),
+        )
         book.chain(root, made, answer)
         sent.append(answer)
 
