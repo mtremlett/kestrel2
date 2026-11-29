@@ -254,7 +254,7 @@ def _live(
         try:
             running.step(desk, at)
         except Exception as fault:  # noqa: BLE001 - a failed step is the rehearsal's finding
-            failed.append(f"{at:%H:%M} UTC {type(fault).__name__}: {fault or repr(fault)}")
+            failed.append(f"{at:%H:%M} UTC {type(fault).__name__}: {str(fault) or repr(fault)}")
     return failed, 0
 
 

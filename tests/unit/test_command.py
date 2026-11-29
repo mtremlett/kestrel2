@@ -435,3 +435,13 @@ def test_the_evening_summary_goes_by_email_once_when_the_desk_has_a_mail_door(
         running._say(replace(desk, mail=mail), moment, running.UNASKED)
     (call,) = mail.call_args_list
     assert call.args[0].startswith("Kestrel desk: summary")
+
+
+def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    def bare(*_: object) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(running, "step", bare)
+    failed, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
+    assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
+    assert unrun == 0
