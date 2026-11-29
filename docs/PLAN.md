@@ -1479,6 +1479,25 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
       the luck rung corrects for them (O95 I10, B6; DECISIONS 29 Nov: a grown register judges again)
       {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
+- [ ] A market short of its window refuses the set: the pre-flight counts a market's holes from the cell's
+      start, not from the market's own first bar (EPON canary premortem, 29 Nov: ISF begins 2009-01-02,
+      253 of EPON's 346 London lines are older, 29 of 1,040 sampled cells FAULT at market)
+      {id: rungs-market-preflight; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
+- [ ] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
+      (`ladder_parts._resolve`): no day is judged without its market (DECISIONS 29 Nov, options and reason).
+      ISF's own history to its listing, 28 Apr 2000, is DATA's (IBKR first); until it is held the
+      London cells start at ISF's first held bar
+      {id: rungs-market-start; files: lab/ladder_parts.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar}
+- [ ] A trade still open at the window's end is priced at the window's last close with its full exit
+      costs (commission, fees, spread, slippage, conversion) as if sold that day, and the cell names how
+      many of its trades were marked open (his words, Sun 29 Nov 17:5x, "Yes, agreed"; option (c) of the
+      premortem's cause B: 25 of 1,040 sampled cells FAULT on 0 judged trades, raschke_swing 12 of 60).
+      Golden numbers re-pinned in the same change, the reason in DECISIONS (B5); L20's 1% untouched
+      {id: rungs-open-marked; files: lab/rung.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs}
+- [ ] The canary on its committed fixture: a set of every EPON rule on a fixture of lines with a market
+      that begins late and a rule that never sells faults under 1% of its cells and publishes (the
+      premortem's 5.2% made mechanical; the 60-line rerun on the real store read under 1% beside it)
+      {id: rungs-canary-faults; files: tests/unit/test_lab_ladder_sets.py; after: rungs-market-preflight, rungs-market-start, rungs-open-marked; check: tests/unit/test_lab_ladder_sets.py::test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
       the one template, each with its author's source, instrument, period and published
@@ -1487,7 +1506,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       on ours. The bar for twenty-one trials is high and most are expected to fail: that is
       the information (BT-15, STR-14). Step 1 built (#1721): each rule's published test written down in `published_epon.TESTED` (only Faber has an author's own test); Step 2 built (#1804, #1829): Faber's printed figures word for word (compounded 10.18%, drawdown 42.24%, ~70% invested), and `lab/reproduce.py` takes an eponymous rule and measures CAGR, drawdown, time invested (R-RUNGS-37). Remains: Faber's figure on file in `reproduce.FIGURES` (tolerances, fixed before a run: CAGR within 0.5 points, drawdown 3, invested 5), which needs the S&P 500 total-return monthly series from 1901 held through the one writer (R-RUNGS-38, 39, DATA) and a monthly line with its own calendar (the desk's Faber rule judges a month-end on the next bar; desk files, outside this claim)
       (waits on R-RUNGS-38: Faber's reproduction needs the S&P 500 series from 1901, held by DATA)
-      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_table.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
+      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_table.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing, rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-canary-faults; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
 - [x] The ladder's eponymous test accepts spec-only catalogue rows (R-MONEY-77, #2368; for money-epon-room, which
       deletes seven eponymous Python files once this lands): `both == python` must hold with spec-only rows, so the
       test compares set(both) - set(python) with the catalogue rows of deleted rules; the EPON rule list and its rows
