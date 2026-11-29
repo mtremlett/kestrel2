@@ -537,6 +537,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
+- [ ] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
+      a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
+      trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
+      hours roll to one 2h bar, and a 2h bar never crosses the session break
+      {id: data-trawl-2h; files: desk/spans.py, desk/rollup.py, tests/unit/test_spans.py, tests/unit/test_rollup.py; waits: 2026-12-03; check: tests/unit/test_rollup.py::test_two_hour_bars_roll_from_the_hour_inside_the_session}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1253,6 +1258,55 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       with the archive stubbed to fail
       Remains: nothing (#1683: `lab/transfer.py` takes the pound from `history_bars.pounds`) {id: grid-door-pound; files: lab/transfer.py, tests/unit/test_lab_transfer*.py; after: rungs-door-pound}
 
+**TRAWL (his backtest ask, 29 Nov 18:3x; the map is `kestrel2_notes/backtest-gap-map.md`):** an always-on
+search over every rule of the spec book, at his ranges, on every line and all eight timeframes. Its
+winners are plateau centres, never peaks, and go into the ladder. Every setting it tries is a trial the
+luck rung counts (canon B6). None of these boxes is handed out before Thursday's reset.
+
+- [ ] TRAWL, a cell names its timeframe: `Cell` carries its span, read through the one door, and its key
+      differs per span, so a 1h result is never mistaken for a daily one (LAD-13, BT-04). Gate: two cells
+      that differ only in span have two keys, and each reads its own span's bars
+      {id: grid-trawl-cell-span; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-trawl-bars-span; waits: 2026-12-03; check: tests/unit/test_lab_cell.py::test_a_cells_key_names_its_span}
+- [ ] TRAWL, presets: `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
+      ported as an idea from the predecessor's PRESET_RANGE_TARGETS (6, 10 and 20 values per dimension,
+      spread evenly and seeded, both ends always in; exhaustive gives every value), with his stop overlays
+      (none, fixed, support trail, ATR ratchet) crossed in. A pass's budget is 100,000 settings, and one
+      over budget is refused by name, never cut silently (LAD-13). Gate: standard gives 10 values per
+      dimension, the same ones twice, ends included
+      {id: grid-trawl-presets; files: lab/presets.py, tests/unit/test_lab_presets.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_a_preset_spreads_its_values_evenly_ends_included}
+- [ ] TRAWL, combinations: `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
+      book's filter blocks, seeded, under the same 100,000 budget, each set a trial (LAD-13). Gate: the
+      combos are distinct, 3 to 5 long, and never more than the budget
+      {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
+- [ ] TRAWL, the pass: `python -m lab.trawl <preset>` runs every row of the spec book at its preset's
+      settings, on its declared lines and on every line the store holds, at every span the row may trade.
+      It goes through the fast engine under the auto-tune, a cell to a worker, each kept by code and data
+      version so only what changed is re-run. Every setting is entered with `trials.enter` BEFORE the run
+      (LAD-12, BT-08, BT-04). Gate: a two-row, two-line fixture pass enters every setting as a trial before
+      the first cell runs
+      {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_enters_every_setting_as_a_trial_before_it_runs}
+- [ ] TRAWL, progress and ETA: each pass logs cells done, cells per second, and the hours left for each
+      preset at that rate. This is the measured number A4 needs before any GPU card: a GPU path is carded
+      only if exhaustive needs more than a weekend on the CPU (LAD-10). Gate: a fixture pass
+      reports its rate and an ETA that shrinks as cells finish
+      {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_reports_cells_per_second_and_its_eta}
+- [ ] TRAWL, the board, ticker by ticker: `lab/trawl_board.py` reads a pass's cells. Each is judged after
+      costs, in-sample and out-of-sample side by side, on its worst fold (`lab/folds.py`), with a deflated
+      Sharpe from its family's trial count. A winner is the plateau's centre (`lab/plateau.py`), never a lone
+      peak. A daily Sharpe over 2 is flagged red and is never a winner. A winner is re-run on the desk's
+      engine and must match. The board writes `trawl-winners.json` for the ladder (BT-10, LAD-04, LAD-08,
+      BT-08, B2). Gate: a planted lone peak is refused, its plateau's centre wins
+      {id: grid-trawl-board; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is}
+- [ ] TRAWL, the board, generic: one setting per rule and span judged on all its lines pooled, one Sharpe
+      for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
+      (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
+      {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
+- [ ] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
+      below-normal priority, so the desk's rounds keep the processor. Load shrinks the workers, never stops
+      them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
+      95% and a fully busy PC still runs one worker
+      {id: grid-trawl-tune95; files: lab/tune.py, tests/unit/test_lab_tune.py; waits: 2026-12-03; check: tests/unit/test_lab_tune.py::test_the_ceiling_is_95_percent_and_load_never_stops_the_pass}
+
 ### The rungs lane's book
 
 **Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
@@ -1564,6 +1618,81 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       only: a stop never guards the night's gap; leveraged lines decay. A pre-run read of the store (29 Nov) found
       overnight losing after costs on 3LGO and 5QQQ and a thin edge on NVDA, MU and AMD; unjudged, never evidence
       {id: rungs-his-gap-set; files: lab/ladder_set_gap.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; after: holding-same-day, rungs-epon-first; check: tests/unit/test_lab_ladder_sets.py::test_set_gap_judges_overnight_and_same_day_on_his_lines}
+- [ ] **TRAWL, the rungs lane's part** (his backtest ask, 29 Nov 18:3x; map `kestrel2_notes/backtest-gap-map.md`).
+      His missing indicators and rules come into the spec book, each block known-answer tested (STR-14) and
+      fired by the fast engine, matched to the desk's engine (B2). Every row is a trial family. None is
+      handed out before Thursday's reset.
+  - [ ] TRAWL, bars of any span through the one door: `history_bars.reader(span)` serves 5m to 1wk bars of a
+        line, each span's own window as the store holds it (daily for years, 1h about 729 days, 5m to 30m
+        about 60 days), point in time, an unheld span refused by name (B3, LAD-13). Gate: a fixture line's
+        1h and 1wk bars read back as written, and a span the store lacks is named
+        {id: rungs-trawl-bars-span; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; after: data-trawl-2h; waits: 2026-12-03; check: tests/unit/test_lab_history_bars.py::test_a_reader_serves_each_span_and_names_one_it_lacks}
+  - [ ] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
+        on entry, with an order rule (fast < slow) a row may declare. A bad step or an empty range is refused by
+        `Spec.parse` (LAD-13). Gate: EMA_CROSS's 5-201 with fast < slow gives 19,306 pairs
+        {id: rungs-trawl-range-form; files: lab/spec.py, lab/variants.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_variants.py; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_from_to_step_range_with_an_order_rule_expands_once}
+  - [ ] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
+        series at its range's corners, its published setting and every setting its quick preset gives, in the
+        20 s the test has. Rows on main keep every variant held (B2). Gate: a planted row of 20,000 variants is
+        held on its corners and quick sample, and a planted corner mismatch fails
+        {id: rungs-trawl-parity-sample; files: tests/unit/test_lab_variants.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_big_row_is_held_on_its_corners_and_quick_sample}
+  - [ ] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
+        close's distance from its EMA, in per cent), in `lab/block_trend.py`, fired in `lab/fast_trend.py`; the family's own tables are
+        spread into `BLOCKS` and `FIRES` once, here, so later trend blocks touch only the family's files.
+        Gate: each block's known answer on a hand-derived series, and fast and slow agree on the golden data
+        {id: rungs-trawl-block-ema; files: lab/block_trend.py, lab/fast_trend.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_trend.py; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_ema_cross_and_stack_known_answers}
+  - [ ] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
+        held to a published worked table where a free one exists (StockCharts' ChartSchool), else a hand-derived
+        case recorded. Gate: both blocks' known answers
+        {id: rungs-trawl-block-macd; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_macd_and_adx_known_answers}
+  - [ ] TRAWL, SuperTrend as a block: `supertrend_up` and `supertrend_down` on the bands `lab/published.py`'s reference
+        script already holds, so SUPER_TREND ranges in the spec book. Gate: the block matches the desk's
+        `supertrend_10_3` decisions on the golden data
+        {id: rungs-trawl-block-supertrend; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-macd; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_the_supertrend_block_matches_the_desk_rule}
+  - [ ] TRAWL, CCI and Z-score: `cci_over` and `cci_under` (Lambert), and `zscore_under` and `zscore_over` (the close against
+        its n-bar mean, in standard deviations), in `lab/block_oscillators.py`, fired in
+        `lab/fast_oscillators.py`, the family's tables spread into `BLOCKS` and `FIRES` once, here. Gate: known answers
+        {id: rungs-trawl-block-cci-z; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_cci_and_zscore_known_answers}
+  - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
+        `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
+        {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
+  - [ ] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
+        the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
+        dates (paid data after profit). Gate: known answers, and an anchor never reads a bar after its own
+        {id: rungs-trawl-block-vwap; files: lab/block_vwap.py, lab/fast_vwap.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_vwap.py; waits: 2026-12-03; check: tests/unit/test_lab_block_vwap.py::test_vwap_and_avwap_anchor_known_answers}
+  - [ ] TRAWL, his three stops as blocks: `fixed_stop` (pct, his 3%), `support_trail` (n-bar low less pct, his 5 and
+        0.5%) and `atr_ratchet` (ATR n, k times, stepping up by step times ATR, his 14, 2 and 1), walked with
+        the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
+        {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, tests/unit/test_lab_block_stops.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
+  - [ ] TRAWL, his trend rows: EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
+        PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
+        each with a hand-derived case. Gate: the six rows parse and trade their cases
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
+  - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
+        KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
+        Gate: the four rows parse and trade their cases
+        {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_breakout_rows_trade_their_cases}
+  - [ ] TRAWL, his MACD, CCI and distance rows: MACD_ZERO_CROSS, CCI_TREND, CCI_MEAN_REVERT and EMA_DISTANCE_REVERT.
+        Gate: the four rows parse and trade their cases
+        {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
+  - [ ] TRAWL, his mean-revert rows: RSI_MEAN_REVERT, RSI_RANGE_GRID, BBANDS_MEAN_REVERT, Z_SCORE_MEAN_REVERT,
+        STOCH_RSI_MEAN_REVERT, WILLIAMS_R_MEAN_REVERT and MFI_MEAN_REVERT. Gate: the seven rows parse and trade
+        their cases
+        {id: rungs-trawl-rows-revert; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-macd-cci; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_mean_revert_rows_trade_their_cases}
+  - [ ] TRAWL, his VWAP rows: VWAP_MEAN_REVERT (session, intraday spans only) and AVWAP_MEAN_REVERT (session, week,
+        swing high and low anchors). Gate: the rows parse and trade their cases, and a daily span is refused
+        {id: rungs-trawl-rows-vwap; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-vwap, rungs-trawl-rows-revert; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_vwap_rows_trade_their_cases}
+  - [ ] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
+        is a row like any other. A single `filter` reads as before. Gate: a three-filter row buys only when all three hold
+        {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
+  - [ ] TRAWL, MTF_BUYSELL_COMBO: a 1h row may filter on the daily EMA (9, 21 or 50) of the last daily bar closed
+        before the hour, never the day's own. Its 42 combinations are daily buy against 1h sell (EMA21, EMA50,
+        RSI14) (B3). Gate: a future-blind test, the hour's decision the same with and without that day's close
+        {id: rungs-trawl-mtf; files: lab/block_daily.py, lab/blocks.py, lab/fast.py, lab/catalogue.toml, tests/unit/test_lab_block_daily.py; after: rungs-trawl-bars-span, rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_daily.py::test_an_hour_never_reads_its_own_days_close}
+  - [ ] TRAWL into the ladder: a ladder set TRAWL reads `trawl-winners.json`. Each winner goes through every rung with
+        its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
+        fixture winner enters the set with its family's full trial count
+        {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_ladder_set_trawl.py::test_a_trawl_winner_enters_the_ladder_with_its_trial_count}
 
 ## Phase 5 — the edge
 
@@ -1722,6 +1851,10 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
+- [ ] TRAWL 24x7 (his ask, 29 Nov 18:3x): a `trawl` job in `daily.py` runs `python -m lab.trawl standard`. When a pass
+      ends the next begins, beside the ladder and never under its lock, at below-normal priority, its rate and ETA
+      in the hourly report. Its drive fails first on a planted finished pass with no successor started
+      {id: runner-trawl-job; files: runner:daily.py, drives:drive_trawljob.py; after: grid-trawl-pass; waits: 2026-12-03; check: drives:drive_trawljob.py}
 
 ## The requirements
 
