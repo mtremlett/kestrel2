@@ -218,7 +218,7 @@ Research list (#2605): IHG corrected to London's pound line; IAD and JMGI retire
 - [ ] R-DATA-37: look IDTL up by `Line.isin`. R-DATA-42: `test_conformance_action.py` restores `paper.CLIENT`, `paper.APART`. R-DATA-44: `command.py` drops its own POUND and DOLLARS.
 - [ ] R-DATA-50 (later, #747, #2031): keeper-live now names IDTL `untradeable` (R-RUNNER-454 part), no longer a miss; its real IBKR contract (exchange, currency, symbol) still needs a live paper-gateway lookup session; the master's ISIN gives none.
 ### Requests to RUNGS
-- [ ] R-DATA-81 (blocking, opened 2026-11-27 08:05 UK, #2307): rebalance check.py's unit shards, or move a heavy lab_ladder file out of shard 2/5, which ran out of its 15-minute step (13m18s on main).
+- [x] R-DATA-81: done in #2675 (unit tests in 8 shares by measured seconds; heaviest 228 s on main run 46276077616, verified by coordinator 387).
 - [ ] R-DATA-78 (later, opened 2026-11-23 23:15 UK, #1659): the ladder prices reference lines through `desk.bars.total_return(path, line)` (UNI-07; data-dividends waits).
 - [ ] R-DATA-65 (later, opened 2026-11-22 12:00 UK, #1634): read `lines.REFERENCE` for SPY/QQQ in the Mansfield rule and its tests.
 - [ ] R-DATA-70 (later, #1790): the ladder names a fold with no pound rate a gap, not FAULT.
