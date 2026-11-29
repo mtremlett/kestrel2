@@ -41,11 +41,15 @@ def lines(home: Path) -> tuple[Line, ...]:
 
 def reader(home: Path) -> Bars:
     """Each line's daily bars to the window's end, as a worker makes them for itself; a line
-    the database lacks raises LookupError naming it."""
+    the database lacks is the reading cell's failure, a ValueError naming it (`ladder.FAILED`)."""
     path = database(home)
 
     def read(line: Line) -> Sequence[Bar]:
-        return [bar for bar in bars.daily(path, line) if bar.day <= ladder.END]
+        try:
+            held = bars.daily(path, line)
+        except LookupError as lacked:  #: the store's word for a line it never held
+            raise ValueError(str(lacked)) from lacked
+        return [bar for bar in held if bar.day <= ladder.END]
 
     return lru_cache(maxsize=4)(read)
 
