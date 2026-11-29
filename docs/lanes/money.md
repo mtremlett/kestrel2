@@ -17,42 +17,7 @@ settled entries into one short summary entry; git keeps every word.
 ### 2026-11-13 — summary: the kill switch first, files err wide, each strategy declares itself (folded 27 November; git keeps every word)
 - The kill switch refuses on the send path (`desk/kill.py`, `desk/broker.py`), the gate staying a pure rule; costs wait for it; file lists err wide so a session is never stranded; each strategy declares what it is (#76, #92). Decided by the lane as the desk's mentor.
 
-### 2026-11-13 — the kill switch and its drill (#95, money-kill)
-
-**Decided**, by the lane as the desk's mentor.
-- *The stops stay.* Options: (a) cancel everything, stops included; (b) cancel and sell all held;
-  (c) cancel working orders, keep the stops. Chosen (c): removing stops would leave holdings
-  unprotected when something is wrong; selling all is a trading decision. The message says what is held.
-- *Sales are refused too* (not only buys): all new orders stop, the one promise simple enough to
-  trust in an emergency; the stops at the broker still sell.
-- *The switch goes on the record before the broker is asked*: the desk is stopped even if the
-  broker's line is down.
-- *The send path reads the switch itself* (`desk/book.py`), not callers: nothing bypasses it (B1).
-  It reads twice, before the broker is asked and at the last moment before the order goes; each
-  reading was removed in turn and the tests caught both.
-- *An order the broker already has is still recorded while the switch is on*: recording sends
-  nothing, and refusing would leave the book wrong.
-- *Only the operator releases it*, with a reason; no timer. A pull never fails for want of a
-  reason ("no reason given"). A record that cannot be read stops the desk (fail shut).
-- *The drill is real, on a scratch desk at the pretend broker* (options: pull the real switch; a
-  checklist): it stops no real trading, cannot be ticked without being run, and fails by name.
-  "Monthly" is 31 days. The pretend broker gains one fault, an order left working.
-- *Branch:* finished on `lane/money-1113-203647-s1` as asked; nothing pushed to `lane/money-1113-212543-s1`.
-
-### 2026-11-13 — the costs whole (money-costs, #101)
-
-**Decided**, by the lane as the desk's mentor, under his ruling "always go with recommended".
-- *Spread: 0.05% of a leg's value, assumed.* Options: nothing until measured; one flat assumed rate; a measured figure per line. Chosen the flat rate now, measurement asked for (R-MONEY-10): a result with no spread flatters every strategy (canon B4).
-- *Slippage: 0.05% a leg, assumed.* Same options, same choice.
-- *A leveraged line pays its leverage times as much.* Options: one rate; times leverage; per line. Chosen times leverage: 3LGO pays 0.15% a leg, 5QQQ 0.25%.
-- *A stop's sale slips three times as far* (the spread is not multiplied). Options: as any sale; a multiple; modelled from each day's fall. Chosen three times: a stop sells into a fall.
-- *Spread and slippage are taken off the profit, not counted in an order's cost.* Options: inside the fifth of capital; profit only. Chosen profit only: they are the fill being worse than the sizing price, not a bill; it keeps the numbers research has judged.
-- *UK tax is part of an order's cost.* Options: profit only; also in the order's cost. Chosen both: it is cash leaving with the purchase.
-- *The regulators' fees (SEC, FINRA) go in the commission line.* Options: a sixth line; with commission. Chosen with commission: scene 7 names five lines.
-- *The FINRA fee is charged though on holiday to the end of 2026.* Options: nought until January; the published rate. Chosen the rate: a date is a special case; the error is a fraction of a penny, on the safe side.
-- *The leg is a typed word* (`orders.Leg`, read in `orders.leg_of`). Options: a sign and a flag; three words. Chosen three words.
-
-**Evidence.** Fourteen months: costs £161.54 → £338.78, profit £967.23 → £791.66. Blind review: no wrong money. 35 breaks, 34 caught, the missed one (UK tax left out of the total) now caught.
+- Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
 
 ### 2026-11-13 — the three emergencies in numbers (money-emergencies, #108)
 
@@ -791,3 +756,11 @@ true result on the fixture, not a tuning target.
 
 ### 2026-11-28 — the zoo's room loosened, the desk's five left alone (#2177, R-RUNNER-506)
 Options: raise the desk's own five holdings too (no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone: 20 lines, 20 new a day, 5,000 pounds, still one share an order. The zoo's loss limits scale with its capital (100 and 250 pounds). His words and the full entry: docs/DECISIONS.md, 24 Nov.
+
+### 2026-11-28 - the zoo-cap box met by renaming its test (#2527, money-zoo-cap-20)
+Options: call the box MET with no change (it could then never be ticked, its named check missing) or rename the existing test to the name the box checks. Took the rename: same body (zoo settings, 21st line refused, desk's 6th refused), no product code changed.
+
+### 2026-11-29 — the step's one order cap: strangers append into the caller's list (#2547)
+- Options: (a) `_strangers` keeps its own local list, which lets strangers exceed the step cap; (b) it appends into the caller's list, so every send of a step counts against paper.MAX_ORDERS.
+- Decided (b): one cap for every send. Unhanded, a round keeps its own list as before.
+- Remains: PAPER's paper-step-one-cap hands the one list from running.py (R-MONEY-79).

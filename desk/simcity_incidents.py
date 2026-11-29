@@ -1,6 +1,7 @@
-"""simcity_incidents: SimCity's scenarios for the night of 23 November: desk-day died on
-ValueError 'not the desk's records' (the live records.csv was written before the FX columns), and
-keeper-live reported MISSED for a line the broker cannot define, beside a line with no bar."""
+"""simcity_incidents: SimCity's scenarios for the nights of 23 November, when desk-day died on
+ValueError 'not the desk's records' (the live records.csv was written before the FX columns) and
+keeper-live reported MISSED for a line the broker cannot define, beside a line with no bar; and
+24 November, when it died on Disconnected (the gateway's 2110, as the day read the broker)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk import day_parts, keeper_live, live, venues
+from desk.broker import Disconnected
 from desk.lines import YARDSTICK, Line
 from desk.spans import Timed
 
@@ -64,4 +66,30 @@ def undefined_line(life: _Life, on: date) -> None:
         and not named
         and f"untradeable: {undefined.symbol}" in words,
     )
+    life.live(on)
+
+
+LINK_LOST = "a link lost as the day reads the broker ends that day by name; nothing is sent"
+_2110 = "the gateway says 2110: Connectivity between Trader Workstation and server is broken."
+
+
+def link_lost(life: _Life, on: date) -> None:
+    """The gateway's 2110 (24 November, desk-day, Disconnected) arrives as the day reads what the
+    broker holds, before any order: the day must end naming it, nothing sent;
+    the link restored, the same day then runs."""
+    sent = len(life.pretend.submitted())
+
+    def broken() -> object:
+        raise Disconnected(_2110)
+
+    life.pretend.holdings = broken  # type: ignore[method-assign,assignment]  # the read fails
+    try:
+        life.attempt(on)
+    except Disconnected as lost:  #: the day's own word that it cannot know the broker's side
+        named = "2110" in str(lost)
+    else:
+        named = False
+    finally:
+        del life.pretend.holdings  # the link is restored
+    life.promise(LINK_LOST, named and len(life.pretend.submitted()) == sent)
     life.live(on)
