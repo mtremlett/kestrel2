@@ -3031,6 +3031,19 @@ check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists
 listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
 argument, so the books are parsed once.
 
+## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
+After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
+stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
+BT-A, IHG, JMGI or IAD. Asked of paper 4002 (client 241, questions only, 21:2x), it listed nine of
+them under its own spelling, RR. BA. NG. AV. UU. TW. QQ. JD. and BT.A, each on LSE in pence; IHG,
+JMGI and IAD it lists under neither spelling. Options: (a) a broker name per line in the research
+list, nine hand entries beside the archive's name (two names to drift, and the next two-letter member
+fails again); (b) one rule at the broker door, `desk/listing.name`: a class after a dot, a name of
+one or two letters closed by a dot, as the broker spells every London share; chosen. The listing
+and the history ask both read it, so a line is asked and recognised by one spelling; a contract of
+any other name, kind, currency or exchange is still another thing. Trading lines are unchanged
+(none is under three letters or has a class). IHG, JMGI and IAD stay named "no unit" until their
+reference data (the broker's name, or an ISIN) is recorded: DATA's.
 ## 29 Nov - files with Windows line endings never rise (coordinator 335, #2542's blind review)
 #2542 read +908/-857 for a change of +56/-5: a commit turned desk/simcity.py,
 desk/simcity_incidents.py and their test to CRLF, burying the real lines and their history. Its
