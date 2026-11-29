@@ -3143,3 +3143,16 @@ through a single `git cat-file --batch`, cached for all six; nothing they count 
 33.5 s -> 0.8 s. Driven (A7): a planted undocumented, unused, duplicated function with a whole-file read,
 a replace and a second `SOURCE` in `desk/audit.py` failed all six ratchets with their own messages; removed,
 all pass. **Seconds:** `pytest tests/guards` 510 s -> 16 s on the PC.
+
+## 29 Nov - high CPU and memory never stop the work; the work adapts (his ruling)
+
+His words, Sun 29 Nov 14:0x, relayed by the operator seat: "cpu and mem will always be high. we need to keep going and
+live with this environment. do not stop progression based on high cpu or mem. ok?" He also confirmed his antivirus
+already leaves the whole project folder alone, so that request is dropped.
+
+Options: (a) keep the memory and CPU holds and wait for a quiet PC; (b) remove every hold and let the work adapt to the
+PC it has. Decided (b), his ruling. No long job (the EPON ladder included) and no build session waits on a CPU or memory
+figure. Instead the ladder sizes its worker count to the memory free when it starts and between batches, down to one;
+long jobs run at below-normal priority, so the desk's trading rounds keep the processor; the desk's own rounds are never
+held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
+with a drive that fails first on a planted nearly-full PC.
