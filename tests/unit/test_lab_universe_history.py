@@ -13,7 +13,7 @@ from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
-from lab import universe, universe_history, universe_parts
+from lab import shiller, universe, universe_history, universe_parts
 
 END = date(2026, 11, 2)
 US, LSE = Line("AAPL", "US", "USD", 1), Line("ISF", "LSE", "GBP", 1)
@@ -61,3 +61,15 @@ def test_research_reads_the_database_and_names_a_line_it_lacks(tmp_path: Path) -
     assert universe_parts.read(path, US).bars == _bars(US)
     with pytest.raises(FileNotFoundError, match="ISF on LSE"):
         universe_parts.read(path, LSE)
+
+
+def test_the_1901_line_enters_once_and_reads_back(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    rows = [f"1901-{m:02d}-01,6.10,0.24,0.5" for m in (1, 2, 3)]
+    table = "\n".join(["Date,SP500,Dividend,Earnings", *rows])
+    assert universe_history.enter_shiller(path, table) == 3
+    assert universe_history.enter_shiller(path, table) == 0
+    held = bars.daily(path, shiller.LINE)
+    assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
+    assert held[0].close == Decimal("6.1000") and held[1].close == Decimal("6.1200")
+    assert bars.sources(path, shiller.LINE, bars.DAILY) == {Source.SHILLER: 3}
