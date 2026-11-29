@@ -252,7 +252,8 @@ STUDIED = tuple(
     for symbol, leverage, what, name, isin in (
         ("AI3", 3, "SOLACTIVE US ARTIFICIAL INTELLIGENCE", "Leverage Shares 3x Long AI ETP page",
          "XS2779861751"),
-        ("3SMH", 3, "SMH", "Leverage Shares 3x Long Semiconductors ETP page", "XS2399367502"),
+        ("3SMH", 3, "MVIS US LISTED SEMICONDUCTOR 25",  # through SMH, the ETF its page names
+         "Leverage Shares 3x Long Semiconductors ETP page", "XS2399367502"),
         ("SOX4", 4, "NYSE SEMICONDUCTOR", "Leverage Shares 4x Long Semiconductors ETP page",
          "XS2779861082"),
         ("MUSK", 3, "SPCX", "Leverage Shares 3x Long SpaceX ETP page", "XS3388189477"),

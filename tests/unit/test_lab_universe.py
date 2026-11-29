@@ -316,4 +316,4 @@ def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
     assert all(master.get(ln.symbol, ln) is ln for ln in universe.WATCHLIST), "one home of facts"
     us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
     assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
-    assert set(universe.WATCHLIST) - set(LINES) - set(STUDIED) <= set(universe.UNIVERSE)
+    assert not set(STUDIED) & set(universe.UNIVERSE), "being watched widens no study"

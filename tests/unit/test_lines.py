@@ -12,6 +12,7 @@ from desk.lines import (
     ADJUSTED,
     LINES,
     NO_TAX,
+    POLLED_LINES,
     REFERENCE,
     STAMP_DUTY,
     STUDIED,
@@ -148,4 +149,7 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     assert {ln.symbol for ln in STUDIED}.isdisjoint(ln.symbol for ln in LINES), "never traded"
     named = {ln.symbol: ln.underlying for ln in (*LINES, *STUDIED)}
     assert named["3NVD"] == named["NVDA"] and named["3AMD"] == named["AMD"]
-    assert named["MUSK"] == named["SPCX"]
+    assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
+    every = (*LINES, *STUDIED, *POLLED_LINES)
+    assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
+    assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"
