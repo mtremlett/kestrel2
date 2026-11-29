@@ -67,7 +67,7 @@ def write(
     fields = {"at": now.isoformat(), "done": done, "missed": missed, "arrived": arrived}
     line = json.dumps({**fields, "held": held})
     path = folder / f"{now.date()}.jsonl"
-    torn = path.is_file() and not path.read_bytes().endswith(b"\n")
+    torn = path.is_file() and not _tail(path).endswith(b"\n")
     with path.open("a", encoding="utf-8", newline="\n") as out:
         out.write(("\n" if torn else "") + line + "\n")
     return arrived
