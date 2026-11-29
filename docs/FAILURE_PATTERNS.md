@@ -93,14 +93,14 @@ halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/t
 
 **14. The judge fixed from the outside in.** `lab/ladder.py` took four fixes in ten changes
 (#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that
-judges, counts, keeps tapes and writes the table; no rung had a golden verdict pinned.
-→ *Caught by:* the rung registry, the module split, the churn guard. Twin, `lab/ladder_sets.py`
-(#1992, 9db3dee8, #2218): 'stopped part-way' reaches the table writer as text, not a typed
-result. → *Caught by:* `test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_uncorrected`.
-Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row, each short a gate (one `verdict.answered`).
-Twin, `lab/folds.py` (#2488, #2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's
-filter between them. → *Caught by:* it reads holes only; a test plants both on one line.
-→ *Debt:* a typed pass outcome (A2); a golden verdict per rung on the fixture (B5).
+judges, counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so
+nothing showed a judgement drift until a reviewer read the code. → *Caught by:* the rung registry,
+the module split, the churn guard. Twin, `lab/ladder_sets.py` (#1992, 9db3dee8, #2218): 'stopped
+part-way' reached the table writer as text. → *Caught by:* a typed `ladder_pool.Stopped` (O95 I5).
+Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row (cell, stopped line,
+basket), each short a gate. → *Caught by:* one `verdict.answered`. Twin, `lab/folds.py` (#2488,
+#2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's filter between them.
+→ *Caught by:* it reads holes only; a test plants both on one line. *Debt:* a golden verdict per rung (B5).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
