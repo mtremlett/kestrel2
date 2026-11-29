@@ -1473,7 +1473,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
       {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
-- [x] A ladder cell's key names the numpy its bootstrap and Monte Carlo rungs draw with, and keeps its trials, as
+- [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
       the luck rung corrects for them (O95 I10, B6; DECISIONS 29 Nov: a grown register judges again)
       {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:

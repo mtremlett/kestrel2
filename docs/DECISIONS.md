@@ -3182,7 +3182,7 @@ by a dollar line ... three trials now, so all are judged again"). Options: (a) d
 (rejected: stale luck answers, B6); (b) key the dear rungs without it and redo only the luck rung
 when it grows (rejected for now: a restructure of the one judging module, pattern 14, for a cost met
 only when a set grows, never on EPON's first run); (c) keep the count, add numpy (taken). The
-bootstrap and Monte Carlo rungs draw with numpy, so another numpy is other draws: the key now
+bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: the key now
 carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
 Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
 `rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.

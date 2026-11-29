@@ -197,8 +197,8 @@ def test_a_rule_edited_judges_again_only_its_own_cells(
 def test_a_cells_key_names_the_numpy_version_and_keeps_its_trials(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The bootstrap and Monte Carlo rungs draw with numpy, so another numpy judges again;
-    the trials stay in the key, as the luck rung corrects for them (B6, DECISIONS 29 Nov)."""
+    """The bootstrap rung draws with numpy, so another numpy judges again; the trials stay
+    in the key, as the luck rung corrects for them (B6, DECISIONS 29 Nov)."""
     book, todo = {VUSA: EDGE, ISF: NOISE}, _set(VUSA, ISF)
     at = datetime(2026, 11, 14, tzinfo=UTC)
     assert "2 judged now" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
