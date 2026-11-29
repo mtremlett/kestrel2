@@ -289,6 +289,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2569 money-again-carried: an again round's carried orders stay owed (desk/rounds.py, 3 lines).
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2631 data-shiller-line: Shiller's 1901 line enters the one store once and reads back through bars.daily. |
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
 |---|---|---|---|---|---|---|---|
@@ -1317,3 +1318,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2606 PAPER paper-side-moves done: the paper account moves and cancels one side's stop alone. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2640 PAPER R-RUNNER-577 done: the zoo's stops rest under their own client id, 224.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2666 PAPER R-RUNNER-578 typed-result half: the rehearsal's stop is a typed value, not matched in text.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2652 RUNGS R-MONEY-82: the eponymous-file floor is 12 (was 16), after MONEY deletes seven twins.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2636 RUNGS R-RUNGS-49: the desk's Keltner block no longer fires on a close exactly on its band; the fast engine matches the desk with no tie list.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2670 RUNGS R-RUNGS-45: lab/folds.py docstrings agree that a fold is no trial.

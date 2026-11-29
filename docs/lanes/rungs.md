@@ -696,3 +696,16 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 - Which rows first: only rules existing blocks express; the other families need accounts, filings, ranking or blocks `lab/blocks.py` lacks.
 - No ranges on the new rows: BLL's grids (50/150/200) do not centre on the published setting, and a ranged row would join set VAR's trial count. Ranging is B5/GC's work.
 - Ticked rungs-quarry-rows: its files and check scope it to entering the rows and keeping them apart; a ladder set that judges them is new work (lab/ladder_sets.py), under Remains.
+
+### 2026-11-29 — the eponymous-file floor, the grid-chain claim gap (#2652)
+- Runner ops' ruling under his standing words "please always go with recommended to avoid waiting for me to attend": the rungs-grid-chain claim gap. The box needs lab/chain.py and tests/unit/test_lab_chain.py, both GRID's. Options: (a) edit GRID's files (refused: not my claim); (b) add a duplicate sweep in lab/ladder_pool.py (refused: a second code path, canon A2); (c) change no RUNGS file and point the box at the check that exists (taken): `tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_tapes`.
+- R-MONEY-82: lowering a unit test's floor is not loosening a guard (tests/guards untouched); the floor stops the glob passing on nothing. Options: keep 16 (blocks MONEY, a gate that can never open, pattern 20), drop the floor (vacuous), 12 as asked (taken).
+
+### 2026-11-29 — Keltner compares on exact sums (#2636)
+- Restored the unlanded PR (runner's order): merged main, blind review at its head on claude-fable-5-2, APPROVE, no blocking findings; 72,000 random bars, 0 disagreements with exact fractions, 59 exact ties, none fired. Non-blocking notes left alone: n=0 fails at the first bar (unreachable, a spec bounds n to 2..400); `maxlen or 0`; a re-sum of up to 400 bars per bar; the ties test does not assert its cases are exact ties.
+- Fix compares exact sums rather than rounding the band, matching the fast engine (exact). The tie lists `DESK_ROUNDS` and `KELTNER_TIES` are deleted.
+- rungs-grid-chain claim gap (his 13 Nov ruling, "please always go with recommended"). Options: (a) edit lab/chain.py here; (b) leave it to GRID, who own it. Took (b). On main `chain.ranges` makes donchian at (13, 20, 30) while the catalogue row ranges (10, 20, 40), so `rulebook.rule('donchian_channel_breakout[entry.n=13,exit.n=13]')` is refused: two homes for one row's ranges (pattern 8). Root fix is one home (R-RUNGS-50, GRID's).
+
+### 2026-11-29 — a fold's wording, not its code (#2670)
+- R-RUNGS-45: options (a) change the wording only, (b) also delete `Folded.trials`. Took (a): the request asks only for wording, and deleting the property changes behaviour, which canon A8 forbids mixing with a wording change. `Folded.trials` and test_lab_folds.py:87's comment stay as found, not fixed.
+- rungs-grid-chain claim gap again: runner ops widens the claim or re-cards under GRID (his standing ruling; options as in #2652).
