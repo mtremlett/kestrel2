@@ -1187,7 +1187,9 @@ his PC with the desk's own client id (222), never 4001.
       between the two. A zoo buy's stop rests under the zoo's client; the paper account's stops list each side's
       stops as the pretend broker does. Paper only; edits only, no new desk/ file. Money path: A6 blind review.
       Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
-      the desk's stop untouched, and the stops listed on both sides
+      the desk's stop untouched, and the stops listed on both sides.
+      Remains (#2724 landed the listing of both sides): a zoo buy's stop under the zoo's client, with fills, report,
+      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py, perhaps desk/book.py)
       {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
@@ -1556,7 +1558,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       start, not from the market's own first bar (EPON canary premortem, 29 Nov: ISF begins 2009-01-02,
       253 of EPON's 346 London lines are older, 29 of 1,040 sampled cells FAULT at market)
       {id: rungs-market-preflight; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
-- [ ] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
+- [x] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
       (`ladder_parts._resolve`): no day is judged without its market (DECISIONS 29 Nov, options and reason).
       ISF's own history to its listing, 28 Apr 2000, is DATA's (IBKR first); until it is held the
       London cells start at ISF's first held bar
