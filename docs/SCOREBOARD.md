@@ -1316,3 +1316,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2606 PAPER paper-side-moves done: the paper account moves and cancels one side's stop alone. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2640 PAPER R-RUNNER-577 done: the zoo's stops rest under their own client id, 224.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2666 PAPER R-RUNNER-578 typed-result half: the rehearsal's stop is a typed value, not matched in text.
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2652 R-MONEY-82 met: the eponymous-file floor 16 to 12; rungs-grid-chain found built by GRID, its check misnamed. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2636 R-RUNGS-49: the desk's Keltner block no longer fires on a close exactly on its band; the fast engine matches the desk with no tie list. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2670 R-RUNGS-45: lab/folds.py docstrings agree that a fold is no trial. |
