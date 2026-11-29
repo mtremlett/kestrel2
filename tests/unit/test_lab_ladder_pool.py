@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -205,7 +205,7 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
     #: the PC's never sees (a switch set in the parent); the pool names its one way, spawn
     started: list[str | None] = []
 
-    class Seen(ladder_pool.ProcessPoolExecutor):
+    class Seen(ProcessPoolExecutor):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             way = kwargs.get("mp_context")
             started.append(None if way is None else way.get_start_method())
