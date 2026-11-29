@@ -3073,3 +3073,38 @@ change may turn a file back to LF and may not add one). Tightened, not loosened:
 `test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
 desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
 again once it was restored.
+## 29 Nov - three American lines retired, the broker naming none (greenkeeper builder 6, O75)
+His 11:3x: is every line the sets read held? EPON's list held no daily bar for BLFS or CWEN-A, and
+TCBI's four bars (23-27 Nov) sit after the window, so EPON left all three out and said nothing
+(pattern 10). Asked of paper 4002 (client 241, questions only, 12:0x), the broker answers "No
+security definition" for BLFS, TCBI and CWEN-A; CWEN-A as "CWEN A" or "CWEN.A" too, while CWEN
+(Clearway's class C, already a line) is listed. Options: (a) leave them in and name the drop in
+EPON's note (the set still reads lines no one can fill, every run); (b) retire them in
+`lab/universe.py`'s RETIRED with the reason, as IAD and JMGI were (#2605); chosen. Nothing held is
+deleted. A line returns when its broker name is recorded. Check:
+`test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason` (RETIRED meets no line
+of the list). Not done here, and why: the pound's 25 "holes" are American bank holidays (FRED
+publishes no noon rate on them) and the rates' own rule carries the last rate over them, so no set
+lacks a rate (0 unrated days in EPON's window); and five-minute bars are held for the desk's 22 lines
+only, which is the INTRADAY set as written (every line the store holds them for). Widening it to the
+research list is a research choice, and it would cost about 52,000 asks at IBKR's half year.
+
+## 29 Nov - the basket's verdict on the fixture is pinned beside the cells' (O95 I6, RUNGS lane)
+Pattern 14's last debt was "a golden verdict per rung on the fixture" (B5). Read on main: the
+cells' golden (`test_lab_rung_golden.py`, #919, re-pinned #993) already pins all eighteen rung
+names a cell row carries, answer and reason, on the edge line; every rung of the map also has a
+known-answer row (`test_every_rung_of_the_map_has_a_known_answer_row_that_passes`). Rung 12, the
+basket (`ladder_sets.baskets`, easing 2), had its known answers (the kit's paid and noise baskets,
+pass and fail; `test_lab_basket.py` on hand-made lines) but no golden of its figures and reasons on
+the fixture book: a drift that kept each answer would pass every test.
+
+**The new golden (B5, the desk approves, his 22 Nov).** `BASKET`: the fixture book's one rule
+(breakout_20_10) with its edge and noise lines pooled is a PASS on 157 trades, 4.46 standard errors
+above nothing, a yearly Sharpe of 1.09, its retail rung 345.7% against the market's 22.1%. These are
+today's numbers from the unchanged code; no answer moves. Options weighed: (a) pin the basket's
+row beside the cells' (taken: the smallest test that fails on a drift in rung 12); (b) pin the whole
+published table (rejected: it also carries the date-free survivorship and author lines, which other
+tests own); (c) leave the known answers alone (rejected: they pin PASS or FAIL, never the figures behind it).
+
+**Driven (A7).** The test with one planted wrong figure (yearly Sharpe 1.10) failed with the diff
+naming the basket's rungs; with the true figure, green.

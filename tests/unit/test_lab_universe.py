@@ -37,7 +37,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     mid, small = universe.MIDCAP400, universe.SMALLCAP600
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
     sizes = [len(part) for part in parts]
-    assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 200, 400, 603]
+    assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 200, 399, 601]
     american = universe.SP500 + universe.NASDAQ100 + universe.ETFS + mid + small
     assert {(line.venue, line.currency) for line in american} == {("US", "USD")}
     assert {line.venue for line in universe.FTSE350} == {"LSE"}
@@ -47,7 +47,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     dollars = {line.symbol for line in universe.FTSE350 if line.currency == "USD"}
     assert dollars == {"BPCR", "CPG", "MNTN", "RTW"}
     named = [(line.symbol, line.venue) for line in universe.UNIVERSE]
-    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 2063
+    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 2060
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
     assert all(re.fullmatch("[A-Z0-9]+(-[A-Z])?", symbol) for symbol, _ in named)
@@ -306,3 +306,6 @@ def test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason()
     held = {line.symbol: line for line in universe.FTSE350}
     assert (held["IHG"].venue, held["IHG"].currency) == ("LSE", "GBP"), "London's pound line"
     assert not set(universe.RETIRED) & set(held) and all(universe.RETIRED.values())
+    #: America's three the broker names no contract for (29 Nov): retired, never dropped silently
+    assert {"BLFS", "CWEN-A", "TCBI"} <= set(universe.RETIRED)
+    assert not set(universe.RETIRED) & {line.symbol for line in universe.UNIVERSE}
