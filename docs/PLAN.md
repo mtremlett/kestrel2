@@ -435,8 +435,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-pence; files: desk/store.py, tests/unit/test_store.py; after: data-written-together}
 - [ ] The full research universe, 5,000 and more, once the grid's first pass works
       Built (#1788): 1,066 lines after the S&P 400 and 600 (docstring corrected, #1814). Remains: the Russell 1000/2000 lists from a published source, added in lab/universe.py once the grid's first pass runs clean (grid-week showed 2,810 cells failing an hour on 22 Nov); no ticker is written from memory.
+      Done in #2605: IHG corrected to the London pound line; IAD and JMGI retired (broker names neither). Remains: IHG resolving at the broker, seen at the next greenkeeper pass.
       {id: data-full-universe; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-research-home; waits: 2026-11-29; check: tests/unit/test_lab_universe.py::test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list}
-- [ ] Every research line is one the broker can name
+- [x] Every research line is one the broker can name
       The broker answers "No security definition" for three research lines (IAD, IHG, JMGI; 29 Nov), so their
       missing days are never asked and the ladder leaves those lines out of every set (coordinator 356, O142).
       Each such line is corrected from a published source (its venue, currency or present name) or retired with
@@ -530,12 +531,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
       fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
       {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
-- [ ] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15): Shiller's free
-      monthly table (the open CSV, no spend) is fetched once, built into the 1901 monthly line by `lab/shiller.py`
-      (#2308, built and pure), and entered through the one writer with source `shiller`, a second run adding nothing;
-      held in the history database for RUNGS's one door (rungs-epon-first) to reproduce Faber's 1901-2012 test. Gate,
-      written first: a tiny committed table enters once, the database holds it month for month, a second entry writes nothing
-      {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_1901_line_enters_once_and_reads_back}
+- [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
+      `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,
+      source Shiller, and reads it back. Run on the real store 29 Nov (his yes): 1,470 months, January 1901 to June
+      2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
+      the line from January 1901 in the store, and a second run adds nothing
+      {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
 
 ## Phase 2 — the money path, in simulation
 
@@ -565,12 +566,14 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
-- [ ] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
+- [x] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
       the desk's supertrend_10_3, trend_50_200 and breakout_20_10 enter the zoo as daily MACHINERY TESTS (one share,
       one switch, off by default, canon B6: never evidence) on the desk's own lines, each with its source; a read-only
       study (29 Nov) found them the steadiest of 33 rules at cutting falls, never proven. Gate, written first: each of the
       three is in the zoo by name and decides on daily bars; the SimCity census names them
-      {id: money-zoo-his-trend; files: desk/intraday.py, tests/unit/test_intraday_zoo.py, desk/simcity*.py, tests/unit/test_simcity*.py; check: tests/unit/test_intraday_zoo.py::test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars}
+      Ticked 29 November: the named check passes; SimCity's census pins no zoo name (it already runs the three as
+      desk rules), so no SimCity file changed; test_day_standing's daily count went 23 to 26
+      {id: money-zoo-his-trend; files: desk/intraday.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py, desk/simcity*.py, tests/unit/test_simcity*.py; check: tests/unit/test_intraday_zoo.py::test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars}
 - [x] FIRST-LIGHT: the day's rate is kept once (coordinator 169, 22:1x; tag: the first governor slot, coordinator 173): desk-day FAILED 21:43 and 21:48 Mon 23 Nov,
       'USD was kept at 0.764701, not 0.764175': each step fetches the rate again and the day's record refuses
       a second figure, so no paper trade is placed. The day's rate is fixed at its first record and later steps
@@ -635,8 +638,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       raises 'no stop rests to be moved' and stops the whole day's step (pattern 20), and the zoo's one share
       beside the desk's holding sets the desk's stop from the zoo's fill. Each line's stop is moved on its
       own buyer's side, with tests for a zoo-only line and a desk-plus-zoo line; the paper account is held
-      to the interface by mypy, not by reading its parameter names. Before Mon 08:00
-      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      to the interface by mypy, not by reading its parameter names. `Restopping.restop` names the side; its callers
+      are desk/restop.py and SimCity's check (runner ops 387, K1). Before Mon 08:00
+      {id: money-side-protocol; after: paper-side-moves; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
@@ -1248,9 +1252,6 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       `history_bars.pounds(home)` to `ladder.rates`, never the archive; wire: the grid-transfer job; gate: its test
       with the archive stubbed to fail
       Remains: nothing (#1683: `lab/transfer.py` takes the pound from `history_bars.pounds`) {id: grid-door-pound; files: lab/transfer.py, tests/unit/test_lab_transfer*.py; after: rungs-door-pound}
-- [ ] A ladder cell is judged again only when what it reads changes (O95 I10, for RUNGS's EPON gate): its key
-      holds no register count, so a growing register re-judges nothing, and it holds the numpy version
-      {id: grid-cell-key; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_cells_key_ignores_the_register_count_and_names_the_numpy_version}
 
 ### The rungs lane's book
 
@@ -1442,7 +1443,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         {id: rungs-fast-engine; files: lab/fast.py, tests/unit/test_lab_fast.py; after: rungs-blocks; check: tests/unit/test_lab_fast.py::test_the_fast_engine_matches_the_desk_on_the_golden_fixture}
   - [ ] GC the grid chained onto each set: rows swept over their ranges and the research
         universe, through the same tapes and rungs, the plateau's centre reported (canon B6)
-        {id: rungs-grid-chain; files: lab/ladder_sets.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre}
+        {id: rungs-grid-chain; files: lab/ladder_set_epon.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre}
 - [x] Each indicator known-answer tested against a published reference series (STR-14).
       Built: moving average, Bollinger deviation, Wilder smoothing (#145); true range, RSI gains
       and losses, channel (#154): five tables, 250 printed numbers; the tables now in lab/published_tables.py and the RSI held to cs-rsi.xls's 19 printed rows (#1640). Built: the band line held to StockCharts' printed Lower Band, 23 rows (#1707); every table also run while a rule is holding (#1749). Retired (coordinator 100, 22 Nov 23:0x): Supertrend's carried band and a fresh-low table, for which no free printed worked example was found; no paid data before profit (his 22 Nov), not a hard line. Supertrend stays held to its reference script's carried bands (lab/published.py, supertrend_10_3)
@@ -1462,19 +1463,22 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] Every rung's verdict on the fixture pinned (O95 I6, pattern 14's debt, B5): the cells' golden pins every
       cell-row rung; the basket's (rung 12) is pinned beside it (#2642)
       {id: rungs-golden-basket; files: tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_golden.py::test_the_basket_answer_on_the_fixture_book_is_pinned}
-- [ ] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
+- [x] The plateau rung's variants are no trial, as a fold is none (O95 I8, B6: the rung picks nothing, the cell's
       setting is its author's; DECISIONS 29 Nov), and the rung is driven with no surface handed in: a plateau PASSes,
       a lone peak FAILs (#2653)
       {id: rungs-plateau-trials; files: lab/plateau.py, tests/unit/test_lab_plateau.py, docs/DECISIONS.md; check: tests/unit/test_lab_plateau.py::test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails}
-- [ ] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
+- [x] Promotion never excuses a missing author's figure for an old row (O95 I9): `verdict.NO_FIGURE` in `unrun`
       holds a rule back from paper as it does a new row
       {id: rungs-promotion-figure; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_old_row_without_its_authors_figure_is_never_promoted}
-- [ ] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
+- [x] One pool start method on every machine (O95 I11): GitHub's workers start as the PC's, never inheriting what
       the parent set
       {id: rungs-pool-start; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_pool_starts_its_workers_one_way_on_every_machine}
-- [ ] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
+- [x] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
       {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
+- [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
+      the luck rung corrects for them (O95 I10, B6; DECISIONS 29 Nov: a grown register judges again)
+      {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
       the one template, each with its author's source, instrument, period and published
@@ -1483,7 +1487,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       on ours. The bar for twenty-one trials is high and most are expected to fail: that is
       the information (BT-15, STR-14). Step 1 built (#1721): each rule's published test written down in `published_epon.TESTED` (only Faber has an author's own test); Step 2 built (#1804, #1829): Faber's printed figures word for word (compounded 10.18%, drawdown 42.24%, ~70% invested), and `lab/reproduce.py` takes an eponymous rule and measures CAGR, drawdown, time invested (R-RUNGS-37). Remains: Faber's figure on file in `reproduce.FIGURES` (tolerances, fixed before a run: CAGR within 0.5 points, drawdown 3, invested 5), which needs the S&P 500 total-return monthly series from 1901 held through the one writer (R-RUNGS-38, 39, DATA) and a monthly line with its own calendar (the desk's Faber rule judges a month-end on the next bar; desk files, outside this claim)
       (waits on R-RUNGS-38: Faber's reproduction needs the S&P 500 series from 1901, held by DATA)
-      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_sets.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, grid-cell-key, rungs-pool-start, rungs-montecarlo-missing; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
+      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_table.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing; waits: R-RUNGS-38; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
 - [x] The ladder's eponymous test accepts spec-only catalogue rows (R-MONEY-77, #2368; for money-epon-room, which
       deletes seven eponymous Python files once this lands): `both == python` must hold with spec-only rows, so the
       test compares set(both) - set(python) with the catalogue rows of deleted rules; the EPON rule list and its rows
@@ -1516,7 +1520,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Remains: inverse
       leveraged lines, once a Line may state an inverse fund (R-RUNGS-21, R-RUNGS-22); a real run of LEV
       (hub-split, 28 Nov, O79/O77 A5's split (4): '*' named as the set's own code and tests; the Line's inverse field is DATA's, the wait R-RUNGS-21)
-      {id: rungs-leveraged; files: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; waits: R-RUNGS-21; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_holds_inverse_leveraged_lines}
+      {id: rungs-leveraged; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; waits: R-RUNGS-21; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_holds_inverse_leveraged_lines}
 - [x] The ladder prices an overnight holding (card holding-overnight, R-RUNNER-374; his 'Yes, card it' Thu 19 Nov
       ~22:0x, SETs GAP 1-9; held until the pre-registered EPON re-run has finished, since it changes lab/rung.py):
       one holding model, no second engine: a spec field holding ('next_open' the default, 'overnight') read by
@@ -1540,7 +1544,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       costs, in-sample and out-of-sample side by side, by weekday and by ADX regime, its trial count kept. Research
       only: a stop never guards the night's gap; leveraged lines decay. A pre-run read of the store (29 Nov) found
       overnight losing after costs on 3LGO and 5QQQ and a thin edge on NVDA, MU and AMD; unjudged, never evidence
-      {id: rungs-his-gap-set; files: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; after: holding-same-day, rungs-epon-first; check: tests/unit/test_lab_ladder_sets.py::test_set_gap_judges_overnight_and_same_day_on_his_lines}
+      {id: rungs-his-gap-set; files: lab/ladder_set_gap.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; after: holding-same-day, rungs-epon-first; check: tests/unit/test_lab_ladder_sets.py::test_set_gap_judges_overnight_and_same_day_on_his_lines}
 
 ## Phase 5 — the edge
 
@@ -1695,7 +1699,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] One writer per path from the boxes: at hand-out the runner writes the session's
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
-      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; check: drives:drive_boxwriters.py}
+      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; waits: 2026-11-30; check: drives:drive_boxwriters.py}
 - [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}

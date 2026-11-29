@@ -227,19 +227,21 @@ class CloseAtMidpoint(_Channel):
 
 class _Keltner(Block):
     """The band of the last `n` bars, this one's included: the average of the typical price
-    (high, low and close over three) plus or minus the average of the range."""
+    (high, low and close over three) plus or minus the average of the range. It is compared
+    on sums times 3n, never divided, so a close exactly on the band is not beyond it."""
 
     def __init__(self, n: int, upper: bool) -> None:
-        self._typical, self._range, self._upper = _Window(n), _Window(n), upper
+        self._bars: deque[tuple[Decimal, Decimal]] = deque(maxlen=n)
+        self._upper = upper
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the close is over the upper band or under the lower."""
-        self._typical.add((bar.high + bar.low + bar.close) / 3)
-        self._range.add(bar.high - bar.low)
-        if not self._typical.full:
+        self._bars.append((bar.high + bar.low + bar.close, 3 * (bar.high - bar.low)))
+        if len(self._bars) < (self._bars.maxlen or 0):
             return False
-        centre, width = self._typical.mean(), self._range.mean()
-        return bar.close > centre + width if self._upper else bar.close < centre - width
+        typical, width = (sum(part, ZERO) for part in zip(*self._bars, strict=True))
+        close = 3 * len(self._bars) * bar.close
+        return close > typical + width if self._upper else close < typical - width
 
 
 class RsiUnder(Block):

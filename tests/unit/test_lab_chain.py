@@ -16,7 +16,7 @@ from lab import (
     history_bars,
     ladder,
     ladder_pool,
-    ladder_sets,
+    ladder_set_epon,
     published,
     rulebook,
     trials,
@@ -79,7 +79,7 @@ def test_a_set_chains_into_its_variants_through_the_tapes(
     book = _door({VUSA: EDGE, ISF: NOISE})
     own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
     own += [Cell("keltner_channel_trend", ISF, *map(date.fromisoformat, WINDOW))]
-    ladder.run(tmp_path, book, {}, own, plan=ladder_sets.EPON)
+    ladder.run(tmp_path, book, {}, own, plan=ladder_set_epon.EPON)
     rows = [
         {
             "rule": c.strategy,
@@ -93,7 +93,7 @@ def test_a_set_chains_into_its_variants_through_the_tapes(
     made = chain.cells({"rules": rows})
     said = chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
     register = tmp_path / "ladder" / "EPON.trials.jsonl"
-    assert trials.count(register, ladder_sets.EPON.question) == len(own) + len(made)
+    assert trials.count(register, ladder_set_epon.EPON.question) == len(own) + len(made)
     assert len(list((tmp_path / "ladder" / "tapes").glob("*.tape"))) >= len(made)
     assert f"{len(made)} judged now" in said
     assert "0 judged now" in chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)

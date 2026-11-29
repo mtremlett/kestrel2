@@ -642,6 +642,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2575 data-monitor: the first red alarm names the model it wakes (Opus new kind, Sonnet seen kind). |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2553 data-ibkr-capacity: the ramp no longer rises on a short round; box not finished. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2585 data-monitor: stale intraday spans are now filled by the 5-minute monitor. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2605 data-unlisted-lines done: IHG corrected to London's pound line, IAD and JMGI retired; no line stays out of the sets by our own mistake. |
+| 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | data-shiller-line done: the S&P 500 total return held from January 1901 (1,470 months), read through the one door. |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2587 DATA keeper receipt: append-only, no replace, readers never refuse the keeper. |

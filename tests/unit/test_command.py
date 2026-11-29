@@ -309,7 +309,9 @@ def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
     each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
     clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
     assert command.main(["--rehearse"], {"KESTREL2_DATA": str(tmp_path)}, clock) == 1
-    assert "(9 of 199 steps passed, 190 not run)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "(9 of 199 steps passed, 190 not run)" in out and "; steps that failed: " in out
+    assert " UTC stopped, the rehearsal's " in out
 
 
 def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
@@ -320,12 +322,11 @@ def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
     moments = command._moments(FRI)
     desk = command._desk(tmp_path, Mock(), tmp_path)
     clock = lambda: SUNDAY + timedelta(seconds=next(ticks))  # noqa: E731 - ten minutes a call
-    failed, unrun = command._live(desk, moments, clock)
+    failed, stopped, unrun = command._live(desk, moments, clock)
     assert unrun == len(moments) - len(steps)
     spent = f"the rehearsal's {command.RUN_SECONDS} s were spent"
-    assert 0 < len(steps) < len(moments) and failed == [
-        f"{moments[len(steps)]:%H:%M} UTC stopped, {spent}"
-    ]
+    assert 0 < len(steps) < len(moments) and failed == []
+    assert stopped == f"{moments[len(steps)]:%H:%M} UTC stopped, {spent}"
 
 
 def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
@@ -338,7 +339,7 @@ def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
     now = [SUNDAY]
     monkeypatch.setattr(running, "step", lambda *_: now.append(now[-1] + timedelta(seconds=cost)))
     desk = command._desk(tmp_path, Mock(), tmp_path)
-    assert command._live(desk, moments, lambda: now[-1]) == ([], 0)
+    assert command._live(desk, moments, lambda: now[-1]) == ([], "", 0)
 
 
 def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_stops_as_found(
@@ -455,6 +456,6 @@ def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.Mo
         raise TimeoutError
 
     monkeypatch.setattr(running, "step", bare)
-    failed, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
+    failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
     assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
-    assert unrun == 0
+    assert unrun == 0 and stopped == ""

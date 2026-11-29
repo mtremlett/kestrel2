@@ -41,32 +41,37 @@ FAST: list[Step] = [
 FULL: list[Step] = [
     *FAST,
     ("types", ["mypy"]),
-    ("unit", ["pytest", "tests/unit", "-q", "--durations=15"]),
-    ("scenes", ["pytest", "tests/scenes", "-q"]),
+    ("unit", ["pytest", "tests/unit", "-q", "--durations=15", "-n", "auto"]),
+    ("scenes", ["pytest", "tests/scenes", "-q", "-n", "auto"]),
 ]
 
 UNIT_DIR = "tests/unit"
 
-#: Seconds each slow unit file took in GitHub's check, measured on 27 Nov (draft #2332, one
-#: run of all five shares, `--durations=0` summed per file): every file at 30 s or more. A file
-#: not named here weighs its size at 20 KB a second. The 22 Nov table had gone stale (tune and
-#: sweep 284 s and 226 s were 12 s; the known-answer rung's 134 s had no entry): share 2 ran
-#: 743 s beside share 5's 182 s. tests/unit/test_check.py holds the measured shares balanced.
+#: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
+#: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
+#: not named here weighs its size at 20 KB a second. The 27 Nov table had gone stale (the pool's
+#: 459 s was 124 s, the noise kit's 340 s 110 s): share 5 ran 346 s beside share 1's 124 s.
+#: tests/unit/test_check.py holds the measured shares balanced.
 SECONDS = {
-    "test_lab_ladder_pool.py": 459,
-    "test_lab_ladder.py": 409,
-    "test_lab_ladder_epon.py": 264,
-    "test_lab_rung_known_answer.py": 134,
-    "test_lab_rung_known_answer_noise.py": 340,  #: the PC, 26 Nov; planted at 80 seeds, 27 Nov
-    "test_simcity_incidents.py": 131,
-    "test_lab_tape.py": 125,
-    "test_simcity.py": 98,
-    "test_lab_rung_registry.py": 52,
-    "test_lab_chain.py": 50,
-    "test_lab_rung_golden.py": 46,
-    "test_lab_verdict.py": 37,
-    "test_lab_shuffle.py": 33,
-    "test_lab_ladder_sets.py": 30,
+    "test_lab_ladder.py": 159,
+    "test_lab_ladder_pool.py": 124,
+    "test_lab_rung_known_answer_noise.py": 110,
+    "test_lab_rung_known_answer.py": 107,
+    "test_simcity_incidents.py": 101,
+    "test_lab_ladder_epon.py": 85,
+    "test_simcity.py": 50,
+    "test_lab_shuffle.py": 43,
+    "test_lab_tape.py": 33,
+    "test_lab_chain.py": 32,
+    "test_lab_ladder_known_answer.py": 31,
+    "test_command.py": 31,
+    "test_lab_rung_registry.py": 26,
+    "test_lab_verdict.py": 21,
+    "test_lab_ladder_sets.py": 19,
+    "test_lab_rung_golden.py": 17,
+    "test_lab_ladder_spec.py": 17,
+    "test_lab_tune.py": 16,
+    "test_lab_variants.py": 12,
 }
 
 
