@@ -309,7 +309,9 @@ def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
     each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
     clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
     assert command.main(["--rehearse"], {"KESTREL2_DATA": str(tmp_path)}, clock) == 1
-    assert "(9 of 199 steps passed, 190 not run)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "(9 of 199 steps passed, 190 not run)" in out and "; steps that failed: " in out
+    assert " UTC stopped, the rehearsal's " in out
 
 
 def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
