@@ -3196,3 +3196,15 @@ bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: th
 carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
 Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
 `rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.
+
+## 29 Nov - the tests run on every core; two new pinned tools (TEST SPEED builder 1; his words 15:5x: "yes approve both")
+Asked "Approve the two new test tools, pytest-xdist and tzdata?", he answered "yes approve both" (Sun 29 Nov 15:5x,
+through the operator seat). **pytest-xdist 3.6.1** (with **execnet 2.1.1**, its one dependency) runs the unit and
+scenes steps across every core (`-n auto`): it replaces a parallel runner we would otherwise write and keep inside
+check.py, the only other way to use the cores GitHub's runners and the PC already have. **tzdata 2024.2** is the
+time-zone database that Windows lacks: `zoneinfo` found no "UTC" or "Europe/London" on the PC, so
+`test_lab_headstart.py` was red there (never on GitHub's Linux) and a drive run under the desk's .venv failed the
+same way; it replaces nothing but the PC's missing system files. **Measured:** draft #2679 green three times in
+a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
+test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
+`test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
