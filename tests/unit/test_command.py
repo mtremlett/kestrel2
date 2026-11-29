@@ -289,12 +289,25 @@ def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
     line = capsys.readouterr().out
     assert "the account read after the run stalled: no answer in 30 s" in line
     assert "199 of 199 steps passed" in line
-    # a rehearsal stopped at its tenth step tells 9 passed and 190 not run, never 198 of 199
-    ran = [0]
+
+
+def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    ran, whole, reads = [0], paper.whole, [0]
+
+    def stall(door: paper.Door | None = None) -> paper.Account:
+        reads[0] += 1
+        if reads[0] == 3:  #: the read after the run
+            raise TimeoutError("no answer in 30 s")
+        return whole(door)
+
+    monkeypatch.setattr(paper, "whole", stall)
     monkeypatch.setattr(running, "step", lambda *_: ran.append(0))
     each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
     clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
-    reads[0], stalls[0] = 0, 3
     assert command.main(["--rehearse"], {"KESTREL2_DATA": str(tmp_path)}, clock) == 1
     assert "(9 of 199 steps passed, 190 not run)" in capsys.readouterr().out
 
