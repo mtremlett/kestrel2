@@ -1696,7 +1696,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] One writer per path from the boxes: at hand-out the runner writes the session's
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
-      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; check: drives:drive_boxwriters.py}
+      {id: runner-writers; files: runner:claimfile.py, drives:drive_boxwriters.py; after: runner-lane; waits: 2026-11-30; check: drives:drive_boxwriters.py}
 - [ ] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
       go-live record of a head holding its commit is green (design item 8 (f))
       {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
