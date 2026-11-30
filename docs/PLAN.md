@@ -270,6 +270,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
       Built (#2587): append-only, no lock, no replace; each line carries what the call saw, the next call reads the last whole line from the tail; a torn line is skipped (arrivals said again, never lost). Accepted: a line over 32 KB, the first call after deploy, a clock set back over midnight (repeats only).
       {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
+- [ ] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
+      FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
+      close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
+      run from 06:15 on 30 Nov. The held IBKR bar stays and no tolerance is loosened (pattern 13: a
+      general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
+      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_disagreement_already_recorded_is_never_raised_again}
 - [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
       Treasuries 20+ years), each on the London venue; every line carries an ISA and
@@ -463,6 +469,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       profit and the hold-the-market yardstick (UNI-07)
       DATA's part landed (#1659): `desk.bars.total_return(path, line)` returns a reference series' dividend-adjusted twin, any other line as held (the archive's twin, no new schema). Remains: the ladder, paper profit and yardstick call it (RUNGS, PAPER, MONEY files; filed in DATA's STATUS requests by runner ops 171, 23 Nov, after six empty runs; the runner holds the box on them); dividend events and a split table only if wanted.
       {id: data-dividends; files: desk/bars.py, tests/unit/test_bars*.py; waits: 2026-12-04; check: tests/unit/test_bars.py::test_total_return_holds_dividend_events_and_splits}
+- [ ] A bar the broker sent and the same bar built from its minutes, split only by the session's closing price, is
+      one finding, held once, never a fault every run (his Mon 30 Nov 07:5x "card it and wait for Thursday";
+      coordinator 405; failure patterns 10 and 13): QQQ's five-minute bar of Fri 27 Nov 17:55 UTC, the last of the US
+      half day, closes 650.76 at IBKR and 650.75 built from its five one-minute bars; the keeper has reported it
+      every few minutes since, burying real faults. The broker's bar stands, and the bars built from either one keep
+      one close for that moment. A general rule, never a tolerance widened or an exception for one line or date.
+      Gate, written first: a fixture line whose closing bar splits by one tick between its broker bar and its minutes
+      is reported once, its broker bar kept and the bars built above it agreeing; a split in open, high or low still faults.
+      {id: data-close-split; files: desk/history_write.py, tests/unit/test_history_write.py; waits: 2026-12-03; check: tests/unit/test_history_write.py::test_a_split_at_the_sessions_close_is_held_once_and_the_brokers_bar_stands}
 - [ ] Survivorship: the research list taken as it stood on each past date, with the names
       that left it, or the bias measured and stated on every verdict (BT-09)
       Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
@@ -1189,8 +1204,8 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
       the desk's stop untouched, and the stops listed on both sides.
       Remains (#2724 landed the listing of both sides): a zoo buy's stop under the zoo's client, with fills, report,
-      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py, perhaps desk/book.py)
-      {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
+      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py; the book's per-side counts are MONEY's, zoo-own-side; claim widened by runner ops 405, K1)
+      {id: paper-zoo-stop-rests; files: desk/placing.py, desk/paper.py, desk/clearance.py, desk/reports.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py, tests/unit/test_clearance.py, tests/unit/test_reports.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
@@ -1202,6 +1217,16 @@ his PC with the desk's own client id (222), never 4001.
       a whole Friday is 313 orders at about 10 s each, plus three 30 s gateway dial timeouts, so the 3300 s ran
       out at Friday's 17:50 bar, NO-GO, nothing left working; the planted rehearsal holds a Friday's 313 orders (#2469, #2489: shut-market wait 3 s, seen red at 5 s and green at 3 s; remains: the per-order cost is estimated, the next real rehearsal's tape confirms it and that the broker cancels a short-lived buy cleanly)
       {id: paper-rehearsal-wait; files: desk/command.py, desk/placing.py, tests/unit/test_command.py, tests/unit/test_placing.py; check: tests/unit/test_command.py::test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working}
+- [ ] Conformance sees its own shares: on 30 Nov 08:35 (and Fri 27 Nov 13:54) conformance-london refused to
+      begin, 'SMGB: the broker holds 0, the desk's book 33', while a whole read of the paper account at 08:49
+      (client 229, read-only, kestrel2_data/conformance/o417-account-read-20261130.txt) shows the broker holds
+      33 SMGB, conformance's own buy of 25 Nov (20261124-conf3lse1013-SMGB). Suspect, unproven: the desk's
+      share set apart (tape.share, Door.apart) names SMGB, so conformance's own door cannot see its own
+      holding. Also: its stop (20261124-conf3lse1013-SMGB-stop, broker id 728327723) rested on Sat 28 Nov and
+      is gone at 08:49 with no fill (SMGB never below 55.48): find what cancelled it. Reproduce first (A2),
+      a test plants a line in both shares; conformance either reads its own holding or names the overlap
+      in plain words; no special case for SMGB (R-RUNNER-569)
+      {id: paper-conformance-own-share; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, tests/unit/test_conformance*.py; check: tests/unit/test_conformance.py::test_a_line_in_both_shares_is_read_as_its_own_never_as_none}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
@@ -1885,7 +1910,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       pass (18:56 to 19:25) pricing 76 checks one pytest each, 4 of them written, while main moved; its drive fails
       first on 20 planted unwritten checks that start 20 pytests
       {id: runner-preflight-once; files: runner:preflight.py, drives:drive_preflightonce.py; check: drives:drive_preflightonce.py}
-- [ ] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
+- [x] A restart keeps a RUNNER run's work as a RUNNER run's (runner ops 404, 29 Nov): runner-preflight-once's run
       built its commit (sweep 272/272) and the 20:03 restart cut it before landing; each start since took its folder
       for a kestrel2 lane's, named its branch lane/<folder>, pushed to a remote the runner's repository lacks ('origin'
       does not appear) and could not tidy it, so the work sat stranded until runner ops landed it by hand. A RUNNER
