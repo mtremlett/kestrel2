@@ -1630,7 +1630,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       premortem's 5.2% made mechanical; the 60-line rerun on the real store read under 1% beside it).
       LAD-09 stands (no trade at all is a FAULT, pinned in four tests): the fixture's lines move enough
       that every EPON rule trades in every fold, and the test fits the fast check (first draft: 168 s)
-      {id: rungs-canary-faults; files: tests/unit/test_lab_ladder_sets.py; after: rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-market-first-day; check: tests/unit/test_lab_ladder_sets.py::test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes}
+      {id: rungs-canary-faults; files: tests/unit/test_lab_ladder_sets.py, check.py, tests/unit/test_check.py; after: rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-market-first-day; check: tests/unit/test_lab_ladder_sets.py::test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes}
 - [ ] Easing 1 as registered (O193; his 16 Nov 19:20 yes; DECISIONS R-RUNNER-225): a cell's luck correction
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
