@@ -19,7 +19,7 @@ from desk.broker import Pretend
 from desk.lines import LINES, Line
 from desk.orders import BROKER, Charges, Order, Settings
 from desk.store import Bar
-from lab import cell, rulebook, rung
+from lab import cell, published, rulebook, rung
 from lab.cell import Cell, Trade
 from lab.rung import Answer
 from lab.spec import Holding
@@ -143,6 +143,7 @@ def _nights(bars: Sequence[Bar], *nights: int) -> tuple[rung.Priced, ...]:
     record = cell.run(Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day), bars)
     hand = replace(record, trades=tuple(Trade(bars[n].day, None) for n in nights))
     night = replace(next(iter(rulebook.specs().values())), holding=Holding.OVERNIGHT)
+    published.proven("breakout_20_10")  #: proved, and cached, on its own spec, never the night's
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(rulebook, "specs", lambda: {"breakout_20_10": night})
         return rung.judge(hand, bars, TEN_K, POUND).trades
