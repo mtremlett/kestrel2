@@ -407,6 +407,32 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
 
 
+def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    apart: list[frozenset[str]] = []
+
+    def seen(_root: Path, now: datetime, door: paper.Door) -> clearance.Check:
+        apart.append(door.apart.holdings if door.apart else frozenset())
+        return clearance.Check(now, ())
+
+    monkeypatch.setattr(clearance, "check", seen)
+    real = book.positions
+
+    def positions(root: Path, *upto: date) -> dict[str, int]:
+        return {"VUAG": 5} if root == tmp_path / "conformance" else real(root, *upto)
+
+    monkeypatch.setattr(book, "positions", positions)  # an earlier run's buy, in its own book
+    for shares, said in ((5, "an earlier run's own 5 still held"), (7, "the run's own meet")):
+        held = paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ())
+        monkeypatch.setattr(paper, "whole", lambda _door=None, held=held: held)
+        assert _run(tmp_path, MON, "london") == 1
+        out = capsys.readouterr().out
+        assert said in out and "the broker holds 0" not in out
+    assert apart == [frozenset()]  # its own holding is never put apart; the overlap stops before
+
+
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
