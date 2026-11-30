@@ -463,6 +463,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       profit and the hold-the-market yardstick (UNI-07)
       DATA's part landed (#1659): `desk.bars.total_return(path, line)` returns a reference series' dividend-adjusted twin, any other line as held (the archive's twin, no new schema). Remains: the ladder, paper profit and yardstick call it (RUNGS, PAPER, MONEY files; filed in DATA's STATUS requests by runner ops 171, 23 Nov, after six empty runs; the runner holds the box on them); dividend events and a split table only if wanted.
       {id: data-dividends; files: desk/bars.py, tests/unit/test_bars*.py; waits: 2026-12-04; check: tests/unit/test_bars.py::test_total_return_holds_dividend_events_and_splits}
+- [ ] A bar the broker sent and the same bar built from its minutes, split only by the session's closing price, is
+      one finding, held once, never a fault every run (his Mon 30 Nov 07:5x "card it and wait for Thursday";
+      coordinator 405; failure patterns 10 and 13): QQQ's five-minute bar of Fri 27 Nov 17:55 UTC, the last of the US
+      half day, closes 650.76 at IBKR and 650.75 built from its five one-minute bars; the keeper has reported it
+      every few minutes since, burying real faults. The broker's bar stands, and the bars built from either one keep
+      one close for that moment. A general rule, never a tolerance widened or an exception for one line or date.
+      Gate, written first: a fixture line whose closing bar splits by one tick between its broker bar and its minutes
+      is reported once, its broker bar kept and the bars built above it agreeing; a split in open, high or low still faults.
+      {id: data-close-split; files: desk/history_write.py, tests/unit/test_history_write.py; waits: 2026-12-03; check: tests/unit/test_history_write.py::test_a_split_at_the_sessions_close_is_held_once_and_the_brokers_bar_stands}
 - [ ] Survivorship: the research list taken as it stood on each past date, with the names
       that left it, or the bias measured and stated on every verdict (BT-09)
       Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
