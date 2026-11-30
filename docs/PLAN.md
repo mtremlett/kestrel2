@@ -1582,7 +1582,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] A market short of its window refuses the set: the pre-flight counts a market's holes from the cell's
       start, not from the market's own first bar (EPON canary premortem, 29 Nov: ISF begins 2009-01-02,
       253 of EPON's 346 London lines are older, 29 of 1,040 sampled cells FAULT at market)
-      {id: rungs-market-preflight; waits: operator; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
+      {id: rungs-market-preflight; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
 - [x] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
       (`ladder_parts._resolve`): no day is judged without its market (DECISIONS 29 Nov, options and reason).
       ISF's own history to its listing, 28 Apr 2000, is DATA's (IBKR first); until it is held the
