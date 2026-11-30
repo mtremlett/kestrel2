@@ -381,10 +381,10 @@ def test_a_rule_with_a_figure_on_file_is_judged_only_behind_its_authors_result(
     answer, why = made["rungs"]["reproduce"]
     assert answer == "PASS" and "the author's result, a planted author" in why
     #: the folds take the author's result with the rest and are judged: on this one line they
-    #: hold 2 trades a year, too few to say, so the worst fold holds the verdict at THIN
+    #: hold 2 or 3 trades a year, too few to say, so the worst fold holds the verdict at THIN
     assert "folds" in made["rungs"] and not {"folds", "reproduce"} & set(made["unrun"])
     answer, why = made["rungs"]["folds"]
-    assert answer == made["answer"] == "THIN" and "2 trades" in why
+    assert answer == made["answer"] == "THIN" and "2022: 3 trades" in why
     assert "every rung run, 0 of them behind" in said
     #: a bar of the author's market mended: another result stands behind it, so judged again
     book[VUSA] = (replace(author[0], volume=7), *author[1:])

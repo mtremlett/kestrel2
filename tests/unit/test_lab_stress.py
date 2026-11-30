@@ -105,11 +105,14 @@ def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -
     assert _stress(bars[110:]).untested == (GFC, MAY, AUGUST, CRASH)
     first = _stress(_bars([10] * 105 + SHAPE))  #: decided on 6 May, the episode's first day
     assert first.untested == (GFC, MAY, AUGUST, CRASH) and len(first.verdict.trades) == 1
-    #: nor is a trade never judged, still held when the bars end: one decided before it or
-    #: within it; but one decided on its last day, 7 May, is bought after it
+    #: nor is a trade never judged, bought on the last close with no morning to fill it: one
+    #: decided before it or within it; but one decided on its last day, 7 May, is bought after it
     for late, untested in ((0, 4), (3, 4), (4, 3)):
-        held = _stress(_bars(SHAPE + [10] * (77 + late) + SHAPE[:23] + [11, 11]))
-        assert len(held.verdict.trades) == 1 and len(held.untested) == untested, late
+        unfilled = _stress(_bars(SHAPE + [10] * (77 + late) + SHAPE[:21]))
+        assert len(unfilled.verdict.trades) == 1 and len(unfilled.untested) == untested, late
+    #: one still held when the bars end is judged, marked at its last close (his 29 Nov)
+    held = _stress(_bars(SHAPE + [10] * 77 + SHAPE[:23] + [11, 11]))
+    assert held.verdict.marked == 1 and MAY not in held.untested
     #: nor an episode with a session of its venue the line has no bar for: a fall not seen
     for lost in (125, 126):
         assert _stress(bars[:lost] + bars[lost + 1 :]).untested == (GFC, MAY, AUGUST, CRASH)
@@ -119,7 +122,7 @@ def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -
     #: and its reason says so, whatever the worst tested scenario was: never a silent pass
     assert "untested" not in _stress(early).judged()[1]
     assert _stress(lehman).judged()[1].endswith(f"; untested: {GFC}")
-    none = _stress(_bars(SHAPE[:23] + [11, 11]))
+    none = _stress(_bars(SHAPE[:21]))
     assert (none.verdict.answer, none.gap, none.worst) == (Answer.FAULT, None, None)
     #: a window that starts after the line's first bar could leave out a trade held into it
     for start in (1, 124):

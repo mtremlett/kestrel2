@@ -37,8 +37,8 @@ GOLDEN = [
             ),
             "folds": (
                 "WEAK",
-                "the worst of 5 yearly folds, 2022: 6 trades pooled over 2 lines, their mean day "
-                "-0.57 standard errors from nothing; on the history before it, 8.59",
+                "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
+                "0.01 standard errors from nothing; on the history before it, 8.69",
             ),
             "late": (
                 "PASS",
@@ -93,20 +93,20 @@ GOLDEN = [
         {
             "ci": (
                 "DOUBT",
-                "the mean gain lies in -0.0097 to 0.0088 after costs; needs above nothing",
+                "the mean gain lies in -0.0093 to 0.0091 after costs; needs above nothing",
             ),
             "costs": ("FAIL", "the edge holds to 1.2 times the costs; needs 2"),
             "cpcv": (
                 "FAIL",
-                "91 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 9, lost out-of-sample in 7 of those, a probability of "
-                "overfitting of 0.78; chosen in all and lost in none asked",
+                "92 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
+                "chosen in-sample in 9, lost out-of-sample in 6 of those, a probability of "
+                "overfitting of 0.67; chosen in all and lost in none asked",
             ),
             "fit": ("FAIL", "the first rung did not pass it, so no running rule is set beside it"),
             "first": (
                 "FAIL",
-                "96 trades judged, their mean gain after every cost (Interactive Brokers UK, "
-                "fixed pricing (schedule read 13 November 2026)) -0.10 standard errors above "
+                "97 trades judged, their mean gain after every cost (Interactive Brokers UK, "
+                "fixed pricing (schedule read 13 November 2026)) -0.03 standard errors above "
                 "nothing; 30 trades and 2 asked",
             ),
             "late": ("FAIL", "the first rung did not pass it, so nothing is priced a bar late"),
@@ -126,16 +126,16 @@ BASKET = (
     {
         "first": (
             "PASS",
-            "157 trades judged, their mean gain after every cost (Interactive Brokers UK, fixed "
-            "pricing (schedule read 13 November 2026)) 4.46 standard errors above nothing; 30 "
+            "158 trades judged, their mean gain after every cost (Interactive Brokers UK, fixed "
+            "pricing (schedule read 13 November 2026)) 4.48 standard errors above nothing; 30 "
             "trades and 2 asked",
         ),
-        "luck": ("PASS", "its chance of 7.7e-06, times 1 trials, is 7.7e-06; 0.05 or under asked"),
+        "luck": ("PASS", "its chance of 7.1e-06, times 1 trials, is 7.1e-06; 0.05 or under asked"),
         "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
         "yearly": ("PASS", "a yearly Sharpe of 1.09; over 2.0 is doubted"),
         "retail": (
             "PASS",
-            "basket 345.7% return, 4.4% worst fall, Sharpe 0.055; market 22.1%, 33.2%, 0.008; "
+            "basket 348.4% return, 4.4% worst fall, Sharpe 0.055; market 32.8%, 33.2%, 0.010; "
             "its Sharpe, or 80% of its return with 60% of its fall, asked",
         ),
     },

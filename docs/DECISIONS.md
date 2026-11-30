@@ -3287,3 +3287,19 @@ rungs-open-marked and rungs-canary-faults now, the rest from Thu 03 Dec 08:00. D
 5 waits on 3 Dec by date, so EPON cannot start before Thursday whatever is spent now, and the six boxes are more than
 two points. The 2-point budget is mechanical: one-start's ceiling 92 (runner 32d3028, drive_oneoff). No threshold is
 loosened: each box makes the code meet what was registered, or records the narrowing as a counted trial.
+
+## 30 Nov - a trade still open at a window's end is judged, marked at its last close (RUNGS lane, rungs-open-marked)
+
+His 29 Nov (c): a trade still held at a rung's window's end, or sold by its rule on the last bar with no next
+open to fill the sale, was dropped, so a winner riding at the end was never counted. Options: (a) drop it, as
+before; (c) sell it at the window's last close with a sale's every cost (commission, spread, slipping, the
+day's currency rate) unless its resting stop sold it first; (d) price it at the next open outside the window
+(look-ahead). Chosen (c), his ruling, in `lab/rung._price`, the one place a trade is priced; `Verdict.marked`
+counts them. Only a trade decided on the window's last close, its buy unfilled, stays unjudged. Golden re-pinned
+(B5, the desk approves, his 22 Nov): each fixture verdict gains exactly its one open trade (the basket of VUSA
+and ISF: 157 to 158 trades, 4.46 to 4.48 standard errors, luck 7.7e-06 to 7.1e-06, return 345.7% to 348.4%,
+its market held to the end 22.1% to 32.8%; VUSA's 2022 fold 6 to 7 trades, -0.57 to 0.01, before it 8.59 to
+8.69; ISF 96 to 97 trades, -0.10 to -0.03, its interval -0.0097..0.0088 to -0.0093..0.0091, its CPCV 91 to 92
+trades, overfitting 0.78 to 0.67; the noise set's 2025 fold 82 to 86 trades; the author fold 2 to 3). Seen red first:
+`tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs`.
+Blind review APPROVE 34ddf9f4. Open: the verdict's reason does not yet print the marked count (`lab/verdict.py`).
