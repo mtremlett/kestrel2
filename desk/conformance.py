@@ -291,7 +291,7 @@ def trade(
     door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
     try:  #: what its earlier runs left at the broker is settled before anything is sent
-        settled = settle(root, broker, door, account)
+        settled = settle(root, broker, door, account, today, f"{now:%H%M}")
     except Unsettled as unsettled:
         return False, f"{BARRED.format(market)}{unsettled}"
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):

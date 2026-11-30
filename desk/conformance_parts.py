@@ -16,7 +16,7 @@ from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
 from desk.broker import Broker, Pretend
 from desk.command import CAPITAL
-from desk.halt import Blocker
+from desk.halt import Blocker, Stopped
 from desk.lines import LINES, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
 from desk.placing_parts import OVER, cancel
@@ -58,26 +58,45 @@ class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
 
 
-def settle(root: Path, broker: Broker, door: paper.Door, account: paper.Account) -> list[str]:
-    """R-RUNNER-569: BEFORE A RUN SENDS, what its own earlier runs left at the broker is settled:
-    each order of the door's own client still working in the account read (a stop resting from
-    another day) is cancelled, and any fill of one booked to this run's book; what was done is
-    said, one line each. A desk order (another client) is never touched. One the broker will not
-    end is raised, named: the run then sends nothing."""
+def settle(
+    root: Path, broker: Broker, door: paper.Door, account: paper.Account, today: date, stamp: str
+) -> list[str]:
+    """R-RUNNER-569: BEFORE A RUN SENDS, what its own earlier runs left at the broker is settled.
+    A line its own book still holds is SOLD (the sale cancels the line's stop first and puts it
+    back if it fails: shares are never left bare, nor left to bar every run); each other order of
+    the door's own client still working in the account read is cancelled, and any fill booked to
+    this run's book; what was done is said, one line each. A desk order (another client) is never
+    touched. A sale the desk's gate refuses is said (the line stays held and stopped, and the run's
+    own check then bars the run, naming it); an order the broker will not end is raised, named:
+    the run then sends nothing."""
+    done, held = list[str](), book.positions(root)
+    for line in (x for x in LINES if x.symbol in held):
+        name = _named(line, today, f"conf8{line.venue.lower()}{stamp}")
+        order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
+        try:
+            sold = book.send(root, broker, order, ROOM)
+            done.append(f"{order.order_id}: sold {sold.filled} of {order.quantity} {line.symbol}")
+        except (
+            Stopped,
+            Refused,
+        ) as refused:  #: said, never hidden: the line stays held and stopped
+            done.append(f"{order.order_id}: not sold, {refused}")
     mine = [o for o in account.orders if o.client == str(door.client) and o.ref.strip()]
-    resting = [o for o in mine if o.state not in OVER]
-    if not resting:
-        return []
-    said = paper.dial(lambda wire, send: cancel(wire, send, [o.number for o in resting], door))
-    stuck = [
-        f"{o.ref} ({said.get(o.number, 'no word')})"
-        for o in resting
-        if said.get(o.number) not in OVER
-    ]
-    if stuck:
-        raise Unsettled(f"an earlier order is still working at the broker: {'; '.join(stuck)}")
+    resting = [o for o in mine if o.state not in OVER and o.symbol not in held]
+    if resting:
+        said = paper.dial(lambda wire, send: cancel(wire, send, [o.number for o in resting], door))
+        stuck = [
+            f"{o.ref} ({said.get(o.number, 'no word')})"
+            for o in resting
+            if said.get(o.number) not in OVER
+        ]
+        if stuck:
+            raise Unsettled(f"an earlier order is still working at the broker: {'; '.join(stuck)}")
+        done += [
+            f"{o.ref}: {o.action} {o.shares} {o.kind} {o.state}, {said[o.number]}" for o in resting
+        ]
     book.collect(root, broker)
-    return [f"{o.ref}: {o.action} {o.shares} {o.kind} {o.state}, {said[o.number]}" for o in resting]
+    return done
 
 
 def _named(line: Line, today: date, name: str) -> Decision:
