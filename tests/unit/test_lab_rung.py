@@ -189,7 +189,7 @@ def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
     assert just.t is not None and just.t < Decimal("2.03") and just.passed
     #: and between these: 29 trades are not enough evidence, however strong, and 30 are
     short, thirty = _judge(_walk(0, 0.008)[:2350], -1), _judge(_walk(0, 0.008)[:2400], -1)
-    assert len(short.trades) == 29 and short.t is not None and short.t > Decimal("2.5")
+    assert len(short.trades) == 29 and short.t is not None and short.t > rung.T_PASS
     assert not short.passed and short.answer is Answer.THIN
     assert len(thirty.trades) == 30 and thirty.passed
 

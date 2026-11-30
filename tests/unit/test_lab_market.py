@@ -68,7 +68,7 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes()
     )
     assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.FAIL
     assert 2 < min(_t(just)) < max(_t(just)) < 2.05 and just.answer is Answer.PASS
-    none = _against(_bars(SHAPE), _rising(0), 23)
+    none = _against(_bars(SHAPE), _rising(0), 20)  #: bought on the last close, never filled
     assert none.answer is Answer.FAULT, "no trade: a fault in the test"
 
 
@@ -78,15 +78,17 @@ def test_a_trade_not_judged_ends_the_days_counted_on_the_day_it_was_bought() -> 
     def trades(n: int, start: int = 0) -> tuple[cell.Trade, ...]:
         return cell.run(Cell("breakout_20_10", VUSA, bars[start].day, bars[n].day), bars).trades
 
-    #: still held at the window's end, and sold on its last day with no morning after to fill
-    held = next(n for n in range(4000, 5000) if trades(n)[-1].sold is None)
-    sold = next(n for n in range(4000, 5000) if trades(n)[-1].sold == bars[n].day)
-    for end in (held, sold):
-        cut = _against(bars, up, end)
-        assert cut.verdict.trades[-1].trade == trades(end)[-2], "the last trade is not judged"
-        assert bars[cut.days].day == trades(end)[-1].bought, "bar 0 moves from nothing"
+    #: bought on the window's last close, its buy never fills: the one trade not judged
+    end = next(n for n in range(4000, 5000) if trades(n)[-1].bought == bars[n].day)
+    cut = _against(bars, up, end)
+    assert cut.verdict.trades[-1].trade == trades(end)[-2], "the last trade is not judged"
+    assert bars[cut.days].day == trades(end)[-1].bought, "bar 0 moves from nothing"
+    #: still held at the window's end, it is judged, marked at its last close (his 29 Nov)
+    ends = ((n, trades(n)[-1]) for n in range(4000, 5000))
+    held = next(n for n, t in ends if t.sold is None and t.bought < bars[n].day)
+    assert _against(bars, up, held).verdict.trades[-1].trade == trades(held)[-1]
     #: the days before a window's start warm the rule, and are not counted
-    late = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[sold].day), bars)
+    late = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[end].day), bars)
     after = market.judge(rung.judge(late, bars, ROOM, POUND), bars, YARDSTICK, up, POUND)
     assert after.answer is Answer.PASS and cut.days - after.days == 999
 

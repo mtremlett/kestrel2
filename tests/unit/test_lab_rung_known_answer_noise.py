@@ -129,4 +129,4 @@ def test_a_line_delisted_part_way_is_judged_with_the_rest_never_dropped(tmp_path
     assert set(rows) == {line.symbol for line in SIXTEEN}
     gone = rows[US[-1].symbol]
     assert "error" not in gone and gone["answer"] == "FAIL" and not goes(gone), gone
-    assert "2025: 82 trades pooled over 15 lines" in gone["rungs"]["folds"][1]
+    assert "2025: 86 trades pooled over 15 lines" in gone["rungs"]["folds"][1]
