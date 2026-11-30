@@ -41,7 +41,8 @@ WHICH MARKET is the caller's to say, and nothing calls this rung yet (docs/STATU
 must trade on the line's own venue: closes hours apart, or sessions one has and the other
 has not, understate the risk taken. Refused loudly: such a market; bars that did not make the
 verdict; a market or a line that never moved; days that leave no spread to judge by. A counted
-day the market has no bar on is a data fault: the answer is FAULT and `fault` names the day.
+day the market has no bar on is a data fault: the answer is FAULT and `fault` names the day;
+a cell starting on its market's first bar counts from its second, the first with a close before.
 """
 
 from __future__ import annotations
@@ -105,8 +106,10 @@ def judge(
     judged = {priced.trade for priced in verdict.trades}
     unjudged = [trade.bought for trade in cell.run(c, bars).trades if trade not in judged]
     last = min(unjudged, default=c.end)
-    #: no day before the market's first close is a hole: a cell that starts on it counts its second
-    days = [bar.day for bar in read if bar.day <= last and (not held or bar.day >= held[0].day)]
+    #: a day before both the window and the market's first close is no hole: a cell starting on
+    #: that close counts from its second day; a market starting later is short, a named FAULT
+    since = min(held[0].day, c.start) if held else c.start
+    days = [bar.day for bar in read if since <= bar.day <= last]
     #: the first day counted is the window's first with a close before it to move from
     days = days[max(1, sum(1 for day in days if day < c.start)) - 1 :]
     seen = {bar.day for bar in held}

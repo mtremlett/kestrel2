@@ -103,6 +103,8 @@ def test_a_cell_starting_on_its_markets_first_bar_is_judged_from_its_second_day(
     assert market.judge(whole, bars, YARDSTICK, up, POUND).days - first.days == 1
     later = market.judge(whole, bars, YARDSTICK, young[:5] + young[6:], POUND)
     assert f"VUAG has no bar on {young[5].day}" in later.fault, "a later hole is still a fault"
+    late = market.judge(whole, bars, YARDSTICK, young[1:], POUND)
+    assert f"VUAG has no bar on {young[0].day}" in late.fault, "a market starting late is short"
 
 
 def test_each_day_of_a_trade_is_marked_at_its_close_and_the_days_sum_to_its_gain() -> None:
