@@ -1254,6 +1254,14 @@ his PC with the desk's own client id (222), never 4001.
       a test plants a line in both shares; conformance either reads its own holding or names the overlap
       in plain words; no special case for SMGB (R-RUNNER-569)
       {id: paper-conformance-own-share; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, tests/unit/test_conformance*.py; check: tests/unit/test_conformance.py::test_a_line_in_both_shares_is_read_as_its_own_never_as_none}
+- [ ] Conformance never leaves its own shares without a stop (PAPER-s1's finding in #2760, 30 Nov): `settle`
+      (R-RUNNER-569) cancels every resting order of its own client before a run, its protective stop included,
+      while the shares it guards stay held: 33 SMGB, conformance's own buy of 25 Nov, have stood at the paper broker
+      with no stop since the 30 Nov 08:35 run, and the leftover still bars every run. Reproduce first (A2): a test
+      plants a held line with its resting stop; after settle the line is either still stopped or sold, never
+      held bare, and a run is not barred by a holding its own settle could have closed. The options (keep the
+      stop while shares are held, or settle sells its leftover) and the reason in DECISIONS; no special case for SMGB
+      {id: paper-conformance-stop-kept; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; after: paper-conformance-own-share; check: tests/unit/test_conformance_settle.py::test_settle_never_leaves_its_own_held_line_without_a_stop}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
