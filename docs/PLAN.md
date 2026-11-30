@@ -1254,7 +1254,7 @@ his PC with the desk's own client id (222), never 4001.
       a test plants a line in both shares; conformance either reads its own holding or names the overlap
       in plain words; no special case for SMGB (R-RUNNER-569)
       {id: paper-conformance-own-share; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, tests/unit/test_conformance*.py; check: tests/unit/test_conformance.py::test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named}
-- [ ] Conformance never leaves its own shares without a stop (PAPER-s1's finding in #2760, 30 Nov): `settle`
+- [x] Conformance never leaves its own shares without a stop (PAPER-s1's finding in #2760, 30 Nov): `settle`
       (R-RUNNER-569) cancels every resting order of its own client before a run, its protective stop included,
       while the shares it guards stay held: 33 SMGB, conformance's own buy of 25 Nov, have stood at the paper broker
       with no stop since the 30 Nov 08:35 run, and the leftover still bars every run. Reproduce first (A2): a test
