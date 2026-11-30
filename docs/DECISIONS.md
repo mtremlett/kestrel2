@@ -3263,3 +3263,12 @@ widest window, so an unrated market day before a line's own start drops that lin
 The same run's runner-ops ruling (rungs-eponymous held on R-RUNGS-40; claim gap: rungs-grid-chain needs
 `lab/chain.py` and `tests/unit/test_lab_chain.py`) is outside this claim: left to runner ops to add those files
 to rungs-grid-chain's claim, by his standing ruling above.
+
+## 30 Nov - his ten London lines join the zoo (coordinator 423; cards data-ibkr-capacity, money-zoo-his-ten)
+
+His words, Mon 30 Nov 09:5x, through the operator chat seat, after he was shown that the zoo's 19 lines are all
+polled and hot while the ten studied ones are neither: "Please add the other ten into the zoo please". This
+supersedes his 29 Nov 12:4x "studied ... never traded" for AI3, 3SMH, SOX4, MUSK, 3NVD, 3AMD, ICDU, IUSU, ICSU and
+IESU. Paper only, one share each, a machinery test (B6). The master records each line's ISA status from a
+cited source; a line whose status cannot be shown stays out and is named. Their bars come from the same polled
+rounds, whose floors are derived from the polled list rather than kept by hand. Nothing of his hard lines moves.

@@ -510,7 +510,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, and desk/lines.py with its test, for the lines beyond today's twenty; two runs stopped on it, real_loop)
       Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Remains: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
       Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Remains: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
-      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py; after: data-broker-bars; waits: 2026-11-29; check: tests/unit/test_keeper_live.py::test_the_polled_round_counts_every_request_and_paces_by_keeper_pace}
+      NEXT, first (coordinator 423, Mon 30 Nov; his words 09:5x, "Please add the other ten into the zoo please", for
+      AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU, superseding his 29 Nov 12:4x "studied ... never traded"):
+      each `STUDIED` line in desk/lines.py records its ISA status from a cited source (the issuer's page or the
+      broker's contract details, quoted with the date read; never guessed: a line that cannot be shown is marked
+      unknown and named); `POLLED_LINES` takes the studied lines so their bars are hot; `keeper.POLLED`'s floors come
+      from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
+      passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
+      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
@@ -998,6 +1005,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       so this box is back in MONEY's book, its check beside the resend's tests)
       {id: money-round-cap; waits: operator; files: desk/rounds.py, tests/unit/test_rounds*.py;
       check: tests/unit/test_rounds_again.py::test_carried_orders_are_resent_once_at_the_next_step}
+- [ ] His ten London lines trade in the zoo (his words, Mon 30 Nov 09:5x: "Please add the other ten into the zoo
+      please"). `zoo_lines()` takes each studied line the master marks ISA (DATA's data-ibkr-capacity records
+      them, cited), by the master's facts as today; a line not marked ISA stays out and is named. Paper only, one
+      share each, behind the zoo's one switch: a MACHINERY TEST, never evidence (B6). The zoo's 20-line room in
+      desk/orders.py is unchanged (it counts holdings). The zoo-count pins (test_intraday_zoo, test_day_standing,
+      SimCity's) read the count from the master, never a fixed number, so DATA's record moves none of them. Money
+      path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
+      {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
+      check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
