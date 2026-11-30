@@ -3272,3 +3272,18 @@ supersedes his 29 Nov 12:4x "studied ... never traded" for AI3, 3SMH, SOX4, MUSK
 IESU. Paper only, one share each, a machinery test (B6). The master records each line's ISA status from a
 cited source; a line whose status cannot be shown stays out and is named. Their bars come from the same polled
 rounds, whose floors are derived from the polled list rather than kept by hand. Nothing of his hard lines moves.
+
+## 30 Nov - EPON waits on every approved easing, and over the cap at most 2 points (coordinator 427, O193)
+
+His words, 10:2x: "To be clear, all rungs work must be completely done including the relaxed logic that the fable
+review highlighted. Once all rungs work is done then start epon"; and 10:3x: "If more than one or two percentage
+points then wait for Thu as the token use is at 90 now. Can we get rungs done with minimal token use?" The review is
+the 16 Nov ladder easing (ten ways, his yes to 1, 2, 3, 4, 5, 6 and 8; R-RUNNER-225 above). Audited on main 30 Nov:
+4 done on the basket row; 1, 2, 3, 5, 6 and 8 partly. Each unmet part is now a box (rungs-family-register,
+rungs-basket-judged, rungs-incubation-promoted, rungs-scorecard-registered, money-incubation-wired,
+money-costs-calibrated), with 5's existing rungs-trawl-bars-span and stooq-into-desk, all in rungs-epon-first's
+after: so the gate holds EPON until every one ticks. Options: (a) build them now over the cap, (b) only
+rungs-open-marked and rungs-canary-faults now, the rest from Thu 03 Dec 08:00. Decided (b) by his 10:3x rule: easing
+5 waits on 3 Dec by date, so EPON cannot start before Thursday whatever is spent now, and the six boxes are more than
+two points. The 2-point budget is mechanical: one-start's ceiling 92 (runner 32d3028, drive_oneoff). No threshold is
+loosened: each box makes the code meet what was registered, or records the narrowing as a counted trial.
