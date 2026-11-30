@@ -93,6 +93,20 @@ def test_a_trade_not_judged_ends_the_days_counted_on_the_day_it_was_bought() -> 
     assert after.answer is Answer.PASS and cut.days - after.days == 999
 
 
+def test_a_cell_starting_on_its_markets_first_bar_is_judged_from_its_second_day() -> None:
+    bars, up = _walk(0, 0.008), _rising(100)  #: the market's first bar is the cell's start
+    run = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[-1].day), bars)
+    young = up[1000:]
+    whole = rung.judge(run, bars, ROOM, POUND)
+    first = market.judge(whole, bars, YARDSTICK, young, POUND)
+    assert first.answer is Answer.PASS, first.fault  #: no FAULT for the day before its market
+    assert market.judge(whole, bars, YARDSTICK, up, POUND).days - first.days == 1
+    later = market.judge(whole, bars, YARDSTICK, young[:5] + young[6:], POUND)
+    assert f"VUAG has no bar on {young[5].day}" in later.fault, "a later hole is still a fault"
+    late = market.judge(whole, bars, YARDSTICK, young[1:], POUND)
+    assert f"VUAG has no bar on {young[0].day}" in late.fault, "a market starting late is short"
+
+
 def test_each_day_of_a_trade_is_marked_at_its_close_and_the_days_sum_to_its_gain() -> None:
     bars = _bars(SHAPE)
     gbp = _judge(bars, 24).trades  #: 192 shares bought at 10.70 on bar 21, stopped on bar 23
