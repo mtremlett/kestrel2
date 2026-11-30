@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime
+import math
+import random
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -12,11 +14,14 @@ import pytest
 
 from desk import messenger
 from desk.lines import LINES, Line
+from desk.store import Bar
 from lab import (
+    cell,
     folds,
     history_bars,
     intraday,
     ladder,
+    ladder_epon,
     ladder_kept,
     ladder_parts,
     ladder_pool,
@@ -34,6 +39,7 @@ from lab import (
     variants,
     verdict,
 )
+from lab.cell import Cell
 from lab.ladder import END, START
 from lab.members import Change, Record
 from lab.rung import Answer
@@ -246,8 +252,6 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
     named holes names itself, never passed."""
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
-    from lab.cell import Cell
-
     ran: list[tuple[Cell, ...]] = []
 
     def pool(*a: Any) -> str:
@@ -310,24 +314,54 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     assert "## NOT PUBLISHED" in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
 
 
-def test_epon_publishes_with_under_one_percent_faults(tmp_path: Path) -> None:
-    """L20: set EPON's table is published while at most 1% of its cells FAULT: the fixture's
-    set, none of its cells a FAULT, is published; the set's own door publishes 1 FAULT in 100
-    cells and withholds 2, naming the rung and its share."""
-    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
-
-    book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_set_epon.epon(
-        tmp_path, book, {}, [VUSA, ISF], rules=["breakout_20_10"], go=ladder.run
-    )
-    table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
-    assert "NOT PUBLISHED" not in said + table and "| breakout_20_10 | " in table
+def test_epon_publishes_with_under_one_percent_faults() -> None:
+    """L20: set EPON's table is published while at most 1% of its cells FAULT: the set's own
+    door publishes 1 FAULT in 100 cells and withholds 2, naming the rung and its share (a whole
+    set with no FAULT, published: the canary below)."""
     sound = {"rungs": {"first": ["PASS", "judged"], "folds": ["PASS", "judged"]}}
     fault = {"rungs": {"first": ["PASS", "judged"], "folds": ["FAULT", "no years"]}}
     one = [fault] + [sound] * 99
     assert ladder_parts.faults(one) == (["FAULT: 1 of 100 cells at rung folds: no years"], True)
     stop, shown = ladder_parts.faults([fault, *one[:-1]])
     assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
+
+
+def _waves(seed: int, first: date) -> tuple[Bar, ...]:
+    """A line every EPON rule trades in every year to the window's end: a slow wave (a year's
+    momentum turns), a fast one (new highs, pullbacks, undercut lows), every 90 days 30 still
+    days broken by a 3% jump (Bollinger's squeeze), one heavy day in five (Zanger's volume)."""
+    rng = random.Random(seed)  # noqa: S311 - a repeatable test walk, not a secret
+    out, last, drift, t = [], Decimal(20), 0.0, 0
+    for n in range((END - first).days + 1):
+        still = n % 90 < 30
+        t += not still
+        drift += 0.03 * (n % 90 == 30) + (0 if still else rng.gauss(0, 0.01))
+        wave = 0.25 * math.sin(2 * math.pi * t / 200) + 0.08 * math.sin(2 * math.pi * t / 40)
+        close, wide = (
+            Decimal(f"{20 * math.exp(wave + drift):.2f}"),
+            Decimal("1.002" if still else "1.01"),
+        )
+        high, low = max(last, close) * wide, min(last, close) / wide
+        heavy = rng.choice((1, 1, 1, 1, 3)) * 1_000_000
+        out.append(Bar(first + timedelta(n), (last + close) / 2, high, low, close, heavy))
+        last = close
+    return tuple(out)
+
+
+def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(tmp_path: Path) -> None:
+    """The EPON canary (premortem, 29 Nov: 5.2% of sampled cells FAULT): every EPON rule on a
+    London line and its market, ISF, which begins 200 days after it, with Raschke's rule still
+    holding at the window's end (marked at its last close, never sold), faults on no cell and
+    publishes. LAD-09 stands: every rule trades in each of its five folds, or its cell FAULTs."""
+    from test_lab_ladder import ISF, VUSA, _door
+
+    book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
+    never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
+    assert never.trades[-1].sold is None
+    said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF], go=ladder.run)
+    table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
+    assert "40 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
+    assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 
 def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a_crash(
@@ -359,8 +393,6 @@ def test_only_a_gap_refusal_waits_and_no_cell_takes_it_for_its_own_fault(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
-
-    from lab.cell import Cell
 
     def planted(*_: object) -> str:
         raise ValueError("a planted fault")
@@ -395,9 +427,9 @@ def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -
     data = json.loads(table.with_suffix(".json").read_text("utf-8"))
     (judged,) = [one for one in data["rules"] if one["rule"] == "breakout_20_10"]
     assert [c["cell"][1] for c in judged["cells"]] == ["VUSA", "BASKET"] and "passed" in judged
-    for cell in judged["cells"]:  #: every rung's verdict with its reason, and its trials
-        assert cell["answer"] and cell["trials"] == data["trials"] >= 1
-        assert cell["rungs"] and all(len(why) == 2 and why[1] for why in cell["rungs"].values())
+    for one in judged["cells"]:  #: every rung's verdict with its reason, and its trials
+        assert one["answer"] and one["trials"] == data["trials"] >= 1
+        assert one["rungs"] and all(len(why) == 2 and why[1] for why in one["rungs"].values())
     phone: list[str] = []
 
     def post(text: str) -> int:
