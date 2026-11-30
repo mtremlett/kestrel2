@@ -314,18 +314,10 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     assert "## NOT PUBLISHED" in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
 
 
-def test_epon_publishes_with_under_one_percent_faults(tmp_path: Path) -> None:
-    """L20: set EPON's table is published while at most 1% of its cells FAULT: the fixture's
-    set, none of its cells a FAULT, is published; the set's own door publishes 1 FAULT in 100
-    cells and withholds 2, naming the rung and its share."""
-    from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
-
-    book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_set_epon.epon(
-        tmp_path, book, {}, [VUSA, ISF], rules=["breakout_20_10"], go=ladder.run
-    )
-    table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
-    assert "NOT PUBLISHED" not in said + table and "| breakout_20_10 | " in table
+def test_epon_publishes_with_under_one_percent_faults() -> None:
+    """L20: set EPON's table is published while at most 1% of its cells FAULT: the set's own
+    door publishes 1 FAULT in 100 cells and withholds 2, naming the rung and its share (a whole
+    set with no FAULT, published: the canary below)."""
     sound = {"rungs": {"first": ["PASS", "judged"], "folds": ["PASS", "judged"]}}
     fault = {"rungs": {"first": ["PASS", "judged"], "folds": ["FAULT", "no years"]}}
     one = [fault] + [sound] * 99
