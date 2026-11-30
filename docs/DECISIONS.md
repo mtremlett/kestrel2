@@ -3323,3 +3323,6 @@ its market held to the end 22.1% to 32.8%; VUSA's 2022 fold 6 to 7 trades, -0.57
 trades, overfitting 0.78 to 0.67; the noise set's 2025 fold 82 to 86 trades; the author fold 2 to 3). Seen red first:
 `tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs`.
 Blind review APPROVE 34ddf9f4. Open: the verdict's reason does not yet print the marked count (`lab/verdict.py`).
+
+## 30 Nov - conformance's settle sells its own leftover, never strips its stop (PAPER lane, paper-conformance-stop-kept)
+Seen: `settle` (R-RUNNER-569) cancelled the resting stop of conformance's own 33 SMGB (bought 25 Nov) at the 30 Nov 08:35 run, so the shares stood bare and the held leftover barred every run. Options: (a) keep the stop while the shares are held (safe, but the leftover still bars every run for ever); (b) settle sells the leftover its own book holds, the desk's sale cancelling the line's stop only as it sells and putting it back if it fails. Taken (b), by his standing "always go with recommended": the run's own book is its own to close, no line is named. A sale the gate refuses is said in the settled lines, the line stays held and stopped, and the run's own check still bars it, naming the holding. Seen red first: `test_settle_never_leaves_its_own_held_line_without_a_stop`.
