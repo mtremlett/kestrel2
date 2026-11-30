@@ -1620,7 +1620,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       many of its trades were marked open (his words, Sun 29 Nov 17:5x, "Yes, agreed"; option (c) of the
       premortem's cause B: 25 of 1,040 sampled cells FAULT on 0 judged trades, raschke_swing 12 of 60).
       Golden numbers re-pinned in the same change, the reason in DECISIONS (B5); L20's 1% untouched
-      {id: rungs-open-marked; files: lab/rung.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs}
+      {id: rungs-open-marked; files: lab/rung.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_market.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_rung_known_answer_noise.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs}
 - [ ] The canary on its committed fixture: a set of every EPON rule on a fixture of lines with a market
       that begins late and a rule that never sells faults under 1% of its cells and publishes (the
       premortem's 5.2% made mechanical; the 60-line rerun on the real store read under 1% beside it)
