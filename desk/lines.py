@@ -243,6 +243,32 @@ WATCHED = tuple(
         ("AVGO", "Broadcom Inc.", "US11135F1012"),
     )
 )
+#: Ten London lines he named (his 12:4x, 29 Nov), studied and never traded (not in LINES): each
+#: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
+#: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
+#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail unrecorded.
+STUDIED = tuple(
+    Line(symbol, "LSE", "GBP", leverage, NO_TAX, underlying=what, source=name, isin=isin)
+    for symbol, leverage, what, name, isin in (
+        ("AI3", 3, "SOLACTIVE US ARTIFICIAL INTELLIGENCE", "Leverage Shares 3x Long AI ETP page",
+         "XS2779861751"),
+        ("3SMH", 3, "MVIS US LISTED SEMICONDUCTOR 25",  # through SMH, the ETF its page names
+         "Leverage Shares 3x Long Semiconductors ETP page", "XS2399367502"),
+        ("SOX4", 4, "NYSE SEMICONDUCTOR", "Leverage Shares 4x Long Semiconductors ETP page",
+         "XS2779861082"),
+        ("MUSK", 3, "SPCX", "Leverage Shares 3x Long SpaceX ETP page", "XS3388189477"),
+        ("3NVD", 3, "NVDA", "Leverage Shares 3x Long NVIDIA ETP page", "XS2820604770"),
+        ("3AMD", 3, "AMD", "Leverage Shares 3x Long AMD ETP page", "XS2337090422"),
+        ("ICDU", 1, "S&P 500 CAPPED 35/20 CONSUMER DISCRETIONARY",
+         "iShares S&P 500 Consumer Discretionary Sector UCITS ETF page", "IE00B4MCHD36"),
+        ("IUSU", 1, "S&P 500 CAPPED 35/20 UTILITIES",
+         "iShares S&P 500 Utilities Sector UCITS ETF page", "IE00B4KBBD01"),
+        ("ICSU", 1, "S&P 500 CAPPED 35/20 CONSUMER STAPLES",
+         "iShares S&P 500 Consumer Staples Sector UCITS ETF page", "IE00B40B8R38"),
+        ("IESU", 1, "S&P 500 CAPPED 35/20 ENERGY", "iShares S&P 500 Energy Sector UCITS ETF page",
+         "IE00B42NKQ00"),
+    )
+)  # fmt: skip
 #: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
 POLLED_LINES = (*LINES, *WATCHED)
 

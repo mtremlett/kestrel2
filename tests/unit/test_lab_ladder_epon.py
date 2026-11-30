@@ -18,7 +18,17 @@ from test_lab_reproduce import _bars as _author
 import desk
 from desk import strategy
 from desk.lines import LINES
-from lab import grid, ladder, ladder_sets, published, reproduce, rulebook, verdict
+from lab import (
+    grid,
+    ladder,
+    ladder_epon,
+    ladder_set_epon,
+    ladder_set_lev,
+    published,
+    reproduce,
+    rulebook,
+    verdict,
+)
 from lab.cell import Cell
 from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Fill
@@ -39,7 +49,7 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     monkeypatch.setattr(reproduce, "FIGURES", (figure,))  #: the first rule has one, the second none
     book = {VUSA: EDGE, ISF: NOISE, SGLN: _author()}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    said = ladder_sets.epon(tmp_path, _door(book), {}, [VUSA, ISF, SGLN], clock, RULES)
+    said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF, SGLN], clock, RULES)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1] == f"SET EPON: 2 rules, 0 passed, table {table}"
     assert said.splitlines()[-2].startswith("tapes on disk: ") and " 0 files" not in said
@@ -82,12 +92,16 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
 def test_set_lev_judges_its_declared_trend_rules_on_the_leveraged_lines_only_in_its_own_register(
     tmp_path: Path,
 ) -> None:
-    assert set(ladder_sets.TREND) <= set(ladder.eponymous()) and len(ladder_sets.TREND) == 6
-    held = ladder_sets.leveraged(LINES)
+    assert (
+        set(ladder_set_lev.TREND) <= set(ladder_epon.eponymous()) and len(ladder_set_lev.TREND) == 6
+    )
+    held = ladder_set_lev.leveraged(LINES)
     assert {line.symbol for line in held} == {"3LGO", "2MU", "5QQQ"}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    rules = ladder_sets.TREND[:1]
-    said = ladder_sets.epon(tmp_path, _door({}), {}, held[:2], clock, rules, plan=ladder_sets.LEV)
+    rules = ladder_set_lev.TREND[:1]
+    said = ladder_set_epon.epon(
+        tmp_path, _door({}), {}, held[:2], clock, rules, plan=ladder_set_lev.LEV
+    )
     table = tmp_path / "ladder" / "sets" / "LEV.md"
     assert said.splitlines()[-1] == f"SET LEV: 1 rules, 0 passed, table {table}"
     assert json.loads(table.with_suffix(".json").read_text())["trials"] == 2  #: not EPON's family
@@ -107,28 +121,37 @@ def test_the_desks_folder_is_the_one_list_a_new_file_is_taken_and_keyed_a_bare_o
     bare.write_text("")
     planted = tmp_path / "eponymous_planted.py"
     planted.write_text("class X: ...\nEPONYMOUS = {'planted_x': X}")
-    assert ladder.eponymous(tmp_path, bare) == ("planted_x",)
+    assert ladder_epon.eponymous(tmp_path, bare) == ("planted_x",)
     (tmp_path / "eponymous_bare.py").write_text("X = 1")
     with pytest.raises(ValueError, match="desk.eponymous_bare names its rules in no EPONYMOUS"):
-        ladder.eponymous(tmp_path, bare)
+        ladder_epon.eponymous(tmp_path, bare)
 
 
-def test_the_set_from_the_catalogues_specs_gives_the_rows_of_the_set_from_the_python_rules(
+def test_the_set_from_the_specs_matches_the_python_rules_beside_rows_whose_file_is_gone(
     tmp_path: Path,
 ) -> None:
-    """The specs are read beside the Python rules: same names, so the same cells and rows."""
+    """The specs are read beside the Python rules: the same names give the same rows (the family's
+    size aside), and a catalogue row whose Python file is gone is still judged, through its spec."""
     empty = tmp_path / "empty.toml"
     empty.write_text("")
-    python, both = ladder.eponymous(book=empty), ladder.eponymous()
-    assert both == python  #: the one spec left out takes a breadth, run on ratio bars by a caller
-    assert set(rulebook.specs()) - set(both) == {"zweig_breadth_thrust"}
+    python, both = ladder_epon.eponymous(book=empty), ladder_epon.eponymous()
+    assert both[: len(python)] == python  #: the one spec left out takes a breadth, run by a caller
+    left = {"zweig_breadth_thrust", *_quarry()}  #: a breadth taker and the QUARRY rows (B6)
+    assert set(rulebook.specs()) - set(both) == left
+    assert set(both) - set(python) == set(rulebook.specs()) - set(python) - left
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
     rows = []
     for home, rules in ((tmp_path / "a", python), (tmp_path / "b", both)):
         todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in rules]
-        ladder.run(home, _door({VUSA: EDGE}), {}, todo, clock, ladder_sets.EPON)
-        rows.append((home / "ladder" / "EPON.jsonl").read_text())
-    assert rows[0] == rows[1]
+        ladder.run(home, _door({VUSA: EDGE}), {}, todo, clock, ladder_set_epon.EPON)
+        rows.append(
+            [json.loads(x) for x in (home / "ladder" / "EPON.jsonl").read_text().splitlines()]
+        )
+    assert [r["cell"][0] for r in rows[1]] == list(both) and {r["trials"] for r in rows[1]} == {
+        len(both)
+    }
+    kept = [r | {"trials": 0} for r in rows[1] if r["cell"][0] in python]
+    assert kept == [r | {"trials": 0} for r in rows[0]]
 
 
 def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_rung_answer(
@@ -136,12 +159,12 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
 ) -> None:
     """On the real desk folder: each rule is found, makes a Cell and is judged on a tiny fixture."""
     files = sorted(Path(desk.__file__).parent.glob("eponymous_*.py"))
-    found = ladder.eponymous()
-    assert len(files) >= 16 and len(found) >= len(files) - 1
+    found = ladder_epon.eponymous()
+    assert len(files) >= 12 and len(found) >= len(files) - 1
     assert "zweig_breadth_thrust" not in found  #: it takes a breadth no store holds: left out
     todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in found]
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_sets.EPON)
+    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_set_epon.EPON)
     rows = [json.loads(x) for x in (tmp_path / "ladder" / "EPON.jsonl").read_text().splitlines()]
     assert [r["cell"][0] for r in rows] == list(found)
     #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step
@@ -153,5 +176,10 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
 def test_a_catalogue_row_with_no_python_file_is_listed_through_its_spec_not_refused(
     tmp_path: Path,
 ) -> None:
-    """With no eponymous file in the folder every spec row is still listed, no KeyError."""
-    assert set(ladder.eponymous(tmp_path)) == set(rulebook.specs())
+    """With no eponymous file in the folder every spec row but QUARRY's is listed, no KeyError."""
+    assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs()) - _quarry()
+
+
+def _quarry() -> set[str]:
+    """The catalogue's QUARRY rows, by their mark: never in set EPON."""
+    return {n for n, s in rulebook.specs().items() if s.source.startswith(ladder_epon.QUARRY)}

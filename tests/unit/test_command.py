@@ -264,6 +264,56 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     assert "; the kill switch is on, pulled at 2026-11-16 07:15 UTC: his word." in line
 
 
+def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    reads, whole = [0], paper.whole
+    monkeypatch.setattr(running, "step", lambda *_: None)
+
+    def stall(door: paper.Door | None = None) -> paper.Account:
+        reads[0] += 1
+        if reads[0] == stalls[0]:
+            raise TimeoutError("no answer in 30 s")
+        return whole(door)
+
+    stalls = [1]
+    monkeypatch.setattr(paper, "whole", stall)
+    assert _run(tmp_path, SUNDAY, "--rehearse") == 1
+    assert capsys.readouterr().out == (
+        "REHEARSAL NO-GO: the account read before the run stalled: no answer in 30 s.\n"
+    )
+    reads[0], stalls[0] = 0, 3  #: the cancel reads once between
+    assert _run(tmp_path, SUNDAY + timedelta(seconds=1), "--rehearse") == 1
+    line = capsys.readouterr().out
+    assert "the account read after the run stalled: no answer in 30 s" in line
+    assert "199 of 199 steps passed" in line
+
+
+def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    ran, whole, reads = [0], paper.whole, [0]
+
+    def stall(door: paper.Door | None = None) -> paper.Account:
+        reads[0] += 1
+        if reads[0] == 3:  #: the read after the run
+            raise TimeoutError("no answer in 30 s")
+        return whole(door)
+
+    monkeypatch.setattr(paper, "whole", stall)
+    monkeypatch.setattr(running, "step", lambda *_: ran.append(0))
+    each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
+    clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
+    assert command.main(["--rehearse"], {"KESTREL2_DATA": str(tmp_path)}, clock) == 1
+    out = capsys.readouterr().out
+    assert "(9 of 199 steps passed, 190 not run)" in out and "; steps that failed: " in out
+    assert " UTC stopped, the rehearsal's " in out
+
+
 def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -272,11 +322,11 @@ def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
     moments = command._moments(FRI)
     desk = command._desk(tmp_path, Mock(), tmp_path)
     clock = lambda: SUNDAY + timedelta(seconds=next(ticks))  # noqa: E731 - ten minutes a call
-    failed = command._live(desk, moments, clock)
+    failed, stopped, unrun = command._live(desk, moments, clock)
+    assert unrun == len(moments) - len(steps)
     spent = f"the rehearsal's {command.RUN_SECONDS} s were spent"
-    assert 0 < len(steps) < len(moments) and failed == [
-        f"{moments[len(steps)]:%H:%M} UTC stopped, {spent}"
-    ]
+    assert 0 < len(steps) < len(moments) and failed == []
+    assert stopped == f"{moments[len(steps)]:%H:%M} UTC stopped, {spent}"
 
 
 def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
@@ -289,7 +339,7 @@ def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
     now = [SUNDAY]
     monkeypatch.setattr(running, "step", lambda *_: now.append(now[-1] + timedelta(seconds=cost)))
     desk = command._desk(tmp_path, Mock(), tmp_path)
-    assert command._live(desk, moments, lambda: now[-1]) == []
+    assert command._live(desk, moments, lambda: now[-1]) == ([], "", 0)
 
 
 def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_stops_as_found(
@@ -399,3 +449,13 @@ def test_the_evening_summary_goes_by_email_once_when_the_desk_has_a_mail_door(
         running._say(replace(desk, mail=mail), moment, running.UNASKED)
     (call,) = mail.call_args_list
     assert call.args[0].startswith("Kestrel desk: summary")
+
+
+def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    def bare(*_: object) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(running, "step", bare)
+    failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
+    assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
+    assert unrun == 0 and stopped == ""

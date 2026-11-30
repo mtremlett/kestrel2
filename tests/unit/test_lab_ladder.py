@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
@@ -26,6 +27,7 @@ from lab import (
     deflated,
     folds,
     ladder,
+    ladder_kept,
     ladder_parts,
     ladder_sets,
     market,
@@ -192,6 +194,20 @@ def test_a_rule_edited_judges_again_only_its_own_cells(
     assert [r["cell"][0] for r in _rows(tmp_path)[4:]] == [RULES[0]] * 2
 
 
+def test_a_cells_key_names_the_numpy_version_and_keeps_its_trials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bootstrap rung draws with numpy, so another numpy judges again; the trials stay
+    in the key, as the luck rung corrects for them (B6, DECISIONS 29 Nov)."""
+    book, todo = {VUSA: EDGE, ISF: NOISE}, _set(VUSA, ISF)
+    at = datetime(2026, 11, 14, tzinfo=UTC)
+    assert "2 judged now" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    assert "0 judged now, 2 kept" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    monkeypatch.setattr(np, "__version__", "0.0.0")
+    assert "2 judged now, 0 kept" in ladder.run(tmp_path, _door(book), {}, todo, lambda: at)
+    assert [row["trials"] for row in _rows(tmp_path)] == [2, 2, 2, 2]
+
+
 def test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -272,7 +288,11 @@ def test_a_line_the_desks_sizing_refuses_is_a_judged_outcome_and_the_set_carries
 def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: Path) -> None:
     vuag = next(line for line in LINES if line.symbol == "VUAG")
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
-    book = {vuag: EDGE[1500:], SPY: EDGE, ISF: NOISE}  #: VUAG began 1,500 days after SPY
+    #: VUAG began 1,500 days after SPY; London's market is not held: the proxy is set beside SPY
+    book = {vuag: EDGE[1500:], SPY: EDGE}
+    ladder.run(tmp_path / "bare", _door(book), pounds, _set(vuag))
+    assert _rows(tmp_path / "bare")[0]["from"] == EDGE[0].day.isoformat()
+    book[ISF] = NOISE[1000:]  #: London's market, begun late, never clamps SPY standing in
     ladder.run(tmp_path, _door(book), pounds, _set(vuag, VUSA))
     short, plain = _rows(tmp_path)  #: VUSA has no proxy; VUAG's cell stays VUAG, never SPY
     assert short["cell"][1] == "VUAG" and short["proxy"] == "proxy: SPY for VUAG"
@@ -283,6 +303,14 @@ def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: 
     assert "proxy" not in _rows(tmp_path / "own")[0]
     said = verdict.cell_line(short)[1]
     assert said.startswith("proxy: SPY for VUAG <br>")
+
+
+def test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar(tmp_path: Path) -> None:
+    pounds = {bar.day: Decimal("0.8") for bar in EDGE}
+    book = {VUSA: EDGE, ISF: NOISE[1000:]}  #: London's market begins 1,000 days after VUSA
+    ladder.run(tmp_path, _door(book), pounds, _set(VUSA))
+    (row,) = _rows(tmp_path)
+    assert row.get("error") is None and row["from"] == NOISE[1000].day.isoformat(), row
 
 
 def test_every_trial_is_counted_before_any_is_run_and_the_count_never_begins_again(
@@ -316,7 +344,7 @@ def test_every_trial_is_counted_before_any_is_run_and_the_count_never_begins_aga
     assert [row["answer"] for row in _rows(tmp_path)[-2:]] == ["THIN", "FAIL"]
     holed = NOISE[:4] + NOISE[5:]  #: the market missing Tuesday 5 January 2010, a session
     with pytest.raises(
-        ValueError, match="^1 gap in the set's inputs.* ISF has no bar on 2010-01-05"
+        folds.Gaps, match="^1 gap in the set's inputs.* ISF has no bar on 2010-01-05"
     ):
         ladder.run(tmp_path / "holed", _door({VUSA: EDGE, ISF: holed}), {}, todo)
     assert not (tmp_path / "holed").exists()  #: refused before its register or a row
@@ -353,10 +381,10 @@ def test_a_rule_with_a_figure_on_file_is_judged_only_behind_its_authors_result(
     answer, why = made["rungs"]["reproduce"]
     assert answer == "PASS" and "the author's result, a planted author" in why
     #: the folds take the author's result with the rest and are judged: on this one line they
-    #: hold 2 trades a year, too few to say, so the worst fold holds the verdict at THIN
+    #: hold 2 or 3 trades a year, too few to say, so the worst fold holds the verdict at THIN
     assert "folds" in made["rungs"] and not {"folds", "reproduce"} & set(made["unrun"])
     answer, why = made["rungs"]["folds"]
-    assert answer == made["answer"] == "THIN" and "2 trades" in why
+    assert answer == made["answer"] == "THIN" and "2022: 3 trades" in why
     assert "every rung run, 0 of them behind" in said
     #: a bar of the author's market mended: another result stands behind it, so judged again
     book[VUSA] = (replace(author[0], volume=7), *author[1:])
@@ -419,7 +447,7 @@ def test_superseded_lines_compact_to_one_per_cell_and_a_stop_mid_rewrite_leaves_
     file = tmp_path / "set.jsonl"
     old = [{"cell": [k], "n": n} for n, k in enumerate("abaab")]
     file.write_bytes(b"".join(json.dumps(r).encode() + b"\n" for r in old))
-    before = ladder.Kept(file)
+    before = ladder_kept.Kept(file)
     last = {k: before.get(k) for k in before.at}
     whole = file.read_bytes()
 
@@ -432,6 +460,6 @@ def test_superseded_lines_compact_to_one_per_cell_and_a_stop_mid_rewrite_leaves_
     assert file.read_bytes() == whole  #: a stop mid-rewrite: the old file whole
     monkeypatch.undo()
     before.compact()
-    after = ladder.Kept(file)
+    after = ladder_kept.Kept(file)
     assert after.lines == 2 and {k: after.get(k) for k in after.at} == last
     assert file.read_bytes().count(b"\n") == 2

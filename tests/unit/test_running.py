@@ -24,6 +24,7 @@ from desk import (
     kill,
     listing,
     messenger,
+    orders,
     paper,
     running,
     running_notes,
@@ -34,8 +35,8 @@ from desk.book import Switch
 from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
-from desk.lines import YARDSTICK
-from desk.orders import Settings
+from desk.lines import LINES, YARDSTICK
+from desk.orders import Order, Settings
 from desk.running_notes import Desk, Note
 from desk.store import Bar
 
@@ -50,13 +51,13 @@ SPAN = date(2026, 7, 1), date(2026, 11, 30)
 VOLUME = 10**7  #: shares a day, so the 1% liquidity cap never shrinks an order
 DAYS = [date(2026, 10, 16) + timedelta(days=n) for n in range(29)]
 ACCOUNT, FILLS, ASKED = tp.ACCOUNT, tp.FILLS, tp.ASKED
-#: Twenty-one sessions to Friday the 13th: flat, and with a last close Bollinger's rule buys.
+#: Twenty-one sessions to Friday the 13th: a pound up and down, the last close one Bollinger buys.
 FLAT_, DIP = (
     tuple(
         Bar(on, c, c + 1, c - 1, c, VOLUME)
         for on, c in zip([d for d in DAYS if d.weekday() < 5], map(Decimal, closes), strict=True)
     )
-    for closes in ([40] * 21, [*[40] * 20, 36])
+    for closes in ([40 + n % 2 for n in range(21)], [*[40 + n % 2 for n in range(20)], 36])
 )
 #: The buy of 26 at 36 and its stop a tenth under, in pence, as the gateway is sent them; the
 #: stop as the broker then lists it, the buy ended, and its fill of that morning.
@@ -148,12 +149,13 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     assert book.fills(tmp_path) == (FILL,) and clearance.checks(tmp_path) == (Check(MON, ()),)
     words = f"London, today's orders: {ID}, 26 shares done. {OUT.format('Fri 13', 'SMGB')}"
     assert running_notes.notes(tmp_path) == (Note(MON, "orders LSE", words),)
-    morning, orders = _told(post)  # he is told, each thing once
+    morning, filled, orders = _told(post)  # he is told, each thing once, each fill in a line
+    assert filled == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in morning and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
     later = MON + timedelta(minutes=5)
-    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 2
+    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 3
     # New York opens, the kill switch on: the account is checked again, and its round is done
     # with every order refused in the switch's words. Nothing of it is asked for again today
     book.turn(tmp_path, Switch.ON, later, "his word")
@@ -162,7 +164,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     said = running_notes.notes(tmp_path)[-1]
     assert said[:2] == (OPEN, "orders US") and len(clearance.checks(tmp_path)) == 2
     assert "bollinger_pullback-AAPL, 0 shares done" in said.words and "his word" in said.words
-    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[2:] == [said[2]]
+    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[3:] == [said[2]]
     assert _told(desk.held) == [MON.date()] * 7  # five looks of the crash watch, two rounds
     assert [(at, to) for at, to, _ in book.switch(tmp_path)][:-1] == [(MON, Switch.DRILLED)]
     # yesterday's round is not today's, and a line with no bar of the session before is left
@@ -196,13 +198,38 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     assert sent == [FILLS, ACCOUNT] and len(book.switch(summer.root)) == 1  # its drill, once
 
 
+def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path)
+    seen = Mock()
+    monkeypatch.setattr(book, "collect", seen)
+    monkeypatch.setattr(clearance, "check", lambda *_: Mock(found=("a stranger",)))
+    monkeypatch.setattr(running, "recover", lambda *args: (args[-1](), ("put right",))[1])
+    broker = Mock()
+    running._collect(desk, broker, MON)  # the step's own ledger read
+    assert not running._clean(desk, broker, LISTED, MON)  # the recovery's, then no order goes
+    assert seen.call_count == 2
+    for call in seen.call_args_list:
+        assert call.args[:4] == (tmp_path, broker, LINES, desk.room)
+        call.args[4]("gap", "words")  # the tell reaches his notes
+    assert [n.what for n in running_notes.notes(tmp_path)].count("gap") == 2
+    assert book.rates_kept(tmp_path)[(MON.date(), "USD")] == RATES["USD"]  # rates kept first
+
+
 def test_what_a_desk_that_died_part_way_left_at_the_broker_is_put_right(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def recover(root: Path, *answers: Said) -> tuple[tuple[str, ...], list[bytes]]:
         sent = _gateway(monkeypatch, *answers[:1], *answers)  # the account as found is read first
+        broker = tp._paper(root)
         return running.recover(
-            root, tp._paper(root), LISTED, MON.date(), paper.Door(paper.DESK)
+            root,
+            broker,
+            LISTED,
+            MON.date(),
+            paper.Door(paper.DESK),
+            lambda: book.collect(root, broker),
         ), sent[1:]
 
     idle, part, unheld = (tmp_path / name for name in ("idle", "part", "unheld"))
@@ -281,8 +308,9 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert clearance.checks(tmp_path) == (Check(MON, (NAMED,)), Check(MON, ()))
     what = [note.what for note in running_notes.notes(tmp_path)]
     assert what == ["recovered", "orders LSE"] and book.positions(tmp_path) == {}
-    assert "IITU left under no stop, none of it held" in _told(post)[1]
-    assert _told(post)[2] == "London, today's orders: none sent in this round."
+    assert _told(post)[1] == "09:05 UK · IITU · order a-sale · SELL · 26 shares · 37.55"
+    assert "IITU left under no stop, none of it held" in _told(post)[2]
+    assert _told(post)[3] == "London, today's orders: none sent in this round."
     # started again only once the markets are shut, it is put right before the day's record,
     # which then carries a profit: the book is the broker's
     assert _step(monkeypatch, late, SHUT, *put, tp.EMPTY, tp.EMPTY) == [*wire, ACCOUNT, ACCOUNT]
@@ -336,7 +364,7 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
     days = [date(2026, 11, n) for n in (13, 16, 17)]
     assert [r.day for r in day.records(missed.root)] == days
     assert "📅 Last day on record Tue 17 Nov" in _told(tuesday)[-1]
-    assert _told(asked) == days
+    assert _told(asked) == [days[-1], *days[:2]]  # today's first, for the collect
     assert _told(missed.held)[1:] == [  # after the crash watch's look
         on + timedelta(days=1) for on in days
     ]
@@ -414,7 +442,8 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
             _step(monkeypatch, broken, now, [MADE, END])
     assert book.fills(broken.root) == (FILL,) and len(book.switch(broken.root)) == 2
     assert not (clearance.checks(broken.root) or day.records(broken.root))
-    _, failed, _ = _told(bell)  # the morning message, one line of it in his words, the evening's
+    _, fill, failed, _ = _told(bell)  # the morning, its fill, one line in his words, the evening's
+    assert fill == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert "Failed: today's rehearsal of the kill switch did not pass, so the desk" in failed
     assert "NOT kept: the kill switch's drill at 2026-11-16 09:05 UTC broke: ['the ord" in failed
 
@@ -431,3 +460,9 @@ def test_the_days_rate_is_kept_at_its_first_record_and_later_steps_price_at_it(
     two = desk.rates(MON.date())  #: a second step's fetch differs: the kept rate answers
     book.record_rates(tmp_path, MON.date(), two)
     assert one == two == RATES == {c: r for (_, c), r in book.rates_kept(tmp_path).items()}
+
+
+def test_the_fixtures_buys_clear_twice_their_round_trip_cost() -> None:
+    """The fixtures' dip gives a buy a real expected gain: no fixture buy is flagged thin."""
+    order = Order(ID, IITU, 26, Decimal(36), Decimal(1), Decimal("32.4"))
+    assert not orders.thin(order, orders.expected_gain(DIP, order))

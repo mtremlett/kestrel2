@@ -18,8 +18,9 @@ failed on enough trades; then one with too few, which is not enough evidence and
 fail; then one that passed. Among folds of one answer, the worst is the one whose
 out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
 trades standing lowest. The strategy passes this rung when that fold passes the first
-rung, which is every fold passing it. Every fold's out-of-sample verdict is a trial the
-luck rung counts (`lab/luck.py`).
+rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
+ladder's luck rung counts none (`lab/ladder.py`); `Folded.trials` only hands a caller the
+out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among them.
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
@@ -101,11 +102,11 @@ YEARS = 5  #: the last whole calendar years of a window are its folds (M6)
 
 @dataclass(frozen=True)
 class Folded(Walked[Verdict]):
-    """The first rung's folds of a window; each out-of-sample verdict is a trial."""
+    """The first rung's folds of a window, judged on the worst; a fold is no trial."""
 
     @property
     def trials(self) -> tuple[Verdict, ...]:
-        """Every fold's out-of-sample verdict: the trials this strategy cost."""
+        """Every fold's out-of-sample verdict, for a caller that picks among them to correct."""
         return tuple(fold.outside for fold in self.folds)
 
 
@@ -221,19 +222,26 @@ def pool(
     return Pooled(tuple(year(y) for y in range(first, last + 1)))
 
 
-def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates) -> tuple[str, ...]:
+def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
     """Every gap in the pooled lines' inputs over each one's whole window (`market.gaps`), the
     span every rung reads, not the folded years alone: a set with one refuses to start, never a
     FAULT counted as an answer (L20)."""
-    return tuple(g for c, bars in cells for g in market.gaps(c.line, bars, rates, c.start, c.end))
+    return tuple(g for c, bars in cells for g in market.gaps(c.line, bars, c.start, c.end))
 
 
-def preflight(cells: Iterable[tuple[Cell, Sequence[Bar]]], rates: Rates) -> None:
-    """The set runner's pre-flight (L20): a set whose inputs have a gap refuses to start, naming
-    how many and the first, so the gap is mended at entry by the one writer, never in a rung."""
-    if found := gaps(cells, rates):
+class Gaps(Exception):
+    """A set refused by its pre-flight: its inputs have gaps, which the one writer mends; the set
+    waits for that fill, never judged around it (L20). No ValueError: no cell's `FAILED` takes
+    a set's wait for its own fault."""
+
+
+def preflight(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> None:
+    """The set runner's pre-flight (L20): a set whose inputs have a gap refuses to start
+    (`Gaps`), naming how many and the first, so the gap is mended at entry by the one writer,
+    never in a rung."""
+    if found := gaps(cells):
         many = f"{len(found)} gap" + ("s" if len(found) > 1 else "")
-        raise ValueError(f"{many} in the set's inputs: the set refuses to start, first {found[0]}")
+        raise Gaps(f"{many} in the set's inputs: the set refuses to start, first {found[0]}")
 
 
 def published(faults: int, cells: int) -> bool:

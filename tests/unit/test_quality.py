@@ -312,6 +312,8 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     holed = seeded(tmp_path / "holed", {date(2026, 11, 12)})
     assert quality.cell(holed, SPY, "daily", NOW) == "1 sessions missing, the first 2026-11-12"
     assert quality.kind("1 sessions missing, the first x") == "hole"
+    said, ok = quality.hover({"live": holed}, [SPY], NOW)
+    assert not ok and "stale spans live/daily" in said  # a golden line's missing day is red
     assert quality.escalate("gap", frozenset({"gap"})) == "sonnet"
     assert quality.escalate("hole", frozenset({"gap"})) == "opus"
     first = quality.alarm(None, None, False, "SPY/1h", NOW)
@@ -327,11 +329,20 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     )
     assert quality.alarm(None, None, True, "", later) == (None, None, None)
     state = tmp_path / "alarm.json"
+    gap = "worst market_history.db/VUAG/1d (gap): holds no bar"
     sent = [
-        quality.watch(state, "x", ok, at) for ok, at in ((False, NOW), (False, soon), (True, later))
+        quality.watch(state, gap, ok, at) for ok, at in ((False, NOW), (False, soon), (True, later))
     ]
-    assert sent == ["data quality RED: x", None, "back to green, red for 31 minutes"]
+    assert sent == [
+        f"data quality RED: {gap} (wakes opus: gap)",
+        None,
+        "back to green, red for 31 minutes",
+    ]
     assert quality.watch(state, "", True, later) is None
+    again = quality.watch(state, gap, False, later)  # a kind now seen
+    assert again == f"data quality RED: {gap} (wakes sonnet: gap)"
+    with pytest.raises(ValueError, match="names no worst"):
+        quality.watch(tmp_path / "new.json", "x", False, later)
     assert quality.announce("l", "x") == "l\nSEND: x\n"
     assert quality.announce("l", None) == "l\n"
 
@@ -421,6 +432,21 @@ def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_ga
     asked.clear()
     quality.fill_cells(path, [SPY], pulls, NOW)
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked
+
+
+def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
+    path, one = seeded(tmp_path, set()), Decimal(600)
+    old, new = datetime(2026, 11, 10, 15, tzinfo=UTC), datetime(2026, 11, 16, 15, tzinfo=UTC)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.timed(SPY, "1h", [Timed("1h", old, one, one, one, one, 5)])
+    assert "newest 2026-11-10" in str(quality.cell(path, SPY, "1h", NOW))
+
+    def pull(_line: object, _span: str) -> list[Timed]:
+        return [Timed("1h", new, one, one, one, one, 5)]
+
+    wrote = quality.fill_cells(path, [SPY], ((bars.Source.IBKR, pull),), NOW)
+    assert any(w.startswith("SPY/1h:") for w in wrote)
+    assert quality.cell(path, SPY, "1h", NOW) is None
 
 
 def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_back_clears_it(

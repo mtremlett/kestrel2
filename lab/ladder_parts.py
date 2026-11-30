@@ -23,6 +23,8 @@ from lab.rung import Answer, Rates
 
 RUNGS = "lab"  #: the package whose `rung_*` modules declare the rungs the ladder runs
 PROXIES = {"VUAG": "SPY"}  #: a short-history line and the longer series that may stand in for it
+#: The market each venue's lines are set beside: the S&P 500 in New York, the FTSE 100 in London.
+MARKETS = {"US": "SPY", "LSE": "ISF"}
 #: A cell that waits on data is tried again no sooner than this after its last try.
 RETRY = timedelta(minutes=30)
 FAILED = (ValueError, OSError, keeper.Stale)  #: what may leave a cell unjudged; all else is a bug
@@ -39,11 +41,18 @@ class Shared:
 
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
-    """The cell as judged from its first bar, with its bars (a proxy's where one stands in)."""
+    """The cell as judged from its first bar and its market's (no day is judged without its
+    market), with its bars (a proxy's where one stands in, beside the proxy's own market). A
+    market the keeper refuses has no first bar to start from: the cell's own row and the basket's
+    retail rung each read it again and name that gap (#2293)."""
     own = bars(c.line)
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
-    start = max([c.start, *(bar.day for bar in own[:1])])
+    try:
+        beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+    except keeper.Stale:  #: named where the market is judged, never here (#2293)
+        beside = ()
+    start = max([c.start, *(bar.day for bar in [*own[:1], *beside[:1]])])
     return Cell(c.strategy, c.line, start, c.end), own, proxy
 
 

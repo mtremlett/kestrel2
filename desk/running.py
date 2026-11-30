@@ -86,13 +86,24 @@ DOWN_MARK = "gateway_down"  #: the file at root holding when the Gateway was fir
 UNASKED = Known(State.UNWELL, gateway.UNWELL.format("the desk's knock on it failed"))
 
 
+def _collect(desk: Desk, broker: placing.Paper, now: datetime) -> None:
+    """The ledger takes the broker's fills, the day's rates kept first so that a stop sold past
+    the gap limit is found whichever caller reads it, and buying is halted (book.collect)."""
+    book.record_rates(desk.root, now.date(), desk.rates(now.date()))
+    book.collect(desk.root, broker, LINES, desk.room, lambda n, w: _note(desk.root, now, n, w))
+
+
 def _clean(
     desk: Desk, broker: placing.Paper, listings: Mapping[str, Listing | Unlisted], now: datetime
 ) -> bool:
     """The day's check, run now: is the paper account the desk's book? What it names is put
     right (recover) and checked again; what it still names he is told, and no order goes."""
     found = clearance.check(desk.root, now, desk.door).found
-    if found and (did := recover(desk.root, broker, listings, now.date(), desk.door)):
+    if found and (
+        did := recover(
+            desk.root, broker, listings, now.date(), desk.door, lambda: _collect(desk, broker, now)
+        )
+    ):
         _note(desk.root, now, RECOVERED, PUT_RIGHT.format("; ".join(did)))
         found = clearance.check(desk.root, now, desk.door).found
     if found:
@@ -170,17 +181,17 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         return
     broker = _paper(desk, listings := listing.kept(root, now, LINES, desk.door), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
-    book.collect(root, broker)
+    _collect(desk, broker, now)
     _stand(root, broker, now)
     if sold := goflat.step(root, broker, desk.room, now):
         _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     if check and not _clean(desk, broker, listings, now):
         due, live, again = [], [], {}
+    placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
     for venue in due:
-        rounds._round(desk, broker, venue, now)
+        rounds._round(desk, broker, venue, now, step=placed)
     for venue, symbols in again.items():  #: once more, the same check, gate and send
-        rounds._round(desk, broker, venue, now, symbols)
-    placed: list[book.Sent] = []
+        rounds._round(desk, broker, venue, now, symbols, placed)
     for venue in live:  #: the intraday rounds, after the day's own, their orders due today
         bar_rounds._intraday(desk, bar, venue, now, placed)
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
@@ -190,14 +201,16 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
 
 def _say(desk: Desk, now: datetime, known: Known) -> None:
     """Everything he is owed at a moment, each under its own name and so once: a gateway that
-    is his to look at, at any hour; the morning and evening message; and, in his waking
-    hours, his weekly login's reminder and each thing the desk did in the last day (notes)."""
+    is his to look at, at any hour; the morning and evening message; each fill of
+    today (messenger.fills); and, in his waking hours, his weekly login's reminder and each
+    thing the desk did in the last day (notes)."""
     root, post, local = desk.root, desk.post, gateway._uk(now)
     if known.state is State.HIS:
         since = local - timedelta(hours=gateway.WAKES.hour)
         messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
     messenger.morning(root, now, known, post, desk.room.capital)
     messenger.idle(root, now, post)
+    messenger.fills(root, now, post)
     messenger.evening(root, now, known, post)
     if desk.mail:
         messenger.summary(root, now, desk.mail)

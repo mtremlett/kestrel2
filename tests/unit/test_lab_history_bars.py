@@ -34,7 +34,9 @@ def test_each_set_reads_lines_bars_and_pound_from_the_history_database_and_names
     assert history_bars.lines(tmp_path) == (ONE,)
     read = history_bars.reader(tmp_path)
     assert [b.day for b in read(ONE)] == [d for d in DAYS if d <= ladder.END]
-    with pytest.raises(LookupError, match=TWO.symbol):
+    #: a line the database lacks is its cell's failure (`ladder.FAILED`), said at the door, so no
+    #: caller of the reader (a set, the chain, Monte Carlo) is stopped by one such line
+    with pytest.raises(ladder.FAILED, match=TWO.symbol):
         read(TWO)
     with pytest.raises(LookupError, match=POUND.symbol):
         history_bars.pounds(tmp_path)
@@ -62,6 +64,5 @@ def test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule(
         opened.days(ONE, [Bar(d, *(Decimal(5),) * 4, 0) for d in old if d != lost])
         opened.days(TWO, _series("20"))
     assert history_bars.holes(tmp_path) == {ONE: (lost,)}
-    rates = {d: Decimal(1) for d in old}
-    named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), rates, *old[::5])
+    named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), *old[::5])
     assert named == (f"{ONE.symbol} has no bar on {lost}, a session of {ONE.venue}",)

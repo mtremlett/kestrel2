@@ -6,11 +6,12 @@ cancelled or the round cap carried (`_again`, R-RUNNER-395)."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
-from desk import bar_rounds, book, conformance_tape, day, halt, placing, restop, venues, watch
+from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import is_zoo
 from desk.running_notes import DAY, MACHINERY, ORDERS, VENUES, Desk, Saved, _note, notes
@@ -84,13 +85,51 @@ def _fit(
     return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
+def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
+    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
+    session in the fast store, so a gap-down open is sized and stopped by it. A line the store
+    never held, or with no bar yet today, has none."""
+    out = dict[str, Decimal]()
+    for line in lines:
+        try:
+            held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
+        except LookupError:  # the store never held this line: no live price, never a guess
+            continue
+        ended = [bar for bar in held if bar.start + watch.BAR <= now]  #: never a bar still forming
+        if ended:
+            out[line.symbol] = ended[-1].close
+    return out
+
+
+def _trade(
+    desk: Desk,
+    broker: placing.Paper,
+    saved: Mapping[Line, Sequence[Bar]],
+    now: datetime,
+    tell: book.Tell,
+    step: list[book.Sent] | None,
+) -> Sequence[book.Sent]:
+    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74)."""
+    today, live = now.date(), _live(desk.hot, saved, now)
+    rates = desk.rates(today)
+    return day.trade(
+        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step, live=live
+    )
+
+
 def _round(
-    desk: Desk, broker: placing.Paper, venue: str, now: datetime, only: Collection[str] = ()
+    desk: Desk,
+    broker: placing.Paper,
+    venue: str,
+    now: datetime,
+    only: Collection[str] = (),
+    step: list[book.Sent] | None = None,
 ) -> None:
     """A venue's orders for today, by the money path's own day, on the bars saved before today;
     the round goes on the record with the answer to each order. A line parked by the store, or
     with no bar of the session before, is left out and named. Then each held line's stop is
-    moved to 10% under its fill once (restop). A desk that dies in it runs it again."""
+    moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
+    desk step's one round list (R-RUNNER-576), handed to day.trade."""
     today = now.date()
     kept = desk.held(today)
     saved, out, last = _fit(kept, venue, today)
@@ -102,8 +141,7 @@ def _round(
     ) -> None:  #: kept as a note: told at his next step until delivered
         _note(desk.root, now, name, words)
 
-    rates = desk.rates(today)
-    sent = day.trade(desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo)
+    sent = _trade(desk, broker, saved, now, tell, step)
     restop.move(desk.root, broker, LINES)  #: each held line's stop, under its fill (R-RUNNER-220)
     said, zoo = [
         [
@@ -119,7 +157,8 @@ def _round(
     held = _held_out(desk.root, out, kept[1], last)
     out = [symbol for symbol in out if symbol not in held]
     left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
-    name = ORDERS.format(venue) + " again" * bool(only)
+    carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
+    name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
     _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()))
 
 

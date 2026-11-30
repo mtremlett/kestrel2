@@ -27,7 +27,7 @@ from test_lab_rung import _bars, _walk
 from desk.lines import LINES, Line
 from desk.store import Bar
 from desk.strategy import CLOSES, STRATEGIES, Declared, Rule, Timeframe
-from lab import ladder, ladder_map, ladder_sets, rulebook, tape, verdict
+from lab import ladder, ladder_map, ladder_table, rulebook, tape, verdict
 from lab.cell import Cell
 from lab.published import PUBLISHED
 from lab.published_case import FIRST, Published, known
@@ -288,7 +288,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable[[str],
             if basket:  #: the US lines, beside SPY: a proxied London line's US days are not ISF's
                 walks = {line: bars for line, bars in walks.items() if line in US}
                 todo = [Cell(rule, line, ladder.START, ladder.END) for line in walks]
-                return ladder_sets.baskets(door, pounds, todo, [rule], ladder.FIRST)
+                return ladder_table.baskets(door, pounds, todo, [rule], ladder.FIRST)
             home = tmp_path_factory.mktemp(name)
             ladder.run(home, door, pounds, todo)
             lines = (home / "ladder" / "set1.jsonl").read_text().splitlines()

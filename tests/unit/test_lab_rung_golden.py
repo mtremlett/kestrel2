@@ -6,7 +6,8 @@ from pathlib import Path
 
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 
-from lab import ladder
+from lab import ladder, ladder_table
+from lab.cell import Cell
 
 GOLDEN = [
     (
@@ -36,8 +37,8 @@ GOLDEN = [
             ),
             "folds": (
                 "WEAK",
-                "the worst of 5 yearly folds, 2022: 6 trades pooled over 2 lines, their mean day "
-                "-0.57 standard errors from nothing; on the history before it, 8.59",
+                "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
+                "0.01 standard errors from nothing; on the history before it, 8.69",
             ),
             "late": (
                 "PASS",
@@ -92,20 +93,20 @@ GOLDEN = [
         {
             "ci": (
                 "DOUBT",
-                "the mean gain lies in -0.0097 to 0.0088 after costs; needs above nothing",
+                "the mean gain lies in -0.0093 to 0.0091 after costs; needs above nothing",
             ),
             "costs": ("FAIL", "the edge holds to 1.2 times the costs; needs 2"),
             "cpcv": (
                 "FAIL",
-                "91 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 9, lost out-of-sample in 7 of those, a probability of "
-                "overfitting of 0.78; chosen in all and lost in none asked",
+                "92 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
+                "chosen in-sample in 9, lost out-of-sample in 6 of those, a probability of "
+                "overfitting of 0.67; chosen in all and lost in none asked",
             ),
             "fit": ("FAIL", "the first rung did not pass it, so no running rule is set beside it"),
             "first": (
                 "FAIL",
-                "96 trades judged, their mean gain after every cost (Interactive Brokers UK, "
-                "fixed pricing (schedule read 13 November 2026)) -0.10 standard errors above "
+                "97 trades judged, their mean gain after every cost (Interactive Brokers UK, "
+                "fixed pricing (schedule read 13 November 2026)) -0.03 standard errors above "
                 "nothing; 30 trades and 2 asked",
             ),
             "late": ("FAIL", "the first rung did not pass it, so nothing is priced a bar late"),
@@ -117,6 +118,37 @@ GOLDEN = [
         },
     ),
 ]
+
+
+#: rung 12, the basket (L18, easing 2): the fixture book's one rule, its two lines pooled
+BASKET = (
+    "PASS",
+    {
+        "first": (
+            "PASS",
+            "158 trades judged, their mean gain after every cost (Interactive Brokers UK, fixed "
+            "pricing (schedule read 13 November 2026)) 4.48 standard errors above nothing; 30 "
+            "trades and 2 asked",
+        ),
+        "luck": ("PASS", "its chance of 7.1e-06, times 1 trials, is 7.1e-06; 0.05 or under asked"),
+        "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
+        "yearly": ("PASS", "a yearly Sharpe of 1.09; over 2.0 is doubted"),
+        "retail": (
+            "PASS",
+            "basket 348.4% return, 4.4% worst fall, Sharpe 0.055; market 32.8%, 33.2%, 0.010; "
+            "its Sharpe, or 80% of its return with 60% of its fall, asked",
+        ),
+    },
+)
+
+
+def test_the_basket_answer_on_the_fixture_book_is_pinned() -> None:
+    """O95 I6 (pattern 14's debt, B5): every rung's verdict on the fixture is pinned, the
+    basket's (rung 12) beside the cells' above, so a drift in its judgement shows here."""
+    todo = [Cell("breakout_20_10", line, ladder.START, ladder.END) for line in (VUSA, ISF)]
+    door = _door({VUSA: EDGE, ISF: NOISE})
+    (row,) = ladder_table.baskets(door, {}, todo, [todo[0].strategy], ladder.FIRST)
+    assert (row["answer"], {k: tuple(v) for k, v in row["rungs"].items()}) == BASKET
 
 
 def test_the_ladder_answers_on_the_fixture_book_are_pinned(tmp_path: Path) -> None:

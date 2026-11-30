@@ -2417,6 +2417,19 @@ not bear out is a doubt about the rule, never proof of a loss. Too few days to d
 the PASS standing (LAD-06). Golden verdicts moved: none (the ladder's golden and the registry
 tests pass unchanged); calibration worlds now carry daily bars, as the bootstrap reads them.
 
+## 24 Nov - the zoo's room loosened: 20 lines, 20 new a day, 5,000 pounds (R-RUNNER-506, MONEY lane)
+
+His words, 24 Nov 11:4x: "Yes zoo cap to 20", and 11:5x: "this is a test environment that paper trades so you can
+loosen the number of trades and portfolio sizes as required". Options: raise the desk's own five holdings too
+(no: his 13 Nov ruling stands), or loosen the zoo alone. Decided the zoo alone, in `desk/orders.py`'s ZOO_ROOM:
+at most 20 zoo lines (new `Settings.lines`, the gate's cap, 5 for the desk), 20 new zoo lines a day (was 10), zoo
+capital 5,000 pounds (was 1,000, so one share of MU, NVDA or MSTR fits). The zoo stays one share an order (B6, his
+22 Nov); the desk's rules, the risk gate and the kill switch are unchanged. Golden numbers moved: none.
+Check: `tests/unit/test_orders.py` (the zoo refused at its 21st line, the desk still at its 6th, each setting
+pinned), seen red on main first; `tests/unit/test_day_standing.py`'s zoo-total test now prices at the new capital.
+The zoo's loss limits stay 2% a day and 5% a week of its capital, so they rise with it, to 100 and 250 pounds
+(was 20 and 50): decided by his "loosen ... portfolio sizes as required"; paper only, the desk's own are unchanged.
+
 ## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling)
 
 **His words.** In chat, Thursday 26 November 2026, about 13:45 UK, offered 20,000 (recommended),
@@ -2996,3 +3009,317 @@ tests moved by file (`test_rounds_again.py`, `test_rounds_restop.py`, `test_bar_
 unchanged but for the module each name now lives in. The halves of money-small and money-time-gaps
 still in PAPER's files become PAPER boxes (paper-running-move, paper-collect-callers), the MONEY boxes
 `after:` them (the wall's own rule); money-round-cap returns to MONEY's book on `desk/rounds.py`.
+
+## 28 Nov - one owner of the desk's schedule: its own supervisor (coordinator 320, O112(c))
+Two things run the desk's jobs today: the runner's `daily.py` JOBS, written as "the supervisor's
+stand-in (#159)", steps the desk every five minutes; and `desk/supervisor.py`, which would run the same
+jobs with receipts, health and the operator ledger once Windows starts it at boot. Two schedulers of one
+desk is pattern 8. Options: (a) the runner owns the schedule and the supervisor's install is retired:
+the desk's daily running then lives outside the wall in a build tool (pattern 2), and paper-supervised's
+seven days cannot be counted, since its check reads the supervisor's own receipts and ledger; (b) the
+supervisor owns it and the runner's stand-in is retired: chosen. Evidence from tonight: the runner hung
+for 12 minutes (18:04 to 18:16, a git fetch under its GIT lock during a GitHub outage, O115) and the
+desk's step stopped with it; a build tool's fault should never stop the desk. Order of change, so that
+the desk always has exactly one scheduler: he runs `python -m desk.supervisor install ROOT` once from
+an administrator console (his hand, not his answer: no session elevates or enters his password, his
+hard line on credentials); the install receipt (`test_the_install_receipt_proves_both_tasks_started_at_boot`)
+ticks paper-supervisor-windows; only then the runner's JOBS step is retired, as a runner order. Until
+then the runner's stand-in stays the one scheduler and the supervisor is not started by hand.
+## 28 Nov - the runner lane's book (design item 8, O113; Fable design builder A10, O89 L7)
+His aim, 28 Nov: the build runs on its own. Seats cannot start builders without his typed turn, so the
+runner's own remaining work becomes boxes the runner hands out itself. Options: (a) keep runner work in
+open-orders.md and seat-started builders: not autonomous, and two homes for work (pattern 8); (b) runner
+boxes in a separate file the runner reads: an eleventh document (the set is fixed); (c) a sixth book in
+PLAN, `### The runner lane's book`: chosen. A RUNNER box names only `runner:` and `drives:` files and a
+`drives:` drive as its check, which the runner runs on master (this repository cannot); every other
+lane's box names none of them, and its check stays a test. `manifest.toml` gains `runner = []` with an
+empty `manifest/runner.toml`, and `BUDGET.json` one RUNNER slot, so the hub-crowding rule holds it to
+one open box per file. The guard is tightened, not loosened: no box that failed before passes now (a
+drive check outside the RUNNER book fails the new test as it failed the old pattern). Driven:
+`test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does` RED on a RUNNER box naming
+`desk/day.py`, on a RUNNER box with no check (with `test_every_open_box_names_its_check`), and on a
+RUNGS box planted with a `drives:` check; green on the book as written.
+
+## 28 Nov - a ticked box's check is a test this tree defines (coordinator 324, chat 326's finding)
+Five ticked boxes named a `check:` test that no file on main defines: data-tiers, data-collector,
+money-deep-stack, paper-collect-callers (#2498) and paper-running-move (#2502). money-time-gaps and
+money-small wait on the last two, so they would start on 29 Nov on work nobody proved (failure
+pattern 3). Options: leave them and trust the PRs (no: a tick is its check, his 27 Nov "the box is the
+card"); have each lane write the test (yes, by unticking: the runner hands an open box out again with
+its named check); a guard for every ticked box (yes: the root, since nothing read a ticked box's
+check). Tightened, not loosened: `test_every_ticked_box_names_a_test_that_exists` RED on main 3a59883d
+listing exactly those five, green with them unticked; `_open_work` reads ticked boxes by its new mark
+argument, so the books are parsed once.
+
+## 28 Nov - a line with a hole no source holds is left out, named, never waited for (R-RUNNER-575, RUNGS lane)
+The ladder's pre-flight refused EPON on 19,093 holes while the greenkeeper's own file
+(`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines (164 with any) that it
+asked every source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if
+there are gaps then the greenkeeper process needs to backfill them all"; the north star wants
+strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) pass
+a named hole like a suspension and judge the line on the bars it has: refused by the blind review,
+since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
+sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
+named hole are left out of the set, each line named in the table's notes with how many sessions and
+the first, counted in the set's closing survivorship line, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
+the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
+validated on entry (a bad shape or date names the file); no file names none, so every hole refuses as
+before. A hole no one named, and any hole in a market line, still refuses the set (a line with a
+named hole is left out whole, its unnamed holes with it). Lines are left out by their data, never
+their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
+keeps filling: a named day later filled is held, and the next run judges the line again.
+Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
+## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
+After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
+stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
+BT-A, IHG, JMGI or IAD. Asked of paper 4002 (client 241, questions only, 21:2x), it listed nine of
+them under its own spelling, RR. BA. NG. AV. UU. TW. QQ. JD. and BT.A, each on LSE in pence; IHG,
+JMGI and IAD it lists under neither spelling. Options: (a) a broker name per line in the research
+list, nine hand entries beside the archive's name (two names to drift, and the next two-letter member
+fails again); (b) one rule at the broker door, `desk/listing.name`: a class after a dot, a name of
+one or two letters closed by a dot, as the broker spells every London share; chosen. The listing
+and the history ask both read it, so a line is asked and recognised by one spelling; a contract of
+any other name, kind, currency or exchange is still another thing. Trading lines are unchanged
+(none is under three letters or has a class). IHG, JMGI and IAD stay named "no unit" until their
+reference data (the broker's name, or an ISIN) is recorded: DATA's.
+## 29 Nov - files with Windows line endings never rise (coordinator 335, #2542's blind review)
+#2542 read +908/-857 for a change of +56/-5: a commit turned desk/simcity.py,
+desk/simcity_incidents.py and their test to CRLF, burying the real lines and their history. Its
+format, lint and check jobs all passed. It is the fourth such rewrite (one session's override
+rewrote 400 files on 3 PRs). Options: renormalise main and add `eol=lf` to .gitattributes (no, not
+tonight: 19 files on main hold a CR, PLAN and STATUS among them, so every open PR would conflict, and
+the attribute shows phantom changes in every worktree); a ratchet (yes, this desk's pattern: a
+change may turn a file back to LF and may not add one). Tightened, not loosened:
+`test_files_with_windows_line_endings_never_rise` is green on main (19). It was driven RED with
+desk/simcity.py staged as CRLF ("rise from 19 on main to 20; new: ['desk/simcity.py']") and green
+again once it was restored.
+## 29 Nov - three American lines retired, the broker naming none (greenkeeper builder 6, O75)
+His 11:3x: is every line the sets read held? EPON's list held no daily bar for BLFS or CWEN-A, and
+TCBI's four bars (23-27 Nov) sit after the window, so EPON left all three out and said nothing
+(pattern 10). Asked of paper 4002 (client 241, questions only, 12:0x), the broker answers "No
+security definition" for BLFS, TCBI and CWEN-A; CWEN-A as "CWEN A" or "CWEN.A" too, while CWEN
+(Clearway's class C, already a line) is listed. Options: (a) leave them in and name the drop in
+EPON's note (the set still reads lines no one can fill, every run); (b) retire them in
+`lab/universe.py`'s RETIRED with the reason, as IAD and JMGI were (#2605); chosen. Nothing held is
+deleted. A line returns when its broker name is recorded. Check:
+`test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason` (RETIRED meets no line
+of the list). Not done here, and why: the pound's 25 "holes" are American bank holidays (FRED
+publishes no noon rate on them) and the rates' own rule carries the last rate over them, so no set
+lacks a rate (0 unrated days in EPON's window); and five-minute bars are held for the desk's 22 lines
+only, which is the INTRADAY set as written (every line the store holds them for). Widening it to the
+research list is a research choice, and it would cost about 52,000 asks at IBKR's half year.
+
+## 29 Nov - the basket's verdict on the fixture is pinned beside the cells' (O95 I6, RUNGS lane)
+Pattern 14's last debt was "a golden verdict per rung on the fixture" (B5). Read on main: the
+cells' golden (`test_lab_rung_golden.py`, #919, re-pinned #993) already pins all eighteen rung
+names a cell row carries, answer and reason, on the edge line; every rung of the map also has a
+known-answer row (`test_every_rung_of_the_map_has_a_known_answer_row_that_passes`). Rung 12, the
+basket (`ladder_sets.baskets`, easing 2), had its known answers (the kit's paid and noise baskets,
+pass and fail; `test_lab_basket.py` on hand-made lines) but no golden of its figures and reasons on
+the fixture book: a drift that kept each answer would pass every test.
+
+**The new golden (B5, the desk approves, his 22 Nov).** `BASKET`: the fixture book's one rule
+(breakout_20_10) with its edge and noise lines pooled is a PASS on 157 trades, 4.46 standard errors
+above nothing, a yearly Sharpe of 1.09, its retail rung 345.7% against the market's 22.1%. These are
+today's numbers from the unchanged code; no answer moves. Options weighed: (a) pin the basket's
+row beside the cells' (taken: the smallest test that fails on a drift in rung 12); (b) pin the whole
+published table (rejected: it also carries the date-free survivorship and author lines, which other
+tests own); (c) leave the known answers alone (rejected: they pin PASS or FAIL, never the figures behind it).
+
+**Driven (A7).** The test with one planted wrong figure (yearly Sharpe 1.10) failed with the diff
+naming the basket's rungs; with the true figure, green.
+## 29 Nov - his ten London lines are studied in the master, never traded (greenkeeper builder 7, O159)
+His 12:4x: "update all and ensure greenkeeper works on them to green them all", for 22 lines, ten of
+them (AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU) on no list. Paper 4002 (client 241) lists
+each on LSE in pounds and gives its ISIN; the issuers' pages (leverageshares.com, BlackRock's) give
+each leverage and underlying. Options: (a) into LINES (no: the desk would size, rank and trade them,
+against the frozen lines of 13 Nov); (b) as research-list entries (no: those carry no ISIN or
+underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, the master's own
+lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
+each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
+UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
+
+## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
+124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
+pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
+`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
+shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
+it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
+**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
+134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
+259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
+if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
+would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
+
+## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
+The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
+EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
+cell's own line and window, and the register counts the cell alone (`ladder.names`). Options: (a)
+enter every variant cell, as `plateau.py`'s docstring put on the caller: EPON's register would grow
+about nine times (90,444 lines, 15 MB, to some 800,000) and every cell's luck bar would rise for
+looks that chose nothing; (b) count them none, as a fold is counted none; chosen. B6's count is of
+the trials a winner was picked from, and the rung picks nothing: the cell's setting is its author's,
+written before any result, and its neighbours can only fail it, never lift it, so they cannot make
+a lucky pass more likely. A caller that does pick a setting by its plateau (`plateau.choose`) still
+enters every setting of its grid; the docstring now says which. Check:
+`test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails`, driven
+RED twice: a cell costing a variant trial in `ladder.names`, and the rung passing at one step deep
+(a lone peak PASSed); green on the true code.
+
+## 29 Nov - the ratchets read main's tree once (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
+**Why:** the guards took 510 s on the PC (13:4x), 490 s of it six ratchets in `tests/guards/test_ratchets.py`,
+each running `git show` once per Python file at main's commit (436 files, six times; a process start is
+cheap on GitHub's Linux, 27 s there, and slow on Windows). **Change:** one `_sources` reads a commit's files
+through a single `git cat-file --batch`, cached for all six; nothing they count or judge changed.
+**Proof:** a script outside the tree compared the old and new readers on main and on the working tree
+(desk+lab 214 files, with tests 436): identical text and identical counts for every measure; one read
+33.5 s -> 0.8 s. Driven (A7): a planted undocumented, unused, duplicated function with a whole-file read,
+a replace and a second `SOURCE` in `desk/audit.py` failed all six ratchets with their own messages; removed,
+all pass. **Seconds:** `pytest tests/guards` 510 s -> 16 s on the PC.
+
+## 29 Nov - high CPU and memory never stop the work; the work adapts (his ruling)
+
+His words, Sun 29 Nov 14:0x, relayed by the operator seat: "cpu and mem will always be high. we need to keep going and
+live with this environment. do not stop progression based on high cpu or mem. ok?" He also confirmed his antivirus
+already leaves the whole project folder alone, so that request is dropped.
+
+Options: (a) keep the memory and CPU holds and wait for a quiet PC; (b) remove every hold and let the work adapt to the
+PC it has. Decided (b), his ruling. No long job (the EPON ladder included) and no build session waits on a CPU or memory
+figure. Instead the ladder sizes its worker count to the memory free when it starts and between batches, down to one;
+long jobs run at below-normal priority, so the desk's trading rounds keep the processor; the desk's own rounds are never
+held. The runner's three holds that his words retire, and their replacement, are carded to the runner (open order O166),
+with a drive that fails first on a planted nearly-full PC.
+
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
+
+## 29 Nov - a ladder cell's key names numpy and keeps its trials (O95 I10, RUNGS builder 7)
+I10 asked two things of a cell's key in `lab/ladder.py`: hold no register count, so a growing
+register re-judges nothing, and hold the numpy version. Read on main: the count is the luck rung's
+(`verdict.judge` corrects every answer for the trials of its question, B6), and it grows only when
+new cells enter the set's register (`trials.enter`). A key without it would keep, under the old
+count, answers whose luck correction is now wrong. The ladder's own test already pins the intended
+behaviour (`test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed`: "the set grown
+by a dollar line ... three trials now, so all are judged again"). Options: (a) drop the count
+(rejected: stale luck answers, B6); (b) key the dear rungs without it and redo only the luck rung
+when it grows (rejected for now: a restructure of the one judging module, pattern 14, for a cost met
+only when a set grows, never on EPON's first run); (c) keep the count, add numpy (taken). The
+bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: the key now
+carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
+Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
+`rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.
+## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
+Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
+the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
+run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
+test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
+the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
+test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
+ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
+shared. The version test was driven red with an empty planted change.
+
+## 29 Nov - the tests run on every core; two new pinned tools (TEST SPEED builder 1; his words 15:5x: "yes approve both")
+Asked "Approve the two new test tools, pytest-xdist and tzdata?", he answered "yes approve both" (Sun 29 Nov 15:5x,
+through the operator seat). **pytest-xdist 3.6.1** (with **execnet 2.1.1**, its one dependency) runs the unit and
+scenes steps across every core (`-n auto`): it replaces a parallel runner we would otherwise write and keep inside
+check.py, the only other way to use the cores GitHub's runners and the PC already have. **tzdata 2024.2** is the
+time-zone database that Windows lacks: `zoneinfo` found no "UTC" or "Europe/London" on the PC, so
+`test_lab_headstart.py` was red there (never on GitHub's Linux) and a drive run under the desk's .venv failed the
+same way; it replaces nothing but the PC's missing system files. **Measured:** draft #2679 green three times in
+a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
+test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
+`test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+
+## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
+He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
+ladder". The operator seat named the stream TRAWL. Its cards wait for 2026-12-03, after Thursday's weekly reset.
+The gap map is `kestrel2_notes/backtest-gap-map.md`: of 27 items, 6 exist, 11 are partial and 10 are missing.
+Decided by rule, with no question to him:
+(1) **One engine, no second backtester** (B2, pattern 8). The old desk's `mark_the_trend/backtest.py --mode
+123456` (an untested 8,791-line engine; its last full run crashed on 26 Apr with 0 winners) is a quarry. Only
+its presets idea is ported (6, 10 and 20 values per dimension, then every value) and its 100,000 combo
+budget. His rules become rows of the spec book, run by the fast engine already held to the desk's.
+(2) **Every setting is a trial, entered before the run** (B6). With millions of trials the luck bar rises,
+so a winner is a plateau's centre, judged on its worst fold and its deflated Sharpe. A daily Sharpe over 2 is
+flagged, never a winner.
+(3) **Rows over 1,000 variants are held to the desk's engine on their corners, published setting and quick
+sample.** The alternative, every one of 19,306 EMA_CROSS pairs, would break the test's 20 s. Rows on main
+keep every variant held.
+(4) **No GPU card.** LAD-15 stays dropped. The trawl's measured ETA (grid-trawl-eta) is the benchmark A4 asks
+for, and a GPU card is written only if exhaustive needs more than a weekend on the CPU.
+(5) **The memory ceiling rises to 95%** (his ask). Load shrinks the workers and never stops them (his 29 Nov
+ruling). `lab/tune.py` is no guard, so this loosens nothing of his.
+(6) **AVWAP's earnings anchor is not carded.** There is no free source of earnings dates, and paid data waits
+for profit.
+(7) **New modules are registered by the box that writes them.** `test_every_module_is_registered_in_the__manifest`
+refuses a registered module that is absent, and a lane may add its own module lines.
+
+## 29 Nov - a ladder cell starts no earlier than its market's first bar (RUNGS lane, rungs-market-start)
+
+A cell already started no earlier than its own line's first bar (`lab/ladder_parts._resolve`). Its market
+(`MARKETS`: SPY in New York, ISF in London) could begin later: ISF is held from 2 Jan 2009, and 253 of EPON's
+346 London lines are older, so their early years were judged with no market beside them and 29 of 1,040
+sampled cells FAULTed at the market rung (EPON canary premortem). Options: (a) start the cell at the later of
+its own first bar and its market's; (b) let the market rung skip the days its market lacks; (c) hold every
+London cell until ISF's history to its listing (28 Apr 2000) is held. Chosen (a): one rule, in the one place
+a cell's start is resolved, so no day is judged without its market and no rung grows an exception (b would be
+a second rule in a rung; c parks the lane on DATA). The market is the judged line's: a proxy is set beside its
+own (SPY for VUAG beside SPY, as the market rung reads it; blind review). ISF's older history stays DATA's (IBKR first); once
+held, the same rule starts the London cells earlier with no code change. Taken by his standing ruling: "please
+always go with recommended to avoid waiting for me to attend" (13 Nov). Seen red first:
+`tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar` (the
+cell began 2010-01-01, before its market's first bar); the proxy test, London's market absent (a Stale error row).
+Open: the pool reads a market that is no cell of its rule through `ladder_preflight._priced` over the rule's
+widest window, so an unrated market day before a line's own start drops that line from the folds.
+
+The same run's runner-ops ruling (rungs-eponymous held on R-RUNGS-40; claim gap: rungs-grid-chain needs
+`lab/chain.py` and `tests/unit/test_lab_chain.py`) is outside this claim: left to runner ops to add those files
+to rungs-grid-chain's claim, by his standing ruling above.
+
+## 30 Nov - his ten London lines join the zoo (coordinator 423; cards data-ibkr-capacity, money-zoo-his-ten)
+
+His words, Mon 30 Nov 09:5x, through the operator chat seat, after he was shown that the zoo's 19 lines are all
+polled and hot while the ten studied ones are neither: "Please add the other ten into the zoo please". This
+supersedes his 29 Nov 12:4x "studied ... never traded" for AI3, 3SMH, SOX4, MUSK, 3NVD, 3AMD, ICDU, IUSU, ICSU and
+IESU. Paper only, one share each, a machinery test (B6). The master records each line's ISA status from a
+cited source; a line whose status cannot be shown stays out and is named. Their bars come from the same polled
+rounds, whose floors are derived from the polled list rather than kept by hand. Nothing of his hard lines moves.
+
+## 30 Nov - EPON waits on every approved easing, and over the cap at most 2 points (coordinator 427, O193)
+
+His words, 10:2x: "To be clear, all rungs work must be completely done including the relaxed logic that the fable
+review highlighted. Once all rungs work is done then start epon"; and 10:3x: "If more than one or two percentage
+points then wait for Thu as the token use is at 90 now. Can we get rungs done with minimal token use?" The review is
+the 16 Nov ladder easing (ten ways, his yes to 1, 2, 3, 4, 5, 6 and 8; R-RUNNER-225 above). Audited on main 30 Nov:
+4 done on the basket row; 1, 2, 3, 5, 6 and 8 partly. Each unmet part is now a box (rungs-family-register,
+rungs-basket-judged, rungs-incubation-promoted, rungs-scorecard-registered, money-incubation-wired,
+money-costs-calibrated), with 5's existing rungs-trawl-bars-span and stooq-into-desk, all in rungs-epon-first's
+after: so the gate holds EPON until every one ticks. Options: (a) build them now over the cap, (b) only
+rungs-open-marked and rungs-canary-faults now, the rest from Thu 03 Dec 08:00. Decided (b) by his 10:3x rule: easing
+5 waits on 3 Dec by date, so EPON cannot start before Thursday whatever is spent now, and the six boxes are more than
+two points. The 2-point budget is mechanical: one-start's ceiling 92 (runner 32d3028, drive_oneoff). No threshold is
+loosened: each box makes the code meet what was registered, or records the narrowing as a counted trial.
+
+## 30 Nov - a trade still open at a window's end is judged, marked at its last close (RUNGS lane, rungs-open-marked)
+
+His 29 Nov (c): a trade still held at a rung's window's end, or sold by its rule on the last bar with no next
+open to fill the sale, was dropped, so a winner riding at the end was never counted. Options: (a) drop it, as
+before; (c) sell it at the window's last close with a sale's every cost (commission, spread, slipping, the
+day's currency rate) unless its resting stop sold it first; (d) price it at the next open outside the window
+(look-ahead). Chosen (c), his ruling, in `lab/rung._price`, the one place a trade is priced; `Verdict.marked`
+counts them. Only a trade decided on the window's last close, its buy unfilled, stays unjudged. Golden re-pinned
+(B5, the desk approves, his 22 Nov): each fixture verdict gains exactly its one open trade (the basket of VUSA
+and ISF: 157 to 158 trades, 4.46 to 4.48 standard errors, luck 7.7e-06 to 7.1e-06, return 345.7% to 348.4%,
+its market held to the end 22.1% to 32.8%; VUSA's 2022 fold 6 to 7 trades, -0.57 to 0.01, before it 8.59 to
+8.69; ISF 96 to 97 trades, -0.10 to -0.03, its interval -0.0097..0.0088 to -0.0093..0.0091, its CPCV 91 to 92
+trades, overfitting 0.78 to 0.67; the noise set's 2025 fold 82 to 86 trades; the author fold 2 to 3). Seen red first:
+`tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs`.
+Blind review APPROVE 34ddf9f4. Open: the verdict's reason does not yet print the marked count (`lab/verdict.py`).

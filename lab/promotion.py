@@ -5,20 +5,19 @@ paper trades, net positive (STR-17, LAD-11).
 BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own line for it
 (`lab/ladder.py`), never a bare word: every rung the one verdict rule reads (`verdict.one_answer`:
 hard gates, soft rungs, the yearly stop) answered on it, the rule read again a pass, and the line
-saying the same, so one WEAK soft rung passes and one failed hard gate never does;
-and no rung of the ladder listed unrun on it but one: reproduction, unrun only for want of an
-author's figure, by a rule whose author's test (`published_epon.TESTED`) is none it may be held
-to; a rule with one is reproduced first (rungs-eponymous). It is one of the desk's five or an
-eponymous rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill
-condition: the numbers, written down before its first paper trade, at which it is stopped. Its
-line was judged for luck at its set's full count of trials, every one its register holds: a line
-judged when the register held fewer is luck corrected for less than was tried (rungs-eponymous).
-Written first, because a limit chosen while the losses are being watched is always a little
-further off. A candidate without the pass or without the condition cannot be made at all. The
-condition is two measured things, either one enough: its paper profit after every cost fallen
-so many pounds beneath its highest point (nothing made, until it has been ahead), or so many
-trades lost in a row. A fall deeper than the A-GATE's own (AG-05) is no condition, and is
-refused.
+saying the same, so one WEAK soft rung passes and one failed hard gate never does; and no rung of
+the ladder listed unrun on it, reproduction among them: a rule no author's test binds is judged on
+determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
+(`verdict.NO_FIGURE`) is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
+rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill condition: the
+numbers, written down before its first paper trade, at which it is stopped. Its line was judged for
+luck at its set's full count of trials, every one its register holds: a line judged when the
+register held fewer is luck corrected for less than was tried (rungs-eponymous). Written first,
+because a limit chosen while the losses are being watched is always a little further off. A
+candidate without the pass or without the condition cannot be made at all. The condition is two
+measured things, either one enough: its paper profit after every cost fallen so many pounds beneath
+its highest point (nothing made, until it has been ahead), or so many trades lost in a row. A fall
+deeper than the A-GATE's own (AG-05) is no condition, and is refused.
 
 ON PAPER. The facts are the desk's own ledger's: its fills (`book.fills`) and the round
 trips made of them (`book.round_trips`), in pounds after every cost of both legs; nothing is
@@ -60,10 +59,9 @@ from desk.book import RoundTrip
 from desk.broker import Fill
 from desk.orders import pennies, strategy_of
 from desk.strategy import STRATEGIES
-from lab.published_epon import TESTED
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
-from lab.verdict import HARD, NO_FIGURE, SHARPE_STOP, SOFT, one_answer
+from lab.verdict import HARD, SHARPE_STOP, SOFT, one_answer
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
@@ -104,12 +102,9 @@ class Candidate:
     def __post_init__(self) -> None:
         if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
-        test = TESTED.get(self.strategy)
-        excused = {} if test is not None and test.candidate else {"reproduce": NO_FIGURE}
         unrun = self.ladder.get("unrun")
         if not isinstance(unrun, Mapping):
             raise ValueError(f"{self.strategy} has not passed the ladder: no rungs unrun said")
-        unrun = {k: v for k, v in unrun.items() if excused.get(k) != v}
         if unrun:
             raise ValueError(f"{self.strategy} has not passed the ladder: unrun {unrun}")
         judged = self.ladder.get("trials")

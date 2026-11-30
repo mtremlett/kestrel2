@@ -657,3 +657,59 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 ### 2026-11-28 — a stale market under a basket is a named FAULT (#2428)
 - A market with bars ending before the basket's last sale. Options: (a) drop the retail rung silently (pattern 10); (b) judge only to the market's last bar, a different trial; (c) FAULT the retail rung naming the gap. Took (c): it fails loudly, keeps the rule from going forward, and the table is still written.
 - A market the keeper refuses (`keeper.Stale`) counts as one holding no bars, caught narrowly in `_against`, never broadly. Pound-gap's claim widening stays runner ops' (one objective, A8).
+
+### 2026-11-28 — the overnight holding lives in the rule's spec row (#2513)
+- Where the holding lives. Options: (a) a `judge` argument, (b) the rule's own spec row, read by the rung. Took (b): one home for the fact (pattern 8); (a) was the restored branch's choice and a blind review showed it silently ignored at every caller.
+- Land although the box note said "held until the EPON re-run has finished". Options: wait, or land. Took land: additive, no catalogue row names `overnight`, so every existing verdict is priced by the unchanged path.
+- The planted-stop return (G2) for overnight trades is a sale at the stop's level next morning: conservative, one model for every trade; revisit when row 101 is judged.
+- Runner ops' claim-gap order for rungs-pound-gap (`lab/ladder_sets.py`) taken by his standing ruling "always go with recommended"; those files are outside this claim, nothing changed (the box is ticked, #1992).
+
+### 2026-11-28 — the eponymous test accepts spec-only rows (#2514)
+- How to compare rows when the families differ. Options: (a) compare whole files (breaks once a file is gone: `trials` is the family's size), (b) filter to the Python rules and set `trials` to one value before comparing, plus check every row's trials equals the full family. Took (b): keeps "same names give the same rows" and still checks the trial count.
+- Runner ops' claim gap for rungs-pound-gap, taken by his standing ruling ("always go with recommended"). Options: (a) record it met, (b) edit PLAN outside the claim. Took (a): the box on main already lists both files.
+- Blind review not run: a test-only change, no lab/ladder, verdict or rung code.
+
+### 2026-11-28 — every_close as a new entry name, row waits (#2523)
+- Add row 101 now with an every-other-close stand-in, or land the block and wait? Waited: a control that trades half the nights is a false baseline (canon A5), and STATUS bars row 101 from naming `overnight` before lab/cell.py reads the holding. Request R-RUNGS-53 to GRID.
+- A new ENTRY name reusing `Always`, rather than letting an entry name a filter block: spec.py refuses a block of the wrong kind, one class serves both.
+- Claim gap for rungs-pound-gap: neither file is in this claim, so nothing changed; runner ops closes it against #1992. Blind review: APPROVE at 0c8f443b.
+
+### 2026-11-28 — variant parity pins known Keltner ties, Zweig left out (#2524)
+- Keltner disagreements. Options: (a) fix the desk's rounding in lab/blocks.py, (b) pin them as known ties that may only shrink, as test_lab_fast does. Took (b): blocks.py is outside the claim, and each tie was proved an exact tie first, so no real disagreement is excused.
+- Zweig's breadth-thrust variants are out of the parity test: the fast engine has no breadth firing, so there is no second engine to hold them to.
+- Claim gap for rungs-pound-gap: options (a) edit the files here, (b) record it for runner ops. Took (b): a drifting claim is failure pattern 21.
+
+### 2026-11-29 — a named hole is left out, never waited for (#2551)
+- How the pre-flight treats a hole the greenkeeper names as held by no source (his 28 Nov: "if there are gaps then the greenkeeper process needs to backfill them all"; his standing ruling: "please always go with recommended to avoid waiting for me to attend"). Options: (a) keep refusing: no fill ever opens the set; (c) pass it like a suspension: refused by blind review, since a line's own missing days would be judged across unseen; (b) leave the line's cells out, each named in the table and the closing line, and judge the rest. Took (b): nothing is judged across a hole and nothing is invented; lines are left out by their data, never their results.
+- One home for the mark: `lab/market.py` (`HOLES_FILE`, `named`), validated on entry; with no file nothing is named, so every hole refuses as before.
+- Runner ops' claim-gap ruling for rungs-pound-gap, taken under "always go with recommended": recorded as met (ticked on main, #1992), no change.
+
+### 2026-11-29 — the old desk's families listed; QUARRY rows held back (#2557)
+- Runner ops' claim gap for rungs-pound-gap (needs lab/ladder_sets.py and its tests). Options: (a) edit them here; (b) leave them to that card, whose files line already names both. Took (b): outside this claim, and the check refuses them.
+- Where the families come from. Options: (a) the predecessor's folders; (b) the desk's own notes copy. Took (b): the predecessor's folders are not touched, and the quarry is read, never run.
+- QUARRY rows and set EPON. Options: (a) loosen the published-twenty tests (weakens a test to get green, canon A3); (b) land the rows with EPON's list changed (needs files outside the claim); (c) hold the rows until EPON leaves QUARRY rows out. Took (c). The mark stays the source opening "QUARRY <family>:", since `Spec.parse` refuses an extra field.
+- Which technical rules: only those the existing blocks express as their authors wrote them; the Turtles' 55/20 system is a Donchian variant, not a second row.
+
+### 2026-11-29 — how a row is marked QUARRY, which rows first (#2576)
+- Runner ops' claim gap for rungs-grid-chain (needs lab/chain.py, tests/unit/test_lab_chain.py), by his standing ruling. Options: (a) edit them here; (b) widen that card's claim. Took (b): the widening is runner ops', listed under Remains.
+- The mark. Options: (a) a new `set` key (needs lab/spec.py, outside the claim, and widens `Spec.parse`); (b) a name prefix (the mark in every trial name); (c) a source prefix `QUARRY:`. Took (c): the source is the row's provenance and no parser change is needed. One home, `lab.ladder_epon.QUARRY`; `lab/rulebook.py` would suit better if a second reader comes.
+- Which rows first: only rules existing blocks express; the other families need accounts, filings, ranking or blocks `lab/blocks.py` lacks.
+- No ranges on the new rows: BLL's grids (50/150/200) do not centre on the published setting, and a ranged row would join set VAR's trial count. Ranging is B5/GC's work.
+- Ticked rungs-quarry-rows: its files and check scope it to entering the rows and keeping them apart; a ladder set that judges them is new work (lab/ladder_sets.py), under Remains.
+
+### 2026-11-29 — the eponymous-file floor, the grid-chain claim gap (#2652)
+- Runner ops' ruling under his standing words "please always go with recommended to avoid waiting for me to attend": the rungs-grid-chain claim gap. The box needs lab/chain.py and tests/unit/test_lab_chain.py, both GRID's. Options: (a) edit GRID's files (refused: not my claim); (b) add a duplicate sweep in lab/ladder_pool.py (refused: a second code path, canon A2); (c) change no RUNGS file and point the box at the check that exists (taken): `tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_tapes`.
+- R-MONEY-82: lowering a unit test's floor is not loosening a guard (tests/guards untouched); the floor stops the glob passing on nothing. Options: keep 16 (blocks MONEY, a gate that can never open, pattern 20), drop the floor (vacuous), 12 as asked (taken).
+
+### 2026-11-29 — Keltner compares on exact sums (#2636)
+- Restored the unlanded PR (runner's order): merged main, blind review at its head on claude-fable-5-2, APPROVE, no blocking findings; 72,000 random bars, 0 disagreements with exact fractions, 59 exact ties, none fired. Non-blocking notes left alone: n=0 fails at the first bar (unreachable, a spec bounds n to 2..400); `maxlen or 0`; a re-sum of up to 400 bars per bar; the ties test does not assert its cases are exact ties.
+- Fix compares exact sums rather than rounding the band, matching the fast engine (exact). The tie lists `DESK_ROUNDS` and `KELTNER_TIES` are deleted.
+- rungs-grid-chain claim gap (his 13 Nov ruling, "please always go with recommended"). Options: (a) edit lab/chain.py here; (b) leave it to GRID, who own it. Took (b). On main `chain.ranges` makes donchian at (13, 20, 30) while the catalogue row ranges (10, 20, 40), so `rulebook.rule('donchian_channel_breakout[entry.n=13,exit.n=13]')` is refused: two homes for one row's ranges (pattern 8). Root fix is one home (R-RUNGS-50, GRID's).
+
+### 2026-11-29 — a fold's wording, not its code (#2670)
+- R-RUNGS-45: options (a) change the wording only, (b) also delete `Folded.trials`. Took (a): the request asks only for wording, and deleting the property changes behaviour, which canon A8 forbids mixing with a wording change. `Folded.trials` and test_lab_folds.py:87's comment stay as found, not fixed.
+- rungs-grid-chain claim gap again: runner ops widens the claim or re-cards under GRID (his standing ruling; options as in #2652).
+
+### 2026-11-29 — #2715 closed on the churn guard; a claim gap recorded (#2717)
+Runner ops' ruling (his 13 Nov: "please always go with recommended to avoid waiting for me to attend"): rungs-grid-chain needs lab/chain.py and tests/unit/test_lab_chain.py. Options: (a) edit them here, (b) record it for runner ops to widen the box's claim. Took (b): neither file is in this session's claim.
+#2715 (the pre-flight counts a market's holes from the cell's start) was red on the churn guard alone: `lab/market.py` would hold three fixes in ten changes and FAILURE_PATTERNS names no mechanism. Options: (a) retitle it `feat`, (b) leave it open and red, (c) close it with the mechanism named and keep its branch. Took (c): (a) is a relabel the canon forbids (A3), (b) leaves a red slot the runner re-hands, and the guard says a lane records the finding and ends.

@@ -1,0 +1,89 @@
+"""day_send - THE DAY'S ONE SEND: an order's answer on the morning's list, a buy's refusals
+before sizing, the round's one cap, the lines one side sold today and each line's last buyer.
+desk.day, its zoo round and the intraday rounds send through these."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from desk import book, halt, handpark, paper
+from desk.broker import Broker
+from desk.halt import Blocker, Stopped
+from desk.lines import Line
+from desk.orders import Order, Refused, Sale, Settings, is_zoo, strategy_of
+from desk.risk import Standing
+
+
+def _holders(root: Path) -> dict[str, str]:
+    """Each line's last buyer among the desk's strategies; a stranger's buy holds for none."""
+    buys = {f.symbol: strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
+    return {symbol: h for symbol, h in buys.items() if h != "stranger"}
+
+
+def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
+    """An order's answer, put on the morning's list if it was blocked and taken off if not."""
+    if sent.blocker is None or sent.reason is None:
+        halt.note(root, day, (), (sent.order_id,))
+    else:
+        blocked = halt.Blocked(sent.order_id, sent.blocker, sent.filled, sent.reason)
+        halt.note(root, day, (blocked,))
+    return sent
+
+
+def refusal(
+    root: Path, name: str, line: Line, held: Mapping[str, int]
+) -> tuple[str, Blocker] | None:
+    """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): a line
+    no ISA can hold (line.isa no) or no retail customer may buy (line.retail no), one parked by
+    hand, or one held already; each said with its blocker. None: the buy may be sized."""
+    if line.isa is False or line.retail is False:
+        why = (
+            "is recorded as a line no stocks and shares ISA can hold"
+            if line.isa is False
+            else "is recorded as a line no UK retail customer may buy"
+        )
+        return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
+    if hand := handpark.parked(root).get(line.symbol):
+        return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
+    if held.get(line.symbol):
+        return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
+    return None
+
+
+def _send(
+    root: Path,
+    broker: Broker,
+    order: Order | Sale,
+    settings: Settings,
+    tell: book.Tell | None,
+    held: Standing | None,
+    pounds: Mapping[str, Decimal] | None = None,
+    moves: Mapping[str, tuple[float, ...]] | None = None,
+    round_: Sequence[book.Sent] = (),
+) -> book.Sent:
+    """Send through the one door; its refusal is the order's answer, kept with the day's
+    under the blocker the send path names, else the broker door's. THE ROUND'S ONE CAP: once its
+    answers asked the broker MAX_ORDERS times (filled or refused there), the order is CARRIED."""
+    if sum(a.blocker in (None, Blocker.BROKER) for a in round_) >= paper.MAX_ORDERS:
+        words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
+        return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
+    try:
+        sent = book.send(root, broker, order, settings, tell, held, pounds, moves)
+    except Stopped as stopped:
+        sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
+    except Refused as refused:
+        sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
+    return replace(sent, asked=order.quantity)
+
+
+def _sold(root: Path, day: date, zoo: bool) -> set[str]:
+    """The lines one side (orders.is_zoo) sold on day, by its rule or its stop."""
+    return {
+        f.symbol
+        for f in book.fills(root)
+        if f.day == day and f.quantity < 0 and is_zoo(f.order_id) == zoo
+    }

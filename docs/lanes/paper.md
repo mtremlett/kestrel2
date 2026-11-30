@@ -647,3 +647,27 @@ Options: keep the lock design (the system's word, independent of the supervisor'
 
 ### 2026-11-28 — paper-side-stops ticked on its gate (coordinator 311)
 Options: keep the box open until the paper door also has per-side set, move and cancel, or tick it on its gate. Its gate is a gateway tape with two stops on one ticker where the zoo's is cancelled and the desk's still rests. `test_two_stops_on_one_ticker_rest_apart_by_side` passes on main (#2476, #2477). Ticked, because the door now reads each side's stops by its own client id (desk 222, zoo 223), and the interface's per-side cancel landed in money-side-stops (#2479, `cancel_stop(symbol, zoo=)`). Left open, the box was never handed out (the runner calls it met) and never ticked, and PAPER idled with nothing it could start. Per-side counts and holders stay in zoo-own-side.
+
+### 2026-11-28 — the rehearsal's shut-market wait is 3 s (#2469, #2489)
+Options: a longer job timeout or skipping the send (both rejected by the card); give the wait to the rehearsal account's door (one send path, one home per wait), chosen. Seconds: 5 s overran, since a whole Friday of 313 orders cost about 10-11 s each; 2 s feared a slow gateway handshake failing before any send; 3 s chosen, the same as the handshake wait, so no lower. The step loop stops at 3300 s (300 s of margin to the runner's 3600 s kill), cancels its own and names the stop. Live doors keep 120 s. His standing ruling: "please always go with recommended".
+
+### 2026-11-28 — a side is the placing client id (#2476)
+Options: the order ref prefix (a hand list, pattern 18) or the client id (desk 222, the zoo's 223), the only thing the gateway tells apart. Client id chosen. His 13 Nov: "always go with recommended".
+
+### 2026-11-28 — recovery takes its collect as a required argument (#2498)
+Options: a default collect for `recover` (a caller could forget it and a gapped stop would not halt buying) or a required argument handed by the caller. Required chosen, so every ledger read goes through the one `running._collect`, which records the day's rates and then calls `book.collect` with the lines, the settings and a tell. paper-watcher, held back for lack of `desk/` room, is runner ops' claim gap: a deletion card of 100+ desk/ lines, taken on his "always go with recommended".
+
+### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
+The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
+
+### 2026-11-29 — a side's client id is the desk's plus one (#2606)
+Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
+
+### 2026-11-29 — the zoo's stops rest under client id 224 (#2640)
+Options: move conformance's id instead (rejected: it is pinned in clearance and its folder); 224 as the free id beside 222 desk, 223 conformance, 225 history, 226 live (chosen, one owned constant `paper.ZOO_CLIENT`). Supersedes the 2026-11-29 desk-plus-one entry. Remains: no production code rests a zoo stop under 224 yet; R-PAPER-48.
+
+### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
+Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
+
+### 2026-11-29 — stops listed on both sides; the zoo's stop placement held back (#2724)
+Options: ship the zoo buy's stop under the zoo's client piecemeal (a blind review BLOCKED it: fills, report, clearance, cancel, sale and _putback still ask as the desk, so a one-share zoo buy would stop all trading, pattern 20), or land only the listing. Listing chosen; the listing is inert today. Remains: one change across placing, clearance, reports and the sale path; `desk/restop.py` raises ValueError on a zoo-only stop until money-side-protocol tells the sides apart.

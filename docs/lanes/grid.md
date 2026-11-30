@@ -334,3 +334,23 @@ Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (
 ### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
 Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
 
+
+### 2026-11-29 — grid-week wait dated 2026-11-28 (#2638)
+
+Options: leave the wait at 29 Nov, or date it 28 Nov as the runner's hold ordered. Chose 28 Nov (his "always go with recommended"): the cause of the 2,810 failures is found and fixed on main, so only the clone's restart is outstanding.
+
+### 2026-11-29 — an overnight trade's sale day is the next bar's day (#2648)
+
+Options: price the sale on the same day as the buy, or on the next bar's day. Chose the next bar's day (the rung prices from `bought`; the overnight rule is sold at the next open). No new ruling beyond his standing one. Found, not fixed: `rung_late.py`, `stop_rules.py`, `rung_fit.py` still assume next-open trades; fix before row 101 (RUNGS).
+
+### 2026-11-29 — one home for the week's code: its clone, fast-forwarded each pass (#2707)
+
+Options: (A) `sweep.behind` fast-forwards the week's clone to origin/main before every pass, refusing by name (`StaleClone`) only when the clone has changes of its own; (B) the runner's grid-held passes write the journal. **Decided** A: B is a second path for one job. His words: "please always go with recommended". The restart of the week job is runner ops', outside this lane's files; grid-week's wait stays 2026-12-06 until it is restarted.
+
+### 2026-11-29 — his 22 lines get the daily rules the register can name; variants wait (#2702)
+
+Options: include the desk VARIANTS in `held_cells` (they cannot be named by `trials.rule_hash`, so they would run unregistered, a B6 hole) or leave them out until the register can name them. **Decided** the second: no unregistered trial is ever run. Result: 28 rules, 616 cells.
+
+### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
+
+Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.

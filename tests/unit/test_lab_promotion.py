@@ -73,11 +73,7 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     thin, beaten = _row(folds="THIN"), _row(answer="THIN", market="FAIL")
     del (short := _row())["rungs"]["market"]
     unrun = _row() | {"unrun": {"costs": "declares no rung"}}
-    #: reproduction unrun for want of a figure: excused only where no author's test binds
-    owed = {"unrun": {"reproduce": NO_FIGURE}}
-    for free in (RULE, "donchian_fade_chop"):
-        assert Candidate(_row(free) | owed, DAY, ON_PAPER.kill, SET).strategy == free
-    faber = _row("faber_tactical") | owed
+    faber = _row("faber_tactical") | {"unrun": {"reproduce": NO_FIGURE}}
     #: the one verdict rule (L19): a WEAK soft rung passes; a WEAK hard gate or yearly stop never
     assert Candidate(_row(regime="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
     hard = [_row(deflated="WEAK"), _row(shuffle="FAIL"), _row(yearly="WEAK"), _row(regime="FAIL")]
@@ -213,3 +209,14 @@ def test_the_kill_condition_written_first_kills_and_nothing_after_revives() -> N
     assert both.killed == f"by {DAY + timedelta(5)} it had fallen 300.00 from its highest point"
     rowed = _stand([first, _trip(4, 5, "-1"), _trip(7, 8, "-298")], on=TWO)
     assert rowed.killed == f"by {DAY + timedelta(5)} it had lost 2 trades in a row"
+
+
+def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
+    #: O95 I9: since 26 Nov a rule no author's test binds is judged on determinism
+    #: (`verdict.DETERMINED`); a row written before then says its reproduction was never run
+    #: (`verdict.NO_FIGURE`), and a rule never seen to give one verdict twice goes not to paper
+    owed = {"unrun": {"reproduce": NO_FIGURE}}
+    for old in (RULE, "donchian_fade_chop", "faber_tactical"):
+        with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
+            Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
+    assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE

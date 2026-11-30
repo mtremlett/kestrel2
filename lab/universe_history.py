@@ -6,11 +6,14 @@ fill of a missing day) under Source.MATRIX_DAILY, every other under Source.ARCHI
 The bars were cleaned by the store when the CSV was written, so they are not judged again. Only
 days the database holds no bar for are written, so a second run adds nothing and a bar already
 in is never restated. A session with no bar is named, for quality-backfill, never invented.
-`python -m lab.universe history` names the research list's missing sessions."""
+`python -m lab.universe history` names the research list's missing sessions;
+`python -m lab.universe_history shiller <table.csv>` lets in Shiller's 1901 line."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import os
+import sys
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +23,7 @@ from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
+from lab import shiller
 
 
 def fill(path: Path, line: Line, source: Source, given: Iterable[Bar]) -> int:
@@ -59,6 +63,35 @@ def noon(path: Path) -> str:
     return f"the pound before the archive's: {added} noon-rate days added"
 
 
+def enter_shiller(path: Path, table: str) -> int:
+    """The S&P 500 total-return line from January 1901 (lab.shiller) kept as a bar on the first
+    day of each month, source Shiller; only months the database holds none for; how many."""
+    return fill(
+        path,
+        shiller.LINE,
+        Source.SHILLER,
+        (
+            Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume)
+            for c in shiller.total_return(table)
+        ),
+    )
+
+
+def main(args: Sequence[str], data: Path) -> str:
+    """`shiller <table.csv>`: the table let into the store under data, then read back from it;
+    one line saying the months added and held, the first and the last."""
+    if len(args) != 2 or args[0] != "shiller":
+        raise ValueError("universe_history: shiller <table.csv>")
+    path = data / bars.LIVE
+    table = Path(args[1]).read_text(encoding="utf-8")  # bounded: one row a month
+    added = enter_shiller(path, table)
+    held = bars.daily(path, shiller.LINE)
+    return (
+        f"{shiller.LINE.symbol}: {added} months added, {len(held)} held,"
+        f" {held[0].day} to {held[-1].day}"
+    )
+
+
 def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:
     """The sessions from the line's first bar to before `until` that the database holds no bar
     for; none for a line it holds nothing of."""
@@ -81,3 +114,8 @@ def run(path: Path, named: Iterable[Line], day: date) -> str:
         if (lost := missing(path, line, day))
     )
     return f"research history{gaps}"
+
+
+if __name__ == "__main__":
+    DATA = os.environ.get("KESTREL2_DATA") or sys.exit("universe_history: no KESTREL2_DATA")
+    sys.stdout.write(main(sys.argv[1:], Path(DATA)) + chr(10))

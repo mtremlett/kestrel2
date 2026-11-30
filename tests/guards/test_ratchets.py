@@ -14,6 +14,9 @@ main on every change, so no session has to keep a count up to date by hand:
   refuses ("Access denied"): the store's daily files, a grid file and the runner's list on
   16 November (failure pattern 19). Each shared file gets one locked writer; until then a
   new writer reuses an old one, never adds a replace of its own.
+- the tracked text files holding a carriage return. A commit made with Windows line
+  endings rewrites a whole file: #2542 read +908/-857 for a change of +56/-5, three files
+  turned to CRLF, its real lines buried and their history lost (28 November 2026).
 
 Approved in the after-first-light queue, 14 November 2026 (docs/DECISIONS.md).
 """
@@ -21,6 +24,7 @@ Approved in the after-first-light queue, 14 November 2026 (docs/DECISIONS.md).
 from __future__ import annotations
 
 import ast
+import functools
 import re
 import subprocess
 from collections.abc import Callable, Sized
@@ -97,21 +101,12 @@ def _whole_reads(source: str) -> list[tuple[int, int]]:
 
 def _count(ref: str, measure: Measure = _undocumented) -> dict[str, int]:
     """Each product file at a commit, with how many things `measure` finds in it."""
-    files = _git("ls-tree", "-r", "--name-only", ref, "--", *ROOT_DIRS).splitlines()
-    return {
-        path: len(measure(_git("show", f"{ref}:{path}"))) for path in files if path.endswith(".py")
-    }
+    return {path: len(measure(source)) for path, source in _sources(ref).items()}
 
 
 def _count_tree(measure: Measure = _undocumented) -> dict[str, int]:
     """Each product file in the working tree, as the change stands."""
-    files = _git("ls-files", "--cached", "--others", "--exclude-standard", "--", *ROOT_DIRS)
-    paths = [ROOT / p for p in files.splitlines() if p.endswith(".py")]
-    return {
-        p.relative_to(ROOT).as_posix(): len(measure(p.read_text(encoding="utf-8")))
-        for p in paths
-        if p.exists()  # a file this change deletes counts nothing
-    }
+    return {path: len(measure(source)) for path, source in _sources(None).items()}
 
 
 def test_undocumented_public_definitions_never_rise() -> None:
@@ -178,16 +173,43 @@ DUPLICATE_NODES = 25
 USED_IN = ("desk", "lab", "tests", "check.py")
 
 
+@functools.cache
 def _sources(ref: str | None, dirs: tuple[str, ...] = ROOT_DIRS) -> dict[str, str]:
-    """Each Python file under dirs, at a commit, or in the working tree when ref is None."""
+    """Each Python file under dirs, at a commit, or in the working tree when ref is None (a
+    file this change deletes is not there). Read once for every ratchet: a commit's files
+    through one `git cat-file --batch`, never a `git show` per file (thousands of process
+    starts, 490 s of the PC's guards on 29 Nov), with newlines as a text read gives them."""
     if ref is not None:
         listed = _git("ls-tree", "-r", "--name-only", ref, "--", *dirs).splitlines()
-        return {p: _git("show", f"{ref}:{p}") for p in listed if p.endswith(".py")}
+        paths = [p for p in listed if p.endswith(".py")]
+        return dict(zip(paths, _blobs(ref, paths), strict=True))
     tracked = _git("ls-files", "--cached", "--others", "--exclude-standard", "--", *dirs)
-    paths = [ROOT / p for p in tracked.splitlines() if p.endswith(".py")]
+    files = [ROOT / p for p in tracked.splitlines() if p.endswith(".py")]
     return {
-        p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8") for p in paths if p.exists()
+        p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8") for p in files if p.exists()
     }
+
+
+def _blobs(ref: str, paths: list[str]) -> list[str]:
+    """Each file's text at a commit, in the order asked, from one git process."""
+    out = subprocess.run(  # noqa: S603
+        ["git", "cat-file", "--batch"],  # noqa: S607
+        cwd=ROOT,
+        input="".join(f"{ref}:{p}\n" for p in paths).encode("utf-8"),
+        capture_output=True,
+        check=True,
+    ).stdout
+    texts: list[str] = []
+    at = 0
+    for path in paths:
+        end = out.index(b"\n", at)
+        header = out[at:end].split()
+        assert header[1:2] == [b"blob"], f"git cat-file found no file {ref}:{path}: {header!r}"
+        size = int(header[2])
+        body = out[end + 1 : end + 1 + size].decode("utf-8")
+        texts.append(body.replace("\r\n", "\n").replace("\r", "\n"))
+        at = end + 1 + size + 1
+    return texts
 
 
 def _duplicates(sources: dict[str, str]) -> list[str]:
@@ -314,4 +336,31 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
         _ticked_with_remains(_git("show", f"{_base()}:docs/PLAN.md")),
         _ticked_with_remains((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")),
         "Leave the box unticked until its check passes, or finish what remains and drop the line.",
+    )
+
+
+def _with_carriage_returns(*where: str) -> list[str]:
+    """The tracked text files at `where` (a commit, or `--cached` for the index) holding a
+    carriage return, by path; binary files are skipped."""
+    found = subprocess.run(  # noqa: S603
+        ["git", "grep", "-I", "-l", "-e", "\r", *where, "--"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert found.returncode in (0, 1), f"git grep failed: {found.stderr}"
+    return [line.split(":", 1)[-1] for line in found.stdout.splitlines()]
+
+
+def test_files_with_windows_line_endings_never_rise() -> None:
+    """THE WHOLE-FILE REWRITE: a commit that turns a file's line endings to CRLF shows every
+    line changed, buries the real change and loses its history (#2542, 28 November). A
+    change may turn such a file back to LF; it may not add one."""
+    _never_rise(
+        "tracked text files with a carriage return",
+        _with_carriage_returns(_base()),
+        _with_carriage_returns("--cached"),
+        "Commit with LF line endings: `git add --renormalize <path>` after setting the file to LF.",
     )
