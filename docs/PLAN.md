@@ -1008,8 +1008,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] His ten London lines trade in the zoo (his words, Mon 30 Nov 09:5x: "Please add the other ten into the zoo
       please"). `zoo_lines()` takes each studied line the master marks ISA (DATA's data-ibkr-capacity records
       them, cited), by the master's facts as today; a line not marked ISA stays out and is named. Paper only, one
-      share each, behind the zoo's one switch: a MACHINERY TEST, never evidence (B6). The zoo's 20-line room in
-      desk/orders.py is unchanged (it counts holdings). The zoo-count pins (test_intraday_zoo, test_day_standing,
+      share each, behind the zoo's one switch: a MACHINERY TEST, never evidence (B6). The zoo's 20-line room (money-zoo-cap-20's)
+      is unchanged (it counts holdings). The zoo-count pins (test_intraday_zoo, test_day_standing,
       SimCity's) read the count from the master, never a fixed number, so DATA's record moves none of them. Money
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
@@ -1569,7 +1569,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         {id: rungs-fast-engine; files: lab/fast.py, tests/unit/test_lab_fast.py; after: rungs-blocks; check: tests/unit/test_lab_fast.py::test_the_fast_engine_matches_the_desk_on_the_golden_fixture}
   - [ ] GC the grid chained onto each set: rows swept over their ranges and the research
         universe, through the same tapes and rungs, the plateau's centre reported (canon B6)
-        (waits on R-RUNGS-50: its session said so in #2636. GRID built the chain, lab/chain.py, #2617; the real ladder still refuses its variant names until a row's ranges have one home. Runner ops proposes re-pointing this box's check and files to tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_tapes and lab/chain.py, #2652; judging the variants on the real store waits on the EPON rerun, R-RUNGS-40)
+        (waits on R-RUNGS-50: its session said so in #2636. GRID built the chain, #2617; the real ladder still refuses its variant names until a row's ranges have one home. Runner ops proposes re-pointing this box's check and files to the chain's own test and module, #2652; judging the variants on the real store waits on the EPON rerun, R-RUNGS-40)
         {id: rungs-grid-chain; waits: R-RUNGS-50; files: lab/ladder_set_epon.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre}
 - [x] Each indicator known-answer tested against a published reference series (STR-14).
       Built: moving average, Bollinger deviation, Wilder smoothing (#145); true range, RSI gains
