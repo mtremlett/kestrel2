@@ -1615,13 +1615,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       ISF's own history to its listing, 28 Apr 2000, is DATA's (IBKR first); until it is held the
       London cells start at ISF's first held bar
       {id: rungs-market-start; files: lab/ladder_parts.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar}
-- [ ] A trade still open at the window's end is priced at the window's last close with its full exit
+- [x] A trade still open at the window's end is priced at the window's last close with its full exit
       costs (commission, fees, spread, slippage, conversion) as if sold that day, and the cell names how
       many of its trades were marked open (his words, Sun 29 Nov 17:5x, "Yes, agreed"; option (c) of the
       premortem's cause B: 25 of 1,040 sampled cells FAULT on 0 judged trades, raschke_swing 12 of 60).
       Golden numbers re-pinned in the same change, the reason in DECISIONS (B5); L20's 1% untouched
       {id: rungs-open-marked; files: lab/rung.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_market.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_rung_known_answer_noise.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs}
-- [ ] A cell that starts on its market's first bar is judged against the market from its second day, the
+- [x] A cell that starts on its market's first bar is judged against the market from its second day, the
       first with a market close before it: never a FAULT for the market's missing day before (the canary's
       run, 30 Nov 12:59: 'ISF has no bar on 2012-09-26' on 7 rules; the cell's start is rungs-market-start's)
       {id: rungs-market-first-day; files: lab/market.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_a_cell_starting_on_its_markets_first_bar_is_judged_from_its_second_day}
