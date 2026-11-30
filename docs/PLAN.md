@@ -1625,7 +1625,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       first with a market close before it: never a FAULT for the market's missing day before (the canary's
       run, 30 Nov 12:59: 'ISF has no bar on 2012-09-26' on 7 rules; the cell's start is rungs-market-start's)
       {id: rungs-market-first-day; files: lab/market.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_a_cell_starting_on_its_markets_first_bar_is_judged_from_its_second_day}
-- [ ] The canary on its committed fixture: a set of every EPON rule on a fixture of lines with a market
+- [x] The canary on its committed fixture: a set of every EPON rule on a fixture of lines with a market
       that begins late and a rule that never sells faults under 1% of its cells and publishes (the
       premortem's 5.2% made mechanical; the 60-line rerun on the real store read under 1% beside it).
       LAD-09 stands (no trade at all is a FAULT, pinned in four tests): the fixture's lines move enough
