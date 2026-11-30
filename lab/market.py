@@ -105,7 +105,8 @@ def judge(
     judged = {priced.trade for priced in verdict.trades}
     unjudged = [trade.bought for trade in cell.run(c, bars).trades if trade not in judged]
     last = min(unjudged, default=c.end)
-    days = [bar.day for bar in read if bar.day <= last]
+    #: no day before the market's first close is a hole: a cell that starts on it counts its second
+    days = [bar.day for bar in read if bar.day <= last and (not held or bar.day >= held[0].day)]
     #: the first day counted is the window's first with a close before it to move from
     days = days[max(1, sum(1 for day in days if day < c.start)) - 1 :]
     seen = {bar.day for bar in held}
