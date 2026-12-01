@@ -1015,6 +1015,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
       check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
+- [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
+      20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
+      desk"; his 24 Nov 11:5x "you can loosen the number of trades and portfolio sizes as required", paper only):
+      the zoo's room names at most 20 lines, while the zoo takes 19 today and 29 once money-zoo-his-ten lands, so
+      the room, not the rules, caps the fills. The room's line count is read from the zoo's own lines, never a
+      hand number; one share each, the one risk gate and its order-rate limit unchanged; a MACHINERY TEST.
+      Gate, written first: a zoo of more lines than 20 is given room for each of them.
+      {id: money-zoo-room-lines; files: desk/orders.py, tests/unit/test_orders.py; after: money-zoo-his-ten; waits: 2026-12-03; check: tests/unit/test_orders.py::test_the_zoos_room_names_every_line_the_zoo_may_trade}
 - [ ] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind
