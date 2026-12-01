@@ -142,15 +142,23 @@ def named(home: Path) -> Named:
         raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 
-def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:
-    """A rung's input checked before it is judged (L20), oldest first: each hole from first, the
+def holes(line: Line, bars: Sequence[Bar], first: date, last: date) -> list[date]:
+    """THE PRE-FLIGHT'S ONE WINDOW (rungs-epon-gaps): each hole, oldest first, from first, the
     cell's start, to its last bar by last, by the one rule (`Line.holes`, which the greenkeeper
-    reads too): a market that begins after its window is short by its missing sessions. A day
-    with no rate of pounds is no hole: its cell names it (`ladder_preflight._unrated`). Empty:
-    it is whole."""
+    reads too): a line that begins after its window is short by its missing sessions. `gaps`
+    and the named holes (`ladder_preflight.holed`) both read it, so a hole one refuses the other
+    can name. A day with no rate of pounds is no hole: its cell names it (`_unrated`)."""
     days = [bar.day for bar in bars if first <= bar.day <= last]
-    holes = line.holes(days, first, days[-1]) if days else ()
-    return tuple(f"{line.symbol} has no bar on {day}, a session of {line.venue}" for day in holes)
+    return line.holes(days, first, days[-1]) if days else []
+
+
+def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:
+    """A rung's input checked before it is judged (L20): each of its `holes`, said. Empty: it
+    is whole."""
+    said = f"a session of {line.venue}"
+    return tuple(
+        f"{line.symbol} has no bar on {day}, {said}" for day in holes(line, bars, first, last)
+    )
 
 
 def _moves(line: Line, bars: Sequence[Bar], rates: Rates, days: Sequence[date]) -> list[float]:
