@@ -1038,6 +1038,21 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (root, broker) only, so the new beside argument breaks it; that test file is claimed so the mask passes every argument
       {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_day.py::test_the_days_record_leaves_out_the_shares_conformances_own_book_holds}
+- [ ] SimCity's stops in gaps (O200, coordinator 469; deep run on ccc8ef39, 1 Dec 00:13, RED): "a gap down to the
+      low leaves a stop's loss inside the gap limit" broke in 13 of 20 worlds (first world 0; first seen 23 Nov,
+      left as money-simcity-firstbar's remainder, never carded) and "a gap through a stop sells at the open below
+      it" in 1 (world 6). Reproduce first (A2): replay world 0's and world 6's gap days on a fixture and say which
+      is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
+      moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
+      a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
+      {id: money-simcity-gap-stops; files: desk/simcity_parts.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
+      check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
+- [ ] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
+      book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a
+      book that was not the broker's. Reproduce world 15 first (A2) and say whether the desk or the incident is
+      wrong; fix at the source. Money path: A6 blind review. Gate, written first, red on main
+      {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
+      check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
