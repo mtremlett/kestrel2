@@ -713,3 +713,23 @@ and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
 ### 2026-11-29 — #2715 closed on the churn guard; a claim gap recorded (#2717)
 Runner ops' ruling (his 13 Nov: "please always go with recommended to avoid waiting for me to attend"): rungs-grid-chain needs lab/chain.py and tests/unit/test_lab_chain.py. Options: (a) edit them here, (b) record it for runner ops to widen the box's claim. Took (b): neither file is in this session's claim.
 #2715 (the pre-flight counts a market's holes from the cell's start) was red on the churn guard alone: `lab/market.py` would hold three fixes in ten changes and FAILURE_PATTERNS names no mechanism. Options: (a) retitle it `feat`, (b) leave it open and red, (c) close it with the mechanism named and keep its branch. Took (c): (a) is a relabel the canon forbids (A3), (b) leaves a red slot the runner re-hands, and the guard says a lane records the finding and ends.
+
+### 2026-11-30 — a cell starts at its market's first bar (#2723)
+Options: (a) clamp the start in `ladder_parts._resolve`; (b) let the market rung skip days its market lacks; (c) hold London cells until ISF's full history is held. Took (a): one rule in the one place a start is resolved, no exception in a rung, no wait on DATA. His 13 Nov: "please always go with recommended to avoid waiting for me to attend".
+A proxied cell (SPY standing in for VUAG) is set beside the proxy's market, the judged line's, because every caller and the market rung already read it; London's market must never clamp or refuse SPY's longer history (blind review of e467580a).
+A market the keeper refuses has no first bar. Options: (a) raise in `_resolve`, which drops the line from every pool and basket and loses the gap the basket names (#2293); (b) catch `keeper.Stale` there and leave the start to the cell's own bars; (c) clamp in each of `_resolve`'s four callers (outside the claim). Took (b): one exception type, its reason on the line, and every path that sets a day beside the market reads it again and names the gap.
+
+### 2026-11-30 — where the market pre-flight's count starts and ends (#2741)
+Options: (a) from the cell's start to its last held bar by the window's end; (b) from the cell's start to the window's end; (c) leave it at the first held bar. Took (a): the card names the start; (b) would refuse every set whose window ends on a day not yet stored, a gate that never opens (pattern 20). Through the ladder this is a guard behind rungs-market-start; it bites for direct `folds.gaps`/`folds.preflight` callers.
+
+### 2026-11-30 — the 29-trade cut after open trades are marked (#2752)
+The marked trade moved the t of test_lab_rung's 29-trade cut from above 2.5 to 2.47. Options: (a) hunt a new cut length, (b) assert only t > T_PASS, (c) floor 2.4. Took (c) on the blind review: well past the pass bar and the tightest floor the real figure clears. The golden re-pin and the ruling are in docs/DECISIONS.md (30 Nov, rungs-open-marked, B5).
+
+### 2026-11-30 — how to skip a market's missing day (#2754)
+Options: (a) drop the line's days before the earlier of the market's first bar and the window's start, so a start-day market counts from day two; (b) excuse the one missing day in the fault check; (c) move the cell's start a day later upstream. Took (a): the card's own words, one line at the source, and it excuses no hole after the market starts nor a late market (blind review's BLOCKING finding on the first head, fixed in `since = min(market's first day, cell start)`). (b) is a special case; (c) is another file and changes the first rung's window.
+
+### 2026-11-30 — the canary leaves check.py's weights alone (#2757)
+Options: (a) change the shard weight in check.py and test_check.py as the card's claim allows; (b) leave them. Took (b): `tests/guards/test_lanes.py::test_a_lane_changes_only_its_own_files` refuses check.py on a RUNGS branch, and loosening a guard is his alone, default no; the weight only balances the unit shares and limits nothing. GitHub measured the canary at 61 s, so the file weighs about 75 s against 19 in the table: a seat that may edit check.py writes it.
+
+### 2026-12-01 — the pre-flight and the named-hole reader read one window (#2778)
+Options: (a) both count from the window's start through `market.holes`, so a named hole before a listing leaves the line out, named; (b) both count from the first bar in the window, judging around an unnamed leading hole the writer could still fill (refused, A2); (c) start each cell at its line's listing date, which needs that date in reference data outside this lab. Took (a); recorded in docs/DECISIONS.md. Later: (c), so a line listed days after its window opens (AMCR) is judged from its listing.
