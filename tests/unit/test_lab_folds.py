@@ -12,7 +12,7 @@ from test_lab_rung import AAPL, FREE, POUND, SHAPE, TEN_K, _bars, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, folds, luck, rung
+from lab import cell, folds, ladder_preflight, luck, rung
 from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Folded
 from lab.rung import Answer, Priced, Verdict
@@ -131,3 +131,18 @@ def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions(
     assert folds.gaps([late]) == (f"AAPL has no bar on {bars[0].day}, a session of US",)
     #: 1% FAULT is published; over 1% is not
     assert folds.published(1, 100) and not folds.published(1, 99) and folds.published(0, 0)
+
+
+def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
+    """A gap the writer may fill refuses the set; one no source holds leaves its line out, named,
+    over the window the pre-flight reads (DECISIONS, 1 Dec, rungs-epon-gaps)."""
+    #: AMCR, June 2019: a bar long before its window, none on its first sessions (its listing)
+    week = _bars(SHAPE)[3:7]  #: Monday 4 to Thursday 7 January 2010
+    todo = [Cell("breakout_20_10", AAPL, week[1].day, week[-1].day)]
+    door = {AAPL: [week[0], *week[2:]]}
+    with pytest.raises(folds.Gaps, match=f"^1 gap .* {week[1].day}"):  #: unnamed: the writer's
+        ladder_preflight.preflight(todo, lambda line: door.get(line, week))
+    named = {"AAPL": frozenset({week[1].day})}  #: asked of every source, none holds it
+    left = ladder_preflight.holed(todo, lambda line: door.get(line, week), named)
+    said = f"1 sessions no source holds (the greenkeeper's), the first {week[1].day}"
+    assert left == {todo[0]: f"AAPL (US): left out, {said}"}, "named by line, the same window"
