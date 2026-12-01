@@ -1274,6 +1274,16 @@ his PC with the desk's own client id (222), never 4001.
       held bare, and a run is not barred by a holding its own settle could have closed. The options (keep the
       stop while shares are held, or settle sells its leftover) and the reason in DECISIONS; no special case for SMGB
       {id: paper-conformance-stop-kept; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; after: paper-conformance-own-share; check: tests/unit/test_conformance_settle.py::test_settle_never_leaves_its_own_held_line_without_a_stop}
+- [ ] Conformance's settling sale is never barred by the check it must come before (coordinator 461, his 06:1x
+      Tue 1 Dec "conformance trades looping across uk and us" and 07:0x "Why wait?"): today's 08:35 London run ended
+      NOT BEGUN: settle tried to sell conformance's own 33 SMGB, and the sale was refused "the paper account has not
+      been checked today" (clearance.require on conformance's own record: settle runs before the run's check); the
+      check then named the same 33 SMGB without a stop, so the account is never quiet and no run can begin
+      (pattern 20). paper-conformance-stop-kept's test planted a check already made that day. Reproduce first (A2):
+      a test plants conformance's own held line with no check made today; settle then sells it (or names one real
+      refusal), and the run's check after it finds the account quiet. One order of check and settle, decided in
+      DECISIONS with the options; no special case for SMGB; the desk's own gate is never loosened for desk orders
+      {id: paper-settle-before-check; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; check: tests/unit/test_conformance_settle.py::test_settle_sells_its_own_leftover_on_a_day_not_yet_checked}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
