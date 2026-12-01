@@ -660,7 +660,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       cancelling the zoo's stop never touches the desk's. The paper door has them first (paper-side-stops); its
       contract case in the paper door's contract test is PAPER's, after this box. On main (#2479): the pretend broker rests them apart; the Protocol gains the side methods when PAPER adds them to the door. Edits only, no new desk/ file
       {id: money-side-stops; after: paper-side-stops; files: desk/broker.py, tests/unit/test_broker*.py; check: tests/unit/test_broker.py::test_the_zoos_stop_and_the_desks_stop_on_one_ticker_rest_apart}
-- [ ] The Broker interface names the side of a stop it moves or cancels (coordinator 358, 29 Nov; for
+- [x] The Broker interface names the side of a stop it moves or cancels (coordinator 358, 29 Nov; for
       zoo-own-side): the pretend broker (#2479) and the paper account (paper-side-moves) each move and cancel
       one side's stop; the interface the day's step stands on says so, and its one contract test runs both, the
       zoo's stop moved and cancelled while the desk's rests (R-RUNNER-437). Edits only, no new desk/ file
@@ -673,6 +673,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       are desk/restop.py and SimCity's check (runner ops 387, K1). Before Mon 08:00
       #2713 (29 Nov) closed on its blind BLOCK: the paper account rests no zoo stop on the zoo's side; re-issued after paper-zoo-stop-rests (coordinator 403)
       {id: money-side-protocol; after: paper-zoo-stop-rests; files: desk/broker.py, desk/restop.py, desk/simcity_checks.py, tests/unit/test_broker*.py, tests/unit/test_restop*.py, tests/unit/test_rounds*.py, tests/unit/test_day*.py; check: tests/unit/test_broker.py::test_every_restopping_broker_moves_one_sides_stop_alone}
+      MET on main (coordinator 465, 1 Dec 10:1x): its check passes; the runner found it met and never handed it out
 - [ ] The zoo's one-share orders are judged on the zoo's own side (coordinator 163's ruling, 23 Nov 20:3x, his
       'one share each' and 'trade freely across uk and us'; paper only, a MACHINERY TEST): 'held already' reads what
       the zoo holds, never the desk's whole book (the mechanism #2105 fixed for sizing), and the per-line room never
