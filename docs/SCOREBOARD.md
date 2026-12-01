@@ -1327,3 +1327,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2670 RUNGS R-RUNGS-45: lab/folds.py docstrings agree that a fold is no trial.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2717 RUNGS rungs-market-preflight: #2715 closed on the churn guard, its mechanism written for a pattern; no box ticked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2724 PAPER paper-zoo-stop-rests step 1: the paper account's stops list both sides, as the pretend broker's do; no box ticked.
+
+| 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2723 RUNGS rungs-market-start: a cell starts no earlier than its market's first bar; no day judged without its market.
+| 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2741 RUNGS rungs-market-preflight: a market whose bars start after its cell's start now refuses the set in the pre-flight, never a FAULT at the market rung.
+| 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2752 RUNGS rungs-open-marked: open trades at a window's end are marked at the last close with full exit costs; seven re-pinned tests green.
+| 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2754 RUNGS rungs-market-first-day: a cell on its market's first bar is judged from day two, a late market still a FAULT (+18 lines).
+| 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2757 RUNGS rungs-canary-faults: the EPON canary on its fixture, every EPON rule, 0 of 40 cells FAULT, published.
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2778 RUNGS rungs-epon-gaps: EPON's pre-flight passes on the store; 137 lines with holes no source holds are left out and named.
