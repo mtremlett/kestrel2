@@ -60,6 +60,7 @@ def test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_sp
                          for n in range(12)])  # fmt: skip
     told = keeper.rolled(hot, [line], late + timedelta(hours=2))
     assert any(t.startswith("FAULT BBB 1h") for t in told)
+    assert keeper.rolled(hot, [line], late + timedelta(hours=2)) == []  # said once, not every round
 
 
 def test_a_round_leaves_each_rolled_span_as_fresh_as_its_base(tmp_path: Path) -> None:
