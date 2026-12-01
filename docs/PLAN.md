@@ -1284,7 +1284,10 @@ his PC with the desk's own client id (222), never 4001.
       refusal), and the run's check after it finds the account quiet. One order of check and settle, decided in
       DECISIONS with the options; no special case for SMGB; the desk's own gate is never loosened for desk orders.
       Re-carded by coordinator 463 with desk/clearance.py (#2771 found the fix there: option (c), DECISIONS 1 Dec)
-      {id: paper-settle-before-check; files: desk/clearance.py, tests/unit/test_clearance.py, desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; check: tests/unit/test_conformance_settle.py::test_settle_sells_its_own_leftover_on_a_day_not_yet_checked}
+      The clearance half is #2773 (the check counts conformance's own unstopped held line as settling); what
+      remains is the run's check before settle, then settle, then check: tests/unit/test_conformance.py's one-check
+      count moves with it, so it is claimed (the 09:25 run ended BLOCKED on it)
+      {id: paper-settle-before-check; files: desk/clearance.py, tests/unit/test_clearance.py, tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; check: tests/unit/test_conformance_settle.py::test_settle_sells_its_own_leftover_on_a_day_not_yet_checked}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
