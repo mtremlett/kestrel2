@@ -267,6 +267,15 @@ def _not_quiet(found: Sequence[str], settled: Sequence[str]) -> str:
     return f"the paper account is not quiet: {'; '.join(found)}{said}"
 
 
+def _settled(
+    root: Path, broker: placing.Paper, door: paper.Door, account: paper.Account, now: datetime
+) -> tuple[str, ...]:
+    """What the earlier runs left at the broker, settled before anything is sent: the day's check
+    comes first, so the settling sale is cleared by it (the check counts the run's own line so)."""
+    clearance.check(root, now, door)
+    return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
+
+
 def trade(
     root: Path,
     market: str,
@@ -290,8 +299,8 @@ def trade(
         return False, BARRED.format(market) + "; ".join(overlap)
     door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
-    try:  #: what its earlier runs left at the broker is settled before anything is sent
-        settled = settle(root, broker, door, account, today, f"{now:%H%M}")
+    try:
+        settled = _settled(root, broker, door, account, now)
     except Unsettled as unsettled:
         return False, f"{BARRED.format(market)}{unsettled}"
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
