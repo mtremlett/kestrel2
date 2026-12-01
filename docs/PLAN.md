@@ -1700,7 +1700,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       trial). The code meets the registration, or the narrowing is entered in DECISIONS as a counted trial with
       its reason; either way one written rule, pinned
       {id: rungs-scorecard-registered; files: lab/verdict.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered}
-- [ ] Every gap in EPON's inputs answered by its kind before Thursday's run (O196, 405 after the token-free
+- [x] Every gap in EPON's inputs answered by its kind before Thursday's run (O196, 405 after the token-free
       rehearsal, 30 Nov 19:04-19:09 on main 31d63f31, NOT EVIDENCE): the set refused at its pre-flight, '16784 gaps
       in the set's inputs ... first AMCR has no bar on 2019-06-07, a session of US', so the real run would too.
       A2 first: sample the gaps by kind (before a line's listing, a symbol change such as AMCR/Bemis in June 2019,
@@ -1708,6 +1708,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       then each kind answered by one rule at its one home (a cell starts no earlier than its line's first held
       bar, as `ladder_parts._resolve` rules; a true hole stays the one writer's to fill, never judged around).
       Done when the rehearsal's inputs pass the pre-flight or each gap left is a true hole named by line
+      Met by #2778 (95c9edb9, blind review APPROVE): the pre-flight passes on the store, 41,200 cells; 137 lines
+      whose holes no source holds are left out and named (AMCR's two pre-listing days among them)
       {id: rungs-epon-gaps; files: lab/ladder_preflight.py, lab/market.py, tests/unit/test_lab_folds.py, docs/DECISIONS.md; check: tests/unit/test_lab_folds.py::test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
