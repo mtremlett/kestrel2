@@ -129,7 +129,7 @@ money-census-book, money-door-writer and money-loss-words are done (#1983, #1991
 - [ ] R-MONEY-44 (blocking): `tests/scenes/rehearsal.py` Lines need `isa=True`, then `day._buy` refuses any line not recorded yes (#278).
 - [ ] R-MONEY-72 (later, opened 23 Nov): `desk/broker.py` fills a London ETF market buy at once; make it leave such a buy unfilled until the hour IBKR fills, once a probe pins that hour (tapes trades-london-20261123-0835.csv vs -0906.csv).
 ### Requests to RUNGS
-- [ ] R-MONEY-82 (blocking, opened 2026-11-29): lower the floor in `tests/unit/test_lab_ladder_epon.py:149` (at least 16 `desk/eponymous_*.py` files) to 12, the count after money-epon-room deletes seven (main has 19).
+- [x] R-MONEY-82 (met on main, coordinator 475: the floor reads 12; opened 2026-11-29): lower the floor in `tests/unit/test_lab_ladder_epon.py:149` (at least 16 `desk/eponymous_*.py` files) to 12, the count after money-epon-room deletes seven (main has 19).
 - [ ] R-MONEY-65 (later, opened 2026-11-22, #1560, #1584): every Sharpe in lab/ subtracts `day_told.RISK_FREE` (re-exported by `desk.day`; hub-split 3) (BIC-03); `book.interest` is the cash side.
 - [ ] R-MONEY-33 (later): ladder, cells and fast grid also run `strategy.WIRING` names (a grid twin for `ema_9_21`) and the `EPONYMOUS` rules (R-RUNNER-87); promotion keeps refusing the first.
 - [ ] R-MONEY-34 (blocking): `lab/rung.py` and `lab/ladder.py` use `desk.carry.pounds_per_dollar` (R-RUNNER-45); F1: 32 US cells fail on 2025-04-21.
