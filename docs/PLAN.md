@@ -1025,7 +1025,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       ledger, its measured slippage recorded in DECISIONS beside the model's; a gap over the model is a named
       MONEY box, never a quiet change to the charges
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
-- [ ] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
+- [x] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
       the records of 26, 27 and 30 Nov name SMGB as differing and withhold the profit, so the ten-clean-days
       verdict has counted 0 since: the broker holds 33 SMGB, conformance's own buy of 25 Nov, and the day's
       reading (book.reckon, used by day.publish) sets the desk's book against every holding at the broker. The
@@ -1036,7 +1036,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       blind review. #2767 went red on unit 5/8: test_simcity_incidents._masked stands in for book._compare with
       (root, broker) only, so the new beside argument breaks it; that test file is claimed so the mask passes every argument
       {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_simcity_incidents.py;
-      check: tests/unit/test_day.py::test_a_holding_of_conformances_own_book_never_withholds_the_days_profit}
+      check: tests/unit/test_day.py::test_the_days_record_leaves_out_the_shares_conformances_own_book_holds}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
