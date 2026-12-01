@@ -286,6 +286,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2591 money-thin-gain ticked: the day's buy flags a thin expected gain (TRD-10). |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2603 simcity-data-gaps done: four data faults live in the night. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2659 R-RUNNER-412 built: one SimCity scenario, one test. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2728 R-RUNNER-544 step 1 landed: desk book's daily buys filtered by trend and market. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2732 R-RUNNER-544 desk and zoo daily buys filtered; intraday zoo rounds remain. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2738 Broker interface side methods on main; no box ticked. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2735 R-MONEY-74 step 1 done: live price passed in rounds; no net behaviour change for lines without bars. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
 ### DATA
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
