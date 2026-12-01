@@ -430,7 +430,8 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
         assert _run(tmp_path, MON, "london") == 1
         out = capsys.readouterr().out
         assert said in out and "the broker holds 0" not in out
-    assert apart == [frozenset()]  # its own holding is never put apart; the overlap stops before
+    # its own holding is never put apart: the check before settle, the one after
+    assert apart == [frozenset(), frozenset()]
 
 
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
