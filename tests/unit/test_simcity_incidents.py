@@ -116,16 +116,20 @@ def test_selling_the_stopped_shares_on_top_of_the_stop_is_red(
     assert any(SOLD in broken for broken in result.broken)
 
 
-def cancelled_night(patch: pytest.MonkeyPatch, root: Path) -> simcity.Night:
+def cancelled_night(
+    patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...] = (1, 2, 3)
+) -> simcity.Night:
     patch.setattr(simcity, "EVENTS", ((CANCELLED, cancelled),))
     patch.setattr(simcity, "EVENTFUL", 1)
-    return simcity.run(root, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
 
 
-def test_orders_the_broker_cancels_unfilled_are_named_and_the_census_counts_it(
+def test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    result = cancelled_night(monkeypatch, tmp_path)
+    """World 5: a stranded buy cancelled by recovery, sent again and refused by the gate (a
+    correlated line) is named that morning under the gate, not the broker."""
+    result = cancelled_night(monkeypatch, tmp_path, (1, 2, 3, 5, 9, 16))
     assert not any(NAMED in broken for broken in result.broken)
     assert CANCELLED in result.census["day.run"]
 
