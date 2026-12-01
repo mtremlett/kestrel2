@@ -1271,7 +1271,7 @@ his PC with the desk's own client id (222), never 4001.
       cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py; the book's per-side counts are MONEY's, zoo-own-side; claim widened by runner ops 405, K1)
       Split (coordinator 475, 1 Dec; the runner's 20:28 news: four sessions since 29 Nov each found the readers
       must move before the writer): the readers are box paper-zoo-readers; this box moves the stop after them
-      {id: paper-zoo-stop-rests; after: paper-zoo-readers; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
+      {id: paper-zoo-stop-rests; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [ ] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
       first, for paper-zoo-stop-rests and paper-conformance-beside-zoo): `reports` (fills, orders, stops) and
       `clearance` (the day's check, the desk's resting stops told from anyone else's) read an order, fill or stop
@@ -1280,6 +1280,17 @@ his PC with the desk's own client id (222), never 4001.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
       the zoo's client reads both as the desk's own, the day's check clean
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
+- [ ] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
+      uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
+      and one second later its SPCX sale was refused at connect, IBKR 326 'client id already in use', which
+      turned the kill switch on and stops all trading until he releases it (pattern 20). Each conversation
+      dials a new link under the same client id, and the next can start before the gateway has freed the id
+      from the last. A conversation ends only when the gateway has closed its side, or a step's orders on one
+      side share one conversation; never a retry or a sleep. A 326 at connect stays a refusal that names it.
+      Paper only; edits only, no new desk/ file. Money path: A6 blind review. Gate, written first: a fake
+      gateway that frees an id only after it closes its side, two conversations back to back under one id,
+      the second started and answered
+      {id: paper-door-free; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_a_conversation_back_to_back_under_one_client_id_is_answered}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
