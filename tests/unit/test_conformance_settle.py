@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from test_conformance import MON, PRETEND, _run, _world
 
-from desk import book, conformance, conformance_parts, paper
+from desk import book, clearance, conformance, conformance_parts, listing, paper
 from desk.orders import Refused, Sale
 
 OLD = "20261124-conf3lse1013-SMGB-stop"
@@ -80,3 +80,30 @@ def test_settle_never_leaves_its_own_held_line_without_a_stop(
     monkeypatch.setattr(book, "send", lambda *_: (_ for _ in ()).throw(Refused("gate says no")))
     said = conformance.settle(tmp_path, None, door, account, MON.date(), "1005")  # type: ignore[arg-type]
     assert said == ["20261113-conf8lse1005-SMGB: not sold, gate says no"]  # held, its stop kept
+
+
+def test_settle_sells_its_own_leftover_on_a_day_not_yet_checked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """33 SMGB of an earlier run's are held with no stop and nothing is checked today: the run
+    checks first (its own line, about to be sold, is not named), so the gate lets the settling
+    sale go, and the check after it finds the account quiet."""
+    root, held = tmp_path / "conformance", {"SMGB": 33}
+    smgb = paper.Account((paper.Holding("DU1", "SMGB", "STK", "GBP", Decimal(33)),), ())
+    reads = {"account": smgb}
+    monkeypatch.setattr(paper, "read", lambda _door: reads["account"])
+    monkeypatch.setattr(listing, "kept", lambda *_: {})
+    monkeypatch.setattr(book, "positions", lambda _root, *_: dict(held))
+    monkeypatch.setattr(book, "collect", lambda *_: None)
+
+    def send(at: Path, _broker: object, order: Sale, _room: object) -> SimpleNamespace:
+        clearance.require(at, MON, order.order_id)  # the desk's gate, as placing.Paper asks it
+        held.clear()
+        reads["account"] = paper.Account((), ())
+        return SimpleNamespace(order_id=order.order_id, filled=33)
+
+    monkeypatch.setattr(book, "send", send)
+    door = paper.Door(223)
+    said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
+    assert said == ("20261113-conf8lse1005-SMGB: sold 33 of 33 SMGB",)
+    assert clearance.check(root, MON, door).found == ()
