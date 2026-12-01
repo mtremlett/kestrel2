@@ -1015,6 +1015,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
       check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
+- [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
+      20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
+      desk"; his 24 Nov 11:5x "you can loosen the number of trades and portfolio sizes as required", paper only):
+      the zoo's room names at most 20 lines, while the zoo takes 19 today and 29 once money-zoo-his-ten lands, so
+      the room, not the rules, caps the fills. The room's line count is read from the zoo's own lines, never a
+      hand number; one share each, the one risk gate and its order-rate limit unchanged; a MACHINERY TEST.
+      Gate, written first: a zoo of more lines than 20 is given room for each of them.
+      {id: money-zoo-room-lines; files: desk/orders.py, tests/unit/test_orders.py; after: money-zoo-his-ten; waits: 2026-12-03; check: tests/unit/test_orders.py::test_the_zoos_room_names_every_line_the_zoo_may_trade}
 - [ ] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind
@@ -1305,6 +1313,18 @@ his PC with the desk's own client id (222), never 4001.
       count moves with it, so it is claimed (the 09:25 run ended BLOCKED on it)
       {id: paper-settle-before-check; files: desk/clearance.py, tests/unit/test_clearance.py, tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; check: tests/unit/test_conformance_settle.py::test_settle_sells_its_own_leftover_on_a_day_not_yet_checked}
       MET (#2773, #2775, coordinator 465): London's 10:07 Tue 1 Dec run sold 33 of 33 SMGB, then checked clean and ran 6 of 6
+- [ ] Conformance always has a line to trade beside the zoo (coordinator 473, his standing order "conformance
+      trades looping across uk and us", 1 Dec): US conformance ran 6 of 6 every 15 minutes until 19:27 Tue 1 Dec,
+      then the zoo bought AAPL at 19:41 and held all seven US plain lines, and the 19:42 and 19:57 runs failed
+      'the broker lists no plain line of the market for the run to trade': `_plain` drops every line the desk
+      holds, so the run can never begin while the zoo holds them all, and London meets the same as the zoo grows
+      (pattern 20). Reproduce first (A2): a test plants a market whose every plain line the desk holds; the run
+      still trades a line and leaves the desk's holding of it unmoved (`_moved`), or names one real refusal.
+      Preferred: trade beside the desk's holding on its own side (#2760), still never on a contract with a working
+      order; if that cannot keep the desk's shares and stops untouched, say why in DECISIONS and end BLOCKED
+      naming the other route (a line the zoo never takes, carded to its owner). No hand list of lines, no special
+      case for a symbol; A6 blind review (the paper broker's path)
+      {id: paper-conformance-beside-zoo; files: desk/conformance.py, tests/unit/test_conformance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
