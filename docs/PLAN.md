@@ -1323,8 +1323,12 @@ his PC with the desk's own client id (222), never 4001.
       Preferred: trade beside the desk's holding on its own side (#2760), still never on a contract with a working
       order; if that cannot keep the desk's shares and stops untouched, say why in DECISIONS and end BLOCKED
       naming the other route (a line the zoo never takes, carded to its owner). No hand list of lines, no special
-      case for a symbol; A6 blind review (the paper broker's path)
-      {id: paper-conformance-beside-zoo; files: desk/conformance.py, tests/unit/test_conformance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      case for a symbol; A6 blind review (the paper broker's path). Re-scoped (coordinator 475, 1 Dec 21:3x) to
+      route (c) of #2789's DECISIONS entry, its blind review having rejected (a) built in conformance.py alone:
+      `reports.ours` and `tape.share` take the desk's share of a held line as shares, never the whole symbol, and
+      zoo stops (client 224) are seen; the test drives the real `placing.Paper` and `clearance.differences` on a
+      held line, so it fails on the pretend broker's fake door
+      {id: paper-conformance-beside-zoo; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
