@@ -58,6 +58,7 @@ def differences(
     lines: Iterable[Line],
     door: paper.Door,
     beside: Mapping[str, int] = MappingProxyType({}),
+    settling: frozenset[str] = frozenset(),
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -66,12 +67,17 @@ def differences(
     (book.differences): a stop is for exactly the shares held, so none, other shares and two
     are each named. Then every other order: the desk's own that is no stop, and anyone else's.
     beside is the conformance desk's share by its ledger: added to the book's; its stops for
-    that share are left out. A share its ledger lacks, or any other order of its, is named."""
+    that share are left out. A share its ledger lacks, or any other order of its, is named.
+    settling is the conformance door's own held lines, which its next step sells: one of them
+    with no stop at all is not named as unstopped (the sale that clears it needs this check
+    clean); a stop of other shares, or two, still is."""
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     holdings = paper.differences(account, sums, lines)
     ours = tuple(o for o in account.orders if not _its_stop(o, beside))
     told = reports.orders(ours, listings, door)
-    stops = paper.named(held, told.stops, "the desk's own stop resting at the broker is for")
+    stopped = {name for name, _ in told.stops}
+    kept = {s: n for s, n in held.items() if s not in settling or s in stopped}
+    stops = paper.named(kept, told.stops, "the desk's own stop resting at the broker is for")
     idle = (_order(o, "the desk's own, and no stop the broker is holding") for o in told.unsettled)
     return (*holdings, *stops, *idle, *(_order(o, "not the desk's own") for o in told.others))
 
@@ -135,7 +141,9 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     _keep(root, (*checks(root), begun))
     listings = listing.kept(root, now, LINES, door)
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
-    found = differences(paper.read(door), listings, book.positions(root), LINES, door, theirs)
+    held = book.positions(root)
+    settling = frozenset(held) if str(door.client) == CONFORMANCE else frozenset()
+    found = differences(paper.read(door), listings, held, LINES, door, theirs, settling)
     record = checks(root)
     if record[-1:] != (begun,):
         raise ValueError(f"{root / CHECKS}: another check ran beside the one begun at {now}")
