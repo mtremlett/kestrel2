@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from functools import partial
 
-from desk import book, orders, strategy
+from desk import book, halt, orders, strategy
 from desk.orders import Order, pennies
 from desk.simcity_life import _Life, widen
 
@@ -39,6 +39,24 @@ def _through(life: _Life, on: date) -> bool:
         "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
     )
     life.promise("the day of a gap through a stop is recorded", record.profit is not None)
+    buys = {f.order_id: f for f in book.fills(life.desk) if f.quantity > 0}
+    for sale in sold:
+        if (buy := buys.get(sale.order_id.removesuffix("-stop"))) is None:
+            continue  #: a sale the stop of no buy of this book made
+        line = next(x for x in life.market if x.symbol == symbol)
+        priced = Order(
+            buy.order_id,
+            line,
+            shares,
+            buy.price,
+            life.rates[line.currency],
+            orders.stop_under(line, buy.price),
+        )
+        halted = any(h.why.startswith(f"{sale.order_id}:") for h in halt.kept(life.desk))
+        life.promise(
+            "a gap past the loss limit halts buying as the stop's sale is collected",
+            halted == orders.gapped(priced, sale.price, life.room),
+        )
     return True
 
 
