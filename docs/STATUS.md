@@ -127,7 +127,7 @@ money-census-book, money-door-writer and money-loss-words are done (#1983, #1991
 - [ ] R-DATA-61 (later, #1210): delete the `.faults` filter in `lab/sweep.py` held() and the `ZZZ.faults.csv` line in test_lab_sweep.py; the store no longer writes that file.
 - [ ] R-MONEY-41 (later): the engine takes settings (`strategy.decide(bars, settings)`); the grid sweeps them once its cell matches the engine at those settings (#240).
 - [ ] R-MONEY-44 (blocking): `tests/scenes/rehearsal.py` Lines need `isa=True`, then `day._buy` refuses any line not recorded yes (#278).
-- [ ] R-MONEY-72 (later, opened 23 Nov): `desk/broker.py` fills a London ETF market buy at once; make it leave such a buy unfilled until the hour IBKR fills, once a probe pins that hour (tapes trades-london-20261123-0835.csv vs -0906.csv).
+- [ ] R-MONEY-72 (later, opened 23 Nov): `desk/broker.py` fills a London ETF market buy at once; make it leave such a buy unfilled until the hour IBKR fills, once a probe pins that hour (tapes trades-london-20261123-0835.csv vs -0906.csv); 1 Dec 12:02 a 1-share IDTL market buy sat unfilled 120 s at midday too (trades-london-20261201-1200.csv), so the hour alone may not explain it.
 ### Requests to RUNGS
 - [x] R-MONEY-82 (met on main, coordinator 475: the floor reads 12; opened 2026-11-29): lower the floor in `tests/unit/test_lab_ladder_epon.py:149` (at least 16 `desk/eponymous_*.py` files) to 12, the count after money-epon-room deletes seven (main has 19).
 - [ ] R-MONEY-65 (later, opened 2026-11-22, #1560, #1584): every Sharpe in lab/ subtracts `day_told.RISK_FREE` (re-exported by `desk.day`; hub-split 3) (BIC-03); `book.interest` is the cash side.
