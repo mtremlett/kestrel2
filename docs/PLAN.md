@@ -1025,6 +1025,17 @@ day's trading and reconciliation are built, and any broker can stand behind them
       ledger, its measured slippage recorded in DECISIONS beside the model's; a gap over the model is a named
       MONEY box, never a quiet change to the charges
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
+- [ ] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
+      the records of 26, 27 and 30 Nov name SMGB as differing and withhold the profit, so the ten-clean-days
+      verdict has counted 0 since: the broker holds 33 SMGB, conformance's own buy of 25 Nov, and the day's
+      reading (book.reckon, used by day.publish) sets the desk's book against every holding at the broker. The
+      morning check already sets conformance's own holdings apart (the book kept in the folder beside the desk's
+      records). Reproduce first (A2): a test plants a broker holding owned by conformance's book beside the desk
+      and none in the desk's; the day's record then names no line and carries its profit, while a holding nobody's
+      book owns is still named. One home for whose shares are whose; no special case for SMGB. Money path: A6
+      blind review
+      {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py;
+      check: tests/unit/test_day.py::test_a_holding_of_conformances_own_book_never_withholds_the_days_profit}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
