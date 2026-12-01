@@ -319,12 +319,12 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     landed = sum(history_write.roll(hot, line, now, since) for line in lines for _ in range(2))
     found = [f"FAULT {f}" for line in lines for f in history_write.clashes(hot, line, now, since)]
     said = hot.with_name(CLASHES_SAID)  # a clash is said once: the held bar stays as it stood
-    seen = said.read_text("utf-8").splitlines() if said.is_file() else []  # bounded: one per clash
-    old = set(seen)
-    faults = [f for f in found if f not in old]
-    if faults:
-        with said.open("a", encoding="utf-8") as file:
-            file.writelines(f"{f}\n" for f in faults)
+    seen = said.read_text("utf-8").splitlines() if said.is_file() else []  # bounded: its reach
+    live = [s for s in seen if s.split()[3] >= f"{since:%Y-%m-%d}"]  # older than the reach: gone
+    known = set(live)
+    faults = [f for f in found if f not in known]
+    if faults or len(live) < len(seen):
+        said.write_text("".join(f"{f}\n" for f in live + faults), "utf-8")
     return faults + [
         f"roll-up: {landed} coarser bars built from the five-minute and daily bars"
     ] * bool(landed)
