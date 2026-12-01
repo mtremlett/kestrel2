@@ -1033,8 +1033,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       records). Reproduce first (A2): a test plants a broker holding owned by conformance's book beside the desk
       and none in the desk's; the day's record then names no line and carries its profit, while a holding nobody's
       book owns is still named. One home for whose shares are whose; no special case for SMGB. Money path: A6
-      blind review
-      {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py;
+      blind review. #2767 went red on unit 5/8: test_simcity_incidents._masked stands in for book._compare with
+      (root, broker) only, so the new beside argument breaks it; that test file is claimed so the mask passes every argument
+      {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_day.py::test_a_holding_of_conformances_own_book_never_withholds_the_days_profit}
 ## Phase 3 — the money path, on paper
 
