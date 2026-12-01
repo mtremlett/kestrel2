@@ -638,3 +638,13 @@ def test_a_gap_whose_rate_is_missing_is_refused_before_the_ledger_is_written_and
     book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})
     book.send(tmp_path, broker, order, Settings(Decimal(1000)))
     assert halt.in_force(tmp_path)
+
+
+def test_a_holding_another_book_owns_beside_the_desk_is_not_a_difference(tmp_path: Path) -> None:
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+    _send(tmp_path, broker, "o-0", SIX[0])
+    broker.inject("E", 7)  #: conformance's own, kept in its book beside the desk's
+    broker.inject("F", 2)  #: nobody's book
+    assert book.reckon(tmp_path, broker)[1] == ("E", "F")
+    assert book.reckon(tmp_path, broker, None, {"E": 7})[1] == ("F",), "only the stranger"

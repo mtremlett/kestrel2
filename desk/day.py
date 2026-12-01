@@ -20,6 +20,7 @@ from desk import (
     venues,
 )
 from desk.broker import Broker, Crash, Restopping
+from desk.clearance import BESIDE
 from desk.day_parts import HEADER as HEADER
 from desk.day_parts import RECORDS as RECORDS
 from desk.day_parts import Record as Record
@@ -106,7 +107,8 @@ def publish(
     from their record (halt.on), so the day says so for as long as one is, and what the send
     path stopped from the morning's list (halt.stopped). A line held with no stop for all its
     shares goes on the day's list with the stop to put back (_bare)."""
-    book_held, differ, unsure, stops = book.reckon(root, broker, day)
+    theirs = book.positions(root.parent / BESIDE)  #: conformance's own, as the morning check reads
+    book_held, differ, unsure, stops = book.reckon(root, broker, day, theirs)
     kept = _kept(root, archive, day)
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)

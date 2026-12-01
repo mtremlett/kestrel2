@@ -412,9 +412,9 @@ def test_a_venue_never_refreshed_is_refused_naming_its_line_and_without_that_is_
 
 
 def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:
-    def read(root: Path, broker: Any) -> Any:
+    def read(root: Path, broker: Any, *beside: Any) -> Any:
         try:
-            return real(root, broker)
+            return real(root, broker, *beside)
         except ConnectionError:  #: the mask: a read that failed is taken to show nothing amiss
             return none
 
