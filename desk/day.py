@@ -216,7 +216,7 @@ def _stand_down(
     """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
     (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
     from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker)  #: the stops the open sold
+    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
     lines, fills = {line.symbol: line for line in archive}, book.fills(root)
     buys, since = (
         {f.order_id: f for f in fills if f.quantity > 0},
