@@ -18,15 +18,21 @@ NAMED = "an order cancelled unfilled is named that day, and the book stays the b
 
 def cancelled(life: _Life, on: date) -> None:
     """The broker cancels, unfilled, the first order it is sent on every line. The desk must name
-    each such order on the morning's list (unless another rule's order then fills its line) and
-    leave the book the broker's: shares never bought are never in it, so no sale is sent."""
+    each such order on the morning's list, under whichever blocker answered it last (a cancelled
+    buy sent again and refused by the gate, or a line already full, is the gate's), unless another
+    rule's order then fills its line, and leave the book the broker's: shares never bought are
+    never in it, so no sale is sent."""
     seen = len(life.pretend.submitted())
     life.pretend._faults.update(  # noqa: SLF001 - the world's own broker, told what to do
         {x.symbol: Fault.REJECT for x in life.market}
     )
     life.live(on)
     life.pretend._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
-    told = {b.order_id for b in halt.morning(life.desk, on)[halt.Blocker.BROKER]}
+    told = {  #: the broker's refusal of an order sent again is listed under its second id
+        b.order_id.removesuffix("-r1")
+        for listed in halt.morning(life.desk, on).values()
+        for b in listed
+    }
     answers = {i: life.pretend.report(i) for i in life.pretend.submitted()[seen:]}
     bought = {i.rsplit("-", 1)[1] for i, r in answers.items() if r and r.fills}
     resent = {
