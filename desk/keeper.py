@@ -43,6 +43,7 @@ from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, YARDSTIC
 from desk.store import Bar, Refused
 
 DAILY, HOT = "daily", bars.LIVE
+CLASHES_SAID = "clashes_said.txt"  #: beside the live database: each roll-up clash, as said once
 RULES = hashlib.sha256(  #: a hash of every desk/store*.py: a record of another is cleaned again
     b"\0".join(
         f.read_bytes().replace(b"\r\n", b"\n")
@@ -316,7 +317,14 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
         return []
     since = history_write.recent(now)  # the whole history is rolled and judged nightly (quality)
     landed = sum(history_write.roll(hot, line, now, since) for line in lines for _ in range(2))
-    faults = [f"FAULT {f}" for line in lines for f in history_write.clashes(hot, line, now, since)]
+    found = [f"FAULT {f}" for line in lines for f in history_write.clashes(hot, line, now, since)]
+    said = hot.with_name(CLASHES_SAID)  # a clash is said once: the held bar stays as it stood
+    seen = said.read_text("utf-8").splitlines() if said.is_file() else []  # bounded: its reach
+    live = [s for s in seen if s.split()[3] >= f"{since:%Y-%m-%d}"]  # older than the reach: gone
+    known = set(live)
+    faults = [f for f in found if f not in known]
+    if faults or len(live) < len(seen):
+        said.write_text("".join(f"{f}\n" for f in live + faults), "utf-8")
     return faults + [
         f"roll-up: {landed} coarser bars built from the five-minute and daily bars"
     ] * bool(landed)
