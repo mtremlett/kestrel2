@@ -1351,6 +1351,7 @@ his PC with the desk's own client id (222), never 4001.
       `reports.ours` and `tape.share` take the desk's share of a held line as shares, never the whole symbol, and
       zoo stops (client 224) are seen; the test drives the real `placing.Paper` and `clearance.differences` on a
       held line, so it fails on the pretend broker's fake door
+      BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read

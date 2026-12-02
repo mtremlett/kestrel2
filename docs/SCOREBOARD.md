@@ -818,6 +818,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-28 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2535 paper-running-move ticked: one test added, no product code. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2550 paper-supervised ticked: the seven-days ledger test carries the box's check name; no behaviour change. |
 
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2760 paper-conformance-own-share: a run's own earlier holding read as its own, a shared line named in words; test red before, green after; the missing stop traced to settle (reading, not a tape). |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2763 paper-conformance-stop-kept ticked: settle sells its own held leftover, never strips its stop. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2771 paper-settle-before-check not met: needs desk/clearance.py; decision recorded (option c). |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2773 paper-settle-before-check step 1: the check counts conformance's own unstopped held line as settling; box not met. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2775 paper-settle-before-check ticked: check, settle, check; not yet seen on a real run. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2789 paper-conformance-beside-zoo BLOCKED: blind review rejected the change (reverted); needs a wider claim, R-PAPER-50. |
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
