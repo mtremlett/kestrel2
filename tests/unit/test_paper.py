@@ -231,7 +231,13 @@ def test_the_door_dials_the_paper_port_on_this_machine_and_no_other(
     dialled: list[object] = []
     sent: list[bytes] = []
     answer = _wire(HELLO, ACCOUNTS, READY, HELD, *ENDS)
-    link = SimpleNamespace(makefile={"rb": answer}.__getitem__, sendall=sent.append)
+    link = SimpleNamespace(
+        makefile={"rb": answer}.__getitem__,
+        sendall=sent.append,
+        shutdown=lambda _how: None,
+        settimeout=int,
+        recv=lambda _n: b"",
+    )
 
     def dial(address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:
         dialled.extend((address, timeout))
@@ -394,6 +400,94 @@ def test_a_wait_that_runs_out_names_the_call_and_its_seconds(
 
     with pytest.raises(TimeoutError, match=r"silent waited 7 s at each step: timed out"):
         paper.dial(silent, 7)
+
+
+class _Gateway(io.BytesIO):
+    """A gateway that frees a client id only once it has closed its side: it does so when the
+    desk has shut its own and read to the end. It is its own socket, wire and listener."""
+
+    taken = set[str]()
+
+    def __init__(self) -> None:
+        super().__init__(_wire(HELLO).getvalue())
+        self.mine, self.shut = "", False
+        self.fault: type[Exception] | None = None
+        self.waits: list[float] = []
+
+    def makefile(self, _mode: str) -> _Gateway:
+        return self
+
+    def sendall(self, data: bytes) -> None:
+        if data[4:6] == b"71":  # the start: its third field is the client id
+            self.mine = data[4:].split(b"\0")[2].decode()
+            news = ("4", "2", "-1", "326", "client id already in use", "")
+            told = (ACCOUNTS, NEXT, *ENDS) if self.mine not in self.taken else (news,)
+            self.taken.add(self.mine)
+            at = self.tell()
+            self.seek(0, 2)
+            self.write(_wire(*told).getvalue())
+            self.seek(at)
+
+    def recv(self, size: int) -> bytes:
+        return self.read(size)
+
+    def settimeout(self, seconds: float) -> None:
+        self.waits.append(seconds)
+
+    def shutdown(self, _how: int) -> None:
+        self.shut = True  # the desk's side is closed: only now does the gateway close its own
+
+    def read(self, size: int | None = -1) -> bytes:
+        if self.shut and self.fault:
+            raise self.fault("closed")  # a real socket's fault arrives at the read, after the close
+        data = super().read(size)
+        if data == b"" and size != 0:
+            if not self.shut:
+                raise TimeoutError("timed out")  # the gateway waits on the desk to hang up
+            self.taken.discard(self.mine)  # the gateway's side is closed: the id is free
+        return data
+
+
+def test_a_conversation_back_to_back_under_one_client_id_is_answered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _Gateway.taken.clear()
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(_Gateway()))
+    door = paper.Door(paper.DESK)
+    assert paper.read(door) == paper.read(door) == Account((), ())
+    news = pytest.raises(ConnectionError, match="326: client id already in use")
+    _Gateway.taken.add(str(paper.DESK))
+    with news:  # a 326 at connect stays a refusal that names it
+        paper.read(door)
+
+
+def test_an_answer_stands_when_the_gateway_resets_or_stays_silent_at_its_close(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for fault in (ConnectionResetError, TimeoutError):
+        link = _Gateway()
+        link.taken.clear()
+        link.fault = fault
+        monkeypatch.setattr(
+            socket, "create_connection", lambda *_a, link=link, **_k: nullcontext(link)
+        )
+        assert paper.read(paper.Door(paper.DESK + 1)) == Account((), ())
+
+
+def test_a_gateway_that_trickles_at_its_close_is_given_the_close_wait_in_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Trickle(_Gateway):
+        def read(self, size: int | None = -1) -> bytes:
+            return super().read(size) or (b"x" if self.shut else b"")
+
+    clock = iter(range(1000))
+    monkeypatch.setattr("desk.paper.time", SimpleNamespace(monotonic=lambda: next(clock) * 0.5))
+    link = Trickle()
+    link.taken.clear()
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
+    assert paper.read(paper.Door(paper.DESK)) == Account((), ())
+    assert link.waits and max(link.waits) <= paper.CLOSE_SECONDS
 
 
 def test_the_step_time_holds_seven_fill_waits_beside_its_margin() -> None:
