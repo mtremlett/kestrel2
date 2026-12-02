@@ -614,6 +614,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       173). Money path: A6 blind review
       Ticked (ro205, coordinator 203 17:0x): met by #2166 (R-RUNNER-486); the gate on main is the test in tests/unit/test_running.py that two steps of one day with different fetched rates both price at the first
       {id: money-rate-once; files: desk/book_parts.py, desk/running.py, tests/unit/test_running*.py, docs/lanes/money.md}
+- [ ] The zoo's costs and open trades stay on the zoo's side of the day's loss (coordinator 491, 2 Dec, O209; his 22 Nov
+      ruling, the zoo stands apart): Wed 2 Dec 09:04 the desk's own ISF buy was refused 'no buy past the day-loss limit',
+      296.29 pounds 'lost in the last session', while Tuesday's record lost 328.07 of which the zoo's 100 one-share fills
+      cost 138.65; only the zoo's closed round trips leave the desk's standing, so its commissions and its trades still
+      open are charged to the desk, and a zoo of a hundred fills a day spends the desk's 200-pound limit by itself
+      (pattern 20). Gate, written first: a day whose only trades are zoo buys still open, and zoo round trips, leaves
+      the desk's day loss at 0 and the zoo's at their full cost; the limit is never raised
+      {id: money-zoo-costs-apart; files: desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss}
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
       last three frames of one thread, and the runner's own dump of every thread (15 s before its 6 h limit) never
