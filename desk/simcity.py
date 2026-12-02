@@ -31,15 +31,15 @@ from desk.simcity_checks import THROUGH as THROUGH
 from desk.simcity_checks import _stops as _stops
 from desk.simcity_checks import _through as _through
 from desk.simcity_checks import _told as _told
-from desk.simcity_life import RESTART as RESTART
-from desk.simcity_life import Rates as Rates
-from desk.simcity_life import _Life as _Life
-from desk.simcity_life import _market as _market
-from desk.simcity_life import history as history
-from desk.simcity_parts import MONTH, Archive, Night, _behind, _gapped, _killed
+from desk.simcity_night import MONTH, Archive, Night, _behind, _gapped, _killed
+from desk.simcity_world import RESTART as RESTART
+from desk.simcity_world import Rates as Rates
+from desk.simcity_world import _Life as _Life
+from desk.simcity_world import _market as _market
+from desk.simcity_world import history as history
 from desk.strategy import Action
 
-__all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_parts, 2
+__all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_night, 2
 
 NIGHTS = "simcity.csv"
 HEADER = (

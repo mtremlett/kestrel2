@@ -633,7 +633,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (#2187, #2287: a world's market lives every session of a line's venue between its first and last bar; a withdrawn one is a still day at the close before, pinned by a test. Still to read: the next deep run's verdict, which needs the nightly run)
       (coordinator 349, 29 Nov 03:5x, O139 e: its runs ended MET, but its check: test does not exist on main; remains only
       that test, written, seen failing with the behaviour planted out, and the tick in the same change; never MET)
-      {id: money-simcity-withdrawn-day; waits: 2026-11-29; files: desk/simcity_incidents.py, desk/simcity_parts.py, tests/unit/test_simcity_incidents.py; after: money-rate-once; check: tests/unit/test_simcity_incidents.py::test_a_world_lives_past_a_withdrawn_day_and_meets_its_later_scenarios}
+      {id: money-simcity-withdrawn-day; waits: 2026-11-29; files: desk/simcity_incidents.py, desk/simcity_night.py, tests/unit/test_simcity_incidents.py; after: money-rate-once; check: tests/unit/test_simcity_incidents.py::test_a_world_lives_past_a_withdrawn_day_and_meets_its_later_scenarios}
 - [x] FAULT, fills-replay FAILED 22:30 Mon 23 Nov (chat 174, verified by coordinator 173, item 5): StopIteration at
       desk/simcity_fills.py:78, next() finds no decision of the fill's strategy name in strategy.today.
       Hypothesis, unproven: the first zoo fill (SPCX 20:41, #2105) is replayed through the daily rule set, which
@@ -758,7 +758,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       after: money-working; waits: R-MONEY-53; check: tests/unit/test_day.py::test_a_stop_cancelled_by_hand_is_put_back_the_same_day}
 - [ ] SimCity's census counts no session held with no stop once a stop cancelled by hand is put back the same day (found by
       SimCity: 98 sessions held with no stop; split from money-restop by hub-split, 28 Nov)
-      {id: money-restop-census; after: money-restop; files: desk/simcity.py, desk/simcity_life.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
+      {id: money-restop-census; after: money-restop; files: desk/simcity.py, desk/simcity_world.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
 - [x] Emergencies in numbers: an emergency, a crash and a black swan each defined by measured
       falls, each with its action (EMG-01) {id: money-emergencies; files: desk/emergency.py,
       tests/unit/test_emergency*.py, manifest.toml}
@@ -889,8 +889,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `rates.csv` stays an audit record and is never read as a source; wire: the trading day and SimCity;
       gate: a test where `rates.csv` disagrees with the database and the database wins
       (#2149 step 1: currency maths takes its rate source, SimCity off rates.csv. Remains: the trading day, day_money.worth/heat, day._gap, book._priced, book.rate and fills pricing, with `home` threaded through day.run, then the command and the paper round (PAPER's files: a PAPER box after this one); then the gate test)
-      (runner ops 108, 23 Nov, stall watch 01:31: claim adds desk/book_parts.py, where the rates record is read, and SimCity's, which then read it through `book.pounds_per`; two sessions stopped at that wall; since hub-split 3, 29 Nov, SimCity's world holding the night's rates is desk/simcity_life.py)
-      {id: money-door-pound; waits: 2026-11-29; files: tests/unit/test_day_standing.py, desk/day.py, desk/rounds.py, desk/day_money.py, desk/book.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, desk/book_parts.py, desk/simcity_life.py; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
+      (runner ops 108, 23 Nov, stall watch 01:31: claim adds desk/book_parts.py, where the rates record is read, and SimCity's, which then read it through `book.pounds_per`; two sessions stopped at that wall; since hub-split 3, 29 Nov, SimCity's world holding the night's rates is desk/simcity_world.py)
+      {id: money-door-pound; waits: 2026-11-29; files: tests/unit/test_day_standing.py, desk/day.py, desk/rounds.py, desk/day_money.py, desk/book.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, desk/book_parts.py, desk/simcity_world.py; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
       (plan steward, 27 Nov, builders lead's order: test globs narrowed to the tests of the modules it names)
 - [x] **Fault, the deep run (A3: a red deep test is a fault):** (#1813: ledger opened once per change, 50,412 -> 228 opens on the fixture night) deep SimCity on 067062cd ended 22 Nov 22:37
       "stuck in the worlds: no end in 7200 s" at `desk/book_parts2.py:48` (`_ledger`). The ledger file is read and
@@ -1054,7 +1054,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
       moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
-      {id: money-simcity-gap-stops; files: desk/simcity_parts.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
+      {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
       book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a

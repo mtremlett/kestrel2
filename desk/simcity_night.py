@@ -1,4 +1,4 @@
-"""simcity_parts - SimCity's night and its worlds: the night's one record, with the words that
+"""simcity_night - SimCity's night and its worlds: the night's one record, with the words that
 tell it, and a world's market dealt again from the saved lines; and its mishaps done to a desk's
 morning (shares behind its back, every line opening at its low, the kill switch pulled), folded
 in from simcity_parts2. desk.simcity gives them out."""

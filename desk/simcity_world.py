@@ -1,4 +1,4 @@
-"""simcity_life - SIMCITY'S WORLD AND ITS DESK: one world's pretend broker, faults drawn at its
+"""simcity_world - SIMCITY'S WORLD AND ITS DESK: one world's pretend broker, faults drawn at its
 door and counted; one desk's life in that world, its days and the promises judged on each; and the
 world's market, its days dealt again and opened by gaps from each line's own history."""
 
@@ -18,8 +18,8 @@ from desk.broker import Crash, Fault, Pretend, Report
 from desk.lines import YARDSTICK, Line
 from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
 from desk.simcity_census import Census
-from desk.simcity_parts import Archive
-from desk.simcity_parts import _market as dealt
+from desk.simcity_night import Archive
+from desk.simcity_night import _market as dealt
 from desk.store import Bar
 from desk.store_parts import upto
 
@@ -141,7 +141,7 @@ def history(bars: Sequence[Bar]) -> list[Decimal]:
 
 
 def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]:
-    """A WORLD'S MARKET with its overnight gaps: the days dealt again (simcity_parts), then each
+    """A WORLD'S MARKET with its overnight gaps: the days dealt again (simcity_night), then each
     day opened away from the world's close before it by a gap drawn from the line's own saved
     history before that day, point-in-time; a copy of the world's draw does it, so no other
     draw moves. A line's first day, with no history before it, keeps the open it was dealt."""
