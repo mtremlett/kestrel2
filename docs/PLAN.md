@@ -1299,7 +1299,7 @@ his PC with the desk's own client id (222), never 4001.
       Paper only; edits only, no new desk/ file. Money path: A6 blind review. Gate, written first: a fake
       gateway that frees an id only after it closes its side, two conversations back to back under one id,
       the second started and answered
-      {id: paper-door-free; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_a_conversation_back_to_back_under_one_client_id_is_answered}
+      {id: paper-door-free; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_gateway.py; check: tests/unit/test_paper.py::test_a_conversation_back_to_back_under_one_client_id_is_answered}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
       it at 3600 s at Friday's 09:40 bar, before its own cancel ran: a buy and its stop were left resting at the
