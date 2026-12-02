@@ -1054,7 +1054,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
       moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
-      {id: money-simcity-gap-stops; files: desk/simcity_parts.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
+      {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
       book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a
