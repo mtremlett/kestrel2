@@ -1,4 +1,4 @@
-"""The zoo: twenty MACHINERY strategies, never edge, over every regime and the daily, 15-minute
+"""The zoo: MACHINERY strategies, never edge, over every regime and the daily, 15-minute
 and 5-minute bars, on the fixed lines of the master; each intraday rule on fixture bars, the
 day-trader's sale before the close, and 15-minute bars rolled from the 5-minute store."""
 
@@ -45,9 +45,31 @@ def _actions(name: str, candles: list[Candle]) -> list[Action]:
     return [d.action for d in intraday.run(name, rule, "LSE", "X", candles)]  # type: ignore[arg-type]
 
 
-def test_the_zoo_is_thirty_machines_over_every_regime_and_none_a_candidate() -> None:
+def test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars() -> None:
+    zoo = {m.name: m for m in ZOO}
+    for name in ("supertrend_10_3", "trend_50_200", "breakout_20_10"):
+        machine = zoo[f"zoo_{name}"]
+        assert (machine.span, machine.regime, machine.rule) == (
+            None,
+            Regime.TREND,
+            STRATEGIES[name],
+        )
+        assert intraday.ZOO_DAILY[machine.name] is STRATEGIES[name] and machine.source
+    #: first pick of a line: the daily round gives a line to the first rule that buys it
+    assert (
+        [m.name for m in ZOO[:3]]
+        == list(intraday.ZOO_DAILY)[:3]
+        == [
+            "zoo_supertrend_10_3",
+            "zoo_trend_50_200",
+            "zoo_breakout_20_10",
+        ]
+    )
+
+
+def test_the_zoo_is_thirty_three_machines_over_every_regime_and_none_a_candidate() -> None:
     names = [m.name for m in ZOO]
-    assert len(names) == 30 == len(set(names)) and all(n.startswith("zoo_") for n in names)
+    assert len(names) == 33 == len(set(names)) and all(n.startswith("zoo_") for n in names)
     assert [n for n in names if n.startswith("zoo_ag")] == [f"zoo_{n}" for n in GRIMES]
     assert not set(names) & (set(STRATEGIES) | set(intraday.RULES))
     assert {m.regime for m in ZOO} == set(Regime)
@@ -58,10 +80,15 @@ def test_the_zoo_is_thirty_machines_over_every_regime_and_none_a_candidate() -> 
     assert all(m.source for m in ZOO)
 
 
-def test_the_zoo_trades_nine_plain_london_lines_and_seven_us_securities_all_isa() -> None:
+def test_the_zoo_trades_twelve_london_lines_his_leveraged_three_too_and_seven_us_all_isa() -> None:
     lines = intraday.zoo_lines()
     london = [line for line in lines if line.venue == "LSE"]
-    assert len(london) == 9 and all(line.leverage == 1 for line in london)
+    assert len(london) == 12 and all(line.isa for line in london)
+    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} == {
+        ("3LGO", 3),
+        ("2MU", 2),
+        ("5QQQ", 5),
+    }
     us = [line for line in lines if line.venue == "US"]
     assert len(us) == 7 and all(line.isin for line in us)
 
@@ -165,7 +192,7 @@ def test_fifteen_minute_bars_are_rolled_from_the_five_minute_store(tmp_path: Pat
 
 
 def test_every_intraday_machine_runs_through_the_one_engine_on_a_fixture_session() -> None:
-    assert len([m for m in ZOO if m.span is None]) == 23  #: the daily ones: strategy's engine
+    assert len([m for m in ZOO if m.span is None]) == 26  #: the daily ones: strategy's engine
     for m in ZOO:
         if m.span is not None:
             candles = _session(DAY, [_flat(100 + n % 3) for n in range(20)], m.span.value)

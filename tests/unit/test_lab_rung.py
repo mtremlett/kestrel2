@@ -19,7 +19,7 @@ from desk.broker import Pretend
 from desk.lines import LINES, Line
 from desk.orders import BROKER, Charges, Order, Settings
 from desk.store import Bar
-from lab import cell, rulebook, rung
+from lab import cell, published, rulebook, rung
 from lab.cell import Cell, Trade
 from lab.rung import Answer
 from lab.spec import Holding
@@ -129,9 +129,9 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
                 ValueError, match=f"AAPL: no rate of pounds per USD to price {needed}"
             ):
                 _judge(bars, 24, "AAPL", given)
-    assert _judge(bars, 23).trades == _judge(bars, 22).trades == (), "sold on the last day, or held"
-    #: no trades at all is a fault in the test, and says nothing of the rule
-    assert (_judge(bars, 23).answer, _judge(bars, 23).t) == (Answer.FAULT, None)
+    #: no trades at all is a fault in the test, and says nothing of the rule: bought on the last
+    #: close, its buy never fills inside the window
+    assert (_judge(bars, 20).trades, _judge(bars, 20).answer) == ((), Answer.FAULT)
     assert (_judge(bars, 24).answer, _judge(bars, 24).t) == (Answer.THIN, None), "one trade"
     assert _judge(bars, 24).broker == BROKER
     cell_key = cell.key(Cell("breakout_20_10", VUSA, bars[0].day, bars[24].day), bars)
@@ -143,6 +143,7 @@ def _nights(bars: Sequence[Bar], *nights: int) -> tuple[rung.Priced, ...]:
     record = cell.run(Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day), bars)
     hand = replace(record, trades=tuple(Trade(bars[n].day, None) for n in nights))
     night = replace(next(iter(rulebook.specs().values())), holding=Holding.OVERNIGHT)
+    published.proven("breakout_20_10")  #: proved, and cached, on its own spec, never the night's
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(rulebook, "specs", lambda: {"breakout_20_10": night})
         return rung.judge(hand, bars, TEN_K, POUND).trades
@@ -188,8 +189,8 @@ def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
     assert faint.answer is Answer.FAIL and not faint.passed
     assert just.t is not None and just.t < Decimal("2.03") and just.passed
     #: and between these: 29 trades are not enough evidence, however strong, and 30 are
-    short, thirty = _judge(_walk(0, 0.008)[:2400], -1), _judge(_walk(0, 0.008)[:2450], -1)
-    assert len(short.trades) == 29 and short.t is not None and short.t > Decimal("2.5")
+    short, thirty = _judge(_walk(0, 0.008)[:2350], -1), _judge(_walk(0, 0.008)[:2400], -1)
+    assert len(short.trades) == 29 and short.t is not None and short.t > Decimal("2.4")
     assert not short.passed and short.answer is Answer.THIN
     assert len(thirty.trades) == 30 and thirty.passed
 
@@ -240,3 +241,22 @@ def test_a_share_dearer_than_the_room_is_a_refused_verdict_and_the_only_catch_of
     assert catches == ["rung.py"], "the refusal is judged once, where the verdict is made"
     fault = r"except[^:]*\bRefused\b"  #: the runner's fault pattern (R-RUNNER-186)
     assert not re.search(fault, Path("lab/rung.py").read_text(encoding="utf-8"))
+
+
+def test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs() -> None:
+    """His 29 Nov (c): still held at the end, it is sold at the last close with a sale's costs."""
+    bars = _bars(SHAPE)
+    held = _judge(bars, 22)  #: bought at bar 21's open of 10.70, held at bar 22's close of 11
+    (open_,) = held.trades
+    assert (open_.trade.sold, open_.held, held.marked) == (None, (bars[21].day, bars[22].day), 1)
+    assert (open_.paid, open_.received) == (Decimal("2054.4"), Decimal(2112)), "192 x 11"
+    #: £3 a leg, a twentieth of 1% of each leg for half the spread and as much slipping once
+    assert open_.costs == Charges(Decimal(6), Decimal("2.0832"), Decimal("2.0832"), ZERO, ZERO)
+    #: a dollar line's marked sale converts at its own day's rate, as any sale does
+    rates = {bars[21].day: Decimal("0.8"), bars[22].day: Decimal("0.75")}
+    (usd,) = _judge(bars, 22, "AAPL", rates).trades
+    assert usd.marked and usd.received == 240 * Decimal(11) * Decimal("0.75")
+    assert usd.costs.currency > 0
+    #: sold by the rule on the last bar, its stop reached that day: the stop's sale, not marked
+    (stopped,) = (last := _judge(bars, 23)).trades
+    assert (last.marked, stopped.held[1], stopped.received) == (0, bars[23].day, Decimal("1797.12"))

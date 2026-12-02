@@ -29,11 +29,12 @@ bars, labelled `proxy: SPY for VUAG`. REFUSED (R-RUNNER-108): a line the desk's 
 is a judged outcome (`refused by the desk's sizing: <reason>`), kept, counted apart from errors.
 KEPT BY WHAT MADE IT. The results file holds one JSON line per cell as it finishes, forced to
 disk, found again by its key: the code this module reaches, the cell's bars and its market's,
-the rates, the count of trials and the reproductions. A cell kept under that key is skipped;
-change any and it is judged again. A cell that could not be judged (a line parked or stale, a
-short history, a day with no rate) keeps its reason and key, and is judged again only when the
-key differs; one with no key (its bars could not be read) is tried again after 30 minutes. A
-row is appended only when it differs from the cell's last. A cut line is cut off.
+the rates, the count of trials, the reproductions and numpy's version. A cell kept under that
+key is skipped; change any and it is judged again. A cell that could not be judged (a line
+parked or stale, a short history, a day with no rate) keeps its reason and key, and is judged
+again only when the key differs; one with no key (its bars could not be read) is tried again
+after 30 minutes. A row is appended only when it differs from the cell's last. A cut line is cut
+off.
 
 The sets as a command - SET EPON and the `python -m lab.ladder` door - are `lab/ladder_sets.py`.
 Split out of it (O79): the results file read by offset (`lab/ladder_kept.py`), the set's
@@ -53,6 +54,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from desk import carry, keeper
 from desk.command import CAPITAL, POUND
@@ -208,7 +211,7 @@ def _one(
         )
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
         parts = [mine.code, mine.data, market, pool.data, str(count), f"capital {CAPITAL}"]
-        parts += [f"{d} {pounds[d]}" for d in days]
+        parts += [f"{d} {pounds[d]}" for d in days] + [f"numpy {np.__version__}"]
         parts += [tape.rule_code(c.strategy)] + [one.key.code + one.key.data for one in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key

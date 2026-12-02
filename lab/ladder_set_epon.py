@@ -1,0 +1,115 @@
+"""ladder_set_epon - SET EPON (R-RUNNER-81): every rule of every `desk/eponymous_*.py` on every
+line the research store holds, each line only over its member days (`lab/ladder_survivors.py`),
+judged by the cell engine of `lab/ladder.py` on the pool, in its own register and results file,
+its table written by `lab/ladder_table.py`, then the weather contest's line. `epon` is the set
+runner every eponymous set shares, its plan named by the set.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from functools import partial
+from pathlib import Path
+from typing import NamedTuple
+
+from desk.lines import LINES, Line
+from lab import history_bars, ladder, ladder_pool, ladder_preflight, market, members, weather
+from lab.batch import Bars
+from lab.cell import Cell
+from lab.ladder import FOLDER, Plan, run
+from lab.ladder_epon import eponymous
+from lab.ladder_survivors import survivors
+from lab.ladder_table import NL, publish
+from lab.rung import Rates
+
+
+class Store(NamedTuple):
+    """What a set reads of the history database: a maker of each line's bars, the pound per
+    dollar and the lines held."""
+
+    make: Callable[[], Bars]
+    pounds: dict[date, Decimal]
+    held: tuple[Line, ...]
+
+
+def store(home: Path) -> Store:
+    """The history database as a set reads it: `history_bars.reader`'s maker, then its pounds,
+    then its lines."""
+    return Store(
+        partial(history_bars.reader, home), history_bars.pounds(home), history_bars.lines(home)
+    )
+
+
+EPON = Plan("EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON")
+
+
+def epon(
+    home: Path,
+    bars: Bars,
+    pounds: Rates,
+    lines: Sequence[Line],
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    rules: Sequence[str] | None = None,
+    go: Callable[..., str] = run,
+    plan: Plan = EPON,
+    records: Mapping[str, members.Record] = members.RECORDS,
+) -> str:
+    """A set: each rule on each line, judged and kept under the plan's own register, then its
+    table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
+    line with a hole no source holds is left out, named in the table (R-RUNNER-575)."""
+    rules = eponymous() if rules is None else rules
+    todo, notes = survivors(rules, lines, records)
+    left = ladder_preflight.holed(todo, bars, market.named(home))
+    todo, notes = (
+        tuple(c for c in todo if c not in left),
+        notes + tuple(dict.fromkeys(left.values())),
+    )
+    counts = go(home, bars, pounds, todo, now, plan)  #: a rule's lines together: its pool once
+    return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
+
+
+def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
+    """`run` on the pool, the bars made in each worker by `make`, after the same pre-flight as
+    `ladder.run` (L20): a set whose bars have a gap refuses to start; a missing pound day is its
+    cell's named reason, never a refused set."""
+
+    def go(
+        home: Path,
+        _: object,
+        pounds: Rates,
+        todo: Sequence[Cell],
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        plan: Plan = ladder.FIRST,
+    ) -> str:
+        ladder_preflight.preflight(todo, make())
+        return ladder_pool.run(home, make, pounds, todo, now, plan)
+
+    return go
+
+
+def weather_line(home: Path, bars: Bars, held: Sequence[Line]) -> str:
+    """Run the weather contest (part 1) on the US market line (`ladder.MARKETS`) with breadth
+    over the held lines, write weather.md and .json under ladder/sets, and say it in one line.
+    A layer that joins changes no verdict yet."""
+    market = next(one for one in LINES if one.symbol == ladder.MARKETS["US"])
+    entries = weather.contest(bars(market), {one.symbol: bars(one) for one in held})
+    (sets := home / FOLDER / "sets").mkdir(parents=True, exist_ok=True)
+    weather.write(sets, entries)
+    said = [
+        f"{e.layer} cannot score"
+        if e.contest is None
+        else f"{e.layer} {'joins' if e.contest.wins else 'stays out'}, worst fold "
+        f"{e.contest.layer:.6f} against trend's {e.contest.trend:.6f}"
+        for e in entries
+    ]
+    trials_ = max((e.contest.trials for e in entries if e.contest), default=0)
+    return f"weather: {'; '.join(said)}; {trials_} trials"
+
+
+def judge(home: Path) -> str:
+    """Set EPON on the store's bars, on the pool, then the weather contest's line."""
+    make, pounds, held = store(home)
+    said = epon(home, make(), pounds, held, go=pooled(make))
+    return said + NL + weather_line(home, make(), held)

@@ -201,3 +201,24 @@ def test_the_conformance_desks_share_is_set_apart_by_its_ledger_for_any_line(
         )
         == 1
     )
+
+
+def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_for_it_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own held line with no stop at all is settling for the conformance door (the sale that
+    clears it needs the check clean); the desk's door still names it, and a wrong stop is named."""
+    row = "C1,20261113-rsi2-AAPL,AAPL,10,171.5,2026-11-13"
+    (tmp_path / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + row, encoding="utf-8")
+    bare = Account((TEN,), ())
+    odd = Account((TEN,), (replace(OURS, shares=Decimal(4)),))
+    answers = iter((LISTED, bare, LISTED, bare, LISTED, odd))
+    monkeypatch.setattr(
+        listing, "read", lambda lines, _door: next(answers) if lines is LINES else {}
+    )
+    monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+    mine = paper.Door(int(clearance.CONFORMANCE))
+    assert clearance.check(tmp_path, NOW, mine).found == ()
+    assert clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found == (STOP.format(0, 10),)
+    wrong = clearance.check(tmp_path, NOW + timedelta(hours=2), mine).found
+    assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named

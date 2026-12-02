@@ -246,14 +246,15 @@ def fresh(root: Path, kept: Path, data: Path, limit: timedelta = LIMIT) -> dict[
 
 
 def behind(home: Path) -> dict[str, str] | None:
-    """The error that refuses a pass, by name, when the clone at home lacks a change on main
-    (a pass runs the code at its own home: the week's clone ran pre-#1210 code and failed
-    2,810 cells an hour); None when home holds all of origin's main."""
+    """Brings the clone at home forward to origin's main, then None: a pass runs the code at
+    its own home (the week's clone ran pre-#1210 code and failed 2,810 cells an hour), and
+    main moves every ten minutes, so a clone only checked went stale within the week's first
+    hour (R-RUNNER-582). The error, by name, when it cannot be brought forward."""
     git = ["git", "-C", str(home)]
     subprocess.run([*git, "fetch", "--quiet", "origin", "main"], check=True)  # noqa: S603
-    ancestor = [*git, "merge-base", "--is-ancestor", "origin/main", "HEAD"]
-    if subprocess.run(ancestor, check=False).returncode:  # noqa: S603
-        return {"error": f"StaleClone: {home} is behind origin/main: update it, no pass is run"}
+    merge = [*git, "merge", "--ff-only", "--quiet", "origin/main"]
+    if subprocess.run(merge, check=False).returncode:  # noqa: S603
+        return {"error": f"StaleClone: {home} cannot be brought forward to origin/main: no pass"}
     return None
 
 

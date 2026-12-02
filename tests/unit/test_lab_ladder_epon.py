@@ -18,7 +18,17 @@ from test_lab_reproduce import _bars as _author
 import desk
 from desk import strategy
 from desk.lines import LINES
-from lab import grid, ladder, ladder_epon, ladder_sets, published, reproduce, rulebook, verdict
+from lab import (
+    grid,
+    ladder,
+    ladder_epon,
+    ladder_set_epon,
+    ladder_set_lev,
+    published,
+    reproduce,
+    rulebook,
+    verdict,
+)
 from lab.cell import Cell
 from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Fill
@@ -39,7 +49,7 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     monkeypatch.setattr(reproduce, "FIGURES", (figure,))  #: the first rule has one, the second none
     book = {VUSA: EDGE, ISF: NOISE, SGLN: _author()}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    said = ladder_sets.epon(tmp_path, _door(book), {}, [VUSA, ISF, SGLN], clock, RULES)
+    said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF, SGLN], clock, RULES)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1] == f"SET EPON: 2 rules, 0 passed, table {table}"
     assert said.splitlines()[-2].startswith("tapes on disk: ") and " 0 files" not in said
@@ -82,12 +92,16 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
 def test_set_lev_judges_its_declared_trend_rules_on_the_leveraged_lines_only_in_its_own_register(
     tmp_path: Path,
 ) -> None:
-    assert set(ladder_sets.TREND) <= set(ladder_epon.eponymous()) and len(ladder_sets.TREND) == 6
-    held = ladder_sets.leveraged(LINES)
+    assert (
+        set(ladder_set_lev.TREND) <= set(ladder_epon.eponymous()) and len(ladder_set_lev.TREND) == 6
+    )
+    held = ladder_set_lev.leveraged(LINES)
     assert {line.symbol for line in held} == {"3LGO", "2MU", "5QQQ"}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    rules = ladder_sets.TREND[:1]
-    said = ladder_sets.epon(tmp_path, _door({}), {}, held[:2], clock, rules, plan=ladder_sets.LEV)
+    rules = ladder_set_lev.TREND[:1]
+    said = ladder_set_epon.epon(
+        tmp_path, _door({}), {}, held[:2], clock, rules, plan=ladder_set_lev.LEV
+    )
     table = tmp_path / "ladder" / "sets" / "LEV.md"
     assert said.splitlines()[-1] == f"SET LEV: 1 rules, 0 passed, table {table}"
     assert json.loads(table.with_suffix(".json").read_text())["trials"] == 2  #: not EPON's family
@@ -129,7 +143,7 @@ def test_the_set_from_the_specs_matches_the_python_rules_beside_rows_whose_file_
     rows = []
     for home, rules in ((tmp_path / "a", python), (tmp_path / "b", both)):
         todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in rules]
-        ladder.run(home, _door({VUSA: EDGE}), {}, todo, clock, ladder_sets.EPON)
+        ladder.run(home, _door({VUSA: EDGE}), {}, todo, clock, ladder_set_epon.EPON)
         rows.append(
             [json.loads(x) for x in (home / "ladder" / "EPON.jsonl").read_text().splitlines()]
         )
@@ -150,7 +164,7 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     assert "zweig_breadth_thrust" not in found  #: it takes a breadth no store holds: left out
     todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in found]
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_sets.EPON)
+    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_set_epon.EPON)
     rows = [json.loads(x) for x in (tmp_path / "ladder" / "EPON.jsonl").read_text().splitlines()]
     assert [r["cell"][0] for r in rows] == list(found)
     #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step

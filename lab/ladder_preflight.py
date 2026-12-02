@@ -10,7 +10,7 @@ from datetime import date
 
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import folds, rung
+from lab import folds, market, rung
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, _resolve
@@ -64,13 +64,14 @@ def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
 
 
 def _named(one: Cell, bars: Bars, known: Named) -> str | None:
-    """The named holes in the bars the cell reads, said; None when it has none."""
+    """The named holes in the bars the cell reads, from its start as the pre-flight reads them
+    (a line listed after its window began, AMCR in June 2019), said; None when it has none."""
     try:
         c, own, _ = _resolve(one, bars)
     except FAILED:
         return None  #: its bars cannot be read: its cell's to say, as it does now
-    days, held = [b.day for b in own if c.start <= b.day <= c.end], known.get(c.line.symbol, ())
-    lost = [d for d in c.line.holes(days, days[0], days[-1]) if d in held] if days else []
+    held = known.get(c.line.symbol, ())  #: the pre-flight's own window (`market.holes`)
+    lost = [day for day in market.holes(c.line, own, c.start, c.end) if day in held]
     if not lost:
         return None
     said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"

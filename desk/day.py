@@ -16,9 +16,11 @@ from desk import (
     halt,
     restop,
     strategy,
+    trend,
     venues,
 )
 from desk.broker import Broker, Crash, Restopping
+from desk.clearance import BESIDE
 from desk.day_parts import HEADER as HEADER
 from desk.day_parts import RECORDS as RECORDS
 from desk.day_parts import Record as Record
@@ -105,7 +107,8 @@ def publish(
     from their record (halt.on), so the day says so for as long as one is, and what the send
     path stopped from the morning's list (halt.stopped). A line held with no stop for all its
     shares goes on the day's list with the stop to put back (_bare)."""
-    book_held, differ, unsure, stops = book.reckon(root, broker, day)
+    theirs = book.positions(root.parent / BESIDE)  #: conformance's own, as the morning check reads
+    book_held, differ, unsure, stops = book.reckon(root, broker, day, theirs)
     kept = _kept(root, archive, day)
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
@@ -270,13 +273,23 @@ def _orders(
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
+    by_symbol = {line.symbol: bars for line, bars in archive.items()}
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
         price = archive[line][-1].close, rates[line.currency]
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        answer = _answer(root, day, _barred(d) if d.strategy in killed else _buy(*args, sent, now))
+        no = trend.refusal(order_id_of(d), line, archive[line], by_symbol)
+        answer = _answer(
+            root,
+            day,
+            _barred(d)
+            if d.strategy in killed
+            else book.Sent(order_id_of(d), 0, *no)
+            if no
+            else _buy(*args, sent, now),
+        )
         book.chain(root, made, answer)
         sent.append(answer)
 

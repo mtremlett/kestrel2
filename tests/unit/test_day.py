@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from desk import book, day, day_money, halt, venues
-from desk.broker import Crash, Fault, Pretend, Report, Restopping
+from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings
@@ -68,7 +68,7 @@ class Door:
     def __init__(self, inner: Pretend) -> None:
         self.report, self.place, self.fills = inner.report, inner.place, inner.fills
         self.holdings, self.stops, self.cancel = inner.holdings, inner.stops, inner.cancel
-        self.restop = inner.restop
+        self.restop, self.cancel_stop = inner.restop, inner.cancel_stop
 
 
 def test_a_buy_into_a_gap_down_open_is_refused_or_stopped_under_the_market(tmp_path: Path) -> None:
@@ -502,3 +502,16 @@ def test_one_home_gives_each_buy_refusal_or_none(tmp_path: Path) -> None:
     assert hand[1] is Blocker.GATE and "parked by hand" in hand[0]
     assert (held := day.refusal(tmp_path, "n", line, {"A": 5})) and held[1] is Blocker.HELD
     assert day.refusal(tmp_path, "n", line, {}) is None
+
+
+def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_path: Path) -> None:
+    broker = Pretend(MARKET, {})
+    book._record(tmp_path / "conformance", [Fill("c.1", "c-1", "Z", 5, Decimal(1), DAYS[20])])
+    broker.inject("Z", 5)  #: conformance's own, held at the broker beside the desk's
+    assert _run(tmp_path / "desk", broker, DAYS[21]).mismatches == ()
+    stray = Pretend(MARKET, {})  #: a holding nobody's book owns is still named
+    stray.inject("Y", 2)
+    stray.inject("Z", 5)
+    assert day.publish(
+        tmp_path / "d2", MARKET, stray, Settings(Decimal(10_000)), DAYS[21]
+    ).mismatches == ("Y",)

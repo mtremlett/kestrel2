@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
-from desk import book, intraday, strategy
+from desk import book, intraday, strategy, trend
 from desk.broker import Broker
 from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, _sold, refusal
@@ -64,6 +64,7 @@ def _zoo(
     lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
     held, holders = book.positions(root), _holders(root)
     opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}
+    by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
     for name, rule in intraday.ZOO_DAILY.items():
         for symbol in lines:
             line, last = due[symbol], symbol in held and holders.get(symbol) == name
@@ -77,6 +78,8 @@ def _zoo(
             if d.action is Action.SELL:
                 sale = Sale(order_id_of(d), line, held[symbol], session=d.day)
                 answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
+            elif no := trend.refusal(order_id_of(d), line, archive[line], by_symbol):
+                answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
             else:
                 close = archive[line][-1].close, rates[line.currency]
                 answer = _zoo_buy(root, broker, d, line, close, day, tell, sent, rates)

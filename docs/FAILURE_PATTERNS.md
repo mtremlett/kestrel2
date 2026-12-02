@@ -27,8 +27,8 @@ is never fixed. The predecessor carried 2,221.
 
 **5. The test that reads the live desk.** A test passes on the operator's machine because it
 reads his real data or broker, or runs his PC's own tools (mypy 2.3.0 for the pinned 1.14.1, #2233).
-→ *Caught by:* a guard forbids machine-specific paths; `test_the_check_runs_the_pinned_tools`;
-and GitHub runs the whole check on a machine with no access to any of it.
+→ *Caught by:* a guard on machine paths; `test_the_check_runs_the_pinned_tools`; GitHub runs it with none of it.
+Twin: `lab/ladder_pool.py` forked on GitHub, spawned on the PC (I11): `test_the_pool_starts_its_workers_one_way_on_every_machine`.
 
 **6. The second version of a file.** `_v2`, `_new`, `_fixed`, or a file named after the
 session that wrote it. The predecessor had 1,218 session-named test files.
@@ -92,15 +92,15 @@ halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/t
 `test_every_withdraw_rule_of_the_keeper_and_the_writer_is_pinned_by_a_row` each mark rule (27 Nov).
 
 **14. The judge fixed from the outside in.** `lab/ladder.py` took four fixes in ten changes
-(#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that
-judges, counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so
-nothing showed a judgement drift until a reviewer read the code. → *Caught by:* the rung registry,
-the module split, the churn guard. Twin, `lab/ladder_sets.py` (#1992, 9db3dee8, #2218): 'stopped
-part-way' reached the table writer as text. → *Caught by:* a typed `ladder_pool.Stopped` (O95 I5).
-Twin, `lab/verdict.py` (#2491, I3b, I7): one rule rewritten per kind of row (cell, stopped line,
-basket), each short a gate. → *Caught by:* one `verdict.answered`. Twin, `lab/folds.py` (#2488,
-#2518, O95 I2): a hole and an unrated day in one pre-flight, a caller's filter between them.
-→ *Caught by:* it reads holes only; a test plants both on one line. *Debt:* a golden verdict per rung (B5).
+(#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that judges,
+counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so nothing showed a
+drift until a reviewer read the code. → *Caught by:* the rung registry, the module split, the churn
+guard. Twins: `lab/ladder_sets.py` (#1992, 9db3dee8, #2218), 'stopped part-way' reached the table as
+text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
+rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
+a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
+`lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
+from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
@@ -150,9 +150,9 @@ write each shared file, readers and writer under one lock; never a retry or a sl
 runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/running.py` set London
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov); one line's
-missing close stopped the whole day, and `desk/simcity.py` and `desk/simcity_incidents.py`, whose
-promises pin a refusal's wording, were fixed with it each time (#1755, #1909, #2168).
-→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text, not a type.
+missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
+whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187).
+→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
 outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).

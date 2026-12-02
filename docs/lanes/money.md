@@ -19,39 +19,8 @@ settled entries into one short summary entry; git keeps every word.
 
 - Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
 
-### 2026-11-13 — the three emergencies in numbers (money-emergencies, #108)
-
-**Decided**, by the lane as the desk's mentor, under his ruling "always go with recommended". A changed number is one line of code and one of its test.
-- *"The market".* Options: the S&P 500 in dollars at New York's close; the yardstick as the desk reads it (pounds, London's close). Chosen the yardstick (VUAG, AG-04); numbers set on VUSA (same index since 2012) and checked on VUAG. New York's numbers on the desk's series would cry black swan on a crash; the code refuses any other market reading.
-- *A crash: 4% in a day or 12% below the month's high.* Measured on VUSA: 4%/10% 46 days, 7 episodes; 4%/12% 26 days, 6; 5%/12% 22, 3; 5%/15% 14, March 2020 only. Chosen 4%/12%: the six episodes anyone would name, none missed. It halts buying; sells nothing (his stop already says where to sell).
-- *A black swan: 10% in a day or 30% below the month's high.* Options: just beyond the worst closes (8%/25%); round numbers beyond the worst readings within a day (8.7%/26.0%). Chosen the latter: the crash watch reads within the day, so 8% could have sold everything on 9 and 12 March 2020. It means cash, and only the operator lifts it.
-- *An emergency: one line down 10% in a day, in its market's terms* (tied to `STOP_FALL`). Options 5%, 7%, 10%, 13%, 15%. Chosen 10%: about ten a year across twenty lines (5% would be about sixty from the US shares alone). The desk buys no more of that line; others carry on. Only the day's fall counts, not the month's.
-- *When each ends:* only when a day ends clear of it; a reading within the day raises, never lifts.
-- *A bar's close is read, never its low:* the archive's bad lows would each have been a black swan.
-- *His other words:* a desk fault is the book not matching (EMG-06) and the kill switch (EMG-02); a volatility spike is a crash; a market halt has no price, so it is unread, never calm.
-- *Unread is its own answer* (`Unread`, raised by name). Options: measure with whatever is given; refuse. Chosen refuse.
-- *The definitions say what the desk "is to" do*, since nothing acts yet; the type is `Response`, not a second `Action`.
-
-**Evidence.** Four blind reviews (the first found the numbers set on the wrong series); breaks 91 of 92 caught, the last then caught.
-
-### 2026-11-14 — the day's record (money-record, #114 and #124)
-
-**Decided**, by the lane as the desk's mentor, under his ruling "always go with recommended".
-- *A day's profit is the book's gain, not only closed trades.* Options: round trips closed that day; change in worth plus dealing less costs. Chosen the second: a falling day is a losing day. They agree when the book is flat.
-- *One rounding policy: to the penny, half to even, once, where published.* Everything before is exact.
-- *The market's figure: the capital times the yardstick's move over the record's days.* Options: the same capital each day; the capital bought once and held. Chosen each day (like-for-like with the fixed capital). The column must not be added up as buy-and-hold (R-MONEY-14).
-- *Each record opens from what the last closed on* (worth and count of fills kept in the record). Options: work it out again from files; keep it. Chosen keep: the first review showed two ways the first loses money in silence.
-- *A record is never rewritten;* a late fill is in the next record.
-- *A withheld day's money is published with the next plain number* rather than left out of every record.
-- *A day is over when its record is made, or the ledger holds a later fill.* Options: ledger alone (as landed in #114); records alone (blind before the first record); either. Chosen either (#124): each sees what the other cannot.
-- *A missing record does not hold the next day's orders.* Options: no order until every earlier session has its record; buys held, sales through; nothing held. Chosen nothing held: one late close must not stop rule sales.
-- *A records file the desk cannot read stops the morning's orders;* an absent file (a new desk) trades. Chosen stop loudly.
-- *A holding is valued at that very day's rate or the day has no record;* records begin at the ledger's first fill; a bar owed is an error unless the line is suspended.
-- *Scene 6's last check reads "something was held on some day"*, and both books are compared every day.
-- *The ledger writer keeps its private name* (`book._write`) so the paper lane's merged code stays green; asked of PAPER (R-MONEY-11).
-- *#114 landed before its last mend's review reported* (#124 closed the finding); nothing but the pretend broker is on this path.
-
-**Evidence.** Fourteen months: 310 days' profits add to £791.66, the 34 round trips'. #114: three blind reviews, 4 blocking findings mended, 27 breaks, 25 caught and the 2 missed then caught. #124: a review found an old day with a made record could be sent again (five buys, £11,602 on £10,000 in its run); closed, eight breaks all caught.
+### 2026-11-14 — summary: the three emergencies in numbers; the day's record (folded 1 December; git keeps every word)
+The emergencies (#108) are set on the series the desk reads (one line down 10% in a day, a crash 4% a day or 12% below the month's high, a black swan 10% or 30%), unread is never calm. The day's record (#114, #124) names a mismatch and withholds its profit, else shows profit after every cost beside the market's; no order for a day whose record is made.
 
 ### 2026-11-14 — the rest of the money book noted (money-notes, #130)
 
@@ -785,3 +754,30 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 
 ### 2026-11-29 — the thin-gain flag takes its gain from `orders.expected_gain` (#2591)
 - Options: a gain field on Decision (invents a forecast no rule makes); the line's mean daily move, already on main (chosen). strategy.py untouched. TRD-10: it flags and still sends.
+
+### 2026-11-29 — his three trend rules head the zoo (money-zoo-his-trend)
+- The daily zoo gives a line to the first rule that buys it. Options: add them last (they would get only lines 23 earlier rules left, maybe none on Monday); first (chosen: he asked for them to trade Monday). One share, one switch, as every zoo rule.
+
+### 2026-11-29 - money-epon-room blocked again, by a second RUNGS test
+- Deleted the seven files, tests and manifest rows (desk/ 20,194 -> 19,633 lines; fast check, mypy green; Connors test took the unique-rules check). `tests/unit/test_lab_published_wiring.py` then fails: it reads `rulebook.eponymous()` (Python rules only), so seven published rows count as "moduleless". Editing it is outside the claim (pattern 21), so nothing landed. Remains: that test compares against `rulebook.specs()`; then redo the deletion.
+
+### 2026-11-29 — SimCity `never_refreshed` joins simcity_incidents.py (#2607)
+Options: A, add a sibling to the existing stale scenario in `desk/simcity_incidents.py` (chosen); B, change `desk/incidents/stale.py` (outside the claim). Why A: stale.py covers only a venue a session short, not one with no record at all (24 Nov desk-day, "AAPL: no US bars ... never refreshed"). Red proof is by masking the door's refusal, not by checking out the 24 Nov revision, since the desk already refuses rightly. Non-blocking review notes: the scenario's fresh records are unread (the bare venue is hit first); its body nearly repeats stale.py, so one helper could serve both.
+
+### 2026-11-29 — SimCity `slow_reason`: red by swapping the TimeoutError name (#2659)
+Options: edit product code inside the test, or make the module's `TimeoutError` name another class (chosen). Why: it removes the round's handling in the test and touches no product code.
+
+### 2026-12-01 — trend and market filters refuse a new buy (R-RUNNER-544, #2728, #2732)
+- A line or index with under 200 closes, or an index absent from the archive, is not judged and does not refuse. Options: refuse (breaks every young line and the short test archives) or not judge (chosen, his "this is all paper"). Blocker GATE, no new one; the filter runs before `_buy`'s own refusals, so a held line under its average shows the trend words. #2732 passes the zoo's daily buys through the same `desk.trend.refusal`; intraday zoo buys remain.
+
+### 2026-12-01 — the Broker interface names a stop's side (money-side-protocol step 1, #2738)
+- Took the largest safe step: the Protocol gains `restop(..., zoo=False)` and `cancel_stop(..., zoo=False)`; `desk/restop.py` keeps the desk's side until paper-zoo-stop-rests lands (option rejected: switching it now, red on paper, pattern 20). R-RUNNER-576 was already met (#2563).
+
+### 2026-12-01 — rounds hand the day live prices; zoo-own-side's claim gap (#2735)
+- `rounds._round` passes each line's latest five-minute close as `live=` (R-MONEY-74 step 1). zoo-own-side's files lie outside this claim, so it is left to its own card (recommended option, runner ops ruling).
+
+### 2026-12-01 — SimCity lives the shut-market rehearsal wait (R-RUNNER-442, #2733)
+- Options: rewind to the 22 Nov revision (heavy, needs a second checkout) or remove the handling in the test and see it red (chosen), lived against main's 3 s shut wait.
+
+### 2026-12-01 — the day's record leaves conformance's shares out (money-day-beside, #2767)
+- The conformance folder name is taken from `desk.clearance.BESIDE` in day.py (option rejected: a copy in book.py; clearance imports book and holds the one constant).

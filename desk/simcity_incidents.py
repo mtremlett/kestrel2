@@ -14,11 +14,16 @@ from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    command,
+    conformance,
+    conformance_parts,
     day_parts,
     history_write,
     keeper,
     keeper_live,
     live,
+    paper,
+    placing,
     pnl,
     store,
     store_parts,
@@ -111,6 +116,62 @@ def link_lost(life: _Life, on: date) -> None:
         del life.pretend.holdings  # the link is restored
     life.promise(LINK_LOST, named and len(life.pretend.submitted()) == sent)
     life.live(on)
+
+
+SLOW_REASON = (
+    "a slow answer to the read of a cancelled order's reason never ends the conformance round"
+)
+
+
+def slow_reason(life: _Life, on: date) -> bool:
+    """The gateway is slow to give a cancelled order's reason as conformance-london notes a step
+    (20 November, TimeoutError: timed out): the note must be written, the reason marked unread,
+    and the round go on. False on a day it cannot be set up: still owed."""
+    if on not in venues.sessions(YARDSTICK.venue, on, on):
+        life.live(on)  #: London keeps a holiday on a US session: no run is planned, still owed
+        return False
+    held = [
+        x for x in life.begun(on) if x.venue == YARDSTICK.venue and x.retail and x.leverage == 1
+    ]
+    if not held:
+        life.live(on)  #: no London line has begun: still owed
+        return False
+    line = held[0]
+    home = life.desk / f"slow-reason-{on}"
+    with bars.writing(home / keeper.HOT) as round_:
+        round_.daily(line, [b for b in life.market[line] if b.day < on])
+    kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
+    record(home / keeper.DAILY / line.venue, kept)
+    refused = next(x for x in LINES if x.retail is False)
+    try:
+        run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+    except conformance_parts.Barless:
+        life.live(on)  #: the line has no bar of the session before: still owed
+        return False
+
+    def slow(_door: object) -> dict[str, str]:
+        raise TimeoutError("timed out")
+
+    rows, _, note = conformance._noted(  # noqa: SLF001  #: the round's own note, as it writes a step
+        home,
+        home / "trades.csv",
+        run,
+        {},
+        lambda: datetime.combine(on, time(), UTC),
+        paper.Door(conformance.CLIENT),
+    )
+    real = vars(conformance)["reasons"]
+    vars(conformance)["reasons"] = slow  # the read times out
+    try:
+        note("a step", "cancelled")
+        told = rows[-1][4] == "reason not read: timed out"
+    except TimeoutError:  #: the round is ended by a slow reason: the promise fails
+        told = False
+    finally:
+        vars(conformance)["reasons"] = real
+    life.promise(SLOW_REASON, told)
+    life.live(on)
+    return True
 
 
 HISTORY_CUT = (
@@ -206,4 +267,20 @@ def never_refreshed(life: _Life, on: date) -> None:
         life.promise(NEVER, lines[0].symbol in str(refusal) and "never refreshed" in str(refusal))
     else:
         life.promise(NEVER, False)
+    life.live(on)
+
+
+SHUT_WAIT = (
+    "a rehearsal's shut market gives each order seconds, so a Friday's orders end inside its limit"
+)
+FRIDAYS = 313  #: the orders of a whole Friday's rehearsal (28 November's measure)
+
+
+def shut_wait(life: _Life, on: date) -> None:
+    """22 November, the rehearsal: zoo orders waited 120 s each in a shut market, would have
+    reached the runner's 3600 s and posted a false NO-GO. The door of the rehearsal's account
+    must give an order seconds, so a Friday's orders wait inside the rehearsal's own limit."""
+    door = placing.Shut(paper.DESK)
+    each = placing._wait(door) + 6  # noqa: SLF001  #: the door's one wait, and 6 s more an order
+    life.promise(SHUT_WAIT, FRIDAYS * each + 3 * 30 < command.RUN_SECONDS)  #: three 30 s dials
     life.live(on)

@@ -29,11 +29,21 @@ def round_at(now: datetime, lead: int) -> bool:
     return any(start <= ahead < end or start <= at < end for start, end in ROUNDS)
 
 
-def share(raw: paper.Account) -> tuple[dict[str, Decimal], set[str]]:
+def share(
+    raw: paper.Account, mine: Mapping[str, int]
+) -> tuple[dict[str, Decimal], set[str], tuple[str, ...]]:
     """The desk's share of the account, read whole before the run: what it holds, by the
-    broker's name for each, and the lines (contracts) its own client has an order working on."""
-    held = {h.name: h.shares for h in raw.holdings if h.shares}
-    return held, {o.contract for o in raw.orders if o.client == str(paper.DESK)}
+    broker's name for each, and the lines (contracts) its own client has an order working on.
+    mine is the run's own book by the broker's name (an earlier run's holding is its own, not the
+    desk's, so it is no part of the share); a name both hold, in different shares, is named."""
+    held = {h.name: h.shares for h in raw.holdings if h.shares and h.name not in mine}
+    overlap = tuple(
+        f"{h.name}: the broker holds {h.shares}, this run's own book {mine[h.name]}; the desk's "
+        "share and the run's own meet on one line"
+        for h in raw.holdings
+        if h.name in mine and h.shares != mine[h.name]
+    )
+    return held, {o.contract for o in raw.orders if o.client == str(paper.DESK)}, overlap
 
 
 def moved(held: Mapping[str, Decimal]) -> str:
