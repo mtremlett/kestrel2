@@ -89,7 +89,9 @@ def test_the_knock_only_greets_on_the_paper_port(monkeypatch: pytest.MonkeyPatch
             dialled.append((address, timeout))
             wire = _wire(HELLO, *messages)
             return nullcontext(
-                SimpleNamespace(makefile=lambda _: wire, sendall=sent.append, shutdown=int)
+                SimpleNamespace(
+                    makefile=lambda _: wire, sendall=sent.append, shutdown=int, settimeout=int
+                )
             )
 
         monkeypatch.setattr(socket, "create_connection", dial)
@@ -139,7 +141,9 @@ def test_a_slow_first_answer_is_waited_for_and_a_silent_one_is_called_silent(
                 raise TimeoutError("timed out")
             return _wire(HELLO, ACCOUNTS, FEED, READY)
 
-        return nullcontext(SimpleNamespace(makefile=slow, sendall=lambda _: None, shutdown=int))
+        return nullcontext(
+            SimpleNamespace(makefile=slow, sendall=lambda _: None, shutdown=int, settimeout=int)
+        )
 
     monkeypatch.setattr(socket, "create_connection", dial)
     assert gateway.known(_at("2026-11-13 12:00")).state is state

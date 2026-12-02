@@ -232,7 +232,10 @@ def test_the_door_dials_the_paper_port_on_this_machine_and_no_other(
     sent: list[bytes] = []
     answer = _wire(HELLO, ACCOUNTS, READY, HELD, *ENDS)
     link = SimpleNamespace(
-        makefile={"rb": answer}.__getitem__, sendall=sent.append, shutdown=lambda _how: None
+        makefile={"rb": answer}.__getitem__,
+        sendall=sent.append,
+        shutdown=lambda _how: None,
+        settimeout=int,
     )
 
     def dial(address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:
@@ -407,6 +410,7 @@ class _Gateway(io.BytesIO):
     def __init__(self) -> None:
         super().__init__(_wire(HELLO).getvalue())
         self.mine, self.shut = "", False
+        self.fault: type[Exception] | None = None
 
     def makefile(self, _mode: str) -> _Gateway:
         return self
@@ -422,10 +426,15 @@ class _Gateway(io.BytesIO):
             self.write(_wire(*told).getvalue())
             self.seek(at)
 
+    def settimeout(self, _seconds: float) -> None:
+        pass
+
     def shutdown(self, _how: int) -> None:
         self.shut = True  # the desk's side is closed: only now does the gateway close its own
 
     def read(self, size: int | None = -1) -> bytes:
+        if self.shut and self.fault:
+            raise self.fault("closed")  # a real socket's fault arrives at the read, after the close
         data = super().read(size)
         if data == b"" and size != 0:
             if not self.shut:
@@ -453,7 +462,7 @@ def test_an_answer_stands_when_the_gateway_resets_or_stays_silent_at_its_close(
     for fault in (ConnectionResetError, TimeoutError):
         link = _Gateway()
         link.taken.clear()
-        link.shutdown = lambda _how, fault=fault: (_ for _ in ()).throw(fault("closed"))  # type: ignore[method-assign,misc]
+        link.fault = fault
         monkeypatch.setattr(
             socket, "create_connection", lambda *_a, link=link, **_k: nullcontext(link)
         )

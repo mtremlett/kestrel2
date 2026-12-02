@@ -47,6 +47,10 @@ SECONDS = 30
 #: trades-london-20261123-0835.csv), filled in a second at 09:06: the real side's wait and
 #: withdrawal are true; the pretend broker, filling at once, is the side that differs.
 FILL_SECONDS = 120
+#: How long the desk waits, per read, for the gateway to close its side after a good conversation:
+#: seven orders of it sit inside STEP_MARGIN (pattern 24), and the drain is one bounded read.
+CLOSE_SECONDS = 2
+CLOSE_BYTES = 65536
 #: The desk step's time (the runner kills it after this) and the margin kept beside the fills.
 STEP_SECONDS, STEP_MARGIN = 900, 60
 #: The most market orders one round sends, each waiting FILL_SECONDS inside the step (pattern 24).
@@ -307,9 +311,10 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
-            with contextlib.suppress(ConnectionError, TimeoutError):  # reason: see above
+            with contextlib.suppress(OSError):  # reason: see above
+                link.settimeout(CLOSE_SECONDS)
                 link.shutdown(socket.SHUT_WR)
-                wire.read()  # bounded: a socket's last news, to the gateway's close, not a file
+                wire.read(CLOSE_BYTES)  # the gateway's last news, to its close; at most this much
             return answer
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))
