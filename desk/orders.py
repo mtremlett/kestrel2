@@ -58,8 +58,10 @@ class Settings:
     #: The loss and order-rate limits (R-RUNNER-156, docs/DECISIONS.md): a share of the capital
     #: lost in a day or in a week, and the new lines entered in a day, each past which the gate
     #: refuses a new entry.
-    day_loss: Decimal = Decimal("0.02")
-    week_loss: Decimal = Decimal("0.05")
+    #: His Wed 02 Dec 18:3x, paper only (docs/DECISIONS.md): "loosen the limit to allow
+    #: trading tomorrow ... increase the limit to 400": 4% a day (was 2%), 10% a week (was 5%).
+    day_loss: Decimal = Decimal("0.04")
+    week_loss: Decimal = Decimal("0.10")
     new_lines: int = 4
     #: R-RUNNER-158 (docs/DECISIONS.md): the most of the capital one underlying market may
     #: control, a leveraged line counted at its exposure; past it the gate refuses a buy.
