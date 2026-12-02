@@ -758,6 +758,9 @@ Options: call the box MET with no change (it could then never be ticked, its nam
 ### 2026-11-29 — his three trend rules head the zoo (money-zoo-his-trend)
 - The daily zoo gives a line to the first rule that buys it. Options: add them last (they would get only lines 23 earlier rules left, maybe none on Monday); first (chosen: he asked for them to trade Monday). One share, one switch, as every zoo rule.
 
+### 2026-11-29 - money-epon-room blocked again, by a second RUNGS test
+- Deleted the seven files, tests and manifest rows (desk/ 20,194 -> 19,633 lines; fast check, mypy green; Connors test took the unique-rules check). `tests/unit/test_lab_published_wiring.py` then fails: it reads `rulebook.eponymous()` (Python rules only), so seven published rows count as "moduleless". Editing it is outside the claim (pattern 21), so nothing landed. Remains: that test compares against `rulebook.specs()`; then redo the deletion.
+
 ### 2026-11-29 — SimCity `never_refreshed` joins simcity_incidents.py (#2607)
 Options: A, add a sibling to the existing stale scenario in `desk/simcity_incidents.py` (chosen); B, change `desk/incidents/stale.py` (outside the claim). Why A: stale.py covers only a venue a session short, not one with no record at all (24 Nov desk-day, "AAPL: no US bars ... never refreshed"). Red proof is by masking the door's refusal, not by checking out the 24 Nov revision, since the desk already refuses rightly. Non-blocking review notes: the scenario's fresh records are unread (the bare venue is hit first); its body nearly repeats stale.py, so one helper could serve both.
 
