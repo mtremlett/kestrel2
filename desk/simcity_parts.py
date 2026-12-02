@@ -134,24 +134,31 @@ def _gapped(life: _Life, on: date) -> bool:
     life.promise("a stop rests where its fill puts it", fits)
     shares = book.positions(life.desk)  #: what is held, bought on the gap day or before it
     held = {f.symbol: f for f in book.fills(life.desk) if f.quantity > 0 and f.symbol in shares}
-    before = {x.symbol: [b.close for b in bars if b.day < on] for x, bars in life.market.items()}
-    shut = {s: closes[-1] for s, closes in before.items() if closes}
-    sold = [
-        orders.Order(
-            f"gap-{s}",
-            lines[s],
-            shares[s],
-            shut[s],
-            life.rates[lines[s].currency],
-            orders.stop_under(lines[s], shut[s]),
-            session=on,
-        )
+    lows = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
+    gone = [
+        s
         for s, f in held.items()
-        if s in shut
+        if s in lows
+        and _past_the_limit(
+            lines[s],
+            f.price,
+            min(f.quantity, shares[s]),
+            lows[s],
+            life.rates[lines[s].currency],
+            life.room,
+        )
     ]
-    gone = [o.order_id for o in sold if orders.gapped(o, held[o.line.symbol].price, life.room)]
     life.promise("a gap down to the low leaves a stop's loss inside the gap limit", not gone)
     return bool(held)
+
+
+def _past_the_limit(
+    line: Line, bought: Decimal, shares: int, low: Decimal, fx: Decimal, room: orders.Settings
+) -> bool:
+    """Whether shares bought at `bought`, their stop under it, lose past the gap limit when the
+    day opens at `low`: the sale is at the stop, or at the low where that jumps it (STP-10)."""
+    order = orders.Order("gap", line, shares, bought, fx, orders.stop_under(line, bought))
+    return orders.gapped(order, min(low, order.stop), room)
 
 
 def _killed(life: _Life, on: date) -> None:

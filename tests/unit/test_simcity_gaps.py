@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 from test_simcity import MARKET, busy
 
-from desk import book, day, simcity, simcity_checks
+from desk import book, day, orders, simcity, simcity_checks, simcity_parts
+from desk.lines import Line
 from desk.simcity import THROUGH, _through, history
 from desk.store import Bar
 
@@ -53,3 +54,14 @@ def test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit(
         monkeypatch.setattr(judge, "gapped", lambda *_: False)
     night = busy(monkeypatch, tmp_path / "b", (0, 1))
     assert [b for b in night.broken if judged in b], "an unjudged gap was not caught"
+
+
+def test_a_gap_is_judged_against_the_price_the_shares_were_bought_at_not_the_close_before() -> None:
+    line, room = Line("P", "LSE", "GBP", 1), orders.Settings(Decimal(10_000))
+    judged = simcity_parts._past_the_limit  #: (line, bought at, shares, the gap's low, rate, room)
+    # held from 100 and risen to 200: a low of 190 is a gain of 90 a share, never a loss
+    assert not judged(line, Decimal(100), 50, Decimal(190), Decimal(1), room)
+    # a low of 60 against 100 bought: the stop at 90 is jumped, 40 a share lost over the 5% limit
+    assert judged(line, Decimal(100), 50, Decimal(60), Decimal(1), room)
+    # a low above the stop never sells it: only the stop's own 10% is lost, inside the limit
+    assert not judged(line, Decimal(100), 50, Decimal(95), Decimal(1), room)
