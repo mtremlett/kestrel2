@@ -620,8 +620,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       cost 138.65; only the zoo's closed round trips leave the desk's standing, so its commissions and its trades still
       open are charged to the desk, and a zoo of a hundred fills a day spends the desk's 200-pound limit by itself
       (pattern 20). Gate, written first: a day whose only trades are zoo buys still open, and zoo round trips, leaves
-      the desk's day loss at 0 and the zoo's at their full cost; the limit is never raised
-      {id: money-zoo-costs-apart; files: desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss}
+      the desk's day loss at 0 and the zoo's at their full cost; the limit is never raised.
+      Re-planned (coordinator 493, 2 Dec 10:2x): #2803 closed on its blind BLOCK: only closed trips left the desk, so an
+      open zoo buy marked 40 pounds down still cost the desk 40.00. The zoo's day (its holdings' change in worth, its cash,
+      its costs) is known only where the record is written with the archive's closes, so the record carries the zoo's part
+      and standing reads it; one pricing path (the book's), never a second; read once, not per fill per call (pattern 26)
+      {id: money-zoo-costs-apart; files: desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py; check: tests/unit/test_day_standing.py::test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss}
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
       last three frames of one thread, and the runner's own dump of every thread (15 s before its 6 h limit) never
