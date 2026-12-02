@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
+from types import MappingProxyType
 from typing import TypeVar, cast
 
 from desk import halt
@@ -45,6 +46,7 @@ from desk.book_parts2 import (
     LEVELS,
     STOPS,
     _record,
+    _revision,
     adopt,
     fills,
     found,
@@ -83,6 +85,7 @@ __all__ = (
     "CANCELS",
     "cancel_all",
     "_record",
+    "_revision",
     "adopt",
     "fills",
     "found",
@@ -313,22 +316,33 @@ def reconcile(root: Path, broker: Broker) -> tuple[str, ...]:
     return _compare(root, broker)[1]
 
 
-def _compare(root: Path, broker: Broker) -> Reckoning:
+def _compare(
+    root: Path, broker: Broker, beside: Mapping[str, int] = MappingProxyType({})
+) -> Reckoning:
     """One reading: the book, the names it is not the broker's on, those whose shares differ,
-    the stops that are not the book's. The broker is asked fills, stops, holdings in that order,
+    the stops that are not the book's. beside is another book's share at the same broker
+    (conformance's): the holdings must be the two added, the stops the desk's alone.
+    The broker is asked fills, stops, holdings in that order,
     so a stop that sells between the last two shows as shares gone, never still there."""
     collect(root, broker)
     ours = positions(root)
     stops = differences(ours, broker.stops())
-    shares = {d.name for d in differences(ours, broker.holdings())}
+    both = {s: ours.get(s, 0) + beside.get(s, 0) for s in ours.keys() | beside.keys()}
+    shares = {d.name for d in differences(both, broker.holdings())}
     return ours, tuple(sorted(shares | {d.name for d in stops})), shares, stops
 
 
-def reckon(root: Path, broker: Broker, on: date | None = None) -> Reckoning:
+def reckon(
+    root: Path,
+    broker: Broker,
+    on: date | None = None,
+    beside: Mapping[str, int] = MappingProxyType({}),
+) -> Reckoning:
     """The book, the lines that differ, those whose shares do, the stops that do: one reading.
     Given a day, its differing lines also name the strangers the desk met on it (adopted): that
-    day's book was not the broker's this morning, whatever the sale did."""
-    held, differ, unsure, stops = _compare(root, broker)
+    day's book was not the broker's this morning, whatever the sale did.
+    beside is another book's holdings (_compare)."""
+    held, differ, unsure, stops = _compare(root, broker, beside)
     return held, tuple(sorted({*differ, *adopted(root, on)})), unsure, stops
 
 

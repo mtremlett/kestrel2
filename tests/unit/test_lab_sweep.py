@@ -237,15 +237,25 @@ def test_a_variants_held_positions_are_the_desks_decisions_at_its_settings(
 
 
 def test_the_week_clone_runs_mains_code(tmp_path: Path) -> None:
-    def git(where: Path, *words: str) -> None:
+    def git(where: Path, *words: str) -> str:
         who = ["-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run(["git", "-C", str(where), *who, *words], check=True)  # noqa: S603, S607
+        done = subprocess.run(  # noqa: S603
+            ["git", "-C", str(where), *who, *words],  # noqa: S607
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout
 
-    main = tmp_path / "main"
+    main, clone = tmp_path / "main", tmp_path / "clone"
     git(tmp_path, "init", "-q", "-b", "main", str(main))
     git(main, "commit", "-q", "--allow-empty", "-m", "one")
-    git(tmp_path, "clone", "-q", str(main), str(tmp_path / "clone"))
-    assert sweep.behind(tmp_path / "clone") is None  # up to date: a pass may run
+    git(tmp_path, "clone", "-q", str(main), str(clone))
+    assert sweep.behind(clone) is None  # up to date: a pass may run
     git(main, "commit", "-q", "--allow-empty", "-m", "two")  # main moves on
-    refusal = sweep.behind(tmp_path / "clone")
+    assert sweep.behind(clone) is None  # the clone is brought forward, never left stale
+    assert git(main, "rev-parse", "HEAD") == git(clone, "rev-parse", "HEAD")
+    git(clone, "commit", "-q", "--allow-empty", "-m", "mine")  # a change of its own
+    git(main, "commit", "-q", "--allow-empty", "-m", "three")
+    refusal = sweep.behind(clone)  # cannot be brought forward: refused by name
     assert refusal and refusal["error"].startswith("StaleClone: ") and "clone" in refusal["error"]

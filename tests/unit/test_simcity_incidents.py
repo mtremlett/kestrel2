@@ -16,6 +16,7 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    conformance,
     conformance_parts,
     day,
     day_money,
@@ -25,6 +26,7 @@ from desk import (
     keeper,
     keeper_live,
     paper,
+    placing,
     simcity,
     simcity_incidents,
     simcity_parts,
@@ -114,16 +116,20 @@ def test_selling_the_stopped_shares_on_top_of_the_stop_is_red(
     assert any(SOLD in broken for broken in result.broken)
 
 
-def cancelled_night(patch: pytest.MonkeyPatch, root: Path) -> simcity.Night:
+def cancelled_night(
+    patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...] = (1, 2, 3)
+) -> simcity.Night:
     patch.setattr(simcity, "EVENTS", ((CANCELLED, cancelled),))
     patch.setattr(simcity, "EVENTFUL", 1)
-    return simcity.run(root, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
 
 
-def test_orders_the_broker_cancels_unfilled_are_named_and_the_census_counts_it(
+def test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    result = cancelled_night(monkeypatch, tmp_path)
+    """World 5: a stranded buy cancelled by recovery, sent again and refused by the gate (a
+    correlated line) is named that morning under the gate, not the broker."""
+    result = cancelled_night(monkeypatch, tmp_path, (1, 2, 3, 5, 9, 16))
     assert not any(NAMED in broken for broken in result.broken)
     assert CANCELLED in result.census["day.run"]
 
@@ -410,10 +416,40 @@ def test_a_venue_never_refreshed_is_refused_naming_its_line_and_without_that_is_
 
 
 def _masked(real: Callable[..., Any], none: Any) -> Callable[..., Any]:
-    def read(root: Path, broker: Any) -> Any:
+    def read(root: Path, broker: Any, *beside: Any) -> Any:
         try:
-            return real(root, broker)
+            return real(root, broker, *beside)
         except ConnectionError:  #: the mask: a read that failed is taken to show nothing amiss
             return none
 
     return read
+
+
+def test_a_slow_reason_read_never_ends_the_conformance_round_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """20 November: conformance-london died on TimeoutError: timed out; #1395 marks it unread."""
+    event = ((simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SLOW_REASON not in str(result.broken)
+    assert simcity_incidents.SLOW_REASON in result.census["day.run"]
+    monkeypatch.setattr(conformance, "TimeoutError", KeyError, raising=False)  #: the handling gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SLOW_REASON in broken for broken in result.broken)
+
+
+def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: zoo orders waited 120 s each in the rehearsal; its shut door gives 3 s."""
+    event = ((simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SHUT_WAIT not in str(result.broken)
+    assert simcity_incidents.SHUT_WAIT in result.census["day.run"]
+    monkeypatch.setattr(placing, "SHUT_SECONDS", paper.FILL_SECONDS)  #: the short wait gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)

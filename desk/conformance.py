@@ -248,6 +248,34 @@ def _told(
     return said + AMISS.format("; ".join(failed), state) * bool(failed)
 
 
+def _own(root: Path) -> dict[str, int]:
+    """What this run's own book holds, by the broker's name for each line."""
+    held = book.positions(root)
+    return {paper.own(x): held[x.symbol] for x in LINES if x.symbol in held}
+
+
+def _left(root: Path) -> tuple[str, ...]:
+    """What an earlier run's own book still holds, each said: the account is not quiet of it."""
+    return tuple(
+        f"{s}: an earlier run's own {n} still held" for s, n in book.positions(root).items()
+    )
+
+
+def _not_quiet(found: Sequence[str], settled: Sequence[str]) -> str:
+    """Why the account is not quiet, and what was settled (cancelled) before the refusal."""
+    said = f" (first settled: {'; '.join(settled)})" * bool(settled)
+    return f"the paper account is not quiet: {'; '.join(found)}{said}"
+
+
+def _settled(
+    root: Path, broker: placing.Paper, door: paper.Door, account: paper.Account, now: datetime
+) -> tuple[str, ...]:
+    """What the earlier runs left at the broker, settled before anything is sent: the day's check
+    comes first, so the settling sale is cleared by it (the check counts the run's own line so)."""
+    clearance.check(root, now, door)
+    return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
+
+
 def trade(
     root: Path,
     market: str,
@@ -266,15 +294,17 @@ def trade(
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(LINES, door)
     account = paper.whole(door)
-    held, busy = tape.share(account)
+    held, busy, overlap = tape.share(account, _own(root))
+    if overlap:
+        return False, BARRED.format(market) + "; ".join(overlap)
     door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
-    try:  #: what its earlier runs left at the broker is settled before anything is sent
-        settled = settle(root, broker, door, account)
+    try:
+        settled = _settled(root, broker, door, account, now)
     except Unsettled as unsettled:
         return False, f"{BARRED.format(market)}{unsettled}"
-    if found := (*(clearance.check(root, now, door).found or ()), *book.positions(root)):
-        return False, f"{BARRED.format(market)}the paper account is not quiet: {'; '.join(found)}"
+    if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
+        return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     plain = _plain(listed, fits, busy, held)
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)

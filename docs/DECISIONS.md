@@ -2632,7 +2632,6 @@ the check refuses to call such a run green. Failure pattern 5's twin, folded int
 running 2.3.0; pytest: pinned 8.3.4, running 9.0.2; numpy: pinned 2.1.3, running 2.3.5"; with
 .venv's python it passes.
 
-
 ## 26 Nov - plateau is judged on every cell (L17, RUNGS)
 
 **Why.** Nothing could go forward: `verdict_parts.goes` asks that no rung be unrun, and plateau was
@@ -2813,8 +2812,10 @@ Seat 215's order, the rest of the key, every rung real (no rung's own result stu
   and SD under the new tolerances (means 1.27, 2.26, 3.37, 4.33). A seed's found t spreads about
   0.71, not 1, so the found rates sit beyond the stated ones away from t 2, inside 0.15.
 - **A delisted line** (AMD cut at 2023-06-30 among 16): judged, FAIL, never an error; the 2025 fold
-  pooled over the 15 lines still trading. Found: its regimes rung FAULTs (STATUS, found not fixed).
-- **L17's gate met:** the kit's paid edge goes forward on every line.
+  pooled over the 15 lines still trading. Its regimes rung FAULTed when this was written; #2278
+  fixed that on main.
+- **L17's gate met:** the kit's paid edge went forward on every line deep enough to take its trades,
+  until rung 15 (#2414, below).
 
 **Driven (A7)**, each against a planted fault from a plugin outside the tree: the shuffle replaced
 by a constant pass (main's fake proof) turns the drift-rider's shuffle row red; a ladder that
@@ -2822,13 +2823,32 @@ passes everything turns the noise test red (9 of 160 went forward); a first rung
 above nothing turns the planted-edge rates red. The paid-edge test was red on the plateau branch
 alone, reproduce still UNRUN.
 
-**Shard weights.** `check.py` SECONDS gains the two key files (220 s, 205 s, measured on the PC), so
+**Shard weights.** `check.py` SECONDS weighs the two key files as measured on the PC (WEIGHTS), so
 the sharder does not weigh them by size as near nothing. A weight loosens nothing.
 
-**Merged with the liquidity rung (#2230).** The paid edge's lines trade one share a day, which
-the liquidity rung rightly FAILS (its own kit row), so the paid edge no longer goes forward. Its L17
-test now asks what L17 owns: no rung unrun, plateau NOT APPLICABLE, and liquidity the one hard rung
-holding it back. Still red if plateau or reproduce is left unrun.
+**Merged with the liquidity rung (#2230).** The paid edge's lines traded one share a day, which
+the liquidity rung rightly FAILS, so the paid edge stopped going forward.
+
+**Blind review (27 Nov, CANON A6 step 6): BLOCK, three findings, each fixed (after #2237 landed, here).**
+- *L17 ticked with no planted edge going forward.* The kit's paid lines now trade a million shares a
+  day, and `test_the_paid_edge_goes_forward_on_every_line_and_no_settings_block_it` asserts `goes`
+  on every one; the same four lines at one share a day keep liquidity's FAIL row, the one rung
+  holding them back (one line alone pools its folds over one line, DOUBT, so it is four).
+- *The noise test measured liquidity, not the ladder.* Its walks traded one share a day, so liquidity
+  refused any noise the gains-judging rungs let through. The walks are deep now. Driven, with every gate
+  but liquidity leaking (the first rung passing any t, `verdict.judge`'s rungs read as passed, of
+  the declared rungs only liquidity read): the deep test goes red (148 of 160 went forward); on the
+  old one-share walks the same leak stays green (0), the gap the review found.
+- *The planted-edge tolerances hid the t + 0.3 bias.* Fixed by R-RUNNER-553 (above), measured at
+  the tilt. Driven: the old B turns the test red (mean t 1.27, 2.26, 3.37, 4.33).
+Notes taken: a missing t is asserted, never read as 0; the rates must rise strictly; the delisted
+line's fold count is no longer pinned to one run's 82. The two files take 438 s and 380 s on the
+PC; `check.py` SECONDS and `test_check.py`'s MEASURED are left as on main, to be set from GitHub's
+own durations (MEASURED is GitHub's table, and PC seconds unbalance its deal).
+**Merged with rung 15 (#2414, 28 Nov).** Its whole gain is the next open's jump, so the late rung
+FAILs the paid edge on every line: on the deep lines late is the one rung holding it back, on the
+one-share lines liquidity and late. The crowd is the planted edge that goes forward (#2414).
+
 ## 27 Nov - the rulebooks name the box as the unit of work (design appendix (a), his "Yes, all of it")
 Replacements only; `test_the_rulebooks_stay_short` holds the caps (CANON 198 to 197 lines). CANON C
 "Work in progress is capped" becomes "A box is the only unit of work" (pre-flight, typed endings,
@@ -3241,3 +3261,84 @@ ruling). `lab/tune.py` is no guard, so this loosens nothing of his.
 for profit.
 (7) **New modules are registered by the box that writes them.** `test_every_module_is_registered_in_the__manifest`
 refuses a registered module that is absent, and a lane may add its own module lines.
+
+## 29 Nov - a ladder cell starts no earlier than its market's first bar (RUNGS lane, rungs-market-start)
+
+A cell already started no earlier than its own line's first bar (`lab/ladder_parts._resolve`). Its market
+(`MARKETS`: SPY in New York, ISF in London) could begin later: ISF is held from 2 Jan 2009, and 253 of EPON's
+346 London lines are older, so their early years were judged with no market beside them and 29 of 1,040
+sampled cells FAULTed at the market rung (EPON canary premortem). Options: (a) start the cell at the later of
+its own first bar and its market's; (b) let the market rung skip the days its market lacks; (c) hold every
+London cell until ISF's history to its listing (28 Apr 2000) is held. Chosen (a): one rule, in the one place
+a cell's start is resolved, so no day is judged without its market and no rung grows an exception (b would be
+a second rule in a rung; c parks the lane on DATA). The market is the judged line's: a proxy is set beside its
+own (SPY for VUAG beside SPY, as the market rung reads it; blind review). ISF's older history stays DATA's (IBKR first); once
+held, the same rule starts the London cells earlier with no code change. Taken by his standing ruling: "please
+always go with recommended to avoid waiting for me to attend" (13 Nov). Seen red first:
+`tests/unit/test_lab_ladder.py::test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar` (the
+cell began 2010-01-01, before its market's first bar); the proxy test, London's market absent (a Stale error row).
+Open: the pool reads a market that is no cell of its rule through `ladder_preflight._priced` over the rule's
+widest window, so an unrated market day before a line's own start drops that line from the folds.
+
+The same run's runner-ops ruling (rungs-eponymous held on R-RUNGS-40; claim gap: rungs-grid-chain needs
+`lab/chain.py` and `tests/unit/test_lab_chain.py`) is outside this claim: left to runner ops to add those files
+to rungs-grid-chain's claim, by his standing ruling above.
+
+## 30 Nov - his ten London lines join the zoo (coordinator 423; cards data-ibkr-capacity, money-zoo-his-ten)
+
+His words, Mon 30 Nov 09:5x, through the operator chat seat, after he was shown that the zoo's 19 lines are all
+polled and hot while the ten studied ones are neither: "Please add the other ten into the zoo please". This
+supersedes his 29 Nov 12:4x "studied ... never traded" for AI3, 3SMH, SOX4, MUSK, 3NVD, 3AMD, ICDU, IUSU, ICSU and
+IESU. Paper only, one share each, a machinery test (B6). The master records each line's ISA status from a
+cited source; a line whose status cannot be shown stays out and is named. Their bars come from the same polled
+rounds, whose floors are derived from the polled list rather than kept by hand. Nothing of his hard lines moves.
+
+## 30 Nov - EPON waits on every approved easing, and over the cap at most 2 points (coordinator 427, O193)
+
+His words, 10:2x: "To be clear, all rungs work must be completely done including the relaxed logic that the fable
+review highlighted. Once all rungs work is done then start epon"; and 10:3x: "If more than one or two percentage
+points then wait for Thu as the token use is at 90 now. Can we get rungs done with minimal token use?" The review is
+the 16 Nov ladder easing (ten ways, his yes to 1, 2, 3, 4, 5, 6 and 8; R-RUNNER-225 above). Audited on main 30 Nov:
+4 done on the basket row; 1, 2, 3, 5, 6 and 8 partly. Each unmet part is now a box (rungs-family-register,
+rungs-basket-judged, rungs-incubation-promoted, rungs-scorecard-registered, money-incubation-wired,
+money-costs-calibrated), with 5's existing rungs-trawl-bars-span and stooq-into-desk, all in rungs-epon-first's
+after: so the gate holds EPON until every one ticks. Options: (a) build them now over the cap, (b) only
+rungs-open-marked and rungs-canary-faults now, the rest from Thu 03 Dec 08:00. Decided (b) by his 10:3x rule: easing
+5 waits on 3 Dec by date, so EPON cannot start before Thursday whatever is spent now, and the six boxes are more than
+two points. The 2-point budget is mechanical: one-start's ceiling 92 (runner 32d3028, drive_oneoff). No threshold is
+loosened: each box makes the code meet what was registered, or records the narrowing as a counted trial.
+
+## 30 Nov - a trade still open at a window's end is judged, marked at its last close (RUNGS lane, rungs-open-marked)
+
+His 29 Nov (c): a trade still held at a rung's window's end, or sold by its rule on the last bar with no next
+open to fill the sale, was dropped, so a winner riding at the end was never counted. Options: (a) drop it, as
+before; (c) sell it at the window's last close with a sale's every cost (commission, spread, slipping, the
+day's currency rate) unless its resting stop sold it first; (d) price it at the next open outside the window
+(look-ahead). Chosen (c), his ruling, in `lab/rung._price`, the one place a trade is priced; `Verdict.marked`
+counts them. Only a trade decided on the window's last close, its buy unfilled, stays unjudged. Golden re-pinned
+(B5, the desk approves, his 22 Nov): each fixture verdict gains exactly its one open trade (the basket of VUSA
+and ISF: 157 to 158 trades, 4.46 to 4.48 standard errors, luck 7.7e-06 to 7.1e-06, return 345.7% to 348.4%,
+its market held to the end 22.1% to 32.8%; VUSA's 2022 fold 6 to 7 trades, -0.57 to 0.01, before it 8.59 to
+8.69; ISF 96 to 97 trades, -0.10 to -0.03, its interval -0.0097..0.0088 to -0.0093..0.0091, its CPCV 91 to 92
+trades, overfitting 0.78 to 0.67; the noise set's 2025 fold 82 to 86 trades; the author fold 2 to 3). Seen red first:
+`tests/unit/test_lab_rung.py::test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs`.
+Blind review APPROVE 34ddf9f4. Open: the verdict's reason does not yet print the marked count (`lab/verdict.py`).
+
+## 30 Nov - conformance's settle sells its own leftover, never strips its stop (PAPER lane, paper-conformance-stop-kept)
+Seen: `settle` (R-RUNNER-569) cancelled the resting stop of conformance's own 33 SMGB (bought 25 Nov) at the 30 Nov 08:35 run, so the shares stood bare and the held leftover barred every run. Options: (a) keep the stop while the shares are held (safe, but the leftover still bars every run for ever); (b) settle sells the leftover its own book holds, the desk's sale cancelling the line's stop only as it sells and putting it back if it fails. Taken (b), by his standing "always go with recommended": the run's own book is its own to close, no line is named. A sale the gate refuses is said in the settled lines, the line stays held and stopped, and the run's own check still bars it, naming the holding. Seen red first: `test_settle_never_leaves_its_own_held_line_without_a_stop`.
+
+## 1 Dec - conformance's settling sale cannot be cleared from inside conformance (PAPER lane, paper-settle-before-check)
+Seen (read, not yet reproduced): `settle` sells through `placing.Paper._cleared`, which calls `clearance.require`; conformance runs no check before `settle`, so the sale is refused "not checked today". A check run first does not help: `clearance.differences` names every line held without the desk's own stop (`paper.named`, 33 SMGB held, no stop), so the newest check is never clean while the line is held, and the sale that would clean it needs a clean check (pattern 20). Options: (a) check before settle in `trade`: only changes the refusal's words, and adds a second `clearance.check` that `test_conformance.py`'s `apart == [frozenset()]` counts; (b) settle sells outside `placing`: loosens B1's one gate, refused; (c) the check treats the conformance's own held-and-sold-next line as settling (a rule in `desk/clearance.py`, with the conformance door only, desk orders untouched), then check, settle, check. Chosen (c), not built: it needs `desk/clearance.py` and `tests/unit/test_clearance*.py`, outside this card's claim. Request: re-card with that claim.
+
+## 1 Dec - the check lets the conformance door's own held line be settling (PAPER lane, paper-settle-before-check, step 1)
+Built option (c) of the entry above, in `desk/clearance.py` alone: for the conformance door a held line of its own book with no stop at all is not named as unstopped (`differences(settling=)`); a wrong-sized stop, any holding difference and any other order are still named, and the desk's door is unchanged (driven: `test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_for_it_alone`). Open: the step that uses it, a check before `settle` in `conformance.trade`, makes `tests/unit/test_conformance.py::test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named` count two checks (`apart == [frozenset(), frozenset()]`), a file outside this card's claim. Request: re-card with that test in the claim.
+
+## 1 Dec - conformance checks, settles, then checks (PAPER lane, paper-settle-before-check, step 2)
+`conformance.trade` runs `clearance.check` before `settle`, so the settling sale of its own held line (which the check, since #2773, counts as settling for the conformance door alone) finds a clean newest check today and is no longer refused "not checked today"; the check after settle is kept and finds the account quiet. Options: the three of 1 Dec above; chosen (c) complete. The desk's own gate is unchanged and no line is special-cased. `tests/unit/test_conformance.py::test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named` now counts the two checks. Open: a real London run to see 33 SMGB sold.
+
+## 1 Dec - every gap in EPON's inputs answered by its kind (RUNGS lane, rungs-epon-gaps)
+Seen: the 30 Nov rehearsal refused at its pre-flight, '16784 gaps ... first AMCR has no bar on 2019-06-07'. Sampled on today's store (41,200 cells, the greenkeeper's file of 440 lines' named holes): the 16,784 are all holes the greenkeeper asked every source for and none holds, on 137 lines, so the set now leaves those lines' cells out, each named (R-RUNNER-575). By kind: 828 before a line's first bar in its window (a listing or a symbol change: PPH 818, SRE 8, AMCR 2), 5,461 on days five or more lines lack (2012-05-28 alone on 25 London lines: a real LSE session, the bank holiday moved to 4 June that year, so a source's hole, not a holiday the calendar lacks; none of that kind found), 10,495 lone broker holes. One gap was left: AMCR (Amcor's NYSE listing, 11 June 2019, after its index entry of 7 June; thin pre-listing bars back to 2012): its 7 and 10 June were named, yet the set still refused, because the named-hole reader counted from the line's first bar in the window and the pre-flight from the window's start: two homes for one window (pattern 14's debt). Options: (a) both from the window's start, one function (`market.holes`), so a named hole before a listing leaves the line out, named; (b) both from the first bar in the window, which would judge around an unnamed leading hole the writer could fill (refused, A2); (c) start each cell at its line's listing, which needs a listing date in reference data outside this lab. Chosen (a). The store's set now passes its pre-flight, 2,740 cells of 137 lines left out, each named, AMCR among them ('2 sessions no source holds, the first 2019-06-07'). Seen red first: `tests/unit/test_lab_folds.py::test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule`. Open: (c), so a line listed days after its window starts is judged from its listing instead of left out.
+
+## 1 Dec - conformance cannot trade beside the zoo from desk/conformance.py alone (PAPER lane, paper-conformance-beside-zoo)
+
+The run drops every plain line the desk holds (`_plain`), so a zoo holding all seven US lines leaves it none (19:42, 19:57 Tue 1 Dec). Options: (a) trade beside the desk holding, its shares taken from the run door's view (a `Beside` apart) - built and driven, then REJECTED by a blind review (Fable, 631a5785) with two blocking faults, both outside this claim: (1) `reports.ours` (desk/reports.py:181) reads any order or fill on a symbol in `door.apart.holdings` as another desk's, so the run's own fill is never booked, `Paper.place` raises Unprotected after the buy filled, its client-223 stop is named foreign and one share is orphaned at the broker, which the next run's `tape.share` would absorb as the desk's (account 6 against the desk's book of 5: the desk's own day check would refuse every order, pattern 20); (2) `tape.share` (desk/conformance_tape.py) names an overlap when the broker's shares differ from the run's book on a line, and returns BARRED before settle, so a leftover on a desk-held line is never sold. Also the zoo's stops rest under client 224, which `busy` and `Apart.without` (client 222 only) do not see, so a zoo-held line under a zoo stop is still barred by the day check. (b) a line the zoo never takes, carded to its owner (the zoo's lane): a run needs one line of each market kept free of the zoo. (c) fix reports.ours and tape.share to take the desk's share as shares, not as a symbol, and see zoo stops by client 224. Chosen: (a) is not landed (nothing changed in desk/); the box ends BLOCKED. Recommended route: (c), carded with files desk/conformance.py, desk/conformance_tape.py, desk/reports.py, their tests, with a contract test through the real `placing.Paper` and `clearance.differences` on a held line (the new test must fail on the pretend broker's fake door, which is why this attempt's test passed); (b) is the fallback.

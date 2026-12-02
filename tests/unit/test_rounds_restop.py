@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,9 +12,11 @@ import test_placing as tp
 from test_reports import AAPL, IITU
 from test_running import DAY, FLAT_, MON, _desk
 
-from desk import book, day, restop, rounds, running_notes
+from desk import book, day, restop, rounds, running_notes, venues
+from desk.bars import Five, writing
 from desk.book_parts import keep
 from desk.broker import Fill
+from desk.lines import YARDSTICK
 from desk.orders import Refused, Sale
 
 
@@ -34,6 +37,35 @@ def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
     for venue in ("LSE", "US", "LSE"):  #: the last round finds the levels kept
         rounds._round(_desk(tmp_path)[0], Broker(), venue, MON)  # type: ignore[arg-type]
     assert sent == [("IB1T", Decimal("4.39425")), ("MSTR", Decimal("94.428"))]
+
+
+def test_a_round_hands_the_day_each_lines_live_price_from_the_fast_store(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R-MONEY-74: the latest ended five-minute bar today; none before one ends, never old."""
+    seen: list[object] = []
+
+    def trade(*_: object, live: object, **__: object) -> tuple[()]:
+        seen.append(live)
+        return ()
+
+    monkeypatch.setattr(day, "trade", trade)
+    monkeypatch.setattr(restop, "move", lambda *_: {})
+    desk, _ = _desk(tmp_path)
+    opened = venues.hours("LSE", MON.date()).open
+    prior = venues.hours("LSE", venues.sessions("LSE", date(2026, 11, 1), MON.date())[-2]).open
+    hot = tmp_path / "live.db"
+    with writing(hot) as store:  #: yesterday's, the first, the last ended, and one still forming
+        at = {
+            prior: 9,
+            opened: 2,
+            opened + timedelta(minutes=25): 3,
+            opened + timedelta(minutes=30): 4,
+        }
+        store.five(YARDSTICK, [Five(t, *(Decimal(p),) * 4, 1) for t, p in at.items()])
+    for minutes in (3, 30, 32):  #: no bar of today ended yet; one ends exactly now; one forming
+        rounds._round(replace(desk, hot=hot), None, "LSE", opened + timedelta(minutes=minutes))  # type: ignore[arg-type]
+    assert seen == [{}, {"VUAG": Decimal(3)}, {"VUAG": Decimal(3)}]
 
 
 def test_a_held_line_left_out_of_a_round_is_told_apart_with_its_stop(
