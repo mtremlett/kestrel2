@@ -27,10 +27,10 @@ BARS = {
 
 def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_path: Path) -> None:
     free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
+    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     standing = day.standing(tmp_path, TUE)
-    assert standing == Standing(Decimal(300), Decimal(300), 0)
+    assert standing == Standing(Decimal(500), Decimal(500), 0)
     broker, order = Pretend(BARS, {}), Order("o-1", A, 1, *map(Decimal, (50, 1, 45)))
     broker.open(TUE)
     try:
@@ -65,7 +65,7 @@ def test_a_held_leveraged_lines_exposure_is_at_its_leverage_and_caps_the_next_bu
 
 def test_a_day_that_opens_past_a_loss_limit_tells_him_once_a_drawdown_alert(tmp_path: Path) -> None:
     free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
+    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     told: list[tuple[str, str]] = []
     for _ in range(2):

@@ -30,10 +30,10 @@ def _standing(day: int = 0, week: int = 0, lines: int = 0) -> Standing:
 
 
 def test_the_gate_refuses_past_a_loss_limit_or_a_fifth_new_line_and_buys_under_all_three() -> None:
-    orders.gate(_buy("A"), TEN_K, {}, _standing(199, 499, 3))  #: under all three buys
+    orders.gate(_buy("A"), TEN_K, {}, _standing(399, 999, 3))  #: under all three buys
     for standing, named in (
-        (_standing(day=200), "day-loss limit"),
-        (_standing(week=500), "week-loss limit"),
+        (_standing(day=400), "day-loss limit"),
+        (_standing(week=1000), "week-loss limit"),
         (_standing(lines=4), "4 new lines"),
     ):
         with pytest.raises(Refused, match=named):
@@ -41,8 +41,8 @@ def test_the_gate_refuses_past_a_loss_limit_or_a_fifth_new_line_and_buys_under_a
     orders.gate(
         _buy("A"), TEN_K, {"A": 5}, _standing(lines=4)
     )  #: more of a held line is no new line
-    with pytest.raises(Refused, match="200 pounds lost in the last session"):
-        orders.gate(_buy("A"), TEN_K, {"A": 5}, _standing(day=200))
+    with pytest.raises(Refused, match="400 pounds lost in the last session"):
+        orders.gate(_buy("A"), TEN_K, {"A": 5}, _standing(day=400))
     with pytest.raises(ValueError, match="never below"):
         _standing(day=-1)
     with pytest.raises(ValueError, match="limits of"):
@@ -66,7 +66,9 @@ def test_no_sequence_of_fills_lets_a_fifth_new_line_or_a_buy_past_a_loss_limit_t
                 orders.gate(_buy(symbol), TEN_K, held, standing)
             except Refused:
                 continue
-            assert day < 200 and week < 500, "a buy went through past a loss limit"
+            assert (
+                day < TEN_K.capital * TEN_K.day_loss and week < TEN_K.capital * TEN_K.week_loss
+            ), "a buy went through past a loss limit"
             lines += symbol not in held
             held[symbol] = held.get(symbol, 0) + 10
             assert lines <= 4, "a fifth new line went through"
@@ -76,11 +78,11 @@ def test_on_paper_a_drawdown_alerts_and_records_would_have_halted_and_never_halt
     tmp_path: Path,
 ) -> None:
     assert halt.drawdown(tmp_path, NOW, _standing(199, 499), TEN_K) is None
-    alert = halt.drawdown(tmp_path, NOW, _standing(day=250), TEN_K)
+    alert = halt.drawdown(tmp_path, NOW, _standing(day=450), TEN_K)
     assert alert is not None and "DRAWDOWN ALERT" in alert and "day-loss limit" in alert
-    assert halt.drawdown(tmp_path, NOW, _standing(day=250), TEN_K) == alert  #: once recorded
+    assert halt.drawdown(tmp_path, NOW, _standing(day=450), TEN_K) == alert  #: once recorded
     assert len((tmp_path / halt.WOULD).read_text(encoding="utf-8").splitlines()) == 2
-    assert "week-loss limit" in str(halt.drawdown(tmp_path, NOW, _standing(week=600), TEN_K))
+    assert "week-loss limit" in str(halt.drawdown(tmp_path, NOW, _standing(week=1100), TEN_K))
     assert halt.kept(tmp_path) == halt.in_force(tmp_path) == ()  #: no halt, so it still trades
     orders.gate(_buy("A"), TEN_K, {})  #: and nothing in the gate stopped it
 
