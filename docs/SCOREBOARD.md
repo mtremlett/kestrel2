@@ -1340,3 +1340,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2754 RUNGS rungs-market-first-day: a cell on its market's first bar is judged from day two, a late market still a FAULT (+18 lines).
 | 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2757 RUNGS rungs-canary-faults: the EPON canary on its fixture, every EPON rule, 0 of 40 cells FAULT, published.
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2778 RUNGS rungs-epon-gaps: EPON's pre-flight passes on the store; 137 lines with holes no source holds are left out and named.
+| 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2784 RUNGS R-RUNNER-500 measured: Faber off by a month's lag (7.82% vs 10.18%), waits on MONEY and DATA.
