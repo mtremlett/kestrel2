@@ -10,6 +10,7 @@ refuses any other, so each message it reads has one known shape."""
 
 from __future__ import annotations
 
+import contextlib
 import re
 import socket
 import struct
@@ -303,8 +304,12 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
     ):
         try:
             answer = talk(wire, link.sendall)
-            link.shutdown(socket.SHUT_WR)
-            wire.read()  # bounded: a socket's last news, to the gateway's close, not a file
+            # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
+            # answer (maybe a sent order's) standing, and a still-held id is named at the next
+            # connect by its 326. Either way the answer is never lost to the close.
+            with contextlib.suppress(ConnectionError, TimeoutError):  # reason: see above
+                link.shutdown(socket.SHUT_WR)
+                wire.read()  # bounded: a socket's last news, to the gateway's close, not a file
             return answer
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))

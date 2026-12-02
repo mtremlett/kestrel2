@@ -406,7 +406,7 @@ class _Gateway(io.BytesIO):
 
     def __init__(self) -> None:
         super().__init__(_wire(HELLO).getvalue())
-        self.mine = ""
+        self.mine, self.shut = "", False
 
     def makefile(self, _mode: str) -> _Gateway:
         return self
@@ -423,11 +423,13 @@ class _Gateway(io.BytesIO):
             self.seek(at)
 
     def shutdown(self, _how: int) -> None:
-        return None
+        self.shut = True  # the desk's side is closed: only now does the gateway close its own
 
     def read(self, size: int | None = -1) -> bytes:
         data = super().read(size)
         if data == b"" and size != 0:
+            if not self.shut:
+                raise TimeoutError("timed out")  # the gateway waits on the desk to hang up
             self.taken.discard(self.mine)  # the gateway's side is closed: the id is free
         return data
 
@@ -443,6 +445,19 @@ def test_a_conversation_back_to_back_under_one_client_id_is_answered(
     _Gateway.taken.add(str(paper.DESK))
     with news:  # a 326 at connect stays a refusal that names it
         paper.read(door)
+
+
+def test_an_answer_stands_when_the_gateway_resets_or_stays_silent_at_its_close(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for fault in (ConnectionResetError, TimeoutError):
+        link = _Gateway()
+        link.taken.clear()
+        link.shutdown = lambda _how, fault=fault: (_ for _ in ()).throw(fault("closed"))  # type: ignore[method-assign,misc]
+        monkeypatch.setattr(
+            socket, "create_connection", lambda *_a, link=link, **_k: nullcontext(link)
+        )
+        assert paper.read(paper.Door(paper.DESK + 1)) == Account((), ())
 
 
 def test_the_step_time_holds_seven_fill_waits_beside_its_margin() -> None:
