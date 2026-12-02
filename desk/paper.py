@@ -10,10 +10,12 @@ refuses any other, so each message it reads has one known shape."""
 
 from __future__ import annotations
 
+import contextlib
 import re
 import socket
 import struct
 import sys
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -46,6 +48,11 @@ SECONDS = 30
 #: trades-london-20261123-0835.csv), filled in a second at 09:06: the real side's wait and
 #: withdrawal are true; the pretend broker, filling at once, is the side that differs.
 FILL_SECONDS = 120
+#: The most, in all, the desk waits for the gateway to close its side after a good conversation:
+#: one deadline however the gateway trickles. A gateway that ignores the half-close costs this per
+#: conversation, a step's several of them beside STEP_MARGIN (pattern 24); a debt, not yet summed.
+CLOSE_SECONDS = 2
+CLOSE_BYTES = 4096
 #: The desk step's time (the runner kills it after this) and the margin kept beside the fills.
 STEP_SECONDS, STEP_MARGIN = 900, 60
 #: The most market orders one round sends, each waiting FILL_SECONDS inside the step (pattern 24).
@@ -292,15 +299,35 @@ def converse(wire: BinaryIO, send: Send, door: Door | None = None) -> Account:
     return Account(tuple(holdings), tuple(told.values()))
 
 
+def _drain(link: socket.socket) -> None:
+    """Read the gateway's last news to its close, giving it CLOSE_SECONDS in all."""
+    end = time.monotonic() + CLOSE_SECONDS
+    while (left := end - time.monotonic()) > 0:
+        link.settimeout(left)
+        if not link.recv(
+            CLOSE_BYTES
+        ):  # the socket, not the file: a file that timed out reads no more
+            return
+
+
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
-    It dials the paper port and no other."""
+    It dials the paper port and no other. A conversation that went well ends only when the
+    gateway has closed its side: the desk shuts its own and reads on to the end, so the client
+    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec)."""
     with (
         socket.create_connection((HOST, PORT), timeout=seconds) as link,
         link.makefile("rb") as wire,
     ):
         try:
-            return talk(wire, link.sendall)
+            answer = talk(wire, link.sendall)
+            # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
+            # answer (maybe a sent order's) standing, and a still-held id is named at the next
+            # connect by its 326. Either way the answer is never lost to the close.
+            with contextlib.suppress(OSError):  # reason: see above
+                link.shutdown(socket.SHUT_WR)
+                _drain(link)
+            return answer
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
