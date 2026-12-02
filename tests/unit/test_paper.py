@@ -231,7 +231,9 @@ def test_the_door_dials_the_paper_port_on_this_machine_and_no_other(
     dialled: list[object] = []
     sent: list[bytes] = []
     answer = _wire(HELLO, ACCOUNTS, READY, HELD, *ENDS)
-    link = SimpleNamespace(makefile={"rb": answer}.__getitem__, sendall=sent.append)
+    link = SimpleNamespace(
+        makefile={"rb": answer}.__getitem__, sendall=sent.append, shutdown=lambda _how: None
+    )
 
     def dial(address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:
         dialled.extend((address, timeout))
@@ -394,6 +396,53 @@ def test_a_wait_that_runs_out_names_the_call_and_its_seconds(
 
     with pytest.raises(TimeoutError, match=r"silent waited 7 s at each step: timed out"):
         paper.dial(silent, 7)
+
+
+class _Gateway(io.BytesIO):
+    """A gateway that frees a client id only once it has closed its side: it does so when the
+    desk has shut its own and read to the end. It is its own socket, wire and listener."""
+
+    taken = set[str]()
+
+    def __init__(self) -> None:
+        super().__init__(_wire(HELLO).getvalue())
+        self.mine = ""
+
+    def makefile(self, _mode: str) -> _Gateway:
+        return self
+
+    def sendall(self, data: bytes) -> None:
+        if data[4:6] == b"71":  # the start: its third field is the client id
+            self.mine = data[4:].split(b"\0")[2].decode()
+            news = ("4", "2", "-1", "326", "client id already in use", "")
+            told = (ACCOUNTS, NEXT, *ENDS) if self.mine not in self.taken else (news,)
+            self.taken.add(self.mine)
+            at = self.tell()
+            self.seek(0, 2)
+            self.write(_wire(*told).getvalue())
+            self.seek(at)
+
+    def shutdown(self, _how: int) -> None:
+        return None
+
+    def read(self, size: int | None = -1) -> bytes:
+        data = super().read(size)
+        if data == b"" and size != 0:
+            self.taken.discard(self.mine)  # the gateway's side is closed: the id is free
+        return data
+
+
+def test_a_conversation_back_to_back_under_one_client_id_is_answered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _Gateway.taken.clear()
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(_Gateway()))
+    door = paper.Door(paper.DESK)
+    assert paper.read(door) == paper.read(door) == Account((), ())
+    news = pytest.raises(ConnectionError, match="326: client id already in use")
+    _Gateway.taken.add(str(paper.DESK))
+    with news:  # a 326 at connect stays a refusal that names it
+        paper.read(door)
 
 
 def test_the_step_time_holds_seven_fill_waits_beside_its_margin() -> None:

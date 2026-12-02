@@ -294,13 +294,18 @@ def converse(wire: BinaryIO, send: Send, door: Door | None = None) -> Account:
 
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
-    It dials the paper port and no other."""
+    It dials the paper port and no other. A conversation that went well ends only when the
+    gateway has closed its side: the desk shuts its own and reads on to the end, so the client
+    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec)."""
     with (
         socket.create_connection((HOST, PORT), timeout=seconds) as link,
         link.makefile("rb") as wire,
     ):
         try:
-            return talk(wire, link.sendall)
+            answer = talk(wire, link.sendall)
+            link.shutdown(socket.SHUT_WR)
+            wire.read()  # bounded: a socket's last news, to the gateway's close, not a file
+            return answer
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
