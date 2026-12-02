@@ -1056,12 +1056,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
       {id: money-simcity-gap-stops; files: desk/simcity_parts.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
-- [ ] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
+- [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
       book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a
       book that was not the broker's. Reproduce world 15 first (A2) and say whether the desk or the incident is
       wrong; fix at the source. Money path: A6 blind review. Gate, written first, red on main
       {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
+      Done in #2790 (coordinator 481, 2 Dec: its check green on main 4f1483a8; blind APPROVE e5e31b90).
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
