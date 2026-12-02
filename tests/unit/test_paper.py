@@ -411,6 +411,7 @@ class _Gateway(io.BytesIO):
         super().__init__(_wire(HELLO).getvalue())
         self.mine, self.shut = "", False
         self.fault: type[Exception] | None = None
+        self.waits: list[float] = []
 
     def makefile(self, _mode: str) -> _Gateway:
         return self
@@ -426,8 +427,8 @@ class _Gateway(io.BytesIO):
             self.write(_wire(*told).getvalue())
             self.seek(at)
 
-    def settimeout(self, _seconds: float) -> None:
-        pass
+    def settimeout(self, seconds: float) -> None:
+        self.waits.append(seconds)
 
     def shutdown(self, _how: int) -> None:
         self.shut = True  # the desk's side is closed: only now does the gateway close its own
@@ -467,6 +468,22 @@ def test_an_answer_stands_when_the_gateway_resets_or_stays_silent_at_its_close(
             socket, "create_connection", lambda *_a, link=link, **_k: nullcontext(link)
         )
         assert paper.read(paper.Door(paper.DESK + 1)) == Account((), ())
+
+
+def test_a_gateway_that_trickles_at_its_close_is_given_the_close_wait_in_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Trickle(_Gateway):
+        def read(self, size: int | None = -1) -> bytes:
+            return super().read(size) or (b"x" if self.shut else b"")
+
+    clock = iter(range(1000))
+    monkeypatch.setattr("desk.paper.time", SimpleNamespace(monotonic=lambda: next(clock) * 0.5))
+    link = Trickle()
+    link.taken.clear()
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
+    assert paper.read(paper.Door(paper.DESK)) == Account((), ())
+    assert link.waits and max(link.waits) <= paper.CLOSE_SECONDS
 
 
 def test_the_step_time_holds_seven_fill_waits_beside_its_margin() -> None:

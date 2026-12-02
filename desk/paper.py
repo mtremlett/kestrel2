@@ -15,6 +15,7 @@ import re
 import socket
 import struct
 import sys
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -47,10 +48,9 @@ SECONDS = 30
 #: trades-london-20261123-0835.csv), filled in a second at 09:06: the real side's wait and
 #: withdrawal are true; the pretend broker, filling at once, is the side that differs.
 FILL_SECONDS = 120
-#: How long the desk waits, per read, for the gateway to close its side after a good conversation:
-#: seven orders of it sit inside STEP_MARGIN (pattern 24), and the drain is one bounded read.
+#: The most, in all, the desk waits for the gateway to close its side after a good conversation:
+#: one deadline however the gateway trickles, seven orders of it inside STEP_MARGIN (pattern 24).
 CLOSE_SECONDS = 2
-CLOSE_BYTES = 65536
 #: The desk step's time (the runner kills it after this) and the margin kept beside the fills.
 STEP_SECONDS, STEP_MARGIN = 900, 60
 #: The most market orders one round sends, each waiting FILL_SECONDS inside the step (pattern 24).
@@ -297,6 +297,15 @@ def converse(wire: BinaryIO, send: Send, door: Door | None = None) -> Account:
     return Account(tuple(holdings), tuple(told.values()))
 
 
+def _drain(link: socket.socket, wire: BinaryIO) -> None:
+    """Read the gateway's last news to its close, giving it CLOSE_SECONDS in all."""
+    end = time.monotonic() + CLOSE_SECONDS
+    while (left := end - time.monotonic()) > 0:
+        link.settimeout(left)
+        if not wire.read(1):  # one byte asked: one receive, so the deadline is judged at each
+            return
+
+
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
@@ -312,9 +321,8 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
             with contextlib.suppress(OSError):  # reason: see above
-                link.settimeout(CLOSE_SECONDS)
                 link.shutdown(socket.SHUT_WR)
-                wire.read(CLOSE_BYTES)  # the gateway's last news, to its close; at most this much
+                _drain(link, wire)
             return answer
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))
