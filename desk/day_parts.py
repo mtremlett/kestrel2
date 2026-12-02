@@ -15,7 +15,7 @@ from desk import book, day_money, halt, venues
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import LINES, Line
-from desk.orders import Charges, Settings, is_zoo, moves, order_id_of
+from desk.orders import Charges, Settings, charges, is_zoo, leg_of, moves, order_id_of
 from desk.risk import Standing
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -220,11 +220,24 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
 
 
 def _zoo_made(root: Path) -> dict[date, Decimal]:
-    """The zoo's pounds after every cost by the day each of its round trips closed."""
-    made = dict[date, Decimal]()
+    """The zoo's pounds by day: each closed round trip's gross on the day it closed, and every
+    cost of every zoo fill on the day it filled, so its commissions and its trades still open
+    are the zoo's (O209), never the desk's."""
+    made, known, rates = (
+        dict[date, Decimal](),
+        {ln.symbol: ln for ln in LINES},
+        book.rates_kept(root),
+    )
     for trip in book.round_trips(root, LINES):
         if is_zoo(trip.buy.order_id):
-            made[trip.sell.day] = made.get(trip.sell.day, Decimal(0)) + trip.profit
+            made[trip.sell.day] = made.get(trip.sell.day, Decimal(0)) + trip.gross
+    for f in book.fills(root):
+        if is_zoo(f.order_id):
+            line, shares = known[f.symbol], abs(f.quantity)
+            fee = charges(
+                line, leg_of(f.order_id, f.quantity), shares, f.price, rates[f.day, line.currency]
+            )
+            made[f.day] = made.get(f.day, Decimal(0)) - fee.total
     return made
 
 

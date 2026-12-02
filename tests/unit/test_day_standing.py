@@ -213,6 +213,10 @@ def test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines(
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
     assert theirs.day_loss > 0 and ours.day_loss + theirs.day_loss == 300  # one record, split
+    fee = book.dealt(tmp_path, LINES, MON, date.min, 0)[1].total
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(replace(lost, profit=-fee))])
+    ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
+    assert ours.day_loss == 0 and theirs.day_loss == fee > 0  # O209: costs stay the zoo's
 
 
 def test_the_zoos_holdings_never_fill_the_desks_five_nor_the_desks_the_zoos(tmp_path: Path) -> None:
@@ -409,6 +413,7 @@ def test_a_round_sends_only_what_the_steps_time_allows_and_carries_the_rest(
         root, broker = tmp_path / str(n), Pretend(bars, faults)
         monkeypatch.setattr(paper, "MAX_ORDERS", cap)
         broker.open(MON)
+        book.record_rates(root, MON, rates)
         for rule, line in zip(seeded, lines[2:], strict=False):
             book.send(
                 root,
