@@ -236,6 +236,7 @@ def test_the_door_dials_the_paper_port_on_this_machine_and_no_other(
         sendall=sent.append,
         shutdown=lambda _how: None,
         settimeout=int,
+        recv=lambda _n: b"",
     )
 
     def dial(address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:
@@ -426,6 +427,9 @@ class _Gateway(io.BytesIO):
             self.seek(0, 2)
             self.write(_wire(*told).getvalue())
             self.seek(at)
+
+    def recv(self, size: int) -> bytes:
+        return self.read(size)
 
     def settimeout(self, seconds: float) -> None:
         self.waits.append(seconds)
