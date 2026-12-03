@@ -58,6 +58,10 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none(tmp_path
     single = replace(seen[2], answer=Answer.THIN, t=None, trades=(once,))
     assert hand_choice.best([loser, earner, single]) is earner
     assert hand_choice.best([loser, replace(single, trades=()), single]) is single
+    #: a rule whose trades earned after costs, its t below nothing, beats one trade's loss
+    lost_once = next(p for v in seen for p in v.trades if p.gain < 0)
+    earned = replace(earner, t=Decimal("-0.1"), trades=(once,))
+    assert hand_choice.best([replace(single, trades=(lost_once,)), earned]) is earned
     assert [c.trials for c in won.luck] == [len(TREND_RULES)] * len(TREND_RULES)
     #: B3: the choice made at the newest fold's start is the same without any bar after it
     cut = [bar for bar in held if bar.day <= newest.end]

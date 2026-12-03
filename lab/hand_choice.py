@@ -44,20 +44,20 @@ def tried(
     )
 
 
-def best(verdicts: Sequence[Verdict]) -> Verdict:
-    """The verdict that earned best in-sample: a pass first, then the most standard errors of mean
-    gain after costs, a missing t (under two trades) as nothing, then the most gained after costs;
-    of a tie, the first. Never `rung.standing`, the worst fold's key, which ranks a thin loser
-    above a well-tried earner and any measured loss above a single trade's gain."""
+def gained(verdict: Verdict) -> Decimal:
+    """Pounds its trades made after costs, summed."""
     with localcontext(ARITHMETIC):
-        return max(
-            verdicts,
-            key=lambda v: (
-                v.answer is Answer.PASS,
-                v.t or 0,
-                sum((p.gain for p in v.trades), Decimal(0)),
-            ),
-        )
+        return sum((p.gain for p in verdict.trades), Decimal(0))
+
+
+def best(verdicts: Sequence[Verdict]) -> Verdict:
+    """The verdict that earned best in-sample: a pass first, then one whose trades earned after
+    costs, then the most standard errors (a missing t, under two trades, as nothing), then the most
+    gained; of a tie, the first. Never `rung.standing`, the worst fold's key, which ranks a thin
+    loser above a well-tried earner; nor t alone, which counts each trade's planted stop (G2)."""
+    return max(
+        verdicts, key=lambda v: (v.answer is Answer.PASS, gained(v) > 0, v.t or 0, gained(v))
+    )
 
 
 @dataclass(frozen=True)
