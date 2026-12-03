@@ -56,7 +56,7 @@ from desk import (
 )
 from desk.book import Switch
 from desk.gateway import Known, State
-from desk.lines import LINES
+from desk.lines import TRADED
 from desk.listing import Listing, Unlisted
 from desk.running_notes import (
     DAY,
@@ -90,7 +90,7 @@ def _collect(desk: Desk, broker: placing.Paper, now: datetime) -> None:
     """The ledger takes the broker's fills, the day's rates kept first so that a stop sold past
     the gap limit is found whichever caller reads it, and buying is halted (book.collect)."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
-    book.collect(desk.root, broker, LINES, desk.room, lambda n, w: _note(desk.root, now, n, w))
+    book.collect(desk.root, broker, TRADED, desk.room, lambda n, w: _note(desk.root, now, n, w))
 
 
 def _clean(
@@ -163,6 +163,12 @@ def _paper(desk: Desk, listings: Mapping[str, Listing | Unlisted], now: datetime
     return placing.Paper(listings, desk.root, lambda: now, desk.door)
 
 
+def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
+    """Each line the master trades (lines.TRADED) as the paper broker lists it today, so an order
+    on any of them can be placed."""
+    return listing.kept(desk.root, now, TRADED, desk.door)
+
+
 def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     """What a step owes of a ready gateway, in the module's order; the paper account is asked
     only when something is owed. Each round and record has the check before it, the drill first."""
@@ -179,7 +185,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     check = bool(due or owed or live or again) or (awake and not checked)
     if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
         return
-    broker = _paper(desk, listings := listing.kept(root, now, LINES, desk.door), now)
+    broker = _paper(desk, listings := _listed(desk, now), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     _collect(desk, broker, now)
     _stand(root, broker, now)
@@ -248,7 +254,7 @@ def step(desk: Desk, now: datetime) -> None:
                 desk.held(now.date())[0],
                 now,
                 desk.post,
-                door=lambda: _paper(desk, listing.kept(desk.root, now, LINES, desk.door), now),
+                door=lambda: _paper(desk, _listed(desk, now), now),
             )
         except Exception as failed:  # noqa: BLE001 - no round goes unseen; the rest is done
             unseen = failed

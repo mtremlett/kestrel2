@@ -152,4 +152,7 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
     every = (*LINES, *STUDIED, *POLLED_LINES)
     assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
-    assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"
+    assert set(STUDIED) <= set(POLLED_LINES), "the polled rounds keep their bars hot"
+    assert {(ln.isa, ln.retail) for ln in STUDIED} == {
+        (None, None)
+    }, "unknown, named, never guessed"

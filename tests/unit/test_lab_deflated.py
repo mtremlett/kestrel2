@@ -49,6 +49,17 @@ def _bell(seed: int, edge: float, trades: int = 40) -> Verdict:
     return _verdict([rng.gauss(edge, 0.02) for _ in range(trades)], name=str(seed))
 
 
+def _own(lines: Sequence[Verdict]) -> frozenset[str]:
+    """The lines' own trials alone: a family nothing else was ever entered in."""
+    return frozenset(trials.name(one.key.cell) for one in lines)
+
+
+def _pool(firsts: Sequence[Verdict], family: frozenset[str]) -> verdict.Pool:
+    """A rule's pool of these first rungs, each entered under the name it is judged by."""
+    cells = {one.key.cell: one for one in firsts}
+    return verdict.Pool([], cells, "", False, family, {c: trials.name(c) for c in cells})
+
+
 def test_the_deflated_sharpe_is_the_published_one() -> None:
     #: Bailey and Lopez de Prado's own worked case: the best of 100 trials, a yearly Sharpe
     #: of 2.5 on 1,250 days, the trials' yearly Sharpes spread by a variance of a half
@@ -162,7 +173,7 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
         _verdict(g, 0.33, n, line, 3)
         for g, n, line in ((twin, "1", VUSA), (twin, "2", AAPL), (other, "3", NVDA))
     ]
-    judged = deflated.judge_lines(lines)
+    judged = deflated.judge_family(lines, _own(lines))
     looks = trials.clusters(trials.daily(lines), 0)
     assert (looks.trials, looks.held, looks.days) == (2, 3, 122)
     assert [j.luck.trials for j in judged] == [3, 3, 3], "the set's own lines, not 3,435"
@@ -172,9 +183,10 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
     assert bars == pytest.approx([0.1166, 0.7602, 0.2354, 0.1145, 0.9971, 0.0008], abs=1e-4)
     assert judged[2].luck.chance * 3435 > luck.FAMILY, "charged every line ever, it would fail"
     refused = replace(_verdict(other, 0.5, "7", NVDA, 3), refusal="too big at this capital")
-    pool = verdict.Pool([], {one.key.cell: one for one in (*lines, refused)}, "", False)
+    pool = _pool([*lines, refused], _own(lines))
     assert [pool.among(one.key.cell) for one in lines] == list(judged), "the pool's lines, once"
-    *both, idle = deflated.judge_lines([*lines[:2], _verdict([], 0.33, "4", NVDA)])
+    thin = [*lines[:2], _verdict([], 0.33, "4", NVDA)]
+    *both, idle = deflated.judge_family(thin, _own(thin))
     assert (idle.least, idle.luck.trials) == (Answer.FAULT, 3) and (both[0].bar or 1) < (
         bars[0] or 0
     )
@@ -183,13 +195,13 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
         pool.among(rsi.key.cell)
     for odd in ([], [*lines[:2], rsi]):
         with pytest.raises(ValueError, match="one rule's"):
-            deflated.judge_lines(odd)
+            deflated.judge_family(odd, _own(odd))
     with pytest.raises(ValueError, match="not one set"):
         trials.daily([lines[0], lines[0]])
     longer = trials.daily([lines[0], _verdict(twin, 1, "5", NVDA, 3)])  #: one window, aligned
     assert [len(row) for row in longer.values()] == [366, 366]
     assert len({tuple(row) for row in longer.values()}) == 1, "day for day on the span"
-    sour = verdict.Pool([], {one.key.cell: one for one in (lines[0], rsi)}, "", False)
+    sour = _pool([lines[0], rsi], _own([lines[0], rsi]))
     for _ in range(2):  #: the set's failure remembered, as `fold` remembers its own
         with pytest.raises(ValueError, match="one rule's"):
             sour.among(rsi.key.cell)
@@ -216,7 +228,8 @@ def test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_in
         trials.enter(register, "q", [*entered, "rsi2_pullback y"])
     family = trials.family([first, var], "breakout_20_10")
     assert family == {*own, old, *grid}
-    alone, charged = deflated.judge_lines(lines), deflated.judge_family(lines, family)
+    assert trials.family([first, var], grid[0]) == family, "a variant's family is its row's"
+    alone, charged = deflated.judge_family(lines, _own(lines)), deflated.judge_family(lines, family)
     assert [one.luck.trials for one in (*alone, *charged)] == [2, 2, 5, 5], "the count printed"
     assert all((a.bar or 0) < (c.bar or 0) for a, c in zip(alone, charged, strict=True))
     (solo,) = deflated.judge_family(lines[:1], family)  #: one look measured, four without
@@ -226,6 +239,26 @@ def test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_in
             deflated.judge_family(*odd)
     with pytest.raises(ValueError, match="no family"):
         trials.family([], "breakout_20_10")
+    #: the verdict's own door: the pool hands the family, and the reason prints its count
+    looked = [_pool(lines, family).among(one.key.cell) for one in lines]
+    assert looked == list(charged)
+    said = verdict.named(lines[0], looked[0], "breakout_20_10")["luck"][1]
+    assert "times 5 trials of the breakout_20_10 family" in said
+    #: a line judged from its first bar was entered as asked, from the set's start: one trial,
+    #: counted once under either name; a line never entered in any register is refused
+    cells = [one.key.cell for one in lines]
+    asked = trials.name(replace(cells[1], start=date(2000, 1, 1)))
+    as_asked = verdict.Pool(
+        [],
+        dict(zip(cells, lines, strict=True)),
+        "",
+        False,
+        family - {own[1]} | {asked},
+        {cells[0]: own[0], cells[1]: asked},
+    )
+    assert [as_asked.among(c) for c in cells] == list(charged)
+    with pytest.raises(ValueError, match="never entered"):
+        _pool(lines, family - {own[1]}).among(cells[0])
 
 
 #: THE PROOFS OF RUNG 7 (R-RUNNER-135): the deflated Sharpe of a pick's gains against the count
