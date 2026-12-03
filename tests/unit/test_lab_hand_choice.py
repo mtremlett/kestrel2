@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 from test_lab_rung import POUND, _bars, _walk
@@ -12,6 +14,7 @@ from desk.lines import POUND as STERLING
 from desk.orders import Settings
 from lab import hand_choice, universe
 from lab.hand_signals import TREND_RULES
+from lab.rung import Answer
 
 EARNS, LOSES = universe.WATCHLIST[0], universe.WATCHLIST[2]  #: 3LGO and VUAG, both in pounds
 #: a planted edge after each breakout, and a walk that loses after one
@@ -35,6 +38,12 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none(tmp_path
     assert lost.rule is None and f"no rule earns its costs on {LOSES.symbol}" in lost.words
     assert written[0].startswith("hand choice, run ") and won.words in written
     assert lost.words in written and f"{universe.WATCHLIST[1].symbol}: not judged" in written[2]
+    #: a thin loser never outranks a well-tried earner that fell short of passing
+    earner, loser = (
+        replace(seen[0], answer=Answer.FAIL, t=Decimal("1.1")),
+        replace(seen[1], answer=Answer.THIN, t=Decimal("-4.4")),
+    )
+    assert hand_choice.best([loser, earner]) is earner
     assert [c.trials for c in won.luck] == [len(TREND_RULES)] * len(TREND_RULES)
     #: B3: the choice made at the newest fold's start is the same without any bar after it
     cut = [bar for bar in series if bar.day <= newest.end]

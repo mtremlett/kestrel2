@@ -3,7 +3,7 @@ ticker"): each of his hand rules (`hand_signals.TREND_RULES`) on each WATCHLIST 
 ladder's own cell and first rung after the desk's costs, walking forward over the ladder's folds.
 
 At each fold (`folds.cut`) every rule is judged on the history before it, the best there is chosen
-(`rung.standing`: the answer, then the standard errors; of a tie, the first rule), and the chosen
+(`best`: a pass, then the standard errors after costs; of a tie, the first rule), and the chosen
 rule alone is judged on the fold it never saw. A line's rule is the newest fold's choice. Its words
 carry the choices' out-of-sample mean gain after costs and their trades, the worst fold, and each
 rule tried with the luck rung's corrected chance (`luck.correct`, on the newest fold's in-sample
@@ -31,7 +31,7 @@ from lab.cell import Cell
 from lab.folds import Fold, Walked
 from lab.hand_signals import TREND_RULES  #: his three trend rules, in their order
 from lab.luck import Corrected
-from lab.rung import Priced, Rates, Verdict
+from lab.rung import Answer, Priced, Rates, Verdict
 
 
 def tried(
@@ -46,8 +46,10 @@ def tried(
 
 
 def best(verdicts: Sequence[Verdict]) -> Verdict:
-    """The verdict standing highest: its answer, then its standard errors; of a tie, the first."""
-    return max(verdicts, key=lambda v: rung.standing(v.answer, v.t))
+    """The verdict that earned best in-sample: a pass first, then the most standard errors of mean
+    gain after costs, a missing t lowest; of a tie, the first. Never `rung.standing`, the worst
+    fold's key, which ranks a thin loser above a well-tried earner short of a pass."""
+    return max(verdicts, key=lambda v: (v.answer is Answer.PASS, v.t is not None, v.t or 0))
 
 
 @dataclass(frozen=True)
