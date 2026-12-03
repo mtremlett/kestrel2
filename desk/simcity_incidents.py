@@ -8,13 +8,19 @@ held one, the hourly P&L on mixed bases."""
 from __future__ import annotations
 
 import csv
+import os
+import sqlite3
 from collections.abc import Sequence
+from contextlib import closing
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    book,
+    book_parts,
     command,
     conformance,
     conformance_parts,
@@ -325,4 +331,59 @@ def slow_step(life: _Life, on: date) -> None:
         vars(running)["step"] = real
     named = len(failed) == 1 and "TimeoutError" in failed[0]
     life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
+    life.live(on)
+
+
+ONE_READ = "the pound's rates, asked for a thousand times with the file unchanged, are read once"
+ASKS = 1000  #: more than a deep world's days and trips: each asked the rates file afresh
+
+
+def one_read(life: _Life, on: date) -> None:
+    """22 November, deep SimCity: no end in 7200 s, in the currency gain's loop over the trips,
+    each reading the rates file whole. The file unchanged, any number of asks must read it once."""
+    foreign = next(x for x in LINES if x.currency != "GBP")
+    home, parsed = life.desk / "one-read", list[Path]()
+    home.mkdir(exist_ok=True)
+    real, name = vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"]
+
+    def counted(path: Path) -> object:
+        parsed.append(path)
+        return real(path)
+
+    vars(book_parts)["RATES"] = "one-read-rates.csv"  # the world's own rates file is left alone
+    vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
+    try:
+        book.record_rates(home, on, {foreign.currency: Decimal(1)})
+        for _ in range(ASKS):
+            book.rate(home, foreign.currency, on)
+    finally:
+        vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"] = real, name
+    life.promise(ONE_READ, len(parsed) <= 1)
+    life.live(on)
+
+
+AUDIT_WAIT = "a reader behind a held write is refused by name after its limit, never a bare lock"
+
+
+def audit_waits(life: _Life, on: date) -> None:
+    """27 November, the store audit: its reader waited 5 s on a store another process held
+    ("database is locked"). The reader must end inside its limit in the named StoreWait, saying
+    its pid and the database, never in SQLite's bare word."""
+    hot = life.desk / "audit-bars.db"
+    with bars.writing(hot) as round_:
+        round_.daily(YARDSTICK, [Bar(on, *(Decimal(1),) * 4, 1)])
+    with closing(sqlite3.connect(hot.with_name(bars.HISTORY))) as old:
+        old.execute("DROP TABLE withdrawn")  #: the reader must now write the table: it waits
+    named, wait = False, bars.WAIT
+    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(hot.with_name(bars.HISTORY), isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            try:
+                bars.daily(hot, YARDSTICK)
+            except bars.StoreWait as busy:  #: the store's own word, its waiter and its database
+                named = f"pid {os.getpid()}" in str(busy) and bars.HISTORY in str(busy)
+    finally:
+        bars.WAIT = wait
+    life.promise(AUDIT_WAIT, named)
     life.live(on)

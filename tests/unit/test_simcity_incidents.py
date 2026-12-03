@@ -3,6 +3,8 @@ a scenario of its own: green when the desk refuses the day naming the line, red 
 
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,6 +18,7 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    book_parts,
     command,
     conformance,
     conformance_parts,
@@ -475,6 +478,21 @@ def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_
     assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
 
 
+def test_the_rates_asked_for_a_thousand_times_are_read_once_and_a_read_an_ask_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: the deep SimCity found no end in 7200 s, reading the rates file a trip."""
+    event = ((simcity_incidents.ONE_READ, simcity_incidents.one_read),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.ONE_READ not in str(result.broken)
+    assert simcity_incidents.ONE_READ in result.census["day.run"]
+    monkeypatch.setattr(book_parts, "read_once", lambda path, parse: parse(path))  #: no keeping
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.ONE_READ in broken for broken in result.broken)
+
+
 def _alone(patch: pytest.MonkeyPatch, when: str, event: tuple[str, Any]) -> list[object]:
     """The night given this one incident and no other, in its own slot; what it answered each
     day it was asked (False: still owed)."""
@@ -554,3 +572,18 @@ def test_a_day_opened_under_the_stop_leaves_an_incidents_conformance_run_still_o
     result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
     owed = [broken for broken in result.broken if event[0] in broken]  #: only ever owed, named
     assert False in said and True not in said and owed in ([], [f"never happened: {event[0]}"])
+
+
+def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """27 November: the store audit waited 5 s on a locked store; the door names the wait."""
+    event = ((simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.AUDIT_WAIT not in str(result.broken)
+    assert simcity_incidents.AUDIT_WAIT in result.census["day.run"]
+    monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
+        simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))

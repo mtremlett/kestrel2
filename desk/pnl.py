@@ -16,6 +16,7 @@ from pathlib import Path
 
 from desk import bars, book, halt, venues
 from desk.broker import Fill
+from desk.day_parts import records
 from desk.lines import YARDSTICK, Line
 from desk.orders import charges, leg_of, pennies
 from desk.store import Bar
@@ -112,6 +113,7 @@ def report(
     rates: Mapping[str, Decimal],
     capital: Decimal,
     mood: Mood,
+    own: Decimal | None = None,
 ) -> str:
     """The message: what was held at the last close (before), today's fills, each line's last
     close and newest bar price (last, absent when it has none today), the day's pounds per
@@ -119,7 +121,7 @@ def report(
     and a line held at the close are since that close (closed); a line bought today is since
     its average buy price, told "since bought"."""
     held, gain = _gain(lines, before, fills, closes, last, rates)
-    day = pennies(gain)
+    day = pennies(gain if own is None else own)
     since = f"since {closed:%a} close"
     moves, names = {}, {}
     for symbol, close in closes.items():
@@ -178,4 +180,36 @@ def told(
         mood = Mood.HALTED
     if book.killed(root):
         mood = Mood.KILLED
-    return report(now, closed, list(daily), before, fills, closes, last, rates, capital, mood)
+    own = _records_basis(root, daily, closes, last, rates, today)
+    return report(now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own)
+
+
+def _records_basis(
+    root: Path,
+    daily: Mapping[Line, Sequence[Bar]],
+    closes: Mapping[str, Decimal],
+    last: Mapping[str, Decimal],
+    rates: Mapping[str, Decimal],
+    today: date,
+) -> Decimal:
+    """The day's gain as the day's record (desk.day.publish) takes it, at the newest bars: what
+    is held now, less what the last record that carried a profit kept it worth, with the money
+    moved by every fill that record has not counted (book.dealt), after their costs."""
+    kept = [r for r in records(root) if r.profit is not None]
+    since, opened, counted = (
+        (kept[-1].day, kept[-1].worth, kept[-1].counted)
+        if kept
+        else (today - timedelta(days=1), Decimal(0), 0)
+    )
+    cash, costs = book.dealt(root, daily, today, since, counted)
+    money = {line.symbol: line.currency for line in daily}
+    worth = sum(
+        (
+            shares
+            * last.get(symbol, closes[symbol])
+            * (Decimal(1) if money[symbol] == "GBP" else rates[money[symbol]])
+            for symbol, shares in book.positions(root).items()
+        ),
+        Decimal(0),
+    )
+    return worth - opened + cash - costs.total

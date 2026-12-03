@@ -3468,3 +3468,32 @@ market's clean runs in a row, read from the soak ledger by `conformance_tape.str
 fault; a market open two rounds (the runner's every=900) with no run begun is said as a FAULT line. Seen red first:
 `test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off` (Alarm, the switch on). The
 switch pulled at 15:25 stays on until released; the code never releases it for itself.
+
+---
+
+## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
+
+**Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
+desk's shares and drops the desk's and zoo's orders), a held line is traded beside it, a desk or zoo order that is
+no stop bars only its own line. Built and green (the run traded VUAG beside a desk holding it; a contract test through
+`placing.on`, `paper.read` and `clearance.differences` saw only the run's 18 of 23 shares). (b) a line the zoo never takes,
+carded to its owner.
+
+**Decided: (c) is not landed; (b) is the route** (his "always go with recommended"; blind review, Fable, of 0e4b5e0e, BLOCK):
+1. A run that fails on a held line leaves the broker at desk + run shares against the run's own book: `tape.share` names
+   an overlap and bars every later run in both markets, the leftover never sold (the old rule was safe only because an
+   unheld line's 18 matched the book's 18).
+2. The desk's share is read once; a desk or zoo stop firing mid-run makes the door under-read the run's shares
+   (18 reads as 13), so the run's stop rests for the wrong shares and its last sale is refused.
+3. The run's own stop is an open order on the line: `placing.Paper._before` (the desk's door) refuses any desk or zoo
+   sale of that line while it rests, exactly where exits happen. That needs a change in `desk/placing.py`, outside this claim.
+4. A desk or zoo buy or stop move mid-run sizes its stop from the whole account (23, not 5): a stop over shares the desk
+   does not hold, which, fired, takes the account short and stops the day (pattern 20). `desk/placing.py` and
+   `desk/placing_parts.py` again.
+So the desk's shares and stops cannot be kept untouched from inside `conformance.py`, `conformance_tape.py` and
+`reports.py`: both sides of one line share one account, one stop sizing and one open-order rule that live in
+`placing`. Nothing landed.
+
+**Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
+typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
+the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.

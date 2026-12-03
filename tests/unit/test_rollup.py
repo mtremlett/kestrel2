@@ -6,10 +6,12 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+import desk.rollup
 from desk import venues
 from desk.rollup import Candle, merged, monthly, rollup, weekly
 
@@ -156,8 +158,11 @@ def test_the_calendar_is_asked_once_per_day_not_once_per_candle(
 
         return ask
 
-    monkeypatch.setattr(venues, "sessions", counted("s", sessions))
-    monkeypatch.setattr(venues, "hours", counted("h", hours))
+    # Only the roll-up's own questions are counted: the calendar asks itself more on a cold
+    # cache (hours reads sessions), so patching venues' own names counted 2 or 5 by test order.
+    calendar = SimpleNamespace(sessions=counted("s", sessions), hours=counted("h", hours))
+    monkeypatch.setattr(desk.rollup, "venues", calendar)
+    venues.hours.cache_clear()
     got = rollup("LSE", [minute(n) for n in range(510)], "5m")
     assert len(got) == 102 and got[0].open == Decimal(0) and got[-1].close == Decimal(510)
     assert len(asked) <= 2

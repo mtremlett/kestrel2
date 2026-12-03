@@ -2278,7 +2278,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       its own day from the end (pattern 26); the torn row stays (deleting data is his). Its drive fails first on two
       planted simultaneous appends, and on a planted torn row older than a day
       {id: runner-jobs-log-whole; files: runner:jobrun.py, runner:health.py, drives:drive_jobslog.py; check: drives:drive_jobslog.py}
-- [ ] A batch never stalls on an approval its members still hold (chat 498, Thu 3 Dec 16:37): BATCH #2845 (#2832 #2830
+- [x] A batch never stalls on an approval its members still hold (chat 498, Thu 3 Dec 16:37): BATCH #2845 (#2832 #2830
       #2839 #2841 #2816 #2837) was passed over 'its blind APPROVE ... is of an older head', though every member's
       APPROVE named its own head: `train._covers` walks the batch's first-parent line, where main's newer commits sit
       when a member is behind, so any batch with a behind member stalls (pattern 20). Each member is judged at its own
