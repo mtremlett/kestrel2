@@ -10,8 +10,12 @@ on the fold alone, which it never saw; a fold where no rule stood above nothing 
 A line's rule is the newest fold's choice, kept only where the choices earned out of sample after
 costs, pooled and in every fold that traded, the worst fold judged: else "no rule earns its costs
 on <line>" and no rule at all (B6).
-The rules tried are its trial count, and the luck rung corrects the newest choice for them.
-A rule the first rung refuses (no publication on file) counts as tried and is named.
+The rules tried on the line are its trial count (per line: the lines are not one search), and the
+luck rung corrects the newest choice for them; a rule the first rung refuses (no publication on
+file, an unknown name) counts as tried and is named, and stops no other rule. A line whose
+sessions have holes is refused by the ladder's own pre-flight (`folds.preflight`, L20), never
+walked. Fewer than FEW_TRADES out-of-sample trades are said thin, a chance over `luck.FAMILY`
+not past luck: a rule named here is never proven by it.
 
 `python -m lab.hand_choice <data home> <out>`: written whole, once a week, from market_history.db,
 each line's data version, the code version and a run id beside its rows. The window ends at the
@@ -22,13 +26,13 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
-from desk import bars as store
 from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
@@ -39,6 +43,7 @@ from lab.cell import Cell
 from lab.rung import Rates, Verdict
 
 SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
+FEW_TRADES = 5  #: under this many out-of-sample trades, a line's words say thin
 
 
 @dataclass(frozen=True)
@@ -104,17 +109,33 @@ class Choice:
 
     @property
     def words(self) -> str:
-        """His one line for it: the rule and its out-of-sample figure, or that none earns."""
+        """His one line for it: the newest pick, and what the walk's picks earned out of sample,
+        each fold's trades credited to that fold's own pick; thin and luck said plainly."""
         w, sym = self.worst, self.line.symbol
         worst = "none traded" if w is None else f"{w.mean:+.2%} a trade over {len(w.gains)}"
+        made: Counter[str] = Counter()
+        for walk in self.walks:
+            made[walk.rule or "none"] += len(walk.gains)
+        whose = ", ".join(f"{rule} {n}" for rule, n in made.items() if rule != "none")
         figure = (
-            f"out of sample {self.trades} trades, mean {self.mean:+.2%} a trade after costs, "
-            f"worst fold {worst}; {self.tried} rules tried, luck-corrected chance "
-            f"{self.corrected:.2f}"
+            f"out of sample: {self.trades} trades ({whose or 'no pick'}), mean {self.mean:+.2%} "
+            f"a trade after costs, worst fold {worst}; {self.tried} rules tried, luck-corrected "
+            f"chance {self.corrected:.2f}{self._flags}"
         )
         if self.rule is None:
-            return f"no rule earns its costs on {sym} ({figure})"
-        return f"{sym}: {self.rule}, chosen in-sample; {figure}"
+            return f"no rule earns its costs on {sym} (the walk's picks {figure})"
+        return f"{sym}: {self.rule}, the newest in-sample pick; the walk's picks earned {figure}"
+
+    @property
+    def _flags(self) -> str:
+        """Thin evidence, a chance not past luck, a kept rule with no trade of its own: said."""
+        thin = self.trades < FEW_TRADES
+        said = [f"; thin: under {FEW_TRADES} out-of-sample trades"] if thin else []
+        said += ["; not past luck"] if self.corrected > luck.FAMILY else []
+        newest = self.walks[-1] if self.walks else None
+        if newest is not None and newest.rule and not newest.gains:
+            said.append(f"; {newest.rule} made no out-of-sample trade in its own fold")
+        return "".join(said)
 
 
 def _mean(gains: Sequence[Decimal]) -> Decimal:
@@ -148,7 +169,10 @@ def choose(
     why = {r: _refusal(r) for r in rules}
     refused = tuple(w for w in why.values() if w)
     judged = [r for r in rules if not why[r]]
+    if not judged:
+        raise ValueError(f"{line.symbol}: no rule could be judged: {'; '.join(refused)}")
     start = bars[0].day
+    folds.preflight([(Cell(judged[0], line, start, end), bars)])  #: a hole: refused, by name
     walked = {
         r: folds.judge(Cell(r, line, start, end), bars, SETTINGS, rates, folds.YEARS)
         for r in judged
@@ -164,7 +188,7 @@ def choose(
     made = Choice(
         line, end, None, len(rules), refused, tuple(walks),
         lucky[newest].corrected if newest else 1.0,
-        cell.key(Cell(rules[0], line, start, end), bars).data,
+        cell.key(Cell(judged[0], line, start, end), bars).data,
     )  # fmt: skip
     return replace(made, rule=newest if made.earned else None)
 
@@ -181,6 +205,8 @@ def _row(choice: Choice) -> dict[str, object]:
         "tried": choice.tried,
         "refused_rules": list(choice.refused),
         "corrected": choice.corrected,
+        "thin": choice.trades < FEW_TRADES,
+        "past_luck": choice.corrected <= luck.FAMILY,
         "folds": [
             {
                 "rule": w.rule,
@@ -196,16 +222,21 @@ def _row(choice: Choice) -> dict[str, object]:
 
 
 def write(
-    out: Path, held: Mapping[Line, Sequence[Bar]], rates: Rates, end: date, rules: Sequence[str]
+    out: Path,
+    lines: Sequence[Line],
+    read: Callable[[Line], Sequence[Bar]],
+    rates: Rates,
+    end: date,
+    rules: Sequence[str],
 ) -> str:
     """Each line's choice written whole to `out`, with the code version and a run id; a line that
-    cannot be walked (too few bars, a day without its rate) is a row naming why and never stops
-    the rest (pattern 20). Its one line of counts is returned."""
+    cannot be walked (not held, a hole, too few bars, a day without its rate) is a row naming why
+    and never stops the rest (pattern 20). Its one line of counts is returned."""
     rows: list[dict[str, object]] = []
-    for line, series in held.items():
+    for line in lines:
         try:
-            rows.append(_row(choose(line, series, rates, end, rules)))
-        except ValueError as why:  #: the cell's, folds' or first rung's refusal, by its words
+            rows.append(_row(choose(line, read(line), rates, end, rules)))
+        except (ValueError, folds.Gaps) as why:  #: a refusal by its own words: the line's row
             said = {"rule": None, "refused": str(why)}
             rows.append({"line": line.symbol, "venue": line.venue, **said})
     code = cell.code_version(module="lab.hand_choice")  #: by name: as a command it is __main__
@@ -218,18 +249,14 @@ def write(
 
 
 def main(argv: Sequence[str]) -> int:
-    """`python -m lab.hand_choice <data home> <out>`: his lines' choices, read only."""
+    """`python -m lab.hand_choice <data home> <out>`: a row for each of his lines, read only; one
+    the database lacks is a row naming it (`history_bars.reader`'s refusal)."""
     if len(argv) != 2:
         sys.exit("usage: python -m lab.hand_choice <data home> <out>")
     home, out = map(Path, argv)
-    path, held = history_bars.database(home), dict[Line, Sequence[Bar]]()
-    for line in universe.WATCHLIST:
-        try:
-            held[line] = [b for b in store.daily(path, line) if b.day <= ladder.END]
-        except LookupError as lacked:  #: the store's word for a line it never held: said
-            sys.stdout.write(f"{line.symbol}: {lacked}\n")
+    read, rates = history_bars.reader(home), history_bars.pounds(home)
     rules = hand_signals.TREND_RULES
-    sys.stdout.write(write(out, held, history_bars.pounds(home), ladder.END, rules) + "\n")
+    sys.stdout.write(write(out, universe.WATCHLIST, read, rates, ladder.END, rules) + "\n")
     return 0
 
 
