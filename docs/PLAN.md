@@ -526,7 +526,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       unknown and named); `POLLED_LINES` takes the studied lines so their bars are hot; `keeper.POLLED`'s floors come
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
-      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
+      Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it
+      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
@@ -1984,6 +1986,30 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
         fixture winner enters the set with its family's full trial count
         {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_ladder_set_trawl.py::test_a_trawl_winner_enters_the_ladder_with_its_trial_count}
+- [ ] **HAND SIGNALS, the levels** (his Thu 3 Dec: "manual buy/sell/tp1/tp2/tp3 telegram signals"; Phase 6's
+      first box; B6): `lab/hand_signals.py`, pure, READ-ONLY (it imports no broker, order, book or placing module).
+      For each line of `universe.WATCHLIST` and each of his three trend rules (supertrend_10_3, breakout_20_10,
+      trend_50_200: `strategy.decide` on its daily bars; no rule is picked as "best" until one passes the ladder),
+      the events of the NEWEST bar only: BUY (entry = that close; stop = entry less 2 x `stop_rules.atr`, R = entry
+      less stop; TP1, TP2, TP3 = entry plus 1R, 2R, 3R), then while the rule still holds, TP1/TP2/TP3 or STOP when a
+      bar's high or low first reaches it, and SELL when the rule exits. Each event is named `hand <line> <rule>
+      <entry day> <event>`, so `messenger.send`'s record tells it once (one per line, rule and bar), and its words
+      name the rule, timeframe, entry, stop and TPs and end "machinery, unjudged: not advice". Gate, written first:
+      a fixture line's BUY bar gives its levels to the penny, a later bar over TP2 gives TP1 and TP2 once, and no
+      event of an older bar is said
+      {id: rungs-hand-levels; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
+- [ ] **HAND SIGNALS, the door**: `python -m lab.hand_signals <records> <data home>` reads each WATCHLIST line's
+      daily bars from market_history.db through `bars.daily` (`history_bars.database`) and sends each event through
+      `messenger.send` with `messenger.telegram` (no change to desk/messenger.py, at its cap); a line the database
+      lacks is named in one line of its words, never stops the rest (pattern 20); its words say lines read, events
+      sent, lines missing. Runner ops (outside this repository): a `daily.py` job `hand-signals`, WEEKDAYS every
+      3600 s 08:00-22:00 with the session environment's Telegram keys; the record makes the hourly reruns silent.
+      Gate: a fixture database of two lines, one lacking, sends the one line's events once over two runs
+      {id: rungs-hand-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-levels; check: tests/unit/test_lab_hand_signals.py::test_two_runs_send_each_event_once_and_name_a_missing_line}
+- [ ] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
+      spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
+      bars closed by that hour (B3, future-blind)
+      {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
 
 ## Phase 5 — the edge
 
@@ -2009,7 +2035,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 
 ## Phase 6 — the operator's own account, and widening
 
-- [ ] Read-only signals for the tickers he trades by hand
+- [ ] Read-only signals for the tickers he trades by hand (boxes rungs-hand-levels, rungs-hand-door,
+      rungs-hand-hour; 3ANT in data-ibkr-capacity; never an order, machinery until a rule passes the ladder)
 - [ ] Market weather; more lines; more strategies, a few at a time through the ladder
 - [ ] His Trading 212 account read every fifteen minutes, his held names tracked, and his
       stops, take-profits and sell alerts messaged for held names only; buy signals for his
