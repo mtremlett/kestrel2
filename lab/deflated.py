@@ -136,17 +136,26 @@ def read(corrected: Sequence[Corrected], looks: trials.Clustered | None) -> tupl
 
 
 def judge_lines(verdicts: Sequence[Verdict]) -> tuple[Deflated, ...]:
-    """A RULE JUDGED ON ITS OWN LINES (L18): the set's lines of one rule are its family, never
-    every line the register ever held. The luck rung, reported, counts them all; the deflated
-    Sharpe's bar is set by the looks of those that traded, clustered on their daily returns
-    (`trials.daily`). A line whose returns never moved has no Sharpe to be picked: no look."""
+    """The set's lines of one rule judged as its whole family: option (c), which R-RUNNER-225
+    rejected, kept only until `verdict.Pool` hands the register's family (`judge_family`)."""
+    return judge_family(verdicts, frozenset(trials.name(v.key.cell) for v in verdicts))
+
+
+def judge_family(verdicts: Sequence[Verdict], family: frozenset[str]) -> tuple[Deflated, ...]:
+    """A RULE JUDGED ON ITS OWN LINES (L18), CHARGED ITS WHOLE FAMILY (easing 1): the luck rung,
+    reported, counts every trial of the family (`trials.family`), the count printed on the
+    verdict; the deflated Sharpe's bar is set by the looks of the lines that traded, clustered on
+    their daily returns (`trials.daily`), and each of the family's other trials a look of its
+    own. A line whose returns never moved has no Sharpe to be picked: no look."""
     if len({v.key.cell.strategy for v in verdicts}) != 1:
         raise ValueError(f"{len(verdicts)} lines of more than one rule, or none: one rule's")
     returns = trials.daily(verdicts)
+    if strangers := sorted(set(returns) - family):
+        raise ValueError(f"{strangers}: judged but not of the family's {len(family)} trials")
     moved = {trial: row for trial, row in returns.items() if max(row) > min(row)}
-    looks = trials.clusters(moved, 0) if moved else None
+    looks = trials.clusters(moved, len(family) - len(returns)) if moved else None
     judged = []
-    for one in luck.correct(verdicts, 0):
+    for one in luck.correct(verdicts, len(family) - len(returns)):
         if (trial := trials.name(one.verdict.key.cell)) not in moved and one.verdict.t is not None:
             raise ValueError(f"{trial}: a t of {one.verdict.t} on returns that never moved")
         judged.append(_deflated(one, looks if trial in moved else None))
@@ -201,9 +210,9 @@ def _deflated(corrected: Corrected, looks: trials.Clustered | None) -> Deflated:
     sharpe = per_trade(float(verdict.t), len(gains))
     if looks is None:
         bar = best_by_luck(1 / (len(gains) - 1), corrected.trials)
-    else:
-        bar = best_by_luck(looks.spread(len(gains)), looks.trials)
-        bar += looks.above(verdict.key.cell, sharpe, len(gains))
+    else:  #: one look measured: the no-edge spread of its own trades stands for the looks'
+        spread = looks.spread(len(gains)) if len(looks.sharpes) > 1 else 1 / (len(gains) - 1)
+        bar = best_by_luck(spread, looks.trials) + looks.above(verdict.key.cell, sharpe, len(gains))
     chance = deflate(sharpe, bar, len(gains), *shape(gains))
     window = verdict.key.cell
     years = (window.end - window.start).days / _YEAR
