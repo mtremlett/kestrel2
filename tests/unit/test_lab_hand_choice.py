@@ -49,9 +49,9 @@ def test_the_choice_at_a_day_never_reads_a_later_bar() -> None:
 def test_the_file_names_each_line_its_versions_and_a_refused_line(tmp_path: Path) -> None:
     short = EARNS[:3]  #: too few bars to cut into folds: named, never stopping the rest
     out = tmp_path / "choice.json"
-    held = {VUSA: EARNS, ISF: short}
+    given = {VUSA: EARNS, ISF: short}
     words = hand_choice.write(
-        out, (VUSA, ISF), held.__getitem__, POUND, EARNS[-1].day + timedelta(1), RULES
+        out, (VUSA, ISF), given.__getitem__, POUND, EARNS[-1].day + timedelta(1), RULES
     )
     held = json.loads(out.read_text(encoding="utf-8"))
     assert held["code"] and held["run"] and held["end"] == str(EARNS[-1].day + timedelta(1))
@@ -63,7 +63,9 @@ def test_the_file_names_each_line_its_versions_and_a_refused_line(tmp_path: Path
 
 def test_a_line_missing_sessions_is_refused_by_the_ladders_preflight(tmp_path: Path) -> None:
     holed = (*EARNS[:700], *EARNS[760:])  #: sixty sessions gone from the middle
-    hand_choice.write(tmp_path / "c.json", (VUSA,), {VUSA: holed}.get, POUND, holed[-1].day, RULES)
+    hand_choice.write(
+        tmp_path / "c.json", (VUSA,), {VUSA: holed}.__getitem__, POUND, holed[-1].day, RULES
+    )
     (row,) = json.loads((tmp_path / "c.json").read_text(encoding="utf-8"))["lines"]
     assert row["rule"] is None and "refuses to start" in row["refused"]
     assert f"VUSA has no bar on {EARNS[700].day}" in row["refused"]
