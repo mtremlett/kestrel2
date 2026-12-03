@@ -35,7 +35,7 @@ from typing import TypeVar
 
 from desk import command, day, keeper, simcity
 from desk.broker import Pretend
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Settings
 from desk.store import Bar
 
@@ -180,7 +180,7 @@ def main(
     saved, _parked = within(
         LIMIT,
         "reading the price store",
-        lambda: keeper.saved(Path(env["KESTREL2_DATA"]), now.date(), LINES),
+        lambda: keeper.saved(Path(env["KESTREL2_DATA"]), now.date(), TRADED),
     )
     room = Settings(command.CAPITAL)
     worlds = soak(Path(env["KESTREL2_DATA"]), now) if argv == ["--soak"] else QUICK

@@ -38,6 +38,7 @@ class Slip:
     fills: int
     measured: Decimal
     model: Decimal
+    gaps: tuple[Decimal, ...]  #: each fill's own slip less its own charge
 
     @property
     def gap(self) -> Decimal:
@@ -76,15 +77,30 @@ def measure(fills: Sequence[Fill], bars: Bars) -> tuple[tuple[Slip, ...], int]:
         Slip(
             line,
             len(pairs),
-            *(sum(part, Decimal(0)) / len(pairs) for part in zip(*pairs, strict=True)),
+            sum((slipped for slipped, _ in pairs), Decimal(0)) / len(pairs),
+            sum((charged for _, charged in pairs), Decimal(0)) / len(pairs),
+            tuple(slipped - charged for slipped, charged in pairs),
         )
         for line, pairs in sorted(found.items(), key=lambda item: LINES.index(item[0]))
     )
     return rows, waiting
 
 
+def spread(rows: Sequence[Slip]) -> tuple[Decimal, Decimal] | None:
+    """The sample standard deviation of every fill's gap and its standard error, as parts of
+    value; None when fewer than two fills were measured, which have no spread."""
+    gaps = [gap for row in rows for gap in row.gaps]
+    if len(gaps) < 2:
+        return None
+    mean = sum(gaps, Decimal(0)) / len(gaps)
+    spread_ = (sum(((gap - mean) ** 2 for gap in gaps), Decimal(0)) / (len(gaps) - 1)).sqrt()
+    return spread_, spread_ / Decimal(len(gaps)).sqrt()
+
+
 def report(rows: Sequence[Slip], waiting: int) -> str:
-    """One line per line, in per cent of value, and the line of counts."""
+    """One line per line, in per cent of value, the line of counts, and every fill's mean slip
+    beside the model's (each line weighed by its count of fills, not by value), after the gap's
+    spread and standard error: the figure set in DECISIONS, said even when no fill was measured."""
     cent = Decimal(100)
     lines = [
         f"{r.line.symbol}: {r.fills} fills, measured {r.measured * cent:.4f}% "
@@ -92,7 +108,20 @@ def report(rows: Sequence[Slip], waiting: int) -> str:
         for r in rows
     ]
     total = sum(r.fills for r in rows)
-    return "\n".join([*lines, f"slippage: {total} fills on {len(rows)} lines, {waiting} waiting"])
+    lines.append(f"slippage: {total} fills on {len(rows)} lines, {waiting} waiting")
+    if not total:
+        lines.append(f"all lines: no fill measured, {waiting} waiting")
+    else:
+        measured = sum(r.fills * r.measured for r in rows) * cent / total
+        model = sum(r.fills * r.model for r in rows) * cent / total
+        gap = measured - model
+        if (said := spread(rows)) is not None:
+            lines.append(
+                f"gap spread {said[0] * cent:.4f}% standard error {said[1] * cent:.4f}% "
+                f"over {total} fills"
+            )
+        lines.append(f"all lines: measured {measured:.4f}% model {model:.4f}% gap {gap:+.4f}%")
+    return "\n".join(lines)
 
 
 def stored(home: Path) -> Bars:

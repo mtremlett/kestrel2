@@ -37,7 +37,7 @@ from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
-from desk.lines import LINES
+from desk.lines import LINES, TRADED
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
@@ -69,6 +69,9 @@ SILENT = (
 )
 CLEAR = (
     "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"
+)
+BEFORE_CHECK = (
+    "⏳ Not checked yet: the day's account check runs from {:%H:%M} UK, and its verdict follows"
 )
 NOT_TRADING = "🚨 The desk is not trading: no fill on the ledger for today by 09:30 UK"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
@@ -188,13 +191,21 @@ def _goes(daily: Daily, now: datetime) -> tuple[str | None, str]:
     return (name if daily.start <= local.time() < SLEEPS else None), opens
 
 
+def _awaiting(root: Path, now: datetime) -> bool:
+    """Is the day's account check not yet due (before gateway.WAKES UK) and not begun today
+    (UTC)? Then there is no verdict to give; after the wake an unbegun check is a stop."""
+    begun = any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
+    return gateway._uk(now).time() < gateway.WAKES and not begun
+
+
 def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     """What the desk can ask before the open that would stop every order today, each in its
     refuser's words: kill switch on, no drill this month, account check not clean, gateway not
     ready. The send path also asks what the broker lists (desk/placing.py)."""
     unchecked = None
     try:
-        clearance.require(root, now, "today's orders")
+        if not _awaiting(root, now):
+            clearance.require(root, now, "today's orders")
     except Refused as refusal:
         unchecked = str(refusal)
     drilled = kill.drilled(root, now.date())
@@ -248,7 +259,7 @@ def _stopped(root: Path, today: date) -> str:
     ):
         return ""
     by_fill: dict[str, list[book.RoundTrip]] = {}
-    for trip in book.round_trips(root, LINES):
+    for trip in book.round_trips(root, TRADED):
         if trip.sell.day == today and leg_of(trip.sell.order_id, trip.sell.quantity) is Leg.STOP:
             by_fill.setdefault(trip.sell.execution_id, []).append(trip)
     told = []
@@ -296,6 +307,8 @@ def morning(
         return None
     reasons = "".join(f"\n• {reason.rstrip('.')}" for reason in stops(root, now, known))
     said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
+    if not reasons and _awaiting(root, now):
+        said = BEFORE_CHECK.format(gateway.WAKES)
     lost = _lost(root, gateway._uk(now).date())
     told = f"{opens}\n{said}\n{lost}{_gate(root)}\n{_state(root)}{_heat(root, capital)}"
     return send(root, now, name, told, post)

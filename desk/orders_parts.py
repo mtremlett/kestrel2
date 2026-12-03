@@ -28,6 +28,8 @@ class _Fee:
 #: With every US sale it passes on the regulators' two fees: the SEC's 20.60 dollars a
 #: million sold (since 4 April 2026) and FINRA's 0.0195 cents a share, at most 9.79 dollars
 #: (its 2026 rate), each read in the regulator's own notice. A London sale pays nothing more.
+#: MEASURED 3 December 2026 (docs/DECISIONS.md): the paper account is on this fixed plan, each of
+#: its 47 London fills charged exactly the 3 pound minimum; no US fill yet, so that row is unread.
 BROKER = "Interactive Brokers UK, fixed pricing (schedule read 13 November 2026)"
 FEES = {
     "LSE": _Fee(Decimal(0), Decimal("0.0005"), Decimal(3), None, *(Decimal(0),) * 3),

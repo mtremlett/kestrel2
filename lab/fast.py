@@ -25,6 +25,7 @@ from lab.fast_oscillators import OSCILLATOR_FIRES
 from lab.fast_parts import DATED, Fire, _top
 from lab.fast_parts import FIRES as _PARTS
 from lab.fast_sequential import buy_countdown, sell_setup
+from lab.fast_trend import TABLE as _TREND
 from lab.grid import (
     DESK,
     EXACT,
@@ -94,6 +95,7 @@ FIRES: Mapping[str, Fire] = {
     "td_buy_countdown": buy_countdown,
     "td_sell_setup": sell_setup,
     **OSCILLATOR_FIRES,
+    **_TREND,  #: the trend family, its own table in lab.fast_trend
 }
 
 
