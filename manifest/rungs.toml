@@ -70,6 +70,8 @@
 "lab/fast_oscillators.py" = "the fast engine's firing of the oscillator blocks (CCI, z-score) on whole arrays, sure of every comparison or refusing with TooClose, and the family's table spread into lab/fast.py"
 "lab/block_sequential.py" = "the spec book's blocks for DeMark's TD Sequential: an entry on the thirteenth bar of a buy countdown, an exit on a nine-bar sell setup"
 "lab/fast_sequential.py" = "the fast engine's firing of the TD Sequential blocks, bar by bar over whole prices"
+"lab/block_vwap.py" = "the spec book's VWAP blocks: a close under the volume-weighted average since an anchor, the session, the week, or the last n-bar swing high or low"
+"lab/fast_vwap.py" = "the fast engine's firing of the VWAP blocks, each bar's anchor found on whole arrays and the sums since it in exact whole numbers"
 "lab/block_trend.py" = "the spec book's trend family: EMA crosses, the EMA stack and the close's distance under its EMA, over the desk's own exponential average, and the family's own table spread into lab/blocks.py"
 "lab/fast_trend.py" = "the fast engine's firing of the trend family, on whole arrays, sure of every comparison or refusing with TooClose, and its table spread into lab/fast.py"
 "lab/block_months.py" = "the spec book's month-end blocks: an entry on a month's first bar when the month before closed over its n-month average, an exit when it did not, over the desk's own window"
