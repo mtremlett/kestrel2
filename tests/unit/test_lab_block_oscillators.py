@@ -10,15 +10,22 @@ from decimal import Decimal
 import pytest
 
 from desk.store import Bar
-from lab import fast
+from lab import fast, grid
 from lab.blocks import BLOCKS
 
 #: n = 3 from bar 2: a flat window, then CCI +100, -50, -50, -100 and z +1.41, -0.71, -0.71, -1.41.
 CLOSES = (10, 10, 10, 13, 10, 10, 7)
-BARS = [
-    Bar(date(2020, 1, 1) + timedelta(n), Decimal(c), Decimal(c), Decimal(c), Decimal(c), 1000)
-    for n, c in enumerate(CLOSES)
-]
+
+
+def _bars(closes: list[int] | tuple[int, ...]) -> list[Bar]:
+    """One bar a day from 1 Jan 2020, open, high, low and close all at its close."""
+    return [
+        Bar(date(2020, 1, 1) + timedelta(n), Decimal(c), Decimal(c), Decimal(c), Decimal(c), 1000)
+        for n, c in enumerate(closes)
+    ]
+
+
+BARS = _bars(CLOSES)
 
 
 @pytest.mark.parametrize(
@@ -42,3 +49,16 @@ def test_cci_and_zscore_known_answers(
     assert "".join("1" if block.see(bar, False) else "0" for bar in BARS) == answer
     fired = fast.Shared(BARS).fires(name, params).tolist()
     assert "".join("1" if f else "0" for f in fired) == answer
+
+
+def test_a_cci_the_float_cannot_call_is_refused_never_guessed() -> None:
+    """At n = 400 near 2e13 the true gap is 1 but the float sum loses it: the block fires, the
+    fast engine refuses with TooClose."""
+    big = 20_000_000_000_000
+    closes = [big + (398 if n == 5 else 1 if n == 399 else 0) for n in range(400)]
+    bars = _bars(closes)
+    params: dict[str, int | Decimal] = {"n": 400, "level": 0}
+    block = BLOCKS["cci_over"].make(**params)
+    assert [block.see(bar, False) for bar in bars][-1]
+    with pytest.raises(grid.TooClose):
+        fast.Shared(bars).fires("cci_over", params)

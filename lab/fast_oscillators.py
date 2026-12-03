@@ -24,12 +24,14 @@ def _sums(values: Floats, n: int, over: bool) -> tuple[Floats, Floats, Floats]:
 
 def _cci(p: Prices, params: Params, over: bool) -> Bools:
     """Lambert's CCI of the last `n` bars beyond `level`: with `t` three times the typical price,
-    200 n gap > 3 level times the sum of |n t - total|; no deviation, no firing."""
+    200 n gap > 3 level times the sum of |n t - total|, sure against the sizes before the
+    subtractions; no deviation, no firing."""
     n, level = int(params["n"]), int(params["level"])
     window, total, gap = _sums(p.high + p.low + p.close, n, over)
     spread = abs(n * window - total[:, None]).sum(axis=1)
     left, right = 200 * n * gap, 3 * level * spread
-    size = abs(left) + abs(right)
+    whole = abs(n * window).sum(axis=1) + n * abs(total)  # the sizes before any cancellation
+    size = 200 * (abs(n * window[:, -1]) + abs(total)) * n + 3 * level * whole
     return _late(n - 1, (spread > 0) & (_sure(p, left - right, size, size) > 0), len(p.close))
 
 
