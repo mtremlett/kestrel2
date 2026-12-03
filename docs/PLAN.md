@@ -1079,8 +1079,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind
       its own switch, never evidence (B6). Money path: A6 blind review. Gate, written first: an incubated rule's
       paper fill lands on its own book line and nowhere else
+      No caller hands day.trade a rule until money-incubation-side is done (blind review of #2843).
       {id: money-incubation-wired; files: desk/incubation.py, desk/day.py, tests/unit/test_incubation.py; waits: 2026-12-03;
       check: tests/unit/test_incubation.py::test_an_incubated_rules_fill_lands_on_its_own_book_line}
+- [ ] Incubation is a third side at the gate (blind review of #2843): the book knows two sides, so an `inc_` buy
+      takes one of the desk's five holdings, is judged on the desk's loss standing, and its profit lands in the
+      desk's day record (B6: never evidence); and a line it holds refuses the desk's own buy, where the zoo yields.
+      Money path: A6 blind review. Gate, written first: an incubated holding takes none of the desk's room, loss
+      standing or profit, and yields its line to a desk buy
+      {id: money-incubation-side; files: desk/book.py, desk/day_parts.py, desk/day_send.py, desk/day_zoo.py, desk/incubation.py, tests/unit/test_book.py, tests/unit/test_day_standing.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_an_incubated_holding_stands_apart_from_the_desks_room_loss_and_profit}
 - [ ] Easing 8 (O193): the cost model checked against the paper ledger's real fills: `lab.slippage` run on the
       ledger, its measured slippage recorded in DECISIONS beside the model's; a gap over the model is a named
       MONEY box, never a quiet change to the charges
