@@ -24,6 +24,7 @@ from lab.fast_bands import Params
 from lab.fast_parts import DATED, Fire, _top
 from lab.fast_parts import FIRES as _PARTS
 from lab.fast_sequential import buy_countdown, sell_setup
+from lab.fast_trend import TABLE as _TREND
 from lab.fast_vwap import under_high_vwap, under_low_vwap, under_vwap, under_week_vwap
 from lab.grid import (
     DESK,
@@ -93,6 +94,7 @@ FIRES: Mapping[str, Fire] = {
     "turtle_soup": _turtle_soup,
     "td_buy_countdown": buy_countdown,
     "td_sell_setup": sell_setup,
+    **_TREND,  #: the trend family, its own table in lab.fast_trend
 }
 
 
