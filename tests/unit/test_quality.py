@@ -472,16 +472,3 @@ def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_bac
     with closing(sqlite3.connect(history)) as raw:
         kept = raw.execute("SELECT volume, source, replaced_by FROM correction").fetchall()
     assert kept == [(1000, "IBKR paper", "archive"), (7, "archive", "IBKR paper")]  # none deleted
-
-
-def test_a_day_the_broker_lacks_is_taken_from_the_local_source_before_the_archive(
-    tmp_path: Path,
-) -> None:
-    path = seeded(tmp_path, {DAYS[2]})
-
-    def archive(_line: object, _day: date) -> Refused:
-        pytest.fail("the archive was asked before the local source")
-
-    said = quality.monitor(path, [SPY], refuse, archive, NOW, local=lambda _l, d: [bar(d)])
-    assert "1 bars backfilled" in said
-    assert bars.sources(path, SPY, "daily")[bars.Source.STOOQ_DAILY] == 1

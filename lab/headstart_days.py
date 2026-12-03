@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
-from desk import archive, backfill, bars, daily_local, quality, store
+from desk import archive, backfill, bars, daily_local, store
 from desk.bars import Source
 from desk.daily_local import NoFile
 from desk.lines import LINES, Line
@@ -255,10 +255,6 @@ def main(old: Path, path: Path, lines: list[Line], day: date) -> str:
 if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
     REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
-    if sys.argv[1:] == ["gaps"]:  # desk.quality's nightly run, local Stooq before the archive
-        SAID = quality.run(DATA, datetime.now(UTC), local(REGISTER))
-        sys.stdout.write(SAID + "\n")
-        sys.exit(0 if " green," in SAID else 1)
     try:
         FOUND = headstart.imports(REGISTER)
         OLDS = [p for p in FOUND if p.suffix == ".db" or _daily(p)]

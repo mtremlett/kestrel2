@@ -66,3 +66,13 @@ def test_only_the_readers_own_refusal_is_a_refusal_any_other_fault_is_loud() -> 
 
     with pytest.raises(ValueError, match="cannot parse"):
         daily_local.ask(broken)(BA, DAYS[0])
+
+
+def test_the_registers_stooq_store_answers_the_gap_filler_a_day_by_its_ok_row(
+    tmp_path: Path,
+) -> None:
+    register = tmp_path / "data_register.md"
+    register.write_text(f"| IMPORT | `{_folder(tmp_path)}` |\n", encoding="utf-8")
+    ask = headstart_days.local(register)
+    assert [b.close for b in ask(BA, DAYS[0])] == [10]  # type: ignore[union-attr]
+    assert ask(BA, DAYS[1]) == []  # the spoilt row never answers
