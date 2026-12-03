@@ -312,8 +312,8 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    if listed and not (plain := _plain(listed, fits, busy, held)):  #: route (b) owes the zoo's list
-        return True, NOTHING.format(market, NO_LINE_FREE)  #: (DECISIONS 3 Dec): until then, a word
+    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
+        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     beside = pretend(run)
     fall = _raised(broker, root, listed[run.second.line], wait, door)
