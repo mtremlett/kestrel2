@@ -316,3 +316,34 @@ def test_one_weak_soft_rung_no_longer_kills_a_cell_and_one_failed_hard_gate_alwa
     assert verdict.answered({"first": Answer.THIN}, 2.5, stop=True) == "THIN"
     monkeypatch.setattr(verdict, "one_answer", lambda *_: "WIRED")
     assert _judge()["answer"] == "WIRED", "judge answers by the one rule"
+
+
+def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyPatch) -> None:
+    #: R-RUNNER-225 easing 6, one written rule: HARD_FAILS is the registration, the only rungs whose
+    #: FAIL stops a line; the gates beyond it are the narrowing DECISIONS counts (3 Dec, L19)
+    assert verdict.EASED and verdict.HARD_FAILS == ("first", "reproduce", "stress")
+    assert set(verdict.HARD) - set(verdict.HARD_FAILS) == {"deflated", "folds", "shuffle"}
+    fail = (Answer.FAIL, "")
+    names = (*verdict.HARD, *verdict.SOFT, "reproduce", "luck", "yearly", "plateau")
+    passes = dict.fromkeys(names, (Answer.PASS, ""))
+    for name in names:  #: every rung failed in turn, the first on a negative after-cost mean
+        assert verdict.stops(passes | {name: fail}, Decimal("-0.5")) is (name in verdict.HARD_FAILS)
+    for above in (Decimal("1.5"), Decimal(0), None):  #: a mean not under nothing is graded
+        assert not verdict.stops(passes | {"first": fail}, above), above
+    for short in (Answer.THIN, Answer.DOUBT, Answer.FAULT):  #: only a FAIL is a hard fail
+        assert not verdict.stops(dict.fromkeys(names, (short, "")), Decimal(-1)), short
+    #: through the judge: folds, the market and the shuffle all failed stop nothing, every rung
+    #: is run and reported, and the cell is no PASS (the narrowing); a registered hard fail stops
+    real = market.judge
+    monkeypatch.setattr(market, "judge", lambda *a: replace(real(*a), answer=Answer.FAIL))
+    monkeypatch.setattr(shuffle, "share", lambda *_: 1.0)
+    graded = _judge(sour=True)
+    assert [graded["rungs"][name][0] for name in ("folds", "market", "shuffle")] == ["FAIL"] * 3
+    assert {"regime", "stress", "plateau"} <= set(graded["rungs"]), "none stopped the line"
+    assert graded["answer"] == "FAIL" and graded["every"] is False
+    monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
+    stopped = _judge()
+    assert "shuffle" not in stopped["rungs"] and stopped["every"] is False
+    assert stopped["answer"] == "THIN", "the one rule's answer: the fixture's thin folds, no PASS"
+    monkeypatch.setattr(verdict, "stops", lambda *_: False)
+    assert "shuffle" in _judge()["rungs"], "the judge stops a line by the one written rule"

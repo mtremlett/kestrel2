@@ -3367,3 +3367,28 @@ the book as on main passes. No open box names it today. G30 (no file claimed by 
 slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+
+## 3 Dec - easing 6 as built: the registered hard fails in one place, and its narrowing a counted trial (RUNGS lane, rungs-scorecard-registered)
+
+R-RUNNER-225 easing 6 registered: "The hard fails are only a negative after-cost mean, a failed reproduction, or
+stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193, 30 Nov): the
+ladder on main also asks the deflated Sharpe, the worst fold and the shuffle to PASS before a cell is a PASS, and
+fails a cell on any FAIL of a graded rung (market, regime, stress, a basket's retail) or more than two WEAK. That
+rule is PLAN L19 "decision c", from the 21 Nov plumb line ("PASS = no rung FAIL, at most two WEAK"; built #1803,
+#1869, #1942) after EPON's 0 of 21,320 was seen and before its re-run, and it was never entered here.
+Options: (a) the code meets the registration to the letter: only the three hard fails can fail a cell, so a rule
+with a failed luck correction, a losing worst fold and a failed shuffle would read PASS and go forward to paper
+(refused: canon B6, "every winner is corrected for luck" and "the worst fold reported and judged on", which
+R-RUNNER-225 itself lists under "Kept, unchanged"; it also moves `lab/promotion.py`, `lab/basket.py` and three
+golden tables outside this box); (b) the code stays stricter than the registration and the narrowing is entered
+as a counted trial (chosen, the box's own second door).
+THE NARROWING, CHANGE 1 TO THE FROZEN SET (count: 1; the rule over the rungs has now had two forms, the one
+registered and this one). What stops a line is exactly what was registered, now written once: `verdict.HARD_FAILS`
+(first, reproduce, stress) read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean;
+every other rung is run, graded and reported. What makes a PASS is narrower: beyond the three, `verdict.HARD`'s
+deflated Sharpe, folds and shuffle must PASS, the graded rungs give no FAIL and at most `MAX_WEAK` (2) WEAK, and
+a yearly Sharpe over 2 is a stop. It only tightens: no cell passes under it that the registration would fail, and
+no threshold moved. No golden moved (the change is the rule's one home, no verdict differs).
+Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered` (no one written
+rule: `verdict.HARD_FAILS` missing). Driven (A7): with folds planted among the stops the test fails, 'assert True is
+('folds' in ('first', 'reproduce', 'stress'))'. EPON's re-run is read against R-RUNNER-225 and this entry.
