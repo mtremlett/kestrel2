@@ -464,3 +464,20 @@ def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(
     assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
     assert day.standing(tmp_path, TUE).day_loss == 0
     assert day.standing(tmp_path, TUE, True).day_loss == -tuesday.profit
+
+
+def test_a_withheld_day_is_no_old_record_so_the_zoos_trip_is_never_counted_twice(
+    tmp_path: Path,
+) -> None:
+    broker, zoo = Pretend({YARDSTICK: BARS[A]}, {}), "20251110-zoo_flip-VUAG-0800"
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    broker.open(TUE)
+    book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, orders.Sale(f"{zoo}S", YARDSTICK, 1), ROOM)
+    free = Charges(*[Decimal(0)] * 5)
+    mon = day.Record(MON, Decimal(-3), free, Decimal(0), (), Decimal(0), 0, zoo=Decimal(-3))
+    tue = day.Record(TUE, None, free, Decimal(0), ("X",), Decimal(0), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (mon, tue))])
+    assert day.standing(tmp_path, TUE + (TUE - MON), True).week_loss == 3

@@ -92,12 +92,10 @@ def zoo_day(
         Charges(*(Decimal(0),) * 5),
     )
     then, now = _zoo_held(old[:counted]), _zoo_held([f for f in ledger if f.day <= day])
-    return (
-        worth(root, archive, day, now)[0]
-        - worth(root, archive, since, then)[0]
-        + cash
-        - costs.total
-    )
+    opened, owed = worth(root, archive, since, then)
+    if owed:  #: the record before priced them: bars since lost are a fault, never a gain
+        raise CloseOwed(f"{since}: the zoo's opening worth lacks {owed}, so {day} has no record")
+    return worth(root, archive, day, now)[0] - opened + cash - costs.total
 
 
 def _zoo_held(ledger: Sequence[Fill]) -> dict[str, int]:

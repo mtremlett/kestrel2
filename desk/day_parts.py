@@ -211,13 +211,16 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     counts them alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
-    old = any(r.zoo is None for r in kept) and any(is_zoo(f.order_id) for f in fills)
+    old = any(r.zoo is None and r.profit is not None for r in kept) and any(
+        is_zoo(f.order_id) for f in fills
+    )
     made = _zoo_made(root) if old else {}  #: records made before the zoo's part carry none
     iso, this = day.isocalendar()[:2], list[Decimal]()
     for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
             break
-        theirs = made.get(r.day, Decimal(0)) if r.zoo is None else r.zoo
+        theirs = made.get(r.day, Decimal(0)) if r.zoo is None and r.profit is not None else r.zoo
+        theirs = theirs or Decimal(0)  #: a withheld day has no zoo part
         ours = Decimal(0) if r.profit is None else r.profit - theirs
         this += [theirs if zoo else ours] if on == iso else []
     this = this[::-1] or [Decimal(0)]
