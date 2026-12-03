@@ -1088,7 +1088,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       ride in the coordinator's one build, never a lane's. Paper only; money path: A6 blind review. Gate, written
       first: a fill on a zoo line outside the desk's lines is read by the gate, sold by go-flat, and fails no
       message, round or stop move
-      {id: money-instrument-master; files: desk/intraday.py, desk/day_parts.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day_standing.py;
+      {id: money-instrument-master; files: desk/intraday.py, desk/day_parts.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py;
       check: tests/unit/test_day_standing.py::test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat}
 - [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
       20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
