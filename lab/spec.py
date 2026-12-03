@@ -34,7 +34,7 @@ from lab.blocks import BLOCKS, SIZES
 PLACES = tuple(kind.value for kind in Kind if kind is not Kind.SIZE)  #: the places that decide
 #: One setting of a row, as (place, parameter), and the values to try, lowest first.
 Ranges = Mapping[tuple[str, str], tuple[int | Decimal, ...]]
-Order = tuple[tuple[int, int], ...]  #: pairs of ranges by position, the first's value below
+Order = tuple[tuple[tuple[str, str], tuple[str, str]], ...]  #: (low, high) settings, by name
 _DAY = date(2020, 1, 1)
 _KNOWN = {**BLOCKS, **SIZES}  #: every block a place may name; its kind says which place
 
@@ -120,21 +120,28 @@ def _span(where: str, values: Any) -> Any:
 
 def _order(row: Mapping[str, Any], ranges: Ranges) -> Order:
     """A row's order rules, each "place.setting < place.setting" over two of its ranges."""
-    keys = [f"{place}.{param}" for place, param in ranges]
+    keys = {f"{place}.{param}": (place, param) for place, param in ranges}
+    rules = row.get("order", [])
+    if not isinstance(rules, list):
+        raise ValueError(f"spec {row['name']} order: {rules!r} is no list of rules")
     made = []
-    for rule in row.get("order", []):
+    for rule in rules:
         sides = rule.split(" < ") if isinstance(rule, str) else []
         if len(sides) != 2 or sides[0] == sides[1] or not set(sides) <= set(keys):
             raise ValueError(f"spec {row['name']} order: {rule!r} is no 'a < b' of two ranges")
-        made.append((keys.index(sides[0]), keys.index(sides[1])))
-    if made and not any(_holds(tuple(made), s) for s in product(*ranges.values())):
-        raise ValueError(f"spec {row['name']} order: {row['order']} leaves no variant")
+        made.append((keys[sides[0]], keys[sides[1]]))
+    if made and not any(_holds(tuple(made), ranges, s) for s in product(*ranges.values())):
+        raise ValueError(f"spec {row['name']} order: {rules} leaves no variant")
     return tuple(made)
 
 
-def _holds(order: Order, setting: tuple[int | Decimal, ...]) -> bool:
-    """Whether a setting keeps every order rule: each pair's first value below its second."""
-    return all(setting[low] < setting[high] for low, high in order)
+def _holds(order: Order, ranges: Ranges, setting: tuple[int | Decimal, ...]) -> bool:
+    """Whether a setting of the ranges keeps every order rule, each by its settings' names:
+    the first's value below the second's. A rule naming a setting not ranged is refused."""
+    at = dict(zip(ranges, setting, strict=True))
+    if missed := {key for rule in order for key in rule} - set(at):
+        raise ValueError(f"order {order}: {sorted(missed)} not among the ranges tried")
+    return all(at[low] < at[high] for low, high in order)
 
 
 def _ranges(row: Mapping[str, Any], params: Mapping[str, Mapping[str, Any]]) -> Ranges:
@@ -221,7 +228,7 @@ class Spec:
 
     def ordered(self, setting: tuple[int | Decimal, ...]) -> bool:
         """Whether a setting of the ranges, in their order, keeps the row's order rules."""
-        return _holds(self.order, setting)
+        return _holds(self.order, self.ranges, setting)
 
     def hold_cases(self) -> None:
         """Refuse the spec unless its rule gives each of its own known answers."""

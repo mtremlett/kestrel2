@@ -16,7 +16,7 @@ from test_lab_plateau import FAIL, PASS, PEAK, _AnyRule, _verdict
 
 from desk.store import Bar
 from desk.strategy import Rule
-from lab import cell, fast, plateau, trials, variants
+from lab import cell, fast, plateau, rulebook, trials, variants
 from lab.spec import Spec, SpecRule
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
@@ -150,8 +150,13 @@ def test_a_from_to_step_range_with_an_order_rule_expands_once() -> None:
     assert len(variants.variants(Spec.parse({**ema, "order": []}))) == 197 * 197
     stepped = {**kell, "ranges": {"entry": {"n": {"from": 10, "to": 41, "step": 10}}}}
     assert Spec.parse(stepped).ranges == {("entry", "n"): (10, 20, 30, 40)}
-    for bad in ("filter.n < filter.n", "filter.slow < exit.n", "filter.n > filter.slow", 5):
+    for bad in (["filter.n < filter.n"], ["filter.n < exit.n"], ["filter.n > filter.slow"], [5], 5):
         with pytest.raises(ValueError, match="spec kell_breakout order"):
-            Spec.parse({**ema, "order": [bad]})
+            Spec.parse({**ema, "order": bad})
+    chain = replace(row, ranges=rulebook.ranges(row))  # the chain's ranges: the rule by its names
+    n, slow = (list(chain.ranges).index(("filter", k)) for k in ("n", "slow"))
+    assert all(v.setting[n] < v.setting[slow] for v in variants.variants(chain))
+    with pytest.raises(ValueError, match="not among the ranges"):
+        variants.variants(replace(row, ranges={("entry", "n"): (10, 20)}))
     with pytest.raises(ValueError, match="no variant"):  # every pair is out of order: empty
         Spec.parse({**ema, "order": ["filter.n < filter.slow", "filter.slow < filter.n"]})
