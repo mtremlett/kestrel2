@@ -1630,10 +1630,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
       (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
       {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
-- [ ] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
+- [x] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
       below-normal priority, so the desk's rounds keep the processor. Load shrinks the workers, never stops
       them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
-      95% and a fully busy PC still runs one worker
+      95% and a fully busy PC still runs one worker (done #2814; remains: runner ops restart the week job on current main)
       {id: grid-trawl-tune95; files: lab/tune.py, tests/unit/test_lab_tune.py; waits: 2026-12-03; check: tests/unit/test_lab_tune.py::test_the_ceiling_is_95_percent_and_load_never_stops_the_pass}
 - [ ] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
       rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
