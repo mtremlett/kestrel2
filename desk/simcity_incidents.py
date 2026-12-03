@@ -331,18 +331,19 @@ def one_read(life: _Life, on: date) -> None:
     foreign = next(x for x in LINES if x.currency != "GBP")
     home, parsed = life.desk / "one-read", list[Path]()
     home.mkdir(exist_ok=True)
-    book.record_rates(home, on, {foreign.currency: Decimal(1)})
-    real = vars(book_parts)["_BY_CURRENCY"]
+    real, name = vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"]
 
     def counted(path: Path) -> object:
         parsed.append(path)
         return real(path)
 
+    vars(book_parts)["RATES"] = "one-read-rates.csv"  # the world's own rates file is left alone
     vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
     try:
+        book.record_rates(home, on, {foreign.currency: Decimal(1)})
         for _ in range(ASKS):
             book.rate(home, foreign.currency, on)
     finally:
-        vars(book_parts)["_BY_CURRENCY"] = real
+        vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"] = real, name
     life.promise(ONE_READ, len(parsed) <= 1)
     life.live(on)
