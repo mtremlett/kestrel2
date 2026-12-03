@@ -279,12 +279,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       same store, and the round must land; the holder named from the code, never guessed. Fixed at the source (one
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
-- [ ] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
+- [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
-      run from 06:15 on 30 Nov. The held IBKR bar stays and no tolerance is loosened (pattern 13: a
+      run from 06:15 on 30 Nov (done in #2783; check moved to the test #2783 extended, coordinator 499). The held IBKR bar stays and no tolerance is loosened (pattern 13: a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
-      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_disagreement_already_recorded_is_never_raised_again}
+      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
 - [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
       Treasuries 20+ years), each on the London venue; every line carries an ISA and
