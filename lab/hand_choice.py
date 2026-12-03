@@ -1,0 +1,237 @@
+"""hand_choice - HIS RULE FOR EACH LINE, MEASURED (his Thu 3 Dec: "we need a strategy for each
+ticker ... i need this for all the tickers"). Not a ladder promotion: it trades nothing, and a rule
+it names is still machinery, unjudged.
+
+Each hand rule (`hand_signals.TREND_RULES`) is run on each of his lines (`universe.WATCHLIST`) by
+the ladder's own cell, priced by its first rung on the desk's one cost model and cut by its folds
+(`folds.judge`): no second backtester. The walk goes forward: at each fold the rule standing the
+most standard errors above nothing IN-SAMPLE (the history before the fold) is chosen, and judged
+on the fold alone, which it never saw; a fold where no rule stood above nothing chooses none.
+A line's rule is the newest fold's choice, kept only where the choices earned out of sample after
+costs, pooled and in every fold that traded, the worst fold judged: else "no rule earns its costs
+on <line>" and no rule at all (B6).
+The rules tried are its trial count, and the luck rung corrects the newest choice for them.
+A rule the first rung refuses (no publication on file) counts as tried and is named.
+
+`python -m lab.hand_choice <data home> <out>`: written whole, once a week, from market_history.db,
+each line's data version, the code version and a run id beside its rows. The window ends at the
+ladder's (`ladder.END`): the pound's rates reach no further (`history_bars.pounds`)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from decimal import Decimal, localcontext
+from pathlib import Path
+
+from desk import bars as store
+from desk.command import CAPITAL
+from desk.lines import Line
+from desk.orders import Settings
+from desk.store import Bar
+from desk.strategy import ARITHMETIC
+from lab import cell, folds, hand_signals, history_bars, ladder, luck, published, universe
+from lab.cell import Cell
+from lab.rung import Rates, Verdict
+
+SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
+
+
+@dataclass(frozen=True)
+class Walk:
+    """One fold: the rule chosen on the history before it (None: none stood above nothing),
+    its in-sample standard errors, and its out-of-sample verdict on the fold alone."""
+
+    rule: str | None
+    inside: Decimal | None
+    outside: Verdict | None
+
+    @property
+    def gains(self) -> tuple[Decimal, ...]:
+        """Each out-of-sample trade's return after every cost; none where no rule was chosen."""
+        return tuple(p.gain for p in self.outside.trades) if self.outside else ()
+
+    @property
+    def mean(self) -> Decimal:
+        """The mean of `gains`; nothing without a trade."""
+        return _mean(self.gains) if self.gains else Decimal(0)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """A line's rule, and the walk that measured it."""
+
+    line: Line
+    end: date
+    rule: str | None  #: None: no rule earns its costs out of sample
+    tried: int  #: the rules tried at every fold, refused ones included: the trial count
+    refused: tuple[str, ...]  #: the rules the first rung would not judge, with why
+    walks: tuple[Walk, ...]  #: oldest first
+    corrected: float  #: the newest choice's chance, corrected for `tried` (1: none chosen)
+    data: str  #: sha256 of the bars shown to the window's end
+
+    @property
+    def gains(self) -> tuple[Decimal, ...]:
+        """Every out-of-sample trade's return after every cost, oldest fold first."""
+        return tuple(g for w in self.walks for g in w.gains)
+
+    @property
+    def trades(self) -> int:
+        """How many out-of-sample trades the walk made."""
+        return len(self.gains)
+
+    @property
+    def mean(self) -> Decimal:
+        """The mean out-of-sample return a trade after costs; nothing without a trade."""
+        return _mean(self.gains) if self.gains else Decimal(0)
+
+    @property
+    def worst(self) -> Walk | None:
+        """The fold whose chosen rule earned least a trade out of sample, of those that traded;
+        of two equal, the older. None: no fold traded."""
+        traded = [w for w in self.walks if w.gains]
+        return min(traded, key=lambda w: w.mean) if traded else None
+
+    @property
+    def earned(self) -> bool:
+        """Whether the walk earned out of sample after costs: on its trades pooled, and in every
+        fold that traded, the worst judged (B6)."""
+        return self.worst is not None and self.mean > 0 and self.worst.mean > 0
+
+    @property
+    def words(self) -> str:
+        """His one line for it: the rule and its out-of-sample figure, or that none earns."""
+        w, sym = self.worst, self.line.symbol
+        worst = "none traded" if w is None else f"{w.mean:+.2%} a trade over {len(w.gains)}"
+        figure = (
+            f"out of sample {self.trades} trades, mean {self.mean:+.2%} a trade after costs, "
+            f"worst fold {worst}; {self.tried} rules tried, luck-corrected chance "
+            f"{self.corrected:.2f}"
+        )
+        if self.rule is None:
+            return f"no rule earns its costs on {sym} ({figure})"
+        return f"{sym}: {self.rule}, chosen in-sample; {figure}"
+
+
+def _mean(gains: Sequence[Decimal]) -> Decimal:
+    """The mean of some returns, in the desk's arithmetic."""
+    with localcontext(ARITHMETIC):
+        return sum(gains, Decimal(0)) / len(gains)
+
+
+def _refusal(rule: str) -> str | None:
+    """Why the first rung would not judge the rule (no publication on file), or None."""
+    try:
+        published.proven(rule)
+    except ValueError as why:  #: the first rung's own refusal, named in the choice
+        return f"{rule}: {why}"
+    return None
+
+
+def _best(sides: Mapping[str, Verdict]) -> str | None:
+    """The rule standing most standard errors above nothing; the first named of equals."""
+    above = {r: v.t for r, v in sides.items() if v.t is not None and v.t > 0}
+    return max(above, key=above.__getitem__) if above else None
+
+
+def choose(
+    line: Line, bars: Sequence[Bar], rates: Rates, end: date, rules: Sequence[str]
+) -> Choice:
+    """The line's rule from its bars to `end`, walked forward over the ladder's count of folds
+    (`folds.YEARS`); no bar after `end` is read (the cell shows none). No bar: refused."""
+    if not bars:
+        raise ValueError(f"{line.symbol}: no daily bars to walk")
+    why = {r: _refusal(r) for r in rules}
+    refused = tuple(w for w in why.values() if w)
+    judged = [r for r in rules if not why[r]]
+    start = bars[0].day
+    walked = {
+        r: folds.judge(Cell(r, line, start, end), bars, SETTINGS, rates, folds.YEARS)
+        for r in judged
+    }
+    walks = []
+    for n in range(folds.YEARS):
+        pick = _best({r: walked[r].folds[n].inside for r in judged})
+        out = walked[pick].folds[n].outside if pick else None
+        walks.append(Walk(pick, walked[pick].folds[n].inside.t if pick else None, out))
+    newest = walks[-1].rule
+    newest_in = [walked[r].folds[-1].inside for r in judged]
+    lucky = {c.verdict.key.cell.strategy: c for c in luck.correct(newest_in, len(refused))}
+    made = Choice(
+        line, end, None, len(rules), refused, tuple(walks),
+        lucky[newest].corrected if newest else 1.0,
+        cell.key(Cell(rules[0], line, start, end), bars).data,
+    )  # fmt: skip
+    return replace(made, rule=newest if made.earned else None)
+
+
+def _row(choice: Choice) -> dict[str, object]:
+    """A choice as the file holds it."""
+    return {
+        "line": choice.line.symbol,
+        "venue": choice.line.venue,
+        "rule": choice.rule,
+        "words": choice.words,
+        "trades": choice.trades,
+        "mean": str(choice.mean),
+        "tried": choice.tried,
+        "refused_rules": list(choice.refused),
+        "corrected": choice.corrected,
+        "folds": [
+            {
+                "rule": w.rule,
+                "inside_t": None if w.inside is None else str(w.inside),
+                "outside_t": None if w.outside is None or w.outside.t is None else str(w.outside.t),
+                "outside_trades": len(w.gains),
+                "outside_mean": str(w.mean),
+            }
+            for w in choice.walks
+        ],
+        "data": choice.data,
+    }
+
+
+def write(
+    out: Path, held: Mapping[Line, Sequence[Bar]], rates: Rates, end: date, rules: Sequence[str]
+) -> str:
+    """Each line's choice written whole to `out`, with the code version and a run id; a line that
+    cannot be walked (too few bars, a day without its rate) is a row naming why and never stops
+    the rest (pattern 20). Its one line of counts is returned."""
+    rows: list[dict[str, object]] = []
+    for line, series in held.items():
+        try:
+            rows.append(_row(choose(line, series, rates, end, rules)))
+        except ValueError as why:  #: the cell's, folds' or first rung's refusal, by its words
+            said = {"rule": None, "refused": str(why)}
+            rows.append({"line": line.symbol, "venue": line.venue, **said})
+    code = cell.code_version(module="lab.hand_choice")  #: by name: as a command it is __main__
+    run = hashlib.sha256(json.dumps([code, str(end), rows]).encode()).hexdigest()
+    body = {"run": run, "code": code, "end": str(end), "rules": list(rules), "lines": rows}
+    out.write_text(json.dumps(body, indent=1) + "\n", encoding="utf-8")
+    chosen = sum(row["rule"] is not None for row in rows)
+    refused = sum("refused" in row for row in rows)
+    return f"hand choice: {len(rows)} lines, {chosen} chosen, {refused} refused; run {run[:12]}"
+
+
+def main(argv: Sequence[str]) -> int:
+    """`python -m lab.hand_choice <data home> <out>`: his lines' choices, read only."""
+    if len(argv) != 2:
+        sys.exit("usage: python -m lab.hand_choice <data home> <out>")
+    home, out = map(Path, argv)
+    path, held = history_bars.database(home), dict[Line, Sequence[Bar]]()
+    for line in universe.WATCHLIST:
+        try:
+            held[line] = [b for b in store.daily(path, line) if b.day <= ladder.END]
+        except LookupError as lacked:  #: the store's word for a line it never held: said
+            sys.stdout.write(f"{line.symbol}: {lacked}\n")
+    rules = hand_signals.TREND_RULES
+    sys.stdout.write(write(out, held, history_bars.pounds(home), ladder.END, rules) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
