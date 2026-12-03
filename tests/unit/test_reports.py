@@ -230,7 +230,7 @@ def test_the_days_ended_orders_are_read_as_the_gateway_lists_them() -> None:
             read(*messages)
 
 
-def test_the_zoos_fill_and_stop_are_the_desks_own_on_the_zoos_side() -> None:
+def test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own() -> None:
     zoo = str(paper.ZOO_CLIENT)
     sale, stop = replace(SALE, client=zoo), replace(OURS, client=zoo)
     assert reports.fills((sale,), LISTED, DOOR).others == (sale,)  # a side's own door: exact
