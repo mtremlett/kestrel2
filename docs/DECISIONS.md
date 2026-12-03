@@ -3426,3 +3426,5 @@ unused, never spent), one reader of the parquet stays where it already lives, an
 home. What (a) gave that (b) must still give, carded in the box: the source used every night, by
 `python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
 exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
+
+MONEY, 3 Dec (money-unprotected-line-found): his "conformance always progress and proceed". With no one to tell, `book._disagreed` re-reads book against broker once (`_agrees`): the line agreed, every share under its stop, the Unprotected is raised for the caller to name and the switch stays off (MSTR 15:25, 0 -> 0); a disagreement or a re-read that fails pulls the switch as before. Chosen over keeping the switch for every no-tell disagreement, which stopped all trading for a line found flat. Tell-given path unchanged. Callers that name it: other boxes.

@@ -235,7 +235,7 @@ def _disagreed(
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
     if tell is None and isinstance(error, placing.Unprotected) and _agrees(root, broker, order):
-        (root / GOING).unlink(missing_ok=True)  #: the order has gone and is booked
+        (root / GOING).unlink(missing_ok=True)  #: the order is over, its fills booked
         raise error
     if tell is None or not isinstance(error, placing.Unprotected):
         words = f"{order.order_id}: place failed with {error!r}; the kill switch is on"
