@@ -26,6 +26,9 @@ SUPPORT = [(c + 1, c - 1, c) for c in (101, 102, 103, 104, 105)] + [
 #: stop is 96, the close of 102 steps it to 98, a close of 99 holds, a close of 98 exits (at 96
 #: unstepped it would not).
 RATCHET = [(101, 99, 100)] * 15 + [(103, 101, 102), (100, 98, 99), (99, 97, 98)]
+#: A flat line has an ATR of 0: the stop sits at the buying close of 100 and never steps, so
+#: a jump to 105 holds and a close of 99.5 exits (the walk once looped for ever here).
+FLAT = [(100, 100, 100)] * 15 + [(106, 100, 105), (100, 99, 99.5)]
 
 
 @pytest.mark.parametrize(
@@ -34,6 +37,7 @@ RATCHET = [(101, 99, 100)] * 15 + [(103, 101, 102), (100, 98, 99), (99, 97, 98)]
         ("fixed_stop", {"pct": D(3)}, FIXED, 0, "0001"),
         ("support_trail", {"n": 5, "pct": D("0.5")}, SUPPORT, 4, "000000001"),
         ("atr_ratchet", {"n": 14, "k": D(2), "step": D(1)}, RATCHET, 14, "0" * 17 + "1"),
+        ("atr_ratchet", {"n": 14, "k": D(2), "step": D(1)}, FLAT, 14, "0" * 16 + "1"),
     ],
 )
 def test_each_of_his_three_stops_exits_on_its_known_bar(

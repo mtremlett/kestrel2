@@ -115,10 +115,14 @@ class AtrRatchet(_Walked):
         return bought.close - self._k * self._atr
 
     def walk(self, bar: Bar, level: Decimal) -> Decimal:
-        """The level stepped up once for each step the close has reached."""
-        while self._step > 0 and bar.close >= self._next:
-            level, self._next = level + self._step * self._atr, self._next + self._step * self._atr
-        return level
+        """The level stepped up once for each step the close has reached, counted at once; a
+        flat line (an ATR of 0) has no steps, so its stop stays at the buying close."""
+        stride = self._step * self._atr
+        if stride <= 0 or bar.close < self._next:
+            return level
+        steps = (bar.close - self._next) // stride + 1
+        self._next += steps * stride
+        return level + steps * stride
 
     def take(self, bar: Bar) -> None:
         """Takes in the bar's true range."""
