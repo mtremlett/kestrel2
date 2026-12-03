@@ -1130,6 +1130,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
       Done in #2790 (coordinator 481, 2 Dec: its check green on main 4f1483a8; blind APPROVE e5e31b90).
+- [ ] SimCity's incidents that plan a conformance run hold a price of today (for paper-conformance-no-price, Thu
+      3 Dec): MSTR's stop was sized from yesterday's close with no price of today and sold at once, so the plan is
+      to refuse a line with no price of today. Three incidents (slow_reason, gateway_silent, unbarred) plan a run
+      from a store of daily bars alone and would then die mid-night. Each writes the line's five-minute bar of the
+      day (the world's open) beside its daily bars, as the live keeper would: the world's fact, never a loosened
+      promise; unbarred's sabotage still turns it red. No behaviour of the desk changes. Gate, written first
+      {id: money-simcity-price-of-today; files: desk/simcity_incidents.py, desk/incidents/gateway_silent.py, desk/incidents/unbarred.py, tests/unit/test_simcity_incidents.py;
+      check: tests/unit/test_simcity_incidents.py::test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1430,6 +1438,15 @@ his PC with the desk's own client id (222), never 4001.
       close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
       0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
+- [ ] Conformance never draws a line with no price of today (coordinator 504, Thu 3 Dec): at 15:24 the store held
+      no MSTR bar of today (the keeper's 15:00 US round kept 0 of 9 lines), so `plan` had no live price and sized
+      the stop at 75.573 from the 83.97 close; the 1-share buy filled at 71.85, its stop sold at once (71.79), the
+      place failed Unprotected and conformance's kill switch went on (trades-us-20261203-1524.csv). A line whose
+      price today is unknown cannot be shown to trade over its stop. Reproduce first (A2): a test plants a line
+      with no bar of today; the plan draws another line, or with none left names one plain refusal, by the same
+      path as a line under its stop (#2865); the fixtures of test_conformance*.py that plan a run are given a
+      price of today, never loosened (SimCity's are money-simcity-price-of-today's)
+      {id: paper-conformance-no-price; after: paper-conformance-stale-stop, money-simcity-price-of-today; files: desk/conformance_parts.py, tests/unit/test_conformance.py, tests/unit/test_conformance_soak.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance.py::test_a_line_with_no_price_of_today_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own
