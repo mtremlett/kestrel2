@@ -347,8 +347,8 @@ def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyP
         assert verdict.stops(passes | {name: fail}, Decimal("-0.5")) is (name in verdict.HARD_FAILS)
     for above in (Decimal("1.5"), Decimal(0), None):  #: a mean not under nothing is graded
         assert not verdict.stops(passes | {"first": fail}, above), above
-    for short in (Answer.THIN, Answer.DOUBT, Answer.FAULT):  #: only a FAIL is a hard fail
-        assert not verdict.stops(dict.fromkeys(names, (short, "")), Decimal(-1)), short
+    for under in (Answer.THIN, Answer.DOUBT, Answer.FAULT):  #: only a FAIL is a hard fail
+        assert not verdict.stops(dict.fromkeys(names, (under, "")), Decimal(-1)), under
     #: through the judge: folds, the market and the shuffle all failed stop nothing, every rung
     #: is run and reported, and the cell is no PASS (the narrowing); a registered hard fail stops
     real = market.judge
