@@ -680,3 +680,9 @@ Beside the zoo (#2789): (a) trade beside the desk's holding, built then rejected
 
 ### 2026-12-03 — a conversation ends when the gateway has closed its side (#2802)
 Options for a close-time reset or timeout: raise it (would lose a sent order's outcome in placing and read a good knock as gateway down), or suppress it with the next connect's 326 as the loud signal (chosen; his standing "always go with recommended"). No retry, no sleep.
+
+### 2026-12-03 — a line asked by ISIN is judged by the answer's ISIN (#2810)
+Options: skip the symbol check for an ISIN line, or match the answer's ISIN to the line's. Matching chosen (`desk/listing.py` `_named`, one place, no symbol special case): it keeps a wrong contract refused (an answer with another ISIN is still Unlisted). Remains: the master's IDTL ISIN (`desk/lines.py`) is outside the claim and should be checked against the broker.
+
+### 2026-12-03 — the zoo's client is the desk's own only when asked (#2831)
+Options: widen `reports.ours/fills/orders` always (a blind review BLOCKED it: four placing tests broke, placing needs exact-client reads) or opt-in `zoo=True` (chosen; `clearance.differences` passes it, default unchanged). The check also sums the desk's and the zoo's stop of one line into one entry; two stops of one client stay a fault.

@@ -1324,13 +1324,13 @@ his PC with the desk's own client id (222), never 4001.
       Split (coordinator 475, 1 Dec; the runner's 20:28 news: four sessions since 29 Nov each found the readers
       must move before the writer): the readers are box paper-zoo-readers; this box moves the stop after them
       {id: paper-zoo-stop-rests; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
-- [ ] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
+- [x] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
       first, for paper-zoo-stop-rests and paper-conformance-beside-zoo): `reports` (fills, orders, stops) and
       `clearance` (the day's check, the desk's resting stops told from anyone else's) read an order, fill or stop
       under the zoo's client (`paper.ZOO_CLIENT`) as the desk's own, on the zoo's side, never as another desk's;
       nothing yet rests a stop there, so no live behaviour changes. Paper only; edits only, no new desk/ file.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
-      the zoo's client reads both as the desk's own, the day's check clean
+      the zoo's client reads both as the desk's own, the day's check clean Remains (#2831): per-side attribution waits on MONEY; `book.reconcile` still reads separate stops.
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
 - [x] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
       uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
