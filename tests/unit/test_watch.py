@@ -6,6 +6,7 @@ market that cannot be read is never calm."""
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -295,3 +296,29 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
     assert "no fall is read from its bar of 2025-11-13 08:00" in unbelieved.text
     assert halt.kept(root) == (), "a halt called for one line, or for a market not read"
     assert handpark.parked(root) == {"ONE": "him: his own"}, "the next day takes the watch's back"
+
+
+def _parked(root: Path) -> list[list[str]]:
+    """parked.csv's rows as the file holds them, head and all."""
+    with (root / handpark.FILE).open(newline="", encoding="utf-8") as kept:
+        return list(csv.reader(kept))
+
+
+def test_an_emergency_parks_its_line_with_no_hand(tmp_path: Path) -> None:
+    root, post = tmp_path / "desk", Mock(side_effect=count(1))
+    root.mkdir()
+    his = [handpark.HEAD, ["ONE", "him: by phone", "earnings, a: b"], ["ONE", "him", "twice"]]
+    with (root / handpark.FILE).open("w", newline="", encoding="utf-8") as kept:
+        csv.writer(kept).writerows(his)  #: his own rows, kept as he wrote them
+    _trade(tmp_path, YARDSTICK, {"10:00": 99})
+    _trade(tmp_path, TRIPLE, {"10:00": 70})
+    _look(tmp_path, "10:05", post)
+    *before, mine = _parked(root)
+    assert before == his and mine[:2] == ["THREE", watch.WATCH]
+    assert mine[2].startswith("2025-11-12 ") and "THREE, on 2025-11-12" in mine[2]
+    _look(tmp_path, "10:10", post)  #: the same day: parked once, never twice
+    assert _parked(root) == [*his, mine]
+    #: the next day: the watch's own row is taken back, his stand untouched
+    _trade(tmp_path, YARDSTICK, {"08:00": 99}, THU)
+    _look(tmp_path, "08:05", post, THU)
+    assert _parked(root) == his
