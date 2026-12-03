@@ -657,7 +657,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       17% of it. Measured once from outside the repository (A3: scaffolding's output is the evidence): a day's
       executions on the paper account and the commission report IBKR sends with each, read-only questions at 4002,
       set fill by fill beside the model's in DECISIONS with the plan the account is on; FEES then follows the
-      measured plan, one home, never a quiet change
+      measured plan, one home, never a quiet change. HIS SWITCH, Thu 3 Dec 14:1x (IBKR Client Portal, 'Stocks
+      (ETFs, Warrants) - Tiered', processed for the next business day): from Fri 4 Dec the account is IBKR Pro
+      TIERED, so FEES becomes IBKR UK's published tiered schedule (read on the day, its source and date in the
+      comment, exchange and clearing fees included) and the measure uses Friday's fills; the golden figures it moves
+      are re-pinned with their reason in DECISIONS (B5)
       {id: money-fees-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_fee_schedule_is_the_plan_the_paper_account_charges}
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
