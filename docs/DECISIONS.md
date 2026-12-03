@@ -3357,3 +3357,13 @@ Options where only one look has returns: (a) refuse, as `Clustered.spread` does 
 Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
 the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
 Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
+
+His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
+the rung registry, so no rung card claims `lab/ladder.py`) is now one more name in `tests/guards/test_lanes.py`'s
+`HUBS`, the files no open box may name. Driven (A7): a planted `lab/ladder.py` in rungs-trawl-range-form's files
+passed the old guard and failed the new one ('open boxes name hub files ... rungs-trawl-range-form: lab/ladder.py');
+the book as on main passes. No open box names it today. G30 (no file claimed by more open cards than its lane has
+slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
+13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
+each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
