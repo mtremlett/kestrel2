@@ -498,29 +498,40 @@ def test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_
     assert sold == ["20251110-goflat-ZOOX: 1 of 1 shares sold"] and book.positions(tmp_path) == {}
 
 
+class _Stops:
+    """A broker with ZOOX's stop resting that keeps each symbol whose stop it is asked to move."""
+
+    def __init__(self) -> None:
+        self.moved: list[str] = []
+
+    def stops(self) -> tuple[tuple[str, int], ...]:
+        """ZOOX's stop rests."""
+        return (("ZOOX", 1),)
+
+    def restop(self, symbol: str, *_: object) -> None:
+        """Keep the symbol moved."""
+        self.moved.append(symbol)
+
+
+def _held_zoox(root: Path) -> tuple[running_notes.Desk, _Stops]:
+    """A desk at root holding one share of ZOOX the zoo bought, and a broker resting its stop."""
+    root.mkdir()
+    book._record(root, [Fill("x", "20261116-zoo_flip-ZOOX", "ZOOX", 1, Decimal(50), MON)])
+    return replace(_desk(root)[0], rules={"flip": object}), _Stops()  # type: ignore[dict-item]
+
+
 def test_both_rounds_move_the_stop_of_a_zoo_line_outside_the_desks_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """O217 (the blind review of #2876): the daily round and the intraday round each move every
     held line's stop through restop on the master's list, a zoo line outside the desk's own too."""
-    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
-    _widened(monkeypatch, zoox)
+    _widened(monkeypatch, Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True))
     monkeypatch.setattr(day, "trade", lambda *_, **__: ())
     monkeypatch.setattr(bar_rounds, "_rule_round", lambda *_: ["a zoo order"])
+    desk, broker = _held_zoox(tmp_path / "daily")
+    rounds._round(desk, broker, "LSE", RUN)  # type: ignore[arg-type]
+    assert broker.moved == ["ZOOX"]  # the daily round's stop move
+    desk, broker = _held_zoox(tmp_path / "intraday")
     opened = venues.hours("LSE", RUN.date()).open + timedelta(minutes=5)
-    rounds_ = {
-        "daily": lambda desk, broker: rounds._round(desk, broker, "LSE", RUN),
-        "intraday": lambda desk, broker: bar_rounds._intraday(desk, broker, "LSE", opened, []),
-    }
-    for name, round_ in rounds_.items():
-        root, sent = tmp_path / name, list[str]()
-        root.mkdir()
-        book._record(root, [Fill("x", "20261116-zoo_flip-ZOOX", "ZOOX", 1, Decimal(50), MON)])
-
-        class Broker:
-            stops = staticmethod(lambda: (("ZOOX", 1),))
-            restop = staticmethod(lambda symbol, _level: sent.append(symbol))
-
-        desk = replace(_desk(root)[0], rules={"flip": object})  # type: ignore[dict-item]
-        round_(desk, Broker())
-        assert sent == ["ZOOX"], name
+    bar_rounds._intraday(desk, broker, "LSE", opened, [])  # type: ignore[arg-type]
+    assert broker.moved == ["ZOOX"]  # the intraday round's stop move
