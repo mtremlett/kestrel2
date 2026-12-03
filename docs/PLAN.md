@@ -1293,7 +1293,7 @@ his PC with the desk's own client id (222), never 4001.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
       the zoo's client reads both as the desk's own, the day's check clean
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
-- [ ] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
+- [x] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
       uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
       and one second later its SPCX sale was refused at connect, IBKR 326 'client id already in use', which
       turned the kill switch on and stops all trading until he releases it (pattern 20). Each conversation
@@ -1303,6 +1303,7 @@ his PC with the desk's own client id (222), never 4001.
       Paper only; edits only, no new desk/ file. Money path: A6 blind review. Gate, written first: a fake
       gateway that frees an id only after it closes its side, two conversations back to back under one id,
       the second started and answered
+      Done in #2802: `dial` ends a good conversation only when the gateway has closed its side. Open items are in STATUS (PAPER).
       {id: paper-door-free; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_gateway.py; check: tests/unit/test_paper.py::test_a_conversation_back_to_back_under_one_client_id_is_answered}
 - [x] FIRST-LIGHT: the rehearsal ends inside its time and leaves nothing working (coordinator 298, 28 Nov; tag: coordinator 300, Monday's rehearsal reads NO-GO until it lands): Saturday's zoo-on
       rehearsal sent 28 one-share orders, each given the fill wait (120 s) on a shut market, and the runner ended
