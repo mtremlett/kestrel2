@@ -3,6 +3,8 @@ a scenario of its own: green when the desk refuses the day naming the line, red 
 
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -554,3 +556,18 @@ def test_a_day_opened_under_the_stop_leaves_an_incidents_conformance_run_still_o
     result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
     owed = [broken for broken in result.broken if event[0] in broken]  #: only ever owed, named
     assert False in said and True not in said and owed in ([], [f"never happened: {event[0]}"])
+
+
+def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """27 November: the store audit waited 5 s on a locked store; the door names the wait."""
+    event = ((simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.AUDIT_WAIT not in str(result.broken)
+    assert simcity_incidents.AUDIT_WAIT in result.census["day.run"]
+    monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
+        simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
