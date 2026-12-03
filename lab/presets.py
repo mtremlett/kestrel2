@@ -49,7 +49,7 @@ class Setting:
 def spread(
     values: Sequence[int | Decimal], count: int | None, seed: int
 ) -> tuple[int | Decimal, ...]:
-    """`count` of the values, lowest first, the first and last always in and one drawn from each
+    """`count` of the values (given lowest first), the ends always in and one drawn from each
     equal slice of those between; every value when count is None or covers them all."""
     n = len(values)
     if count is None or count >= n:
@@ -58,14 +58,14 @@ def spread(
         raise ValueError(f"{count} values cannot hold both ends")
     draw = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
     inner = range(1, n - 1)
-    cuts = [1 + (n - 2) * i // (count - 2) for i in range(count - 1)]
+    cuts = [(n - 2) * i // (count - 2) for i in range(count - 1)] if count > 2 else []
     picked = [draw.choice(inner[a:b]) for a, b in zip(cuts, cuts[1:], strict=False)]
     return (values[0], *(values[i] for i in picked), values[-1])
 
 
 def settings(spec: Spec, preset: Preset, seed: int) -> tuple[Setting, ...]:
     """The row's settings at the preset, each crossed with every stop overlay; a row with no
-    ranges is refused, and so is one over the budget, naming the row and its count."""
+    ranges is refused, and so is one over the budget, naming the row and the budget."""
     if not spec.ranges:
         raise ValueError(f"spec {spec.name}: no ranges, so no presets")
     kept = [spread(v, preset.value, seed + i) for i, v in enumerate(spec.ranges.values())]

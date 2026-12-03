@@ -23,6 +23,9 @@ def test_a_preset_spreads_its_values_evenly_ends_included() -> None:
         assert got[0] == 5 and got[-1] == 201
         assert got == presets.spread(values, preset.value, 7)  # the same ones twice
     assert presets.spread(values, None, 7) == values
+    assert presets.spread(values, 2, 7) == (5, 201)
+    seen = {v for seed in range(300) for v in presets.spread(tuple(range(8)), 4, seed)}
+    assert seen == set(range(8))  # every position, the second included, can be drawn
     assert presets.spread(values, 10, 7) != presets.spread(values, 10, 8)
     row = Spec.parse(
         {"name": "kell_breakout", **BOOK["kell_breakout"], "ranges": {"entry": {"n": [2, 3, 4]}}}
