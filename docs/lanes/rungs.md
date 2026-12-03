@@ -42,97 +42,8 @@ Settled entries folded by the scribe (git keeps every word); each is one decisio
 
 **His approval, 14 November ~20:05**, in chat, answering "pyarrow: it lets the old-store readers open the old stores' files, which gives the ladder years of extra history ... My recommendation is yes": "Yes, allow pyarrow". Pinned as `pyarrow==22.0.0`, the version already installed on the desk's PC (so the jobs need no install), and added to `lab`'s `allowed_third_party` only. `desk/` stays standard library; the wall guard still refuses it there. Made by the coordinator in a non-lane change, because no lane may touch `requirements.txt` or `manifest.toml`'s third-party lists; the lanes table is unchanged.
 
-### 2026-11-14 — the old stores as a head start, as a command (data-headstart, #190)
-- Where the register is found. Options: a new environment variable; an argument; the notes folder next to the data folder. Chosen: next to the data folder (`KESTREL2_DATA/../kestrel2_notes/data_register.md`), so every path still comes from the one setting (OPS-15).
-- Which database. Options: `bars.db`; `market.db`, as R-RUNNER-11 names it. Chosen: `market.db`. Bringing the two files together belongs to data-two-stores.
-- How a store is read. Options: by its name in the register; by its form (a `.db` file, or a folder of a line's matrices). Chosen: by form, so a renamed folder is still read; any other form is counted as "no reader yet", never skipped silently.
-- The archive's five-minute bars go in first. Without them an empty market.db held nothing to prove an old bar's clock and the trial let in no bar; with them it let in 245,593.
-- A store that cannot be read. Options: exit 1; exit 0 and name it in the counts. Chosen: exit 0 and name it; exit 1 is kept for a real failure.
-
-### 2026-11-14 — the store's keeper (data-keeper, archive half, #188)
-- Where the daily bars are kept. Options: (a) the existing price store (a file per line, cleaned by `store.prepare`) in `KESTREL2_DATA/daily`, with a record of the day covered; (b) inside the SQLite store. Chosen (a): the store the desk and scenes already trade on; the database's move is R-RUNNER-11's.
-- When a refresh is due. Options: once each morning; morning and again after each venue's close. Chosen both: the day's record needs the day's closes that evening (R-PAPER-23), and the archive restates a close overnight.
-- How long after a close. 30 minutes (`keeper.SETTLED`): the archive shows London about a quarter-hour late and an official close prints minutes after the bell. To be measured on real closes.
-- A line the archive will not answer for. Options: always empty it; always keep what is held. Chosen by the day: a day already held keeps its bars, a new day parks the line with no bars, so an archive away at 06:00 does not blind a desk that was whole at 21:35.
-- What is a miss: a venue with no line answered, or no clean line. One refused line among answered ones is parked alone and is no miss.
-- A faulted line is asked again for six calls (half an hour), then left until the next refresh, unless its whole venue is blind: then at every call.
-- A weekend call. Options: do nothing on any non-trading day; fetch what the store does not yet hold. Chosen the second: a whole store is left alone at once, and Sunday's rehearsal and a missed Friday evening are readied without a special command.
-- The broker's bars as the fallback are not in this change (300-line step limit; the question must be proven on the Gateway). Until then a line without fresh bars is parked and not traded, and an archive wholly away ends the command with 1 so he is told after two rounds.
-- The databases' names are not changed here (`bars.db` stays until R-RUNNER-11).
-
-### 2026-11-14 — the store audited each morning (R-RUNNER-18, #199)
-- Faults are grouped "by kind" by stripping dates, times and numbers from the store's own fault text, so no second set of rules exists. Options: a fixed list of kinds (a second rule set); this. Chosen: this.
-
-### 2026-11-14 — the nightly backup (R-RUNNER-13, #204)
-- Which databases. The plan names market_history.db and market_live.db but today's store is market.db. Options: wait for the rename; copy whichever of the three exist. Chosen the latter (fails loudly if none), so the 01:30 job works now and after the split.
-- Keep 7 nights ("the last few").
-- A same-night rerun is refused rather than overwritten, so a good snapshot is never replaced.
-
-### 2026-11-14 — 3LGO's daily history (R-RUNNER-21, #209)
-- Where to keep the history. Options: write the line's CSV directly (lost at the next keeper refresh, which rebuilds from the archive); change the keeper (outside the claim); shelve beside the store (`daily/<venue>/history/`) and join in `store.prepare`. Chosen: the last; the archive wins on any day it gives.
-- The missing 12 November. Options: record the line as suspended (false); leave the gap (parks the line for 60 sessions); build it from the archive's five-minute bars of that day. Chosen: the last.
-- Cross-check source. The archive holds nothing of 3LGO before 13 November, so the database's July daily closes are the only independent proof; gate: at least half the overlapping closes agree (7 of 9 did). Units: pence assumed for a pound line, refuted by the store's jump check if wrong.
-- No blind review was run in this unattended session.
-
-### 2026-11-16 — the ladder's churn, mechanism found for R-RUNNER-193 (declined as a lane cannot edit FAILURE_PATTERNS)
-- Four fixes in a row to `lab/verdict.py`, `lab/ladder.py`, `lab/market.py` (#402, #405, #410, #419). Hypothesis from the four diffs: a verdict's reason text is chosen by position (the first rung that answered) rather than carried by the rung that answered, so each blind review finds one more place that names the wrong rung or day (#402 shuffle, #405 market, #419 market again). Evidence: #419 corrects the wording #405 introduced; both change the same reason-selection lines.
-- Wanted pattern for a session the operator starts: "14. A verdict's reason chosen by position" naming `lab/verdict.py`, `lab/ladder.py`, `lab/market.py`; mechanism: each rung returns its own typed answer with its reason, and the ladder only joins them; caught by one contract test per rung that its answer names its own reason.
-
-### 2026-11-15 — wiring tests for the ladder's registries, each driven against a planted break (R-RUNNER-106, #310)
-
-New tests: `tests/unit/test_lab_published_wiring.py` (every eponymous rule is in the published
-book and every publication has its desk file) and `tests/unit/test_lab_ladder_wiring.py` (every
-yardstick is a line of its venue in the research list; every set names only rules the rule book
-resolves). The eponymous publications live in `lab.published_epon.EPONYMOUS_PUBLISHED`, not in
-`PUBLISHED` (the desk's five); the test reads that book. Each was driven against a planted break,
-then the break was removed:
-
-- Entry `williams_r` renamed in the published book: "in a desk/eponymous_*.py but not in the
-  published book: ['williams_r']".
-- `MARKETS["LSE"]` pointed at "XXX": "yardstick(s) {'LSE': 'XXX'} (venue: symbol) not in the
-  research list".
-- A rule "ghost_rule" added to the EPON set: "set EPON names rules the rule book lacks:
-  ['ghost_rule']" (and the published-book test names it too).
-
-### 2026-11-14 — the shuffle rung, then the verdict's home (R-RUNNER-39, steps 1-2, #218, #221)
-- A trial with under two trades has no standard errors: options, raise or share 1. Chose 1 (it can never pass; the ladder gives it its other rungs' least answer anyway).
-- A trial that failed an earlier rung carries that least answer, with its reason, in the shuffle's place: options, a separate "not run" marker or the least answer. Chose the least, so the one verdict rule stays `min` over all seven names. (#402 later made the reason say "not run".)
-
-### 2026-11-14 — Monte Carlo and its command (R-RUNNER-47, -49, -85, #235, #244, #253)
-- Trades are given as returns on the equity they were taken with (options, pounds or fractions): fractions, so the spread is size-free. Cuts 5/50/95% by nearest rank.
-- `python -m lab.montecarlo` prices trades again from the bars with the rung's own pricer (neither store keeps per-trade returns); a held grid cell whose code or data no longer matches is not priced, counts as "could not be resampled" and is retried; lines outside the desk's twenty come from `sweep.held`.
-- A cell the desk's sizing refuses is kept with the refusal as its reason and not retried (same key, same refusal); options, retry each run (wasted work) or keep.
-
-### 2026-11-14 — folds pooled over lines, a rule's hash in a trial's name (R-RUNNER-50, -51, #242, #243)
-- A year passes when the mean day is above nothing (the spec's literal text) rather than 2 standard errors above; the other rungs carry the evidence bar. Took the first (his ruling: take recommended).
-- A trial's name carries the hash of the rule's syntax tree (class plus what it names), so formatting never re-counts a trial; options, raw source text (every edit a trial) or the module hash (any edit re-counts every rule).
-
-### 2026-11-14 — the verdict refuses a step of units and a short history (R-RUNNER-52, #241)
-- TOO YOUNG applies to any cell under 452 bars, not only a FAULT (options: only FAULT as before): a few trades from a short history say nothing of the rule, and it keeps THIN honest. The unit-step check lives in `lab/verdict.py`, at 3% of the pound's rate.
-
-### 2026-11-14 — a failed cell retried when its key changes (R-RUNNER-83, #252)
-- A cell that failed before its bars were read has no key and keeps the 30-minute wait; options, retry it every run (would hammer a parked line).
-
-### 2026-11-14 — set EPON and the ladder's eponymous files (R-RUNNER-81, -86, -87, #270, #279, #283)
-- A rule has "passed" when some line's one verdict is PASS and every rung run passed (options: any line, every line, a share of lines): any line, since a rule goes forward on the lines it earns on and luck already counts every line as a trial. The default command is EPON; the older set is `first`.
-- Eponymous files are found by `desk/eponymous_*.py` and hashed once into `CODE` (options: a hash per file in the keys: more churn, no gain); any eponymous edit re-judges all, the safe side. Zweig (needs breadth data) is left out of `eponymous()` rather than crashing (options: catch TypeError, change cell.py).
-
-### 2026-11-15 — a proxy line, kept rates, the published book (R-RUNNER-95, -101, -98, #304, #307, #306)
-- A line whose history starts later than its proxy's is judged on the proxy's bars, labelled `proxy: SPY for VUAG`; the market comparator is the proxy's venue market (options: keep ISF, which the rung refuses as a venue mismatch).
-- The rates are one kept table (`ladder/pound.jsonl`) with a keyword `home` on `ladder.rates` (options: the spec's signature and strict last-close-before rule, which moves a pinned test and breaks transfer); the carry rule (`desk/carry.py`) stays.
-- The twenty eponymous rules sit in their own book `EPONYMOUS_PUBLISHED`, not inside `PUBLISHED`, which the first set walks. Over the 300-line cap: split in two steps (15 rules, then 5) instead of thinning the notes of all twenty.
-
-### 2026-11-15 — measures that never gate, a refused cell, tests that bite (R-RUNNER-102, -106, -108, #309, #310, #311)
-- Each ladder row carries `drawdown` {median, p95} from 1,000 redraws of the net pounds, as parts of the 10,000 capital, no verdict reading it. `montecarlo` imports the ladder, so the small draw lives in `lab/verdict.py` (two homes, merge later).
-- Wiring tests (published book, yardsticks, sets) were each driven against a planted break; the evidence is in `docs/DECISIONS.md` R-RUNNER-106 (moved here below).
-- The ladder catches only `desk.orders.Refused`, at the cell; a refused row is a judged outcome kept under its key, never `error`, never retried until its key changes (as Monte Carlo).
-
-### 2026-11-15 — the folds pooled, the author's figure handed to them (R-RUNNER-99, -100, #313, #319)
-- His ruling "A" (15 Nov): the last five whole calendar years pooled by rule, the worst year judged, a fold is no trial. Pinned numbers re-derived by hand in `docs/DECISIONS.md` (trials 6 to 2, 9 to 3, 18 to 6; the trend rule's THIN became FAULT: no trade in 2022). Thresholds stay "more than 20".
-- A rule with an author's figure has its folds judged like any other (`NO_FOLDS` gone). Scale: set EPON pools 2,130 lines per rule (twelve first-rung runs a line); if too heavy the pool's universe is the question.
-
-### 2026-11-15 — the ladder on all cores (R-RUNNER-110, #318)
-- Work is grouped by consecutive cells of one rule, not by line (options, by line as asked): a rule's folds pool all its lines, so a per-line worker would rebuild every pool; rows stay in the serial order. The pooled run mirrors `ladder.run`'s setup via ladder's own helpers (fold the two paths into one later).
+### 2026-11-14 to 15 Nov — folded: the keeper, the head start, the nightly jobs, and the ladder's first machinery (#188-#322)
+The old stores as a head start (#190), the store's keeper and its audit and backup (#188, #199, #204), 3LGO's history (#209), the ladder's churn mechanism (R-RUNNER-193), wiring tests driven against planted breaks (#310), the shuffle rung and the verdict's home (#218, #221), Monte Carlo (#235, #244, #253), folds pooled over lines and a rule's hash in a trial's name (#242, #243), the verdict refusing a step of units or a short history (#241), a failed cell retried when its key changes (#252), set EPON and its eponymous files (#270, #279, #283), a proxy line, kept rates and the published book (#304, #307, #306), measures that never gate (#309-#311), the author's figure handed to the folds (#313, #319), the ladder on all cores (#318). Each was settled by the rule it names; git keeps every word.
 
 ### 2026-11-15 — one more trade at the rule's stop (R-RUNNER-103, #322)
 - Rare large losses: plant one loss at the rule's own stop in the first rung (the least any judged trade would have made had its stop sold it) vs a skew bar in the deflated rung vs leave it. Chose the first; 6 of 400 no-edge lines passed before, 0 after. Pins in `test_lab_rung` moved (seeds 1/16 to 12/40, 2.8 to 2.5), re-derived in `docs/DECISIONS.md`.
@@ -739,3 +650,37 @@ Measured outside the repository on the held US:SPXTR (1,470 months, 1901-01 to 2
 
 ### 2026-12-02 — a published row is served by a desk file or a catalogue spec (#2798)
 Options: (a) served = desk eponymous files plus catalogue specs (`rulebook.eponymous()` plus `rulebook.specs()`); (b) `rulebook.rules()`, which also counts the five and their variants. Chose (a): the narrower set, so a published row cannot be served by a non-eponymous rule. A planted spec-only row passes; a row with neither file nor spec fails, named.
+
+
+### 2026-12-03 — the family's luck charge: a lone look takes the no-edge spread (#2832)
+Where only one look of a rule's family has returns, the deflated bar's spread is (a) refused, as `Clustered.spread` does, making every one-line rule a FAULT, or (b) the no-edge spread of the trial's own trades, the rule separate looks already use. Chose (b): one rule, no new number. The full entry is in DECISIONS (3 Dec, rungs-family-register).
+
+### 2026-12-03 — the exactly-25% tie of `close_off_ema` is the desk engine's to judge (#2862)
+Options: assert the tie in the fast engine too, or leave the fast engine to refuse or near-tie. Chose the second: floating point cannot decide an exact tie, the fast engine's design is to be sure or refuse, so the desk's exact decimal answer is the reference. Non-blocking: its tie row is skipped, not asserted to refuse; equal periods make a dead rule that always falls back to the slow engine.
+
+### 2026-12-03 — CCI and z-score blocks: places and level form (#2885)
+Place: under ENTRY and over EXIT (mean reversion, as %b's pair), over both ENTRY, or aliases per row. Chose the first; his CCI_TREND row (buy on CCI over) can take an alias, as `ratio_over_average` does, in rungs-trawl-rows-macd-cci. Level: a signed level, or a non-negative level with the side in the name. Chose `level` 0..300 (int) and `z` 0..4 (Decimal); `*_under` fires below minus it, `*_over` above it; exactly on it never fires; a window with no deviation has no CCI or z. Both sides compare on whole sums, never divided; the fast engine refuses (TooClose) where it cannot be sure. Two blind reviews found float answers differing from the exact block at sizes past 2**53; both are now sized before the subtractions and pinned.
+
+### 2026-12-03 — the range form and the order rule (#2816)
+Order rule syntax: (a) a string list `order = ["a.x < b.y"]` (chosen: reads as written, one TOML line), (b) pairs of names, (c) a per-range `below` key. Only `<` (strict order is the trawl's need; one operator is one parse). from-to-step is whole numbers only, so no float step creeps into money (B4). The order is held by setting name (place, param), not range position: the first blind review BLOCKED because `lab/chain.py` and `lab/rulebook.py` replace a row's ranges and positions would then name other settings. A rule naming a setting not in the ranges tried is refused loudly.
+
+### 2026-12-03 — MACD zero cross and ADX without the true range (#2911)
+MACD: (a) a new class, (b) the MACD line's zero cross on the EMA cross's blocks, (c) a signal-line cross. Chose (b): the line is fast less slow, so it crosses zero exactly when the averages cross; a second code path for one job is forbidden (A2). The trawl counts the two names' trials once. ADX: (a) +DI and -DI over the smoothed true range, (b) the smoothed moves alone. Chose (b): the true range cancels in DX, so no zero-range division; no move either way gives DX 0. Tests hold a hand-derived case (StockCharts' sheets are rounded). The ADX level takes the registry's per-cent range 1-50.
+
+### 2026-12-03 — his three stops built, not yet registered; a vanishing ATR (#2906)
+ATR ratchet: (a) loop the steps (hangs at 0), (b) count arithmetically on the raw ATR (overflows once decayed to ~1E-30), (c) hold the ATR at the buy to four places, so under a ten-thousandth it is 0 and never steps. Chose (c): one rounding at the source, no catch. Registration: (a) spread into BLOCKS with a fast firing that raises TooClose, (b) spread and leave test_lab_fast red, (c) build now and register in a follow-up whose claim includes tests/unit/test_lab_fast.py. Chose (c): (a) covers a missing mechanism with a refusal (A2), (b) breaks always-green. Every stop fires on a close at or under its level; the support trail reads the n bars before each bar; a stop not armed at the buy stays unarmed for that position.
+
+### 2026-12-03 — VWAP anchors as four block names (#2904)
+One `under_avwap` with an anchor code and an n read by two of four, or a name per anchor. Chose a name per anchor: a range must mean something at every value. The swing anchor is the latest bar of the n-bar extreme, this bar included (a confirmed pivot would anchor late); ties go to the latest. A session is the bar's day. No over-VWAP exit until a row needs it. The fast engine refuses (TooClose) a price or volume past 2**53, or 3 x highest price x all volume past 10**28; options were to refuse or widen the desk's decimal context; chose to refuse at one gate at entry.
+
+### 2026-12-03 — big-row parity before GRID's presets exist (#2925)
+Options: (a) wait for `lab/presets.py`, (b) write the quick spread (6 values a dimension, ends in) in the test now, (c) edit lab/ outside the claim. Chose (b); `_held` reads presets when they land (one home). A row is sampled only when its variants pass 1,000, counted after its order rule.
+
+### 2026-12-03 — SuperTrend's multiple is a Decimal 1-6 (#2923)
+Options: a fixed 3, an int range, a Decimal range. Chose Decimal, as the desk's own ranges are Decimal 2, 3, 4 and the oscillators range a Decimal; 1-6 holds the desk's with room. The down block fires only once its bands exist, as the desk never sells before it has bands. The slow blocks wrap the desk's `_Supertrend` (one home).
+
+### 2026-12-03 — a row's extra filters ride in `params["filters"]` (#2929)
+Options: (a) a list in the order of the names, (b) settings keyed by block name (breaks when one block is used twice: a 50-day and a 200-day average), (c) a new place per filter (changes every reader of PLACES). Chose (a). One to five names allowed (`MOST_FILTERS`), so a combo preset may write a single filter. Extra filters are never ranged until a trawl needs it.
+
+### 2026-12-03 — Stoch RSI and RSI over: exact fractions, MFI split out (#2927)
+(1) One n for the RSI and its window (Chande and Kroll's 14 and 14). (2) MFI split out: the block without a fast firing breaks the fast-engine block-list test and a hand-widened claim is refused; landing the green part is the canon's rule. (3) Levels: under 1-50, over 50-99. (4) Exact RSI in fractions rather than Decimal `_Wilder`: Decimal with a tolerance is a default that masks (A2), refusing ties in both engines leaves the block unable to arbitrate; fractions are correct by construction, their cost recorded. (5) The fast Stoch RSI refuses non-whole lines outright rather than sizing a float bound.

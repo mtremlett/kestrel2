@@ -1366,3 +1366,15 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2915 DATA data-keeper-beside-greenkeeper: the keeper's roll no longer rewrites the week under the long database's lock.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2917 DATA data-close-split: closing split named once, tests/unit/test_history_write.py.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2920 DATA keeper: the ten studied lines polled, floors computed from the list (37 lines).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2832 RUNGS rungs-family-register: easing 1's family register and its charging door built; caller wiring left (golden unchanged)
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2851 RUNGS rungs-incubation-promoted: an INCUBATE row is promoted only on its paper record and his yes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2862 RUNGS rungs-trawl-block-ema: EMA cross, stack and close-off-EMA blocks in both engines, known answers and golden parity.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2885 RUNGS rungs-trawl-block-cci-z: CCI and z-score blocks in the spec book and the fast engine, known answers on both.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2816 RUNGS rungs-trawl-range-form: from-to-step ranges and order rules in the spec book; EMA 5-201 fast<slow = 19,306 pairs.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2911 RUNGS rungs-trawl-block-macd: MACD zero crosses and ADX filter in both engines, known answers held.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2906 RUNGS his three stops built as walked blocks with hand-derived exits; not yet in BLOCKS (the fast test is outside the claim).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2904 RUNGS rungs-trawl-block-vwap: VWAP and anchored VWAP (session, week, swing high/low) as blocks, desk and fast engine matched.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2925 RUNGS rungs-trawl-parity-sample: big rows held to the desk on corners, published setting and quick sample in 4.6 s.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2923 RUNGS rungs-trawl-block-supertrend: SuperTrend up and down blocks held to the desk's supertrend_10_3 on the golden data.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2929 RUNGS rungs-trawl-combo-spec: a row of 3 to 5 filters, all of which must hold, parses and trades through the desk's engine.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2927 RUNGS rungs-trawl-block-stoch-mfi: Stoch RSI and RSI over land in both engines, exact and blind-reviewed; MFI remains (needs lab/fast.py).

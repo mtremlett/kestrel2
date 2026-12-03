@@ -1896,12 +1896,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
+      Built #2832 (trials.family, deflated.judge_family). Remains: a box on lab/verdict.py and lab/ladder.py: `verdict.Pool.among` calls `deflated.judge_family(kept, trials.family(<every *.trials.jsonl under the ladder folder>, rule))`, `judge_lines` is deleted, golden re-pinned with that reason (B5).
       {id: rungs-family-register; files: lab/trials.py, lab/deflated.py, lab/verdict.py, lab/ladder_parts.py, lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_deflated.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder*.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_deflated.py::test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included}
 - [ ] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
       decides promotion, with its retail rung (easing 4); a line alone promotes nothing. Today the basket is
       published but cells decide (lab/basket.py UNRUN). Golden re-pinned with the reason (B5)
       {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
-- [ ] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
+- [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
 - [ ] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
@@ -2002,42 +2003,44 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         about 60 days), point in time, an unheld span refused by name (B3, LAD-13). Gate: a fixture line's
         1h and 1wk bars read back as written, and a span the store lacks is named
         {id: rungs-trawl-bars-span; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; after: data-trawl-2h; waits: 2026-12-03; check: tests/unit/test_lab_history_bars.py::test_a_reader_serves_each_span_and_names_one_it_lacks}
-  - [ ] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
+  - [x] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
         on entry, with an order rule (fast < slow) a row may declare. A bad step or an empty range is refused by
         `Spec.parse` (LAD-13). Gate: EMA_CROSS's 5-201 with fast < slow gives 19,306 pairs
         {id: rungs-trawl-range-form; files: lab/spec.py, lab/variants.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_variants.py; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_from_to_step_range_with_an_order_rule_expands_once}
-  - [ ] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
+  - [x] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
         series at its range's corners, its published setting and every setting its quick preset gives, in the
         20 s the test has. Rows on main keep every variant held (B2). Gate: a planted row of 20,000 variants is
         held on its corners and quick sample, and a planted corner mismatch fails
         {id: rungs-trawl-parity-sample; files: tests/unit/test_lab_variants.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_big_row_is_held_on_its_corners_and_quick_sample}
-  - [ ] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
+  - [x] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
         close's distance from its EMA, in per cent), in `lab/block_trend.py`, fired in `lab/fast_trend.py`; the family's own tables are
         spread into `BLOCKS` and `FIRES` once, here, so later trend blocks touch only the family's files.
         Gate: each block's known answer on a hand-derived series, and fast and slow agree on the golden data
         {id: rungs-trawl-block-ema; files: lab/block_trend.py, lab/fast_trend.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_trend.py; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_ema_cross_and_stack_known_answers}
-  - [ ] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
+  - [x] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
         held to a published worked table where a free one exists (StockCharts' ChartSchool), else a hand-derived
         case recorded. Gate: both blocks' known answers
         {id: rungs-trawl-block-macd; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_macd_and_adx_known_answers}
-  - [ ] TRAWL, SuperTrend as a block: `supertrend_up` and `supertrend_down` on the bands `lab.published`'s reference
+  - [x] TRAWL, SuperTrend as a block: `supertrend_up` and `supertrend_down` on the bands `lab.published`'s reference
         script already holds, so SUPER_TREND ranges in the spec book. Gate: the block matches the desk's
         `supertrend_10_3` decisions on the golden data
         {id: rungs-trawl-block-supertrend; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-macd; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_the_supertrend_block_matches_the_desk_rule}
-  - [ ] TRAWL, CCI and Z-score: `cci_over` and `cci_under` (Lambert), and `zscore_under` and `zscore_over` (the close against
+  - [x] TRAWL, CCI and Z-score: `cci_over` and `cci_under` (Lambert), and `zscore_under` and `zscore_over` (the close against
         its n-bar mean, in standard deviations), in `lab/block_oscillators.py`, fired in
         `lab/fast_oscillators.py`, the family's tables spread into `BLOCKS` and `FIRES` once, here. Gate: known answers
         {id: rungs-trawl-block-cci-z; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_cci_and_zscore_known_answers}
   - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
         `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
+        Built #2927: rsi_over, stoch_rsi_under/over in both engines. Remains: mfi_under and mfi_over (volume); the claim needs lab/fast.py (a volumed table beside VOLUMED); then MFI rows join the known-answers test and the box ticks.
         {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
-  - [ ] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
+  - [x] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
         the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
         dates (paid data after profit). Gate: known answers, and an anchor never reads a bar after its own
         {id: rungs-trawl-block-vwap; files: lab/block_vwap.py, lab/fast_vwap.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_vwap.py; waits: 2026-12-03; check: tests/unit/test_lab_block_vwap.py::test_vwap_and_avwap_anchor_known_answers}
   - [ ] TRAWL, his three stops as blocks: `fixed_stop` (pct, his 3%), `support_trail` (n-bar low less pct, his 5 and
         0.5%) and `atr_ratchet` (ATR n, k times, stepping up by step times ATR, his 14, 2 and 1), walked with
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
+        Built #2906 (lab/block_stops.py, gate passes). Remains: spread `WALKED_STOPS` into `lab/blocks.BLOCKS` and add the three to the walked set in tests/unit/test_lab_fast.py's block-list test and lab/fast.py's `held`; that card's claim needs lab/blocks.py, lab/fast.py, tests/unit/test_lab_fast.py; floor `step` and `k` above 0.
         {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, tests/unit/test_lab_block_stops.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
   - [ ] TRAWL, his trend rows: EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
@@ -2057,7 +2060,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, his VWAP rows: VWAP_MEAN_REVERT (session, intraday spans only) and AVWAP_MEAN_REVERT (session, week,
         swing high and low anchors). Gate: the rows parse and trade their cases, and a daily span is refused
         {id: rungs-trawl-rows-vwap; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-vwap, rungs-trawl-rows-revert; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_vwap_rows_trade_their_cases}
-  - [ ] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
+  - [x] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
         is a row like any other. A single `filter` reads as before. Gate: a three-filter row buys only when all three hold
         {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
   - [ ] TRAWL, MTF_BUYSELL_COMBO: a 1h row may filter on the daily EMA (9, 21 or 50) of the last daily bar closed
