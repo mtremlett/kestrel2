@@ -1130,6 +1130,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
       Done in #2790 (coordinator 481, 2 Dec: its check green on main 4f1483a8; blind APPROVE e5e31b90).
+- [ ] With no one to tell, a place that disagrees pulls the kill switch only when its line may not be as found (his
+      Thu 3 Dec, conformance "always progress and proceed"; the PAPER box paper-conformance-progress waits on it): at
+      15:25 MSTR's buy filled and its stop sold at once, the account read 0 -> 0, and `_disagreed` pulled the switch
+      though book and broker agreed on the line, flat. Now, with no tell, the send path reads the line once more:
+      the book the broker's on it and every share under its stop, the disagreement is raised (Unprotected) for the
+      caller to name, the switch off; else, or any other failed place (an order the broker may hold, pattern 23),
+      the switch is pulled as before. The desk's own path (tell given: buying halted, he is told) is unchanged.
+      Money path: A6 blind review
+      {id: money-unprotected-line-found; files: desk/book.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1430,6 +1439,20 @@ his PC with the desk's own client id (222), never 4001.
       close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
       0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
+- [ ] Conformance always progresses: one line's fault never stops every run (his Thu 3 Dec: "you must goal and
+      loop on conformance trades across uk and us until we have a consistent run of green trades with no issues ...
+      how can we mechanically ensure conformance trades always progress and proceed"). At 15:25 Thu 3 Dec MSTR's
+      1-share buy filled and its stop sold at once; the broker's account read 0 -> 0, the send path called it
+      Unprotected and, with no one to tell, pulled conformance's kill switch (book._disagreed, money-unprotected-line-found), though the record's
+      last step found the account as found: every UK and US run since is NOT BEGUN (pattern 20). A line-level fault
+      ends THAT run as a named FAULT in the broker's words and the next run draws again; the switch is pulled only
+      when the line may not be as found (book not the broker's on it, or held without its stop; an order the broker
+      may hold, pattern 23). The goal as a number: each market's count of clean runs in a row, read from the soak
+      ledger by one function, said in the hourly Telegram with the last fault; a market with no run begun for two
+      rounds while its venue is open and the Gateway up is said as a FAULT line, never silence. Tests first: a
+      planted Unprotected on a line found protected leaves the switch off and the next run sends; a planted
+      possibly-held order still pulls it; the streak counts and resets on a fault. No retry, no ticker named
+      {id: paper-conformance-progress; after: money-unprotected-line-found; files: desk/conformance.py, desk/conformance_tape.py, desk/command.py, tests/unit/test_conformance_progress.py; check: tests/unit/test_conformance_progress.py::test_a_line_found_protected_after_unprotected_leaves_the_switch_off_and_the_next_run_sends}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own
