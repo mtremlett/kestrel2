@@ -1436,9 +1436,9 @@ his PC with the desk's own client id (222), never 4001.
       place failed Unprotected and conformance's kill switch went on (trades-us-20261203-1524.csv). A line whose
       price today is unknown cannot be shown to trade over its stop. Reproduce first (A2): a test plants a line
       with no bar of today; the plan draws another line, or with none left names one plain refusal, by the same
-      path as a line under its stop (#2865); the fixtures of test_conformance.py are given a price of today, never
-      loosened
-      {id: paper-conformance-no-price; after: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance.py::test_a_line_with_no_price_of_today_is_never_drawn}
+      path as a line under its stop (#2865); the fixtures that plan a run are given a price of today, never
+      loosened: test_conformance*.py's, and SimCity's three incidents that plan one from daily bars alone
+      {id: paper-conformance-no-price; after: paper-conformance-stale-stop; files: desk/conformance_parts.py, desk/simcity_incidents.py, desk/incidents/gateway_silent.py, desk/incidents/unbarred.py, tests/unit/test_conformance.py, tests/unit/test_conformance_soak.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance.py::test_a_line_with_no_price_of_today_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own
