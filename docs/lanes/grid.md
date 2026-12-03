@@ -354,3 +354,7 @@ Options: include the desk VARIANTS in `held_cells` (they cannot be named by `tri
 ### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
 
 Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.
+
+### 2026-12-03 — the workers' memory ceiling is 95%, load only steps workers down (#2814)
+
+Options: keep the 60% ceiling, or raise it to 95% as he asked (DECISIONS 29 Nov TRAWL item 5). Chose 95%: workers already run below normal priority and load steps them down to a minimum of one, so a PC with no memory free and every core busy still finishes the pass on one worker (the test proves it). The runner-ops follow-up (restart the week job on current main, re-date grid-week's wait to restart + 7 days) is outside the lane's claim and left to runner ops.
