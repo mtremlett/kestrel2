@@ -148,3 +148,25 @@ def test_a_crashed_line_whose_stop_is_under_nothing_is_named_and_the_rest_alert(
     assert not any(LINE.symbol in w for w in said)
     assert f"2 lines read, {len(said)} events sent" in words
     assert f"{LINE.symbol} {RULE}" in words and "not under the entry" in words
+
+
+def test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before() -> None:
+    #: thirty flat closes of 10 (the 9- and 21-day averages equal), then 10.5: the 9-day closes
+    #: over the 21-day on bar 30 and stays over to bar 33; a close of 8 (bar 34) takes it under
+    flat = [_bar(n, "10", "11", "9", "10") for n in range(30)]
+    cross = [
+        *flat,
+        _bar(30, "10", "11.5", "9.5", "10.5"),
+        _bar(31, "10.5", "12", "10", "11"),
+        _bar(32, "11", "12.5", "10.5", "11.5"),
+        _bar(33, "11.5", "12", "8.5", "9"),
+        _bar(34, "9", "9.5", "7.8", "8"),
+    ]
+    days = [b.day for b in cross]
+
+    def ema(given: list[Bar]) -> list[tuple[Event, date]]:
+        return [(s.event, s.day) for s in _signals(LINE, given) if s.rule == "ema_9_21"]
+
+    assert not ema(flat)  #: a bar before the cross says nothing
+    assert ema(cross[:31]) == [(Event.BUY, days[30])]  #: BUY on the crossing bar's close
+    assert ema(cross) == [(Event.BUY, days[30]), (Event.SELL, days[34])]  #: later bars blind
