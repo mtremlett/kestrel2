@@ -55,6 +55,20 @@ def test_no_bar_crosses_the_session_break() -> None:
     assert rollup("LSE", [minute(-5), minute(600)], "5m") == []  # before the open, after the close
 
 
+def test_two_hour_bars_roll_from_the_hour_inside_the_session() -> None:
+    hours = [minute(60 * h, 100 + h) for h in range(10)]  # one bar an hour, 1h bars
+    two = rollup("LSE", hours, "2h", base="1h")  # 08:00 to 17:00 held, the close 16:30
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert (two[0].open, two[0].high, two[0].low, two[0].close, two[0].volume) == (
+        Decimal(100),
+        Decimal(103),
+        Decimal(99),
+        Decimal(102),
+        20,
+    )
+    assert {c.source for c in two} == {"rollup:1h"}  # 16:00-18:00, held whole, passes the close
+
+
 def day(d: int, price: int) -> Candle:
     """The daily bar of November d 2026: open price, high price+5, low price-3, close price+1."""
     p = Decimal(price)
