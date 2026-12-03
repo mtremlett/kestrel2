@@ -246,7 +246,9 @@ WATCHED = tuple(
 #: Ten London lines he named (his 12:4x, 29 Nov), studied and never traded (not in LINES): each
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
 #: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
-#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail unrecorded.
+#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail
+#: UNKNOWN (None): no page or contract detail read yet shows either, so none is guessed and
+#: the zoo trades none until one is recorded.
 STUDIED = tuple(
     Line(symbol, "LSE", "GBP", leverage, NO_TAX, underlying=what, source=name, isin=isin)
     for symbol, leverage, what, name, isin in (
@@ -275,8 +277,9 @@ STUDIED = tuple(
 #: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
 #: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
 TRADED: tuple[Line, ...] = LINES
-#: Every line the keeper's polled rounds ask: the master's traded lines, the watched, each once.
-POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED)))
+#: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
+#: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
+POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band
