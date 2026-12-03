@@ -56,7 +56,8 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert row["trials"] == 50
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]
-    assert row["unrun"] == basket.NO_MARKET  #: not set beside its market: nothing is decided
+    #: handed no market and no rung of the ladder's: each is listed unrun, nothing is decided
+    assert set(row["unrun"]) == set(basket.ASKED) and "retail" in basket.ASKED
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, stale)
@@ -73,7 +74,11 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
         monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
         row = basket.row(7, RULE, calm, 50, Answer.PASS, market)
         assert (row["answer"], row["every"]) == (answer, every), retail
-        assert row["unrun"] == {} and verdict.goes(row) is every  #: the basket row decides (O193)
+        assert "retail" not in row["unrun"] and not verdict.goes(row)  #: its other rungs unhanded
+        handed = {name: (Answer.PASS, "handed") for name in row["unrun"]}
+        whole = basket.row(7, RULE, calm, 50, Answer.PASS, market, handed)
+        assert whole["unrun"] == {} and verdict.goes(whole) is every  #: the basket decides (O193)
+        assert (whole["answer"], whole["rungs"]["folds"]) == (answer, ["PASS", "handed"])
     assert basket.row(7, RULE, calm, 50, Answer.FAIL)["answer"] == "FAIL"  #: stress, soft, failed
     doubted = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
     row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89, a HARD gate

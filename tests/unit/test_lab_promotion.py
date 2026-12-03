@@ -77,7 +77,7 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     unrun = _row() | {"unrun": {"costs": "declares no rung"}}
     faber = _row("faber_tactical") | {"unrun": {"reproduce": NO_FIGURE}}
     #: the one verdict rule (L19): a WEAK soft rung passes; a WEAK hard gate or yearly stop never
-    assert Candidate(_row(retail="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
+    assert Candidate(_row(regime="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
     hard = [_row(deflated="WEAK"), _row(shuffle="FAIL"), _row(yearly="WEAK"), _row(regime="FAIL")]
     del (silent := _row())["unrun"]  #: a line that does not say what was unrun
     hard += [_row(ci="FAIL") | {"every": False}, silent]
@@ -233,9 +233,15 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     calm, market = [_line_verdict(s, CALM) for s in LINE_NAMES], basket.Against(LINES[0], (), {})
     kill, looks = ON_PAPER.kill, 50
 
-    def pooled(retail: Answer | None, stressed: Answer = Answer.PASS) -> dict[str, Any]:
+    #: the rungs the ladder hands a basket beside its own: the rule's pooled folds among them
+    whole = dict.fromkeys((n for n in basket.ASKED if n != "retail"), Answer.PASS)
+
+    def pooled(
+        retail: Answer | None, stressed: Answer = Answer.PASS, rule: str = RULE, **said: Answer
+    ) -> dict[str, Any]:
         monkeypatch.setattr(basket, "grade", lambda *_: (retail, "planted"))
-        return basket.row(7, RULE, calm, looks, stressed, market if retail else None)
+        handed = {name: (one, "handed") for name, one in (whole | said).items() if one}
+        return basket.row(7, rule, calm, looks, stressed, market if retail else None, handed)
 
     won = pooled(Answer.PASS)
     assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
@@ -252,6 +258,24 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     with pytest.raises(ValueError, match="has not passed the ladder: unrun .*retail"):
         Candidate(bare, DAY, kill, looks)
     del (silent := dict(won, rungs=dict(won["rungs"])))["rungs"]["retail"]
+    #: easing 2 changes WHAT is judged, never WHICH rungs (R-RUNNER-225, "Kept, unchanged"): a
+    #: basket whose reproduction was never run is no candidate, whatever else it passed
+    for rule in (RULE, "faber_tactical"):
+        owed = pooled(Answer.PASS, rule=rule, reproduce=None)  # type: ignore[arg-type]
+        assert list(owed["unrun"]) == ["reproduce"] and not verdict.goes(owed)
+        with pytest.raises(ValueError, match="has not passed the ladder: unrun .*reproduce"):
+            Candidate(owed, DAY, kill, looks)
+    #: nor one whose worst fold failed, whose shuffle was never run, or handed no rung at all
+    folded = pooled(Answer.PASS, folds=Answer.FAIL)
+    assert folded["answer"] == "FAIL" and folded["unrun"] == {}
+    unshuffled = pooled(Answer.PASS, shuffle=None)  # type: ignore[arg-type]
+    monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
+    alone_basket = basket.row(7, RULE, calm, looks, Answer.PASS, market)
+    assert set(alone_basket["unrun"]) == set(whole)
+    for row in (folded, unshuffled, alone_basket):
+        assert not verdict.goes(row)
+        with pytest.raises(ValueError, match="has not passed the ladder"):
+            Candidate(row, DAY, kill, looks)
     #: its market not beaten, its lines' stress failed, its retail rung unsaid: none is promoted
     lost = (pooled(Answer.FAIL), pooled(Answer.PASS, Answer.FAIL))
     assert not any(map(verdict.goes, lost))

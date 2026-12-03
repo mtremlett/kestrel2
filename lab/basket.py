@@ -6,9 +6,10 @@ number) are taken together as one trial of the rule: the first rung's own rule o
 after-cost gains, the luck and the deflated Sharpe charged the set's baskets, one look a rule
 (L18). A line too thin to be judged alone adds its trades to the basket. Only the ladder's
 EASED switch (`lab/verdict.py`) asks for it; the row it gives stands among the rule's
-lines in the table, and it is the row that decides (O193): set beside its market it lists no
-rung unrun, and `lab/promotion.py` takes no other row. Not set beside one, its retail rung is
-listed UNRUN and it goes nowhere.
+lines in the table, and it is the row that decides (O193): `lab/promotion.py` takes no other
+row. Easing 2 changes what is judged, never which rungs: every rung asked of a line (ASKED: the
+rule's pooled folds, the shuffle, reproduction among them) is asked of the basket, handed to
+`row` by the ladder or listed UNRUN, and a basket with a rung unrun goes nowhere.
 
 THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market,
 on risk, as one retail trader would feel it?
@@ -42,7 +43,7 @@ rung's verdict alone) is not given (rungs-each-rung: no rung module off the ladd
 from __future__ import annotations
 
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -158,8 +159,11 @@ def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
 
 
 NAME = ("BASKET", "all lines pooled")  #: the line and the venue of a basket's cell in the table
-#: A basket decides only with its retail rung (easing 4): one never set beside its market says so.
-NO_MARKET = {"retail": "the basket was not set beside its market: nothing is decided without it"}
+#: The rungs a basket's row must say beside its own (first, deflated, yearly) before it decides:
+#: the ladder's hard gates and soft rungs, the retail rung (easing 4) and reproduction.
+_LADDERS = tuple(name for name in verdict.HARD if name not in deflated.OWN)
+ASKED = (*_LADDERS, *verdict.SOFT, "retail", "reproduce")
+NOT_GIVEN = "not handed to the basket: nothing is decided without it"
 
 
 def pool(lines: Sequence[Verdict]) -> Verdict:
@@ -190,14 +194,17 @@ def row(
     looks: int,
     stressed: Answer,
     against: Against | None = None,
+    handed: Mapping[str, tuple[Answer, str]] | None = None,
 ) -> dict[str, Any]:
     """The basket's line of the results file: its answer, the rungs read from its pooled trades
     and its reasons, charged `looks` trials, the set's baskets. `stressed` is the
     stress answer the basket stands on: the least of its lines'. `against`
-    is the market it is set beside: while EASED the retail rung (`grade`) is read."""
+    is the market it is set beside: while EASED the retail rung (`grade`) is read. `handed` are
+    the rungs the ladder ran for it (the rule's pooled folds, the shuffle, reproduction, ...),
+    read by the one rule with its own; each of ASKED not said is listed unrun."""
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
-    rungs = verdict.named(basket, one)  #: its trials the set's baskets, no family's
+    rungs = verdict.named(basket, one) | dict(handed or {})  #: trials: the set's baskets
     if against is not None and (retail := grade(basket, against)) is not None:
         rungs["retail"] = retail
     answers = {name: said for name, (said, _) in rungs.items()}
@@ -208,7 +215,7 @@ def row(
         "trials": looks,
         "trades": len(basket.trades),
         "rungs": verdict.reported(rungs),
-        "unrun": {} if "retail" in rungs else NO_MARKET,
+        "unrun": {name: NOT_GIVEN for name in ASKED if name not in rungs},
         "every": answer == Answer.PASS.name and verdict.gates(rungs),  #: as a cell's
         "answer": answer,
     }

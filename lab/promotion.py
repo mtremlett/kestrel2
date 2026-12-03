@@ -5,8 +5,8 @@ paper trades, net positive (STR-17, LAD-11).
 BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own row for its BASKET
 (`lab/basket.py`: its lines pooled, set beside their market; easing 2, R-RUNNER-225, O193), never
 a bare word and never a line's row: a line alone promotes nothing. Every rung the one verdict rule
-reads (`verdict.answered`: hard gates, scored rungs, the yearly stop) answered on it, the retail
-rung among them, the rule read again a pass, and the row
+reads (`verdict.answered`: hard gates, soft rungs, the yearly stop) answered on it, as on a line
+before, and the retail rung with them, the rule read again a pass, and the row
 saying the same, so one WEAK scored rung passes and one failed hard gate never does; and no rung of
 the ladder listed unrun on it, reproduction among them: a rule no author's test binds is judged on
 determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
@@ -64,15 +64,16 @@ from desk.strategy import STRATEGIES
 from lab import basket
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
-from lab.verdict import HARD, SCORED, SHARPE_STOP, answered
+from lab.verdict import HARD, SHARPE_STOP, SOFT, answered
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 
 #: The A-GATE's own fall (AG-05, pounds): no candidate's kill condition may sit beneath it.
 DEEPEST = Decimal(1500)
-#: The rungs a basket's row must say: its own hard gates, the retail rung and the yearly stop.
-READ = ("first", "deflated", "retail", "yearly")
+#: The rungs the one verdict rule reads off the basket's row: every rung read off a line's before,
+#: and its retail rung; its yearly rung is the yearly stop.
+READ = (*HARD, *SOFT, "retail", "yearly")
 
 
 @dataclass(frozen=True)
@@ -122,10 +123,9 @@ class Candidate:
                 f"{self.register}: its luck test is owed at the full count"
             )
         rungs, said = self.ladder.get("rungs", {}), self.ladder.get("answer")
-        read = dict.fromkeys((*READ, *(name for name in rungs if name in (*HARD, *SCORED))))
-        graded = {name: _graded(rungs.get(name, [""])[0]) for name in read}
+        graded = {name: _graded(rungs.get(name, [""])[0]) for name in READ}
         answers = {name: said for name, said in graded.items() if said is not None}
-        if len(answers) < len(read):
+        if len(answers) < len(READ):
             raise ValueError(f"{self.strategy} has not passed the ladder: no {READ} in {rungs}")
         stop = None if answers["yearly"] is Answer.PASS else SHARPE_STOP + 1
         verdict = answered(answers, stop)

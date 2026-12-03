@@ -3372,17 +3372,22 @@ each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the 
 
 Registered 16 Nov (R-RUNNER-225, easing 2, his yes): "the pooled basket is what is judged". Audited 30 Nov (O193):
 the basket was published, but its row listed the whole ladder UNRUN, so it could never go forward, and promotion
-took any line's row. Options: (a) the basket's row, set beside its market (easing 4), lists nothing unrun, and
-`lab/promotion.Candidate` takes that row alone; (b) promotion asks for the basket's row and every line's too (the
-cells would still decide); (c) the basket's row lists as unrun each rung only a line has (nothing could ever be
-promoted: pattern 20). Chosen (a), as registered. The row is read by the one rule (`verdict.answered`) over the rungs
-it carries: its hard gates (the after-cost mean, the deflated Sharpe), the retail rung and the yearly stop must each be
-said, the rule read again must be PASS and the row must say the same, so a basket whose market is not beaten, whose
-lines' stress failed, or that is INCUBATE is no candidate. A basket never set beside its market lists its retail
-rung unrun and goes nowhere. No threshold moved; the golden basket verdict is unchanged (its answer and rungs are as
+took any line's row. Easing 2 changes WHAT is judged, never WHICH rungs ("Kept, unchanged: ... the worst fold
+reported and judged on, reproduction"). Options: (a) the basket's row carries only its own rungs and its retail rung,
+and promotion reads those (first built so; the blind review blocked it: folds, shuffle and reproduction no longer
+asked, a loosening); (b) promotion asks for every line's row too (the cells would still decide); (c) every rung asked
+of a line is asked of the basket: `basket.row` takes the rungs the ladder ran for it (`handed`: the rule's pooled
+folds, the shuffle, market, regime, stress, reproduction), reads them by the one rule with its own, and lists each
+of `basket.ASKED` not said as unrun; `lab/promotion.Candidate` takes the basket's row alone and reads every rung it
+read off a line before (`READ`: the hard gates, the soft rungs, the yearly stop) and the retail rung (easing 4).
+Chosen (c). A basket with a rung unrun goes nowhere, so until the ladder hands them none is promoted: stricter than
+before, never looser. No threshold moved; the golden basket verdict is unchanged (its answer and rungs are as
 before; only the row's unrun list changed, which no golden pins). Seen red first:
 `tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing` (the
-passing basket's row said "ladder" unrun); green with the line's row refused. Open, outside this claim: the table's
-"goes forward" column and `lab/feasibility.py` still count a line's own passing row (`lab/verdict_parts.goes`);
-nothing reaches paper through them. The row's `trials` are the set's baskets (L18), so the count a caller hands
-`Candidate` for a basket is that one; no product code builds a `Candidate` yet (rungs-incubation-promoted next).
+passing basket's row said "ladder" unrun; after the review, a basket with only its retail rung went forward, and
+`row` took no handed rung); green with a line's row, a basket whose reproduction is unrun (faber_tactical among
+them) and one whose worst fold failed each refused. Open, outside this claim: `lab/ladder_table.baskets` hands
+`basket.row` no rung yet, so every basket lists them unrun (the wiring is a card of its own; until it lands the gate
+is shut, pattern 20, said here); the table's "goes forward" column and `lab/feasibility.py` still count a line's own
+passing row (`lab/verdict_parts.goes`), and nothing reaches paper through them. The row's `trials` are the set's
+baskets (L18); no product code builds a `Candidate` yet (rungs-incubation-promoted next).
