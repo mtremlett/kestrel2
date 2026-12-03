@@ -6,7 +6,9 @@ number) are taken together as one trial of the rule: the first rung's own rule o
 after-cost gains, the luck and the deflated Sharpe charged the set's baskets, one look a rule
 (L18). A line too thin to be judged alone adds its trades to the basket. Only the ladder's
 EASED switch (`lab/verdict.py`) asks for it; the row it gives stands among the rule's
-lines in the table.
+lines in the table, and it is the row that decides (O193): set beside its market it lists no
+rung unrun, and `lab/promotion.py` takes no other row. Not set beside one, its retail rung is
+listed UNRUN and it goes nowhere.
 
 THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market,
 on risk, as one retail trader would feel it?
@@ -156,8 +158,8 @@ def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
 
 
 NAME = ("BASKET", "all lines pooled")  #: the line and the venue of a basket's cell in the table
-#: A basket is judged on its pooled first rungs only, so its pass is no pass of the whole ladder.
-UNRUN = {"ladder": "a basket is its lines' trades pooled: a line goes forward on its own rungs"}
+#: A basket decides only with its retail rung (easing 4): one never set beside its market says so.
+NO_MARKET = {"retail": "the basket was not set beside its market: nothing is decided without it"}
 
 
 def pool(lines: Sequence[Verdict]) -> Verdict:
@@ -206,7 +208,7 @@ def row(
         "trials": looks,
         "trades": len(basket.trades),
         "rungs": verdict.reported(rungs),
-        "unrun": UNRUN,
+        "unrun": {} if "retail" in rungs else NO_MARKET,
         "every": answer == Answer.PASS.name and verdict.gates(rungs),  #: as a cell's
         "answer": answer,
     }

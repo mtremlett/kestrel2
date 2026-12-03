@@ -3367,3 +3367,22 @@ the book as on main passes. No open box names it today. G30 (no file claimed by 
 slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+
+## 3 Dec - easing 2: the basket's row is the one promotion reads; a line alone promotes nothing (RUNGS lane, rungs-basket-judged)
+
+Registered 16 Nov (R-RUNNER-225, easing 2, his yes): "the pooled basket is what is judged". Audited 30 Nov (O193):
+the basket was published, but its row listed the whole ladder UNRUN, so it could never go forward, and promotion
+took any line's row. Options: (a) the basket's row, set beside its market (easing 4), lists nothing unrun, and
+`lab/promotion.Candidate` takes that row alone; (b) promotion asks for the basket's row and every line's too (the
+cells would still decide); (c) the basket's row lists as unrun each rung only a line has (nothing could ever be
+promoted: pattern 20). Chosen (a), as registered. The row is read by the one rule (`verdict.answered`) over the rungs
+it carries: its hard gates (the after-cost mean, the deflated Sharpe), the retail rung and the yearly stop must each be
+said, the rule read again must be PASS and the row must say the same, so a basket whose market is not beaten, whose
+lines' stress failed, or that is INCUBATE is no candidate. A basket never set beside its market lists its retail
+rung unrun and goes nowhere. No threshold moved; the golden basket verdict is unchanged (its answer and rungs are as
+before; only the row's unrun list changed, which no golden pins). Seen red first:
+`tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing` (the
+passing basket's row said "ladder" unrun); green with the line's row refused. Open, outside this claim: the table's
+"goes forward" column and `lab/feasibility.py` still count a line's own passing row (`lab/verdict_parts.goes`);
+nothing reaches paper through them. The row's `trials` are the set's baskets (L18), so the count a caller hands
+`Candidate` for a basket is that one; no product code builds a `Candidate` yet (rungs-incubation-promoted next).

@@ -10,11 +10,13 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from test_lab_basket import CALM, LINE_NAMES, _line_verdict
 from test_lab_rung import FREE
 
 from desk.book import RoundTrip
 from desk.broker import Fill
-from lab import promotion
+from desk.lines import LINES
+from lab import basket, promotion, verdict
 from lab.promotion import Candidate, Kill, Standing
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
@@ -23,10 +25,10 @@ RULE, DAY, SET = "breakout_20_10", date(2026, 1, 1), 100  #: SET: trials its reg
 
 
 def _row(rule: str = RULE, answer: str = "PASS", **rungs: str) -> dict[str, Any]:
-    """The ladder's line for the rule on VUSA: every named rung passed, but those given."""
+    """The ladder's row for the rule's basket: every named rung passed, but those given."""
     named = dict.fromkeys(promotion.READ, "PASS") | rungs
     said = {name: [one, f"{name}'s reason"] for name, one in named.items()}
-    line = {"cell": [rule, "VUSA", "LSE"], "rungs": said, "answer": answer, "trials": SET}
+    line = {"cell": [rule, *basket.NAME], "rungs": said, "answer": answer, "trials": SET}
     return line | {"every": True, "unrun": {}}
 
 
@@ -71,11 +73,11 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     #: a line claiming a pass its own rungs do not give (a thin worst fold, the market
     #: failed), a line that says less, one short of a named rung, one listing unrun rungs
     thin, beaten = _row(folds="THIN"), _row(answer="THIN", market="FAIL")
-    del (short := _row())["rungs"]["market"]
+    del (short := _row())["rungs"]["retail"]
     unrun = _row() | {"unrun": {"costs": "declares no rung"}}
     faber = _row("faber_tactical") | {"unrun": {"reproduce": NO_FIGURE}}
     #: the one verdict rule (L19): a WEAK soft rung passes; a WEAK hard gate or yearly stop never
-    assert Candidate(_row(regime="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
+    assert Candidate(_row(retail="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
     hard = [_row(deflated="WEAK"), _row(shuffle="FAIL"), _row(yearly="WEAK"), _row(regime="FAIL")]
     del (silent := _row())["unrun"]  #: a line that does not say what was unrun
     hard += [_row(ci="FAIL") | {"every": False}, silent]
@@ -220,3 +222,39 @@ def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
         with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
             Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
     assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE
+
+
+def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: easing 2 as registered (R-RUNNER-225, O193): the rule's lines pooled, set beside their
+    #: market (easing 4), are the row that decides; the retail rung's answer is planted
+    monkeypatch.setattr(verdict, "EASED", True)
+    calm, market = [_line_verdict(s, CALM) for s in LINE_NAMES], basket.Against(LINES[0], (), {})
+    kill, looks = ON_PAPER.kill, 50
+
+    def pooled(retail: Answer | None, stressed: Answer = Answer.PASS) -> dict[str, Any]:
+        monkeypatch.setattr(basket, "grade", lambda *_: (retail, "planted"))
+        return basket.row(7, RULE, calm, looks, stressed, market if retail else None)
+
+    won = pooled(Answer.PASS)
+    assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
+    assert Candidate(won, DAY, kill, looks).strategy == RULE
+    assert Candidate(pooled(Answer.DOUBT), DAY, kill, looks).strategy == RULE, "WEAK is scored"
+    #: a line alone, every rung of the ladder passed on it, promotes nothing
+    alone = won | {"cell": [RULE, "VUSA", "LSE"]}
+    for line in (alone, _row() | {"cell": [RULE, "VUSA", "LSE"]}, _row() | {"cell": [RULE]}):
+        with pytest.raises(ValueError, match="a line alone promotes nothing"):
+            Candidate(line, DAY, kill, looks)
+    #: a basket never set beside its market says so, goes nowhere and is no candidate
+    bare = pooled(None)
+    assert list(bare["unrun"]) == ["retail"] and not verdict.goes(bare)
+    with pytest.raises(ValueError, match="has not passed the ladder: unrun .*retail"):
+        Candidate(bare, DAY, kill, looks)
+    del (silent := dict(won, rungs=dict(won["rungs"])))["rungs"]["retail"]
+    #: its market not beaten, its lines' stress failed, its retail rung unsaid: none is promoted
+    lost = (pooled(Answer.FAIL), pooled(Answer.PASS, Answer.FAIL))
+    assert not any(map(verdict.goes, lost))
+    for row in (*lost, silent):
+        with pytest.raises(ValueError, match="has not passed the ladder"):
+            Candidate(row, DAY, kill, looks)
