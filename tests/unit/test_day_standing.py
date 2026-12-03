@@ -481,3 +481,21 @@ def test_a_withheld_day_is_no_old_record_so_the_zoos_trip_is_never_counted_twice
     tue = day.Record(TUE, None, free, Decimal(0), ("X",), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (mon, tue))])
     assert day.standing(tmp_path, TUE + (TUE - MON), True).week_loss == 3
+
+
+def test_the_zoos_part_follows_its_shares_whoever_sells_them_and_wants_its_opening_priced(
+    tmp_path: Path,
+) -> None:
+    arc = {YARDSTICK: BARS[A]}
+    broker = Pretend(arc, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    buy = Order("20251110-zoo_flip-VUAG-0800B", YARDSTICK, 1, *map(Decimal, (50, 1, 45)))
+    book.send(tmp_path, broker, buy, ROOM)
+    broker.open(TUE)
+    book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, orders.Sale("20251111-goflat-VUAG", YARDSTICK, 1), ROOM)
+    trip = book.round_trips(tmp_path, tuple(arc))[0].profit
+    assert day_money.zoo_day(tmp_path, arc, TUE, MON - (TUE - MON), 0) == trip  # go flat's sale too
+    with pytest.raises(day_money.CloseOwed, match="opening worth"):
+        day_money.zoo_day(tmp_path, {YARDSTICK: BARS[A][:0]}, TUE, MON, 1)

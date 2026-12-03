@@ -82,26 +82,39 @@ def zoo_day(
     its costs, over the very fills the whole book's day counts: the round trips closed AND the
     buys still open. One pricing path, the book's (worth, book.dealt's own pricing)."""
     ledger, lines = book.fills(root), tuple(archive)
+    side = dict(zip(map(id, ledger), _zoo_sides(ledger), strict=True))
     old = [f for f in ledger if f.day <= since]
     fresh = old[counted:] + [f for f in ledger if since < f.day <= day]
-    mine = [f for f in fresh if is_zoo(f.order_id)]
+    mine = [f for f in fresh if side[id(f)]]
     cash, costs = book._moved(  # noqa: SLF001 - the book's one pricing of a fill, for the zoo's fills
         book._priced(root, lines, mine),  # noqa: SLF001
         mine,
         Decimal(0),
         Charges(*(Decimal(0),) * 5),
     )
-    then, now = _zoo_held(old[:counted]), _zoo_held([f for f in ledger if f.day <= day])
+    then = _zoo_held([f for f in old[:counted] if side[id(f)]])
+    now = _zoo_held([f for f in ledger if f.day <= day and side[id(f)]])
     opened, owed = worth(root, archive, since, then)
     if owed:  #: the record before priced them: bars since lost are a fault, never a gain
         raise CloseOwed(f"{since}: the zoo's opening worth lacks {owed}, so {day} has no record")
     return worth(root, archive, day, now)[0] - opened + cash - costs.total
 
 
-def _zoo_held(ledger: Sequence[Fill]) -> dict[str, int]:
-    """The shares the zoo's own fills hold, line by line."""
+def _zoo_sides(ledger: Sequence[Fill]) -> list[bool]:
+    """Whether each fill is the zoo's: a buy by its own order id, a sale (its rule's, a stop's or
+    go flat's) by the side of the line's last buy before it, as book.side reads it."""
+    owner, zoo = dict[str, bool](), list[bool]()
+    for f in ledger:
+        if f.quantity > 0:
+            owner[f.symbol] = is_zoo(f.order_id)
+        zoo.append(owner.get(f.symbol, False))
+    return zoo
+
+
+def _zoo_held(zoo_fills: Sequence[Fill]) -> dict[str, int]:
+    """The shares the zoo's fills hold, line by line."""
     held = dict[str, int]()
-    for f in (f for f in ledger if is_zoo(f.order_id)):
+    for f in zoo_fills:
         held[f.symbol] = held.get(f.symbol, 0) + f.quantity
     return {s: n for s, n in held.items() if n}
 
