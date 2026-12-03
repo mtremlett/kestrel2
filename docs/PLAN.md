@@ -1326,7 +1326,7 @@ his PC with the desk's own client id (222), never 4001.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
       the zoo's client reads both as the desk's own, the day's check clean
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
-- [ ] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
+- [x] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
       uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
       and one second later its SPCX sale was refused at connect, IBKR 326 'client id already in use', which
       turned the kill switch on and stops all trading until he releases it (pattern 20). Each conversation
