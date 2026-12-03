@@ -92,6 +92,7 @@ MORNINGS = (
     (simcity_incidents.NEVER, simcity_incidents.never_refreshed),
     (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),
     (simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),
+    (simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),
 )
 
 

@@ -16,6 +16,7 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    command,
     conformance,
     conformance_parts,
     day,
@@ -453,3 +454,19 @@ def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
     monkeypatch.setattr(placing, "SHUT_SECONDS", paper.FILL_SECONDS)  #: the short wait gone
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)
+
+
+def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: a rehearsal step's gateway read timed out; the run names it and goes on."""
+    event = ((simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SLOW_STEP not in str(result.broken)
+    assert simcity_incidents.SLOW_STEP in result.census["day.run"]
+    monkeypatch.setattr(command, "NAMED", (KeyError,), raising=False)
+    monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
