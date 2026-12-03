@@ -75,7 +75,7 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
         row = basket.row(7, RULE, calm, 50, Answer.PASS, market)
         assert (row["answer"], row["every"]) == (answer, every), retail
         assert "retail" not in row["unrun"] and not verdict.goes(row)  #: its other rungs unhanded
-        handed = {name: (Answer.PASS, "handed") for name in row["unrun"]}
+        handed = basket.LadderRungs(*[(Answer.PASS, "handed")] * 5)
         whole = basket.row(7, RULE, calm, 50, Answer.PASS, market, handed)
         assert whole["unrun"] == {} and verdict.goes(whole) is every  #: the basket decides (O193)
         assert (whole["answer"], whole["rungs"]["folds"]) == (answer, ["PASS", "handed"])

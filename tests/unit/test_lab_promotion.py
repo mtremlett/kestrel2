@@ -4,7 +4,7 @@ written first, and none promoted but on thirty effective paper trades, net posit
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -233,15 +233,14 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     calm, market = [_line_verdict(s, CALM) for s in LINE_NAMES], basket.Against(LINES[0], (), {})
     kill, looks = ON_PAPER.kill, 50
 
-    #: the rungs the ladder hands a basket beside its own: the rule's pooled folds among them
-    whole = dict.fromkeys((n for n in basket.ASKED if n != "retail"), Answer.PASS)
-
     def pooled(
         retail: Answer | None, stressed: Answer = Answer.PASS, rule: str = RULE, **said: Answer
     ) -> dict[str, Any]:
+        """The basket's row with the ladder's rungs handed, each passed but those given."""
         monkeypatch.setattr(basket, "grade", lambda *_: (retail, "planted"))
-        handed = {name: (one, "handed") for name, one in (whole | said).items() if one}
-        return basket.row(7, rule, calm, looks, stressed, market if retail else None, handed)
+        names = (f.name for f in fields(basket.LadderRungs))
+        ran = basket.LadderRungs(**{n: (said.get(n, Answer.PASS), "the ladder's") for n in names})
+        return basket.row(7, rule, calm, looks, stressed, market if retail else None, ran)
 
     won = pooled(Answer.PASS)
     assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
@@ -259,23 +258,38 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         Candidate(bare, DAY, kill, looks)
     del (silent := dict(won, rungs=dict(won["rungs"])))["rungs"]["retail"]
     #: easing 2 changes WHAT is judged, never WHICH rungs (R-RUNNER-225, "Kept, unchanged"): a
-    #: basket whose reproduction was never run is no candidate, whatever else it passed
+    #: basket the ladder ran no rung for lists each unrun, reproduction among them, and whatever
+    #: else it passed is no candidate
+    monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
     for rule in (RULE, "faber_tactical"):
-        owed = pooled(Answer.PASS, rule=rule, reproduce=None)  # type: ignore[arg-type]
-        assert list(owed["unrun"]) == ["reproduce"] and not verdict.goes(owed)
+        owed = basket.row(7, rule, calm, looks, Answer.PASS, market)
+        assert set(owed["unrun"]) == {"folds", "shuffle", "market", "regime", "stress", "reproduce"}
+        assert not verdict.goes(owed)
         with pytest.raises(ValueError, match="has not passed the ladder: unrun .*reproduce"):
             Candidate(owed, DAY, kill, looks)
-    #: nor one whose worst fold failed, whose shuffle was never run, or handed no rung at all
-    folded = pooled(Answer.PASS, folds=Answer.FAIL)
-    assert folded["answer"] == "FAIL" and folded["unrun"] == {}
-    unshuffled = pooled(Answer.PASS, shuffle=None)  # type: ignore[arg-type]
-    monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
-    alone_basket = basket.row(7, RULE, calm, looks, Answer.PASS, market)
-    assert set(alone_basket["unrun"]) == set(whole)
-    for row in (folded, unshuffled, alone_basket):
-        assert not verdict.goes(row)
+    #: a failed worst fold, or a reproduction that failed, fails the basket: a hard fail
+    for name in ("folds", "reproduce"):
+        failed = pooled(Answer.PASS, Answer.PASS, RULE, **{name: Answer.FAIL})
+        assert (failed["answer"], failed["unrun"], verdict.goes(failed)) == (
+            "FAIL",
+            {},
+            False,
+        ), name
         with pytest.raises(ValueError, match="has not passed the ladder"):
-            Candidate(row, DAY, kill, looks)
+            Candidate(failed, DAY, kill, looks)
+    #: each rung has one source: the basket's own are read from its pooled trades and no other
+    #: can be handed in their place; its stress is the least of its lines', handed once
+    for own in ("first", "luck", "deflated", "yearly", "retail", "stress"):
+        with pytest.raises(TypeError, match=own):
+            replace(basket.LadderRungs(*[(Answer.PASS, "")] * 5), **{own: (Answer.PASS, "")})
+    assert won["rungs"]["stress"][0] == "PASS" and "stress" not in won["unrun"]
+    weak = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
+    calm[:] = weak  #: a pooled deflated Sharpe of 0.89, a hard gate: WEAK, whatever is handed
+    doubted = pooled(Answer.PASS)
+    assert (doubted["rungs"]["deflated"][0], doubted["answer"]) == ("WEAK", "DOUBT")
+    with pytest.raises(ValueError, match="has not passed the ladder"):
+        Candidate(doubted, DAY, kill, looks)
+    calm[:] = [_line_verdict(s, CALM) for s in LINE_NAMES]
     #: its market not beaten, its lines' stress failed, its retail rung unsaid: none is promoted
     lost = (pooled(Answer.FAIL), pooled(Answer.PASS, Answer.FAIL))
     assert not any(map(verdict.goes, lost))
