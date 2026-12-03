@@ -275,8 +275,8 @@ STUDIED = tuple(
 #: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
 #: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
 TRADED: tuple[Line, ...] = LINES
-#: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
-POLLED_LINES = (*LINES, *WATCHED)
+#: Every line the keeper's polled rounds ask: the master's traded lines, the watched, each once.
+POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED)))
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band
