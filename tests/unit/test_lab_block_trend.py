@@ -23,12 +23,22 @@ KNOWN: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 5, 13], [3]),
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 6], []),  #: exactly 25%: not more
 )
+#: MACD (Appel): the line, EMA2 less EMA3, is -0.5, 0.33, -0.64 on the crosses' series above.
+#: ADX (Wilder) at 2, each bar's high and low the close's move: up moves 1, 1, 1, 0, 2, down 0,
+#: 0, 0, 1, 0, smoothed 1, 1, 0.5, 1.25 and 0, 0, 0.5, 0.25; DX 100, 100, 0, 66.7; ADX 100, 50, 58.3
+MACD_ADX: tuple[tuple[str, Params, list[int], list[int]], ...] = (
+    ("macd_over_zero", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [3]),
+    ("macd_under_zero", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [4]),
+    ("adx_over", {"n": 2, "pct": 55}, [10, 11, 12, 13, 12, 14], [3, 5]),
+    ("adx_over", {"n": 2, "pct": 30}, [10, 10, 10, 10, 10], []),  #: no move: no direction
+)
 #: Settings each block is held to the desk's engine with on every golden series.
 GOLDEN: tuple[tuple[str, Params], ...] = (
     ("ema_cross_over", {"n": 9, "slow": 21}),
     ("ema_cross_under", {"n": 5, "slow": 20}),
     ("ema_stack", {"a": 5, "b": 10, "c": 20}),
     ("close_off_ema", {"n": 20, "pct": 3}),
+    ("adx_over", {"n": 14, "pct": 25}),
 )
 
 
@@ -38,13 +48,22 @@ def _desk(name: str, params: Params, bars: tuple[Bar, ...]) -> list[int]:
     return [k for k, bar in enumerate(bars) if block.see(bar, False)]
 
 
-def test_ema_cross_and_stack_known_answers() -> None:
-    for name, params, closes, wants in KNOWN:
+def _known(cases: tuple[tuple[str, Params, list[int], list[int]], ...]) -> None:
+    """Each case fires on its hand-worked bars, in both engines."""
+    for name, params, closes, wants in cases:
         bars = _bars(closes)
         assert _desk(name, params, bars) == wants, (name, closes)
         if closes[-1] != 6:  # the tie is too close for floating point: the desk decides it
             got = fast.Shared(bars).fires(name, params).nonzero()[0].tolist()
             assert got == wants, (name, closes)
+
+
+def test_ema_cross_and_stack_known_answers() -> None:
+    _known(KNOWN)
+
+
+def test_macd_and_adx_known_answers() -> None:
+    _known(MACD_ADX)
 
 
 def test_fast_and_slow_agree_on_the_golden_data() -> None:

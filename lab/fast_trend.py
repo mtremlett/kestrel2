@@ -10,7 +10,7 @@ import numpy as np
 
 from lab.fast_bands import Params
 from lab.fast_parts import Fire, _ema
-from lab.grid import Bools, Floats, Prices, _late, _sure
+from lab.grid import Bools, Floats, Prices, _late, _sure, _wilder
 
 
 def _gap(p: Prices, n: int, slow: int) -> Floats:
@@ -58,10 +58,26 @@ def close_off_ema(p: Prices, params: Params) -> Bools:
     return _late(n - 1, _sure(p, left - right, left + right, np.inf) > 0, len(p.close))
 
 
+def adx_over(p: Prices, params: Params) -> Bools:
+    """Whether Wilder's `n`-bar average directional index is over `pct`, bar by bar: the
+    smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved."""
+    n, pct = int(params["n"]), int(params["pct"])
+    rise, fall = np.diff(p.high), -np.diff(p.low)
+    up = _wilder(np.where(rise > np.maximum(fall, 0), rise, 0), n)
+    down = _wilder(np.where(fall > np.maximum(rise, 0), fall, 0), n)
+    both = up + down
+    spread = 100 * np.abs(up - down) / np.where(both == 0, 1, both)
+    adx = _wilder(spread, n)
+    return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
+
+
 #: The family's firings by name, spread into `lab.fast.FIRES`.
 TABLE: Mapping[str, Fire] = {
     "ema_cross_over": ema_cross_over,
     "ema_cross_under": ema_cross_under,
     "ema_stack": ema_stack,
     "close_off_ema": close_off_ema,
+    "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
+    "macd_under_zero": ema_cross_under,
+    "adx_over": adx_over,
 }
