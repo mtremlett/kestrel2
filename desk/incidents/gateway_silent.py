@@ -11,7 +11,7 @@ from desk.broker import Pretend
 from desk.conformance_parts import Side
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK
-from desk.orders import Order
+from desk.orders import Order, Refused
 from desk.running_notes import DAY
 from desk.simcity_incidents import opening
 from desk.store import Bar
@@ -44,7 +44,11 @@ def gateway_silent(life: _Life, on: date) -> bool:
         Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset()),
     )
     refused = next(x for x in LINES if x.retail is False)
-    run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+    try:
+        run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
+    except Refused:  #: the day opened at or under the stop sized from the close before
+        life.live(on)  #: the plan refused the line in its own words: still owed
+        return False
     price = run.second.price
     world = Pretend({line: (Bar(on, *(price,) * 4, 0), Bar(on + DAY, *(price,) * 4, 0))}, {})
     world.open(on)

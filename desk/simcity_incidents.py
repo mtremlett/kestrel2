@@ -34,6 +34,7 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.orders import Refused
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.store import Bar
@@ -155,8 +156,8 @@ def slow_reason(life: _Life, on: date) -> bool:
     refused = next(x for x in LINES if x.retail is False)
     try:
         run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
-    except conformance_parts.Barless:
-        life.live(on)  #: the line has no bar of the session before: still owed
+    except (conformance_parts.Barless, Refused):  #: no bar before, or opened under its stop
+        life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
     def slow(_door: object) -> dict[str, str]:
