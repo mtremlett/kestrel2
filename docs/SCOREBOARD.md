@@ -292,6 +292,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2735 R-MONEY-74 step 1 done: live price passed in rounds; no net behaviour change for lines without bars. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2829 money-fees-measured ticked: London fee proven against 47 real commission reports. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2898 money-slippage-at-the-fill part: gap spread and standard error in lab.slippage. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2910 R-RUNNER-573 built: SimCity audit lock wait scenario, one scenario, one test. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2830 money-epon-room built: seven eponymous files left desk/, about 560 lines of room. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2897 restored the deep SimCity one-read timeout carry. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2931 money-hold-limits closed by one gate test. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
