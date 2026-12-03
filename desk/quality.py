@@ -1,10 +1,10 @@
 """quality - THE DATA QUALITY MONITOR (R-RUNNER-217, his ruling of 16 November 2026), first steps:
 the daily timeframe, then the rollups. Every line's daily bars are audited against its venue's
 calendar (a session with no bar is a gap; a fault is whatever the store's own checks find), each
-gap is backfilled by desk/backfill.py (the broker, then the archive), the line is audited again,
-and one line is printed: green, or what stays red and why. The coarser timeframes the store
-can build (1h, 4h, 1wk) are rolled up from the finer bars it holds, and a built bar that differs
-from a pulled one is a red fault. Exit 0 only when green."""
+gap is backfilled by desk/backfill.py (the broker, local Stooq when handed, then the archive), the
+line is audited again, and one line is printed: green, or what stays red and why. The coarser
+timeframes the store can build (1h, 4h, 1wk) are rolled up from the finer bars it holds, and a
+built bar that differs from a pulled one is a red fault. Exit 0 only when green."""
 
 from __future__ import annotations
 
@@ -304,12 +304,14 @@ def monitor(
     archived: backfill.Ask,
     now: datetime,
     pulls: Pulls = (),
+    local: backfill.Ask | None = None,
 ) -> str:
-    """Audit, backfill every gap, audit again: the one line saying green, or what stays red."""
+    """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
+    one line saying green, or what stays red."""
     every, today = list(lines), now.date()
     fill_cells(path, every, pulls, now)
     asks: backfill.Asks = (
-        *backfill.ordered(broker, archived),
+        *backfill.ordered(broker, archived, local),
         (Source.ROLLUP_5M, partial(bars.rolled_day, path)),
     )
     wrote, named = backfill.fill(path, gaps(path, every, today), asks, today)
@@ -579,6 +581,25 @@ def watch(state: Path, said: str, green: bool, now: datetime) -> str | None:
     return told
 
 
+def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
+    """THE QUALITY JOB over every line of the database in home: the monitor with the broker, the
+    archive and (when given) a local daily source; its one line printed, 0 only when green."""
+    said = monitor(
+        home / keeper.HOT,
+        LINES,
+        backfill._broker(home, now),
+        backfill._archive,
+        now,
+        (
+            (Source.IBKR, history.recent(now, home)),
+            (Source.BACKFILL, archive.five_pull(now)),
+        ),
+        local,
+    )
+    sys.stdout.write(f"{said}\n")
+    return 0 if " green," in said else 1
+
+
 if __name__ == "__main__":
     home, now = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
     if sys.argv[1:] == ["table"]:
@@ -604,16 +625,4 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["rolloff-rows"]:
         sys.stdout.write(f"rolloff-rows: {write_rolloff_rows(Path(sys.argv[2]), home, LINES)}\n")
         sys.exit(0)
-    said = monitor(
-        home / keeper.HOT,
-        LINES,
-        backfill._broker(home, now),
-        backfill._archive,
-        now,
-        (
-            (Source.IBKR, history.recent(now, home)),
-            (Source.BACKFILL, archive.five_pull(now)),
-        ),
-    )
-    sys.stdout.write(f"{said}\n")
-    sys.exit(0 if " green," in said else 1)
+    sys.exit(run(home, now))

@@ -1356,3 +1356,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2783 DATA data-clash-said-once met: QQQ 27 Nov 17:55 no longer raised every five minutes.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2832 RUNGS rungs-family-register: easing 1's family register and its charging door built; caller wiring left (golden unchanged).
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2851 RUNGS rungs-incubation-promoted ticked: an INCUBATE row is promoted only on its paper record and his yes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2810 PAPER R-RUNNER-454 contract half built: an ISIN line resolves under any symbol the broker lists it by.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2831 PAPER paper-zoo-readers built: reports and clearance read the zoo client as the desk's own.

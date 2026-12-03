@@ -193,3 +193,23 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_split_in_the_sessions_closing_price_is_one_finding_and_the_brokers_bar_stands(
+    tmp_path: Path,
+) -> None:
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    last = datetime(2026, 11, 12, 16, 25, tzinfo=UTC)  # the London session closes at 16:30
+    ones = tuple(Candle(last + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+                 for n in range(5))  # fmt: skip
+    keep(LINE, "1m", ones)
+    keep(LINE, "5m", (Candle(last, PRICE, PRICE, PRICE, PRICE + Decimal("0.01"), 5, "ibkr"),))
+    at = last + timedelta(hours=1)
+    assert clashes(live, LINE, at) == [
+        "VUAG 5m 2026-11-12 16:25: closing price split, the broker's bar stands"
+    ]
+    assert roll(live, LINE, at) >= 0 and bars.five(live, LINE, last, at)[
+        0
+    ].close == PRICE + Decimal("0.01")
+    keep(LINE, "5m", (Candle(last, PRICE, PRICE + 1, PRICE, PRICE, 5, "ibkr"),))
+    assert clashes(live, LINE, at) == ["VUAG 5m 2026-11-12 16:25: rolled and held differ"]

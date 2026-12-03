@@ -1,0 +1,112 @@
+"""block_trend - the spec book's trend family: blocks read off the desk's own exponential
+averages (`desk.strategy`'s `_Exponential`, held to the published tables), and the family's own
+table, which `lab.blocks` spreads into its one list of blocks, so a later trend block touches
+only this file and its firing in `lab.fast_trend`."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from decimal import Decimal
+
+from desk.store import Bar
+from desk.strategy import ZERO, _Exponential, _Wilder
+from lab.block_base import Block, Kind, Param, Spot
+
+
+class _Cross(Block):
+    """The `n`-bar exponential average of the close against the `slow`-bar one: fires on the
+    bar it crosses over the slower (`over`) or under it, having been at or under it (at or over
+    it) on the bar before; not before both were seeded on that bar."""
+
+    def __init__(self, n: int, slow: int, over: bool) -> None:
+        self._fast, self._slow, self._over = _Exponential(n), _Exponential(slow), over
+        self._before: Decimal | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)
+        before = self._before
+        self._before = None if fast is None or slow is None else fast - slow
+        if before is None or self._before is None:
+            return False
+        return before <= 0 < self._before if self._over else before >= 0 > self._before
+
+
+class CrossOver(_Cross):
+    """Fires on the bar the `n`-bar exponential average crosses over the `slow`-bar one."""
+
+    def __init__(self, n: int, slow: int) -> None:
+        super().__init__(n, slow, over=True)
+
+
+class CrossUnder(_Cross):
+    """Fires on the bar the `n`-bar exponential average crosses under the `slow`-bar one."""
+
+    def __init__(self, n: int, slow: int) -> None:
+        super().__init__(n, slow, over=False)
+
+
+class Stack(Block):
+    """Fires while the `a`-bar exponential average is over the `b`-bar one, and that over the
+    `c`-bar one, this bar's included; not before all three are seeded."""
+
+    def __init__(self, a: int, b: int, c: int) -> None:
+        self._emas = (_Exponential(a), _Exponential(b), _Exponential(c))
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        a, b, c = (ema.add(bar.close) for ema in self._emas)
+        return a is not None and b is not None and c is not None and a > b > c
+
+
+class CloseOffEma(Block):
+    """Fires on a close more than `pct` per cent under its `n`-bar exponential average, this
+    bar's included: the close's distance from its average, in per cent, past `pct` below it."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._ema, self._pct = _Exponential(n), pct
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        ema = self._ema.add(bar.close)
+        return ema is not None and 100 * (ema - bar.close) > self._pct * ema
+
+
+class AdxOver(Block):
+    """Fires while Wilder's `n`-bar average directional index (New Concepts in Technical Trading
+    Systems, 1978), this bar's included, is over `pct`: the smoothed spread of the up and down
+    moves over their sum, in per cent (the true range cancels from his +DI and -DI), averaged
+    his way; not before its first `n` such spreads. No move either way is no direction: 0."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._up, self._down, self._adx = _Wilder(n), _Wilder(n), _Wilder(n)
+        self._before: Bar | None = None
+        self._pct = pct
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        before, self._before = self._before, bar
+        if before is None:
+            return False
+        rise, fall = bar.high - before.high, before.low - bar.low
+        up = self._up.add(rise if rise > max(fall, ZERO) else ZERO)
+        down = self._down.add(fall if fall > max(rise, ZERO) else ZERO)
+        if up is None or down is None:
+            return False
+        spread = ZERO if up + down == 0 else 100 * abs(up - down) / (up + down)
+        adx = self._adx.add(spread)
+        return adx is not None and adx > self._pct
+
+
+def table(days: Param, pct: Param) -> Mapping[str, Spot]:
+    """The family's blocks by name, over the registry's own ranges of days and per cent."""
+    return {
+        "ema_cross_over": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
+        "ema_cross_under": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
+        "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
+        "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
+        #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
+        "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
+        "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
+        "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
+    }

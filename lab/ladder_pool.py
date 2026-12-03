@@ -49,6 +49,7 @@ Task = tuple[
     tuple[int | str, int],
     list[verdict.Row | None],
     datetime,
+    Path,
 ]
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
@@ -214,8 +215,8 @@ def _warm(unit: Unit) -> None:
 
 def _group(task: Task) -> list[verdict.Row]:
     """One group's rows, each cell's as `ladder._one` makes it."""
-    group, rule_cells, tagged, was, now = task
-    shared = ladder.Shared(rule_cells)
+    group, rule_cells, tagged, was, now, registers = task
+    shared = ladder.Shared(rule_cells, registers)
     rows: list[verdict.Row] = []
     for c, before in zip(group, was, strict=True):
         try:
@@ -297,7 +298,7 @@ def run(
         group = list(run_of)
         mine = [c for c in todo if c.strategy == rule]
         before = [last.get(tuple(batch.row(c))) for c in group]
-        tasks.append((group, mine, (plan.tag, count), before, stamp))
+        tasks.append((group, mine, (plan.tag, count), before, stamp, home / ladder.FOLDER))
     tally: Counter[str] = Counter()
     tapes = home / ladder.FOLDER / tape.FOLDER
     size = size or workers(*memory())
