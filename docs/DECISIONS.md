@@ -3357,6 +3357,27 @@ Options where only one look has returns: (a) refuse, as `Clustered.spread` does 
 Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
 the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
 Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - easing 1 wired: the family reaches the verdict (operator's session; lab/ladder.py is a hub, G34)
+R-RUNNER-225 easing 1, the half #2832 left owed. `ladder_parts.Shared` now carries the folder of registers, named
+by each run (`home/ladder` in `ladder.run`, and in `ladder_pool`'s task for each worker; never guessed, pattern
+27); `_pool` reads the rule's family from every `*.trials.jsonl` there (`trials.family`) and hands it to
+`verdict.Pool`, whose `among` charges it (`deflated.judge_family`). The verdict's luck reason prints it ("times N
+trials of the <rule> family"), and the cell's key carries the family's count, so a kept row is judged again when
+its family grows. `judge_lines` (option (c), rejected) is deleted. Decided, with the options:
+- One trial, two names. A line is entered as asked (from the set's start) and judged from its first bar or on its
+  proxy. (a) add the judged name to the family: one trial counted twice; (b) the pool holds each line's entered
+  name and swaps it for the judged one (chosen: the count is the register's own); a line never entered is refused.
+- A line the sizing refuses, or that cannot be read, was entered, so it is a look of the family (before: left out).
+- A proxy's second line (VUAG judged on SPY) stays a trial of its own: towards more looks, never fewer.
+- A variant's family is its row's (`trials.family` reads the name before `[`).
+- The baskets (`ladder_table.baskets`) judge no family, so they build no `Shared`: they keep the reproductions alone.
+Golden (B5): NO FIGURE MOVED. The fixture's register holds its two lines and nothing else, so its family is those
+two: `tests/unit/test_lab_rung_golden.py` still reads "its chance of 1.8e-06, times 2 trials of the breakout_20_10
+family, is 3.6e-06" and a deflated Sharpe of 1.00, and the basket's "times 1 trials"; nothing was re-pinned. On the
+real registers every EPON verdict will move, by design: each rule charged its own family, not the set's lines.
+Seen red first: the card's check (`Pool` charged 2 trials where the registers held 5; a variant's family was not its
+row's) and `tests/unit/test_lab_ladder.py::test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows`
+('times 2 trials' where an abandoned set's two variants made 4); the pooled worker's task refused a folder.
 ## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
 
 His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by

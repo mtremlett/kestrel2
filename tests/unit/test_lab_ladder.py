@@ -398,6 +398,29 @@ def test_eased_on_a_cell_is_judged_among_its_rules_lines_not_left_as_could_not(
     assert "0 could not" in ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, _set(VUSA))
 
 
+def test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows(
+    tmp_path: Path,
+) -> None:
+    #: easing 1 (R-RUNNER-225): the luck correction counts every trial of the rule in every
+    #: register of the ladder's folder, an abandoned set's variants among them and no other
+    #: rule's; the set's own count stands beside it, and a family that grows is a new key
+    old, question = tmp_path / "ladder" / "abandoned.trials.jsonl", "an abandoned set"
+    old.parent.mkdir()
+    trials.start(old)
+    trials.ask(old, question)
+    grid = [f"breakout_20_10[entry.n={n}]" for n in (10, 30)]
+    trials.enter(old, question, [*grid, "trend_50_200 on another line"])
+    book, todo = _door({VUSA: EDGE, ISF: NOISE}), _set(VUSA, ISF)
+    ladder.run(tmp_path, book, {}, todo)
+    won = _rows(tmp_path)[0]
+    assert won["trials"] == 2, "the set's own count, as before"
+    assert "times 4 trials of the breakout_20_10 family" in won["rungs"]["luck"][1]
+    assert "0 judged now, 2 kept" in ladder.run(tmp_path, book, {}, todo)
+    trials.enter(old, question, ["breakout_20_10[entry.n=50]"])
+    assert "2 judged now, 0 kept" in ladder.run(tmp_path, book, {}, todo)
+    assert "times 5 trials of the breakout_20_10 family" in _rows(tmp_path)[2]["rungs"]["luck"][1]
+
+
 def test_the_set_is_every_published_rule_on_every_line_and_its_doors_are_the_desks() -> None:
     made = ladder.cells()
     assert len(made) == len(set(made)) == len(published.PUBLISHED) * len(LINES)
