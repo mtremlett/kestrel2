@@ -11,7 +11,7 @@ import pytest
 
 from desk import bars, conformance_tape, history
 from desk import keeper as rounds
-from desk.history_write import clashes, held, keeper, main, roll
+from desk.history_write import clashes, held, keeper, main, roll, settle
 from desk.lines import LINES, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
@@ -193,3 +193,16 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_pulls_roll_up_starts_at_what_it_brought_never_the_whole_history(tmp_path: Path) -> None:
+    live, reach = tmp_path / bars.LIVE, dict[str, datetime]()
+    now = datetime(2026, 12, 3, tzinfo=UTC)
+    old = tuple(
+        Bar(date(2020, 1, 6) + timedelta(days=n), PRICE, PRICE, PRICE, PRICE, 5) for n in range(5)
+    )
+    keeper(live, {"VUAG": 1})(LINE, "1d", old)  # held before: not this pull's
+    assert settle(live, [LINE], now, reach) == ([], 0)  # a round writes nothing of the old past
+    keeper(live, {"VUAG": 1}, reach)(LINE, "1d", old)
+    assert reach == {"VUAG": datetime(2020, 1, 6, tzinfo=UTC)}
+    assert settle(live, [LINE], now, reach) == ([], 1)  # what it brought is rolled: a week

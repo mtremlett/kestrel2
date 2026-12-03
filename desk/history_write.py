@@ -31,8 +31,14 @@ def _timed(frame: str, one: Bar | Candle) -> Timed:
     return Timed(frame, one.start, one.open, one.high, one.low, one.close, one.volume)
 
 
-def keeper(path: Path, units: Mapping[str, int]) -> Keep:
-    """The `keep` a pull takes: each answer written to the store at path as it comes, its prices
+def _moment(one: Bar | Candle) -> datetime:
+    """The moment a pulled bar is held at: a day's bar at its midnight UTC."""
+    return datetime.combine(one.day, time(), UTC) if isinstance(one, Bar) else one.start
+
+
+def keeper(path: Path, units: Mapping[str, int], reach: dict[str, datetime] | None = None) -> Keep:
+    """The `keep` a pull takes: each answer written to the store at path as it comes, noting in
+    `reach` (by symbol) the earliest moment it brought, for the roll-up to start there; its prices
     turned into the line's currency by the unit the broker lists the line in (units, by symbol;
     history.scaled), saying how many bars landed (none for a refusal). A line with no unit
     is a KeyError: its prices are not guessed."""
@@ -41,6 +47,9 @@ def keeper(path: Path, units: Mapping[str, int]) -> Keep:
         if not isinstance(got, tuple):
             return 0
         got = tuple(history.scaled(b, units[line.symbol]) for b in got)
+        if reach is not None and got:
+            first = min(_moment(b) for b in got)
+            reach[line.symbol] = min(first, reach.get(line.symbol, first))
         with bars.writing(path, bars.Source.IBKR) as round_:
             if frame == "1d":
                 return round_.days(line, (b for b in got if isinstance(b, Bar)))
@@ -159,6 +168,20 @@ def clashes(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> l
     return faults
 
 
+def settle(
+    path: Path, lines: Iterable[Line], now: datetime, reach: Mapping[str, datetime]
+) -> tuple[list[str], int]:
+    """The pull's roll-up, each line from its round's reach (`recent`) or the earliest bar the pull
+    brought it, never the whole history: a round holds the store only for what can have changed,
+    so the keeper's rounds are not kept waiting beside it. The clashes found, the bars landed."""
+    faults, landed = [], 0
+    for line in lines:
+        since = min(recent(now), reach.get(line.symbol, recent(now)))
+        faults += clashes(path, line, now, since)
+        landed += roll(path, line, now, since)
+    return faults, landed
+
+
 def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
     """The asks the database already holds bars of from the broker: what a pull has done."""
     done: set[Ask] = set()
@@ -184,9 +207,9 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
         lines = [line for line in LINES if line.symbol in units]  # else its unit is unknown
         asks = history.plan(lines, held(path, lines))
-        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit)
-        faults = [f for line in lines for f in clashes(path, line, now)]
-        rolled = sum(roll(path, line, now) for line in lines)
+        reach: dict[str, datetime] = {}
+        made = history.run(asks, keeper(path, units, reach), now.date(), now, limit=limit)
+        faults, rolled = settle(path, lines, now, reach)
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
