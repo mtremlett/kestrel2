@@ -63,6 +63,7 @@
 "lab/fast_bands.py" = "the fast engine's firing of the Bollinger-band blocks (%b, the squeeze), on whole arrays, sure of every comparison or refusing with TooClose"
 "lab/block_bands.py" = "the spec book's Bollinger-band blocks: where the close sits in the bands (%b), an entry on a run of low days and an exit on a high one, over the desk's own window and lower band"
 "lab/block_box.py" = "the spec book's blocks for Darvas's box: an entry on a close over a standing box's top and a stop on a close under the stop the boxes raised, one reading of the boxes shared by both"
+"lab/block_stops.py" = "his three stops as blocks, walked with the position: a fixed per cent under the buying close, a trail under the n-bar low, and an ATR stop ratcheted up in steps"
 "lab/block_swing.py" = "the spec book's blocks for Raschke's Turtle Soup: an entry on a failed breakdown of the n-day low, and a stop under the buying day's low"
 "lab/block_breadth.py" = "the spec book's block for Zweig's breadth thrust: an entry when the 10-day average of the day's advancing share climbs from under 0.40 to over 0.615 inside 10 sessions, read on ratio bars the caller builds"
 "lab/block_oscillators.py" = "the spec book's oscillator blocks: Lambert's CCI and the close's z-score over or under their levels, compared on whole sums, and the family's table spread into lab/blocks.py"
