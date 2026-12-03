@@ -20,7 +20,6 @@ from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
-from desk import bars
 from desk.command import CAPITAL  #: every rule's gain is on the desk's one capital
 from desk.lines import Line
 from desk.orders import Settings
@@ -112,15 +111,12 @@ def choose(line: Line, series: Sequence[Bar], settings: Settings, rates: Rates) 
 def report(home: Path) -> str:
     """Every WATCHLIST line's choice, whole: the code version and the run id first; a line the
     history lacks, or too short to fold, is named in its row and never stops the rest."""
-    path, rates, settings = (
-        history_bars.database(home),
-        history_bars.pounds(home),
-        Settings(CAPITAL),
-    )
+    #: the ladder's door: bars to `ladder.END`, the last day its pounds per dollar are held
+    read, rates, settings = history_bars.reader(home), history_bars.pounds(home), Settings(CAPITAL)
     rows = []
     for line in universe.WATCHLIST:
         try:
-            rows.append(choose(line, bars.daily(path, line), settings, rates).words)
+            rows.append(choose(line, read(line), settings, rates).words)
         except (LookupError, ValueError) as why:  #: named in its row (pattern 20)
             rows.append(f"{line.symbol}: not judged: {why}")
     run = hashlib.sha256("\n".join([cell.LOADED, *rows]).encode()).hexdigest()[:12]
