@@ -11,8 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from test_running import MON as RUN
+from test_running import _desk
 
 from desk import (
+    bar_rounds,
     book,
     day,
     day_money,
@@ -28,7 +31,7 @@ from desk import (
     strategy,
     venues,
 )
-from desk.broker import Fault, Pretend, Report
+from desk.broker import Fault, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Order, Settings
@@ -493,3 +496,31 @@ def test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_
     broker.open(TUE)
     sold = goflat.step(tmp_path, broker, ROOM, venues.hours("LSE", TUE).open + timedelta(hours=1))
     assert sold == ["20251110-goflat-ZOOX: 1 of 1 shares sold"] and book.positions(tmp_path) == {}
+
+
+def test_both_rounds_move_the_stop_of_a_zoo_line_outside_the_desks_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O217 (the blind review of #2876): the daily round and the intraday round each move every
+    held line's stop through restop on the master's list, a zoo line outside the desk's own too."""
+    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
+    _widened(monkeypatch, zoox)
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    monkeypatch.setattr(bar_rounds, "_rule_round", lambda *_: ["a zoo order"])
+    opened = venues.hours("LSE", RUN.date()).open + timedelta(minutes=5)
+    rounds_ = {
+        "daily": lambda desk, broker: rounds._round(desk, broker, "LSE", RUN),
+        "intraday": lambda desk, broker: bar_rounds._intraday(desk, broker, "LSE", opened, []),
+    }
+    for name, round_ in rounds_.items():
+        root, sent = tmp_path / name, list[str]()
+        root.mkdir()
+        book._record(root, [Fill("x", "20261116-zoo_flip-ZOOX", "ZOOX", 1, Decimal(50), MON)])
+
+        class Broker:
+            stops = staticmethod(lambda: (("ZOOX", 1),))
+            restop = staticmethod(lambda symbol, _level: sent.append(symbol))
+
+        desk = replace(_desk(root)[0], rules={"flip": object})  # type: ignore[dict-item]
+        round_(desk, Broker())
+        assert sent == ["ZOOX"], name
