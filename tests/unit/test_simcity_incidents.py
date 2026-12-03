@@ -55,6 +55,7 @@ from desk.incidents.unheld import UNHELD, unheld
 from desk.incidents.unreachable import SHUT
 from desk.keeper_rotate import Kept
 from desk.lines import YARDSTICK
+from desk.orders import Refused
 from desk.simcity_census import Census
 from desk.store import Bar
 
@@ -470,3 +471,31 @@ def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_
     monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
+
+
+@pytest.mark.parametrize(
+    ("when", "event"),
+    [
+        ("MORNINGS", (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason)),
+        ("EVENTS", (STOP_SILENT, gateway_silent)),
+        ("EVENTS", (UNBARRED, unbarred)),
+    ],
+)
+def test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, when: str, event: tuple[str, Any]
+) -> None:
+    """MSTR, 3 Dec: a conformance plan with no price of today sized its stop over the market, so a
+    plan refuses a line with none. An incident that plans a run holds the line's price of today,
+    as the live keeper would, and its night lives to keep its promise."""
+    real = conformance_parts._live
+
+    def strict(line: Any, today: date, home: Path) -> Decimal:
+        if (now := real(line, today, home)) is None:
+            raise Refused(f"{line.symbol}: the store holds no price of today, {today}")
+        return now
+
+    monkeypatch.setattr(conformance_parts, "_live", strict)
+    monkeypatch.setattr(simcity, when, (event,))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1 if when == "EVENTS" else 10**9)
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert event[0] in result.census["day.run"] and event[0] not in str(result.broken)
