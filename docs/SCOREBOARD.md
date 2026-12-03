@@ -1348,3 +1348,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2778 RUNGS rungs-epon-gaps: EPON's pre-flight passes on the store; 137 lines with holes no source holds are left out and named.
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2784 RUNGS R-RUNNER-500 measured: Faber off by a month's lag (7.82% vs 10.18%), waits on MONEY and DATA.
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2798 RUNGS rungs-published-specs: spec-only published rows count as wired; #2710 unblocked.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2802 PAPER paper-door-free ticked: the second order of a step no longer meets client id in use.
