@@ -21,7 +21,7 @@ def _bar(span: str, start: datetime) -> Timed:
     return Timed(span, start, *PRICES, 7)
 
 
-def test_the_ten_timeframes_are_held_and_each_round_trips_on_its_mark(tmp_path: Path) -> None:
+def test_the_eleven_timeframes_are_held_and_each_round_trips_on_its_mark(tmp_path: Path) -> None:
     assert list(SPANS) == [
         "1m",
         "2m",
@@ -30,6 +30,7 @@ def test_the_ten_timeframes_are_held_and_each_round_trips_on_its_mark(tmp_path: 
         "15m",
         "30m",
         "1h",
+        "2h",
         "4h",
         "daily",
         "1wk",
