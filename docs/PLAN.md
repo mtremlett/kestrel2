@@ -1410,7 +1410,9 @@ his PC with the desk's own client id (222), never 4001.
       desk's gate rightly refuses and the round names a fault that is the market, never the broker (pattern 20).
       Reproduce first (A2): a test plants a line whose live price is under the stop sized from its last close; the
       plan draws another line, or with none left names one plain refusal; never a second sizing path, never a
-      symbol named
+      symbol named. Same root in US (coordinator 503, 15:25 Thu 3 Dec): MSTR's stop sized at 75.573 from an 83.97
+      close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
+      0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
