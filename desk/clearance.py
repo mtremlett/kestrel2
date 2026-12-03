@@ -74,7 +74,7 @@ def differences(
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     holdings = paper.differences(account, sums, lines)
     ours = tuple(o for o in account.orders if not _its_stop(o, beside))
-    told = reports.orders(ours, listings, door)
+    told = reports.orders(ours, listings, door, zoo=True)
     stopped = {name for name, _ in told.stops}
     kept = {s: n for s, n in held.items() if s not in settling or s in stopped}
     stops = paper.named(kept, told.stops, "the desk's own stop resting at the broker is for")
