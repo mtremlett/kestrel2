@@ -458,9 +458,33 @@ def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(
     broker.open(MON)
     for on in (MON, TUE):
         book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
-    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
-    day.publish(tmp_path, bars, broker, ROOM, MON)
+    trip = "20251110-zoo_flop-VUAG-0805"  #: and a round trip the same day: its costs are the zoo's
+    for order in (f"{zoo}B", f"{trip}B"):
+        book.send(tmp_path, broker, Order(order, YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    book.send(tmp_path, broker, orders.Sale(f"{trip}S", YARDSTICK, 1), ROOM)
+    monday = day.publish(tmp_path, bars, broker, ROOM, MON)
+    assert monday.profit is not None and monday.zoo == monday.profit < 0 < monday.costs.total
     tuesday = day.publish(tmp_path, bars, broker, ROOM, TUE)
     assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
-    assert day.standing(tmp_path, TUE).day_loss == 0
-    assert day.standing(tmp_path, TUE, True).day_loss == -tuesday.profit
+    assert day.standing(tmp_path, TUE) == Standing(Decimal(0), Decimal(0), 0)
+    theirs = day.standing(tmp_path, TUE, True)
+    assert (theirs.day_loss, theirs.week_loss) == (-tuesday.profit, -monday.profit - tuesday.profit)
+
+
+def test_a_withheld_days_zoo_trip_is_counted_once_in_the_zoos_week(tmp_path: Path) -> None:
+    """Blind review of #2819: a withheld day's record carries no zoo's part, and the next plain
+    record's already holds that day's zoo trades: the withheld day counts 0 for both sides."""
+    zoo, free = "20251110-zoo_flip-VUAG-0800", Charges(*[Decimal(0)] * 5)
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A])}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    book.send(tmp_path, broker, orders.Sale(f"{zoo}S", YARDSTICK, 1), ROOM)
+    withheld = day.Record(MON, None, free, Decimal(0), ("VUAG",), Decimal(0), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(withheld)])
+    tuesday = day.publish(tmp_path, bars, broker, ROOM, TUE)
+    assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
+    assert day.standing(tmp_path, TUE) == Standing(Decimal(0), Decimal(0), 0)
+    assert day.standing(tmp_path, TUE, True) == Standing(-tuesday.profit, -tuesday.profit, 0)
