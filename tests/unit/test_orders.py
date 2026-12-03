@@ -155,6 +155,22 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
     ], "a fill's leg is read from its shares, and its stop's id"
 
 
+def test_the_fee_schedule_is_the_plan_the_paper_account_charges() -> None:
+    #: MEASURED 3 Dec 2026 from the paper account's commission reports: 47 London fills, from
+    #: 1 to 437 shares, each charged exactly 3 pounds, the fixed plan's minimum
+    for shares, price in (
+        (1, "10.698"),
+        (186, "10.704"),
+        (36, "54.72"),
+        (57, "34.91"),
+        (437, "4.114"),
+    ):
+        assert (
+            orders.charges(PLAIN, orders.Leg.BUY, shares, Decimal(price), Decimal(1)).commission
+            == 3
+        )
+
+
 def _charges(lines: str) -> orders.Charges:
     return orders.Charges(*map(Decimal, lines.split()))
 
