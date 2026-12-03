@@ -2,7 +2,8 @@
 Nov). desk/ reads no price file itself (the standard library only, manifest.toml): a reader outside
 it, such as lab/headstart_days.stooq_rows over stooq_store's parquet (its OK rows only), hands the
 line's plain bars in, read once a line. Each answer is the asked day's bar, between the broker and
-the archive in `backfill.ordered`; a file the reader cannot find is refused by its name."""
+the archive in `backfill.ordered`; a file the reader cannot find, or whose unit no held day
+proves, is refused by its name."""
 
 from __future__ import annotations
 
@@ -13,11 +14,15 @@ from desk import store
 from desk.lines import Line
 from desk.store import Bar, Refused
 
-Reader = Callable[[Line], Sequence[Bar]]  #: a line's daily bars in a local file; NoFile if none
+Reader = Callable[[Line], Sequence[Bar]]  #: a line's bars in its currency; NoFile, NoUnit if not
 
 
 class NoFile(ValueError):
     """A reader's refusal: no local file holds the line, the file named."""
+
+
+class NoUnit(ValueError):
+    """A reader's refusal: no day held proves the unit of the file's prices (pence or pounds)."""
 
 
 def ask(read: Reader) -> Callable[[Line, date], store.Answer]:
@@ -28,7 +33,7 @@ def ask(read: Reader) -> Callable[[Line, date], store.Answer]:
         if line not in held:
             try:
                 held[line] = read(line)
-            except NoFile as reason:
+            except (NoFile, NoUnit) as reason:
                 held[line] = Refused(f"local file: {reason}")
         got = held[line]
         return got if isinstance(got, Refused) else [bar for bar in got if bar.day == day]

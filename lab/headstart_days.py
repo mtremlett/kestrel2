@@ -29,7 +29,7 @@ import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
 from desk import archive, backfill, bars, daily_local, store
 from desk.bars import Source
-from desk.daily_local import NoFile
+from desk.daily_local import NoFile, NoUnit
 from desk.lines import LINES, Line
 from desk.store import STRETCH, Bar
 from lab import headstart, universe
@@ -77,15 +77,23 @@ def stooq_rows(line: Line, folder: Path) -> list[Bar]:
     ]
 
 
-def local(register: Path) -> backfill.Ask:
-    """The gap filler's local source: the one stooq_store the register tags IMPORT, a line's day
-    answered by its OK row (desk/ reads no parquet, so the rows are read here)."""
+def _local_rows(line: Line, folder: Path, path: Path) -> list[Bar]:
+    """A line's OK rows in stooq_store in the line's currency, by the unit the days the database
+    at path holds prove (`_scaled`, as `one` writes them): Stooq quotes London in pence."""
+    held = list(backfill._held(path, line))  # noqa: SLF001  # the filler's one read of a line
+    return _scaled(line, stooq_rows(line, folder), held)
+
+
+def local(register: Path, path: Path) -> backfill.Ask:
+    """The gap filler's local source for the database at path: the one stooq_store the register
+    tags IMPORT, a line's day answered by its OK row in the line's currency (desk/ reads no
+    parquet, so the rows are read here)."""
     found = [
         p for p in headstart.imports(register) if _daily(p) and form(p)[0] is Source.STOOQ_DAILY
     ]
     if len(found) != 1:
         raise ValueError(f"{register} tags {len(found)} stooq_store daily folders IMPORT, not one")
-    return daily_local.ask(partial(stooq_rows, folder=found[0]))
+    return daily_local.ask(partial(_local_rows, folder=found[0], path=path))
 
 
 def matrix_rows(line: Line, folder: Path) -> list[Bar]:
@@ -194,8 +202,17 @@ def _unit(line: Line, mine: list[Bar], held: list[Bar]) -> Decimal:
             )
     best = max(fits, key=lambda unit: fits[unit])
     if not fits[best]:
-        raise ValueError(f"{line.symbol}: no day held to prove the unit of its old prices")
+        raise NoUnit(f"{line.symbol}: no day held to prove the unit of its old prices")
     return best
+
+
+def _scaled(line: Line, mine: list[Bar], held: list[Bar]) -> list[Bar]:
+    """The old rows in the line's currency, by the unit the days held prove (`_unit`)."""
+    unit = _unit(line, mine, held)
+    return [
+        Bar(b.day, b.open * unit, b.high * unit, b.low * unit, b.close * unit, b.volume)
+        for b in mine
+    ]
 
 
 def _prices(bar: Bar) -> tuple[Decimal, ...]:
@@ -224,11 +241,7 @@ def one(line: Line, old: Path, path: Path, day: date) -> str:
     mine = read(line, old)
     if not mine:
         raise ValueError(f"{line.symbol}: the old store holds no daily row of it")
-    unit = _unit(line, mine, held)
-    scaled = [
-        Bar(b.day, b.open * unit, b.high * unit, b.low * unit, b.close * unit, b.volume)
-        for b in mine
-    ]
+    scaled = _scaled(line, mine, held)
     ready = day if held else scaled[-1].day + timedelta(1)
     kept, _, parked = store.judge(line, held, ready, shelf=scaled)
     if parked:

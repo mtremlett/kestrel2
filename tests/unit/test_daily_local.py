@@ -19,6 +19,7 @@ from desk.store import Bar, Refused
 from lab import headstart_days
 
 BA, XX = Line("BA", "US", "USD", 1), Line("XX", "US", "USD", 1)
+IITU = Line("IITU", "LSE", "GBP", 1)  #: Stooq quotes it in pence, the desk holds it in pounds
 DAYS = (date(2025, 10, 22), date(2025, 10, 23), date(2025, 10, 24))
 TODAY = date(2026, 11, 17)
 
@@ -73,6 +74,42 @@ def test_the_registers_stooq_store_answers_the_gap_filler_a_day_by_its_ok_row(
 ) -> None:
     register = tmp_path / "data_register.md"
     register.write_text(f"| IMPORT | `{_folder(tmp_path)}` |\n", encoding="utf-8")
-    ask = headstart_days.local(register)
+    ask = headstart_days.local(register, tmp_path / bars.LIVE)
     assert [b.close for b in ask(BA, DAYS[0])] == [10]  # type: ignore[union-attr]
     assert ask(BA, DAYS[1]) == []  # the spoilt row never answers
+
+
+def _london(tmp_path: Path, close: float) -> Path:
+    """stooq_store's daily file of IITU, the three sessions at one close, all marked OK."""
+    file = tmp_path / "stooq/freq=d/market=uk/ticker=IITU.UK/part.parquet"
+    file.parent.mkdir(parents=True)
+    cols = {"ts": [datetime(d.year, d.month, d.day) for d in DAYS], "volume": [9, 9, 9]}
+    prices = dict.fromkeys(("open", "high", "low", "close"), [close] * 3)
+    pq.write_table(pa.table({**cols, **prices, "row_state": ["OK"] * 3}), file)
+    return tmp_path / "stooq"
+
+
+@pytest.mark.parametrize("close", [3544.0, 35.44])
+def test_a_london_line_is_written_in_the_pounds_the_broker_holds_it_in_pence_or_not(
+    tmp_path: Path, close: float
+) -> None:
+    path, held = tmp_path / bars.LIVE, Decimal("35.44")
+    with bars.writing(path) as kept:
+        kept.days(IITU, [Bar(DAYS[0], held, held, held, held, 9)])
+    register = tmp_path / "data_register.md"
+    register.write_text(f"| IMPORT | `{_london(tmp_path, close)}` |\n", encoding="utf-8")
+    asks = backfill.ordered(
+        lambda *_: Refused("no data"),
+        lambda *_: pytest.fail("archive asked"),
+        headstart_days.local(register, path),
+    )
+    wrote, named = backfill.fill(path, [(IITU, DAYS[2])], asks, TODAY)
+    assert wrote == [f"IITU {DAYS[2]}: {Source.STOOQ_DAILY.value}"] and not named
+    assert bars.daily(path, IITU)[-1].close == held
+
+
+def test_a_london_line_whose_unit_no_held_day_proves_is_refused_by_name(tmp_path: Path) -> None:
+    register = tmp_path / "data_register.md"
+    register.write_text(f"| IMPORT | `{_london(tmp_path, 3544.0)}` |\n", encoding="utf-8")
+    got = headstart_days.local(register, tmp_path / bars.LIVE)(IITU, DAYS[2])
+    assert isinstance(got, Refused) and "IITU" in got.reason and "unit" in got.reason
