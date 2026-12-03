@@ -148,24 +148,19 @@ Options: 4 places, 6 places, significant figures; chose 4, the broker's own form
 
 Options: 60 sessions (too short, hides a lasting step the strategies still read), 400 sessions (coverage.NEED, what a rule needs before trading), all history (today's fault). Chose 400; lasting faults dated outside it are named only.
 
-### 2026-11-23 — #2088 (R-DATA-77): the withdraw rule, not the SimCity start (DATA)
-Options: move the SimCity start past 2019-06-18 (rejected: it hides the fault); fix `keeper._dropped` to withdraw a refused day only when the stored bar is the refused bar (chosen: the withdraw rule was the cause). Days already hidden stay hidden until a bar is given again.
+### 2026-11-23 to 26 — five settled keeper and members rules, folded (#2088-#2208)
 
-### 2026-11-23 — #2098 (data-members): unmeasured sources named, never bought (DATA)
-Options: buy FTSE Russell/funds data (rejected: no paid data before profit; his 22 Nov "nothing parks on him but hard lines"); store by-date members in a file (left: the nightly line is the record for now); name them UNMEASURED in the nightly line (chosen).
-
-### 2026-11-26 — #2201 (R-RUNNER-522): only stale spans are named (DATA)
-Options: name held-but-behind spans only (chosen: they are faults; never-held spans are gaps, already counted, and the line stays short); name both; a new command. No new command.
-
-### 2026-11-26 — #2205 (R-RUNNER-525): a missing old bar is named, vouching not repeated (DATA)
-Options: judge vouching again for each old bar (rejected: the check must not repeat the adoption); name every old bar absent from the one store as missing, whether never vouched or lost (chosen). Checksums use 6-decimal prices.
-
-### 2026-11-26 — #2208 (R-RUNNER-524): the live-day copy is silent in `keep` (DATA)
-Options: add a report line, or stay silent. Silent keeps the output the runner and tests read unchanged. The `--live` one-minute round does not copy; the next five-minute round does.
+- *#2088* (R-DATA-77): the withdraw rule was the cause, so `keeper._dropped` withdraws a refused day only when the stored bar is the refused bar; the SimCity start stayed.
+- *#2098*: FTSE Russell and funds sources are named UNMEASURED, never bought (no paid data before profit).
+- *#2201, #2205, #2208*: only held-but-behind spans are named stale; a missing old bar is named, vouching not repeated; the live-day copy is silent in `keep`.
 
 ### 2026-11-29 — the keeper receipt is never replaced under a reader (DATA, #2587)
 
 Decided: the receipt is append-only, with no second file: each line carries what the call saw, one append says both, and the next call reads the last whole line from the file's tail (yesterday's file at midnight). A line torn by a kill is skipped, so arrivals are said again, never lost. Options: a lock file, a retry, an in-place write, or no second file; chose none (pattern 19, A2 less code, no lock, no retry). The in-place write was tried first and could still be refused, and readers lose atomicity (coordinator's blind review, CHANGES e4b59eb2). Accepted, repeats only and never a loss: a line over 32 KB, the first call after deploy (old lines carry no held), a clock set back across midnight.
+
+### 2026-12-03 — a roll-up clash is said once, in a file of lines (DATA, #2783)
+
+Options: a window by bar age (rejected: it re-says until the bar ages out and misses long spans); a database table (rejected: outside the claim); a file of clash lines, `clashes_said.txt` beside the live database (chosen), each line the text of the fault line itself, pruned to the roll-up's reach after a blind review blocked on an unbounded list. The held IBKR bar stays and no tolerance changed (pattern 13). Open: the nightly quality audit still judges every clash.
 
 ## LADDER (until 13 November; since then GRID and RUNGS)
 

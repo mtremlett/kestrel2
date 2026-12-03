@@ -270,12 +270,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
       Built (#2587): append-only, no lock, no replace; each line carries what the call saw, the next call reads the last whole line from the tail; a torn line is skipped (arrivals said again, never lost). Accepted: a line over 32 KB, the first call after deploy, a clock set back over midnight (repeats only).
       {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
-- [ ] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
+- [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
       run from 06:15 on 30 Nov. The held IBKR bar stays and no tolerance is loosened (pattern 13: a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
-      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_disagreement_already_recorded_is_never_raised_again}
+      Built (#2783): the roll-up round records each clash in clashes_said.txt beside the live database and says it once; the held IBKR bar stays, no tolerance changed. Still open, outside this box: the nightly quality audit judges every clash.
+      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
 - [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
       Treasuries 20+ years), each on the London venue; every line carries an ISA and
