@@ -14,8 +14,10 @@ from test_lab_rung import FREE
 
 from desk.book import RoundTrip
 from desk.broker import Fill
+from desk.incubation import INC
 from lab import promotion
-from lab.promotion import Candidate, Kill, Standing
+from lab.basket import NAME as BASKET
+from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
 
@@ -220,3 +222,43 @@ def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
         with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
             Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
     assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE
+
+
+def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> None:
+    #: easing 3 (R-RUNNER-225): the ladder's INCUBATE is no pass; the record is its own book
+    #: line's (`desk/incubation.py`: inc_ before the rule's name), thirty effective, net positive
+    inc = INC + RULE
+    basket = _row(answer="INCUBATE") | {"cell": [RULE, *BASKET], "every": False}
+    young = Incubating(basket, DAY, ON_PAPER.kill, SET)
+    assert young.strategy == inc
+    won = [_trip(1 + 3 * n, 2 + 3 * n, p, rule=inc) for n, p in enumerate(["50", "-40"] * 15)]
+    fills, last = [trip.buy for trip in won], won[-1].sell.day
+    yes = Yes(RULE, last, "Yes, promote it")
+    assert promotion.promoted(young, fills, won, yes)
+    assert not promotion.promoted(young, fills, won, None), "the record alone, without his yes"
+    #: his yes alone: no record, a thin one, one not a penny ahead, the desk's own rule's trades
+    flat = [replace(trip, profit=Decimal(0)) for trip in won]
+    desks = _run(*["50", "-40"] * 15)
+    for record in ([], won[:29], flat, desks):
+        bought = [trip.buy for trip in record]
+        assert not promotion.promoted(young, bought, record, yes), len(record)
+    #: a yes for another rule, or given before the record he said it to was good, is no yes
+    assert not promotion.promoted(young, fills, won, replace(yes, rule="trend_50_200"))
+    assert not promotion.promoted(young, fills, won, replace(yes, said=last - timedelta(1)))
+    #: killed by its own condition after his yes: nothing revives it, his yes neither
+    dead = [*won, *(_trip(100 + 3 * n, 101 + 3 * n, "-1", rule=inc) for n in range(4))]
+    assert not promotion.promoted(young, [trip.buy for trip in dead], dead, yes)
+    with pytest.raises(ValueError, match="his own words"):
+        Yes(RULE, last, " ")
+    #: only the ladder's INCUBATE on the pooled basket incubates: a line alone, a PASS (it is a
+    #: candidate), a FAIL, a hunch, a row judged at fewer trials than its register holds
+    alone = basket | {"cell": [RULE, "VUSA", "LSE"]}
+    for row in (alone, basket | {"answer": "PASS"}, basket | {"answer": "FAIL"}):
+        with pytest.raises(ValueError, match="is not the ladder's INCUBATE on its pooled basket"):
+            Incubating(row, DAY, ON_PAPER.kill, SET)
+    with pytest.raises(ValueError, match="no strategy of the desk's"):
+        Incubating(basket | {"cell": ["a_hunch", *BASKET]}, DAY, ON_PAPER.kill, SET)
+    with pytest.raises(ValueError, match=f"judged against {SET} trials, .* {SET + 1}"):
+        Incubating(basket, DAY, ON_PAPER.kill, SET + 1)
+    with pytest.raises(ValueError, match="has not passed the ladder"):
+        Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
