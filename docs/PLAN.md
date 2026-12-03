@@ -556,14 +556,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       proven (REG-01, REG-07, STR-20)
       Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_realised_volatility_is_recorded_each_day_before_it_acts}
-- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; his ruling Sat 21 Nov 08:2x 'Yes, allow it'):
-      stooq_rows (lab/headstart_days.py) moves to a new desk/daily_local.py registered under DATA; lab imports it
-      from desk, behaviour unchanged; desk/backfill.py takes a day the broker lacks from local Stooq before the
-      archive, a third source the one store judges. manifest.toml lets desk/ import the one pinned price-file
-      library lab/ already uses, nothing else; the PR cites the ruling in docs/DECISIONS.md. A new desk/ file, so
-      it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
-      fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
-      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*, desk/quality.py, lab/headstart.py, tests/unit/test_quality*.py, tests/unit/test_lab_headstart*.py; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
+- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
+      desk/ stays on the standard library: lab/headstart_days.stooq_rows keeps the parquet read and hands a line's
+      OK rows to desk/daily_local.py, which answers backfill's ask of one day (#2852; backfill.ordered's local
+      source is #1356), pence scaled to pounds by the days held. manifest.toml is NOT widened. What remains: the
+      nightly entry `python -m lab.headstart_days gaps` runs the quality monitor's gap fill with that local source
+      (`desk.quality.monitor` takes an optional `local`; `quality.run(home, now, local)` is the one body of the
+      quality job), its output line and exit code those of `python -m desk.quality`, so the job can be repointed;
+      a line with no Stooq file is named, never a stop. Gate, written first: over a fixture store missing a
+      London day the broker lacks and a fixture Stooq file in pence, the gaps entry writes that day in pounds
+      through the one writer
+      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/fixtures/stooq/*, desk/quality.py, tests/unit/test_quality*.py, tests/unit/test_lab_headstart*.py; check: tests/unit/test_lab_headstart_days.py::test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_stooq_in_pounds}
 - [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
       `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,
       source Shiller, and reads it back. Run on the real store 29 Nov (his yes): 1,470 months, January 1901 to June
@@ -1077,6 +1080,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
       check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
+- [ ] ONE INSTRUMENT MASTER FOR THE MONEY PATH (O217; the blind review of #2859, 3 Dec): the zoo may trade a line
+      outside the desk's own, yet the money path reads the desk's lines alone, so a paper fill on such a line stops
+      the risk gate on every later send ('the ledger trades lines the desk was not given'), leaves go-flat unable to
+      sell anything (safety B1), and fails the evening message, the round owed again and each step's stop move.
+      `desk/lines.py`, the one instrument master, names every line the desk may trade, its own and the zoo's, each
+      the master's typed line with its venue, currency, and ISA and retail status as recorded, never guessed; the
+      zoo picks only from it, and the gate's standing, go-flat, the messenger, the rounds and the stop's move read
+      it. Widens nothing today. The master's list (DATA's file) and go-flat's and the messenger's reads (PAPER's)
+      ride in the coordinator's one build, never a lane's. Paper only; money path: A6 blind review. Gate, written
+      first: a fill on a zoo line outside the desk's lines is read by the gate, sold by go-flat, and fails no
+      message, round or stop move
+      {id: money-instrument-master; files: desk/intraday.py, desk/day_parts.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py;
+      check: tests/unit/test_day_standing.py::test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat}
 - [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
       20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
       desk"; his 24 Nov 11:5x "you can loosen the number of trades and portfolio sizes as required", paper only):
@@ -1130,6 +1146,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
       Done in #2790 (coordinator 481, 2 Dec: its check green on main 4f1483a8; blind APPROVE e5e31b90).
+- [ ] SimCity's incidents that plan a conformance run hold a price of today (for paper-conformance-no-price, Thu
+      3 Dec): MSTR's stop was sized from yesterday's close with no price of today and sold at once, so the plan is
+      to refuse a line with no price of today. Three incidents (slow_reason, gateway_silent, unbarred) plan a run
+      from a store of daily bars alone and would then die mid-night. Each writes the line's five-minute bar of the
+      day (the world's open) beside its daily bars, as the live keeper would: the world's fact, never a loosened
+      promise; unbarred's sabotage still turns it red. No behaviour of the desk changes. Gate, written first
+      {id: money-simcity-price-of-today; files: desk/simcity_incidents.py, desk/incidents/gateway_silent.py, desk/incidents/unbarred.py, tests/unit/test_simcity_incidents.py;
+      check: tests/unit/test_simcity_incidents.py::test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1430,6 +1454,15 @@ his PC with the desk's own client id (222), never 4001.
       close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
       0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
+- [ ] Conformance never draws a line with no price of today (coordinator 504, Thu 3 Dec): at 15:24 the store held
+      no MSTR bar of today (the keeper's 15:00 US round kept 0 of 9 lines), so `plan` had no live price and sized
+      the stop at 75.573 from the 83.97 close; the 1-share buy filled at 71.85, its stop sold at once (71.79), the
+      place failed Unprotected and conformance's kill switch went on (trades-us-20261203-1524.csv). A line whose
+      price today is unknown cannot be shown to trade over its stop. Reproduce first (A2): a test plants a line
+      with no bar of today; the plan draws another line, or with none left names one plain refusal, by the same
+      path as a line under its stop (#2865); the fixtures of test_conformance*.py that plan a run are given a
+      price of today, never loosened (SimCity's are money-simcity-price-of-today's)
+      {id: paper-conformance-no-price; after: paper-conformance-stale-stop, money-simcity-price-of-today; files: desk/conformance_parts.py, tests/unit/test_conformance.py, tests/unit/test_conformance_soak.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance.py::test_a_line_with_no_price_of_today_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own
@@ -2011,10 +2044,33 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       3600 s 08:00-22:00 with the session environment's Telegram keys; the record makes the hourly reruns silent.
       Gate: a fixture database of two lines, one lacking, sends the one line's events once over two runs
       {id: rungs-hand-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-levels; check: tests/unit/test_lab_hand_signals.py::test_two_runs_send_each_event_once_and_name_a_missing_line}
+- [ ] **HAND SIGNALS, one rule a line, measured** (his 3 Dec ask: "we need a strategy for each ticker ... i need
+      this for all the tickers"; B2, B4, B6; not a ladder promotion, it trades nothing): `lab/hand_choice.py`
+      judges each hand rule on each WATCHLIST line through the ladder's own cell, first rung and folds (the desk's
+      costs, `folds.judge`), walking forward: at each fold the rule best IN-SAMPLE is chosen and judged on the fold
+      it never saw. A line's rule is the newest fold's choice; its words carry the out-of-sample mean gain after
+      costs, trades, the worst fold, and the rules tried with the luck rung's corrected chance (`luck.correct`). A
+      line whose choices lose out of sample after costs gets NO rule ("no rule earns its costs on <line>").
+      `python -m lab.hand_choice <data home> <out>` writes it whole, once a week, with its code version, each
+      line's data version and a run id. Gate, written first: of two fixture lines, one names the rule that won
+      in-sample with its out-of-sample figure, the other no rule; and the choice made at T is the same with and
+      without bars after T
+      {id: rungs-hand-choice; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_choice.py::test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none}
+- [ ] **HAND SIGNALS, said by the chosen rule only**: `lab/hand_signals.py` reads the choice file, so each line's
+      events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
+      unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
+      {id: rungs-hand-choice-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-choice, rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_a_line_is_told_only_its_chosen_rules_events}
 - [ ] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
       bars closed by that hour (B3, future-blind)
       {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
+- [ ] **HAND SIGNALS, the 9/21 cross** (his 3 Dec ask: "add the 9/21 EMA cross as a fourth rule"): the hand
+      signals say the desk's 9/21 exponential cross (`ema_9_21`, declared in `desk/strategy.py` beside his three,
+      its source already named in the zoo's list, which has traded it one share as a MACHINERY TEST since 21 Nov)
+      as a fourth rule: BUY on the close where the 9-day average first closes over the 21-day, SELL where it closes
+      under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
+      average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
+      {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
 
 ## Phase 5 — the edge
 
