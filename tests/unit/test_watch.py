@@ -6,6 +6,7 @@ market that cannot be read is never calm."""
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -15,7 +16,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import bars, halt, keeper, messenger, venues, watch
+from desk import bars, halt, handpark, keeper, messenger, venues, watch
 from desk.bars import Five
 from desk.emergency import Level
 from desk.lines import YARDSTICK, Line
@@ -272,6 +273,8 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
     _trade(tmp_path, ONE, {"16:40": 90})
     seen = _look(tmp_path, "10:05", post)
     assert [fall.level for fall in seen.falls] == [Level.EMERGENCY, None]
+    assert list(handpark.parked(root)) == ["THREE"], "the emergency parks its line, no other"
+    handpark.park(root, "ONE", "him", "his own")  #: his row stands over the watch's
     #: blind, still blind, blind into another hour, then New York alone
     for clock in ("10:31", "10:36", "11:01", "16:45"):
         _look(tmp_path, clock, post)
@@ -286,9 +289,53 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
         "watch 2025-11-12 end unread",  #: the day's last bar never came
         "watch 2025-11-13 08h blind",
     ]
-    assert "30.0% below its last close" in shock.text and "NOT DONE" in shock.text
-    assert "park the line by hand" in shock.text and "cannot" not in shock.text
+    assert "30.0% below its last close" in shock.text and "DONE: the line" in shock.text
+    assert "until a session of its own is read to have ended clear" in shock.text
+    assert "an end not read releases nothing" in shock.text and "cannot" not in shock.text
     assert "THE CRASH WATCH IS BLIND" in blind.text and "since 10:05 UTC" in blind.text
     assert "ONE, on 2025-11-12, is 10.0% below" in alone.text
     assert "no fall is read from its bar of 2025-11-13 08:00" in unbelieved.text
     assert halt.kept(root) == (), "a halt called for one line, or for a market not read"
+    assert list(handpark.parked(root)) == ["THREE", "ONE"], "its end unread: it stays parked"
+
+
+def _parked(root: Path) -> list[list[str]]:
+    """parked.csv's rows as the file holds them, head and all."""
+    with (root / handpark.FILE).open(newline="", encoding="utf-8") as kept:
+        return list(csv.reader(kept))
+
+
+def test_an_emergency_parks_its_line_with_no_hand(tmp_path: Path) -> None:
+    root, post = tmp_path / "desk", Mock(side_effect=count(1))
+    root.mkdir()
+    his = [handpark.HEAD, ["ONE", "him: by phone", "earnings, a: b"], ["ONE", "him", "twice"]]
+    with (root / handpark.FILE).open("w", newline="", encoding="utf-8") as kept:
+        csv.writer(kept).writerows(his)  #: his own rows, kept as he wrote them
+
+    def look(clock: str, day: date) -> None:
+        """A look whose daily closes are all 100 but THREE's, 70 from Wednesday's close."""
+        daily = {}
+        for line in (THIN, TRIPLE, YARDSTICK, ONE):
+            days = venues.sessions(line.venue, day - timedelta(days=60), day)[-26:-1]
+            low = {WED, THU} if line == TRIPLE else set()
+            daily[line] = [Bar(on, *_flat(70 if on in low else 100)) for on in days]
+        watch.look(root, tmp_path / keeper.HOT, daily, _at(clock, day), post)
+
+    _trade(tmp_path, YARDSTICK, {"10:00": 99})
+    _trade(tmp_path, TRIPLE, {"10:00": 70, "16:25": 70})  #: down 30%, and it ends the day so
+    look("10:05", WED)
+    *before, mine = _parked(root)
+    assert before == his and mine[:2] == ["THREE", watch.WATCH]
+    assert mine[2].startswith("2025-11-12 10:05 ") and "THREE, on 2025-11-12" in mine[2]
+    look("10:10", WED)  #: the same day: parked once, never twice
+    assert _parked(root) == [*his, mine]
+    look("08:05", THU)  #: it ended its day in an emergency: the next day it stays parked
+    assert _parked(root) == [*his, mine]
+    _trade(tmp_path, TRIPLE, {"10:00": 70}, THU)  #: flat on Wednesday's low, its end unread
+    look("08:05", FRI)
+    assert _parked(root) == [*his, mine], "an end not read releases nothing"
+    _trade(tmp_path, TRIPLE, {"16:25": 70}, FRI)  #: a day that ends clear of an emergency
+    look("16:30", FRI)
+    assert _parked(root) == [*his, mine], "its end is read only when its auction is over"
+    look("16:40", FRI)
+    assert _parked(root) == his, "it ended a day clear: the watch's row alone is taken back"
