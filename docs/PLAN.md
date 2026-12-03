@@ -1092,10 +1092,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       paper fill lands on its own book line and nowhere else
       {id: money-incubation-wired; files: desk/incubation.py, desk/day.py, tests/unit/test_incubation.py; waits: 2026-12-03;
       check: tests/unit/test_incubation.py::test_an_incubated_rules_fill_lands_on_its_own_book_line}
-- [ ] Easing 8 (O193): the cost model checked against the paper ledger's real fills: `lab.slippage` run on the
+- [x] Easing 8 (O193): the cost model checked against the paper ledger's real fills: `lab.slippage` run on the
       ledger, its measured slippage recorded in DECISIONS beside the model's; a gap over the model is a named
       MONEY box, never a quiet change to the charges
+      Done (3 Dec): 150 fills measured 0.2721% against the model's 0.1340%, gap +0.1381% (one standard error); charges unchanged, the gap named money-slippage-at-the-fill in DECISIONS
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
+- [ ] Each paper fill's slippage measured at its own moment (Easing 8's gap, +0.14% over the model on 3 Dec): set
+      each fill against the market's price at the moment it was made, not the day's close, with the spread and standard
+      error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure
+      {id: money-slippage-at-the-fill; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; check: tests/unit/test_lab_slippage.py::test_each_fill_is_measured_at_its_own_moment}
 - [x] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
       the records of 26, 27 and 30 Nov name SMGB as differing and withhold the profit, so the ten-clean-days
       verdict has counted 0 since: the broker holds 33 SMGB, conformance's own buy of 25 Nov, and the day's
