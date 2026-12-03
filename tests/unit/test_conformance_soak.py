@@ -8,7 +8,19 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import FX, HOME, ISF, MON, SPY, STAMP, VUAG, _plan, _run_soak, _world
+from test_conformance import (
+    FX,
+    HOME,
+    ISF,
+    MON,
+    SPY,
+    STAMP,
+    VUAG,
+    _plan,
+    _run_soak,
+    _today,
+    _world,
+)
 
 from desk import bars, conformance, conformance_tape
 from desk.orders import Refused
@@ -60,7 +72,7 @@ def test_a_line_trading_under_its_sized_stop_is_never_drawn(
     under = Five(MON.replace(minute=0), *(Decimal(98),) * 4, 1)  #: VUAG now trades at 98
 
     def store(_path: Path, line: object, _since: object, _until: object) -> tuple[Five, ...]:
-        return (under,) if line == VUAG else ()
+        return (under,) if line == VUAG else _today(line)  # type: ignore[arg-type]
 
     monkeypatch.setattr(bars, "five", store)
     drawn = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
