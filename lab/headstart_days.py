@@ -27,8 +27,8 @@ import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
 from desk import archive, bars, store
-from desk.daily_local import NoFile
 from desk.bars import Source
+from desk.daily_local import NoFile
 from desk.lines import LINES, Line
 from desk.store import STRETCH, Bar
 from lab import headstart, universe
