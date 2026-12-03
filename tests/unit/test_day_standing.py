@@ -189,8 +189,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     )
     book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[13:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[13:]]]
+    old = [*day.HEADER[:11], *day.HEADER[14:]]  #: the header written before FX, by place
+    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[14:]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 
@@ -442,3 +442,25 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     today = replace(lost, day=MON, profit=Decimal(-300))
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost), day._row(today)])
     assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0)
+
+
+def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(
+    tmp_path: Path,
+) -> None:
+    """Wed 2 Dec: the zoo's costs and buys still open (marked down) were charged to the desk, whose
+    own buy was refused: the record carries the zoo's part, and standing reads it."""
+    zoo, fall = (
+        "20251110-zoo_flip-VUAG-0800",
+        Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7),
+    )
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    day.publish(tmp_path, bars, broker, ROOM, MON)
+    tuesday = day.publish(tmp_path, bars, broker, ROOM, TUE)
+    assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
+    assert day.standing(tmp_path, TUE).day_loss == 0
+    assert day.standing(tmp_path, TUE, True).day_loss == -tuesday.profit
