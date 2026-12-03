@@ -38,6 +38,7 @@ from lab.block_months import (
 )
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
+from lab.block_vwap import UnderSwingVwap, UnderVwap, UnderWeekVwap
 from lab.blocks_parts import BigMove, RisingScore
 from lab.blocks_parts import (
     LogSlope as LogSlope,  # noqa: PLC0414 - re-exported: callers import it from here
@@ -401,6 +402,10 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    "under_vwap": Spot(Kind.ENTRY, UnderVwap, {}),
+    "under_avwap_week": Spot(Kind.ENTRY, UnderWeekVwap, {}),
+    "under_avwap_low": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=False), {"n": _DAYS}),
+    "under_avwap_high": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=True), {"n": _DAYS}),
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
 #: firing for the fast engine to match (`lab.fast`) and no place among the four that decide.
