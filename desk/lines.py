@@ -269,6 +269,12 @@ STUDIED = tuple(
          "IE00B42NKQ00"),
     )
 )  # fmt: skip
+#: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
+#: references among them, sent only to be refused) and each line the zoo alone trades, every one
+#: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only
+#: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
+#: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
+TRADED: tuple[Line, ...] = LINES
 #: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
 POLLED_LINES = (*LINES, *WATCHED)
 

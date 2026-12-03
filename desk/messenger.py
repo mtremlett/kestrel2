@@ -37,7 +37,7 @@ from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
-from desk.lines import LINES
+from desk.lines import LINES, TRADED
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
@@ -248,7 +248,7 @@ def _stopped(root: Path, today: date) -> str:
     ):
         return ""
     by_fill: dict[str, list[book.RoundTrip]] = {}
-    for trip in book.round_trips(root, LINES):
+    for trip in book.round_trips(root, TRADED):
         if trip.sell.day == today and leg_of(trip.sell.order_id, trip.sell.quantity) is Leg.STOP:
             by_fill.setdefault(trip.sell.execution_id, []).append(trip)
     told = []
