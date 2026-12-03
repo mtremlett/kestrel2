@@ -10,7 +10,8 @@ Source.MATRIX_DAILY, a row with a hole left; ibkr_store's daily parquet (the sam
 fetch record beside each file) under Source.IBKR_DAILY; mark_the_trend's Stooq files (a file a
 line, <SYMBOL>.d.parquet or <SYMBOL>.L.parquet) under Source.TREND_DAILY. Old rows that are
 the adjusted form of the as-traded days held are refused whole by the one store's check against
-them, and said. The yardsticks first, then the lines, then the research list."""
+them, and said. The yardsticks first, then the lines, then the research list. `python -m
+lab.headstart_days gaps` is the nightly quality job with local Stooq behind the broker (`gaps`)."""
 
 from __future__ import annotations
 
@@ -21,13 +22,15 @@ import zipfile
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
-from desk import archive, bars, store
+from desk import archive, backfill, bars, daily_local, keeper, quality, store
 from desk.bars import Source
+from desk.daily_local import NoFile, NoUnit
 from desk.lines import LINES, Line
 from desk.store import STRETCH, Bar
 from lab import headstart, universe
@@ -66,13 +69,32 @@ def stooq_rows(line: Line, folder: Path) -> list[Bar]:
     market = headstart.MARKET[line.venue]
     file = folder / f"freq=d/market={market.lower()}/ticker={line.symbol}.{market}/part.parquet"
     if not file.is_file():
-        raise ValueError(f"{file.parent.name} holds no daily row of {line.symbol}")
+        raise NoFile(f"{file.parent.name} holds no daily row of {line.symbol}")
     table = pq.ParquetFile(file).read(columns=list(PRICED))
     return [
         Bar(at.date(), _d(o), _d(h), _d(lo), _d(c), int(v))
         for at, o, h, lo, c, v, state in zip(*(table[k].to_pylist() for k in PRICED), strict=True)
         if state == "OK" and None not in (o, h, lo, c, v)
     ]
+
+
+def _local_rows(line: Line, folder: Path, path: Path) -> list[Bar]:
+    """A line's OK rows in stooq_store in the line's currency, by the unit the days the database
+    at path holds prove (`_scaled`, as `one` writes them): Stooq quotes London in pence."""
+    held = list(backfill._held(path, line))  # noqa: SLF001  # the filler's one read of a line
+    return _scaled(line, stooq_rows(line, folder), held)
+
+
+def local(register: Path, path: Path) -> backfill.Ask:
+    """The gap filler's local source for the database at path: the one stooq_store the register
+    tags IMPORT, a line's day answered by its OK row in the line's currency (desk/ reads no
+    parquet, so the rows are read here)."""
+    found = [
+        p for p in headstart.imports(register) if _daily(p) and form(p)[0] is Source.STOOQ_DAILY
+    ]
+    if len(found) != 1:
+        raise ValueError(f"{register} tags {len(found)} stooq_store daily folders IMPORT, not one")
+    return daily_local.ask(partial(_local_rows, folder=found[0], path=path))
 
 
 def matrix_rows(line: Line, folder: Path) -> list[Bar]:
@@ -181,8 +203,17 @@ def _unit(line: Line, mine: list[Bar], held: list[Bar]) -> Decimal:
             )
     best = max(fits, key=lambda unit: fits[unit])
     if not fits[best]:
-        raise ValueError(f"{line.symbol}: no day held to prove the unit of its old prices")
+        raise NoUnit(f"{line.symbol}: no day held to prove the unit of its old prices")
     return best
+
+
+def _scaled(line: Line, mine: list[Bar], held: list[Bar]) -> list[Bar]:
+    """The old rows in the line's currency, by the unit the days held prove (`_unit`)."""
+    unit = _unit(line, mine, held)
+    return [
+        Bar(b.day, b.open * unit, b.high * unit, b.low * unit, b.close * unit, b.volume)
+        for b in mine
+    ]
 
 
 def _prices(bar: Bar) -> tuple[Decimal, ...]:
@@ -211,11 +242,7 @@ def one(line: Line, old: Path, path: Path, day: date) -> str:
     mine = read(line, old)
     if not mine:
         raise ValueError(f"{line.symbol}: the old store holds no daily row of it")
-    unit = _unit(line, mine, held)
-    scaled = [
-        Bar(b.day, b.open * unit, b.high * unit, b.low * unit, b.close * unit, b.volume)
-        for b in mine
-    ]
+    scaled = _scaled(line, mine, held)
     ready = day if held else scaled[-1].day + timedelta(1)
     kept, _, parked = store.judge(line, held, ready, shelf=scaled)
     if parked:
@@ -239,10 +266,19 @@ def main(old: Path, path: Path, lines: list[Line], day: date) -> str:
     return "\n".join(said)
 
 
+def gaps(home: Path, register: Path, now: datetime) -> int:
+    """THE NIGHTLY GAP FILL: desk/quality.py's job over the database in home, a day the broker
+    lacks taken from the register's stooq_store before the archive; its one line and exit code."""
+    return quality.run(home, now, local(register, home / keeper.HOT))
+
+
 if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
+    REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
     try:
-        FOUND = headstart.imports(DATA.parent / "kestrel2_notes" / "data_register.md")
+        if sys.argv[1:] == ["gaps"]:
+            sys.exit(gaps(DATA, REGISTER, datetime.now(UTC)))
+        FOUND = headstart.imports(REGISTER)
         OLDS = [p for p in FOUND if p.suffix == ".db" or _daily(p)]
         OLDS or sys.exit("headstart_days: the register tags no daily store IMPORT")
         for OLD in sorted(OLDS, key=lambda p: p.suffix != ".db"):  # the database first

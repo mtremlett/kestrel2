@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import BinaryIO, TypeVar, cast
 
 from desk import conformance_tape, listing, paper, venues
-from desk.lines import LINES, POUND, Line
+from desk.lines import POUND, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
@@ -273,7 +273,7 @@ def priced(
 ) -> dict[Line, Answer]:
     """Each line's answer in the line's currency, by the unit the broker lists the line in today;
     a line the broker does not list is Refused, in its words."""
-    listed = listing.kept(home, now, LINES, door)
+    listed = listing.kept(home, now, TRADED, door)
     out: dict[Line, Answer] = {}
     for line, answer in answers.items():
         one = listed.get(line.symbol)
@@ -402,7 +402,7 @@ def recent(
             if not quiet(now):
                 raise Busy(_busy())
             got = paper.dial(talk)
-            one = listing.kept(home, now, LINES, door).get(line.symbol)
+            one = listing.kept(home, now, TRADED, door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")
         if isinstance(got, Refused):

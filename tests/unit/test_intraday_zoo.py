@@ -98,7 +98,7 @@ def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
 ) -> None:
     plain = intraday.zoo_lines()[0]
     banned = dataclasses.replace(plain, symbol="NOISA", isa=False)
-    monkeypatch.setattr(intraday, "LINES", (plain, banned))
+    monkeypatch.setattr(intraday, "TRADED", (plain, banned))
     assert intraday.zoo_lines() == (plain,)
 
 

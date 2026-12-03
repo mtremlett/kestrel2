@@ -8,6 +8,7 @@ held one, the hourly P&L on mixed bases."""
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -36,8 +37,9 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.orders import Refused
 from desk.rollup import Candle
-from desk.spans import Timed
+from desk.spans import Five, Timed
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -49,6 +51,13 @@ OLD = "records kept before currency and interest are read, never refused, and th
 UNDEFINED = "a line the broker cannot define is untradeable, never a miss, beside one with no bar"
 _NAMES = "day,profit,commission,spread,slippage,currency,uk_taxes,market,worth,counted,heat"
 _FIRST = "2026-11-16,-35.95,3.76,1.85,1.85,0.55,0.00,-36.26,3675.63,2,163.15,,0"
+
+
+def opening(line: Line, world: Sequence[Bar], on: date) -> list[Five]:
+    """A line's price of today as the live keeper holds it: the world's open of the day, as the
+    session's first five-minute bar (a conformance plan refuses a line with none)."""
+    now = next(bar.open for bar in world if bar.day == on)
+    return [Five(venues.hours(line.venue, on).open, *(now,) * 4, 1)]
 
 
 def old_records(life: _Life, on: date) -> None:
@@ -144,13 +153,14 @@ def slow_reason(life: _Life, on: date) -> bool:
     home = life.desk / f"slow-reason-{on}"
     with bars.writing(home / keeper.HOT) as round_:
         round_.daily(line, [b for b in life.market[line] if b.day < on])
+        round_.five(line, opening(line, life.market[line], on))  #: its price of today
     kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
     record(home / keeper.DAILY / line.venue, kept)
     refused = next(x for x in LINES if x.retail is False)
     try:
         run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
-    except conformance_parts.Barless:
-        life.live(on)  #: the line has no bar of the session before: still owed
+    except (conformance_parts.Barless, Refused):  #: no bar before, or opened under its stop
+        life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
     def slow(_door: object) -> dict[str, str]:
