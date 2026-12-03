@@ -8,7 +8,8 @@ after-cost gains, the luck and the deflated Sharpe charged the set's baskets, on
 EASED switch (`lab/verdict.py`) asks for it; the row it gives stands among the rule's
 lines in the table, and it is the row that decides (O193): `lab/promotion.py` takes no other
 row. Easing 2 changes what is judged, never which rungs: every rung asked of a line (ASKED: the
-rule's pooled folds, the shuffle, reproduction among them) is asked of the basket. Each rung has
+rule's pooled folds, the shuffle, the plateau, reproduction and each declared rung among them) is
+asked of the basket. Each rung has
 ONE source: its own (first, luck, deflated, yearly) from its pooled trades, retail from its
 market, stress the least of its lines', the rest the ladder's (`LadderRungs`, which can name no
 other). One not said is listed UNRUN, and a basket with a rung unrun goes nowhere.
@@ -45,7 +46,7 @@ rung's verdict alone) is not given (rungs-each-rung: no rung module off the ladd
 from __future__ import annotations
 
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date
 from decimal import Decimal
@@ -56,6 +57,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.store import Bar
 from lab import deflated, rung, verdict
+from lab.ladder_parts import UNWIRED
 from lab.cell import Cell
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
 
@@ -166,17 +168,32 @@ NAME = ("BASKET", "all lines pooled")  #: the line and the venue of a basket's c
 @dataclass(frozen=True)
 class LadderRungs:
     """The rungs the ladder runs for a rule and hands its basket, each an answer and its reason:
-    all of them or none, and no rung of the basket's own can be named here."""
+    all of them or none, and no rung of the basket's own can be named here. `declared` are the
+    rungs the `rung_*` modules declare (`rung.found`), every one named and no other, judged as a
+    line's are (`ladder_parts._declared`): each gates `every`, none changes the answer."""
 
     folds: tuple[Answer, str]  #: the rule's worst fold, its lines pooled
     shuffle: tuple[Answer, str]
     market: tuple[Answer, str]
     regime: tuple[Answer, str]
     reproduce: tuple[Answer, str]  #: a FAIL is a hard fail: the basket's answer is FAIL
+    plateau: tuple[Answer, str]  #: a plateau's centre, never a lone peak (canon B6)
+    declared: Mapping[str, tuple[Answer, str]]
+
+    def __post_init__(self) -> None:
+        if set(self.declared) != set(DECLARED):
+            raise ValueError(f"the declared rungs are {DECLARED}; handed {sorted(self.declared)}")
 
 
+DECLARED = tuple(one.name for one in rung.found()[0])  #: as a line's: none is set aside
+WAITING = rung.found()[1]  #: modules declaring no rung: unrun on a line, unrun on a basket
 #: The rungs a basket's row must say beside its own (first, luck, deflated, yearly) to decide.
-ASKED = (*(f.name for f in fields(LadderRungs)), "stress", "retail")
+ASKED = (
+    *(f.name for f in fields(LadderRungs) if f.name != "declared"),
+    *DECLARED,
+    "stress",
+    "retail",
+)
 NOT_GIVEN = "not handed to the basket: nothing is decided without it"
 
 
@@ -222,19 +239,22 @@ def row(
     if against is not None and (retail := grade(basket, against)) is not None:
         rungs["retail"] = retail
     if ran is not None:
-        rungs |= {f.name: getattr(ran, f.name) for f in fields(ran)}
+        rungs |= {f.name: getattr(ran, f.name) for f in fields(ran) if f.name != "declared"}
         rungs["stress"] = (stressed, "the least of its lines' stress")
     answers = {name: said for name, (said, _) in rungs.items()}
     answer = verdict.basket_answer(basket, answers, stressed, one.yearly)
     if ran is not None and ran.reproduce[0] is Answer.FAIL:  #: a hard fail, whatever else is said
         answer = Answer.FAIL.name
+    if ran is not None:  #: after the answer: a declared rung gates `every`, as on a line
+        rungs |= ran.declared
+    unwired = {"unwired": f"{UNWIRED}: {', '.join(WAITING)}"} if WAITING else {}
     return {
         "set": tag,
         "cell": [rule, *NAME],
         "trials": looks,
         "trades": len(basket.trades),
         "rungs": verdict.reported(rungs),
-        "unrun": {name: NOT_GIVEN for name in ASKED if name not in rungs},
+        "unrun": {name: NOT_GIVEN for name in ASKED if name not in rungs} | unwired,
         "every": answer == Answer.PASS.name and verdict.gates(rungs),  #: as a cell's
         "answer": answer,
     }

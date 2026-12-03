@@ -238,8 +238,11 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     ) -> dict[str, Any]:
         """The basket's row with the ladder's rungs handed, each passed but those given."""
         monkeypatch.setattr(basket, "grade", lambda *_: (retail, "planted"))
-        names = (f.name for f in fields(basket.LadderRungs))
-        ran = basket.LadderRungs(**{n: (said.get(n, Answer.PASS), "the ladder's") for n in names})
+        names = (f.name for f in fields(basket.LadderRungs) if f.name != "declared")
+        ran = basket.LadderRungs(
+            **{n: (said.get(n, Answer.PASS), "the ladder's") for n in names},
+            declared={n: (said.get(n, Answer.PASS), "declared") for n in basket.DECLARED},
+        )
         return basket.row(7, rule, calm, looks, stressed, market if retail else None, ran)
 
     won = pooled(Answer.PASS)
@@ -263,10 +266,18 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
     for rule in (RULE, "faber_tactical"):
         owed = basket.row(7, rule, calm, looks, Answer.PASS, market)
-        assert set(owed["unrun"]) == {"folds", "shuffle", "market", "regime", "stress", "reproduce"}
+        assert set(owed["unrun"]) == {*basket.ASKED} - {"retail"} >= {"plateau", "costs"}
         assert not verdict.goes(owed)
         with pytest.raises(ValueError, match="has not passed the ladder: unrun .*reproduce"):
             Candidate(owed, DAY, kill, looks)
+    #: a lone peak or a declared rung failed holds the basket back, as it holds a line
+    for name in ("plateau", "costs", "liquidity"):
+        held = pooled(Answer.PASS, Answer.PASS, RULE, **{name: Answer.FAIL})
+        assert held["unrun"] == {} and not verdict.goes(held), name
+        with pytest.raises(ValueError, match="has not passed the ladder"):
+            Candidate(held, DAY, kill, looks)
+    with pytest.raises(ValueError, match="the declared rungs are"):
+        basket.LadderRungs(*[(Answer.PASS, "")] * 6, {"costs": (Answer.PASS, "")})
     #: a failed worst fold, or a reproduction that failed, fails the basket: a hard fail
     for name in ("folds", "reproduce"):
         failed = pooled(Answer.PASS, Answer.PASS, RULE, **{name: Answer.FAIL})
@@ -281,7 +292,10 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     #: can be handed in their place; its stress is the least of its lines', handed once
     for own in ("first", "luck", "deflated", "yearly", "retail", "stress"):
         with pytest.raises(TypeError, match=own):
-            replace(basket.LadderRungs(*[(Answer.PASS, "")] * 5), **{own: (Answer.PASS, "")})
+            whole = basket.LadderRungs(
+                *[ok := (Answer.PASS, "")] * 6, dict.fromkeys(basket.DECLARED, ok)
+            )
+            replace(whole, **{own: ok})
     assert won["rungs"]["stress"][0] == "PASS" and "stress" not in won["unrun"]
     weak = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
     calm[:] = weak  #: a pooled deflated Sharpe of 0.89, a hard gate: WEAK, whatever is handed
