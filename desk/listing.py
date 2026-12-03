@@ -165,6 +165,18 @@ def _rule(fields: list[str]) -> str:
     raise ValueError(SHAPE.format(fields))
 
 
+def _named(fields: list[str], line: Line) -> str:
+    """The name to judge an answer by: the broker's symbol, or, for a line asked by its ISIN,
+    the line's own name when the answer carries that ISIN (the broker may list it under another
+    symbol: IDTL's real listing); another ISIN keeps the broker's symbol, so it is another thing."""
+    pairs = fields[31 : 31 + 2 * int(fields[30])]
+    return (
+        name(line)
+        if line.isin and ("ISIN", line.isin) in zip(pairs[::2], pairs[1::2], strict=True)
+        else fields[2]
+    )
+
+
 def _listing(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> Listing | Unlisted:
     found = _contracts(wire, send, number, line)
     if isinstance(found, str):
@@ -177,7 +189,7 @@ def _listing(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> Listi
     symbol, kind, currency, contract, magnifier, exchange = (
         fields[n] for n in (2, 3, 8, 12, 17, 20)
     )
-    if (symbol, kind, currency) != (name(line), "STK", line.currency) or (
+    if (_named(fields, line), kind, currency) != (name(line), "STK", line.currency) or (
         exchange not in EXCHANGES[line.venue]
     ):
         return Unlisted(
