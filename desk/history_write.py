@@ -16,7 +16,7 @@ from desk import bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
 from desk.lines import TRADED, Line
 from desk.rollup import Candle
-from desk.spans import EPOCH, SPANS, Five, Timed
+from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import Bar
 
 Keep = Callable[[Line, str, Got], int]
@@ -153,10 +153,24 @@ def clashes(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> l
         for c in candles:
             one = have.get(c.start)
             if one and (one.open, one.high, one.low, one.close) != (c.open, c.high, c.low, c.close):
-                faults.append(
-                    f"{line.symbol} {frame} {c.start:%Y-%m-%d %H:%M}: rolled and held differ"
-                )
+                why = "closing price split, the broker's bar stands" if _closing_split(
+                    line, frame, c, one) else "rolled and held differ"  # fmt: skip
+                faults.append(f"{line.symbol} {frame} {c.start:%Y-%m-%d %H:%M}: {why}")
     return faults
+
+
+def _closing_split(line: Line, frame: str, built_: Candle, held_: Timed | Five) -> bool:
+    """The session's last bar of a frame, split from its minutes by the closing price alone: the
+    broker's bar carries the venue's official close, the minutes' last trade."""
+    day = built_.start.date()
+    if frame == "1wk" or not venues.sessions(line.venue, day, day):
+        return False
+    end = built_.start + timedelta(seconds=SPANS[FIVE if frame == "5m" else frame].seconds)
+    return end == venues.hours(line.venue, day).close and (held_.open, held_.high, held_.low) == (
+        built_.open,
+        built_.high,
+        built_.low,
+    )
 
 
 def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
