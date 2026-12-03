@@ -42,8 +42,8 @@ attempt does not restore it the commit is reverted, never patched over.
 **8. Two homes for one fact.** The same number, list or rule written down in two places,
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
-→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
-own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
+→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twins: `lab/promotion.py` kept its own excuses for a ladder
+row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`); `desk/watch.py` told him what it did not do (#2065, #2836: `test_an_emergency_parks_its_line_with_no_hand`).
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
