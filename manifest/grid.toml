@@ -9,3 +9,4 @@
 "lab/tune.py" = "the pass's auto-tune: the memory ceiling Windows holds on the workers, their number sized to the free cores and backed off under load, each pass's peaks logged"
 "lab/sweep.py" = "the grid's pass: every strategy at every setting on every ticker of a list, a ticker to a worker under the auto-tune, each cell kept by its code and its bars"
 "lab/transfer.py" = "the grid's transfer study: a rule's settings fitted on one line at the centre of a plateau, never a lone peak, and scored on every other line the store holds; the result labelled PRE-REVIEW"
+"lab/presets.py" = "the trawl's presets: how many values of a row's ranges a pass tries (quick, standard, thorough, exhaustive), spread evenly and seeded, crossed with his stop overlays, refused by name over 100,000 settings"

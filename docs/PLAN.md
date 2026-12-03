@@ -527,7 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT needs a contract-details read on paper port 4002 before it joins STUDIED and WATCHLIST.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
@@ -649,10 +649,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
-- [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
+- [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
+      Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
@@ -1393,13 +1394,13 @@ his PC with the desk's own client id (222), never 4001.
       Split (coordinator 475, 1 Dec; the runner's 20:28 news: four sessions since 29 Nov each found the readers
       must move before the writer): the readers are box paper-zoo-readers; this box moves the stop after them
       {id: paper-zoo-stop-rests; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
-- [ ] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
+- [x] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
       first, for paper-zoo-stop-rests and paper-conformance-beside-zoo): `reports` (fills, orders, stops) and
       `clearance` (the day's check, the desk's resting stops told from anyone else's) read an order, fill or stop
       under the zoo's client (`paper.ZOO_CLIENT`) as the desk's own, on the zoo's side, never as another desk's;
       nothing yet rests a stop there, so no live behaviour changes. Paper only; edits only, no new desk/ file.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
-      the zoo's client reads both as the desk's own, the day's check clean
+      the zoo's client reads both as the desk's own, the day's check clean Remains (#2831): per-side attribution waits on MONEY; `book.reconcile` still reads separate stops.
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
 - [x] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
       uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
@@ -2278,7 +2279,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       its own day from the end (pattern 26); the torn row stays (deleting data is his). Its drive fails first on two
       planted simultaneous appends, and on a planted torn row older than a day
       {id: runner-jobs-log-whole; files: runner:jobrun.py, runner:health.py, drives:drive_jobslog.py; check: drives:drive_jobslog.py}
-- [ ] A batch never stalls on an approval its members still hold (chat 498, Thu 3 Dec 16:37): BATCH #2845 (#2832 #2830
+- [x] A batch never stalls on an approval its members still hold (chat 498, Thu 3 Dec 16:37): BATCH #2845 (#2832 #2830
       #2839 #2841 #2816 #2837) was passed over 'its blind APPROVE ... is of an older head', though every member's
       APPROVE named its own head: `train._covers` walks the batch's first-parent line, where main's newer commits sit
       when a member is behind, so any batch with a behind member stalls (pattern 20). Each member is judged at its own

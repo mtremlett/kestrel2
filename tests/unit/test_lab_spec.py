@@ -105,6 +105,26 @@ def test_the_filter_forbids_a_buy() -> None:
     Spec.parse(row)
 
 
+def test_a_row_of_three_filters_buys_only_when_all_hold() -> None:
+    names = ["close_above_average", "no_filter", "close_above_average"]
+    given = [{"n": 2}, {}, {"n": 3}]
+    row = {k: v for k, v in _row(filters=names).items() if k != "filter"}
+    row["params"] = {**ROW["params"], "filters": given}
+    assert Spec.parse(row).filters == (("no_filter", {}), ("close_above_average", {"n": 3}))
+    row["params"]["filters"] = [*given[:2], {"n": 400}]  # the third alone forbids the buy
+    row["cases"] = [CASE | {"wants": [0, 0, 0, 0, 0]}]
+    Spec.parse(row)
+    wrongs: list[tuple[dict[str, Any], str]] = [
+        ({"filter": "no_filter"}, "filter or filters"),
+        ({"filters": ["no_filter"] * 6}, "1 to 5"),
+        ({"filters": ["no_filter"] * 2 + ["highest_high"]}, "is a entry, not a filter"),
+        ({"params": {**row["params"], "filters": given[:2]}}, "one for each"),
+    ]
+    for wrong, why in wrongs:
+        with pytest.raises(ValueError, match=why):
+            Spec.parse(row | wrong)
+
+
 def test_the_zweig_row_decides_on_ratio_bars_built_from_the_universe_breadth() -> None:
     days = [date(2020, 1, 1) + timedelta(n) for n in range(24)]
     counts = {day: (3, 7) if n < 20 else (9, 1) for n, day in enumerate(days)}

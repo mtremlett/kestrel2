@@ -787,3 +787,9 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - #2790: "an order cancelled unfilled is named that day" broke in worlds 5, 9, 16, 19, 22, 23 on the fixture: the desk named each order, but under the gate's blocker and, for a re-send, under `-r1`. Options: list a gate-refused retry under the broker's blocker (desk change), or fix the incident to read every blocker and both ids. Chose the incident: the promise is "named that day", and his standing ruling is "always go with recommended".
 - #2788: no decision beyond the plan; SimCity's gap scenario now promises a stop sold past the loss limit halts buying and the same sale inside it does not.
 - #2710: money-epon-room stopped, not worked around: editing RUNGS's `test_lab_published_wiring.py` is outside the claim (pattern 21). The blocker was cleared by RUNGS in #2798.
+
+### 2026-12-03 - SimCity's rehearsal-timeout scenario raises a plain TimeoutError (R-RUNNER-443, #2825)
+- Options: a fake socket for `paper.dial` (rejected: heavier, no network in tests); a plain `TimeoutError` raised at step one of the real `command._live` loop (chosen). Why: the promise is that the rehearsal names the failed step and runs the next, which the plain error proves.
+
+### 2026-12-03 - when the watch's park comes off (money-emergency-parks, #2836)
+- Options: (a) the next UTC day (first built); (b) once the line is read to have ended a day of its own clear of an emergency, as `emergency.Response.PARK` tells him; (c) an expiry column read by `desk/day_send.py`, outside the claim. Took (b). Under (a) a line closing 30% down was buyable at the next open, and nothing parked it again because the next fall is measured from that low close. An unread end keeps the park (unread is never calm); a thin line with no bar in its last five minutes stays parked, the safe side, and his own row can still be deleted by hand.

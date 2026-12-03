@@ -18,6 +18,7 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    book_parts,
     command,
     conformance,
     conformance_parts,
@@ -475,6 +476,21 @@ def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_
     monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
+
+
+def test_the_rates_asked_for_a_thousand_times_are_read_once_and_a_read_an_ask_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: the deep SimCity found no end in 7200 s, reading the rates file a trip."""
+    event = ((simcity_incidents.ONE_READ, simcity_incidents.one_read),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.ONE_READ not in str(result.broken)
+    assert simcity_incidents.ONE_READ in result.census["day.run"]
+    monkeypatch.setattr(book_parts, "read_once", lambda path, parse: parse(path))  #: no keeping
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.ONE_READ in broken for broken in result.broken)
 
 
 def _alone(patch: pytest.MonkeyPatch, when: str, event: tuple[str, Any]) -> list[object]:

@@ -20,6 +20,7 @@ from desk import (
     clearance,
     command,
     conformance,
+    conformance_tape,
     keeper,
     listing,
     paper,
@@ -435,6 +436,34 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
     assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
+
+
+def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broker = _world(monkeypatch)
+    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
+    assert _run_soak(tmp_path, MON, "london") == 0
+    said = capsys.readouterr().out
+    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
+    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
+    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
+
+
+def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+    gone = {
+        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
+    }
+    monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
+    with pytest.raises(ValueError, match="no plain line"):
+        _run_soak(tmp_path, MON, "london")
+    assert "FAULT, the run stopped" in "".join(
+        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
+    )
 
 
 def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(

@@ -293,6 +293,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
 ### DATA
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2842 money-costs-calibrated ticked: 150 paper fills cost 0.2721% against the model's 0.1340%; gap named money-slippage-at-the-fill. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect ticked: SimCity's gap scenario holds the loss limit at collect. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise now judged by every blocker and both ids. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked by a second RUNGS test; nothing deleted. |
@@ -1354,3 +1357,11 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2798 RUNGS rungs-published-specs: spec-only published rows count as wired; #2710 unblocked.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2802 PAPER paper-door-free ticked: the second order of a step no longer meets client id in use.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2783 DATA data-clash-said-once met: QQQ 27 Nov 17:55 no longer raised every five minutes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2810 PAPER R-RUNNER-454 contract half built: an ISIN line resolves under any symbol the broker lists it by.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2831 PAPER paper-zoo-readers built: reports and clearance read the zoo client as the desk's own.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2820 DATA data-trawl-2h met: a 2h span rolls from the hour on the venue's session.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2841 DATA data-trawl-2h test: two London hours roll to one 2h bar, none crosses the close.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2852 DATA local Stooq source for the gap filler landed; nightly use pending.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2915 DATA data-keeper-beside-greenkeeper: the keeper's roll no longer rewrites the week under the long database's lock.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2917 DATA data-close-split: closing split named once, tests/unit/test_history_write.py.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2920 DATA keeper: the ten studied lines polled, floors computed from the list (37 lines).
