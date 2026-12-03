@@ -26,6 +26,7 @@ from desk import (
     clearance,
     command,
     command_parts,
+    conformance_tape,
     day,
     gateway,
     halt,
@@ -410,6 +411,7 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
 ) -> None:
     told, post = Mock(return_value="the day so far"), Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", told)
+    monkeypatch.setattr(conformance_tape, "told", lambda *_: "")  #: its own test: progress's
     _world(monkeypatch)
     desk, open_london = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
     for moment in (open_london, open_london + timedelta(minutes=5), open_london.replace(hour=10)):

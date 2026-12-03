@@ -229,10 +229,17 @@ def _disagreed(
 ) -> Report:
     """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (R-PAPER-11,
     Unprotected): buying is halted until he lifts it, he is told (tell), and the broker's report
-    is given, so the order is never sent again. Else the kill switch is pulled, Alarm raised."""
+    is given, so the order is never sent again. With no one to tell, the line is read once more:
+    the book the broker's on it, every share under its stop, the disagreement is the caller's
+    finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
+    unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
-    if tell is None or not isinstance(error, placing.Unprotected):
+    disagrees = isinstance(error, placing.Unprotected)
+    if disagrees and tell is None and order.line.symbol not in reconcile(root, broker):
+        (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
+        raise error
+    if tell is None or not disagrees:
         words = f"{order.order_id}: place failed with {error!r}; the kill switch is on"
         turn(root, Switch.ON, datetime.now(UTC), words)
         cancel_all(root, broker, datetime.now(UTC).date())

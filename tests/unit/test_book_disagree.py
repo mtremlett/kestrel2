@@ -4,7 +4,7 @@ and the order that has gone is never sent again; a sale still goes."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -41,7 +41,7 @@ def test_a_place_that_disagrees_halts_buying_tells_him_once_and_a_sale_still_goe
     monkeypatch.setattr(broker, "place", disagree(broker))
     monkeypatch.setattr(quiet, "place", disagree(quiet))
     buy, room = Order("o-1", A, 10, *map(Decimal, (50, 1, 45))), Settings(Decimal(10_000))
-    with pytest.raises(book.Alarm):  #: with no one to tell, the kill switch's alarm stands
+    with pytest.raises(Unprotected):  #: no one to tell: the line under its stop, the caller's
         book.send(tmp_path / "quiet", quiet, buy, room)
     sent = book.send(tmp_path, broker, buy, room, lambda name, words: told.append((name, words)))
     assert sent.filled == 10
@@ -60,3 +60,51 @@ def test_a_place_that_disagrees_halts_buying_tells_him_once_and_a_sale_still_goe
         book.send(tmp_path, broker, Order("o-2", A, 1, *map(Decimal, (50, 1, 45))), room)
     book.send(tmp_path, broker, Sale("s-1", A, sent.filled), room)
     assert broker.submitted() == ("o-1", "s-1")
+
+
+def _gone_then(broker: Pretend, after: Callable[[], None]) -> None:
+    """The order goes to the broker; then after; then the door finds the account disagrees."""
+    place = broker.place
+
+    def placed(order: Order | Sale) -> Report:
+        place(order)
+        after()
+        raise Unprotected(f"{order.order_id}: the account's A went from 0 to 0: these do not agree")
+
+    broker.place = placed  # type: ignore[method-assign]
+
+
+def test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off(
+    tmp_path: Path,
+) -> None:
+    """15:25 Thu 3 Dec, conformance's MSTR: the buy filled and its stop sold at once, the account
+    read 0 -> 0. Book and broker agree on the line, so it is the caller's finding, never the
+    switch; a line left held without its stop, or a place failed unknown, still pulls it."""
+    bar = Bar(MON, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    fell = Bar(MON + timedelta(days=1), Decimal(44), Decimal(44), Decimal(40), Decimal(41), 1)
+    room, worlds = Settings(Decimal(10_000)), [Pretend({A: (bar, fell)}, {}) for _ in range(4)]
+    for broker in worlds:
+        broker.open(MON)
+    buy = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
+    flat, bare, unknown, protected = (tmp_path / name for name in ("f", "b", "u", "p"))
+
+    _gone_then(worlds[0], lambda: worlds[0].open(fell.day))  #: its stop sold it: flat, as found
+    _gone_then(worlds[1], lambda: worlds[1].cancel_stop("A"))  #: 10 held, no stop: bare
+    _gone_then(worlds[3], lambda: None)  #: 10 held under the buy's stop
+    with pytest.raises(Unprotected, match="do not agree"):
+        book.send(flat, worlds[0], buy, room)
+    assert book.killed(flat) is None and not (flat / book.GOING).exists()
+    with pytest.raises(Unprotected):
+        book.send(protected, worlds[3], buy, room)
+    assert book.killed(protected) is None and book.positions(protected) == {"A": 10}
+    with pytest.raises(book.Alarm):
+        book.send(bare, worlds[1], buy, room)
+    assert "kill switch is on" in (book.killed(bare) or "")
+
+    def lost(order: Order | Sale) -> Report:  #: an order the broker may hold: pattern 23
+        raise RuntimeError(f"{order.order_id}: the gateway said 326")
+
+    worlds[2].place = lost  # type: ignore[method-assign]
+    with pytest.raises(book.Alarm):
+        book.send(unknown, worlds[2], buy, room)
+    assert book.killed(unknown) is not None
