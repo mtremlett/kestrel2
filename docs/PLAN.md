@@ -554,16 +554,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       proven (REG-01, REG-07, STR-20)
       Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_realised_volatility_is_recorded_each_day_before_it_acts}
-- [x] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; his ruling Sat 21 Nov 08:2x 'Yes, allow it'):
+- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; his ruling Sat 21 Nov 08:2x 'Yes, allow it'):
       stooq_rows (lab/headstart_days.py) moves to a new desk/daily_local.py registered under DATA; lab imports it
       from desk, behaviour unchanged; desk/backfill.py takes a day the broker lacks from local Stooq before the
       archive, a third source the one store judges. manifest.toml lets desk/ import the one pinned price-file
       library lab/ already uses, nothing else; the PR cites the ruling in docs/DECISIONS.md. A new desk/ file, so
       it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
       fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
-      Done (3 Dec): desk/ stays standard-library only (coordinator: no pyarrow, his words not on record); lab's
-      stooq_rows reads the parquet and `desk/daily_local.ask` hands its plain bars to backfill; the fixture is written
-      in the test's own folder (a lane may not add to tests/fixtures/)
       {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
 - [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
       `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,

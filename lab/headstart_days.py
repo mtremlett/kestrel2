@@ -27,6 +27,7 @@ import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
 from desk import archive, bars, store
+from desk.daily_local import NoFile
 from desk.bars import Source
 from desk.lines import LINES, Line
 from desk.store import STRETCH, Bar
@@ -66,7 +67,7 @@ def stooq_rows(line: Line, folder: Path) -> list[Bar]:
     market = headstart.MARKET[line.venue]
     file = folder / f"freq=d/market={market.lower()}/ticker={line.symbol}.{market}/part.parquet"
     if not file.is_file():
-        raise ValueError(f"{file.parent.name} holds no daily row of {line.symbol}")
+        raise NoFile(f"{file.parent.name} holds no daily row of {line.symbol}")
     table = pq.ParquetFile(file).read(columns=list(PRICED))
     return [
         Bar(at.date(), _d(o), _d(h), _d(lo), _d(c), int(v))

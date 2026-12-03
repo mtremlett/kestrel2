@@ -58,3 +58,11 @@ def test_a_day_the_broker_lacks_is_taken_from_the_local_file_before_the_archive(
     )
     wrote, named = backfill.fill(path, [(BA, DAYS[2])], asks, TODAY)
     assert wrote == [f"BA {DAYS[2]}: {Source.STOOQ_DAILY.value}"] and not named
+
+
+def test_only_the_readers_own_refusal_is_a_refusal_any_other_fault_is_loud() -> None:
+    def broken(line: Line) -> list[Bar]:
+        raise ValueError(f"{line.symbol}: a row the reader cannot parse")
+
+    with pytest.raises(ValueError, match="cannot parse"):
+        daily_local.ask(broken)(BA, DAYS[0])

@@ -13,7 +13,11 @@ from desk import store
 from desk.lines import Line
 from desk.store import Bar, Refused
 
-Reader = Callable[[Line], Sequence[Bar]]  #: a line's daily bars in a local file; ValueError if none
+Reader = Callable[[Line], Sequence[Bar]]  #: a line's daily bars in a local file; NoFile if none
+
+
+class NoFile(ValueError):
+    """A reader's refusal: no local file holds the line, the file named."""
 
 
 def ask(read: Reader) -> Callable[[Line, date], store.Answer]:
@@ -24,7 +28,7 @@ def ask(read: Reader) -> Callable[[Line, date], store.Answer]:
         if line not in held:
             try:
                 held[line] = read(line)
-            except ValueError as reason:  # the reader names the file it could not find
+            except NoFile as reason:
                 held[line] = Refused(f"local file: {reason}")
         got = held[line]
         return got if isinstance(got, Refused) else [bar for bar in got if bar.day == day]
