@@ -1347,3 +1347,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-30 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2757 RUNGS rungs-canary-faults: the EPON canary on its fixture, every EPON rule, 0 of 40 cells FAULT, published.
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2778 RUNGS rungs-epon-gaps: EPON's pre-flight passes on the store; 137 lines with holes no source holds are left out and named.
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2784 RUNGS R-RUNNER-500 measured: Faber off by a month's lag (7.82% vs 10.18%), waits on MONEY and DATA.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect: SimCity's gap scenario holds the loss limit at collect.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise was judged wrongly by its incident, now judged by every blocker and both ids.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked: a second RUNGS test; nothing deleted.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2799 money-simcity-gap-stops: the gap-limit promise judged against the buy price, not the prior close; world 6's promise not reproduced.

@@ -781,3 +781,12 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-01 — the day's record leaves conformance's shares out (money-day-beside, #2767)
 - The conformance folder name is taken from `desk.clearance.BESIDE` in day.py (option rejected: a copy in book.py; clearance imports book and holds the one constant).
+
+### 2026-12-03 — SimCity's cancelled-order promise: fix the incident, not the desk (money-simcity-cancelled, #2790)
+- Options: (1) change the desk so a gate-refused retry is listed under the broker's blocker; (2) fix the incident's judging. Chose 2: the desk's answer is true and the order is named; the promise is "named that day", not "named by the broker's blocker". His standing ruling: "always go with recommended".
+
+### 2026-12-03 — SimCity's gap-limit promise judged against the buy price (money-simcity-gap-stops, #2799)
+- Options: change the desk's stop, or the promise's judging. Chose the promise: the desk's loss rule STP-10 already measures against the buy price, and the promise judged a held line by the close before the gap, so any line that had risen since purchase counted as a loss (13 of 20 worlds).
+
+### 2026-12-03 — money-epon-room stopped, not widened (#2710)
+- Options: edit the RUNGS test outside the claim (refused, pattern 21) or stop. Stopped; the request to RUNGS is R-MONEY-84.
