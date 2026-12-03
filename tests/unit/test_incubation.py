@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
-from desk import book, incubation
+from desk import book, day, incubation, strategy
 from desk.broker import Pretend
-from desk.lines import Line
-from desk.orders import Refused, Settings, size
+from desk.lines import YARDSTICK, Line
+from desk.orders import Refused, Settings, is_zoo, size
 from desk.store import Bar
-from desk.strategy import Action, Decision
+from desk.strategy import CLOSES, Action, Decision, Declared, Timeframe
 
 MON = date(2025, 11, 10)
 LINES = [Line(s, "LSE", "GBP", 1) for s in "ABC"]
@@ -42,3 +44,52 @@ def test_a_pass_rule_is_untouched() -> None:
         _decision("rsi", "A"), LINES[0], Decimal(10), Decimal(1), Settings(Decimal(10_000)), {}
     )
     assert not incubation.is_incubating(desk.order_id) and desk.quantity > 25
+
+
+class _In:
+    """Always in the market."""
+
+    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, (YARDSTICK,), CLOSES)
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return True
+
+
+class _Out(_In):
+    """Never in the market: what it holds, it sells."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return False
+
+
+def test_an_incubated_rules_fill_lands_on_its_own_book_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Easing 3's desk side (O193): the day trades a rule the ladder calls INCUBATE only when it
+    is handed it, at 250 pounds, and buy and sale are booked on the incubation line alone."""
+    tue, wed = date(2025, 11, 11), date(2025, 11, 12)
+    bars = {YARDSTICK: tuple(replace(BAR, day=d) for d in (MON, tue, wed))}
+    broker, rates, room = Pretend(bars, {}), {"GBP": Decimal(1)}, Settings(Decimal(10_000))
+    monkeypatch.setattr(strategy, "STRATEGIES", {})  # the desk's own rules decide nothing here
+
+    def upto(on: date) -> dict[Line, tuple[Bar, ...]]:  # the bars saved before the day
+        return {YARDSTICK: tuple(bar for bar in bars[YARDSTICK] if bar.day < on)}
+
+    def rule(maker: type[strategy.Rule]) -> tuple[incubation.Incubated, ...]:
+        return (incubation.Incubated("r", maker, frozenset({YARDSTICK.symbol})),)
+
+    broker.open(tue)
+    assert day.trade(tmp_path, upto(tue), broker, room, tue, rates) == ()
+    assert book.positions(tmp_path) == {}  # its switch off: nothing is sent
+    (bought,) = day.trade(tmp_path, upto(tue), broker, room, tue, rates, incubating=rule(_In))
+    assert (bought.order_id, bought.blocker) == ("20251110-inc_r-VUAG", None)
+    held = incubation.held(tmp_path)
+    assert held == book.positions(tmp_path) == {"VUAG": bought.filled}
+    assert 0 < bought.filled * BAR.close <= incubation.POSITION  # small and fixed, never the desk's
+    broker.open(wed)
+    (sold,) = day.trade(tmp_path, upto(wed), broker, room, wed, rates, incubating=rule(_Out))
+    assert (sold.order_id, sold.filled) == ("20251111-inc_r-VUAG", bought.filled)
+    fills = book.fills(tmp_path)
+    assert [f.quantity for f in fills] == [bought.filled, -bought.filled]
+    assert all(incubation.is_incubating(f.order_id) and not is_zoo(f.order_id) for f in fills)
+    assert incubation.held(tmp_path) == book.positions(tmp_path) == {}

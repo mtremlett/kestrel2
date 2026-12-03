@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from desk import bars, conformance_parts, keeper, venues
 from desk.keeper_rotate import Kept, record
 from desk.lines import YARDSTICK
+from desk.simcity_incidents import opening
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -28,6 +29,7 @@ def unbarred(life: _Life, on: date) -> bool:
     home = life.desk / "unbarred"
     with bars.writing(home / keeper.HOT) as round_:
         round_.daily(line, [b for b in life.market[line] if b.day < before])
+        round_.five(line, opening(line, life.market[line], on))  #: its price of today
     past = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
     record(home / keeper.DAILY / line.venue, past)
     try:

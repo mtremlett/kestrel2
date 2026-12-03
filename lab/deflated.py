@@ -135,12 +135,6 @@ def read(corrected: Sequence[Corrected], looks: trials.Clustered | None) -> tupl
     return tuple(_deflated(one, looks) for one in corrected)
 
 
-def judge_lines(verdicts: Sequence[Verdict]) -> tuple[Deflated, ...]:
-    """The set's lines of one rule judged as its whole family: option (c), which R-RUNNER-225
-    rejected, kept only until `verdict.Pool` hands the register's family (`judge_family`)."""
-    return judge_family(verdicts, frozenset(trials.name(v.key.cell) for v in verdicts))
-
-
 def judge_family(verdicts: Sequence[Verdict], family: frozenset[str]) -> tuple[Deflated, ...]:
     """A RULE JUDGED ON ITS OWN LINES (L18), CHARGED ITS WHOLE FAMILY (easing 1): the luck rung,
     reported, counts every trial of the family (`trials.family`), the count printed on the
