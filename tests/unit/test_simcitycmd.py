@@ -30,7 +30,7 @@ NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def saved(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ten weeks of the rehearsal lines stand in for the desk's price store."""
-    monkeypatch.setattr(simcitycmd, "LINES", tuple(SHORT))
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
     monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
     monkeypatch.setattr(
         keeper,
@@ -97,7 +97,7 @@ def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
         for n, (d, p) in enumerate(zip(days, prices, strict=True))
     )
     keeper.keep(tmp_path, NOW, (line,), lambda _line, _day: bars, lambda _l, _n: (), lambda: 0.0)
-    monkeypatch.setattr(simcitycmd, "LINES", (line,))
+    monkeypatch.setattr(simcitycmd, "TRADED", (line,))
     monkeypatch.setattr(
         command,
         "rates",

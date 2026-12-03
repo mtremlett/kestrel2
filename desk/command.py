@@ -57,13 +57,14 @@ from desk import (
     running_notes,
     venues,
 )
+from desk import conformance_tape as tape
 from desk import day as days
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
 from desk.command_parts import rates as rates
 from desk.keeper import Broker
-from desk.lines import LINES
+from desk.lines import TRADED
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
@@ -119,7 +120,7 @@ def _desk(root: Path, post: messenger.Post, home: Path, broker: Broker | None = 
         post,
         partial(rates, home, broker=broker),
         home / keeper.HOT,
-        partial(keeper.saved, home),
+        partial(keeper.saved, home, lines=TRADED),  #: the master's every traded line
         paper.Door(paper.DESK),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
@@ -317,7 +318,7 @@ def rehearse(
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     desk = replace(desk, door=door, zoo=(root / ZOO_ON).exists())  #: the desk's switch, rehearsed
     failed, stopped, unrun = _live(desk, moments, clock)
-    left = placing.Paper(listing.read(LINES, door), desk.root, lambda: now, door).cancel()
+    left = placing.Paper(listing.read(TRADED, door), desk.root, lambda: now, door).cancel()
     if wrong := _amiss(desk, on, left, _changes(found, before, door)):
         tally = _tally(len(moments), failed, stopped, unrun)
         return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{tally}"
@@ -337,6 +338,9 @@ def hourly(desk: Desk, now: datetime) -> None:
             return pnl.down(now, since) + bar_rounds.zoo_hour(desk.root, now, down=True)
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        told += tape.told(
+            desk.root.parent / tape.RUNS_HOME, now
+        )  #: conformance's streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
