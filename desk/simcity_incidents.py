@@ -24,6 +24,7 @@ from desk import (
     command,
     conformance,
     conformance_parts,
+    conformance_tape,
     day_parts,
     history_write,
     keeper,
@@ -386,4 +387,29 @@ def audit_waits(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(AUDIT_WAIT, named)
+    life.live(on)
+
+
+NO_LINE = "a market the broker lists no plain line of ends its run in a named row of the ledger"
+
+
+def no_plain_line(life: _Life, on: date) -> None:
+    """1 December, conformance-us died on ValueError: the broker lists no plain line of the market
+    for the run to trade. The run is no clean one and no silence: the soak's ledger keeps the row
+    naming the error as its newest fault, the error stands, and nothing is sent."""
+    root, sent = life.desk / "no-plain-line", len(life.pretend.submitted())
+    now, refused = datetime.combine(on, time(), UTC), next(x for x in LINES if x.retail is False)
+
+    def trade(_root: Path, _market: str, _clock: Callable[[], datetime]) -> tuple[bool, str]:
+        conformance_parts.plan([], refused, on, {}, "0000", root)
+        return True, "unreachable"
+
+    try:
+        conformance_tape.soak(root, "us", lambda: now, trade)
+        raised = False
+    except ValueError:  #: the run's own refusal: the row is judged, not the raise
+        raised = True
+    fault = conformance_tape.streaks(root)["us"].fault
+    kept = fault is not None and "ValueError: the broker lists no plain line" in fault[1]
+    life.promise(NO_LINE, raised and kept and len(life.pretend.submitted()) == sent)
     life.live(on)
