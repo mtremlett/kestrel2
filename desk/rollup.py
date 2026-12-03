@@ -1,5 +1,5 @@
 """rollup - THE ONE BUILDER OF THE COARSER TIMEFRAMES from the finest bars a store holds (his
-ruling of 16 November 2026). Intraday: 1m bars become 2m, 5m, 10m, 15m, 30m, 1h and 4h bars,
+ruling of 16 November 2026). Intraday: 1m bars become 2m, 5m, 10m, 15m, 30m, 1h, 2h and 4h bars,
 each aligned to its venue's session open (desk/venues.py), none across a session break, none
 written part-built. Open is the first bar's, high the greatest, low the least, close the last,
 volume the sum; each bar is marked rollup:<from>. Pure: data in, data out."""
@@ -13,7 +13,7 @@ from decimal import Decimal
 from desk import venues
 
 #: The coarser intraday timeframes and their length in minutes.
-MINUTES = {"2m": 2, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "4h": 240}
+MINUTES = {"2m": 2, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "2h": 120, "4h": 240}
 
 
 @dataclass(frozen=True)
