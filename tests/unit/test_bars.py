@@ -207,8 +207,11 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
         round_.daily(US, days)
         round_.five(US, fives)
         assert bars.daily(store, US) == days[:5]
-        with pytest.raises(bars.NoRound, match="no round begun: database is locked"):
-            bars.writing(store, Source.ARCHIVE).__enter__()
+        with (
+            pytest.raises(bars.NoRound, match="no round begun: database is locked"),
+            bars.writing(store, Source.ARCHIVE) as second,  # refused at its first use of a held one
+        ):
+            second.five(US, fives)
         raise RuntimeError("the round fails")
     assert bars.daily(store, US) == days[:5]
 
@@ -218,6 +221,7 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
 
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.five(US, fives)
+        round_.days(US, days[:1])  # the round holds the daily database when SQLite drops it
         with pytest.raises(OSError, match="the disk is full"):
             round_.daily(US, map(dropped, days))
         with pytest.raises(bars.NoRound, match="dropped this round"):
