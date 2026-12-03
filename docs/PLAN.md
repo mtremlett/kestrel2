@@ -1819,13 +1819,14 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
+      Built in #2832 (`trials.family`, `deflated.judge_family`). Remains: `verdict.Pool.among` calls `deflated.judge_family(kept, trials.family(<every *.trials.jsonl under the ladder folder>, rule))`, `judge_lines` is deleted, golden re-pinned (B5)
       {id: rungs-family-register; files: lab/trials.py, lab/deflated.py, lab/verdict.py, lab/ladder_parts.py, lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_deflated.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder*.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_deflated.py::test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included}
 - [ ] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
       decides promotion, with its retail rung (easing 4); a line alone promotes nothing. Today the basket is
       published but cells decide (lab/basket.py UNRUN). Golden re-pinned with the reason (B5)
       {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
-- [ ] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
-      promotion reads INCUBATE today nowhere
+- [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
+      built in #2851 (`lab.promotion.Incubating`; nothing promoted, no caller yet)
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
 - [ ] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
       reproduction or stress over 20%; the other rungs graded and reported. Today deflated, folds and shuffle are

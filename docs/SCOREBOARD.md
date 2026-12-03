@@ -1354,3 +1354,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2798 RUNGS rungs-published-specs: spec-only published rows count as wired; #2710 unblocked.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2802 PAPER paper-door-free ticked: the second order of a step no longer meets client id in use.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2783 DATA data-clash-said-once met: QQQ 27 Nov 17:55 no longer raised every five minutes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2832 RUNGS rungs-family-register: easing 1's family register and its charging door built; caller wiring left (golden unchanged).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2851 RUNGS rungs-incubation-promoted ticked: an INCUBATE row is promoted only on its paper record and his yes.
