@@ -1,5 +1,5 @@
 """spans - THE TIMEFRAMES the fast store holds: one Span for each of 1m, 2m, 5m, 10m, 15m, 30m,
-1h, 4h, 1d and 1wk, with its length and the rule for where a bar starts. Marks are counted in
+1h, 2h, 4h, 1d and 1wk, with its length and the rule for where a bar starts. Marks are counted in
 UTC from EPOCH: a bar of a span starts on a whole multiple of its length (a one-minute bar on a
 whole minute, a four-hour bar on 00:00, 04:00, 08:00 ... so London's open is one), a week's on
 a Monday 00:00. A venue's own session-aligned bars are built by desk.rollup, not here. Five
@@ -58,6 +58,7 @@ SPANS = {
         Span("15m", 900),
         Span("30m", 1800),
         Span("1h", _HOUR),
+        Span("2h", 2 * _HOUR),
         Span("4h", 4 * _HOUR),
         Span(DAILY, _DAY),
         Span("1wk", 7 * _DAY, anchor=4 * _DAY),

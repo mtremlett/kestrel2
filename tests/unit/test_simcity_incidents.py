@@ -3,6 +3,8 @@ a scenario of its own: green when the desk refuses the day naming the line, red 
 
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,6 +18,8 @@ from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
 from desk import (
     bars,
     book,
+    book_parts,
+    command,
     conformance,
     conformance_parts,
     day,
@@ -34,6 +38,7 @@ from desk import (
     venues,
     watch,
 )
+from desk.incidents import gateway_silent as gateway_silent_module
 from desk.incidents import hole as hole_module
 from desk.incidents.beside import LEFT, SOLD, beside
 from desk.incidents.cancelled import CANCELLED, NAMED, cancelled
@@ -54,7 +59,9 @@ from desk.incidents.unheld import UNHELD, unheld
 from desk.incidents.unreachable import SHUT
 from desk.keeper_rotate import Kept
 from desk.lines import YARDSTICK
+from desk.orders import Refused
 from desk.simcity_census import Census
+from desk.spans import Five
 from desk.store import Bar
 
 
@@ -453,3 +460,130 @@ def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
     monkeypatch.setattr(placing, "SHUT_SECONDS", paper.FILL_SECONDS)  #: the short wait gone
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)
+
+
+def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: a rehearsal step's gateway read timed out; the run names it and goes on."""
+    event = ((simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SLOW_STEP not in str(result.broken)
+    assert simcity_incidents.SLOW_STEP in result.census["day.run"]
+    monkeypatch.setattr(command, "NAMED", (KeyError,), raising=False)
+    monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
+
+
+def test_the_rates_asked_for_a_thousand_times_are_read_once_and_a_read_an_ask_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """22 November: the deep SimCity found no end in 7200 s, reading the rates file a trip."""
+    event = ((simcity_incidents.ONE_READ, simcity_incidents.one_read),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.ONE_READ not in str(result.broken)
+    assert simcity_incidents.ONE_READ in result.census["day.run"]
+    monkeypatch.setattr(book_parts, "read_once", lambda path, parse: parse(path))  #: no keeping
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.ONE_READ in broken for broken in result.broken)
+
+
+def _alone(patch: pytest.MonkeyPatch, when: str, event: tuple[str, Any]) -> list[object]:
+    """The night given this one incident and no other, in its own slot; what it answered each
+    day it was asked (False: still owed)."""
+    said: list[object] = []
+
+    def happen(life: Any, on: date) -> object:
+        said.append(event[1](life, on))
+        return said[-1]
+
+    patch.setattr(simcity, "MORNINGS", ((event[0], happen),) if when == "MORNINGS" else ())
+    patch.setattr(simcity, "EVENTS", ((event[0], happen),) if when == "EVENTS" else ())
+    patch.setattr(simcity, "EVENTFUL", 1 if when == "EVENTS" else 10**9)
+    return said
+
+
+def _strict(patch: pytest.MonkeyPatch) -> None:
+    """The plan's coming rule (paper-conformance-no-price): a line with no price of today is
+    refused, as a line under its stop is."""
+    real = conformance_parts._live
+
+    def strict(line: Any, today: date, home: Path) -> Decimal:
+        if (now := real(line, today, home)) is None:
+            raise Refused(f"{line.symbol}: the store holds no price of today, {today}")
+        return now
+
+    patch.setattr(conformance_parts, "_live", strict)
+
+
+PLANNERS = [
+    ("MORNINGS", (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason)),
+    ("EVENTS", (STOP_SILENT, gateway_silent)),
+]
+
+
+@pytest.mark.parametrize(("when", "event"), PLANNERS)
+def test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, when: str, event: tuple[str, Any]
+) -> None:
+    """MSTR, 3 Dec: a conformance plan with no price of today sized its stop over the market, so a
+    plan refuses a line with none. An incident that plans a run holds the line's price of today,
+    as the live keeper would, so it runs and keeps its promise, each alone in its night."""
+    _strict(monkeypatch)
+    said = _alone(monkeypatch, when, event)
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert True in said and event[0] not in str(result.broken)
+
+
+def test_unbarred_sized_from_an_older_bar_holds_a_price_of_today_so_its_promise_is_judged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """unbarred's red-without (a plan given a bar of the day itself) must reach its promise and
+    break it under the coming rule: without a price of today the plan is refused and never sized."""
+    _strict(monkeypatch)
+    said = _alone(monkeypatch, "EVENTS", (UNBARRED, unbarred))
+    monkeypatch.setattr(
+        conformance_parts, "_last", lambda _x, day_, _h: store.Bar(day_, *(Decimal(1),) * 4, 1)
+    )
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert True in said and any(UNBARRED in broken for broken in result.broken)
+
+
+@pytest.mark.parametrize(("when", "event"), PLANNERS)
+def test_a_day_opened_under_the_stop_leaves_an_incidents_conformance_run_still_owed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, when: str, event: tuple[str, Any]
+) -> None:
+    """#2881's review: a day opening 15% under the close before is refused by the plan (the
+    emergency rule); the incident is still owed that day (an event owed all night is named never
+    happened) and the night lives on."""
+
+    def gapped(line: Any, world: Any, on: date) -> list[Five]:
+        before = max((b for b in world if b.day < on), key=lambda b: b.day).close
+        return [Five(venues.hours(line.venue, on).open, *(before * Decimal("0.85"),) * 4, 1)]
+
+    monkeypatch.setattr(simcity_incidents, "opening", gapped)
+    monkeypatch.setattr(gateway_silent_module, "opening", gapped)
+    said = _alone(monkeypatch, when, event)
+    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    owed = [broken for broken in result.broken if event[0] in broken]  #: only ever owed, named
+    assert False in said and True not in said and owed in ([], [f"never happened: {event[0]}"])
+
+
+def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """27 November: the store audit waited 5 s on a locked store; the door names the wait."""
+    event = ((simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.AUDIT_WAIT not in str(result.broken)
+    assert simcity_incidents.AUDIT_WAIT in result.census["day.run"]
+    monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
+        simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))

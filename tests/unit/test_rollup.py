@@ -6,10 +6,12 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+import desk.rollup
 from desk import venues
 from desk.rollup import Candle, merged, monthly, rollup, weekly
 
@@ -46,10 +48,27 @@ def test_a_gap_or_a_partial_interval_is_not_written() -> None:
 def test_no_bar_crosses_the_session_break() -> None:
     day = [minute(n) for n in range(510)]  # the whole 8h30 session
     assert [c.start for c in rollup("LSE", day, "4h")] == [OPEN, OPEN + timedelta(hours=4)]
+    two = rollup("LSE", day, "2h")  # four whole 2h bars; 16:00-18:00 would pass the close
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert two[0].volume == 120 * minute(0).volume
     last = rollup("LSE", day, "1h")[-1]  # 16:00-17:00 would pass the 16:30 close
     assert last.start == OPEN + timedelta(hours=7)
     assert len(rollup("LSE", day, "30m")) == 17
     assert rollup("LSE", [minute(-5), minute(600)], "5m") == []  # before the open, after the close
+
+
+def test_two_hour_bars_roll_from_the_hour_inside_the_session() -> None:
+    hours = [minute(60 * h, 100 + h) for h in range(10)]  # one bar an hour, 1h bars
+    two = rollup("LSE", hours, "2h", base="1h")  # 08:00 to 17:00 held, the close 16:30
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert (two[0].open, two[0].high, two[0].low, two[0].close, two[0].volume) == (
+        Decimal(100),
+        Decimal(103),
+        Decimal(99),
+        Decimal(102),
+        20,
+    )
+    assert {c.source for c in two} == {"rollup:1h"}  # 16:00-18:00, held whole, passes the close
 
 
 def day(d: int, price: int) -> Candle:
@@ -139,8 +158,11 @@ def test_the_calendar_is_asked_once_per_day_not_once_per_candle(
 
         return ask
 
-    monkeypatch.setattr(venues, "sessions", counted("s", sessions))
-    monkeypatch.setattr(venues, "hours", counted("h", hours))
+    # Only the roll-up's own questions are counted: the calendar asks itself more on a cold
+    # cache (hours reads sessions), so patching venues' own names counted 2 or 5 by test order.
+    calendar = SimpleNamespace(sessions=counted("s", sessions), hours=counted("h", hours))
+    monkeypatch.setattr(desk.rollup, "venues", calendar)
+    venues.hours.cache_clear()
     got = rollup("LSE", [minute(n) for n in range(510)], "5m")
     assert len(got) == 102 and got[0].open == Decimal(0) and got[-1].close == Decimal(510)
     assert len(asked) <= 2

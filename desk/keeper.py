@@ -39,7 +39,7 @@ from desk.keeper_rotate import record as _record
 from desk.keeper_round import _due, _held
 from desk.keeper_round import _kept_in as _kept_in  # re-exported: store_scope tests
 from desk.keeper_round import pound_closes as pound_closes  # re-exported: desk.backfill
-from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, YARDSTICK, Line
+from desk.lines import ADJUSTED, POLLED_LINES, POUND, REFERENCE, TRADED, YARDSTICK, Line
 from desk.store import Bar, Refused
 
 DAILY, HOT = "daily", bars.LIVE
@@ -57,8 +57,12 @@ ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two v
 SPENT = 150.0  #: seconds of a call in which the archive is still asked (runner: 240)
 DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
-#: polled tickers by minutes: (floor, ceiling)
-POLLED = {5: (27, 270), 15: (81, 810), 60: (324, 3240)}
+#: polled tickers by minutes: (floor, ceiling), the floors from the lines asked (pattern 18)
+POLLED = {
+    5: (len(POLLED_LINES), 10 * len(POLLED_LINES)),
+    15: (3 * len(POLLED_LINES), 30 * len(POLLED_LINES)),
+    60: (12 * len(POLLED_LINES), 120 * len(POLLED_LINES)),
+}
 
 
 def pace(minutes: int, rate: int, refusals: int) -> int:
@@ -152,7 +156,7 @@ def _refresh(
 
 
 def saved(
-    home: Path, day: date, lines: Sequence[Line] = LINES
+    home: Path, day: date, lines: Sequence[Line]
 ) -> tuple[dict[Line, tuple[Bar, ...]], frozenset[str]]:
     """THE PRICE STORE'S DOOR: every line's daily bars before a day, and the symbols parked;
     Stale if a venue's last refresh missed a session."""
@@ -197,7 +201,7 @@ def _reference(
         if isinstance(answer, Refused):
             told.append(f"{line.symbol}: reference series not kept: {answer.reason}")
             continue
-        faults = archive.keep_reference(home / HOT, line, answer, only_new=line in LINES)
+        faults = archive.keep_reference(home / HOT, line, answer, only_new=line in TRADED)
         mark.parent.mkdir(parents=True, exist_ok=True)
         mark.write_text(day.isoformat(), encoding="utf-8")
         told.append(f"{line.symbol}: reference kept before {day}, {len(faults)} faults listed")
@@ -271,7 +275,7 @@ def _told(kept: Kept, mine: Sequence[Line]) -> tuple[str, bool]:
 def keep(
     home: Path,
     now: datetime,
-    lines: Sequence[Line] = LINES,
+    lines: Sequence[Line] = TRADED,
     daily: Ask[date, tuple[Bar, ...]] = archive.fetch,
     five: Ask[datetime, tuple[Five, ...]] | None = None,
     clock: Callable[[], float] = time.monotonic,
@@ -338,22 +342,22 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done = [keeper_live.roll(home / HOT)]
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
-        words, missed = keeper_live.minute_round(home / HOT, LINES, now, ask)
+        words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
         done = [words]
     elif len(args) == 2 and args[0] == "--polled":
         minutes = int(args[1])
         ask = live.minutes(home, home / HOT, client=live.POLLED_CLIENTS[minutes])
         done = [polled(home, now, minutes, ask)]
     else:
-        done, missed = keep(home, now, broker=broker or history.daily(now, home=home))
-        done += rolled(home / HOT, LINES, now)
-        if stopped := parked_live(home / HOT, LINES, now):
+        done, missed = keep(home, now, TRADED, broker=broker or history.daily(now, home=home))
+        done += rolled(home / HOT, TRADED, now)
+        if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
-        if late := delays(home / HOT, LINES, now):
+        if late := delays(home / HOT, TRADED, now):
             done.append(f"five-minute delay in minutes, by line: {late}")
-        missed += [f"stale: {words}" for words in stale(home / HOT, LINES, now)]
+        missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
     if done or missed:
-        keeper_receipt.write(home, now, done, missed, keeper_receipt.newest(home / HOT, LINES))
+        keeper_receipt.write(home, now, done, missed, keeper_receipt.newest(home / HOT, TRADED))
     sys.stdout.write("".join(f"{line}\n" for line in done))
     sys.stderr.write("".join(f"MISSED: {line}\n" for line in missed))
     return int(bool(missed))

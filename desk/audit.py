@@ -14,7 +14,7 @@ from pathlib import Path
 
 from desk import venues
 from desk.bars import EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.store import _clean as cleaned
 
 
@@ -24,7 +24,7 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     if venue not in venues.RULES:
         return 0, [f"no calendar for venue {venue}"]
     plain = Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1)
-    line = next((x for x in LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    line = next((x for x in TRADED if (x.venue, x.symbol) == (venue, symbol)), plain)
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
         return len(every), checked(line, every)[1]

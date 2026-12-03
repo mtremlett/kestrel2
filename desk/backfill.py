@@ -17,7 +17,7 @@ from urllib.request import urlopen
 
 from desk import archive, bars, history, keeper, paper, store, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND, Line
+from desk.lines import POUND, TRADED, Line
 from desk.store import Bar, Refused
 
 in_currency = history.in_currency  #: the one unit rule lives in desk/history.py
@@ -124,7 +124,7 @@ def _archive(line: Line, day: date) -> store.Answer:
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
     """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` lines; what was written,
     then what no source gave (exit 1)."""
-    lines = {line.symbol: line for line in LINES}
+    lines = {line.symbol: line for line in TRADED}
     names = list(wanted)
     if names == ["POUND"]:
         wrote, named = fill_pound(home / keeper.HOT, _fed(), now.date())

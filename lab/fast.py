@@ -21,9 +21,12 @@ import numpy as np
 
 from desk.store import Bar
 from lab.fast_bands import Params
+from lab.fast_oscillators import OSCILLATOR_FIRES
 from lab.fast_parts import DATED, Fire, _top
 from lab.fast_parts import FIRES as _PARTS
 from lab.fast_sequential import buy_countdown, sell_setup
+from lab.fast_trend import TABLE as _TREND
+from lab.fast_vwap import under_high_vwap, under_low_vwap, under_vwap, under_week_vwap
 from lab.grid import (
     DESK,
     EXACT,
@@ -92,10 +95,12 @@ FIRES: Mapping[str, Fire] = {
     "turtle_soup": _turtle_soup,
     "td_buy_countdown": buy_countdown,
     "td_sell_setup": sell_setup,
+    **OSCILLATOR_FIRES,
+    **_TREND,  #: the trend family, its own table in lab.fast_trend
 }
 
 
-def _highest_high_on_volume(p: Prices, volumes: Floats, params: Params) -> Bools:
+def _highest_high_on_volume(p: Prices, volumes: Floats, days: Floats, params: Params) -> Bools:  # noqa: ARG001 - the days unread
     """A new high, the volume at least `pct` per cent of the average of the n before: worked on
     whole numbers (volume * n * 100 against pct * their sum), so it is exact."""
     n, pct = int(params["n"]), int(params["pct"])
@@ -106,9 +111,13 @@ def _highest_high_on_volume(p: Prices, volumes: Floats, params: Params) -> Bools
     return FIRES["highest_high"](p, params) & _late(n, heavy, len(p.close))
 
 
-#: The blocks that need the bars' volumes as well as their prices, by name.
-VOLUMED: Mapping[str, Callable[[Prices, Floats, Params], Bools]] = {
+#: The blocks that need the bars' volumes and days (ordinals) as well as their prices, by name.
+VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bools]] = {
     "highest_high_on_volume": _highest_high_on_volume,
+    "under_vwap": under_vwap,
+    "under_avwap_week": under_week_vwap,
+    "under_avwap_low": under_low_vwap,
+    "under_avwap_high": under_high_vwap,
 }
 
 
@@ -120,6 +129,7 @@ class Shared:
         self.prices = prices(bars)
         self._months = np.array([b.day.year * 12 + b.day.month for b in bars])
         self._volumes = np.array([b.volume for b in bars], dtype=np.float64)
+        self._days = np.array([b.day.toordinal() for b in bars], dtype=np.float64)
         self._fired: dict[tuple[str, tuple[tuple[str, int | Decimal], ...]], Bools] = {}
 
     def fires(self, block: str, params: Params) -> Bools:
@@ -129,7 +139,7 @@ class Shared:
             if block in DATED:
                 self._fired[key] = DATED[block](self.prices, self._months, params)
             elif block in VOLUMED:
-                self._fired[key] = VOLUMED[block](self.prices, self._volumes, params)
+                self._fired[key] = VOLUMED[block](self.prices, self._volumes, self._days, params)
             else:
                 self._fired[key] = FIRES[block](self.prices, params)
         return self._fired[key]
