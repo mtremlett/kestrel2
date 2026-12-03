@@ -1785,12 +1785,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       test compares set(both) - set(python) with the catalogue rows of deleted rules; the EPON rule list and its rows
       are unchanged (hub-split, 28 Nov, O79: R-MONEY-77 had no RUNGS box, so money-epon-room could not start). Done (#2514): the test pins the Python rules first, the extra rules as exactly the spec-only rows, and equal rows apart from the trial count
       {id: rungs-epon-spec-only; files: tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_the_set_from_the_specs_matches_the_python_rules_beside_rows_whose_file_is_gone}
-- [ ] A published eponymous row served by a spec alone counts as having its rule (coordinator 475, 1 Dec, for
+- [x] A published eponymous row served by a spec alone (#2798) counts as having its rule (coordinator 475, 1 Dec, for
       money-epon-room; #2710 blocked on it): `tests/unit/test_lab_published_wiring.py:13` reads `rulebook.eponymous()`,
       so when MONEY deletes the seven Python twins their published rows read 'in no desk/eponymous_*.py' though
       `rulebook.specs()` serves them. Test first: a planted spec-only row passes, a row with neither file nor spec
       still fails, naming it
-      {id: rungs-published-specs; files: tests/unit/test_lab_published_wiring.py; check: tests/unit/test_lab_published_wiring.py::test_a_published_row_served_by_a_spec_alone_has_its_rule}
+      {id: rungs-published-specs; files: tests/unit/test_lab_published_wiring.py; check: tests/unit/test_lab_published_wiring.py::test_a_published_row_served_by_a_spec_alone_has_its_rule_and_one_with_neither_is_named}
 - [x] **Published figures without buying books** (his ruling, 14 November): where an
       author's own table is not to be had free, the best published replication found on the
       internet stands in, labelled secondary, with its source, date, rules and period
