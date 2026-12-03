@@ -537,6 +537,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `history_bars.holes`, which lists every research line's holes for the greenkeeper (runner)
       to ask of IBKR through the one writer. Real store, 28 Nov: 32,856 holes on 470 lines
       (EPON's own pre-flight: 26,268 on 347).
+      Built (O75, 29 Nov): the desk's own lines listed too, which set 1 and the grid read (EQQQ 80, SGLN 22, 3LGO 7, VUSA 1 unnamed).
       {id: data-history-holes; files: desk/lines.py, desk/quality.py, lab/market.py, lab/history_bars.py, tests/unit/test_quality.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule}
 - [ ] **Market weather recorded before it acts:** realised-volatility sizing researched first,
       the one effect with strong published evidence; index trend and breadth from the desk's

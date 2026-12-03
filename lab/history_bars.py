@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from desk import bars
-from desk.lines import Line
+from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import ladder, universe
 from lab.batch import Bars
@@ -29,14 +29,19 @@ def database(home: Path) -> Path:
     return home / bars.LIVE
 
 
-def lines(home: Path) -> tuple[Line, ...]:
-    """The research list's lines the history database holds daily bars for, in the list's order."""
+def _kept(home: Path, among: Sequence[Line]) -> tuple[Line, ...]:
+    """The lines among these the history database holds daily bars for, in their order."""
     file = bars.files(database(home))[bars.DAILY]
     if not file.is_file():
         raise FileNotFoundError(f"{file}: no history database to take the ladder's lines from")
     with closing(sqlite3.connect(file)) as held:
         kept = set(held.execute(HELD, (bars.DAILY,)).fetchall())
-    return tuple(line for line in universe.UNIVERSE if (line.venue, line.symbol) in kept)
+    return tuple(line for line in among if (line.venue, line.symbol) in kept)
+
+
+def lines(home: Path) -> tuple[Line, ...]:
+    """The research list's lines the history database holds daily bars for, in the list's order."""
+    return _kept(home, universe.UNIVERSE)
 
 
 def reader(home: Path) -> Bars:
@@ -55,11 +60,12 @@ def reader(home: Path) -> Bars:
 
 
 def holes(home: Path) -> dict[Line, tuple[date, ...]]:
-    """R-RUNGS-40: each research line's holes over its whole daily history, from its first bar
-    to its last, by the one rule the ladder's pre-flight refuses a set on (`Line.holes`), for the
-    greenkeeper to fill through the one writer; a line with none is left out."""
+    """R-RUNGS-40: each research or desk line's holes over its whole daily history, first bar
+    to last, by the one rule the ladder's pre-flight refuses a set on (`Line.holes`), for the
+    greenkeeper to fill through the one writer; a line with none is left out. The desk's own
+    lines are listed too: the first set and the grid read them (O75, 29 Nov: EQQQ's 80)."""
     path, found = database(home), dict[Line, tuple[date, ...]]()
-    for line in lines(home):
+    for line in dict.fromkeys((*lines(home), *_kept(home, LINES))):
         days = [bar.day for bar in bars.daily(path, line)]
         if days and (missing := line.holes(days, days[0], days[-1])):
             found[line] = tuple(missing)

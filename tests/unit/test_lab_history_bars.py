@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from desk import bars
-from desk.lines import POUND
+from desk.lines import LINES, POUND
 from desk.store import Bar
 from lab import history_bars, ladder, market, universe
 
@@ -64,5 +64,10 @@ def test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule(
         opened.days(ONE, [Bar(d, *(Decimal(5),) * 4, 0) for d in old if d != lost])
         opened.days(TWO, _series("20"))
     assert history_bars.holes(tmp_path) == {ONE: (lost,)}
+    #: the desk's own lines, which the first set and the grid read, are listed too
+    desk = next(line for line in LINES if line not in universe.UNIVERSE)
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(desk, [Bar(d, *(Decimal(5),) * 4, 0) for d in old if d != lost])
+    assert history_bars.holes(tmp_path) == {ONE: (lost,), desk: (lost,)}
     named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), *old[::5])
     assert named == (f"{ONE.symbol} has no bar on {lost}, a session of {ONE.venue}",)
