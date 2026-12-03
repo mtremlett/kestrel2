@@ -48,7 +48,7 @@ from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
 from desk.day_zoo import _zoo_full as _zoo_full
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED, YARDSTICK, Line
+from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     Order,
     Refused,
@@ -114,23 +114,25 @@ def publish(
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
     since, opened, counted = next(plain, (start, Decimal(0), 0))
-    ledger = [fill.day for fill in book.fills(root) if fill.day <= day]
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
     differ = (*differ, *refused)  #: a line owed its close is named, the day's profit withheld
-    market = (
-        day_money.close(archive, YARDSTICK, day) / day_money.close(archive, YARDSTICK, since) - 1
-    )
     profit = None if differ else pennies(worth - opened + cash - costs.total)
-    held = pennies(settings.capital * market)
+    held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    heat = day_money.heat(root, archive, day)
-    split = day_money.fx_split(root, archive, day)
-    earned = day_money.idle_interest(root, archive, day, settings.capital, RISK_FREE)
-    fx = None if split is None else pennies(split[0] + split[2])
-    interest = None if earned is None else pennies(earned)
+    beside = day_money.beside(
+        root, archive, day, (settings.capital, RISK_FREE), (since, counted), bool(differ)
+    )
     record = Record(
-        day, profit, costs.published(), held, differ, worth, len(ledger), *halts, heat, fx, interest
+        day,
+        profit,
+        costs.published(),
+        held,
+        differ,
+        worth,
+        sum(fill.day <= day for fill in book.fills(root)),
+        *halts,
+        *beside,
     )
     if record.stopped is not None:  #: a day nobody sent for has no list (halt.morning)
         _bare(root, day, book_held, unsure, stops)
