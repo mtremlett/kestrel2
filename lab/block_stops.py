@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from desk.store import Bar
 from desk.strategy import _Wilder
@@ -98,7 +98,7 @@ class SupportTrail(_Walked):
 class AtrRatchet(_Walked):
     """Fires on a close at or under the buying close less `k` times the `n`-bar ATR then; the
     stop steps up by `step` ATRs each time the close reaches another `step` ATRs over the
-    buying close. That ATR is the one known at the buy, fixed for the position."""
+    buying close. That ATR is the one known at the buy, to four places, fixed for the position."""
 
     def __init__(self, n: int, k: Decimal, step: Decimal) -> None:
         super().__init__()
@@ -110,13 +110,13 @@ class AtrRatchet(_Walked):
         """The buying close less k ATRs; the first step lies `step` ATRs over that close."""
         if self._ranges.value is None:
             return None
-        self._atr = self._ranges.value
+        self._atr = self._ranges.value.quantize(_PLACE, rounding=ROUND_HALF_UP)
         self._next = bought.close + self._step * self._atr
         return bought.close - self._k * self._atr
 
     def walk(self, bar: Bar, level: Decimal) -> Decimal:
         """The level stepped up once for each step the close has reached, counted at once; a
-        flat line (an ATR of 0) has no steps, so its stop stays at the buying close."""
+        flat line (an ATR under a ten-thousandth, so 0) has no steps: its stop stays put."""
         stride = self._step * self._atr
         if stride <= 0 or bar.close < self._next:
             return level
@@ -131,6 +131,7 @@ class AtrRatchet(_Walked):
             self._ranges.add(max(bar.high, last) - min(bar.low, last))
 
 
+_PLACE = Decimal("0.0001")  #: the ATR fixed at the buy to a price's places: a decayed one is 0
 _DAYS, _PCT = Param(int, 2, 400), Param(Decimal, 0, 50)
 _ATRS = Param(Decimal, 0, 10)
 #: His three stops by name, with their parameters' ranges, for `lab.blocks.BLOCKS`.

@@ -29,6 +29,9 @@ RATCHET = [(101, 99, 100)] * 15 + [(103, 101, 102), (100, 98, 99), (99, 97, 98)]
 #: A flat line has an ATR of 0: the stop sits at the buying close of 100 and never steps, so
 #: a jump to 105 holds and a close of 99.5 exits (the walk once looped for ever here).
 FLAT = [(100, 100, 100)] * 15 + [(106, 100, 105), (100, 99, 99.5)]
+#: Moved once, then flat 100 bars: the ATR (2 days) decays to about 1E-30, under a ten-thousandth,
+#: so it is 0 at the buy, as FLAT (the step count once overflowed the decimal context here).
+DECAYED = [(101, 99, 100)] * 3 + [(100, 100, 100)] * 100 + [(106, 100, 105), (100, 99, 99.5)]
 
 
 @pytest.mark.parametrize(
@@ -38,6 +41,7 @@ FLAT = [(100, 100, 100)] * 15 + [(106, 100, 105), (100, 99, 99.5)]
         ("support_trail", {"n": 5, "pct": D("0.5")}, SUPPORT, 4, "000000001"),
         ("atr_ratchet", {"n": 14, "k": D(2), "step": D(1)}, RATCHET, 14, "0" * 17 + "1"),
         ("atr_ratchet", {"n": 14, "k": D(2), "step": D(1)}, FLAT, 14, "0" * 16 + "1"),
+        ("atr_ratchet", {"n": 2, "k": D(2), "step": D(1)}, DECAYED, 102, "0" * 104 + "1"),
     ],
 )
 def test_each_of_his_three_stops_exits_on_its_known_bar(
