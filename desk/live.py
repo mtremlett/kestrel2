@@ -15,7 +15,7 @@ from pathlib import Path
 
 from desk import bars, listing, paper, venues
 from desk.bars import Five
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.spans import Timed
 
 CLIENT = 226  #: the live reader's own client id at the gateway
@@ -91,7 +91,7 @@ def _door(
 
     def door(line: Line, now: datetime) -> listing.Listing:
         if not known:
-            known.update(listed(home, now, LINES, mine))
+            known.update(listed(home, now, TRADED, mine))
         if (one := known.get(line.symbol)) is None:
             raise ValueError(f"{line.symbol} is not a line of the desk: the broker was not asked")
         if isinstance(one, listing.Unlisted):

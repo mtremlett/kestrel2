@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import csv
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from test_conformance import FX, HOME, ISF, MON, SPY, STAMP, VUAG, _plan, _run_soak, _world
 
-from desk import conformance, conformance_tape
+from desk import bars, conformance, conformance_tape
+from desk.orders import Refused
+from desk.spans import Five
 
 
 def test_two_rounds_of_a_day_send_distinct_ids_and_both_are_recorded_and_a_desk_round_refuses(
@@ -45,3 +48,25 @@ def test_a_seed_draws_the_same_line_again_and_its_draws_reach_every_plain_line(
     assert {plan.second.line for plan in drawn.values()} == {ISF, VUAG}
     assert drawn[7] == conformance.plan([VUAG, ISF], SPY, MON.date(), FX, STAMP, HOME, seed=7)
     assert run.second.line == VUAG
+
+
+def test_a_line_trading_under_its_sized_stop_is_never_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """IB1T, 3 Dec: sized at the session-before close, its stop 4.109940 sat over its live 4.0324,
+    so the run's own buy was refused (or, unseen, sold at once). Such a line is never drawn: the
+    plan draws another, and with none left it names the one refusal."""
+    run = _plan(monkeypatch)  #: VUAG traded the most money; its stop is 99, from Friday's 110
+    under = Five(MON.replace(minute=0), *(Decimal(98),) * 4, 1)  #: VUAG now trades at 98
+
+    def store(_path: Path, line: object, _since: object, _until: object) -> tuple[Five, ...]:
+        return (under,) if line == VUAG else ()
+
+    monkeypatch.setattr(bars, "five", store)
+    drawn = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    assert run.second.line == VUAG and drawn.second.line == ISF
+    for seed in range(12):
+        plan = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME, seed=seed)
+        assert plan.second.line == ISF
+    with pytest.raises(Refused, match="VUAG trades at 98, at or under the stop of 99"):
+        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)

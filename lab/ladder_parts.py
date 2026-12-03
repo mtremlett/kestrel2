@@ -10,12 +10,13 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from desk import keeper
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import cell, folds, reproduce, verdict
+from lab import cell, folds, reproduce, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.reproduce import Reproduction
@@ -28,6 +29,7 @@ MARKETS = {"US": "SPY", "LSE": "ISF"}
 #: A cell that waits on data is tried again no sooner than this after its last try.
 RETRY = timedelta(minutes=30)
 FAILED = (ValueError, OSError, keeper.Stale)  #: what may leave a cell unjudged; all else is a bug
+REGISTERS = "*.trials.jsonl"  #: every register in the ladder's folder, whichever set began it
 UNWIRED = "the ladder does not yet judge by these modules, which declare no RUNG"
 
 
@@ -36,6 +38,7 @@ class Shared:
     """What the cells of one run hold in common, asked once for each rule."""
 
     todo: Sequence[Cell]
+    registers: Path  #: the folder of every register of trials the desk keeps, its caller's to name
     behind: dict[str, tuple[Reproduction, ...]] = field(default_factory=dict)
     pools: dict[str, verdict.Pool] = field(default_factory=dict)
 
@@ -58,22 +61,27 @@ def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
 
 def _pool(rule: str, shared: Shared, bars: Bars, pounds: Rates) -> verdict.Pool:
     """The rule's lines that can be judged; one that waits is left out of the folds. A proxy is
-    pooled once. Only the rule at hand is kept: its bars are most of the memory."""
+    pooled once. Only the rule at hand is kept: its bars are most of the memory. Its family
+    (easing 1) is every trial of the rule in every register of the folder the run named."""
     if rule not in shared.pools:
         shared.pools.clear()
-        firsts, lines = {}, {}
+        firsts, lines, entered = {}, {}, dict[Cell, str]()
         for c in (one for one in shared.todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
                 firsts[made] = verdict.ready(made, own, pounds, shared.behind[rule])
             except FAILED:
                 continue
+            entered.setdefault(made, trials.name(c))  #: a proxy's second line stays a trial apart
             if not firsts[made].refused:  #: a line the sizing refuses is judged alone, as refused
                 lines[made] = own
         dollars = any(c.line.currency != "GBP" for c in lines)
         data = ";".join(f"{c.line.symbol} {cell.key(c, own).data}" for c, own in lines.items())
         data = hashlib.sha256(data.encode()).hexdigest()
-        shared.pools[rule] = verdict.Pool(list(lines.items()), firsts, data, dollars)
+        family = trials.family(sorted(shared.registers.glob(REGISTERS)), rule)
+        shared.pools[rule] = verdict.Pool(
+            list(lines.items()), firsts, data, dollars, family, entered
+        )
     return shared.pools[rule]
 
 
@@ -88,12 +96,14 @@ def _count(tally: Counter[str], row: verdict.Row, was: verdict.Row | None) -> No
     tally["behind"] += row.get("every", False) and "reproduction" in row
 
 
-def _made(rule: str, shared: Shared, bars: Bars) -> tuple[Reproduction, ...]:
+def _made(
+    rule: str, behind: dict[str, tuple[Reproduction, ...]], bars: Bars
+) -> tuple[Reproduction, ...]:
     """The rule's reproductions of its authors' figures, made once for all its cells."""
-    if rule not in shared.behind:
+    if rule not in behind:
         owed = [figure for figure in reproduce.FIGURES if figure.strategy == rule]
-        shared.behind[rule] = tuple(reproduce.reproduce(f, bars(f.line)) for f in owed)
-    return shared.behind[rule]
+        behind[rule] = tuple(reproduce.reproduce(f, bars(f.line)) for f in owed)
+    return behind[rule]
 
 
 def _declared(

@@ -18,9 +18,10 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
-from lab.ladder_parts import FAILED, Shared, _made, _resolve, faults
+from lab.ladder_parts import FAILED, _made, _resolve, faults
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
+from lab.reproduce import Reproduction
 from lab.rung import Answer, Rates, Verdict
 
 NL = chr(10)
@@ -108,13 +109,14 @@ def baskets(
     """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
     cannot be read or that the sizing refuses is left out), each basket one look among the set's
     baskets, one a rule (L18: never every line the register ever held)."""
-    shared, pooled = Shared(todo), list[tuple[str, list[Verdict], Answer]]()
+    behind: dict[str, tuple[Reproduction, ...]] = {}
+    pooled = list[tuple[str, list[Verdict], Answer]]()
     for rule in rules:
         firsts, stresses = [], []
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
-                first = verdict.ready(made, own, pounds, _made(rule, shared, bars))
+                first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
                 firsts.append(first)
                 if not first.refused:
                     stresses.append(verdict.stress_answer(made, own, pounds))
