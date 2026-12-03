@@ -55,10 +55,13 @@ def test_vwap_and_avwap_anchor_known_answers() -> None:
     assert _both("under_avwap_low", SWING, n=3) == [False, False, False, True, False]
     # 4500 / 500 = 9 a tie, 3560 / 400 = 8.9 under 8.6, 4430 / 500 = 8.86 under 8.7
     assert _both("under_avwap_high", SWING, n=3) == [False, False, False, True, True]
-    # past 2**53 steps floating point rounds the prices: the fast engine refuses, never guesses
-    long = [_bar(0, "90.07199254741001", "90.0719925474099", "90.07199254740995", 1)]
-    with pytest.raises(grid.TooClose, match="too long"):
-        fast.Shared(long).fires("under_vwap", {})
+    # a price past 2**53 steps (rounded as a float), or a price times volume past the desk's 28
+    # digits (rounded as a decimal): the fast engine refuses, never guesses
+    price = [_bar(0, "90.07199254741001", "90.0719925474099", "90.07199254740995", 1)]
+    sums = [_flat(0, "9007199254740.991", 1), _flat(0, "9007199254740.990", 4 * 10**15)]
+    for long in (price, sums):
+        with pytest.raises(grid.TooClose, match="too long"):
+            fast.Shared(long).fires("under_vwap", {})
 
 
 def test_an_anchor_never_reads_a_bar_after_the_one_judged() -> None:

@@ -1,8 +1,9 @@
 """fast_vwap - the fast engine's firing of the VWAP blocks (`lab.block_vwap`), kept apart from
 `lab.fast` (which has no room). Each bar's anchor is found on whole arrays; the sums since it
 are worked in Python's whole numbers (the prices are whole numbers of a place, the volumes
-whole), so `3 * close * volume < worth` is exact; a price or volume past 2**53, which floating
-point cannot hold whole, is refused with `TooClose`."""
+whole), so `3 * close * volume < worth` is exact. A price or volume past 2**53 (which floating
+point cannot hold whole), or a sum past `DESK` (where the desk's own decimals round), is
+refused with `TooClose`."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from itertools import accumulate
 import numpy as np
 
 from lab.fast_bands import Params
-from lab.grid import EXACT, Bools, Floats, Prices, TooClose, _windows
+from lab.grid import DESK, EXACT, Bools, Floats, Prices, TooClose, _windows
 
 
 def _under(p: Prices, volumes: Floats, anchors: Sequence[int | None]) -> Bools:
@@ -27,6 +28,8 @@ def _under(p: Prices, volumes: Floats, anchors: Sequence[int | None]) -> Bools:
         *accumulate((h + lo + c) * v for h, lo, c, v in zip(high, low, close, volume, strict=True)),
     ]
     held = [0, *accumulate(volume)]
+    if 3 * max(high, default=0) * held[-1] >= DESK:  # bounds every sum and product below
+        raise TooClose("prices times volumes too long for the desk's own sums to be exact")
     return np.array(
         [
             at is not None and 3 * close[n] * (held[n + 1] - held[at]) < worth[n + 1] - worth[at]
