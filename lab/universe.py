@@ -235,7 +235,7 @@ WATCHLIST = tuple(
     map(
         {ln.symbol: ln for ln in (*UNIVERSE, *STUDIED, *LINES)}.__getitem__,
         """3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG
-        ICDU IUSU ICSU IESU PLTR""".split(),
+        ICDU IUSU ICSU IESU PLTR 3ANT""".split(),
     )
 )
 #: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
