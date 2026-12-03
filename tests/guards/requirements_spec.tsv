@@ -1,0 +1,249 @@
+id	section	gate	trace
+BT-01	v1 retired	-	retired:LAD-12,LAD-13
+BT-02	v1 retired	-	retired:LAD-14
+BT-03	v1 retired	-	retired:LAD-14
+BT-04	7 - The ladder - testing strategies	AG	box:grid-key
+BT-05	v1 retired	-	retired:LAD-14
+BT-06	v1 retired	-	retired:LAD-03,LAD-04,STR-12
+BT-07	v1 retired	-	retired:LAD-11
+BT-08	7 - The ladder - testing strategies	AG	box:grid-trawl-pass
+BT-09	7 - The ladder - testing strategies	AG	box:data-deep-history
+BT-10	7 - The ladder - testing strategies	AG	box:grid-trawl-board
+BT-11	v1 retired	-	retired:LAD-13
+BT-12	v1 retired	-	retired:LAD-14
+BT-13	v1 retired	-	retired:LAD-14
+BT-14	v1 retired	-	retired:LAD-15
+BT-15	7 - The ladder - testing strategies	AG	box:data-shiller-line
+CODE-01	17 - Code standards	NOW	standing:
+CODE-02	17 - Code standards	NOW	standing:
+CODE-03	17 - Code standards	LIVE	standing:
+CODE-04	17 - Code standards	AG	plan:
+CODE-05	17 - Code standards	NOW	standing:
+CODE-06	17 - Code standards	NOW	standing:
+CODE-07	17 - Code standards	NOW	standing:
+CODE-08	17 - Code standards	NOW	standing:
+CODE-09	17 - Code standards	NOW	standing:
+DAT-01	3 - Data	AG	box:data-headstart
+DAT-02	3 - Data	FL	box:data-broker-bars
+DAT-03	3 - Data	FL	box:data-headstart
+DAT-04	3 - Data	AG	box:data-fast-store
+DAT-05	3 - Data	P100	box:data-tiers
+DAT-06	3 - Data	P100	refused:dropped
+DAT-07	3 - Data	AG	box:data-keeper
+DAT-08	3 - Data	FL	box:data-polite
+DAT-09	3 - Data	AG	refused:dropped
+DAT-11	3 - Data	FL	box:data-keeper
+DQ-01	4 - Data quality	FL	box:data-coverage-second
+DQ-02	4 - Data quality	FL	standing:
+DQ-03	4 - Data quality	FL	box:data-second-source
+DQ-04	4 - Data quality	AG	refused:dropped
+DQ-05	4 - Data quality	AG	box:data-two-stores
+DQ-06	4 - Data quality	FL	standing:
+DQ-07	4 - Data quality	AG	standing:
+DQ-08	4 - Data quality	AG	box:money-story
+DQ-09	4 - Data quality	AG	box:paper-backups
+DQ-10	4 - Data quality	AG	box:data-keeper-receipts
+DQ-11	4 - Data quality	FL	box:data-hours
+DQ-12	4 - Data quality	FL	box:data-keeper
+DQ-13	4 - Data quality	AG	refused:dropped
+EMG-01	12 - Emergencies	FL	box:money-emergency-parks
+EMG-02	12 - Emergencies	FL	box:money-kill
+EMG-03	12 - Emergencies	P100	box:money-watch
+EMG-04	12 - Emergencies	LIVE	box:money-limits
+EMG-05	12 - Emergencies	LATER	refused:dropped
+EMG-06	12 - Emergencies	FL	standing:
+FIL-01	9 - Paper trading, funnel and guardrails	P100	plan:
+FIL-02	9 - Paper trading, funnel and guardrails	AG	refused:dropped
+FIL-03	9 - Paper trading, funnel and guardrails	AG	standing:
+FIL-04	9 - Paper trading, funnel and guardrails	FL	box:money-halts
+FIL-05	9 - Paper trading, funnel and guardrails	AG	refused:dropped
+FIL-06	9 - Paper trading, funnel and guardrails	FL	standing:
+FIL-07	9 - Paper trading, funnel and guardrails	P100	plan:
+FIL-08	9 - Paper trading, funnel and guardrails	FL	box:money-halts
+GOV-01	2 - How we work	NOW	standing:
+GOV-02	2 - How we work	NOW	standing:
+GOV-03	2 - How we work	NOW	refused:dropped
+GOV-04	2 - How we work	NOW	standing:
+GOV-05	2 - How we work	NOW	standing:
+GOV-06	2 - How we work	NOW	standing:
+GOV-07	v1 retired	-	retired:NS-11
+GOV-08	2 - How we work	NOW	refused:replaced
+GOV-09	2 - How we work	AG	box:money-golden
+GOV-10	2 - How we work	NOW	standing:
+GOV-11	2 - How we work	NOW	refused:dropped
+GOV-12	2 - How we work	NOW	refused:dropped
+GOV-13	2 - How we work	NOW	plan:
+GOV-14	2 - How we work	NOW	standing:
+LAD-01	7 - The ladder - testing strategies	AG	box:grid-declared
+LAD-02	7 - The ladder - testing strategies	AG	standing:
+LAD-03	7 - The ladder - testing strategies	AG	box:grid-trawl-generic
+LAD-04	7 - The ladder - testing strategies	AG	box:grid-trawl-board
+LAD-05	7 - The ladder - testing strategies	AG	box:rungs-regimes
+LAD-06	7 - The ladder - testing strategies	AG	box:rungs-fair
+LAD-07	7 - The ladder - testing strategies	AG	standing:
+LAD-08	7 - The ladder - testing strategies	AG	box:grid-trawl-board
+LAD-09	7 - The ladder - testing strategies	AG	box:rungs-deflated
+LAD-10	7 - The ladder - testing strategies	P100	box:grid-weekend
+LAD-11	7 - The ladder - testing strategies	AG	box:rungs-promotion
+LAD-12	7 - The ladder - testing strategies	P100	box:grid-trawl-pass
+LAD-13	7 - The ladder - testing strategies	P100	box:data-trawl-2h
+LAD-14	7 - The ladder - testing strategies	P100	refused:dropped
+LAD-15	7 - The ladder - testing strategies	LATER	refused:dropped
+LIV-01	13 - His live account - Trading 212	FL	plan:
+LIV-02	13 - His live account - Trading 212	FL	plan:
+LIV-03	13 - His live account - Trading 212	FL	plan:
+LIV-04	13 - His live account - Trading 212	FL	plan:
+LIV-05	13 - His live account - Trading 212	AG	plan:
+LIV-06	13 - His live account - Trading 212	FL	standing:
+LIV-07	13 - His live account - Trading 212	FL	plan:
+LIV-09	13 - His live account - Trading 212	P100	plan:
+MIG-01	18 - Going live	LIVE	plan:
+MIG-02	18 - Going live	LIVE	standing:
+MIG-03	18 - Going live	LIVE	plan:
+MIG-04	18 - Going live	LIVE	plan:
+MIG-05	18 - Going live	LIVE	plan:
+MIG-06	18 - Going live	LIVE	plan:
+MIG-07	18 - Going live	LIVE	box:rungs-eponymous
+MIG-08	18 - Going live	LIVE	refused:dropped
+MIG-09	18 - Going live	LIVE	refused:replaced
+MSG-01	14 - Messages - Telegram	NOW	refused:dropped
+MSG-02	14 - Messages - Telegram	FL	box:paper-cards
+MSG-03	14 - Messages - Telegram	FL	box:paper-cards
+MSG-04	14 - Messages - Telegram	FL	box:paper-cards
+MSG-05	14 - Messages - Telegram	AG	refused:dropped
+MSG-06	14 - Messages - Telegram	P100	refused:dropped
+MSG-07	14 - Messages - Telegram	NOW	refused:dropped
+MSG-08	14 - Messages - Telegram	FL	standing:
+MSG-09	14 - Messages - Telegram	AG	box:paper-cards
+MSG-10	14 - Messages - Telegram	AG	refused:dropped
+MSG-11	14 - Messages - Telegram	FL	box:paper-cards
+MSG-12	14 - Messages - Telegram	LATER	refused:dropped
+MSG-13	14 - Messages - Telegram	AG	box:paper-extras
+NS-01	1 - Purpose & gates	FL	box:paper-supervised
+NS-02	1 - Purpose & gates	AG	refused:replaced
+NS-03	1 - Purpose & gates	P100	plan:
+NS-04	1 - Purpose & gates	AG	box:rungs-feasibility
+NS-05	1 - Purpose & gates	AG	box:data-stamp-duty
+NS-06	1 - Purpose & gates	FL	box:money-halts
+NS-07	1 - Purpose & gates	P100	plan:
+NS-08	1 - Purpose & gates	AG	standing:
+NS-09	1 - Purpose & gates	NOW	refused:dropped
+NS-10	1 - Purpose & gates	FL	box:money-halts
+NS-11	1 - Purpose & gates	NOW	standing:
+NS-12	1 - Purpose & gates	AG	standing:
+NS-13	1 - Purpose & gates	LIVE	refused:dropped
+NS-14	1 - Purpose & gates	AG	box:paper-extras
+OPS-01	15 - Running the machine	FL	box:paper-supervised
+OPS-02	15 - Running the machine	FL	box:paper-supervised
+OPS-03	15 - Running the machine	AG	box:paper-watcher
+OPS-04	15 - Running the machine	FL	box:paper-supervised
+OPS-05	15 - Running the machine	FL	box:paper-on-main
+OPS-06	15 - Running the machine	NOW	refused:dropped
+OPS-07	15 - Running the machine	NOW	box:data-consolidated
+OPS-08	15 - Running the machine	NOW	standing:
+OPS-09	15 - Running the machine	NOW	standing:
+OPS-10	15 - Running the machine	FL	box:paper-supervised
+OPS-11	15 - Running the machine	NOW	plan:
+OPS-12	15 - Running the machine	NOW	standing:
+OPS-14	15 - Running the machine	NOW	standing:
+OPS-15	15 - Running the machine	LIVE	plan:
+OPS-16	15 - Running the machine	FL	box:paper-on-main
+REG-01	8 - Market weather - regime and sentiment	P100	box:data-weather
+REG-02	8 - Market weather - regime and sentiment	FL	plan:
+REG-03	8 - Market weather - regime and sentiment	AG	box:rungs-regimes
+REG-04	8 - Market weather - regime and sentiment	P100	plan:
+REG-05	8 - Market weather - regime and sentiment	P100	plan:
+REG-06	8 - Market weather - regime and sentiment	P100	refused:dropped
+REG-07	8 - Market weather - regime and sentiment	P100	box:data-weather
+REG-08	8 - Market weather - regime and sentiment	P100	plan:
+REG-09	8 - Market weather - regime and sentiment	P100	plan:
+REG-10	8 - Market weather - regime and sentiment	NOW	refused:dropped
+REG-11	8 - Market weather - regime and sentiment	P100	refused:dropped
+SIZ-01	10 - Sizing	FL	standing:
+SIZ-02	10 - Sizing	P100	plan:
+SIZ-03	10 - Sizing	P100	plan:
+SIZ-04	v1 retired	-	retired:SIZ-02
+SIZ-05	v1 retired	-	retired:SIZ-02
+SIZ-06	10 - Sizing	AG	standing:
+SIZ-07	10 - Sizing	AG	refused:replaced
+SIZ-08	10 - Sizing	LIVE	plan:
+SIZ-09	10 - Sizing	AG	box:money-time-gaps
+SIZ-10	10 - Sizing	AG	box:money-small
+SIZ-11	10 - Sizing	FL	standing:
+STP-01	11 - Stops & exits	FL	refused:replaced
+STP-02	11 - Stops & exits	FL	standing:
+STP-03	11 - Stops & exits	FL	plan:
+STP-04	11 - Stops & exits	AG	refused:dropped
+STP-05	11 - Stops & exits	P100	plan:
+STP-06	11 - Stops & exits	AG	standing:
+STP-07	11 - Stops & exits	FL	box:money-watch
+STP-08	11 - Stops & exits	AG	standing:
+STP-09	11 - Stops & exits	FL	standing:
+STP-10	11 - Stops & exits	AG	box:money-time-gaps
+STP-11	11 - Stops & exits	AG	box:money-time-gaps
+STR-01	6 - Strategies	FL	standing:
+STR-02	6 - Strategies	NOW	standing:
+STR-03	6 - Strategies	FL	box:data-trawl-2h
+STR-04	6 - Strategies	FL	standing:
+STR-05	6 - Strategies	FL	plan:
+STR-06	6 - Strategies	FL	box:money-declared
+STR-07	6 - Strategies	P100	plan:
+STR-08	6 - Strategies	AG	standing:
+STR-09	v1 retired	-	retired:LAD-05
+STR-10	6 - Strategies	AG	refused:replaced
+STR-11	6 - Strategies	AG	refused:dropped
+STR-12	6 - Strategies	AG	box:rungs-fair
+STR-13	6 - Strategies	P100	plan:
+STR-14	6 - Strategies	AG	box:rungs-indicators
+STR-15	6 - Strategies	LATER	refused:dropped
+STR-16	6 - Strategies	AG	standing:
+STR-17	6 - Strategies	AG	box:rungs-promotion
+STR-18	6 - Strategies	AG	box:rungs-leveraged
+STR-20	6 - Strategies	AG	box:data-weather
+TRD-01	9 - Paper trading, funnel and guardrails	FL	box:money-halts
+TRD-02	9 - Paper trading, funnel and guardrails	FL	standing:
+TRD-03	v1 retired	-	retired:TRD-14
+TRD-04	9 - Paper trading, funnel and guardrails	FL	standing:
+TRD-05	9 - Paper trading, funnel and guardrails	P100	plan:
+TRD-06	9 - Paper trading, funnel and guardrails	FL	box:money-stranger
+TRD-07	9 - Paper trading, funnel and guardrails	FL	standing:
+TRD-08	9 - Paper trading, funnel and guardrails	FL	standing:
+TRD-09	9 - Paper trading, funnel and guardrails	AG	box:money-fills
+TRD-10	9 - Paper trading, funnel and guardrails	AG	box:money-small
+TRD-11	9 - Paper trading, funnel and guardrails	AG	box:money-story
+TRD-12	9 - Paper trading, funnel and guardrails	AG	box:money-story
+TRD-13	9 - Paper trading, funnel and guardrails	FL	standing:
+TRD-14	9 - Paper trading, funnel and guardrails	FL	refused:replaced
+TRD-15	9 - Paper trading, funnel and guardrails	FL	standing:
+TST-01	16 - Testing	NOW	standing:
+TST-02	v1 retired	-	retired:LAD-05
+TST-03	v1 retired	-	retired:STR-08
+TST-04	16 - Testing	AG	box:money-invariants
+TST-05	16 - Testing	FL	box:money-worlds
+TST-06	16 - Testing	P100	box:rungs-stress
+TST-07	v1 retired	-	retired:LAD-03
+TST-08	16 - Testing	FL	box:money-stranger
+TST-09	v1 retired	-	retired:OPS-04
+TST-10	16 - Testing	AG	standing:
+TST-11	16 - Testing	NOW	plan:
+TST-12	16 - Testing	NOW	standing:
+TST-13	16 - Testing	NOW	standing:
+TST-14	v1 retired	-	retired:LAD-11
+TST-15	16 - Testing	AG	refused:dropped
+TST-16	v1 retired	-	retired:TST-01
+TST-17	16 - Testing	NOW	standing:
+TST-18	16 - Testing	NOW	refused:replaced
+TST-19	16 - Testing	FL	standing:
+TST-20	16 - Testing	LATER	plan:
+TST-21	16 - Testing	NOW	box:money-golden
+TST-22	16 - Testing	FL	box:money-worlds
+TST-23	16 - Testing	P100	plan:
+UNI-01	5 - Universe	P100	plan:
+UNI-02	5 - Universe	AG	standing:
+UNI-03	5 - Universe	P100	refused:dropped
+UNI-04	5 - Universe	P100	standing:
+UNI-05	v1 retired	-	retired:UNI-01
+UNI-06	5 - Universe	AG	standing:
+UNI-07	5 - Universe	AG	box:data-dividends
+UNI-08	5 - Universe	FL	refused:replaced
+UNI-09	5 - Universe	FL	box:data-isa-twins
