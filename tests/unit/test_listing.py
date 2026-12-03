@@ -104,6 +104,20 @@ def test_the_request_for_idtl_carries_the_masters_exchange_currency_and_isin() -
     assert isinstance(listed, Listing) and listed.exchange == "LSEETF"
 
 
+def test_a_line_asked_by_isin_is_the_listing_the_broker_answers_with_that_isin() -> None:
+    idtl = next(line for line in LINES if line.symbol == "IDTL")
+    sent: list[bytes] = []
+    real = _but(_but(_but(IITU_IS, 2, "E20Y"), 8, "USD"), 17, "1")
+    real[-6], real[32] = "984,984,3051,984", str(idtl.isin)
+    wire = io.BytesIO(_frame(*OPEN, real, ENDS[0], PENCE))
+    listed = listing.converse(wire, sent.append, (idtl,))["IDTL"]
+    assert isinstance(listed, Listing) and listed.line == idtl and listed.contract == "212969319"
+    other = _but(real, 32, "IE00B3WJKG14")
+    wire = io.BytesIO(_frame(*OPEN, other, ENDS[0]))
+    unlisted = listing.converse(wire, sent.append, (idtl,))["IDTL"]
+    assert isinstance(unlisted, Unlisted) and "is another thing" in unlisted.reason
+
+
 @pytest.mark.parametrize(
     ("known", "price", "taken"),
     [

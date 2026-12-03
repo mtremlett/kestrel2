@@ -16,7 +16,7 @@ from unittest.mock import Mock
 import pytest
 import test_placing as tp
 from test_paper import ACCOUNTS, HELLO, NEXT, Said, _account, _but, _order, _wire
-from test_reports import BOUGHT, END, LISTED
+from test_reports import BOUGHT, CENT, END, LISTED
 from test_running import MADE, fast_store
 
 from desk import (
@@ -26,6 +26,7 @@ from desk import (
     clearance,
     command,
     command_parts,
+    conformance_tape,
     day,
     gateway,
     halt,
@@ -40,7 +41,8 @@ from desk import (
     running_notes,
     venues,
 )
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
+from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
 from desk.store import Answer, Bar, Refused
 
@@ -86,9 +88,11 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         history, "daily", lambda _now, **_kw: lambda lines, _day: {n: ibkr[n] for n in lines}
     )
 
-    def saved(home: Path, day: date) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+    def saved(
+        home: Path, day: date, lines: Sequence[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
         ASKED.append((home, day))
-        return {n: fetch(n, day) for n in LINES}, set()
+        return {n: fetch(n, day) for n in lines}, set()
 
     patch.setattr(keeper, "saved", saved)
     patch.setattr(keeper, "pound", lambda _home, _day: Decimal("0.800000"))
@@ -184,7 +188,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         raise ConnectionRefusedError
 
     monkeypatch.setattr(paper, "dial", shut)  # a Gateway that does not answer, and no prices
-    monkeypatch.setattr(keeper, "saved", lambda _home, _day: ({n: () for n in LINES}, set()))
+    monkeypatch.setattr(keeper, "saved", lambda _home, _day, lines: ({n: () for n in lines}, set()))
     assert _run(tmp_path, MON + timedelta(minutes=2), "--preflight", **KEYS) == 1
     line = capsys.readouterr().out
     assert "the Gateway: ConnectionError: The paper Gateway does not answer: its port" in line
@@ -410,6 +414,7 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
 ) -> None:
     told, post = Mock(return_value="the day so far"), Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", told)
+    monkeypatch.setattr(conformance_tape, "told", lambda *_: "")  #: its own test: progress's
     _world(monkeypatch)
     desk, open_london = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
     for moment in (open_london, open_london + timedelta(minutes=5), open_london.replace(hour=10)):
@@ -459,3 +464,26 @@ def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.Mo
     failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
     assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
     assert unrun == 0 and stopped == ""
+
+
+def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B1, O217: the rehearsal's last act cancels every order of the desk's own still working, on
+    each line the master trades (lines.TRADED), a zoo line beyond the desk's own too."""
+    answers = _world(monkeypatch)
+    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
+    monkeypatch.setattr(command, "TRADED", (*TRADED, zoox))
+
+    def read(wanted: Sequence[Line], _door: object = None) -> dict[str, Listing | Unlisted]:
+        """The broker lists the working orders' contract as ZOOX's, to whoever asks for ZOOX."""
+        zoos: dict[str, Listing | Unlisted] = {
+            "ZOOX": Listing(zoox, "212969319", "LSEETF", 100, CENT)
+        }
+        return zoos if zoox in wanted else {k: v for k, v in LISTED.items() if k != "IITU"}
+
+    monkeypatch.setattr(listing, "read", read)
+    monkeypatch.setattr(running, "step", lambda *_: answers.update({tp.ACCOUNT: tp.WORKING}))
+    answers.update({tp.CANCELS: tp.GONE})
+    assert _run(tmp_path, SUNDAY, "--rehearse") == 1
+    assert "left working, now cancelled: ('a', 'f')" in capsys.readouterr().out

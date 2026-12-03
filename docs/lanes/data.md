@@ -120,33 +120,9 @@ Options: (a) an arrival column in the store, a schema change on 82 GB-scale data
 
 Options: hide until a source exists, or name it red. Chose red: a gap no source can fill is named red.
 
-### 2026-11-19 — bars and faults: narrow the window now, one file next (#832)
+### 2026-11-19 — six settled store rules, folded (#832-#863)
 
-Options: (a) one file per line (built, but breaks tests/unit/test_lab_universe.py outside the claim); (b) keep two files, write both whole before either swap. Took (b) now, (a) next with a wider claim (R-DATA-55).
-
-### 2026-11-19 — rolled short bars need their own source (#842)
-
-Options: (a) add a rollup:<from> source in desk/bars.py and write the rolled bars (a wider claim, R-DATA-56); (b) reuse an existing source label, rejected: each bar must name its true source. Chose (a).
-
-### 2026-11-19 — deep history: split KNOWN rather than widen it (#841, R-DATA-54)
-
-Options: A widen KNOWN to 1993 (hides unknown hours); B split into HOURS_YEARS and SESSION_YEARS. Took B (his 13 Nov ruling: go with recommended). Closes recorded are the archive's, since the store compares the archive's close exactly. Supersedes the two 17 Nov entries above on this.
-
-### 2026-11-19 — five-minute against daily volume: 50%, excess only (#853)
-
-Options: two-sided or excess only. A shortfall is a thin session, already named, so one-sided avoids double-naming. Tolerance 50%.
-
-### 2026-11-19 — the lock holder is named "unknown" (#856, R-RUNNER-329)
-
-Option: a lock-file recording pids; more machinery, declined. SQLite does not report the holder, so the error names the waiter, the file and the seconds.
-
-### 2026-11-19 — one price grid, a ten-thousandth, half-even (#861, R-RUNNER-341)
-
-Options: 4 places, 6 places, significant figures; chose 4, the broker's own form and the pence-to-pound grid. The broker's bar stands in its 30-day window, the archive's beyond it; a day leaving the window takes the archive's volume once, a real change recorded once. Not adopted: tagging broker days with their own source (a wider change to receipts).
-
-### 2026-11-19 — the keeper's fault window is 400 sessions (#863, R-RUNNER-327)
-
-Options: 60 sessions (too short, hides a lasting step the strategies still read), 400 sessions (coverage.NEED, what a rule needs before trading), all history (today's fault). Chose 400; lasting faults dated outside it are named only.
+Settled: bars and faults written whole before either swap (one file per line next, R-DATA-55); rolled short bars carry their own `rollup:<from>` source (R-DATA-56); KNOWN split into HOURS_YEARS and SESSION_YEARS, not widened (R-DATA-54); five-minute against daily volume 50%, excess only; a lock holder named "unknown" (SQLite does not report it); one price grid, a ten-thousandth, half-even; the keeper's fault window 400 sessions (`coverage.NEED`). Git keeps every word.
 
 ### 2026-11-23 — #2088 (R-DATA-77): the withdraw rule, not the SimCity start (DATA)
 Options: move the SimCity start past 2019-06-18 (rejected: it hides the fault); fix `keeper._dropped` to withdraw a refused day only when the stored bar is the refused bar (chosen: the withdraw rule was the cause). Days already hidden stay hidden until a bar is given again.
@@ -798,3 +774,7 @@ Options: a spreadsheet library in requirements.txt (rejected: one file, once); a
 
 ### 2026-11-29 — Shiller's line held as one daily-span bar a month (DATA, #2631)
 Options: a calendar-month span in desk/spans.py (rejected: spans are fixed-length, a store-wide change with many readers); one bar a month in the daily span on the 1st, source `Source.SHILLER` (chosen: smallest, reads through the one door, no new code path). His "always go with recommended". Remains: RUNGS reads `bars.daily(SPXTR)` in rungs-epon-first.
+
+### 2026-12-03 — a roll-up clash is said once, in a file of lines (DATA, #2783)
+
+Options: (a) a window by bar age, which re-says the clash until it ages out and misses long spans; (b) a database table, outside the claim; (c) a file of clash lines, `clashes_said.txt` beside the live database. Chose (c): each clash is recorded as text equal to the fault line and reported once; later rounds stay quiet. The held IBKR bar stays and no tolerance changed (pattern 13). A first blind review blocked on an unbounded list; the list is pruned to the roll-up's reach (6684667c) and the re-review approved. Remains: the quality audit still judges every clash nightly.

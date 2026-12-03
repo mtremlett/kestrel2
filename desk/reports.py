@@ -172,15 +172,19 @@ def stop_to_sell(order: Resting) -> bool:
     return (order.action, order.kind) == ("SELL", "STP")
 
 
-def ours(door: paper.Door, client: str, ref: str, symbol: str = "") -> bool:
+def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = False) -> bool:
     """Whether an order, or a fill of one, is the door's own: placed by its own client,
     under an order id of the desk's, and not on a line the account held when the door's
     process put its share apart (the real desk's, which the door's client only shares a
-    number with). Anything else on the account is someone else's: a hand at the broker's
-    screen, the old desk, another program."""
+    number with). With zoo, the zoo's client is the desk's own too, to the desk's door and
+    the zoo's (the readers of the whole account); the side operations ask for their own
+    client alone. Anything else is someone else's: a hand at the broker's screen, the old
+    desk, another program."""
     if door.apart and symbol in {name.split()[0] for name in door.apart.holdings}:
         return False
-    return client == str(door.client) and bool(ref.strip())
+    side = {paper.DESK, paper.ZOO_CLIENT}
+    own = side if zoo and door.client in side else {door.client}
+    return client in map(str, own) and bool(ref.strip())
 
 
 def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: object) -> Listing:
@@ -193,7 +197,10 @@ def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: obje
 
 
 def fills(
-    executions: Iterable[Execution], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+    executions: Iterable[Execution],
+    listings: Mapping[str, Listing | Unlisted],
+    door: paper.Door,
+    zoo: bool = False,
 ) -> Fills:
     """The broker's fills told apart: the desk's own as its ledger keeps them, each priced
     in its line's currency, and everyone else's as given. listings is each line as the
@@ -205,7 +212,7 @@ def fills(
     others: list[Execution] = []
     last: dict[str, datetime] = {}
     for e in executions:
-        if not ours(door, e.client, e.ref, e.symbol):
+        if not ours(door, e.client, e.ref, e.symbol, zoo):
             others.append(e)
             continue
         listed = _line(e.contract, listings, e)
@@ -230,7 +237,10 @@ def fills(
 
 
 def orders(
-    resting: Iterable[Resting], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+    resting: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    door: paper.Door,
+    zoo: bool = False,
 ) -> Orders:
     """The orders the broker lists as open told apart: the desk's own stops resting to
     sell, the desk's own other orders, and everyone else's. resting is the account's open
@@ -240,7 +250,7 @@ def orders(
     unsettled: list[Resting] = []
     others: list[Resting] = []
     for order in resting:
-        if not ours(door, order.client, order.ref, order.symbol):
+        if not ours(door, order.client, order.ref, order.symbol, zoo):
             others.append(order)
             continue
         line = _line(order.contract, listings, order).line

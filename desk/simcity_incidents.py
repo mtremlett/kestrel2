@@ -8,6 +8,7 @@ held one, the hourly P&L on mixed bases."""
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -25,6 +26,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    running,
     store,
     store_parts,
     venues,
@@ -32,8 +34,9 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.orders import Refused
 from desk.rollup import Candle
-from desk.spans import Timed
+from desk.spans import Five, Timed
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -45,6 +48,13 @@ OLD = "records kept before currency and interest are read, never refused, and th
 UNDEFINED = "a line the broker cannot define is untradeable, never a miss, beside one with no bar"
 _NAMES = "day,profit,commission,spread,slippage,currency,uk_taxes,market,worth,counted,heat"
 _FIRST = "2026-11-16,-35.95,3.76,1.85,1.85,0.55,0.00,-36.26,3675.63,2,163.15,,0"
+
+
+def opening(line: Line, world: Sequence[Bar], on: date) -> list[Five]:
+    """A line's price of today as the live keeper holds it: the world's open of the day, as the
+    session's first five-minute bar (a conformance plan refuses a line with none)."""
+    now = next(bar.open for bar in world if bar.day == on)
+    return [Five(venues.hours(line.venue, on).open, *(now,) * 4, 1)]
 
 
 def old_records(life: _Life, on: date) -> None:
@@ -140,13 +150,14 @@ def slow_reason(life: _Life, on: date) -> bool:
     home = life.desk / f"slow-reason-{on}"
     with bars.writing(home / keeper.HOT) as round_:
         round_.daily(line, [b for b in life.market[line] if b.day < on])
+        round_.five(line, opening(line, life.market[line], on))  #: its price of today
     kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
     record(home / keeper.DAILY / line.venue, kept)
     refused = next(x for x in LINES if x.retail is False)
     try:
         run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
-    except conformance_parts.Barless:
-        life.live(on)  #: the line has no bar of the session before: still owed
+    except (conformance_parts.Barless, Refused):  #: no bar before, or opened under its stop
+        life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
     def slow(_door: object) -> dict[str, str]:
@@ -283,4 +294,35 @@ def shut_wait(life: _Life, on: date) -> None:
     door = placing.Shut(paper.DESK)
     each = placing._wait(door) + 6  # noqa: SLF001  #: the door's one wait, and 6 s more an order
     life.promise(SHUT_WAIT, FRIDAYS * each + 3 * 30 < command.RUN_SECONDS)  #: three 30 s dials
+    life.live(on)
+
+
+SLOW_STEP = "a rehearsal step whose gateway read times out is named, and the next step still runs"
+
+
+def slow_step(life: _Life, on: date) -> None:
+    """22 November, the rehearsal: a step's account read waited 30 s and timed out (TimeoutError).
+    The rehearsal must name that step as failed, never end, and run the step after it."""
+    stepped = list[datetime]()
+
+    def step(_desk: object, at: datetime) -> None:
+        stepped.append(at)
+        if len(stepped) == 1:
+            raise TimeoutError("timed out")
+
+    first = datetime.combine(on, time(), UTC)
+    real = vars(running)["step"]
+    vars(running)["step"] = step  # the first step's read times out
+    try:
+        failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop of steps
+            None,  # type: ignore[arg-type]  # the stub step reads no desk
+            [first, first + timedelta(minutes=5)],
+            lambda: first,
+        )
+    except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
+        failed, stopped, unrun = [], "ended", 1
+    finally:
+        vars(running)["step"] = real
+    named = len(failed) == 1 and "TimeoutError" in failed[0]
+    life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
     life.live(on)
