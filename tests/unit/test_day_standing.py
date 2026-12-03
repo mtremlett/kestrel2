@@ -5,10 +5,12 @@ from __future__ import annotations
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from test_running import MON as RUN
@@ -17,25 +19,35 @@ from test_running import _desk
 from desk import (
     bar_rounds,
     book,
+    clearance,
+    command,
     day,
     day_money,
+    gateway,
     goflat,
     halt,
+    history,
     intraday,
+    keeper,
     lines,
+    listing,
+    live,
     messenger,
     orders,
     paper,
     rounds,
+    running,
     running_notes,
     strategy,
     venues,
+    watch,
 )
 from desk.broker import Fault, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Order, Sale, Settings
 from desk.risk import Standing
+from desk.spans import Timed
 from desk.store import Bar
 
 ROOM = Settings(Decimal(10_000))
@@ -492,6 +504,11 @@ def _widened(monkeypatch: pytest.MonkeyPatch, line: Line) -> None:
     for module in [m for m in list(sys.modules.values()) if getattr(m, "TRADED", None) is was]:
         monkeypatch.setattr(module, "TRADED", (*was, line))
     monkeypatch.setattr(lines, "TRADED", (*was, line), raising=False)
+    polled = lines.POLLED_LINES  #: the keeper's polled lines: the master's traded ones first
+    for module in [
+        m for m in list(sys.modules.values()) if getattr(m, "POLLED_LINES", 0) is polled
+    ]:
+        monkeypatch.setattr(module, "POLLED_LINES", (*was, line, *polled[len(was) :]))
 
 
 def test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat(
@@ -577,3 +594,92 @@ def test_a_zoo_holding_sold_by_go_flat_leaves_the_zoos_part_whole(tmp_path: Path
     kept = day.publish(tmp_path, bars, broker, ROOM, TUE)
     assert kept.profit is not None and kept.zoo == kept.profit
     assert day.standing(tmp_path, TUE).day_loss == 0
+
+
+def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
+    """The symbols of each listing asked of the paper broker; it lists none."""
+    asked: list[tuple[str, ...]] = []
+
+    def read(wanted: Sequence[Line], _door: object = None) -> dict[str, object]:
+        asked.append(tuple(x.symbol for x in wanted))
+        return {}
+
+    monkeypatch.setattr(listing, "read", read)
+    return asked
+
+
+def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O217: once the master (lines.TRADED) names a line beyond the desk's own, the keeper saves
+    its daily bars, owes it a five-minute round and a roll-up and polls it; the day's price door
+    reads it; the paper broker is asked its listing and its fills are collected; the day's check
+    sets it against the account; and a day that holds it runs and publishes, no desk rule deciding
+    on it (the zoo's rules alone trade it)."""
+    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
+    _widened(monkeypatch, zoox)
+    handed: dict[str, Sequence[Line]] = {}
+    monkeypatch.setattr(
+        keeper, "keep", lambda _h, _n, them=(), **_: handed.update(keep=them) or ([], [])
+    )
+    monkeypatch.setattr(keeper, "rolled", lambda _h, them, _n: handed.update(rolled=them) or [])
+    sunday = datetime(2025, 11, 9, 15, tzinfo=UTC)
+    (tmp_path / "data").mkdir()
+    keeper.main(tmp_path / "data", sunday, broker=Mock())
+    assert zoox in handed["keep"]
+    assert handed["rolled"] == lines.TRADED  # the daily roll-up: the master's lines, no other
+    assert "ZOOX: daily bars end None" in capsys.readouterr().err  # owed its daily bars
+    asked: list[str] = []
+
+    def minute(line: Line, when: datetime) -> tuple[Timed, ...]:
+        asked.append(line.symbol)
+        five = Decimal(5)
+        return (Timed("1m", when - timedelta(minutes=1), five, five, five, five, 1),)
+
+    for k in range(6):
+        keeper.polled(tmp_path / "data", sunday + timedelta(days=1, minutes=5 * k), 5, minute)
+    assert "ZOOX" in asked
+    monkeypatch.setattr(keeper, "saved", Mock(return_value=({}, frozenset())))
+    desk = command._desk(tmp_path / "desk", Mock(), tmp_path / "data")
+    desk.held(TUE)
+    assert zoox in keeper.saved.call_args.kwargs.get("lines", ())  # type: ignore[attr-defined]
+    listed = _listings_asked(monkeypatch)
+    monkeypatch.setattr(gateway, "known", lambda *_, **__: running.UNASKED)  # no round is owed
+    monkeypatch.setattr(watch, "look", lambda *_, door, **__: door())
+    monkeypatch.setattr(running, "_say", lambda *_: None)
+    running.step(desk, sunday)  # the crash watch's broker
+    history.priced(tmp_path / "history", sunday, {}, paper.Door(history.CLIENT))  # the bar pulls
+    with pytest.raises(ValueError, match="ZOOX is not a line"):  # listed nowhere, yet asked
+        live._door(tmp_path / "live", Mock(), listing.kept, paper.Door(live.CLIENT))(zoox, sunday)
+    against = Mock(return_value=())
+    monkeypatch.setattr(clearance, "differences", against)
+    monkeypatch.setattr(paper, "read", Mock())
+    clearance.check(tmp_path / "check", sunday, paper.Door(paper.DESK))
+    assert len(listed) == 4 and all("ZOOX" in symbols for symbols in listed), listed
+    assert zoox in against.call_args.args[3]  # the day's check sets the account against it
+    archive, rates = {YARDSTICK: BARS[A], zoox: BARS[A]}, {"GBP": Decimal(1), "USD": Decimal(1)}
+    broker, root, decided = Pretend(archive, {}), tmp_path / "day", list[str]()
+    broker.open(TUE)
+    book.record_rates(root, TUE, rates)
+    book.send(
+        root, broker, Order("20251111-zoo_flip-ZOOX", zoox, 1, *map(Decimal, (50, 1, 45))), ROOM
+    )
+    decide = strategy.today
+
+    def today(bars: dict[str, Sequence[Bar]], *args: Any, **kwargs: Any) -> Any:
+        decided.extend(bars)
+        return decide(bars, *args, **kwargs)
+
+    monkeypatch.setattr(strategy, "today", today)
+    record = day.run(root, archive, broker, ROOM, TUE, rates)
+    assert decided and "ZOOX" not in decided  # the desk's rules decide on the desk's lines alone
+    assert (
+        record.mismatches == ()
+        and record.profit is not None
+        and record.worth == 51
+        and book.positions(root) == {"ZOOX": 1}
+    )
+    collect = Mock()
+    monkeypatch.setattr(book, "collect", collect)
+    running._collect(replace(desk, rates=lambda _: {"GBP": Decimal(1)}), Mock(), sunday)
+    assert zoox in collect.call_args.args[2]  # its stop's gap past the loss limit is checked

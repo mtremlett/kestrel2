@@ -151,8 +151,8 @@ runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/runn
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
-whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187).
-→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
+whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187). Twin: `desk/conformance.py` and `desk/conformance_tape.py` (#2760, #2763, #2775): one line's fault stopped every conformance run, met live one fault at a time (one switch for both markets; the switch pulled when no one is told, MSTR 15:25 3 Dec; an unpriced line drawn).
+→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test; conformance's streak and its FAULT line (`conformance_tape.streaks`), the send path's reconcile before the switch (#2880). *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
 outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).

@@ -3427,6 +3427,9 @@ home. What (a) gave that (b) must still give, carded in the box: the source used
 `python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
 exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
 
+## 3 Dec - the gap's spread and standard error computed by lab.slippage (MONEY lane, money-slippage-at-the-fill, part)
+The 3 Dec figures (spread 1.9455%, standard error 0.1588%) came from scaffolding; `lab.slippage` now says them itself: its report gains `gap spread X% standard error Y% over N fills` (sample deviation of each fill's slip less its own charge; none under two fills), seen red first in `test_the_ledgers_measured_slippage_is_set_beside_the_cost_model`. Not done: setting each fill against the price at its moment. The ledger (`desk/book_parts2.py`) keeps a fill's day only, so no moment exists to read; options: (a) guess a bar from the day (no, it is the close's flaw again); (b) the ledger keeps the fill's time, then a five-minute bar is read through `bars.five` (needs `desk/broker.py`, `desk/book_parts2.py` outside this claim). Taken (b), left as the remainder. Charges unchanged: the gap is one standard error, and a change waits on a measure that sees 0.1%.
+
 ## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
 
 His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
@@ -3447,3 +3450,21 @@ negative or sub-one-standard-error mean and stress over the limit (FAIL), too fe
 record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
 ('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
 planted among the stops the same test fails.
+
+## 3 Dec - with no one to tell, a disagreement pulls the switch only when its line may not be as found (MONEY/PAPER, money-unprotected-line-found, paper-conformance-progress)
+His Thu 3 Dec: "how can we mechanically ensure conformance trades always progress and proceed". At 15:25 conformance's
+1-share MSTR buy filled and its stop sold at once (71.79); the account read 0 -> 0, `placing.Paper.place` raised
+Unprotected, and `book._disagreed`, given no `tell`, pulled conformance's kill switch (switch.csv 15:25:41); its last
+step then found the account as found ("nothing to put back; held: none; stops: none"), yet every UK and US run since
+was NOT BEGUN. Options: (a) conformance passes a `tell` - the send path then halts its buying until he lifts it, the
+same stop by another name; (b) a flag on `book.send` for conformance - its one caller is `conformance_parts._send`,
+claimed by paper-conformance-stale-stop today; (c) the send path reads the line once more before it pulls the switch.
+Chosen (c): with no one to tell, a line the book is the broker's on, every share under its stop or none held, raises
+the Unprotected for its caller to name (conformance: the run's FAULT, in the broker's words, then the account put back
+and checked by its last step); a line not so, or any other failed place (an order the broker may hold, pattern 23),
+pulls the switch as before. The desk's own path (tell given: buying halted, he is told) is unchanged; `goflat` (no
+tell) now meets the raised Unprotected on a protected line, where it met the switch's Alarm. The goal as a number: each
+market's clean runs in a row, read from the soak ledger by `conformance_tape.streaks`, said in his hourly with the last
+fault; a market open two rounds (the runner's every=900) with no run begun is said as a FAULT line. Seen red first:
+`test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off` (Alarm, the switch on). The
+switch pulled at 15:25 stays on until released; the code never releases it for itself.
