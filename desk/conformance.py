@@ -191,10 +191,12 @@ def _noted(
     beside: dict[str, str],
     clock: Callable[[], datetime],
     door: paper.Door,
+    settled: Sequence[str] = (),
 ) -> tuple[list[tuple[str, ...]], list[str], Callable[[str, str], None]]:
     """The record's rows, the steps whose two sides did different things (the run's fault), and
     the note that writes a step's row: the pretend side priced at the real stop's fill."""
     rows, differ = list[tuple[str, ...]]([HEAD]), list[str]()
+    rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
 
     def note(step: str, real: str) -> None:
         try:
@@ -214,6 +216,9 @@ def _noted(
             differ.append(step)
 
     return rows, differ, note
+
+
+NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
 
 
 def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
@@ -307,14 +312,14 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    plain = _plain(listed, fits, busy, held)
+    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
+        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     beside = pretend(run)
     fall = _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
-    rows, differ, note = _noted(root, record, run, beside, clock, door)
-    rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
+    rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
     try:
         failed = live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back

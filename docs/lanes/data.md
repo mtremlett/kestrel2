@@ -778,3 +778,19 @@ Options: a calendar-month span in desk/spans.py (rejected: spans are fixed-lengt
 ### 2026-12-03 — a roll-up clash is said once, in a file of lines (DATA, #2783)
 
 Options: (a) a window by bar age, which re-says the clash until it ages out and misses long spans; (b) a database table, outside the claim; (c) a file of clash lines, `clashes_said.txt` beside the live database. Chose (c): each clash is recorded as text equal to the fault line and reported once; later rounds stay quiet. The held IBKR bar stays and no tolerance changed (pattern 13). A first blind review blocked on an unbounded list; the list is pruned to the roll-up's reach (6684667c) and the re-review approved. Remains: the quality audit still judges every clash nightly.
+
+### 2026-12-03 — the keeper's roll writes only the difference (DATA, #2915)
+
+Options: a longer timeout, retries or batching (batching alone still starved a waiting writer: 0.47 s of a 0.58 s roll in a test); or write only the bars the long database lacks or holds differently, read without a write lock (chosen: fixes the source, B3; timeouts and sleeps are ruled out by A2). A restated bar is still written.
+
+### 2026-12-03 — a closing-price split is one stable finding (DATA, #2917)
+
+Options: (A) a new stable wording the keeper already dedups, "closing price split, the broker's bar stands" (chosen); (B) drop it silently (hides a finding); (C) a tolerance (banned). Rule is general, off the venue's session close; a split in open, high or low still reads "rolled and held differ".
+
+### 2026-12-03 — studied lines' ISA status left unknown, never guessed (DATA, #2920)
+
+Options: guess from issuer type, or leave ISA/retail None until cited from an issuer page or contract details (chosen: the card says never guessed). 3ANT has no ISIN in the repo and none may be guessed; it waits for a contract-details read on paper port 4002.
+
+### 2026-12-03 — local Stooq is read in lab/, plain bars handed to desk/ (DATA, #2852)
+
+Options: pyarrow in desk/ (loosens the desk/ import guard; his words not on record, so no) or `lab/headstart_days.local` reading the parquet and handing plain bars to `desk/daily_local.py` (chosen). Open at wiring: a damaged parquet raises ValueError and would stop the fill; UK pence scaling is not applied in `local()`.

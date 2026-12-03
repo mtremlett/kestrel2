@@ -293,6 +293,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
 ### DATA
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2842 money-costs-calibrated ticked: 150 paper fills cost 0.2721% against the model's 0.1340%; gap named money-slippage-at-the-fill. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect ticked: SimCity's gap scenario holds the loss limit at collect. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise now judged by every blocker and both ids. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked by a second RUNGS test; nothing deleted. |
@@ -881,6 +884,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2702 grid-his-22 not yet ticked: `rulebook.held_cells` gives his 22 lines by the 28 nameable daily rules; variants remain. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2814 GRID grid-trawl-tune95 ticked: workers' ceiling 95% of memory, load never stops the pass. |
 
 ### RUNGS
 
@@ -1365,3 +1369,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2906 RUNGS rungs-trawl-block-stops: his three stops built as walked blocks with hand-derived exits; not yet in BLOCKS (the fast test is outside the claim).
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2904 RUNGS rungs-trawl-block-vwap: VWAP and anchored VWAP (session, week, swing high/low) as blocks, desk and fast engine matched.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2925 RUNGS rungs-trawl-parity-sample: big rows held to the desk on corners, published setting and quick sample in 4.6 s.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2820 DATA data-trawl-2h met: a 2h span rolls from the hour on the venue's session.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2841 DATA data-trawl-2h test: two London hours roll to one 2h bar, none crosses the close.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2852 DATA local Stooq source for the gap filler landed; nightly use pending.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2915 DATA data-keeper-beside-greenkeeper: the keeper's roll no longer rewrites the week under the long database's lock.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2917 DATA data-close-split: closing split named once, tests/unit/test_history_write.py.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2920 DATA keeper: the ten studied lines polled, floors computed from the list (37 lines).

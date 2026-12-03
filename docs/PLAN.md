@@ -527,7 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT needs a contract-details read on paper port 4002 before it joins STUDIED and WATCHLIST.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
@@ -649,10 +649,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
-- [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
+- [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
+      Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
@@ -1630,7 +1631,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
       (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
       {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
-- [ ] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
+- [x] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
       below-normal priority, so the desk's rounds keep the processor. Load shrinks the workers, never stops
       them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
       95% and a fully busy PC still runs one worker

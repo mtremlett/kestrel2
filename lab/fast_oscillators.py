@@ -8,9 +8,11 @@ from collections.abc import Mapping
 from decimal import Decimal
 from functools import partial
 
+import numpy as np
+
 from lab.fast_bands import Params
 from lab.fast_parts import Fire
-from lab.grid import Bools, Floats, Prices, _late, _sure, _windows
+from lab.grid import Bools, Floats, Prices, TooClose, _late, _sure, _wilder, _windows
 
 
 def _sums(values: Floats, n: int, over: bool) -> tuple[Floats, Floats, Floats]:
@@ -51,10 +53,55 @@ def _zscore(p: Prices, params: Params, over: bool) -> Bools:
     return _late(n - 1, side & (squares > 0) & beyond, len(p.close))
 
 
+def _gains(p: Prices, n: int) -> tuple[Floats, Floats, Bools, Bools]:
+    """Wilder's smoothed gain and loss of the close from bar `n`, and whether any close up to
+    each has fallen, or risen: until one has, the loss, or the gain, is exactly nothing."""
+    change = np.diff(p.close)
+    gain, loss = _wilder(np.maximum(change, 0), n), _wilder(np.maximum(-change, 0), n)
+    lost = np.maximum.accumulate(change < 0)[n - 1 :]
+    gained = np.maximum.accumulate(change > 0)[n - 1 :]
+    return gain, loss, lost, gained
+
+
+def _rsi_over(p: Prices, params: Params) -> Bools:
+    """Wilder's RSI over `pct`: (100 - pct) gain - pct loss over 0, sure against the largest
+    price, as `rsi_under` is; with nothing lost yet it is exactly 100, over every `pct`."""
+    n, pct = int(params["n"]), int(params["pct"])
+    gain, loss, lost, _ = _gains(p, n)
+    over = ~lost
+    over[lost] = _sure(p, ((100 - pct) * gain - pct * loss)[lost], p.largest[n:][lost], np.inf) > 0
+    return _late(n, over, len(p.close))
+
+
+def _stoch_rsi(p: Prices, params: Params, over: bool) -> Bools:
+    """Chande and Kroll's Stoch RSI over (under) `pct`: 100 (RSI - lowest) - pct (highest -
+    lowest) over (under) 0, over the last `n` RSIs. A window of RSIs all exactly 100 or 0 (no
+    fall, or no rise, yet) is flat and fires nothing; any other spread must be sure of 0. A ratio
+    of prices, it is sure only of exact changes (whole prices) and a sum the float still holds."""
+    n, pct = int(params["n"]), int(params["pct"])
+    gain, loss, lost, gained = _gains(p, n)
+    if not p.whole or (lost & (gain + loss < np.finfo(np.float64).tiny)).any():
+        raise TooClose("a Stoch RSI of changes the float cannot hold exactly")
+    value = np.where(lost, 100 * gain / np.where(lost, gain + loss, 1.0), 100.0)
+    window = _windows(value, n)
+    high, low = window.max(axis=1), window.min(axis=1)
+    spread = high - low
+    exact = (~lost | ~gained).astype(np.float64)  #: an RSI of exactly 100, or 0
+    flat = (spread == 0) & (_windows(exact, n).min(axis=1) > 0)
+    _sure(p, spread[~flat], np.full(int((~flat).sum()), 100.0), np.inf)
+    gap = (100 * (window[:, -1] - low) - pct * spread)[~flat]
+    beyond = np.zeros(len(flat), dtype=np.bool_)
+    beyond[~flat] = _sure(p, gap if over else -gap, np.full(len(gap), 200.0 * 100), np.inf) > 0
+    return _late(2 * n - 1, beyond, len(p.close))
+
+
 #: The family's firings by name, spread into `lab.fast.FIRES` once.
 OSCILLATOR_FIRES: Mapping[str, Fire] = {
     "cci_under": partial(_cci, over=False),
     "cci_over": partial(_cci, over=True),
     "zscore_under": partial(_zscore, over=False),
     "zscore_over": partial(_zscore, over=True),
+    "rsi_over": _rsi_over,
+    "stoch_rsi_under": partial(_stoch_rsi, over=False),
+    "stoch_rsi_over": partial(_stoch_rsi, over=True),
 }
