@@ -203,14 +203,14 @@ an order the desk's own recovery cancelled at 0 filled answers every later send 
 old Cancelled state: London's 09:00 round sent nothing (20 November).
 → *Caught by:* it is sent once more that day as `<id>-r1` (`tests/unit/test_book_retry.py`).
 
-**26. The file read whole that grew.** The ladder kept every verdict it ever wrote, each
-re-judged cell adding a line and none removed, and read and parsed the whole file on every
+**26. The file read whole that grew.** The ladder re-read every verdict it ever wrote at each
 start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
-Twin: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
-`desk/orders.py`: files re-read and rewritten, every fill re-priced, astuple): deep 2.8 h (27 Nov).
+Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
+`desk/orders.py`: every fill re-priced), deep 2.8 h (27 Nov); `desk/history_write.py` rolled each
+line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's).
 → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
-(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the
-37 growing stores streamed (ladder first, R-RUNNER-432), one line per cell, compacted as written.
+(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
+stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule).
 
 **27. The folder guessed from another.** `rates` read the store above the records folder
 `desk/command.py` gave it: true live, false in the rehearsal (records two deeper), so Monday read
