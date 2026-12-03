@@ -143,7 +143,7 @@ def test_a_pass_runs_every_cell_and_a_dead_worker_costs_only_its_own_cell(tmp_pa
     report = tune.run(cells, partial(_mark, tmp_path), pc, tmp_path, 8, clock)
     assert report.died == ("fatal",)
     assert all((tmp_path / name).exists() for name in cells if name != "fatal")
-    assert pc.limits == (int(64 * GB * 0.6), int(64 * GB * 0.6) // 7)
+    assert pc.limits == (int(64 * GB * 0.95), int(64 * GB * 0.95) // 7)
     assert len(pc.held) == report.batches > 3 and pc.closed
     assert report.most_workers > 1  # stepped up, with room
     busy = [json.loads(flag) for flag in pc.flags]
@@ -156,10 +156,11 @@ def test_a_pass_runs_every_cell_and_a_dead_worker_costs_only_its_own_cell(tmp_pa
     assert logged["most_workers"] == report.most_workers
 
 
-def test_a_pc_short_of_memory_gets_one_worker_at_a_time(tmp_path: Path) -> None:
-    cells = [f"cell{n}" for n in range(4)]
-    clock = _ticking(SATURDAY, timedelta(seconds=1))
-    report = tune.run(cells, partial(_mark, tmp_path), Pc(tmp_path, free=0.2), tmp_path, 8, clock)
+def test_the_ceiling_is_95_percent_and_load_never_stops_the_pass(tmp_path: Path) -> None:
+    cells = [f"cell{n}" for n in range(4)]  # a PC with no memory free and every core busy
+    pc, clock = Pc(tmp_path, free=0.0, busy=1.0), _ticking(SATURDAY, timedelta(seconds=1))
+    report = tune.run(cells, partial(_mark, tmp_path), pc, tmp_path, 8, clock)
+    assert tune.CEILING == 0.95 and report.ceiling == int(64 * GB * 0.95)
     assert report.most_workers == 1 and report.batches > 1 and not report.died
     assert all((tmp_path / name).exists() for name in cells)
 
