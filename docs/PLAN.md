@@ -1085,6 +1085,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       hand number; one share each, the one risk gate and its order-rate limit unchanged; a MACHINERY TEST.
       Gate, written first: a zoo of more lines than 20 is given room for each of them.
       {id: money-zoo-room-lines; files: desk/orders.py, tests/unit/test_orders.py; after: money-zoo-his-ten; waits: 2026-12-03; check: tests/unit/test_orders.py::test_the_zoos_room_names_every_line_the_zoo_may_trade}
+- [ ] EVERY READER OF THE LINE LIST READS THE MASTER'S TRADED LINES (O217; the builder of money-instrument-master,
+      3 Dec, named them): the master's list of traded lines (`lines.TRADED`) is read by the zoo and the gate, yet the
+      keeper's daily save and polled rounds, the day's own line list (its archive, read by the ledger's sums, the
+      day's worth and heat and the stop's move), the paper broker's listings and the ledger's collection of fills
+      still read the desk's own lines; so once the master widens, a zoo line gets no daily bars, no listing to be
+      sent on, a held one stops the whole day's record (pattern 20) and its gap past the loss limit is never checked.
+      Each reads the master's list; the desk's own rules still decide only on the desk's own lines. Widens nothing
+      today. The keeper and the bar pulls (DATA's files) and the running step, the day's check and the price door
+      (PAPER's) ride in the coordinator's one build, never a lane's. Paper only; money path: A6 blind review. Gate,
+      written first: with one more traded line planted, the keeper saves and polls it, its listing is asked, its
+      fills are collected, and a day holding it runs and publishes, no desk rule deciding on it
+      {id: money-traded-readers; files: desk/day.py, desk/simcity_fills.py, desk/simcitycmd.py, tests/unit/test_day_standing.py;
+      check: tests/unit/test_day_standing.py::test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day}
 - [ ] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind
