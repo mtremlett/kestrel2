@@ -70,3 +70,4 @@
 "lab/block_base.py" = "what every spec block shares: the kinds of place a block fits (sizing among them), the one interface of a block, and how the registry holds a block with its parameters' ranges"
 "lab/spec.py" = "a strategy as data: a row of named blocks, parameters, source and known answers, built only by Spec.parse which refuses any wrong row, and SpecRule that runs it as the desk's own Rule"
 "lab/progress.py" = "the one progress number (CLAUDE.md): plan boxes ticked on main in a window, by lane; the RUNGS lane keeps it beside the ladder's count; the runner, STATUS and SCOREBOARD read it"
+"lab/hand_signals.py" = "hand signals, the levels: each of his three trend rules on a line's newest daily bar, its buy's entry, stop two ATRs under and three targets a risk apart, each level first reached and the rule's exit told once by name; read-only, machinery and never advice"
