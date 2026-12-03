@@ -3374,6 +3374,17 @@ Easing 8 (O193). The model, ASSUMED in `desk/orders_parts.py`: HALF_SPREAD 0.05%
 Beside it, from the same run (scaffolding, per fill): the gap's spread 1.9455%, its standard error 0.1588%, its median -0.0675%. The lines that cost most over the model: MSTR +0.95% (16 fills), 2MU +0.91% (7), IB1T +0.88% (2), IITU +0.67% (4), SPCX +0.64% (11), 3LGO +4.33% (1); under it: 5QQQ -0.73% (9), AMD -0.67% (7), MU -0.31% (9).
 Read: the all-lines figure is a mean over fills, each line weighed by its count of fills, not by value. The mean fill cost 0.14% of value more than the model charges, about one standard error, and the median fill cost less than the model. The measure is each fill against its session's close, so a day's move after the fill (spread near 2%) swamps the tenth of one per cent being measured: the ledger keeps a fill's day, not its moment. Options: (a) raise the charges to the measured 0.27% now; (b) leave the charges and measure each fill against the price at its own moment; (c) leave both. Chosen (b): the gap is over the model, so it is named, never a quiet change to the charges (the card's rule), and a change of the charges waits on a measure that can see 0.1%. Named MONEY box: `money-slippage-at-the-fill` - each fill set against the market's price at its moment (its five-minute bar, or the order's own reference price), the ledger keeping the moment; then the charges kept or changed by that figure, with a golden re-pin if they move. The charges are unchanged here. Seen red first: `tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model` (the report had no 'all lines' figure).
 
+## 3 Dec - local Stooq reaches the desk with desk/ on the standard library (DATA lane, stooq-into-desk)
+The box as first written (his Sat 21 Nov 08:2x "Yes, allow it") moved `stooq_rows` into a new `desk/daily_local.py`
+and let desk/ import the pinned parquet library. #2852 built it another way, and its blind reviewer found the box
+as written unmet. Options: (a) the box as written: pyarrow into desk/, `manifest.toml` widened by his 21 Nov
+ruling; (b) the parquet read stays in `lab/headstart_days.py`, which hands a line's OK rows, scaled from pence to
+pounds by the days held, to a stdlib `desk/daily_local.py` that answers backfill's ask of one day. Chosen (b): it
+does the same job with no guard loosened (desk/ keeps its standard-library wall, so the ruling's allowance stays
+unused, never spent), one reader of the parquet stays where it already lives, and the pence rule `_unit` keeps one
+home. What (a) gave that (b) must still give, carded in the box: the source used every night, by
+`python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
+exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
 ## 3 Dec - with no one to tell, a disagreement pulls the switch only when its line may not be as found (MONEY/PAPER, money-unprotected-line-found, paper-conformance-progress)
 His Thu 3 Dec: "how can we mechanically ensure conformance trades always progress and proceed". At 15:25 conformance's
 1-share MSTR buy filled and its stop sold at once (71.79); the account read 0 -> 0, `placing.Paper.place` raised
