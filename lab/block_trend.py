@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 from desk.store import Bar
-from desk.strategy import _Exponential
+from desk.strategy import ZERO, _Exponential, _Wilder
 from lab.block_base import Block, Kind, Param, Spot
 
 
@@ -72,6 +72,32 @@ class CloseOffEma(Block):
         return ema is not None and 100 * (ema - bar.close) > self._pct * ema
 
 
+class AdxOver(Block):
+    """Fires while Wilder's `n`-bar average directional index (New Concepts in Technical Trading
+    Systems, 1978), this bar's included, is over `pct`: the smoothed spread of the up and down
+    moves over their sum, in per cent (the true range cancels from his +DI and -DI), averaged
+    his way; not before its first `n` such spreads. No move either way is no direction: 0."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._up, self._down, self._adx = _Wilder(n), _Wilder(n), _Wilder(n)
+        self._before: Bar | None = None
+        self._pct = pct
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        before, self._before = self._before, bar
+        if before is None:
+            return False
+        rise, fall = bar.high - before.high, before.low - bar.low
+        up = self._up.add(rise if rise > max(fall, ZERO) else ZERO)
+        down = self._down.add(fall if fall > max(rise, ZERO) else ZERO)
+        if up is None or down is None:
+            return False
+        spread = ZERO if up + down == 0 else 100 * abs(up - down) / (up + down)
+        adx = self._adx.add(spread)
+        return adx is not None and adx > self._pct
+
+
 def table(days: Param, pct: Param) -> Mapping[str, Spot]:
     """The family's blocks by name, over the registry's own ranges of days and per cent."""
     return {
@@ -79,4 +105,8 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_cross_under": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
         "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
+        #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
+        "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
+        "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
+        "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
     }
