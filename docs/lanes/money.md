@@ -787,3 +787,12 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - #2790: "an order cancelled unfilled is named that day" broke in worlds 5, 9, 16, 19, 22, 23 on the fixture: the desk named each order, but under the gate's blocker and, for a re-send, under `-r1`. Options: list a gate-refused retry under the broker's blocker (desk change), or fix the incident to read every blocker and both ids. Chose the incident: the promise is "named that day", and his standing ruling is "always go with recommended".
 - #2788: no decision beyond the plan; SimCity's gap scenario now promises a stop sold past the loss limit halts buying and the same sale inside it does not.
 - #2710: money-epon-room stopped, not worked around: editing RUNGS's `test_lab_published_wiring.py` is outside the claim (pattern 21). The blocker was cleared by RUNGS in #2798.
+
+### 2026-12-03 - Rehearsal timeout scenario raises a plain TimeoutError (#2825)
+- Options: a fake socket for paper.dial (rejected, heavier, no network in tests) or a plain TimeoutError at step one (chosen).
+
+### 2026-12-03 - When the watch's park comes off (#2836, money-emergency-parks)
+- Options: (a) the next UTC day; (b) once the line is read to have ended a day clear (chosen, as `emergency.Response.PARK` tells him); (c) an expiry column read by desk/day_send.py (outside the claim). Under (a) a line closing 30% down was buyable next open. An unread end keeps the park: unread is never calm.
+
+### 2026-12-03 - Charges kept despite a +0.14% slippage gap (#2842, money-costs-calibrated)
+- Real fills 0.2721% against the model's 0.1340% (150 fills), about one standard error, measured against the day's close. Charges unchanged; the gap named as box money-slippage-at-the-fill (measure at each fill's moment).
