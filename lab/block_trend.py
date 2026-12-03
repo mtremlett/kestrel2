@@ -9,8 +9,10 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 from desk.store import Bar
-from desk.strategy import ZERO, _Exponential, _Wilder
+from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
 from lab.block_base import Block, Kind, Param, Spot
+
+_MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
 
 
 class _Cross(Block):
@@ -98,6 +100,32 @@ class AdxOver(Block):
         return adx is not None and adx > self._pct
 
 
+class SupertrendUp(Block):
+    """Fires on a close over the day before's upper band of Seban's Supertrend at `n` days and
+    `mult` average true ranges: the desk's own `supertrend_10_3` rule's buy, read off its bands."""
+
+    def __init__(self, n: int, mult: Decimal) -> None:
+        self._rule = _Supertrend(n, mult)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        return self._rule.step(bar, False)
+
+
+class SupertrendDown(Block):
+    """Fires on a close under the day before's lower band of Seban's Supertrend at `n` days and
+    `mult` average true ranges: the desk's own rule's sell; not before its first `n` bars."""
+
+    def __init__(self, n: int, mult: Decimal) -> None:
+        self._rule, self._n, self._seen = _Supertrend(n, mult), n, 0
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        banded, self._seen = self._seen >= self._n, self._seen + 1
+        stays = self._rule.step(bar, banded)
+        return banded and not stays
+
+
 def table(days: Param, pct: Param) -> Mapping[str, Spot]:
     """The family's blocks by name, over the registry's own ranges of days and per cent."""
     return {
@@ -109,4 +137,6 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
         "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
+        "supertrend_up": Spot(Kind.ENTRY, SupertrendUp, {"n": days, "mult": _MULT}),
+        "supertrend_down": Spot(Kind.EXIT, SupertrendDown, {"n": days, "mult": _MULT}),
     }
