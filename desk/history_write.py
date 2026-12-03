@@ -31,6 +31,11 @@ def _timed(frame: str, one: Bar | Candle) -> Timed:
     return Timed(frame, one.start, one.open, one.high, one.low, one.close, one.volume)
 
 
+def _home(frame: str) -> str:
+    """The database a pulled timeframe is written to: the long one's span, or the short one's."""
+    return {"1d": bars.DAILY, "5m": bars.FIVE}.get(frame) or SPANS[frame].home
+
+
 def keeper(path: Path, units: Mapping[str, int]) -> Keep:
     """The `keep` a pull takes: each answer written to the store at path as it comes, its prices
     turned into the line's currency by the unit the broker lists the line in (units, by symbol;
@@ -41,7 +46,7 @@ def keeper(path: Path, units: Mapping[str, int]) -> Keep:
         if not isinstance(got, tuple):
             return 0
         got = tuple(history.scaled(b, units[line.symbol]) for b in got)
-        with bars.writing(path, bars.Source.IBKR) as round_:
+        with bars.writing(path, bars.Source.IBKR, {_home(frame)}) as round_:
             if frame == "1d":
                 return round_.days(line, (b for b in got if isinstance(b, Bar)))
             if frame == "5m":
@@ -131,9 +136,10 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
+        homes = {_home(f) for f in frames}
+        with bars.writing(path, source, homes) as round_:
             landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
+    with bars.writing(path, bars.Source.ROLLUP_1M, {bars.FIVE}) as round_:
         landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
                                      for c in made["5m"]))  # fmt: skip
     return landed

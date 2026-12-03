@@ -222,16 +222,29 @@ def _open(file: Path) -> sqlite3.Connection:
     return one
 
 
+def _made(one: sqlite3.Connection) -> None:
+    """The tables of a store, and its source column, made where they are not yet."""
+    for table in SCHEMA:
+        one.execute(table)
+    if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
+        one.execute(SOURCED)
+
+
 @contextmanager
-def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
+def writing(
+    path: Path, source: Source = Source.ARCHIVE, homes: Collection[str] = (DAILY, FIVE)
+) -> Iterator[Round]:
     """A source's next round on the store whose short database is at path (its long one beside
     it), made on its first round: the fresh archive's unless an old store is named. The round
-    lands as the block ends in each database; if the block fails, nothing of it lands."""
+    lands as the block ends in each database; if the block fails, nothing of it lands. It locks
+    only the databases of `homes` (a span's `home`), so a writer of the long one never shuts a
+    round of the short one out (O205); a span whose home is not named cannot be written."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as stack:
-        held = {
+        opened = {
             span: stack.enter_context(closing(_open(file))) for span, file in files(path).items()
         }
+        held = {span: one for span, one in opened.items() if span in homes}
         try:
             for one in held.values():
                 one.execute("PRAGMA journal_mode = WAL")
@@ -239,16 +252,14 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                 one.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as refusal:
             raise NoRound(f"{path}: no round begun: {refusal}") from refusal
-        with held[DAILY], held[FIVE]:
-            for one in held.values():
-                for table in SCHEMA:
-                    one.execute(table)
-                if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
-                    one.execute(SOURCED)
-            yield Round(held, source)
-            if not all(one.in_transaction for one in held.values()):
-                for one in held.values():  # SQLite dropped one database's round: none lands
-                    one.rollback()
+        for one in held.values():
+            stack.enter_context(one)
+        for one in opened.values():  # both files exist and are made; only `homes` are locked
+            _made(one)
+        yield Round(held, source)
+        if not all(one.in_transaction for one in held.values()):
+            for one in held.values():  # SQLite dropped one database's round: none lands
+                one.rollback()
 
 
 def _read(
@@ -348,7 +359,7 @@ def keep(
     bar held stays unless a bar for its own moment passes the checks, and takes its place; where it
     was held from another source and differs, that is counted among the line's faults."""
     faults: dict[Line, tuple[str, ...]] = {}
-    with writing(path, source) as round_:
+    with writing(path, source, (FIVE,)) as round_:
         for line, bars in answers.items():
             if isinstance(bars, Refused):
                 faults[line] = (f"the {source.value} refused it: {bars.reason}",)

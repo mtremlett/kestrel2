@@ -14,7 +14,7 @@ from desk import keeper as rounds
 from desk.history_write import clashes, held, keeper, main, roll
 from desk.lines import LINES, Line
 from desk.rollup import Candle
-from desk.spans import EPOCH
+from desk.spans import EPOCH, Five
 from desk.store import Bar, Refused
 
 LINE = next(line for line in LINES if line.symbol == "VUAG")
@@ -193,3 +193,22 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A greenkeeper page being written into the long database (its round open) never shuts the
+    keeper's five-minute round out of the short one: a round locks only the databases it writes."""
+    monkeypatch.setattr(bars, "WAIT", 0.2)
+    live = tmp_path / bars.LIVE
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    with bars.writing(live):  # a store already made, as the live one is
+        pass
+    with bars.writing(live, bars.Source.IBKR, {bars.DAILY}) as page:
+        assert page.days(LINE, (day,)) == 1
+        five = Five(datetime(2026, 11, 12, 9, 30, tzinfo=UTC), PRICE, PRICE, PRICE, PRICE, 3)
+        assert bars.keep(live, {LINE: [five]}, bars.Source.IBKR) == {LINE: ()}
+        with pytest.raises(bars.NoRound, match="locked"):
+            keeper(live, {"VUAG": 1})(LINE, "1d", (day,))
+    assert bars.five(live, LINE, five.start, five.start + timedelta(minutes=5)) == (five,)

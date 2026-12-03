@@ -94,11 +94,13 @@ def _asked(
 ) -> tuple[list[str], list[str]]:
     """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
     newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
-    with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
+    with bars.writing(
+        hot, bars.Source.IBKR, (bars.FIVE,)
+    ) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
     answers = archive.gather(mine, now, ask)
-    with bars.writing(hot, bars.Source.IBKR) as kept:
+    with bars.writing(hot, bars.Source.IBKR, (bars.FIVE,)) as kept:
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
                 kept.timed(line, MINUTES, answer)
