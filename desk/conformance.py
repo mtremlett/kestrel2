@@ -228,14 +228,14 @@ def _plain(
     listed: Mapping[Line, Listing],
     fits: tuple[str, int, bool],
     busy: set[str],
-    held: Mapping[str, Decimal],
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on."""
+    """The venue's plain lines open to retail that the desk has no order on (a line it holds is
+    traded beside its share)."""
     return [
         line
         for line in listed
         if (line.venue, line.leverage, line.retail) == fits
-        if listed[line].contract not in busy and paper.own(line) not in held
+        if listed[line].contract not in busy
     ]
 
 
@@ -297,7 +297,7 @@ def trade(
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
-    door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
+    door = replace(door, apart=tape.Beside(frozenset(), held))  #: the desk's share, in shares
     broker = placing.Paper(listings, root, clock, door)
     try:
         settled = _settled(root, broker, door, account, now)
@@ -306,7 +306,7 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    plain = _plain(listed, fits, busy, held)
+    plain = _plain(listed, fits, busy)
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     beside = pretend(run)
     fall = _raised(broker, root, listed[run.second.line], wait, door)

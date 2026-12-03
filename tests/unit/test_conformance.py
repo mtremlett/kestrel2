@@ -13,7 +13,20 @@ from pathlib import Path
 import pytest
 from test_reports import CENT
 
-from desk import archive, book, clearance, command, conformance, keeper, listing, paper, placing
+from desk import (
+    archive,
+    book,
+    clearance,
+    command,
+    conformance,
+    keeper,
+    listing,
+    paper,
+    placing,
+)
+from desk import (
+    conformance_tape as tape,
+)
 from desk.broker import Fill, Pretend
 from desk.lines import LINES, Line
 from desk.listing import Listing, Unlisted
@@ -403,7 +416,7 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert (broker.holdings(), book.positions(tmp_path / "conformance")) == ((), {})
     monkeypatch.setattr(paper, "whole", _desk(moves=True, stops=False))  # held; moved at the end
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
-    assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
+    assert "on VUAG" in (said := capsys.readouterr().out)  # held, no order: traded beside it
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
 
 
@@ -424,7 +437,7 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
         return {"VUAG": 5} if root == tmp_path / "conformance" else real(root, *upto)
 
     monkeypatch.setattr(book, "positions", positions)  # an earlier run's buy, in its own book
-    for shares, said in ((5, "an earlier run's own 5 still held"), (7, "the run's own meet")):
+    for shares, said in ((5, "an earlier run's own 5 still held"), (3, "the run's own meet")):
         held = paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ())
         monkeypatch.setattr(paper, "whole", lambda _door=None, held=held: held)
         assert _run(tmp_path, MON, "london") == 1
@@ -487,3 +500,67 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
     assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
+
+
+def _zoo(*held: tuple[str, int, str]) -> paper.Account:
+    """The zoo (client 224) holds each line (symbol, shares, contract), each under its stop."""
+    stop = (
+        paper.Resting(
+            "1",
+            "9",
+            "224",
+            "DU1",
+            s,
+            "SELL",
+            Decimal(n),
+            "STP",
+            c,
+            "z",
+            "PreSubmitted",
+            Decimal(n),
+            Decimal(9),
+        )
+        for s, n, c in held
+    )
+    return paper.Account(
+        tuple(paper.Holding("DU1", s, "STK", "GBP", Decimal(n)) for s, n, _ in held), tuple(stop)
+    )
+
+
+def test_a_run_trades_beside_a_desk_that_holds_every_plain_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker = _world(monkeypatch)
+    zoo = _zoo(("VUAG", 5, "3"), ("ISF", 3, "2"))
+    monkeypatch.setattr(paper, "whole", lambda _door=None: zoo)
+    assert (
+        _run(tmp_path, MON, "london") == 0
+    )  # no line left plain, the zoo's stops resting: it trades
+    assert broker.submitted() and (broker.holdings(), book.positions(tmp_path / "conformance")) == (
+        (),
+        {},
+    )
+    # through the real doors: its own share read as shares, the zoo's holding and stop unseen
+    door = paper.Door(conformance.CLIENT, tape.Beside(frozenset(), {"VUAG STK GBP": Decimal(5)}))
+    mine = paper.Resting(
+        "2",
+        "8",
+        "223",
+        "DU1",
+        "VUAG",
+        "SELL",
+        Decimal(1),
+        "STP",
+        "3",
+        "conf1-stop",
+        "PreSubmitted",
+        Decimal(1),
+        Decimal(9),
+    )
+    both = paper.Account(
+        (paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(6)),), (*zoo.orders, mine)
+    )
+    monkeypatch.setattr(paper, "whole", lambda _door=None: both)
+    held, stops = placing.on(paper.read(door), LISTED["VUAG"], door)  # type: ignore[arg-type]
+    assert (held, stops) == (Decimal(1), [mine])
+    assert clearance.differences(paper.read(door), LISTED, {"VUAG": 1}, LINES, door) == ()
