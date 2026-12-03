@@ -217,7 +217,8 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
             break
-        theirs = made.get(r.day, Decimal(0)) if r.zoo is None else r.zoo
+        theirs = r.zoo if r.zoo is not None else made.get(r.day, Decimal(0))
+        theirs = Decimal(0) if r.profit is None else theirs  #: a withheld day counts nothing
         ours = Decimal(0) if r.profit is None else r.profit - theirs
         this += [theirs if zoo else ours] if on == iso else []
     this = this[::-1] or [Decimal(0)]

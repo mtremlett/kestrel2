@@ -245,6 +245,11 @@ def test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines(
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
     assert theirs.day_loss > 0 and ours.day_loss + theirs.day_loss == 300  # one record, split
+    held = day.Record(MON, None, free, Decimal(0), ("A",), Decimal(0), 0)
+    kept = day.Record(TUE, Decimal(-300), free, Decimal(0), (), Decimal(0), 0, zoo=Decimal(-50))
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(held), day._row(kept)])
+    wed = date(2025, 11, 12)
+    assert day.standing(tmp_path, wed, True).week_loss == 50
 
 
 def test_the_zoos_holdings_never_fill_the_desks_five_nor_the_desks_the_zoos(tmp_path: Path) -> None:
