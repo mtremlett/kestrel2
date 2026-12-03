@@ -10,6 +10,7 @@ import os
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, time, timedelta
+from itertools import islice
 from pathlib import Path
 
 from desk import bars, history, listing, paper, rollup, venues
@@ -20,6 +21,7 @@ from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
 
 Keep = Callable[[Line, str, Got], int]
+CHUNK = 2000  #: bars in one round of a roll: its locks are let go between rounds
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
 
 
@@ -119,6 +121,23 @@ def _made(path: Path, line: Line, now: datetime, since: datetime) -> dict[str, l
     return {**made, "1wk": rollup.weekly(line.venue, days)}
 
 
+def _laid(path: Path, source: bars.Source, line: Line, frame: str, made: Iterable[Candle]) -> int:
+    """The line's bars of frame given, CHUNK of them to a round of the source's, each round ending
+    (and its locks with it) before the next begins: a whole history is never one round held
+    against the keeper (B3). Says how many landed."""
+    rest, landed, first = iter(made), 0, True
+    while (chunk := list(islice(rest, CHUNK))) or first:  # a round even for none: the span is held
+        first = False
+        with bars.writing(path, source) as round_:
+            if frame == "5m":
+                landed += round_.five(
+                    line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume) for c in chunk)
+                )
+            else:
+                landed += round_.timed(line, frame, (_timed(frame, c) for c in chunk))
+    return landed
+
+
 def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
     """Build the line's 1h, 4h and weekly bars from the 30-minute and daily bars the database
     holds from since and add them: a bar already held, pulled or not, stays. Says how many
@@ -131,12 +150,8 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
-            landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
-        landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                                     for c in made["5m"]))  # fmt: skip
-    return landed
+        landed += sum(_laid(path, source, line, f, made[f]) for f in frames)
+    return landed + _laid(path, bars.Source.ROLLUP_1M, line, "5m", made["5m"])
 
 
 def clashes(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> list[str]:

@@ -193,3 +193,30 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_roll_of_a_long_history_lets_the_keepers_round_in_between_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The greenkeeper's roll once held both databases for a whole history; each of its rounds
+    now carries CHUNK bars at most, and a keeper's round lands between two of them."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    keep(LINE, "5m", tuple(Candle(open_ + timedelta(minutes=5 * n), PRICE, PRICE, PRICE, PRICE,
+                                  1, "ibkr") for n in range(24)))  # fmt: skip
+    monkeypatch.setattr("desk.history_write.CHUNK", 2)
+    monkeypatch.setattr(bars, "WAIT", 0.1)  # a round held against the keeper would be refused
+    rounds_: list[bars.Source] = []
+    between: list[int] = []
+    real = bars.writing
+
+    def watched(path: Path, source: bars.Source = bars.Source.ARCHIVE):  # type: ignore[no-untyped-def]
+        if rounds_:
+            with real(path, bars.Source.IBKR) as keepers:  # the keeper's round, between two
+                between.append(keepers.five(LINE, ()))
+        rounds_.append(source)
+        return real(path, source)
+
+    monkeypatch.setattr(bars, "writing", watched)
+    assert roll(live, LINE, open_ + timedelta(days=1)) == 8 + 4  # 8 quarters, 4 half hours
+    assert len(rounds_) >= 6 and len(between) == len(rounds_) - 1
