@@ -65,6 +65,8 @@
 "lab/block_box.py" = "the spec book's blocks for Darvas's box: an entry on a close over a standing box's top and a stop on a close under the stop the boxes raised, one reading of the boxes shared by both"
 "lab/block_swing.py" = "the spec book's blocks for Raschke's Turtle Soup: an entry on a failed breakdown of the n-day low, and a stop under the buying day's low"
 "lab/block_breadth.py" = "the spec book's block for Zweig's breadth thrust: an entry when the 10-day average of the day's advancing share climbs from under 0.40 to over 0.615 inside 10 sessions, read on ratio bars the caller builds"
+"lab/block_oscillators.py" = "the spec book's oscillator blocks: Lambert's CCI and the close's z-score over or under their levels, compared on whole sums, and the family's table spread into lab/blocks.py"
+"lab/fast_oscillators.py" = "the fast engine's firing of the oscillator blocks (CCI, z-score) on whole arrays, sure of every comparison or refusing with TooClose, and the family's table spread into lab/fast.py"
 "lab/block_sequential.py" = "the spec book's blocks for DeMark's TD Sequential: an entry on the thirteenth bar of a buy countdown, an exit on a nine-bar sell setup"
 "lab/fast_sequential.py" = "the fast engine's firing of the TD Sequential blocks, bar by bar over whole prices"
 "lab/block_trend.py" = "the spec book's trend family: EMA crosses, the EMA stack and the close's distance under its EMA, over the desk's own exponential average, and the family's own table spread into lab/blocks.py"
