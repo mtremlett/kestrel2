@@ -2024,19 +2024,20 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
         fixture winner enters the set with its family's full trial count
         {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_ladder_set_trawl.py::test_a_trawl_winner_enters_the_ladder_with_its_trial_count}
-- [ ] **HAND SIGNALS, the levels** (his Thu 3 Dec: "manual buy/sell/tp1/tp2/tp3 telegram signals"; Phase 6's
+- [x] **HAND SIGNALS, the levels** (his Thu 3 Dec: "manual buy/sell/tp1/tp2/tp3 telegram signals"; Phase 6's
       first box; B6): `lab/hand_signals.py`, pure, READ-ONLY (it imports no broker, order, book or placing module).
       For each line of `universe.WATCHLIST` and each of his three trend rules (supertrend_10_3, breakout_20_10,
       trend_50_200: `strategy.decide` on its daily bars; no rule is picked as "best" until one passes the ladder),
       the events of the NEWEST bar only: BUY (entry = that close; stop = entry less 2 x `stop_rules.atr`, R = entry
       less stop; TP1, TP2, TP3 = entry plus 1R, 2R, 3R), then while the rule still holds, TP1/TP2/TP3 or STOP when a
-      bar's high or low first reaches it, and SELL when the rule exits. Each event is named `hand <line> <rule>
+      bar's high or low first reaches it (his 3 Dec: the stop then trails as a chandelier, highest high since entry
+      less 3 x ATR(22), never down; built 3 Dec, `stop_rules.atr` given its window), and SELL when the rule exits. Each event is named `hand <line> <rule>
       <entry day> <event>`, so `messenger.send`'s record tells it once (one per line, rule and bar), and its words
       name the rule, timeframe, entry, stop and TPs and end "machinery, unjudged: not advice". Gate, written first:
       a fixture line's BUY bar gives its levels to the penny, a later bar over TP2 gives TP1 and TP2 once, and no
       event of an older bar is said
-      {id: rungs-hand-levels; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
-- [ ] **HAND SIGNALS, the door**: `python -m lab.hand_signals <records> <data home>` reads each WATCHLIST line's
+      {id: rungs-hand-levels; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, lab/stop_rules.py, manifest/rungs.toml; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
+- [x] **HAND SIGNALS, the door**: `python -m lab.hand_signals <records> <data home>` reads each WATCHLIST line's
       daily bars from market_history.db through `bars.daily` (`history_bars.database`) and sends each event through
       `messenger.send` with `messenger.telegram` (no change to desk/messenger.py, at its cap); a line the database
       lacks is named in one line of its words, never stops the rest (pattern 20); its words say lines read, events
