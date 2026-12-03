@@ -2041,6 +2041,22 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       3600 s 08:00-22:00 with the session environment's Telegram keys; the record makes the hourly reruns silent.
       Gate: a fixture database of two lines, one lacking, sends the one line's events once over two runs
       {id: rungs-hand-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-levels; check: tests/unit/test_lab_hand_signals.py::test_two_runs_send_each_event_once_and_name_a_missing_line}
+- [ ] **HAND SIGNALS, one rule a line, measured** (his 3 Dec ask: "we need a strategy for each ticker ... i need
+      this for all the tickers"; B2, B4, B6; not a ladder promotion, it trades nothing): `lab/hand_choice.py`
+      judges each hand rule on each WATCHLIST line through the ladder's own cell, first rung and folds (the desk's
+      costs, `folds.judge`), walking forward: at each fold the rule best IN-SAMPLE is chosen and judged on the fold
+      it never saw. A line's rule is the newest fold's choice; its words carry the out-of-sample mean gain after
+      costs, trades, the worst fold, and the rules tried with the luck rung's corrected chance (`luck.correct`). A
+      line whose choices lose out of sample after costs gets NO rule ("no rule earns its costs on <line>").
+      `python -m lab.hand_choice <data home> <out>` writes it whole, once a week, with its code version, each
+      line's data version and a run id. Gate, written first: of two fixture lines, one names the rule that won
+      in-sample with its out-of-sample figure, the other no rule; and the choice made at T is the same with and
+      without bars after T
+      {id: rungs-hand-choice; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_choice.py::test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none}
+- [ ] **HAND SIGNALS, said by the chosen rule only**: `lab/hand_signals.py` reads the choice file, so each line's
+      events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
+      unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
+      {id: rungs-hand-choice-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-choice, rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_a_line_is_told_only_its_chosen_rules_events}
 - [ ] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
       bars closed by that hour (B3, future-blind)
