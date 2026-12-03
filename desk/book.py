@@ -236,11 +236,12 @@ def _disagreed(
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
     disagrees = isinstance(error, placing.Unprotected)
-    if disagrees and tell is None and order.line.symbol not in reconcile(root, broker):
+    unread = _unfound(root, broker, order.line) if disagrees and tell is None else ""
+    if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
         raise error
     if tell is None or not disagrees:
-        words = f"{order.order_id}: place failed with {error!r}; the kill switch is on"
+        words = f"{order.order_id}: place failed with {error!r}{unread}; the kill switch is on"
         turn(root, Switch.ON, datetime.now(UTC), words)
         cancel_all(root, broker, datetime.now(UTC).date())
         raise Alarm(words) from error
@@ -249,6 +250,17 @@ def _disagreed(
     halt.stop(root, broker, datetime.now(UTC), why, by="send path")
     tell(f"disagree {order.order_id}", f"{words}. Buying is halted; sales go on.")
     return broker.report(order.order_id) or Report(order.order_id, (), words)
+
+
+def _unfound(root: Path, broker: Broker, line: Line) -> str:
+    """Why the line is not found as the book has it: nothing ("") only when a read that COMPLETED
+    finds the book the broker's on it, every share under its stop. A read that cannot finish is
+    said, never taken as agreement (fail safe, B1): the switch is then pulled."""
+    try:
+        differ = reconcile(root, broker)
+    except Exception as lost:  # noqa: BLE001 - fail safe: a line not read is not as found; said
+        return f"; the line could not be read again: {lost!r}"
+    return f"; the book is not the broker's on {line.symbol}" * (line.symbol in differ)
 
 
 def _settle(root: Path, broker: Broker) -> None:

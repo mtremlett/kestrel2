@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from desk import book, halt
-from desk.broker import Pretend, Report
+from desk.broker import Disconnected, Pretend, Report
 from desk.halt import Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
@@ -19,6 +19,7 @@ from desk.placing import Unprotected
 from desk.store import Bar
 
 A, MON = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
+SET = Settings(Decimal(10_000))
 
 
 def test_a_place_that_disagrees_halts_buying_tells_him_once_and_a_sale_still_goes(
@@ -108,3 +109,29 @@ def test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_s
     with pytest.raises(book.Alarm):
         book.send(unknown, worlds[2], buy, room)
     assert book.killed(unknown) is not None
+
+
+@pytest.mark.parametrize(
+    "lost",
+    [Disconnected("2110: the gateway lost its link"), ConnectionError("refused"), TimeoutError()],
+)
+def test_with_no_one_to_tell_a_line_that_cannot_be_read_again_pulls_the_switch(
+    tmp_path: Path, lost: Exception
+) -> None:
+    """Fail safe (B1, pattern 23): only a read that COMPLETES and finds the line as the book has
+    it leaves the switch off; one that cannot finish pulls it, the Alarm raised, never a Sent."""
+    bar = Bar(MON, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    broker = Pretend({A: (bar,)}, {})
+    broker.open(MON)
+
+    def unread() -> tuple[tuple[str, int], ...]:
+        raise lost
+
+    def bare_and_unread() -> None:  #: 10 held bare, and the account read fails from now
+        broker.cancel_stop("A")
+        broker.holdings = unread  # type: ignore[method-assign]
+
+    _gone_then(broker, bare_and_unread)
+    with pytest.raises(book.Alarm, match="kill switch is on"):
+        book.send(tmp_path, broker, Order("o-1", A, 10, *map(Decimal, (50, 1, 45))), SET)
+    assert "kill switch is on" in (book.killed(tmp_path) or "")
