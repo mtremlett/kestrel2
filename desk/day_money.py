@@ -4,7 +4,6 @@ each read from the saved bars and the ledger at a day's end."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -86,13 +85,12 @@ def zoo_day(
     owned = _zoo_part(ledger)
     old = [o for f, o in zip(ledger, owned, strict=True) if f.day <= since]
     fresh = old[counted:] + [o for f, o in zip(ledger, owned, strict=True) if since < f.day <= day]
-    mine = [f for f in fresh if f is not None]
-    cash, costs = book._moved(  # noqa: SLF001 - the book's one pricing of a fill, for the zoo's fills
-        book._priced(root, lines, mine),  # noqa: SLF001
-        mine,
-        Decimal(0),
-        Charges(*(Decimal(0),) * 5),
-    )
+    mine = [o for o in fresh if o is not None]
+    pounds = book._priced(root, lines, [f for f, _ in mine])  # noqa: SLF001 - the book's one pricing
+    cash, costs = Decimal(0), Charges(*(Decimal(0),) * 5)
+    for f, shares in mine:
+        value, fee = pounds(f, abs(shares))
+        cash, costs = cash + (value if shares < 0 else -value), costs + fee
     then = _zoo_held(old[:counted])
     now = _zoo_held([o for f, o in zip(ledger, owned, strict=True) if f.day <= day])
     return (
@@ -103,16 +101,17 @@ def zoo_day(
     )
 
 
-def _zoo_part(ledger: Sequence[Fill]) -> list[Fill | None]:
-    """Each fill's zoo part, the ledger's order kept: a buy under a zoo id is the zoo's; a sale is
-    the zoo's for the shares it closes of the zoo's lots, oldest first, whoever named the sale
-    (go flat's, a stop's): the owner of the shares, never the sale's own id."""
-    lots, parts = dict[str, list[list[int]]](), list[Fill | None]()
+def _zoo_part(ledger: Sequence[Fill]) -> list[tuple[Fill, int] | None]:
+    """Each fill with the zoo's signed shares of it, the ledger's order kept: a buy under a zoo id
+    is the zoo's; a sale is the zoo's for the shares it closes of the zoo's lots, oldest first,
+    whoever named the sale (go flat's, a stop's): the owner of the shares, never the sale's own
+    id. The fill stays whole: its costs are priced once and shared by shares, minimum fee too."""
+    lots, parts = dict[str, list[list[int]]](), list[tuple[Fill, int] | None]()
     for f in ledger:
         queue = lots.setdefault(f.symbol, [])
         if f.quantity > 0:
             queue.append([f.quantity, int(is_zoo(f.order_id))])
-            parts.append(f if is_zoo(f.order_id) else None)
+            parts.append((f, f.quantity) if is_zoo(f.order_id) else None)
             continue
         left, mine = -f.quantity, 0
         while left and queue:
@@ -121,15 +120,15 @@ def _zoo_part(ledger: Sequence[Fill]) -> list[Fill | None]:
             left, queue[0][0] = left - take, queue[0][0] - take
             if not queue[0][0]:
                 queue.pop(0)
-        parts.append(replace(f, quantity=-mine) if mine else None)
+        parts.append((f, -mine) if mine else None)
     return parts
 
 
-def _zoo_held(parts: Sequence[Fill | None]) -> dict[str, int]:
+def _zoo_held(parts: Sequence[tuple[Fill, int] | None]) -> dict[str, int]:
     """The shares the zoo's own parts of fills hold, line by line."""
     held = dict[str, int]()
-    for f in (f for f in parts if f is not None):
-        held[f.symbol] = held.get(f.symbol, 0) + f.quantity
+    for f, shares in (p for p in parts if p is not None):
+        held[f.symbol] = held.get(f.symbol, 0) + shares
     return {s: n for s, n in held.items() if n}
 
 

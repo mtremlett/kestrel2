@@ -596,6 +596,26 @@ def test_a_zoo_holding_sold_by_go_flat_leaves_the_zoos_part_whole(tmp_path: Path
     assert day.standing(tmp_path, TUE).day_loss == 0
 
 
+def test_a_sale_shared_by_the_desk_and_the_zoo_prices_the_zoos_part_as_the_books_own(
+    tmp_path: Path,
+) -> None:
+    """Blind review of #2896: one go-flat sale of 4 closes the zoo's 1 and the desk's 3; the zoo's
+    part carries its share of the sale's costs (a minimum fee shared), as its round trip does."""
+    fall = Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7)
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    for name, shares in (("20251110-zoo_flip-VUAG-0800B", 1), ("20251110-desk-VUAG-0800B", 3)):
+        book.send(
+            tmp_path, broker, Order(name, YARDSTICK, shares, *map(Decimal, (50, 1, 45))), ROOM
+        )
+    book.send(tmp_path, broker, Sale("20251110-goflat-VUAG", YARDSTICK, 4, session=MON), ROOM)
+    trips = [t for t in book.round_trips(tmp_path, bars) if "zoo" in t.buy.order_id]
+    made = day_money.zoo_day(tmp_path, bars, MON, MON - timedelta(days=4), 0)
+    assert made == sum(t.profit for t in trips) and len(trips) == 1
+
+
 def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
     """The symbols of each listing asked of the paper broker; it lists none."""
     asked: list[tuple[str, ...]] = []
