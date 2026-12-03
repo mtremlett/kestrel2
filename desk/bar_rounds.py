@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day, intraday, placing, restop
-from desk.lines import LINES, Line
+from desk.lines import LINES, TRADED, Line
 from desk.orders import ZOO_DAY, Order, Refused, Sale, Settings, size, strategy_of
 from desk.rollup import Candle
 from desk.running_notes import HOUR, MACHINERY, VENUES, ZOO_NOTE, Desk, Rules, _note, notes
@@ -55,7 +55,7 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
     if said[False] or said[True]:
-        restop.move(desk.root, broker, LINES)
+        restop.move(desk.root, broker, TRADED)
     _bar_notes(desk.root, now, venue, said)
 
 

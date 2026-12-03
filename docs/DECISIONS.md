@@ -3346,6 +3346,22 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
 
+## 3 Dec - the fees measured at the paper account: the model's London fee is the plan's (MONEY lane, money-fees-measured)
+
+His 3 Dec: "question the fee/charges logic, as it seems to be very high". Measured once from outside the repository
+(read-only questions at 4002 as client 222: the day's executions and IBKR's commission report for each).
+48 fills on 3 Dec, 10:03 to 13:08. **47 London fills in pounds were each charged exactly 3.00 GBP**, from 1 share
+(IITU 34.91 pounds) to 437 (IB1T), values 4 to 1,990 pounds: `orders_parts.FEES["LSE"]` (0.05% of value, at least 3
+pounds) prices every one exactly, so the account is on IBKR UK's FIXED plan and the model is right. The fee is high
+because the plan's minimum is: a one-share zoo trade pays 6 pounds a round trip. No quiet change: FEES stays.
+**Not measured:** a US fill (none today), and the 0.05% above 6,000 pounds (no fill that large).
+**Found, not fixed:** the one London line quoted in dollars (IDTL, 1 share at 3.0235) was charged 4.00 USD, the
+3-pound minimum in dollars (about 0.75 pounds a dollar); `orders.charges` takes the minimum as 3 of the line's currency,
+so it prices that leg at about 2.25 pounds, a quarter short. The fix is in desk/orders.py, outside this claim.
+Options for the lowness of cost: (a) keep the fixed plan (recommended: it is what the account is on; the zoo is a
+machinery test, B6); (b) ask IBKR for the tiered plan, which is spending and his alone, so default no.
+Test: `test_the_fee_schedule_is_the_plan_the_paper_account_charges`.
+
 ## 3 Dec - easing 1's family counted from the registers, wiring owed (RUNGS lane, rungs-family-register)
 R-RUNNER-225 easing 1 (his 16 Nov 19:20 yes): a cell's luck and deflation count every variant of its rule's
 family ever run. Built: `trials.family(registers, rule)`, every trial of the rule in every register handed, under
@@ -3357,6 +3373,31 @@ Options where only one look has returns: (a) refuse, as `Clustered.spread` does 
 Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
 the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
 Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - easing 1 wired: the family reaches the verdict (operator's session; lab/ladder.py is a hub, G34)
+R-RUNNER-225 easing 1, the half #2832 left owed. `ladder_parts.Shared` now carries the folder of registers, named
+by each run (`home/ladder` in `ladder.run`, and in `ladder_pool`'s task for each worker; never guessed, pattern
+27); `_pool` reads the rule's family from every `*.trials.jsonl` there (`trials.family`) and hands it to
+`verdict.Pool`, whose `among` charges it (`deflated.judge_family`). The verdict's luck reason prints it ("times N
+trials of the <rule> family"), and the cell's key carries the family's count, so a kept row is judged again when
+its family grows. `judge_lines` (option (c), rejected) is deleted. Decided, with the options:
+- One trial, two names. A line is entered as asked (from the set's start) and judged from its first bar or on its
+  proxy. (a) add the judged name to the family: one trial counted twice; (b) the pool holds each line's entered
+  name and swaps it for the judged one (chosen: the count is the register's own); a line never entered is refused.
+- A line the sizing refuses, or that cannot be read, was entered, so it is a look of the family (before: left out).
+- A proxy's second line (VUAG judged on SPY) stays a trial of its own: towards more looks, never fewer. The swap
+  is made only when the judged name is new to the family; one already a trial (the proxy's own line, a set that
+  asked the line from its first bar) leaves the asked name in. Blind review BLOCKED the first cut, which
+  swapped always: VUAG before SPY printed 1 trial of 2, SPY before VUAG 2. Pinned in both orders by
+  `test_a_proxied_line_and_its_proxy_are_two_trials_of_the_family_in_either_order` (red on 84dcd97a).
+- A variant's family is its row's (`trials.family` reads the name before `[`).
+- The baskets (`ladder_table.baskets`) judge no family, so they build no `Shared`: they keep the reproductions alone.
+Golden (B5): NO FIGURE MOVED. The fixture's register holds its two lines and nothing else, so its family is those
+two: `tests/unit/test_lab_rung_golden.py` still reads "its chance of 1.8e-06, times 2 trials of the breakout_20_10
+family, is 3.6e-06" and a deflated Sharpe of 1.00, and the basket's "times 1 trials"; nothing was re-pinned. On the
+real registers every EPON verdict will move, by design: each rule charged its own family, not the set's lines.
+Seen red first: the card's check (`Pool` charged 2 trials where the registers held 5; a variant's family was not its
+row's) and `tests/unit/test_lab_ladder.py::test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows`
+('times 2 trials' where an abandoned set's two variants made 4); the pooled worker's task refused a folder.
 ## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
 
 His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
@@ -3367,3 +3408,21 @@ the book as on main passes. No open box names it today. G30 (no file claimed by 
 slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+
+## 3 Dec - the paper ledger's slippage set beside the cost model (MONEY lane, money-costs-calibrated)
+Easing 8 (O193). The model, ASSUMED in `desk/orders_parts.py`: HALF_SPREAD 0.05% and SLIPPAGE 0.05% of each leg's value, both times the line's leverage, a stop's slippage times STOP_SLIPS (3). `lab.slippage` was run on the paper ledger (`kestrel2_data/desk/ledger.csv`, 159 fills, 16 Nov to 3 Dec) from outside the tree on 3 Dec 16:12, the store opened read-only. Its last two lines, quoted:
+`slippage: 150 fills on 20 lines, 9 waiting` and `all lines: measured 0.2721% model 0.1340% gap +0.1381%`.
+Beside it, from the same run (scaffolding, per fill): the gap's spread 1.9455%, its standard error 0.1588%, its median -0.0675%. The lines that cost most over the model: MSTR +0.95% (16 fills), 2MU +0.91% (7), IB1T +0.88% (2), IITU +0.67% (4), SPCX +0.64% (11), 3LGO +4.33% (1); under it: 5QQQ -0.73% (9), AMD -0.67% (7), MU -0.31% (9).
+Read: the all-lines figure is a mean over fills, each line weighed by its count of fills, not by value. The mean fill cost 0.14% of value more than the model charges, about one standard error, and the median fill cost less than the model. The measure is each fill against its session's close, so a day's move after the fill (spread near 2%) swamps the tenth of one per cent being measured: the ledger keeps a fill's day, not its moment. Options: (a) raise the charges to the measured 0.27% now; (b) leave the charges and measure each fill against the price at its own moment; (c) leave both. Chosen (b): the gap is over the model, so it is named, never a quiet change to the charges (the card's rule), and a change of the charges waits on a measure that can see 0.1%. Named MONEY box: `money-slippage-at-the-fill` - each fill set against the market's price at its moment (its five-minute bar, or the order's own reference price), the ledger keeping the moment; then the charges kept or changed by that figure, with a golden re-pin if they move. The charges are unchanged here. Seen red first: `tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model` (the report had no 'all lines' figure).
+
+## 3 Dec - local Stooq reaches the desk with desk/ on the standard library (DATA lane, stooq-into-desk)
+The box as first written (his Sat 21 Nov 08:2x "Yes, allow it") moved `stooq_rows` into a new `desk/daily_local.py`
+and let desk/ import the pinned parquet library. #2852 built it another way, and its blind reviewer found the box
+as written unmet. Options: (a) the box as written: pyarrow into desk/, `manifest.toml` widened by his 21 Nov
+ruling; (b) the parquet read stays in `lab/headstart_days.py`, which hands a line's OK rows, scaled from pence to
+pounds by the days held, to a stdlib `desk/daily_local.py` that answers backfill's ask of one day. Chosen (b): it
+does the same job with no guard loosened (desk/ keeps its standard-library wall, so the ruling's allowance stays
+unused, never spent), one reader of the parquet stays where it already lives, and the pence rule `_unit` keeps one
+home. What (a) gave that (b) must still give, carded in the box: the source used every night, by
+`python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
+exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
