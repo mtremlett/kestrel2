@@ -104,6 +104,10 @@ def test_every_ranged_row_centres_on_a_plateau(name: str, monkeypatch: pytest.Mo
         {"entry+entry": {"n": [10, 20]}},
         {"entry+stop": {"n": [10, 20]}},
         {"entry": {"n": [10, 20]}, "entry+exit": {"n": [10, 20]}},
+        {"entry": {"n": {"from": 10, "to": 40, "step": 0}}},
+        {"entry": {"n": {"from": 40, "to": 10, "step": 10}}},
+        {"entry": {"n": {"from": 10, "to": 40}}},
+        {"entry": {"n": {"from": 10, "to": 40, "step": "1.5"}}},
         5,
     ],
 )
@@ -129,3 +133,25 @@ def test_every_variant_matches_the_desk_engine_before_it_is_judged() -> None:
             apart = {k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b}
             assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
     assert len(made) > 150 and time.monotonic() - begun < 80, "every variant, quicker than 80 s"
+
+
+def test_a_from_to_step_range_with_an_order_rule_expands_once() -> None:
+    kell = {"name": "kell_breakout", **BOOK["kell_breakout"]}
+    span = {"from": 5, "to": 201, "step": 1}
+    ema = {
+        **kell,
+        "ranges": {"filter": {"n": span, "slow": span}},
+        "order": ["filter.n < filter.slow"],
+    }
+    row = Spec.parse(ema)
+    assert row.ranges[("filter", "n")] == tuple(range(5, 202)) and row.order
+    made = variants.variants(row)
+    assert len(made) == 19_306 and all(v.setting[0] < v.setting[1] for v in made)
+    assert len(variants.variants(Spec.parse({**ema, "order": []}))) == 197 * 197
+    stepped = {**kell, "ranges": {"entry": {"n": {"from": 10, "to": 41, "step": 10}}}}
+    assert Spec.parse(stepped).ranges == {("entry", "n"): (10, 20, 30, 40)}
+    for bad in ("filter.n < filter.n", "filter.slow < exit.n", "filter.n > filter.slow", 5):
+        with pytest.raises(ValueError, match="spec kell_breakout order"):
+            Spec.parse({**ema, "order": [bad]})
+    with pytest.raises(ValueError, match="no variant"):  # every pair is out of order: empty
+        Spec.parse({**ema, "order": ["filter.n < filter.slow", "filter.slow < filter.n"]})
