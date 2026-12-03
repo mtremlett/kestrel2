@@ -3345,3 +3345,25 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
+
+## 3 Dec - easing 1's family counted from the registers, wiring owed (RUNGS lane, rungs-family-register)
+R-RUNNER-225 easing 1 (his 16 Nov 19:20 yes): a cell's luck and deflation count every variant of its rule's
+family ever run. Built: `trials.family(registers, rule)`, every trial of the rule in every register handed, under
+any question (the rule at any code hash, each grid variant `rule[...]`, abandoned sets included; `rule_x` is no
+kin of `rule`), and `deflated.judge_family(verdicts, family)`: the luck rung counts the whole family (printed on the
+verdict as "times N trials"), and the deflated bar counts each family trial outside the set as a look of its own.
+Options where only one look has returns: (a) refuse, as `Clustered.spread` does (every one-line rule a FAULT);
+(b) the no-edge spread of its own trades, the rule separate looks already use (chosen: one rule, no new number).
+Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
+the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
+Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
+
+His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
+the rung registry, so no rung card claims `lab/ladder.py`) is now one more name in `tests/guards/test_lanes.py`'s
+`HUBS`, the files no open box may name. Driven (A7): a planted `lab/ladder.py` in rungs-trawl-range-form's files
+passed the old guard and failed the new one ('open boxes name hub files ... rungs-trawl-range-form: lab/ladder.py');
+the book as on main passes. No open box names it today. G30 (no file claimed by more open cards than its lane has
+slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
+13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
+each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).

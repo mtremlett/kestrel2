@@ -568,7 +568,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
-- [ ] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
+- [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
       hours roll to one 2h bar, and a 2h bar never crosses the session break
@@ -1410,7 +1410,9 @@ his PC with the desk's own client id (222), never 4001.
       desk's gate rightly refuses and the round names a fault that is the market, never the broker (pattern 20).
       Reproduce first (A2): a test plants a line whose live price is under the stop sized from its last close; the
       plan draws another line, or with none left names one plain refusal; never a second sizing path, never a
-      symbol named
+      symbol named. Same root in US (coordinator 503, 15:25 Thu 3 Dec): MSTR's stop sized at 75.573 from an 83.97
+      close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
+      0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
