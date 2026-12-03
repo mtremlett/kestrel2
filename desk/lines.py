@@ -243,7 +243,8 @@ WATCHED = tuple(
         ("AVGO", "Broadcom Inc.", "US11135F1012"),
     )
 )
-#: Ten London lines he named (his 12:4x, 29 Nov), studied and never traded (not in LINES): each
+#: Ten London lines he named (his 12:4x, 29 Nov) and 3ANT (his 3 Dec),
+#: studied and never traded (not in LINES): each
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
 #: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
 #: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail
@@ -269,6 +270,8 @@ STUDIED = tuple(
          "iShares S&P 500 Consumer Staples Sector UCITS ETF page", "IE00B40B8R38"),
         ("IESU", 1, "S&P 500 CAPPED 35/20 ENERGY", "iShares S&P 500 Energy Sector UCITS ETF page",
          "IE00B42NKQ00"),
+        ("3ANT", 3, "ANTHROPIC", "IBKR contract details, read 3 Dec 2026: LS 3X L ANTHROPIC ETP",
+         "XS3556798455"),
     )
 )  # fmt: skip
 #: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
