@@ -8,7 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from desk import strategy
+from desk import eponymous_zweig_breadth_thrust as zweig
+from desk import intraday, strategy
 from desk.store import Bar
 from desk.strategy import Action
 
@@ -45,3 +46,12 @@ def test_the_age_of_a_held_line_is_counted_from_the_books_fill_date(
     assert strategy.today({"A": bars}, held)[0].action is Action.HOLD
     filled = {"A": date(2020, 1, 3)}  #: sessions 3, 4, 5 of the hold: out on the third
     assert strategy.today({"A": bars}, held, opened=filled)[0].action is Action.SELL
+
+
+def test_every_rule_declares_a_hold_limit_from_its_own_sell_logic() -> None:
+    #: his ruling 21 Nov: a rule has a time limit only if its own sell logic has one; Zweig's
+    #: 230 sessions is the lone limit, every other rule sells on its signal or stop alone
+    rules = {**intraday._DAILY, **zweig.EPONYMOUS}
+    assert len(rules) == len(intraday._DAILY) + len(zweig.EPONYMOUS)
+    limits = {name: rule.declared.hold for name, rule in rules.items() if rule.declared.hold}
+    assert limits == {name: zweig.HOLD for name in zweig.EPONYMOUS}
