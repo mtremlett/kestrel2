@@ -584,7 +584,8 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     sunday = datetime(2025, 11, 9, 15, tzinfo=UTC)
     (tmp_path / "data").mkdir()
     keeper.main(tmp_path / "data", sunday, broker=Mock())
-    assert zoox in handed["keep"] and zoox in handed["rolled"]
+    assert zoox in handed["keep"]
+    assert handed["rolled"] == lines.TRADED  # the daily roll-up: the master's lines, no other
     assert "ZOOX: daily bars end None" in capsys.readouterr().err  # owed its daily bars
     asked: list[str] = []
 

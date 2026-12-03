@@ -346,7 +346,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done = [polled(home, now, minutes, ask)]
     else:
         done, missed = keep(home, now, TRADED, broker=broker or history.daily(now, home=home))
-        done += rolled(home / HOT, POLLED_LINES, now)  #: the polled lines' bars too
+        done += rolled(home / HOT, TRADED, now)
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
         if late := delays(home / HOT, TRADED, now):
