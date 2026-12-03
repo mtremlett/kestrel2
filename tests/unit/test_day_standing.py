@@ -19,6 +19,7 @@ from test_running import _desk
 from desk import (
     bar_rounds,
     book,
+    book_parts2,
     clearance,
     command,
     day,
@@ -713,4 +714,15 @@ def test_a_sale_is_on_the_side_that_held_the_line_whatever_id_sells_it(tmp_path:
         tmp_path, broker, Order("20251110-zoo_x-A-0800B", A, 1, *map(Decimal, (50, 1, 5))), ROOM
     )
     book.send(tmp_path, broker, orders.Sale("20251110-goflat-A", A, 1), ROOM)
+    assert [side for _, side in book.holders(tmp_path)] == [book.Side.ZOO] * 2
+
+
+def test_shares_adopted_onto_a_held_zoo_line_stay_the_zoos(tmp_path: Path) -> None:
+    """A stranger's shares bought onto a line the zoo holds never move it to the desk's side."""
+    broker = Pretend(BARS, {})
+    broker.open(MON)
+    book.send(
+        tmp_path, broker, Order("20251110-zoo_x-A-0800B", A, 1, *map(Decimal, (50, 1, 5))), ROOM
+    )
+    book_parts2.adopt(tmp_path, A, 4, Decimal(50), MON)
     assert [side for _, side in book.holders(tmp_path)] == [book.Side.ZOO] * 2

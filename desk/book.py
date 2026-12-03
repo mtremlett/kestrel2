@@ -163,11 +163,14 @@ def side_of(order_id: str) -> Side:
 def holders(root: Path) -> list[tuple[Fill, Side]]:
     """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
     zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
-    its holdings' worth always split by one key (a line with no buy before is the desk's)."""
-    held, out = dict[str, Side](), list[tuple[Fill, Side]]()
+    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
+    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's."""
+    held, shares, out = dict[str, Side](), Counter[str](), list[tuple[Fill, Side]]()
     for f in fills(root):
-        held[f.symbol] = side_of(f.order_id) if f.quantity > 0 else held.get(f.symbol, Side.DESK)
-        out.append((f, held[f.symbol]))
+        if f.quantity > 0 and shares[f.symbol] <= 0:
+            held[f.symbol] = side_of(f.order_id)
+        shares[f.symbol] += f.quantity
+        out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return out
 
 
