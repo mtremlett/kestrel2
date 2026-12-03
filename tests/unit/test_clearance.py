@@ -44,6 +44,13 @@ def test_a_line_held_under_the_desks_own_stop_for_exactly_its_shares_is_no_diffe
     zoo = replace(OURS, client=str(paper.ZOO_CLIENT))  # the zoo's stop is the desk's own too
     held = {"AAPL": 10}
     assert clearance.differences(Account((TEN,), (zoo,)), LISTED, held, (AAPL, IITU), DOOR) == ()
+    two = (
+        replace(OURS, shares=Decimal(9), left=Decimal(9)),
+        replace(zoo, broker_id="9", shares=Decimal(1), left=Decimal(1)),
+    )
+    assert clearance.differences(Account((TEN,), two), LISTED, held, (AAPL, IITU), DOOR) == ()
+    twice = (zoo, replace(zoo, broker_id="9"))  # two stops of the zoo's one client stay a fault
+    assert len(clearance.differences(Account((TEN,), twice), LISTED, held, (AAPL,), DOOR)) == 2
     with pytest.raises(ValueError, match="999"):  # the desk's own, on no line of the desk's
         clearance.differences(
             Account((), (replace(OURS, contract="999"),)), LISTED, {}, (AAPL,), DOOR
