@@ -8,10 +8,11 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping
 from decimal import Decimal
+from fractions import Fraction
 from functools import partial
 
 from desk.store import Bar
-from desk.strategy import ZERO, _Wilder, rsi
+from desk.strategy import ZERO
 from lab.block_base import Block, Kind, Param, Spot
 
 
@@ -84,20 +85,31 @@ class ZScore(_Beyond):
 
 
 class _Rsi:
-    """Wilder's `n`-bar RSI of the close, bar by bar: None until `n` changes have been seen."""
+    """Wilder's `n`-bar RSI of the close, bar by bar, in exact fractions: None until `n` changes
+    have been seen. Never rounded, so equal RSIs are equal and one on its level is on it."""
 
     def __init__(self, n: int) -> None:
-        self._gain, self._loss = _Wilder(n), _Wilder(n)
+        self._n, self._seen = n, 0
+        self._gain = self._loss = Fraction(0)
         self._last: Decimal | None = None
 
-    def add(self, close: Decimal) -> Decimal | None:
-        """The RSI with this close, the last one."""
+    def add(self, close: Decimal) -> Fraction | None:
+        """The RSI with this close, the last one; 100 while nothing has been lost."""
         last, self._last = self._last, close
         if last is None:
             return None
-        gain = self._gain.add(max(close - last, ZERO))
-        loss = self._loss.add(max(last - close, ZERO))
-        return None if gain is None or loss is None else rsi(gain, loss)
+        change, n, self._seen = Fraction(close - last), self._n, self._seen + 1
+        gain, loss = max(change, Fraction(0)), max(-change, Fraction(0))
+        if self._seen > n:  # each change weighted 1/n
+            self._gain, self._loss = (
+                (self._gain * (n - 1) + gain) / n,
+                (self._loss * (n - 1) + loss) / n,
+            )
+        else:  # the plain average of the first n
+            self._gain, self._loss = self._gain + gain / n, self._loss + loss / n
+        if self._seen < n:
+            return None
+        return Fraction(100) if not self._loss else 100 * self._gain / (self._gain + self._loss)
 
 
 class RsiOver(Block):
@@ -105,7 +117,7 @@ class RsiOver(Block):
     no loss yet it is 100, and an RSI of exactly `pct` is not over (`RsiUnder`'s mirror)."""
 
     def __init__(self, n: int, pct: int) -> None:
-        self._rsi, self._pct = _Rsi(n), Decimal(pct)
+        self._rsi, self._pct = _Rsi(n), pct
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
@@ -121,7 +133,7 @@ class StochRsi(Block):
 
     def __init__(self, n: int, pct: int, over: bool) -> None:
         self._rsi, self._pct, self._over = _Rsi(n), pct, over
-        self._values: deque[Decimal] = deque(maxlen=n)
+        self._values: deque[Fraction] = deque(maxlen=n)
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""

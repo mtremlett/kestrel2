@@ -12,7 +12,7 @@ import numpy as np
 
 from lab.fast_bands import Params
 from lab.fast_parts import Fire
-from lab.grid import Bools, Floats, Prices, _late, _sure, _wilder, _windows
+from lab.grid import Bools, Floats, Prices, TooClose, _late, _sure, _wilder, _windows
 
 
 def _sums(values: Floats, n: int, over: bool) -> tuple[Floats, Floats, Floats]:
@@ -76,9 +76,12 @@ def _rsi_over(p: Prices, params: Params) -> Bools:
 def _stoch_rsi(p: Prices, params: Params, over: bool) -> Bools:
     """Chande and Kroll's Stoch RSI over (under) `pct`: 100 (RSI - lowest) - pct (highest -
     lowest) over (under) 0, over the last `n` RSIs. A window of RSIs all exactly 100 or 0 (no
-    fall, or no rise, yet) is flat and fires nothing; any other spread must be sure of 0."""
+    fall, or no rise, yet) is flat and fires nothing; any other spread must be sure of 0. A ratio
+    of prices, it is sure only of exact changes (whole prices) and a sum the float still holds."""
     n, pct = int(params["n"]), int(params["pct"])
     gain, loss, lost, gained = _gains(p, n)
+    if not p.whole or (lost & (gain + loss < np.finfo(np.float64).tiny)).any():
+        raise TooClose("a Stoch RSI of changes the float cannot hold exactly")
     value = np.where(lost, 100 * gain / np.where(lost, gain + loss, 1.0), 100.0)
     window = _windows(value, n)
     high, low = window.max(axis=1), window.min(axis=1)
