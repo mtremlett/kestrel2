@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +15,7 @@ from desk import keeper as rounds
 from desk.history_write import clashes, held, keeper, main, roll
 from desk.lines import LINES, Line
 from desk.rollup import Candle
-from desk.spans import EPOCH
+from desk.spans import EPOCH, Five, Timed
 from desk.store import Bar, Refused
 
 LINE = next(line for line in LINES if line.symbol == "VUAG")
@@ -193,3 +194,31 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The greenkeeper's roll-up held the write lock for its whole history (833 s on 3 Dec), so the
+    keeper's round, waiting 5 s, was refused: now no round of it writes more than ROUND bars, and
+    the lock is free between rounds for a keeper's own."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    keep(LINE, "1m", tuple(
+        Candle(open_ + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+        for n in range(40)))  # fmt: skip
+    sizes: list[int] = []
+    real = bars.Round.timed
+
+    def spy(self: bars.Round, line: Line, span: str, given: Iterable[Timed]) -> int:
+        part = list(given)
+        sizes.append(len(part))
+        return real(self, line, span, part)
+
+    monkeypatch.setattr(bars.Round, "timed", spy)
+    monkeypatch.setattr("desk.history_write.ROUND", 3)
+    assert (
+        roll(live, LINE, open_ + timedelta(days=1)) == 20 + 4 + 8
+    )  # twenty 2m, four 10m, eight 5m
+    assert max(sizes) <= 3 and len(sizes) >= 8
+    assert bars.keep(live, {LINE: [Five(open_, PRICE, PRICE, PRICE, PRICE, 9)]}) == {LINE: ()}

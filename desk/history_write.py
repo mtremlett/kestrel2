@@ -62,6 +62,7 @@ HOURLY = ("1h", "4h")  #: the timeframes built from held 30-minute bars, not ask
 HALF = timedelta(minutes=30)
 FROM_ONE = ("2m", "10m")  #: the timeframes built from held one-minute bars
 FROM_FIVE = ("15m", "30m")  #: the timeframes built from held five-minute bars
+ROUND = 5000  #: bars one roll-up round writes: the store's write lock is never held for more (B3)
 ROLL_REACH = timedelta(weeks=2)  #: a round's reach: the longest rolled span (1wk) and one more
 
 
@@ -121,8 +122,9 @@ def _made(path: Path, line: Line, now: datetime, since: datetime) -> dict[str, l
 
 def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
     """Build the line's 1h, 4h and weekly bars from the 30-minute and daily bars the database
-    holds from since and add them: a bar already held, pulled or not, stays. Says how many
-    landed."""
+    holds from since and add them: a bar already held, pulled or not, stays. Each round writes at
+    most ROUND bars, so a keeper's round waits only for one of them, never for the whole history.
+    Says how many landed."""
     made = _made(path, line, now, since)
     landed = 0
     for source, frames in (
@@ -131,11 +133,16 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
-            landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
-        landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                                     for c in made["5m"]))  # fmt: skip
+        for frame in frames:
+            for at in range(0, max(len(made[frame]), 1), ROUND):
+                with bars.writing(path, source) as round_:
+                    part = made[frame][at : at + ROUND]
+                    landed += round_.timed(line, frame, (_timed(frame, c) for c in part))
+    for at in range(0, max(len(made["5m"]), 1), ROUND):
+        with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
+            part = made["5m"][at : at + ROUND]
+            landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+                                         for c in part))  # fmt: skip
     return landed
 
 
