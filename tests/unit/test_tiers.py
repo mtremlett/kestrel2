@@ -24,9 +24,10 @@ def test_held_then_signalled_then_watched_fill_the_allowance_and_the_overflow_fa
     )  # watched, not London: daily
 
 
-def test_a_name_moves_tier_when_its_position_goes() -> None:
+def test_a_line_moves_tier_as_it_gains_or_loses_a_signal() -> None:
     assert tiers.place(["AAA"], held=["AAA"])["AAA"].tier is Tier.A
-    assert tiers.place(["AAA"])["AAA"].tier is Tier.C
+    assert tiers.place(["AAA"], signalled=["AAA"])["AAA"].tier is Tier.A
+    assert tiers.place(["AAA"])["AAA"].tier is Tier.C  # position and signal both gone
 
 
 def test_a_stray_name_and_the_unbought_vendor_are_refused() -> None:
