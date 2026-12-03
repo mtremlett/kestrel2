@@ -166,6 +166,23 @@ def count(register: Path, question: str) -> int:
     return len(_asked(_read(register)[0], question))
 
 
+def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
+    """EASING 1 (R-RUNNER-225, his 16 Nov yes): THE RULE'S FAMILY, every trial of it ever entered
+    in these registers under any question: the rule at any code (its hash in the name) and each
+    variant of its grid (`rule[...]`), abandoned sets included, for no trial is ever taken out.
+    The caller hands every register the desk keeps; a rule's lines alone hide its failed grids."""
+    if not registers or not rule.strip():
+        raise ValueError(f"{rule!r} in {len(registers)} registers: no family to count")
+    kin = {
+        trial
+        for register in registers
+        for entered in _read(register)[0].values()
+        for trial in entered
+        if trial == rule or trial.startswith((f"{rule} ", f"{rule}["))
+    }
+    return frozenset(kin)
+
+
 def correct(register: Path, question: str, verdicts: Sequence[Verdict]) -> tuple[Corrected, ...]:
     """The luck rung's correction of these verdicts, for every trial the register holds on
     the question: the verdicts are among them, and the rest count as trials without one."""
