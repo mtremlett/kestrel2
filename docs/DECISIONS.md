@@ -3367,3 +3367,18 @@ the book as on main passes. No open box names it today. G30 (no file claimed by 
 slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+
+## 3 Dec - his Trading 212 watchlist joins the zoo (money-zoo-his-watchlist)
+
+His words, Thu 3 Dec, through the operator's own session: "i need the zoo strategies working by 8am tomorrow ... on
+these tickers", his 42 exchange names plus VIX/VOLX, TECH100, USA500, XAUUSD, XAGUSD, BTC and ETH. Options: (a) a
+second list beside the lab's 29 Nov WATCHLIST; (b) one list in the master, `desk/lines.py` HIS_WATCHLIST, which the
+lab's WATCHLIST becomes (desk/ may not import lab/). Chosen (b), pattern 8: one home. It supersedes his 29 Nov 22
+for the lab's watchlist (IBIT and PLTR stay studied in UNIVERSE) and, for his ten studied lines, the 30 Nov wait on a
+cited ISA record: his 3 Dec words name them, so the zoo takes them unless the master marks them no-ISA. New lines
+(3LSI WXBT 5SPY MAG5 SSLN SPLT IISU IHCU 3ANT DAGB 3CON 3TSL, and ANT on NASDAQ) are recorded as the paper broker's
+contract details gave them at 17:5x (client 251, questions only): ISIN, and leverage from the broker's description.
+Held out, named: SPY, QQQ (reference series, no UK retail customer), IB1T (the master marks it no ISA), SMH (a US fund
+no UK retail customer can buy), LPLA (two securities under the name, his unrecorded), and the seven that are no share.
+Paper only, one share, behind ZOO_ON, the one risk gate; a MACHINERY TEST, never evidence (B6).
+

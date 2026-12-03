@@ -16,7 +16,7 @@ import pytest
 from desk import bars as database
 from desk import store, venues
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
+from desk.lines import HIS_WATCHLIST, LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar
 from lab import universe
 
@@ -311,12 +311,10 @@ def test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason()
     assert not set(universe.RETIRED) & {line.symbol for line in universe.UNIVERSE}
 
 
-def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
-    """His 12:4x, 29 Nov: the 22 lines he named, one list the greenkeeper keeps whole."""
-    his = "3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG"
-    assert [ln.symbol for ln in universe.WATCHLIST] == (his + " ICDU IUSU ICSU IESU PLTR").split()
-    master = {ln.symbol: ln for ln in (*LINES, *STUDIED)}
-    assert all(master.get(ln.symbol, ln) is ln for ln in universe.WATCHLIST), "one home of facts"
+def test_his_watchlist_is_one_list_the_masters_own_lines() -> None:
+    """His 3 Dec watchlist, read from the master's one home (desk/lines.py HIS_WATCHLIST), so the
+    zoo and the lab read one list, never a second (pattern 8)."""
+    assert universe.WATCHLIST is HIS_WATCHLIST and "3ANT" in {ln.symbol for ln in HIS_WATCHLIST}
     us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
-    assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
+    assert us == {"QQQ", "SPY", "MSTR", "SPCX", "MU", "NVDA", "AMD", "ANT", "TSLA"}
     assert not set(STUDIED) & set(universe.UNIVERSE), "being watched widens no study"

@@ -9,7 +9,10 @@ from decimal import Decimal
 import pytest
 
 from desk.lines import (
+    ADDED,
     ADJUSTED,
+    HELD_OUT,
+    HIS_WATCHLIST,
     LINES,
     NO_TAX,
     POLLED_LINES,
@@ -153,3 +156,15 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     every = (*LINES, *STUDIED, *POLLED_LINES)
     assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
     assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"
+
+
+def test_his_watchlist_is_the_masters_own_lines_each_new_one_as_the_broker_lists_it() -> None:
+    """His 3 Dec watchlist: each name a line of the master or held out with its reason; a new
+    line carries the broker's ISIN, and its leverage from the broker's own description."""
+    assert len(HIS_WATCHLIST) == len({ln.symbol for ln in HIS_WATCHLIST}) == 40
+    assert set(ADDED) <= set(HIS_WATCHLIST) and set(STUDIED) <= set(HIS_WATCHLIST)
+    assert all(ln.source.startswith("IBKR contract details") and ln.isin for ln in ADDED)
+    assert all(f"{ln.leverage}X" in ln.source for ln in ADDED if ln.leverage > 1)
+    every = (*LINES, *STUDIED, *ADDED)
+    assert len({ln.isin for ln in every}) == len(every), "one ISIN, one line"
+    assert all(HELD_OUT.values()) and not set(HELD_OUT) & {ln.symbol for ln in every}

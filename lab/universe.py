@@ -28,7 +28,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
+from desk.lines import HIS_WATCHLIST, LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import HEAVY as HEAVY
@@ -228,16 +228,10 @@ YARDSTICKS = _lines("LSE", "GBP", "ISF")
 UNIVERSE = tuple(
     dict.fromkeys(SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + FTSE350 + ETFS + YARDSTICKS)
 )
-#: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
-#: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
-#: every span. Not in UNIVERSE: being watched widens no study.
-WATCHLIST = tuple(
-    map(
-        {ln.symbol: ln for ln in (*UNIVERSE, *STUDIED, *LINES)}.__getitem__,
-        """3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG
-        ICDU IUSU ICSU IESU PLTR""".split(),
-    )
-)
+#: HIS LINES: his watchlist of 3 Dec, the master's one home of it (desk/lines.py HIS_WATCHLIST),
+#: which supersedes the 22 he named on 29 Nov (IBIT and PLTR stay studied in UNIVERSE). Not in
+#: UNIVERSE: being watched widens no study.
+WATCHLIST = HIS_WATCHLIST
 #: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
 #: traded: a reference series (R-RUNGS-5, R-PAPER-16), kept apart from the traded bars above.
 REFERENCE = tuple(line for line in ETFS if line.symbol == "SPY")
