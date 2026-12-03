@@ -527,7 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT needs a contract-details read on paper port 4002 before it joins STUDIED and WATCHLIST.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
