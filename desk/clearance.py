@@ -18,7 +18,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from desk import book, listing, paper, reports
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.orders import Refused
 from desk.paper import Account, Resting
@@ -161,11 +161,11 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     raised and leaves it begun, as does a record changed under it (another check ran beside)."""
     begun = Check(now, None)
     _keep(root, (*checks(root), begun))
-    listings = listing.kept(root, now, LINES, door)
+    listings = listing.kept(root, now, TRADED, door)
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
     held = book.positions(root)
     settling = frozenset(held) if str(door.client) == CONFORMANCE else frozenset()
-    found = differences(paper.read(door), listings, held, LINES, door, theirs, settling)
+    found = differences(paper.read(door), listings, held, TRADED, door, theirs, settling)
     record = checks(root)
     if record[-1:] != (begun,):
         raise ValueError(f"{root / CHECKS}: another check ran beside the one begun at {now}")

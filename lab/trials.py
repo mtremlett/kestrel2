@@ -170,9 +170,11 @@ def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
     """EASING 1 (R-RUNNER-225, his 16 Nov yes): THE RULE'S FAMILY, every trial of it ever entered
     in these registers under any question: the rule at any code (its hash in the name) and each
     variant of its grid (`rule[...]`), abandoned sets included, for no trial is ever taken out.
-    The caller hands every register the desk keeps; a rule's lines alone hide its failed grids."""
+    A variant's family is its row's. The caller hands every register the desk keeps; a rule's
+    lines alone hide its failed grids."""
     if not registers or not rule.strip():
         raise ValueError(f"{rule!r} in {len(registers)} registers: no family to count")
+    rule = rule.partition("[")[0]
     kin = {
         trial
         for register in registers

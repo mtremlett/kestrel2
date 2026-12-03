@@ -142,9 +142,11 @@ def test_a_pooled_cell_is_judged_among_its_rules_lines_eased_or_not(
         (ladder.FIRST.tag, 1),
         [None],
         datetime(2026, 11, 14, tzinfo=UTC),
+        tmp_path,
     )
     (row,) = ladder_pool._group(task)
     assert "error" not in row and "answer" in row
+    assert "times 1 trials" in row["rungs"]["luck"][1], "its family, from the folder's registers"
 
 
 def test_the_pool_yields_memory_with_fewer_tasks_at_once_down_to_one_and_grows_back() -> None:
