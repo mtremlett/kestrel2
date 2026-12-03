@@ -293,6 +293,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
 ### DATA
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect ticked: SimCity's gap scenario holds the loss limit at collect. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise now judged by every blocker and both ids. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked by a second RUNGS test; nothing deleted. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2799 SimCity gap-limit promise judged against the buy price, not the prior close. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2569 money-again-carried: an again round's carried orders stay owed (desk/rounds.py, 3 lines).
@@ -1349,3 +1353,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2784 RUNGS R-RUNNER-500 measured: Faber off by a month's lag (7.82% vs 10.18%), waits on MONEY and DATA.
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2798 RUNGS rungs-published-specs: spec-only published rows count as wired; #2710 unblocked.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2802 PAPER paper-door-free ticked: the second order of a step no longer meets client id in use.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2783 DATA data-clash-said-once met: QQQ 27 Nov 17:55 no longer raised every five minutes.

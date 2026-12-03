@@ -42,8 +42,8 @@ attempt does not restore it the commit is reverted, never patched over.
 **8. Two homes for one fact.** The same number, list or rule written down in two places,
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
-→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
-own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
+→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twins: `lab/promotion.py` kept its own excuses for a ladder
+row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`); `desk/watch.py` told him what it did not do (#2065, #2836: `test_an_emergency_parks_its_line_with_no_hand`).
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
@@ -149,7 +149,7 @@ write each shared file, readers and writer under one lock; never a retry or a sl
 **20. A gate that can never open.** A rule correct where written blocks its purpose where it
 runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/running.py` set London
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
-`desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov); one line's
+`desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
 whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187).
 → *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.

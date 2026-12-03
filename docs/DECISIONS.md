@@ -3361,3 +3361,25 @@ so it prices that leg at about 2.25 pounds, a quarter short. The fix is in desk/
 Options for the lowness of cost: (a) keep the fixed plan (recommended: it is what the account is on; the zoo is a
 machinery test, B6); (b) ask IBKR for the tiered plan, which is spending and his alone, so default no.
 Test: `test_the_fee_schedule_is_the_plan_the_paper_account_charges`.
+
+## 3 Dec - easing 1's family counted from the registers, wiring owed (RUNGS lane, rungs-family-register)
+R-RUNNER-225 easing 1 (his 16 Nov 19:20 yes): a cell's luck and deflation count every variant of its rule's
+family ever run. Built: `trials.family(registers, rule)`, every trial of the rule in every register handed, under
+any question (the rule at any code hash, each grid variant `rule[...]`, abandoned sets included; `rule_x` is no
+kin of `rule`), and `deflated.judge_family(verdicts, family)`: the luck rung counts the whole family (printed on the
+verdict as "times N trials"), and the deflated bar counts each family trial outside the set as a look of its own.
+Options where only one look has returns: (a) refuse, as `Clustered.spread` does (every one-line rule a FAULT);
+(b) the no-edge spread of its own trades, the rule separate looks already use (chosen: one rule, no new number).
+Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
+the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
+Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
+
+His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
+the rung registry, so no rung card claims `lab/ladder.py`) is now one more name in `tests/guards/test_lanes.py`'s
+`HUBS`, the files no open box may name. Driven (A7): a planted `lab/ladder.py` in rungs-trawl-range-form's files
+passed the old guard and failed the new one ('open boxes name hub files ... rungs-trawl-range-form: lab/ladder.py');
+the book as on main passes. No open box names it today. G30 (no file claimed by more open cards than its lane has
+slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
+13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
+each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
