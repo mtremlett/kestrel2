@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from enum import Enum
 from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
@@ -146,14 +147,32 @@ Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, t
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
 
+class Side(Enum):
+    """WHOSE A FILL OR HOLDING IS, decided once, from the order id (his 22 Nov ruling): the zoo's
+    (orders.is_zoo), or the desk's, whose side an INCUBATE rule's fills also fall on."""
+
+    DESK = "desk"
+    ZOO = "zoo"
+
+
+def side_of(order_id: str) -> Side:
+    """The side an order, a fill or the stop it left falls on."""
+    return Side.ZOO if is_zoo(order_id) else Side.DESK
+
+
+def owners(root: Path) -> dict[str, Side]:
+    """The side of each line, by its last buy's (a line with no buy is the desk's)."""
+    return {f.symbol: side_of(f.order_id) for f in fills(root) if f.quantity > 0}
+
+
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
-    """THE ZOO STANDS APART (his 22 Nov ruling): of the lines held, those of the order's own side,
-    the zoo's (orders.is_zoo) or the desk's, by the side of each line's last buy (a line with no
-    buy of the desk's records is the desk's). The gate counts a buy's holdings and room by it; a
-    sale (its rule's, a stop's or go flat's) meets the whole book, so every share can be sold."""
-    owner = {f.symbol: is_zoo(f.order_id) for f in fills(root) if f.quantity > 0}
-    zoo = is_zoo(order_id)
-    return {symbol: shares for symbol, shares in held.items() if owner.get(symbol, False) == zoo}
+    """THE ZOO STANDS APART (his 22 Nov ruling): of the lines held, those of the order's own side.
+    The gate counts a buy's holdings and room by it; a sale (its rule's, a stop's or go flat's)
+    meets the whole book, so every share can be sold."""
+    owner, mine = owners(root), side_of(order_id)
+    return {
+        symbol: shares for symbol, shares in held.items() if owner.get(symbol, Side.DESK) is mine
+    }
 
 
 def send(
@@ -387,28 +406,30 @@ def differences(
     )
 
 
-def positions(root: Path, upto: date = date.max) -> dict[str, int]:
-    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line."""
+def positions(root: Path, upto: date = date.max, *, counted: int | None = None) -> dict[str, int]:
+    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line;
+    given counted, only the first of those dated by the day (what a record then counted)."""
     held: dict[str, int] = {}
-    for fill in fills(root):
-        if fill.day <= upto:
-            held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
+    for fill in [f for f in fills(root) if f.day <= upto][:counted]:
+        held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
     if short := sorted(symbol for symbol, shares in held.items() if shares < 0):
         raise ValueError(f"the ledger sells more than it bought of {short}: the desk is long only")
     return {symbol: shares for symbol, shares in sorted(held.items()) if shares}
 
 
 def dealt(
-    root: Path, lines: Iterable[Line], day: date, last: date, counted: int
+    root: Path, lines: Iterable[Line], day: date, last: date, counted: int, only: Side | None = None
 ) -> tuple[Decimal, Charges]:
     """A DAY'S DEALING, in pounds: sales less buys and every cost of the fills its record is the
-    first to count: those dated after the last record's day, and any that came late."""
+    first to count: those dated after the last record's day, and any that came late; of one
+    side's fills alone if only names it."""
     pounds, ledger = _priced(root, lines), fills(root)
     old = [fill for fill in ledger if fill.day <= last]
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    return _moved(pounds, fresh, Decimal(0), Charges(*(Decimal(0),) * 5))
+    mine = [f for f in fresh if only is None or side_of(f.order_id) is only]
+    return _moved(pounds, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
 
 
 def _moved(

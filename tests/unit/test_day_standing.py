@@ -221,8 +221,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     )
     book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[13:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[13:]]]
+    old = [*day.HEADER[:11], *day.HEADER[15:]]  #: the header written before FX, by place
+    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[15:]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 
@@ -641,3 +641,63 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     monkeypatch.setattr(book, "collect", collect)
     running._collect(replace(desk, rates=lambda _: {"GBP": Decimal(1)}), Mock(), sunday)
     assert zoox in collect.call_args.args[2]  # its stop's gap past the loss limit is checked
+
+
+def _kept_two_days(root: Path, zoo_close: int | None) -> None:
+    """Monday: a desk buy, an INCUBATE buy, a zoo buy held and a zoo round trip. Tuesday: the desk's
+    two fall by 60 pounds, the zoo's one to zoo_close (None: no Tuesday bar)."""
+    inc, dk, zo, tr = (Line(s, "LSE", "GBP", 1) for s in "IDZT")
+
+    def bar(on: date, low: int, close: int) -> Bar:
+        return Bar(on, Decimal(50), Decimal(51), Decimal(low), Decimal(close), 9)
+
+    def bars(tuesday: int | None) -> tuple[Bar, ...]:
+        """Monday closes at 50; Tuesday at the close given, or has no bar."""
+        mon = bar(MON, 49, 50)
+        return (mon,) if tuesday is None else (mon, bar(TUE, min(tuesday, 49), tuesday))
+
+    archive = {
+        inc: bars(49),
+        dk: bars(45),
+        zo: bars(zoo_close),
+        tr: bars(50),
+        YARDSTICK: (bar(MON - timedelta(3), 49, 50), *bars(50)),
+    }
+    broker = Pretend(archive, {})
+    book.record_rates(root, MON, {"GBP": Decimal(1)})
+    book.record_rates(root, TUE, {"GBP": Decimal(1)})
+    broker.open(MON)
+    for order_id, line, size in (
+        ("20251110-trend-D", dk, 10),
+        ("20251110-inc_x-I", inc, 10),
+        ("20251110-zoo_x-Z-0800B", zo, 1),
+        ("20251110-zoo_x-T-0800B", tr, 1),
+    ):
+        book.send(root, broker, Order(order_id, line, size, *map(Decimal, (50, 1, 5))), ROOM)
+    book.send(root, broker, orders.Sale("20251110-zoo_x-T-0800S", tr, 1), ROOM)
+    day.publish(root, archive, broker, ROOM, MON)
+    broker.open(TUE)
+    day.publish(root, archive, broker, ROOM, TUE)
+
+
+@pytest.mark.parametrize("zoo_close", [10, None])
+def test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss(
+    tmp_path: Path, zoo_close: int | None
+) -> None:
+    """Pins money-zoo-costs-apart: a mixed day (desk, INCUBATE and zoo fills, the zoo's close
+    perhaps refused) leaves the desk's loss its own, 60 pounds and never under it."""
+    _kept_two_days(tmp_path, zoo_close)
+    first, last = day.records(tmp_path)
+    ours, theirs = (
+        day.standing(tmp_path, TUE + timedelta(1)),
+        day.standing(tmp_path, TUE + timedelta(1), True),
+    )
+    assert last.own == Decimal(-60) and ours.day_loss == 60, "the desk's two lines fell by 60"
+    assert (
+        first.own is not None and ours.week_loss == 60 - first.own
+    ), "the week: Monday's own costs, Tuesday's fall"
+    assert (last.zoo is None) == (zoo_close is None), "a zoo line owed its close withholds its side"
+    assert last.profit == (
+        None if zoo_close is None else last.own + (last.zoo or 0)
+    ), "sides add up"
+    assert theirs.day_loss == (0 if zoo_close is None else 40), "its open buy marked 40 down"

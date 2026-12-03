@@ -26,15 +26,30 @@ def is_owed(mismatch: str) -> bool:
 
 
 def worth(
-    root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date
+    root: Path,
+    archive: Mapping[Line, Sequence[Bar]],
+    upto: date,
+    only: book.Side | None = None,
+    counted: int | None = None,
 ) -> tuple[Decimal, tuple[str, ...]]:
     """What the lines held at a day's end that have their close were worth, in pounds: each at
     its close then, at the rate kept for that very day. A held line owed its close is named
     (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
-    the next record opens from the last that carried one. A missing rate still stops the day."""
+    the next record opens from the last that carried one. A missing rate still stops the day.
+    Of one side's lines alone if only names it (its missing rate named, not stopping the day),
+    and of the fills a record counted (counted)."""
     lines, priced, refused = {line.symbol: line for line in archive}, [], []
-    for s, shares in book.positions(root, upto).items():
-        rate = book.rate(root, lines[s].currency, upto)
+    owner = book.owners(root)
+    for s, shares in book.positions(root, upto, counted=counted).items():
+        if only is not None and owner.get(s, book.Side.DESK) is not only:
+            continue
+        try:
+            rate = book.rate(root, lines[s].currency, upto)
+        except ValueError:
+            if only is None:  #: the whole book's missing rate stops the day; a side's is named
+                raise
+            refused.append(f"{s}: no {lines[s].currency} rate kept for {upto}")
+            continue
         try:
             priced.append(shares * close(archive, lines[s], upto) * rate)
         except CloseOwed:
