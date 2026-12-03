@@ -46,6 +46,9 @@ def test_a_gap_or_a_partial_interval_is_not_written() -> None:
 def test_no_bar_crosses_the_session_break() -> None:
     day = [minute(n) for n in range(510)]  # the whole 8h30 session
     assert [c.start for c in rollup("LSE", day, "4h")] == [OPEN, OPEN + timedelta(hours=4)]
+    two = rollup("LSE", day, "2h")  # four whole 2h bars; 16:00-18:00 would pass the close
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert two[0].volume == 120 * minute(0).volume
     last = rollup("LSE", day, "1h")[-1]  # 16:00-17:00 would pass the 16:30 close
     assert last.start == OPEN + timedelta(hours=7)
     assert len(rollup("LSE", day, "30m")) == 17
