@@ -649,10 +649,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
-- [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
+- [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
+      Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
