@@ -47,7 +47,7 @@ from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
 from desk.day_zoo import _zoo_full as _zoo_full
 from desk.halt import Blocker
-from desk.lines import YARDSTICK, Line
+from desk.lines import LINES, TRADED, YARDSTICK, Line
 from desk.orders import (
     Order,
     Refused,
@@ -192,7 +192,7 @@ def trade(
         raise ValueError(f"{day}: no rate in pounds for {unpriced}; nothing sent")
     _unread(root, tuple(archive), due, day)
     decided = strategy.today(
-        {symbol: archive[line] for symbol, line in due.items()},
+        {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
         opened={f.symbol: f.day for f in book.fills(root) if f.quantity > 0},
     )
@@ -204,6 +204,13 @@ def trade(
         _unreached(root, day, decided, sent, dead)
         raise
     return tuple(sent[first:])
+
+
+def _desks(due: Mapping[str, Line]) -> dict[str, Line]:
+    """The lines due today the desk's own rules decide on: all but those the master trades beyond
+    the desk's own lines (lines.TRADED), which the zoo's rules alone trade (_zoo)."""
+    zoos = {x.symbol for x in TRADED} - {x.symbol for x in LINES}
+    return {symbol: line for symbol, line in due.items() if symbol not in zoos}
 
 
 def _stand_down(

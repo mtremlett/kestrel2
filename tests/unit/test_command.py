@@ -40,7 +40,7 @@ from desk import (
     running_notes,
     venues,
 )
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.messenger_parts import SMTP
 from desk.store import Answer, Bar, Refused
 
@@ -86,9 +86,11 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         history, "daily", lambda _now, **_kw: lambda lines, _day: {n: ibkr[n] for n in lines}
     )
 
-    def saved(home: Path, day: date) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+    def saved(
+        home: Path, day: date, lines: Sequence[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
         ASKED.append((home, day))
-        return {n: fetch(n, day) for n in LINES}, set()
+        return {n: fetch(n, day) for n in lines}, set()
 
     patch.setattr(keeper, "saved", saved)
     patch.setattr(keeper, "pound", lambda _home, _day: Decimal("0.800000"))
@@ -184,7 +186,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         raise ConnectionRefusedError
 
     monkeypatch.setattr(paper, "dial", shut)  # a Gateway that does not answer, and no prices
-    monkeypatch.setattr(keeper, "saved", lambda _home, _day: ({n: () for n in LINES}, set()))
+    monkeypatch.setattr(keeper, "saved", lambda _home, _day, lines: ({n: () for n in lines}, set()))
     assert _run(tmp_path, MON + timedelta(minutes=2), "--preflight", **KEYS) == 1
     line = capsys.readouterr().out
     assert "the Gateway: ConnectionError: The paper Gateway does not answer: its port" in line

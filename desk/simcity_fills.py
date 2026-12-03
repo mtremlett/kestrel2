@@ -16,7 +16,7 @@ from pathlib import Path
 
 from desk import book, command, keeper, orders, strategy
 from desk.broker import Fill
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.orders import Refused, Settings
 from desk.store import Bar
 from desk.strategy import Action
@@ -101,7 +101,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
     """THE COMMAND: the desk's ledger replayed from the saved store; 1 if any fill differs."""
     now, data = datetime.now(UTC), Path(env["KESTREL2_DATA"])
     root = data / command.ROOT
-    saved, _parked = keeper.saved(data, now.date(), LINES)
+    saved, _parked = keeper.saved(data, now.date(), TRADED)
     found = replay(
         saved,
         book.fills(root),
