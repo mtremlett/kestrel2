@@ -9,8 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, store_parts, venues
-from desk.lines import Line
-from desk.orders import pennies
+from desk.broker import Fill
+from desk.lines import YARDSTICK, Line
+from desk.orders import Charges, is_zoo, pennies
 from desk.store import Bar
 
 NO_CLOSE_OWED = ": no close owed"  #: no comma: the record is a comma file; one home for the wording
@@ -26,20 +27,109 @@ def is_owed(mismatch: str) -> bool:
 
 
 def worth(
-    root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date
+    root: Path,
+    archive: Mapping[Line, Sequence[Bar]],
+    upto: date,
+    held: Mapping[str, int] | None = None,
 ) -> tuple[Decimal, tuple[str, ...]]:
     """What the lines held at a day's end that have their close were worth, in pounds: each at
     its close then, at the rate kept for that very day. A held line owed its close is named
     (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
-    the next record opens from the last that carried one. A missing rate still stops the day."""
+    the next record opens from the last that carried one. A missing rate still stops the day.
+    held: the shares to price, the whole book's by default."""
     lines, priced, refused = {line.symbol: line for line in archive}, [], []
-    for s, shares in book.positions(root, upto).items():
+    for s, shares in (book.positions(root, upto) if held is None else held).items():
         rate = book.rate(root, lines[s].currency, upto)
         try:
             priced.append(shares * close(archive, lines[s], upto) * rate)
         except CloseOwed:
             refused.append(s + NO_CLOSE_OWED)
     return sum(priced, Decimal(0)), tuple(refused)
+
+
+def market(
+    archive: Mapping[Line, Sequence[Bar]], capital: Decimal, since: date, day: date
+) -> Decimal:
+    """What the capital would have earned simply holding the yardstick from since to day."""
+    return pennies(
+        capital * (close(archive, YARDSTICK, day) / close(archive, YARDSTICK, since) - 1)
+    )
+
+
+def beside(
+    root: Path,
+    archive: Mapping[Line, Sequence[Bar]],
+    day: date,
+    capital: tuple[Decimal, Decimal],
+    last: tuple[date, int],
+    withheld: bool,
+) -> tuple[Decimal | None, Decimal | None, Decimal | None, Decimal | None]:
+    """WHAT A RECORD KEEPS BESIDE ITS PROFIT, each to the penny: the heat, the currency's gain
+    (BIC-04), the idle interest (BIC-03: capital and the yearly rate) and the zoo's part of the
+    profit (last: the record it carries on from, its day and its count), none if withheld."""
+    split = fx_split(root, archive, day)
+    earned = idle_interest(root, archive, day, *capital)
+    zoo = None if withheld else pennies(zoo_day(root, archive, day, *last))
+    fx = None if split is None else pennies(split[0] + split[2])
+    return heat(root, archive, day), fx, None if earned is None else pennies(earned), zoo
+
+
+def zoo_day(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, since: date, counted: int
+) -> Decimal:
+    """THE ZOO'S PART OF A RECORD'S PROFIT (his 22 Nov ruling, the zoo stands apart): its holdings'
+    change in worth since the record before (as that record counted them), plus its cash, less
+    its costs, over the very fills the whole book's day counts: the round trips closed AND the
+    buys still open. One pricing path, the book's (worth, book.dealt's own pricing)."""
+    ledger, lines = book.fills(root), tuple(archive)
+    owned = _zoo_part(ledger)
+    old = [o for f, o in zip(ledger, owned, strict=True) if f.day <= since]
+    fresh = old[counted:] + [o for f, o in zip(ledger, owned, strict=True) if since < f.day <= day]
+    mine = [o for o in fresh if o is not None]
+    pounds = book._priced(root, lines, [f for f, _ in mine])  # noqa: SLF001 - the book's one pricing
+    cash, costs = Decimal(0), Charges(*(Decimal(0),) * 5)
+    for f, shares in mine:
+        value, fee = pounds(f, abs(shares))
+        cash, costs = cash + (value if shares < 0 else -value), costs + fee
+    then = _zoo_held(old[:counted])
+    now = _zoo_held([o for f, o in zip(ledger, owned, strict=True) if f.day <= day])
+    return (
+        worth(root, archive, day, now)[0]
+        - worth(root, archive, since, then)[0]
+        + cash
+        - costs.total
+    )
+
+
+def _zoo_part(ledger: Sequence[Fill]) -> list[tuple[Fill, int] | None]:
+    """Each fill with the zoo's signed shares of it, the ledger's order kept: a buy under a zoo id
+    is the zoo's; a sale is the zoo's for the shares it closes of the zoo's lots, oldest first,
+    whoever named the sale (go flat's, a stop's): the owner of the shares, never the sale's own
+    id. The fill stays whole: its costs are priced once and shared by shares, minimum fee too."""
+    lots, parts = dict[str, list[list[int]]](), list[tuple[Fill, int] | None]()
+    for f in ledger:
+        queue = lots.setdefault(f.symbol, [])
+        if f.quantity > 0:
+            queue.append([f.quantity, int(is_zoo(f.order_id))])
+            parts.append((f, f.quantity) if is_zoo(f.order_id) else None)
+            continue
+        left, mine = -f.quantity, 0
+        while left and queue:
+            take = min(left, queue[0][0])
+            mine += take * queue[0][1]
+            left, queue[0][0] = left - take, queue[0][0] - take
+            if not queue[0][0]:
+                queue.pop(0)
+        parts.append((f, -mine) if mine else None)
+    return parts
+
+
+def _zoo_held(parts: Sequence[tuple[Fill, int] | None]) -> dict[str, int]:
+    """The shares the zoo's own parts of fills hold, line by line."""
+    held = dict[str, int]()
+    for f, shares in (p for p in parts if p is not None):
+        held[f.symbol] = held.get(f.symbol, 0) + shares
+    return {s: n for s, n in held.items() if n}
 
 
 def heat(root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date) -> Decimal | None:
