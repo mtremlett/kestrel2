@@ -57,6 +57,7 @@ from desk import (
     running_notes,
     venues,
 )
+from desk import conformance_tape as tape
 from desk import day as days
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
@@ -337,6 +338,9 @@ def hourly(desk: Desk, now: datetime) -> None:
             return pnl.down(now, since) + bar_rounds.zoo_hour(desk.root, now, down=True)
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        told += tape.told(
+            desk.root.parent / tape.RUNS_HOME, now
+        )  #: conformance's streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
