@@ -561,7 +561,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       library lab/ already uses, nothing else; the PR cites the ruling in docs/DECISIONS.md. A new desk/ file, so
       it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
       fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
-      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
+      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*, desk/quality.py, lab/headstart.py, tests/unit/test_quality*.py, tests/unit/test_lab_headstart*.py; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
 - [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
       `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,
       source Shiller, and reads it back. Run on the real store 29 Nov (his yes): 1,470 months, January 1901 to June
