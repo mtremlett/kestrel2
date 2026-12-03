@@ -1,0 +1,60 @@
+"""A local Stooq file's daily bars as a backfill source: only the rows it marks OK, a line with no
+file refused by the file's name, and a day the broker lacks taken from it before the archive."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from functools import partial
+from pathlib import Path
+
+import pyarrow as pa  # type: ignore[import-untyped]  # ships no stubs
+import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
+import pytest
+
+from desk import backfill, bars, daily_local
+from desk.bars import Source
+from desk.lines import Line
+from desk.store import Bar, Refused
+from lab import headstart_days
+
+BA, XX = Line("BA", "US", "USD", 1), Line("XX", "US", "USD", 1)
+DAYS = (date(2025, 10, 22), date(2025, 10, 23), date(2025, 10, 24))
+TODAY = date(2026, 11, 17)
+
+
+def _folder(tmp_path: Path) -> Path:
+    """stooq_store's daily file of BA, three sessions, the middle one marked spoilt."""
+    file = tmp_path / "stooq/freq=d/market=us/ticker=BA.US/part.parquet"
+    file.parent.mkdir(parents=True)
+    close = [10.0, 99.0, 10.5]
+    cols = {"ts": [datetime(d.year, d.month, d.day) for d in DAYS], "volume": [9, 9, 9]}
+    prices = dict.fromkeys(("open", "high", "low", "close"), close)
+    pq.write_table(pa.table({**cols, **prices, "row_state": ["OK", "SPIKE", "OK"]}), file)
+    return tmp_path / "stooq"
+
+
+def test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name(
+    tmp_path: Path,
+) -> None:
+    ask = daily_local.ask(partial(headstart_days.stooq_rows, folder=_folder(tmp_path)))
+    first = ask(BA, DAYS[0])
+    assert isinstance(first, list) and [bar.close for bar in first] == [10]
+    assert ask(BA, DAYS[1]) == []  # the spoilt row never answers
+    missing = ask(XX, DAYS[0])
+    assert isinstance(missing, Refused) and "ticker=XX.US" in missing.reason
+
+
+def test_a_day_the_broker_lacks_is_taken_from_the_local_file_before_the_archive(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    price = Decimal("10")
+    with bars.writing(path) as held:
+        held.days(BA, [Bar(DAYS[0], price, price, price, price, 9)])
+    local = daily_local.ask(partial(headstart_days.stooq_rows, folder=_folder(tmp_path)))
+    asks = backfill.ordered(
+        lambda *_: Refused("no data"), lambda *_: pytest.fail("archive asked"), local
+    )
+    wrote, named = backfill.fill(path, [(BA, DAYS[2])], asks, TODAY)
+    assert wrote == [f"BA {DAYS[2]}: {Source.STOOQ_DAILY.value}"] and not named
