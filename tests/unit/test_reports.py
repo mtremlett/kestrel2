@@ -230,6 +230,18 @@ def test_the_days_ended_orders_are_read_as_the_gateway_lists_them() -> None:
             read(*messages)
 
 
+def test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own() -> None:
+    zoo = str(paper.ZOO_CLIENT)
+    sale, stop = replace(SALE, client=zoo), replace(OURS, client=zoo)
+    assert reports.fills((sale,), LISTED, DOOR).others == (sale,)  # a side's own door: exact
+    assert reports.fills((sale,), LISTED, DOOR, zoo=True).others == ()
+    told = reports.orders((stop,), LISTED, DOOR, zoo=True)
+    assert told == Orders((("AAPL", Decimal(10)),), (), ())
+    assert reports.orders((stop,), LISTED, DOOR).others == (stop,)
+    assert reports.orders((OURS,), LISTED, paper.Door(paper.ZOO_CLIENT), zoo=True).others == ()
+    assert reports.orders((replace(OURS, client="223"),), LISTED, DOOR, zoo=True).others != ()
+
+
 def test_the_desks_own_orders_and_stops_are_told_from_anyone_elses() -> None:
     buying = replace(OURS, broker_id="8", contract="212969319", action="BUY", kind="MKT")
     limit = replace(OURS, broker_id="9", kind="STP LMT")  # to sell, but no plain stop

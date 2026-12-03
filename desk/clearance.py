@@ -12,6 +12,7 @@ import csv
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
@@ -74,12 +75,33 @@ def differences(
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     holdings = paper.differences(account, sums, lines)
     ours = tuple(o for o in account.orders if not _its_stop(o, beside))
-    told = reports.orders(ours, listings, door)
-    stopped = {name for name, _ in told.stops}
+    told = reports.orders(ours, listings, door, zoo=True)
+    stops_by_side = _by_side(ours, listings, door)
+    stopped = {name for name, _ in stops_by_side}
     kept = {s: n for s, n in held.items() if s not in settling or s in stopped}
-    stops = paper.named(kept, told.stops, "the desk's own stop resting at the broker is for")
+    stops = paper.named(kept, stops_by_side, "the desk's own stop resting at the broker is for")
     idle = (_order(o, "the desk's own, and no stop the broker is holding") for o in told.unsettled)
     return (*holdings, *stops, *idle, *(_order(o, "not the desk's own") for o in told.others))
+
+
+def _by_side(
+    ours: Iterable[Resting], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+) -> list[tuple[str, Decimal]]:
+    """The desk's own stops as entries: the desk's and the zoo's stop of one line are its
+    two sides, summed to one entry; two stops of one client stay two entries, a fault."""
+    sides: dict[str, list[Resting]] = {}
+    for o in ours:
+        sides.setdefault(o.client, []).append(o)
+    entries: list[tuple[str, Decimal]] = []
+    summed: dict[str, Decimal] = {}
+    for orders in sides.values():
+        mine = reports.orders(orders, listings, door, zoo=True).stops
+        for name, shares in mine:
+            if sum(1 for n, _ in mine if n == name) > 1:
+                entries.append((name, shares))
+            else:
+                summed[name] = summed.get(name, Decimal(0)) + shares
+    return [*entries, *summed.items()]
 
 
 def _its_stop(o: Resting, beside: Mapping[str, int]) -> bool:
