@@ -229,11 +229,19 @@ def _disagreed(
 ) -> Report:
     """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (R-PAPER-11,
     Unprotected): buying is halted until he lifts it, he is told (tell), and the broker's report
-    is given, so the order is never sent again. Else the kill switch is pulled, Alarm raised."""
+    is given, so the order is never sent again. With no one to tell, the line is read once more:
+    the book the broker's on it, every share under its stop, the disagreement is the caller's
+    finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
+    unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
-    if tell is None or not isinstance(error, placing.Unprotected):
-        words = f"{order.order_id}: place failed with {error!r}; the kill switch is on"
+    disagrees = isinstance(error, placing.Unprotected)
+    unread = _unfound(root, broker, order.line) if disagrees and tell is None else ""
+    if disagrees and tell is None and not unread:
+        (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
+        raise error
+    if tell is None or not disagrees:
+        words = f"{order.order_id}: place failed with {error!r}{unread}; the kill switch is on"
         turn(root, Switch.ON, datetime.now(UTC), words)
         cancel_all(root, broker, datetime.now(UTC).date())
         raise Alarm(words) from error
@@ -242,6 +250,17 @@ def _disagreed(
     halt.stop(root, broker, datetime.now(UTC), why, by="send path")
     tell(f"disagree {order.order_id}", f"{words}. Buying is halted; sales go on.")
     return broker.report(order.order_id) or Report(order.order_id, (), words)
+
+
+def _unfound(root: Path, broker: Broker, line: Line) -> str:
+    """Why the line is not found as the book has it: nothing ("") only when a read that COMPLETED
+    finds the book the broker's on it, every share under its stop. A read that cannot finish is
+    said, never taken as agreement (fail safe, B1): the switch is then pulled."""
+    try:
+        differ = reconcile(root, broker)
+    except Exception as lost:  # noqa: BLE001 - fail safe: a line not read is not as found; said
+        return f"; the line could not be read again: {lost!r}"
+    return f"; the book is not the broker's on {line.symbol}" * (line.symbol in differ)
 
 
 def _settle(root: Path, broker: Broker) -> None:

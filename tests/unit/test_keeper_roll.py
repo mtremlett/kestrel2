@@ -106,3 +106,25 @@ def test_a_round_rolls_only_the_week_kept_hot_and_the_nightly_roll_everything(
     assert [b.start for b in bars.timed(long, line, "15m", old, now + timedelta(1))] == [now]
     assert keeper.main(tmp_path, now, ["--roll"]) == 0  # the nightly job: nothing older is lost
     assert [b.start for b in bars.timed(long, line, "15m", old, now + timedelta(1))] == [old, now]
+
+
+def test_a_roll_writes_only_what_the_long_database_lacks_and_waits_for_no_writer(
+    tmp_path: Path,
+) -> None:
+    """The greenkeeper writes the long database all day (O205): a roll that rewrote the week each
+    round starved it and was starved ('no end after 240 seconds', 'database is locked'). A week
+    already held is read, never written: the roll ends while another holds the write lock."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    line = Line("BBB", "LSE", "GBP", 1)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, (Five(now, price, price, price, price, 1),))
+    long = bars.files(hot)[bars.DAILY]
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")
+    with closing(sqlite3.connect(long, timeout=0)) as greenkeeper:
+        greenkeeper.execute("BEGIN IMMEDIATE")  # a greenkeeper write in flight
+        assert keeper_live.roll(hot).startswith("roll: 0 bars")
+        greenkeeper.rollback()
+    with bars.writing(hot, Source.IBKR) as kept:  # a held moment restated: it is written again
+        kept.five(line, (Five(now, price, price, price, price, 2),))
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")
+    assert bars.five(long, line, now, now + timedelta(1))[0].volume == 2

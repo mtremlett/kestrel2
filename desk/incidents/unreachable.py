@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from desk import conformance, paper, venues
+from desk import conformance, conformance_tape, paper, venues
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -20,10 +20,10 @@ def unreachable(life: _Life, on: date) -> None:
     November, conformance-us). The run must be refused, nothing sent, in the words that tell
     him the Gateway is his to look at; it asks the Gateway once and the desk goes on."""
     market, asked = "us", []
-    if venues.sessions(conformance.MARKETS[market], on, on) != (on,):
+    if venues.sessions(conformance_tape.MARKETS[market], on, on) != (on,):
         life.live(on)  #: the venue keeps a holiday: no run is due
         return
-    now = venues.hours(conformance.MARKETS[market], on).open + timedelta(hours=2)
+    now = venues.hours(conformance_tape.MARKETS[market], on).open + timedelta(hours=2)
 
     def refused(talk: object, *_seconds: float) -> None:
         asked.append(talk)

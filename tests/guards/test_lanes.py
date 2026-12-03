@@ -59,8 +59,9 @@ CHECK = re.compile(r"tests/[a-z0-9_/]+\.py::test_[a-z0-9_]+|drives:drive_[a-z0-9
 RUNNER = "runner"  #: the lane whose boxes change the runner, never a file of this repository
 OUTSIDE = ("runner:", "drives:")  #: a RUNNER box's files: the runner's repository and its drives
 #: never in a box's files: a lane never changes manifest.toml, its own manifest file is its own
-#: outside any claim, and the train folds the documents, so naming one only queues boxes (G30)
-HUBS = ("manifest.toml", "manifest/*.toml", "docs/STATUS.md", "docs/PLAN.md")
+#: outside any claim, and the train folds the documents, so naming one only queues boxes (G30);
+#: and a new rung is its own file found by the registry, so no card claims lab/ladder.py (G34)
+HUBS = ("manifest.toml", "manifest/*.toml", "docs/STATUS.md", "docs/PLAN.md", "lab/ladder.py")
 
 
 def _git(*args: str) -> str:
