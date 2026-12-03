@@ -1,5 +1,5 @@
 """hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
-(`universe.WATCHLIST`, the one list of his lines) and each of three trend rules, the events of the
+(`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
 newest finished daily bar, each told him once by Telegram through `messenger.send`.
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
@@ -27,10 +27,11 @@ from typing import NamedTuple
 from desk import bars, messenger, venues
 from desk.lines import Line
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, Action, decide
+from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, _run
 from lab import history_bars, stop_rules, universe
 
-TREND_RULES = ("supertrend_10_3", "breakout_20_10", "trend_50_200")  #: his three trend rules
+#: his three trend rules, and the desk's 9/21 exponential cross (WIRING; his 3 Dec ask)
+TREND_RULES = ("supertrend_10_3", "breakout_20_10", "trend_50_200", "ema_9_21")
 STOP_ATRS = 2  #: the first stop: entry less this many ATR(stop_rules.WINDOW)
 TRAIL_ATRS, TRAIL_WINDOW = 3, 22  #: the chandelier: highest high less 3 x ATR(22)
 TIMEFRAME = "daily"
@@ -157,11 +158,11 @@ def signals(line: Line, series: Sequence[Bar]) -> Found:
     the history holds an ATR(22) is no trade here: its trail could not be set. One whose stop
     is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
-        made = decide({line.symbol: series})
+        made = {**STRATEGIES, **WIRING}
         found: list[Signal] = []
         refused: list[Refused] = []
         for rule in TREND_RULES:
-            actions = [d.action for d in made if d.strategy == rule]
+            actions = [d.action for d in _run(rule, made[rule](), line.symbol, series)]
             for start, action in enumerate(actions):
                 if action is Action.BUY and start >= TRAIL_WINDOW:
                     try:  #: Levels is made before the BUY is yielded: nothing half-said
