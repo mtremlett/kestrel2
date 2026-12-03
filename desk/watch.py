@@ -13,7 +13,9 @@ define it (desk/emergency.py). Then, at once:
 - A BLACK SWAN: the same, with a halt that only he lifts. Read at the market's two newest
   bars while that halt stands, it is read twice (Look.cash), which is what the sale of every
   position waits for. That sale is not built (STP-07): nothing is sold, and he is told so.
-- AN EMERGENCY, one line's: the line is parked for that day (desk/handpark.py), he is told.
+- AN EMERGENCY, one line's: the line is parked (desk/handpark.py), and he is told. The watch
+  releases it once a session of the line's own, closed after it was parked, is read at its
+  very last bar to have ended clear of an emergency. An end not read releases nothing.
 
 THE WATCH'S HALTS FOLLOW THE MARKET, a crash's and a black swan's each on its own. One he
 lifts while the market still raises it is called again at the next look, and he is told: his
@@ -38,7 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from desk import bars, emergency, halt, handpark, messenger, venues
@@ -54,9 +56,11 @@ STALE = timedelta(minutes=15)  #: a venue, or the market, not heard from for lon
 BACK = timedelta(days=10)  #: the market's last session is looked for no further back
 WATCH = "the crash watch"  #: who calls the watch's halts, and lifts its own
 EARLY = "no bar of its own has ended this session"
+PARK_STAMP = "%Y-%m-%d %H:%M"  #: the moment the watch parked a line, first in the row's why
 PARK = (
-    "DONE: the line is parked for today (parked.csv), so no rule buys it. A holding's stop "
-    "rests at the broker as ever, and the rules' sales stand."
+    "DONE: the line is parked (parked.csv), so no rule buys it, until a session of its own is "
+    "read to have ended clear of an emergency; an end not read releases nothing. A holding's "
+    "stop rests at the broker as ever, and the rules' sales stand."
 )
 DONE = {
     Level.CRASH: (
@@ -160,29 +164,28 @@ def read(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> Look:
     return Look(now, tuple(falls), unread, twice and YARDSTICK not in unread)
 
 
-def _over(since: datetime, now: datetime) -> list[Hours]:
-    """The market's sessions whose closing auctions fell from since up to now, oldest first."""
-    venue = YARDSTICK.venue
+def _over(venue: str, since: datetime, now: datetime) -> list[Hours]:
+    """A venue's sessions whose closing auctions fell from since up to now, oldest first."""
     days = (venues.hours(venue, day) for day in venues.sessions(venue, since.date(), now.date()))
     return [hours for hours in days if since <= hours.auction < now]
 
 
-def _end(hot: Path, market: Sequence[Bar], session: Hours) -> Fall | None:
-    """The market's fall as a session of its own ended: at its very last bar, the one that
-    ended at the close. None when that bar is not in the store or cannot be read: an end
-    unread, which is neither a crash nor clear of one."""
-    got = _ended(hot, YARDSTICK, session, session.auction)
+def _end(hot: Path, line: Line, daily: Sequence[Bar], session: Hours) -> Fall | None:
+    """A line's fall as a session of its own ended: at its very last bar, the one that ended
+    at the close. None when that bar is not in the store or cannot be read: an end unread,
+    which is neither an emergency nor clear of one."""
+    got = _ended(hot, line, session, session.auction)
     if not got or got[-1].start + BAR != session.close:
         return None
     try:
-        return emergency.measure(YARDSTICK, market, got[-1])
+        return emergency.measure(line, daily, got[-1])
     except Unread:  #: said above: neither a crash nor clear
         return None
 
 
 def _clear(hot: Path, market: Sequence[Bar], session: Hours) -> bool:
     """Whether the market ended the session clear of a crash, as read: unread is not clear."""
-    end = _end(hot, market, session)
+    end = _end(hot, YARDSTICK, market, session)
     return end is not None and end.level is None
 
 
@@ -190,7 +193,11 @@ def _raised(hot: Path, market: Sequence[Bar], now: datetime) -> list[Fall]:
     """WHAT RAISES A HALT at a moment: the gravest fall the market read at any bar of its
     last session, unless that is read to have ended clear, and of the session it is trading
     in. A reading within a day raises, however late it is looked at, or stale."""
-    sessions = [last for last in _over(now - BACK, now)[-1:] if not _clear(hot, market, last)]
+    sessions = [
+        last
+        for last in _over(YARDSTICK.venue, now - BACK, now)[-1:]
+        if not _clear(hot, market, last)
+    ]
     sessions += filter(None, [venues.open_at(YARDSTICK.venue, now)])
     falls = []
     for session in sessions:
@@ -231,8 +238,8 @@ def _halts(root: Path, hot: Path, market: Sequence[Bar], now: datetime, door: Do
     """THE MARKET'S HALTS, PUT RIGHT: a last session that ended clear lifts, an end unread
     is said, and what raises a halt calls one. Given back: what he is owed for it."""
     owed: Owed = []
-    last = _over(now - BACK, now)[-1:]
-    end = _end(hot, market, last[0]) if last else None
+    last = _over(YARDSTICK.venue, now - BACK, now)[-1:]
+    end = _end(hot, YARDSTICK, market, last[0]) if last else None
     if end is not None and end.level is None:
         owed += _lift(root, end, last[0], now)
     if last and end is None and now - last[0].auction > STALE:
@@ -241,6 +248,22 @@ def _halts(root: Path, hot: Path, market: Sequence[Bar], now: datetime, door: Do
     for fall in _raised(hot, market, now):
         _call(root, fall, now, door)
     return owed
+
+
+def _unpark(root: Path, hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> None:
+    """A LINE THE WATCH PARKED IS RELEASED once a session of its own, its closing auction
+    after the line was parked, is read to have ended clear of an emergency. An end unread
+    releases nothing, and a line not among those given stays parked: its end is not read."""
+    lines, clear = {line.symbol: line for line in daily}, []
+    for symbol, why in handpark.held(root, WATCH).items():
+        line = lines.get(symbol)
+        if line is None:  #: its end is not read here: it stays parked
+            continue
+        since = datetime.strptime(why[:16], PARK_STAMP).replace(tzinfo=UTC)
+        ends = (_end(hot, line, daily[line], day) for day in _over(line.venue, since, now))
+        if any(end is not None and end.level is None for end in ends):
+            clear.append(symbol)
+    handpark.release(root, WATCH, clear)
 
 
 def look(
@@ -263,14 +286,14 @@ def look(
         level = Level.BLACK_SWAN if called.his else Level.CRASH
         name = f"watch {called.at:%Y-%m-%d %H:%M} {level.name}"
         owed.append((name, f"{called.why} {DONE[level]}"))
-    handpark.release(root, WATCH, f"{now:%Y-%m-%d}")
+    _unpark(root, hot, daily, now)
     cash = seen.cash and any(called.his for called in standing)
     for fall in sorted(seen.falls, key=lambda fall: not fall.market):
         if fall.market and cash:
             owed.append((f"watch {fall.on} BLACK_SWAN twice", TWICE.format(fall.words())))
         elif not fall.market and fall.level is not None:
             name = f"watch {fall.on} {fall.line.symbol} EMERGENCY"
-            handpark.park(root, fall.line.symbol, WATCH, f"{now:%Y-%m-%d} {fall.words()}")
+            handpark.park(root, fall.line.symbol, WATCH, f"{now:{PARK_STAMP}} {fall.words()}")
             owed.append((name, f"{fall.words()} {PARK}"))
     if seen.blind:
         owed.append((f"watch {now:%Y-%m-%d %H}h blind", BLIND.format(seen.blind)))
