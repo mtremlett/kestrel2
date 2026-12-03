@@ -556,14 +556,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       proven (REG-01, REG-07, STR-20)
       Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_realised_volatility_is_recorded_each_day_before_it_acts}
-- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; his ruling Sat 21 Nov 08:2x 'Yes, allow it'):
-      stooq_rows (lab/headstart_days.py) moves to a new desk/daily_local.py registered under DATA; lab imports it
-      from desk, behaviour unchanged; desk/backfill.py takes a day the broker lacks from local Stooq before the
-      archive, a third source the one store judges. manifest.toml lets desk/ import the one pinned price-file
-      library lab/ already uses, nothing else; the PR cites the ruling in docs/DECISIONS.md. A new desk/ file, so
-      it waits for room (money-epon-room). Gate, written first: a contract test on a tiny committed parquet
-      fixture (only OK rows, a missing file refused by name), and backfill's test taking a broker-missing day from local Stooq
-      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, desk/backfill.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/unit/test_backfill*.py, tests/fixtures/stooq/*, desk/quality.py, lab/headstart.py, tests/unit/test_quality*.py, tests/unit/test_lab_headstart*.py; check: tests/unit/test_daily_local.py::test_local_stooq_reads_only_ok_rows_and_refuses_a_missing_file_by_name}
+- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
+      desk/ stays on the standard library: lab/headstart_days.stooq_rows keeps the parquet read and hands a line's
+      OK rows to desk/daily_local.py, which answers backfill's ask of one day (#2852; backfill.ordered's local
+      source is #1356), pence scaled to pounds by the days held. manifest.toml is NOT widened. What remains: the
+      nightly entry `python -m lab.headstart_days gaps` runs the quality monitor's gap fill with that local source
+      (`desk.quality.monitor` takes an optional `local`; `quality.run(home, now, local)` is the one body of the
+      quality job), its output line and exit code those of `python -m desk.quality`, so the job can be repointed;
+      a line with no Stooq file is named, never a stop. Gate, written first: over a fixture store missing a
+      London day the broker lacks and a fixture Stooq file in pence, the gaps entry writes that day in pounds
+      through the one writer
+      {id: stooq-into-desk; after: money-epon-room; files: desk/daily_local.py, lab/headstart_days.py, tests/unit/test_daily_local*.py, tests/fixtures/stooq/*, desk/quality.py, tests/unit/test_quality*.py, tests/unit/test_lab_headstart*.py; check: tests/unit/test_lab_headstart_days.py::test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_stooq_in_pounds}
 - [x] **The S&P 500 total-return line from 1901 held for research** (R-RUNGS-38, R-RUNGS-39; BT-15):
       `python -m lab.universe_history shiller <table.csv>` lets Shiller's free monthly table in through the one writer,
       source Shiller, and reads it back. Run on the real store 29 Nov (his yes): 1,470 months, January 1901 to June
