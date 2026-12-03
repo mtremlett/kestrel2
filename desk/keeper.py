@@ -57,8 +57,12 @@ ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two v
 SPENT = 150.0  #: seconds of a call in which the archive is still asked (runner: 240)
 DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
-#: polled tickers by minutes: (floor, ceiling)
-POLLED = {5: (27, 270), 15: (81, 810), 60: (324, 3240)}
+#: polled tickers by minutes: (floor, ceiling), the floors from the lines asked (pattern 18)
+POLLED = {
+    5: (len(POLLED_LINES), 10 * len(POLLED_LINES)),
+    15: (3 * len(POLLED_LINES), 30 * len(POLLED_LINES)),
+    60: (12 * len(POLLED_LINES), 120 * len(POLLED_LINES)),
+}
 
 
 def pace(minutes: int, rate: int, refusals: int) -> int:
