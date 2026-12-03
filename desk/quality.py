@@ -304,12 +304,14 @@ def monitor(
     archived: backfill.Ask,
     now: datetime,
     pulls: Pulls = (),
+    local: backfill.Ask | None = None,
 ) -> str:
-    """Audit, backfill every gap, audit again: the one line saying green, or what stays red."""
+    """Audit, backfill every gap (a local file's day, when given, before the archive's), audit
+    again: the one line saying green, or what stays red."""
     every, today = list(lines), now.date()
     fill_cells(path, every, pulls, now)
     asks: backfill.Asks = (
-        *backfill.ordered(broker, archived),
+        *backfill.ordered(broker, archived, local),
         (Source.ROLLUP_5M, partial(bars.rolled_day, path)),
     )
     wrote, named = backfill.fill(path, gaps(path, every, today), asks, today)
@@ -579,6 +581,24 @@ def watch(state: Path, said: str, green: bool, now: datetime) -> str | None:
     return told
 
 
+def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> str:
+    """THE NIGHTLY RUN: every line of the hot database audited and backfilled, the paper broker
+    first, a local file's day next (handed in from outside desk/, which reads no price file),
+    the archive last; `python -m lab.headstart_days gaps` runs it with local Stooq."""
+    return monitor(
+        home / keeper.HOT,
+        LINES,
+        backfill._broker(home, now),
+        backfill._archive,
+        now,
+        (
+            (Source.IBKR, history.recent(now, home)),
+            (Source.BACKFILL, archive.five_pull(now)),
+        ),
+        local,
+    )
+
+
 if __name__ == "__main__":
     home, now = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
     if sys.argv[1:] == ["table"]:
@@ -604,16 +624,6 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["rolloff-rows"]:
         sys.stdout.write(f"rolloff-rows: {write_rolloff_rows(Path(sys.argv[2]), home, LINES)}\n")
         sys.exit(0)
-    said = monitor(
-        home / keeper.HOT,
-        LINES,
-        backfill._broker(home, now),
-        backfill._archive,
-        now,
-        (
-            (Source.IBKR, history.recent(now, home)),
-            (Source.BACKFILL, archive.five_pull(now)),
-        ),
-    )
+    said = run(home, now)
     sys.stdout.write(f"{said}\n")
     sys.exit(0 if " green," in said else 1)

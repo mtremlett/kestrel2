@@ -21,12 +21,13 @@ import zipfile
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
-from desk import archive, bars, store
+from desk import archive, backfill, bars, daily_local, quality, store
 from desk.bars import Source
 from desk.daily_local import NoFile
 from desk.lines import LINES, Line
@@ -74,6 +75,17 @@ def stooq_rows(line: Line, folder: Path) -> list[Bar]:
         for at, o, h, lo, c, v, state in zip(*(table[k].to_pylist() for k in PRICED), strict=True)
         if state == "OK" and None not in (o, h, lo, c, v)
     ]
+
+
+def local(register: Path) -> backfill.Ask:
+    """The gap filler's local source: the one stooq_store the register tags IMPORT, a line's day
+    answered by its OK row (desk/ reads no parquet, so the rows are read here)."""
+    found = [
+        p for p in headstart.imports(register) if _daily(p) and form(p)[0] is Source.STOOQ_DAILY
+    ]
+    if len(found) != 1:
+        raise ValueError(f"{register} tags {len(found)} stooq_store daily folders IMPORT, not one")
+    return daily_local.ask(partial(stooq_rows, folder=found[0]))
 
 
 def matrix_rows(line: Line, folder: Path) -> list[Bar]:
@@ -242,8 +254,13 @@ def main(old: Path, path: Path, lines: list[Line], day: date) -> str:
 
 if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
+    REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
+    if sys.argv[1:] == ["gaps"]:  # desk.quality's nightly run, local Stooq before the archive
+        SAID = quality.run(DATA, datetime.now(UTC), local(REGISTER))
+        sys.stdout.write(SAID + "\n")
+        sys.exit(0 if " green," in SAID else 1)
     try:
-        FOUND = headstart.imports(DATA.parent / "kestrel2_notes" / "data_register.md")
+        FOUND = headstart.imports(REGISTER)
         OLDS = [p for p in FOUND if p.suffix == ".db" or _daily(p)]
         OLDS or sys.exit("headstart_days: the register tags no daily store IMPORT")
         for OLD in sorted(OLDS, key=lambda p: p.suffix != ".db"):  # the database first

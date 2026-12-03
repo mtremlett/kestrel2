@@ -190,3 +190,14 @@ def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_pat
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY)[Source.STOOQ_RAW] == len(DAYS) - 6
     assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+
+
+def test_the_registers_stooq_store_answers_the_gap_filler_a_day_by_its_ok_row(
+    tmp_path: Path,
+) -> None:
+    _stooq(tmp_path / "stooq_store", 1)
+    register = tmp_path / "data_register.md"
+    register.write_text(f"| IMPORT | `{tmp_path / 'stooq_store'}` |\n", encoding="utf-8")
+    ask = headstart_days.local(register)
+    assert [b.close for b in ask(BA, DAYS[0])] == [100]  # type: ignore[union-attr]
+    assert ask(BA, DAYS[3]) == []  # the spoilt row never answers
