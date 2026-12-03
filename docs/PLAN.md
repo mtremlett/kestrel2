@@ -2165,6 +2165,13 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the runner's and the drives' repositories, the box offered again with that branch named; its drive fails first
       on a planted leftover RUNNER folder with a commit, which a start must neither push nor lose
       {id: runner-leftover-kept; files: runner:procs.py, runner:runnerlane.py, drives:drive_runnerleftover.py; check: drives:drive_runnerleftover.py}
+- [ ] A start tidies only the folders the runner made (O213, chat 498 16:4x Thu 3 Dec): `procs.leftovers` takes every
+      `kestrel2_lanes/*-*` folder no adopted session holds, so the 16:25 restart removed two of chat 498's builders'
+      worktrees mid-run (fix-2819 'Permission denied', fix-2836b 'Directory not empty': their work cut). A folder is
+      the runner's when its own making says so (`fresh_worktree`, `runnerlane.cycle`), never by a name pattern
+      (pattern 18); any other folder is named once and left. Its drive fails first on a planted worktree made beside
+      the runner with a commit and a dirty file, which a start must neither remove nor push
+      {id: runner-own-folders; files: runner:procs.py, runner:runner.py, drives:drive_ownfolders.py; check: drives:drive_ownfolders.py}
 
 ## The requirements
 
