@@ -48,7 +48,7 @@ from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
 from desk.day_zoo import _zoo_full as _zoo_full
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED, YARDSTICK, Line
+from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     Order,
     Refused,
