@@ -191,9 +191,11 @@ def _goes(daily: Daily, now: datetime) -> tuple[str | None, str]:
     return (name if daily.start <= local.time() < SLEEPS else None), opens
 
 
-def _checked(root: Path, now: datetime) -> bool:
-    """Has the day's account check been begun today (UTC)?"""
-    return any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
+def _awaiting(root: Path, now: datetime) -> bool:
+    """Is the day's account check not yet due (before gateway.WAKES UK) and not begun today
+    (UTC)? Then there is no verdict to give; after the wake an unbegun check is a stop."""
+    begun = any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
+    return gateway._uk(now).time() < gateway.WAKES and not begun
 
 
 def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
@@ -202,7 +204,7 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     ready. The send path also asks what the broker lists (desk/placing.py)."""
     unchecked = None
     try:
-        if _checked(root, now):  #: before the day's check there is no verdict to give
+        if not _awaiting(root, now):
             clearance.require(root, now, "today's orders")
     except Refused as refusal:
         unchecked = str(refusal)
@@ -305,8 +307,8 @@ def morning(
         return None
     reasons = "".join(f"\n• {reason.rstrip('.')}" for reason in stops(root, now, known))
     said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
-    if not reasons and not _checked(root, now):
-        said = BEFORE_CHECK.format(MORNING.start)
+    if not reasons and _awaiting(root, now):
+        said = BEFORE_CHECK.format(gateway.WAKES)
     lost = _lost(root, gateway._uk(now).date())
     told = f"{opens}\n{said}\n{lost}{_gate(root)}\n{_state(root)}{_heat(root, capital)}"
     return send(root, now, name, told, post)

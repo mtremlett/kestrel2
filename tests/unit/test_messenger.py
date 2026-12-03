@@ -212,7 +212,7 @@ def test_the_morning_message_says_whether_anything_stops_the_desk_today(tmp_path
     book.turn(early, Switch.DRILLED, MON - timedelta(days=3), "the drill")
     waiting = messenger.morning(early, MON - timedelta(hours=2), READY, post, CAP)
     assert (
-        waiting and "⏳ Not checked yet: the day's account check runs from 05:40 UK" in waiting.text
+        waiting and "⏳ Not checked yet: the day's account check runs from 08:00 UK" in waiting.text
     )
     assert "NOT ready" not in waiting.text
 
@@ -325,7 +325,8 @@ def test_a_daily_message_not_delivered_by_its_hour_is_told_once(tmp_path: Path) 
     book._record(summer, [Fill("X1", "o", "VUSA", 2, Decimal(80), date(2026, 6, 30))])
     told = (
         f"🌅 Morning Wed 01 Jul 08:29 UK\n{STOPPED}\n• the kill switch was not drilled in the "
-        f"last 31 days\n{OFF}\n📒 Held: VUSA 2\n📅 No day on the desk's record yet"
+        f"last 31 days\n• today's orders: not sent, the paper account has not been checked "
+        f"today, 2026-07-01\n{OFF}\n📒 Held: VUSA 2\n📅 No day on the desk's record yet"
     )
     woke = messenger.morning(summer, sunny, READY, post, CAP)
     assert woke and (woke.name, woke.number, woke.text) == ("morning 2026-07-01", 4, told)
