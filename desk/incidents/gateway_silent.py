@@ -13,6 +13,7 @@ from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK
 from desk.orders import Order
 from desk.running_notes import DAY
+from desk.simcity_incidents import opening
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ def gateway_silent(life: _Life, on: date) -> bool:
     home = life.desk / f"silent-{on}"
     with bars.writing(home / keeper.HOT) as round_:
         round_.daily(line, [b for b in whole if b.day < on])
+        round_.five(line, opening(line, whole, on))  #: its price of today
     record(
         home / keeper.DAILY / line.venue,
         Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset()),
