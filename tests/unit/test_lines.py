@@ -12,15 +12,17 @@ from desk.lines import (
     ADJUSTED,
     LINES,
     NO_TAX,
+    POLLED_LINES,
     REFERENCE,
     STAMP_DUTY,
+    STUDIED,
     YARDSTICK,
     Line,
     require_traded,
     valid_isin,
 )
 
-#: Still in the master only because the ladder's tests name them; they leave when those do not.
+#: Still in LINES only as price references (REFERENCE), never traded.
 LEAVING = {"SPY", "QQQ"}
 
 
@@ -112,7 +114,7 @@ def test_spy_and_qqq_are_read_as_reference_series_and_refused_as_traded_lines() 
 def test_every_traded_line_has_an_isin_with_a_good_check_digit() -> None:
     traded = [ln for ln in LINES if ln not in REFERENCE]
     assert all(ln.isin and len(ln.isin) == 12 and valid_isin(ln.isin) for ln in traded)
-    assert {ln.symbol: ln.isin for ln in LINES}["IDTL"] == "IE00BSKRJX20"
+    assert {ln.symbol: ln.isin for ln in LINES}["IDTL"] == "IE00BSKRJZ44"
     assert len({ln.isin for ln in LINES}) == len(LINES)
     assert not valid_isin("IE00BSKRJX21") and not valid_isin("IE00BSKRJX2")
     with pytest.raises(ValueError, match="check digit"):
@@ -129,3 +131,25 @@ def test_every_line_names_its_underlying_market_and_source_and_one_index_is_one_
     assert by_market["S&P 500"] == {"VUSA", "VUAG", "SPY"}
     assert by_market["NASDAQ 100"] == {"EQQQ", "QQQ", "5QQQ"}
     assert by_market["GOLD"] == {"3LGO", "SGLN"} and by_market["MU"] == {"MU", "2MU"}
+
+
+def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded() -> None:
+    """His 12:4x, 29 Nov: ten London lines the broker lists in pounds, kept whole, never traded."""
+    isins = {ln.symbol: ln.isin for ln in STUDIED}
+    assert isins == {
+        "AI3": "XS2779861751", "3SMH": "XS2399367502", "SOX4": "XS2779861082",
+        "MUSK": "XS3388189477", "3NVD": "XS2820604770", "3AMD": "XS2337090422",
+        "ICDU": "IE00B4MCHD36", "IUSU": "IE00B4KBBD01", "ICSU": "IE00B40B8R38",
+        "IESU": "IE00B42NKQ00",
+    }  # fmt: skip
+    leverage = {ln.symbol: ln.leverage for ln in STUDIED if ln.leverage != 1}
+    assert leverage == {"AI3": 3, "3SMH": 3, "SOX4": 4, "MUSK": 3, "3NVD": 3, "3AMD": 3}
+    assert {(ln.venue, ln.currency, ln.uk_tax) for ln in STUDIED} == {("LSE", "GBP", NO_TAX)}
+    assert all(ln.underlying and ln.source for ln in STUDIED)
+    assert {ln.symbol for ln in STUDIED}.isdisjoint(ln.symbol for ln in LINES), "never traded"
+    named = {ln.symbol: ln.underlying for ln in (*LINES, *STUDIED)}
+    assert named["3NVD"] == named["NVDA"] and named["3AMD"] == named["AMD"]
+    assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
+    every = (*LINES, *STUDIED, *POLLED_LINES)
+    assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
+    assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"

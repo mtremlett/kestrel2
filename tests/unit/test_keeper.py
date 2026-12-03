@@ -5,14 +5,26 @@ a venue the archive answers nothing for is a miss."""
 
 from __future__ import annotations
 
-from dataclasses import replace
+import importlib
+import importlib.util
+import sys
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import archive, bars, keeper, keeper_live, keeper_rotate, paper, store, venues
+from desk import (
+    archive,
+    bars,
+    keeper,
+    keeper_live,
+    keeper_rotate,
+    keeper_round,
+    paper,
+    store,
+    venues,
+)
 from desk.bars import Five, Source
 from desk.lines import POUND, YARDSTICK, Line
 from desk.spans import Timed
@@ -91,13 +103,9 @@ class Archive:
         )
 
 
-def test_a_shelved_history_joins_the_archive_and_a_database_not_yet_written_is_stale(
-    tmp_path: Path,
-) -> None:
-    older = tuple(replace(bar, day=bar.day.replace(month=6)) for bar in _bars(UK, MON)[:2])
-    store.shelve(tmp_path / keeper.DAILY / UK.venue, UK, older)
+def test_a_database_not_yet_written_is_stale(tmp_path: Path) -> None:
     Archive().keep(tmp_path, _at(6))
-    assert keeper.saved(tmp_path, MON, [UK])[0][UK][:2] == older  # parked for the gap, kept
+    assert keeper.saved(tmp_path, MON, [UK])[0][UK] == _bars(UK, MON)
     (tmp_path / bars.HISTORY).unlink()
     with pytest.raises(keeper.Stale, match="BBB: the long database holds no LSE bars"):
         keeper.saved(tmp_path, MON, [UK])
@@ -237,9 +245,9 @@ def test_a_line_unanswered_keeps_what_its_day_holds_is_asked_again_and_a_blind_v
     assert pretend.keep(tmp_path, _at(6))[1] == []  # a line a session short is a fault, no miss
     held, parked = keeper.saved(tmp_path, MON, LINES)
     assert (held[TWIN], parked) == (_bars(TWIN, MON)[:-1], frozenset({"CCC"}))
-    for call in range(2, keeper.TRIES + 3):  # a fault is asked again TRIES times, then left
+    for call in range(2, keeper_round.TRIES + 3):  # a fault is asked again TRIES times, then left
         pretend.keep(tmp_path, _at(6, 5 * call))
-        assert pretend.asked == ["CCC"] * (call <= keeper.TRIES)
+        assert pretend.asked == ["CCC"] * (call <= keeper_round.TRIES)
     pretend.keep(tmp_path, _at(21, 30))  # the evening, readied for Tuesday: CCC still short
     pretend.refuses, pretend.short = {"AAA", "BBB"}, set()  # and whole again by the morning
     for minute in (0, 5):  # Tuesday morning the archive is away for two: what is held stands
@@ -256,7 +264,9 @@ def test_a_line_unanswered_keeps_what_its_day_holds_is_asked_again_and_a_blind_v
     held, parked = keeper.saved(tmp_path, wed, [UK])  # refused, it is parked; its past is kept
     assert (held[UK], parked) == (_bars(UK, tue), frozenset({"BBB"}))
     pretend.refuses, pretend.short = set(), {"BBB"}
-    for call in range(keeper.TRIES + 2):  # answered, yet no line clean: a miss, and never left
+    for call in range(
+        keeper_round.TRIES + 2
+    ):  # answered, yet no line clean: a miss, and never left
         said, missed = pretend.keep(tmp_path, _at(18, 5 * call, tue))
         assert "BBB" in pretend.asked and missed == [w for w in said if w.startswith("LSE: daily")]
 
@@ -306,7 +316,7 @@ def test_nothing_is_asked_on_a_day_no_venue_trades_nor_once_the_calls_time_is_sp
     monkeypatch.setattr(paper, "dial", no_gateway)
     assert keeper.main(tmp_path / "real", _at(9)) == 1  # the command itself, the archive away
     out, err = capsys.readouterr()
-    assert len(out.splitlines()) == 4 and "parked live, not traded" in out
+    assert len(out.splitlines()) == 5 and "roll-up: " in out and "parked live, not traded" in out
     assert err.count("MISSED: ") == 6 and "MISSED: US: daily" in err
     assert err.count("MISSED: stale: ") == 3  # nothing held: each line is staler than a session
 
@@ -396,3 +406,28 @@ def test_a_live_run_asks_the_two_lines_due_keeps_their_minutes_and_names_a_stale
     assert [len(h) for h in held] == [1, 1] and words.startswith("live: ")
     assert asked == [rota[0], rota[1]] and [s.split(":")[0] for s in stale] == ["L00"]
     assert keeper_live.due(rota, now + timedelta(minutes=10)) == tuple(asked)
+
+
+def test_a_change_to_any_store_rule_module_changes_the_rules_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each version is a fresh import's, of a private copy of the module: a reload swapped the
+    classes every later test in the process shares, so `keeper.Stale` raised after it escaped
+    `ladder_parts.FAILED`, which holds the first (the pool's stale-market test, in parallel,
+    29 Nov)."""
+
+    def fresh() -> str:
+        spec = importlib.util.spec_from_file_location("keeper_copy", str(keeper.__file__))
+        assert spec is not None and spec.loader is not None
+        copy = importlib.util.module_from_spec(spec)
+        with monkeypatch.context() as m:
+            m.setitem(sys.modules, "keeper_copy", copy)  #: its dataclasses look themselves up
+            spec.loader.exec_module(copy)
+        return str(copy.RULES)
+
+    before, real = keeper.RULES, Path.read_bytes
+    parts = Path(str(store.__file__)).with_name("store_parts.py")
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_bytes", lambda p: real(p) + (b"#" if p == parts else b""))
+        assert before != fresh()
+    assert before == fresh()

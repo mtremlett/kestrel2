@@ -27,10 +27,11 @@ from functools import cache
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from desk.bars import LIVE
 from desk.command import CAPITAL
 from desk.lines import LINES, Line
 from desk.orders import Settings
-from lab import batch, cell, ladder, rung, sweep
+from lab import batch, cell, history_bars, ladder, rung, sweep
 from lab.cell import Cell, Record, Trade
 
 ME = "lab.montecarlo"  #: this module as the cell knows it
@@ -137,14 +138,16 @@ def _cell(lines: Mapping[tuple[str, str], Line], row: Mapping[str, Any], start: 
     return Cell(strategy, line, date.fromisoformat(start), date.fromisoformat(end))
 
 
-def jobs(home: Path, kept: Mapping[tuple[str, ...], str] | None = None) -> list[Job]:
-    """Every ladder cell that traded and every grid cell held, the latest line of each.
+def jobs(home: Path, kept: Mapping[tuple[str, ...], str] | None = None) -> tuple[list[Job], int]:
+    """Every ladder cell that traded and every grid cell held, the latest line of each, and the
+    count of the grid journals' error rows passed over (a cell that failed holds no trades).
 
     A grid row whose resampling is in `kept` (same id and key) has its trades left unparsed
     (None): `run` counts it kept and never asks for its gains.
     """
     kept = kept or {}
     found: dict[tuple[str, ...], Job] = {}
+    errors = 0
     stored = sweep.held(
         home / "grid" / "store"
     )  #: the grid's lines; the desk's own take precedence
@@ -156,6 +159,9 @@ def jobs(home: Path, kept: Mapping[tuple[str, ...], str] | None = None) -> list[
             )
     for path in sorted((home / "grid" / "held").glob("*/*.jsonl")):
         for row in _lines(path):
+            if "error" in row:
+                errors += 1
+                continue
             made = row["code"] + row["data"]
             id_ = ("grid", *row["cell"])
             held = None if kept.get(id_) == _key(made) else row["trades"]
@@ -165,7 +171,7 @@ def jobs(home: Path, kept: Mapping[tuple[str, ...], str] | None = None) -> list[
                     Trade(date.fromisoformat(b), s and date.fromisoformat(s)) for b, s in held
                 )
             found[id_] = Job("grid", _cell(lines, row, row["cell"][3]), made, trades)
-    return [job for job in found.values() if job.trades is None or job.trades]
+    return [job for job in found.values() if job.trades is None or job.trades], errors
 
 
 def _key(made: str) -> str:
@@ -182,7 +188,8 @@ def run(home: Path, gains: Gains) -> str:
     size = results.exists() and results.stat().st_size
     with results.open("ab") as out:
         out.truncate(_whole(results) if size else 0)
-        for job in jobs(home, kept):
+        todo, errors = jobs(home, kept)
+        for job in todo:
             id_, key = [job.source, *batch.row(job.cell)], _key(job.made)
             if kept.get(tuple(id_)) == key:
                 tally["before"] += 1
@@ -206,7 +213,8 @@ def run(home: Path, gains: Gains) -> str:
             tally["now"] += 1
     done = f"{tally['now']} resampled now, {tally['before']} kept from before"
     done += f", {tally['refused']} refused by the desk's sizing" if tally["refused"] else ""
-    return done + (f", {tally['failed']} could not be resampled" if tally["failed"] else "")
+    done += f", {tally['failed']} could not be resampled" if tally["failed"] else ""
+    return done + (f", {errors} grid error row{'s' * (errors != 1)} passed over" if errors else "")
 
 
 def _keep(out: BinaryIO, row: dict[str, Any]) -> None:
@@ -222,13 +230,19 @@ def _out(spread: Spread) -> list[str]:
 
 
 def priced(home: Path) -> Gains:
-    """The gains of a job from its line's bars in the data folder and the ladder's rates."""
-    pounds = cache(lambda: ladder.rates(home=home))
+    """The gains of a job from its line's bars and the pound, both from the history database (the
+    one door for prices); a grid job's bars as the grid reads them there (`batch.stored`). A line
+    the database lacks is its cell's named fault, never a stop of the pass."""
+    pounds = cache(lambda: history_bars.pounds(home))
     settings = Settings(CAPITAL)
-    stores = {"ladder": ladder.stored(home), "grid": batch.stored(home / "grid" / "store")}
+    stores = {"ladder": history_bars.reader(home), "grid": batch.stored(home / LIVE)}
 
     def gains(job: Job) -> Sequence[Decimal] | str:
-        bars = stores[job.source](job.cell.line)
+        read = stores[job.source]
+        try:
+            bars = read(job.cell.line)
+        except LookupError as missing:  #: a line the database lacks: this cell's fault (O95 I14)
+            raise ValueError(f"{job.cell}: {missing}") from missing
         if job.trades is None:
             record = cell.run(job.cell, bars)
         else:

@@ -1,5 +1,5 @@
-"""A spec as data: Spec.parse refuses each kind of bad row by name, and a SpecRule of
-Donchian's entry and exit decides as the desk's own DonchianChannelBreakout does."""
+"""A spec as data: Spec.parse refuses each kind of bad row by name; a decimal parameter and a
+filter are read. (Each catalogue row against its Python rule: test_lab_spec_blind.py.)"""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from desk.eponymous_bands import DonchianChannelBreakout
 from desk.store import Bar
-from lab.spec import Spec, SpecRule
+from lab import rulebook
+from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 CASE = {"bars": [[11, 9, 10]] * 3 + [[13, 11, 12], [10, 7, 8]], "wants": [0, 0, 0, 1, 0]}
 ROW: dict[str, Any] = {
@@ -34,6 +34,8 @@ def _row(**change: Any) -> dict[str, Any]:
 def test_a_good_row_is_a_frozen_spec_holding_its_parameters() -> None:
     spec = Spec.parse(ROW)
     assert (spec.entry, spec.params["entry"]["n"]) == ("highest_high", 3)
+    assert spec.holding is Holding.NEXT_OPEN, "a row naming no holding is filled at the next open"
+    assert Spec.parse(_row(holding="overnight")).holding is Holding.OVERNIGHT
     with pytest.raises(AttributeError):
         spec.name = "x"  # type: ignore[misc]
 
@@ -62,6 +64,11 @@ def test_a_good_row_is_a_frozen_spec_holding_its_parameters() -> None:
         (_row(cases=[{"bars": [[1, 1, 1]], "wants": []}]), "one wish for each"),
         (_row(cases=[{"bars": [[1, 1]], "wants": [0]}]), "[high, low, close]"),
         (_row(source=" "), "a name and a source"),
+        (_row(name="r[entry.n=3]"), "a variant's"),
+        (_row(size="highest_high", params={**ROW["params"], "size": {"n": 3}}), "not a size"),
+        (_row(params={**ROW["params"], "size": {"n": 3}}), "params are given"),
+        (_row(size="volatility_size"), "takes parameters"),
+        (_row(holding="weekly"), "holding 'weekly' is none of"),
     ],
 )
 def test_parse_refuses_each_bad_row_by_name(row: dict[str, Any], why: str) -> None:
@@ -76,23 +83,35 @@ def test_a_decimal_parameter_is_read_from_text_and_the_stop_trails() -> None:
     assert Spec.parse(row).params["stop"]["pct"] == Decimal(10)
 
 
+def test_a_named_size_block_sizes_the_buy_and_a_row_without_one_names_none() -> None:
+    rule = SpecRule(
+        Spec.parse(_row(size="volatility_size", params={**ROW["params"], "size": {"n": 2}}))
+    )
+    for close in (100, 110, 99):
+        rule.step(
+            Bar(
+                date(2020, 1, 1), Decimal(close), Decimal(close), Decimal(close), Decimal(close), 1
+            ),
+            holding=False,
+        )
+    assert rule.shares(Decimal(1000)) == 71  # the sizing block's own known answer
+    with pytest.raises(ValueError, match="names no size"):
+        SpecRule(Spec.parse(ROW)).shares(Decimal(1000))
+
+
 def test_the_filter_forbids_a_buy() -> None:
     row = _row(filter="close_above_average", params={**ROW["params"], "filter": {"n": 400}})
     row["cases"] = [CASE | {"wants": [0, 0, 0, 0, 0]}]
     Spec.parse(row)
 
 
-def test_spec_rule_decides_as_the_donchian_rule_on_a_walk() -> None:
-    twenty = {"bars": [[11, 9, 10]] * 20 + [[13, 11, 12]], "wants": [0] * 20 + [1]}
-    spec = Spec.parse(_row(params={"entry": {"n": 20}, "exit": {"n": 20}}, cases=[twenty]))
-    walk = []
-    closes = [100 + ((n * 7) % 13) + n // 9 * (-1) ** (n // 30) * 3 for n in range(240)]
-    for n, close in enumerate(closes):
-        c = Decimal(close)
-        walk.append(Bar(date(2020, 1, 1) + timedelta(n), c, c + 1, c - 1, c, 1000))
-    mine, theirs, held_a, held_b = SpecRule(spec), DonchianChannelBreakout(), False, False
-    seen = []
-    for bar in walk:
-        held_a, held_b = mine.step(bar, held_a), theirs.step(bar, held_b)
-        seen.append((held_a, held_b))
-    assert all(a == b for a, b in seen) and any(a for a, _ in seen) and not all(a for a, _ in seen)
+def test_the_zweig_row_decides_on_ratio_bars_built_from_the_universe_breadth() -> None:
+    days = [date(2020, 1, 1) + timedelta(n) for n in range(24)]
+    counts = {day: (3, 7) if n < 20 else (9, 1) for n, day in enumerate(days)}
+    bars = ratio_bars(counts)
+    assert [b.close for b in bars[:1] + bars[-1:]] == [Decimal("0.3"), Decimal("0.9")]
+    rule, holding, said = SpecRule(rulebook.specs()["zweig_breadth_thrust"]), False, []
+    for bar in bars:
+        holding = rule.step(bar, holding)
+        said.append(holding)
+    assert said.index(True) == 23  # the thrust buys on the fourth day of 0.9, as the row's case

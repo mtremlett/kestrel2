@@ -519,3 +519,164 @@ Options: (a) refuse the step when no SMTP_ setting is set; (b) stay silent and r
 ### 2026-11-21 — R-RUNNER-253: rehearsal order ids not stamped (#1362)
 
 Options: (a) mark the rehearsal's order ids with its run stamp (needs `desk/placing.py` and `desk/orders.py`, outside the claim; `strategy_of` parses the id); (b) leave the held-line separation as is (chosen: the stated test passes without it). (a) would still cover a collision on a line sold since, where there is no holding to match.
+
+### 2026-11-21 — R-RUNNER-202: where the intraday round lives (#1371)
+
+Options: (a) a new module (refused by the 100-file desk ceiling); (b) `desk/command.py` (wrong home); (c) `desk/running.py`, docstrings trimmed to 397 lines (chosen). Order id = day-rule-symbol-HHMM+side, so a bar's buy and sale differ and a bar seen twice sends nothing twice.
+
+### 2026-11-21 — R-RUNNER-281: first buildable blocking request (#1393)
+
+Took 281 first because 394 and 395 waited on R-RUNNER-391.
+
+### 2026-11-21 — R-RUNNER-394: stops-not-recorded left to MONEY (#1403)
+
+Options: (a) filter "-stop" ids in `cancel_all` (chosen, as request R-PAPER-37, since `desk/book_parts.py` is MONEY's); (b) wrap the broker in `recover` (rejected: a second path).
+
+### 2026-11-21 — R-RUNNER-395: which lines are sent again (#1406)
+
+Options: (a) filter in `day.trade`; (b) filter the lines handed to it (chosen: only lines whose cancels are on the desk's record, so a refused order is never sent again; no change to `day.trade`).
+
+### 2026-11-21 — R-MONEY-54: cancel on any halt in force (#1414)
+
+Options: (a) only the watch's halt (narrower, needs a second halt query); (b) any halt, his or the watch's (chosen: every halt means no buys, simpler).
+
+### 2026-11-22 — morning heat shown only when recorded (#1478)
+
+Options: say "not known" when the record holds no heat; omit the line (chosen: old records read as before). Report only.
+
+### 2026-11-22 — compact message layout kept in messenger.py (#1482)
+
+Options: a new `desk/layout.py` as the old pre-mortem said; in place (chosen: the 400-line cap it feared is now 800, and less code is progress).
+
+### 2026-11-22 — the supervisor's overnight window: hours for the job, and a UTC restart window (#1631, #1639)
+
+Options: (a) leave the step running round the clock and forgive bad receipts at night; (b) give each job hours and do not run it asleep (chosen in #1631: 05:30 to 22:00 UTC, one `awake` field; simpler, matches the runner's day, a night fault cannot wake him). For receipts, #1639 chose a UTC window 01:55-03:35 whose bad receipts do not count (covers 03:00 London in both seasons; it also forgives about an hour in winter, late or missing receipts still fault) over London time via zoneinfo (no time-zone data on this Windows Python, a dependency not worth it) and over leaving the false alarm nightly.
+
+### 2026-11-22 — the streak is shown beside the verdict (#1636)
+
+Options: a separate message (more lines; desk ceiling has 92 left) or the last-day lines carrying it (3 lines, chosen). The streak is the run of newest records whose verdict counts.
+
+### 2026-11-22 — the streak's wording comes from Streak.says (#1665)
+
+Options: keep the message's own 'streak N' (a second home for the count, failure pattern 8) or call `desk/streak.count` and use its words, "3 of 10 clean days in a row, since <day> did not count" (chosen).
+
+### 2026-11-22 — the 05:40 card and 09:30 alarm need a wider claim (#1675)
+
+`messenger.MORNING` start 05:40 / owed 09:30 turns messenger tests green but `desk/running.py` reads `MORNING.start` as "he is awake", so `tests/unit/test_running.py` and `tests/unit/test_command.py` ("he sleeps" at 07:55, 07:15) fail; reverted, nothing half-landed. Options: a separate start constant in messenger.py (more code; desk/ has 92 lines left) or change `MORNING` and move those tests' "he sleeps" moments before 05:40 (chosen, fewer lines). Claim for that card: desk/messenger.py, desk/running.py, tests/unit/test_messenger.py, tests/unit/test_running.py, tests/unit/test_command.py.
+
+### 2026-11-22 — the pound is read from the price store alone (#1674)
+
+(1) The day's recorded rate is no longer read first. Options: keep it first, or the store alone (chosen: his ruling "every price is read from the database alone"; the store gives the same rate per day). (2) A stale pound becomes a ValueError inside `rates`, because `command.NAMED` (outside the claim) does not name `keeper.Stale`. Options: widen NAMED, or translate in `rates` (chosen).
+
+### 2026-11-22 — "the desk is not trading" means no fill today (#1753)
+
+Options for "not trading" by 09:30 UK: no order sent; no fill; no step run. Chosen: no fill on the ledger dated today, because the ledger is the one record `desk/messenger.py` already reads, and an order that never fills is also not trading. Telegram only, once a day, never in his night (09:30 to 22:00). Remains: call `messenger.idle` from `desk/running.py` (outside the claim, R-PAPER-38).
+
+### 2026-11-23 — the not-trading alarm is sent from `_say` (#1852)
+
+Wired in `running._say`, the one place daily messages go, before the evening message, not a new door; `messenger.idle` already guards the hours and once-per-day. The rehearsal's message count rises 4 to 5 (it writes the alarm on a day with no fill).
+
+### 2026-11-23 — only the 05:40 card moves earlier, not his waking hour (#1864)
+
+MORNING starts 05:40 (the plan's time). Options: move the whole "awake" gate to 05:40, or only the card (chosen, so the account check, notes and weekly reminders never reach him before 08:00; `running.py` reads `gateway.WAKES`, not `MORNING.start`).
+
+### 2026-11-23 — an unset email door is READY, not NOT READY (#1925)
+
+The morning pre-flight line now carries "the email:" ("no SMTP_ setting, his phone alone" or "its settings are set"; a partial set is refused by name at start-up). Options: ready-with-note, or not-ready. Chose ready-with-note: the phone is a working door and email is only the fallback, so a desk without SMTP is not blocked from trading.
+
+### 2026-11-23 — the evening week is the last 7 days; missed winners left out (#1940)
+
+The weekly cost beside net profit reads the records of the last 7 calendar days. Options: Monday-to-Sunday, or last 7 days. Chose last 7 days: the message goes daily and needs no calendar edge. Missed winners are not shown: no record on main holds a signal the desk would have won on and did not take, and a faked one would break canon A5; R-PAPER-41 asks MONEY for the record.
+
+
+### 2026-11-23 — the real side is right on the VHYG buy; the pretend side is asked to follow (#2026)
+
+R-RUNNER-449 from the tapes: the 1-share VHYG market buy (plain DAY MKT) at 08:37 sat unfilled 120 s and was cancelled with 0 filled (trades-london-20261123-0835.csv); at 09:06 the same buy filled within a second at 77.90 (-0906.csv); 19 Nov alike (08:10, 08:35 unfilled, 09:36 filled). Options: (a) lengthen the real wait (rejected: no fill ever came after a cancel); (b) change the real order (rejected: the same order fills at 09:06); (c) leave the real side, ask the pretend broker's owner to leave such a buy unfilled before the hour IBKR fills (chosen, nothing hidden). Only a comment in `desk/paper.py` changed. The hour of first fill (between 08:37 and 09:06) is unmeasured; R-RUNNER-399's one-share probe at 08:45/09:00 would pin it. Request: R-MONEY-72.
+
+### 2026-11-23 — London's round starts at 09:00; the busy-hours window stays (#2068)
+
+London's orders filled 31 of 31 only from 09:00 UK. One number, `conformance_tape.STARTS`, now says when each round begins and `running._pending` reads it. Options: also move `ROUNDS` (the hours history and conformance keep out of) to 09:00-09:30, or leave it at 08:00-08:30. Chose to leave it: moving it breaks `tests/unit/test_history.py`, outside the claim, and conformance only stays quiet a little longer. Remains: move it with that test.
+
+### 2026-11-23 — an intraday order is due in its own bar's session (#2075)
+
+All 143 intraday orders since 10:43 were refused: `desk/placing.py` sent only an order dated the session before today's, the daily rule. Options: (a) a due-session field on Order and Sale (`desk/orders.py`, MONEY's, outside the claim); (b) read the intraday id's -HHMM suffix (a fact read from a name, forbidden by A2 and B3); (c) the broker built for a bar's round treats orders as due in the session they are dated (`placing.Paper(..., within=True)`). Chose (c): one rule in placing, set by the round's kind and not by the zoo, inside the claim. (a) is the real fix and is asked of MONEY as R-PAPER-42. The money path is held for a fresh A6 blind review.
+
+### 2026-11-23 — Windows boot task: ONSTART plus hourly `tell`, started in the code folder (#2102, #2110)
+
+`python -m desk.supervisor install ROOT` makes KestrelSupervisor (ONSTART, `run`) and KestrelTell (hourly; `tell` dedups per UTC hour); run again it replaces them. Options: ONLOGON (rejected, not at boot); a task file (rejected, more code). His yes: "Yes, add it" (Sun 22 Nov). #2110 fixed that each command ran with no working folder (a Windows task starts in System32: "No module named desk"); each now runs `cmd /c cd /d <code folder> && python -m desk.supervisor ...`. Remains: he runs the install once as administrator; not ticked.
+
+### 2026-11-23 — the paper-watcher hold: the blocking card's own deletion taken (#2109)
+
+Options: wait, or delete. Chose delete (his "always go with recommended"): `day_gap`, `_result`, `Gap` in `desk/reports.py` had no caller (49 lines, R-RUNNER-478). #2107 still needs 75+ more lines of room; that is a separate card for runner ops.
+
+
+### 2026-11-24 — the day's rate is read in running.py, kept once (#2166)
+
+Desk.rates answers a day's rates from their first record in rates.csv when the day has them, else fetches; a later step's different rate neither errors nor overwrites. Options: reader in `desk/book_parts.py` (refused by the lane wall), or in `desk/running.py` as the request wrote it. Chose running.py. Latent, non-blocking: a day kept with one currency never fetches the other (no writer makes a partial day).
+
+### 2026-11-24 — the conformance share is found beside the desk's root (#2178)
+
+The day check finds the conformance ledger as root.parent/"conformance", only for the desk's own door (222). Options: every caller passes the folder (outside the claim), or derive it in `desk/clearance.py`. Chose derive, so no caller changes. Order filter: only a client-223 SELL stop no bigger than the ledger share is left out, the narrowest rule; any other 223 order is still named.
+
+### 2026-11-27 — the intraday round shares the desk's order cap (#2195)
+Options: a new constant for the intraday round, or reuse `day._send`'s round cap and `paper.MAX_ORDERS`. Chose reuse: one number, one home. A new order is one the broker has no report for; orders it already holds use no slot. Blind review made the cap per step, not per venue.
+
+### 2026-11-27 — carried orders go through the existing round-again path (#2200)
+Options: a new send path for the morning's CARRIED list, or let `running._again` also take those ids. Chose the latter: one code path; the "orders <venue> again" note stops a second send.
+
+### 2026-11-27 — the refused line stays the conformance reference line (#2209)
+Options: keep the refused line (a US line, sends nothing) as reference, or find a non-retail London line. None exists, and the line only labels a step that sends nothing, so kept; `_barred` now judges the run's own market only.
+
+### 2026-11-27 — an ISIN line is asked of the broker with an empty security type (#2264)
+Options: always an empty type, or only when the line has an ISIN. Chose the latter so lines without an ISIN keep STK; no symbol special case. Not yet seen against the real gateway.
+
+### 2026-11-27 — conformance sizes at the lower of close and latest price (#2251)
+Options: pass `market` to size(), which would refuse the buy (emergency rule) instead of resting the stop under the market, or size at min(close, latest 5-minute close). Chose the latter; a store with no bar of today leaves the close standing.
+
+### 2026-11-27 — the Gateway-down time is kept in a file at the data root (#2347)
+Options: derive it from notes, or change the step's return. Chose a small mark file (first moment found down, cleared when the Gateway answers): the smallest change, touching only claimed files.
+
+### 2026-11-28 — conformance settles its own earlier orders, refusing if one will not end (#2369)
+Options: ignore a leftover order of client 223 and send, or refuse the run. Chose refuse, per B1 and "fail loudly"; settle reads the account the run already reads once, so no extra gateway read. A desk order (client 222) is never touched.
+
+### 2026-11-28 — conformance mirrors the desk on a gap through the stop (#2381)
+Options: keep a private lower-of price rule (the duplicate the audit named) or pass the close and today's last five-minute bar to `orders.size`. Chose the desk's: a gap through the signal's stop makes the plan refuse by the desk's own emergency rule.
+
+### 2026-11-28 — the watcher reads the supervisor's lock, not its receipts (#2434)
+Options: keep the lock design (the system's word, independent of the supervisor's own files) or judge by receipts (the supervisor's own health already does that). Lock chosen, since the point is independence; the test takes the box's check name though. His standing ruling: "please always go with recommended".
+
+### 2026-11-28 — paper-side-stops ticked on its gate (coordinator 311)
+Options: keep the box open until the paper door also has per-side set, move and cancel, or tick it on its gate. Its gate is a gateway tape with two stops on one ticker where the zoo's is cancelled and the desk's still rests. `test_two_stops_on_one_ticker_rest_apart_by_side` passes on main (#2476, #2477). Ticked, because the door now reads each side's stops by its own client id (desk 222, zoo 223), and the interface's per-side cancel landed in money-side-stops (#2479, `cancel_stop(symbol, zoo=)`). Left open, the box was never handed out (the runner calls it met) and never ticked, and PAPER idled with nothing it could start. Per-side counts and holders stay in zoo-own-side.
+
+### 2026-11-28 — the rehearsal's shut-market wait is 3 s (#2469, #2489)
+Options: a longer job timeout or skipping the send (both rejected by the card); give the wait to the rehearsal account's door (one send path, one home per wait), chosen. Seconds: 5 s overran, since a whole Friday of 313 orders cost about 10-11 s each; 2 s feared a slow gateway handshake failing before any send; 3 s chosen, the same as the handshake wait, so no lower. The step loop stops at 3300 s (300 s of margin to the runner's 3600 s kill), cancels its own and names the stop. Live doors keep 120 s. His standing ruling: "please always go with recommended".
+
+### 2026-11-28 — a side is the placing client id (#2476)
+Options: the order ref prefix (a hand list, pattern 18) or the client id (desk 222, the zoo's 223), the only thing the gateway tells apart. Client id chosen. His 13 Nov: "always go with recommended".
+
+### 2026-11-28 — recovery takes its collect as a required argument (#2498)
+Options: a default collect for `recover` (a caller could forget it and a gapped stop would not halt buying) or a required argument handed by the caller. Required chosen, so every ledger read goes through the one `running._collect`, which records the day's rates and then calls `book.collect` with the lines, the settings and a tell. paper-watcher, held back for lack of `desk/` room, is runner ops' claim gap: a deletion card of 100+ desk/ lines, taken on his "always go with recommended".
+
+### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
+The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
+
+### 2026-11-29 — a side's client id is the desk's plus one (#2606)
+Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
+
+### 2026-11-29 — the zoo's stops rest under client id 224 (#2640)
+Options: move conformance's id instead (rejected: it is pinned in clearance and its folder); 224 as the free id beside 222 desk, 223 conformance, 225 history, 226 live (chosen, one owned constant `paper.ZOO_CLIENT`). Supersedes the 2026-11-29 desk-plus-one entry. Remains: no production code rests a zoo stop under 224 yet; R-PAPER-48.
+
+### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
+Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
+
+### 2026-11-29 — stops listed on both sides; the zoo's stop placement held back (#2724)
+Options: ship the zoo buy's stop under the zoo's client piecemeal (a blind review BLOCKED it: fills, report, clearance, cancel, sale and _putback still ask as the desk, so a one-share zoo buy would stop all trading, pattern 20), or land only the listing. Listing chosen; the listing is inert today. Remains: one change across placing, clearance, reports and the sale path; `desk/restop.py` raises ValueError on a zoo-only stop until money-side-protocol tells the sides apart.
+
+### 2026-12-01 — conformance beside a held line (#2760, #2763, #2771, #2773, #2775, #2789)
+Own holding (#2760): conformance's earlier holding was taken into the desk's share, so its door read 0 of SMGB against a book of 33. Options: split by shares (rejected: the share works by name, the desk's extra cannot be told from the run's); read the holding as the run's own and refuse an overlap in words (chosen). A leftover still bars the run.
+Leftover (#2763): (a) keep the stop while held (the leftover then bars every run for ever); (b) settle sells its own leftover, the desk's sale cancelling the stop only as it sells (chosen, his "always go with recommended").
+Order of check and settle (#2771, #2773, #2775): (a) check before settle (only changes the refusal's words); (b) sell outside placing (loosens the one gate, refused); (c) the check counts the conformance door's own held line as settling, then check, settle, check (chosen, built in two steps; the desk's gate is unchanged).
+Beside the zoo (#2789): (a) trade beside the desk's holding, built then rejected by blind review (`reports.ours` reads the run's own fill on a desk-held symbol as foreign, `tape.share` bars a leftover, zoo stops under client 224 unseen); (b) a line the zoo never takes, carded to its owner; (c) fix `reports.ours` and `tape.share` to take the desk's share as shares and see client 224. Nothing landed; (c) recommended, (b) the fallback; R-PAPER-50.
+
+### 2026-12-03 — a conversation ends when the gateway has closed its side (#2802)
+Options for a close-time reset or timeout: raise it (would lose a sent order's outcome in placing and read a good knock as gateway down), or suppress it with the next connect's 326 as the loud signal (chosen; his standing "always go with recommended"). No retry, no sleep.

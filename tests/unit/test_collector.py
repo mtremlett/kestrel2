@@ -20,7 +20,18 @@ HIDDEN = "hidden123"
 ANSWERS = {
     "api.massive.com": {"results": [{"T": "AAPL", "c": 190.5}, {"T": "ZZZZ", "c": 1}]},
     "api.tiingo.com": [{"date": "2026-11-13T00:00:00.000Z", "close": 190.4}],
+    "eodhd.com": [{"date": "2026-11-13", "close": 51.2}],
+    "alphavantage.co": {"Time Series (Daily)": {"2026-11-13": {"4. close": "52.3"}}},
     "api.stlouisfed.org": {"observations": [{"date": "2026-11-13", "value": "4.1"}]},
+    "api.bls.gov": {
+        "Results": {"series": [{"data": [{"year": "2026", "period": "M10", "value": "3"}]}]}
+    },
+    "apps.bea.gov": {
+        "BEAAPI": {
+            "Results": {"Data": [{"LineNumber": "1", "TimePeriod": "2026Q3", "DataValue": "2.1"}]}
+        }
+    },
+    "api.eia.gov": {"response": {"data": [{"period": "2026-11-13", "value": 60.5}]}},
     "finnhub.io/api/v1/calendar": {"earningsCalendar": [{"date": "2026-11-19", "symbol": "NVDA"}]},
     "finnhub.io/api/v1/news": [{"datetime": 1763280000, "headline": "Markets rally"}],
     "api.marketaux.com": {"data": [{"published_at": "2026-11-16T09:30:00.000000Z", "title": "M"}]},
@@ -30,6 +41,14 @@ ANSWERS = {
 
 def _ask(address: str) -> bytes:
     assert HIDDEN in address
+    if "EARNINGS_CALENDAR" in address:
+        rows = (
+            "symbol,name,reportDate",
+            "NVDA,N,2026-11-19",
+            "NVDA,N,2027-02-01",
+            "ZZZZ,Z,2026-11-19",
+        )
+        return "\n".join(rows).encode()
     return json.dumps(next(a for host, a in ANSWERS.items() if host in address)).encode()
 
 
@@ -53,8 +72,16 @@ def test_one_run_writes_the_four_kinds_and_never_prints_a_key(
     held = _held(tmp_path)
     assert held[("price", "AAPL")] == [("2026-11-13", "190.5"), ("2026-11-13", "190.4")]
     assert ("price", "ZZZZ") not in held  # a ticker the desk holds no line for
+    audited = collector.LONDON[datetime(2026, 11, 13).toordinal() % len(collector.LONDON)]
+    assert held[("price", audited)] == [("2026-11-13", "51.2")]  # the day's London line
+    second = collector.LONDON[(datetime(2026, 11, 13).toordinal() + 1) % len(collector.LONDON)]
+    assert held[("price", second)] == [("2026-11-13", "52.3")]  # and the turn after it
     assert held[("macro", "DGS10")] == [("2026-11-13", "4.1")]
-    assert held[("earnings", "NVDA")] == [("2026-11-19", "")]
+    assert held[("macro", "UNRATE")] == [("2026-11-13", "4.1")]
+    assert held[("macro", "LNS14000000")] == [("2026-10", "3")]
+    assert held[("macro", "T10101-GDP")] == [("2026Q3", "2.1")]
+    assert held[("macro", "RWTC")] == [("2026-11-13", "60.5")]
+    assert held[("earnings", "NVDA")] == [("2026-11-19", "")] * 2  # Finnhub and Alpha agree
     assert ("2025-11-16T08:00:00+00:00", "Markets rally") in held[("news", "finnhub")]
     assert ("2026-11-16T09:30:00+00:00", "M") in held[("news", "marketaux")]
     out = capsys.readouterr()
@@ -105,3 +132,29 @@ def test_a_refusal_is_named_by_status_and_the_rest_is_kept_but_all_refusing_is_a
     assert collector.run(tmp_path, env, NOW, _refuse) == 1
     err = capsys.readouterr().err
     assert "tiingo: HTTP 401" in err and "fred: HTTP 401" in err
+
+
+def test_alpha_vantage_earnings_are_kept_raw_and_cross_checked_with_finnhub(tmp_path: Path) -> None:
+    both = {"ALPHAVANTAGE_API_KEY": HIDDEN, "FINNHUB_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, both, NOW, _ask) == 0
+    held = _held(tmp_path)  # raw answers were kept (its count is asserted there)
+    assert held[("earnings", "NVDA")] == [("2026-11-19", "")] * 2  # two vendors, one date
+    assert ("earnings", "ZZZZ") not in held  # a ticker the desk holds no line for
+    assert ("2027-02-01", "") not in held[("earnings", "NVDA")]  # beyond the 14 days asked
+
+
+def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flagged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "later").mkdir()
+    both = {"ALPHAVANTAGE_API_KEY": HIDDEN, "FINNHUB_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, both, NOW, _ask) == 0
+    assert "disagree" not in capsys.readouterr().err  # one date from both: nothing to say
+
+    def _later(address: str) -> bytes:
+        body = _ask(address)
+        return body.replace(b"2026-11-19", b"2026-11-20") if b"reportDate" in body else body
+
+    assert collector.run(tmp_path, both, NOW, _later) == 0  # the same grown store: old dates agree
+    err = capsys.readouterr().err
+    assert "earnings NVDA disagree" in err and "2026-11-19" in err and "2026-11-20" in err

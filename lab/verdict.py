@@ -20,7 +20,9 @@ from lab import (
     holding,
     luck,
     market,
+    plateau,
     reproduce,
+    rulebook,
     rung,
     rung_regimes,
     shuffle,
@@ -31,6 +33,7 @@ from lab import (
 from lab.cell import Cell
 from lab.deflated import Deflated
 from lab.folds import Pooled
+from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
 from lab.rung import Answer, Rates, Verdict
 from lab.verdict_parts import (
@@ -64,11 +67,10 @@ from lab.verdict_parts import (
 FOLDS = folds.YEARS
 #: Draws of the judged trades' pounds for the resampled drawdowns: they measure, never gate.
 RESAMPLES = 1000
-#: Rungs that are built and that this set cannot yet be run through, each with why.
-UNRUN = {
-    "plateau": "the published rules carry no settings to choose among yet",
-}
 NO_FIGURE = "no author's figure is on file for the rule: no published result stands behind it"
+#: The reproduce rung's other form (seat 215, 26 Nov): with no author's figure on file, the cell
+#: is run again on the same bars and code and must give the identical verdict (`_determined`).
+DETERMINED = "no author's figure: judged on determinism"
 #: A rule trades a line five to ten times a year and wants 200 sessions to warm up: a line of
 #: fewer bars than those and a year's trading has made no trade yet, which says nothing of the rule.
 MIN_BARS = 200 + 252
@@ -85,6 +87,21 @@ STEP = Decimal("0.03")
 EASED = True
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
+#: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not. The HARD gates, registered
+#: before any run (the after-cost mean, the deflated Sharpe, the out-of-sample folds, the
+#: shuffle), must every one PASS, or the cell's answer is the least of them. The SOFT rungs are
+#: then scored by `scorecard`: no FAIL and at most MAX_WEAK WEAK; and a yearly Sharpe above
+#: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
+HARD = ("first", "deflated", "folds", "shuffle")
+SOFT = ("market", "regime", "stress")
+SCORED = (*SOFT, "retail")  #: the rungs the scorecard reads: SOFT, and a basket's retail rung
+#: The rungs graded soft: SCORED, and the declared regime and fit-with-the-book rungs, added
+#: after (`ladder_parts`); "fit" is `rung_fit.RUNG.name` (#2233), named here until it lands.
+GRADED = (*SCORED, rung_regimes.RUNG.name, "fit")
+#: The rungs a shuffle waits on: the hard gates before it and the yearly hard stop, none soft.
+BEFORE_SHUFFLE = (*HARD[:-1], "yearly")
+MAX_WEAK = 2
+SHARPE_STOP = deflated.FLAG
 Pair = tuple[Answer, str]
 Judged = dict[str, Pair]  #: each rung's answer on a cell, and its reason
 
@@ -97,6 +114,41 @@ class UnitStep(ValueError):
     """A line in pounds that steps by the pound's rate in a day: part of it is in dollars."""
 
 
+def scorecard(answers: Sequence[Answer], yearly_sharpe: float) -> str:
+    """STOP, PASS or FAIL over the rungs' answers: the one rule (MAX_WEAK, SHARPE_STOP)."""
+    if yearly_sharpe > SHARPE_STOP:
+        return "STOP"
+    weak = sum(a in WEAK for a in answers)
+    fails = any(a in (Answer.FAIL, Answer.FAULT) for a in answers)
+    return "PASS" if not fails and weak <= MAX_WEAK else "FAIL"
+
+
+def one_answer(rungs: Mapping[str, Answer], yearly_sharpe: float | None) -> str | None:
+    """The cell's one answer: the least HARD gate short of PASS, else a SOFT rung's FAULT (a
+    fault in the test, said as one), else the SOFT rungs' `scorecard`; None while unanswered."""
+    if not set(HARD + SOFT) <= set(rungs):
+        return None
+    return answered(rungs, yearly_sharpe)
+
+
+def answered(rungs: Mapping[str, Answer], yearly_sharpe: float | None, stop: bool = False) -> str:
+    """THE ONE RULE on any row's rungs (a cell, a line stopped at a hard fail, a basket): the
+    least HARD gate short of PASS; else a SCORED rung's FAULT (a fault in the test, said as one);
+    else the `scorecard` of the SCORED rungs present; a row `stop`ped at a hard fail its scorecard
+    would pass is FAIL."""
+    if (least := _short(rungs)) is not None:
+        return least.name
+    scored = [said for name, said in rungs.items() if name in SCORED]
+    card = Answer.FAULT.name if Answer.FAULT in scored else scorecard(scored, yearly_sharpe or 0.0)
+    return Answer.FAIL.name if stop and card == Answer.PASS.name else card
+
+
+def _short(rungs: Mapping[str, Answer]) -> Answer | None:
+    """The least HARD gate answered so far, where it is short of PASS; else None."""
+    least = min((said for name, said in rungs.items() if name in HARD), default=Answer.PASS)
+    return None if least is Answer.PASS else least
+
+
 def judge(
     c: Cell,
     own: Sequence[Bar],
@@ -107,63 +159,99 @@ def judge(
     made: Sequence[Reproduction],
     pooled: Callable[[], Pooled],
     first: Verdict | None = None,
-    family: int | None = None,
+    surface: plateau.Surface | plateau.Fixed | None = None,
+    among: Deflated | None = None,
 ) -> dict[str, Any]:
     """Every rung's answer with its reason, the rungs not run with theirs, the verdict's.
     The folds are the rule's, pooled over its lines: `pooled` is asked only when they are read.
-    `first` is the cell's first rung where the caller has run it already. `family` is the
-    trials of the cell's rule (`trials.family`): asked for, and used, only when EASED."""
+    `first` the cell's first rung if run already; `surface` its rule at its settings, or FIXED,
+    else built here (`_plateaued`); `among` it among its rule's own lines (L18), else charged
+    `count`."""
     try:
         reproduce.settled(c.strategy, made)
     except ValueError as missed:  #: the rule as coded is not the author's: no verdict on ours
         return {"rungs": {"reproduce": [Answer.FAIL.name, str(missed)]}, "every": False}
     verdict = first or ready(c, own, pounds, made)
-    unrun = UNRUN | ({} if made else {"reproduce": NO_FIGURE})
     settings = Settings(CAPITAL)
-    (one,) = deflated.judge([verdict], _charged(c, count, family) - 1)  #: every other trial
+    (one,) = (among,) if among is not None else deflated.judge([verdict], count - 1)
     rungs = named(verdict, one, c.strategy if EASED else None)
     if EASED and verdict.answer is Answer.FAIL and verdict.t is not None and verdict.t < 0:
-        return _stopped(len(verdict.trades), {"first": rungs["first"]}, unrun)  #: a hard fail
-    if made:
-        said = "; ".join(f"{m.figure.hand.value} result, {m.figure.source}" for m in made)
-        rungs["reproduce"] = (Answer.PASS, f"reproduced: {said}")
+        return _stopped(verdict, {"first": rungs["first"]}, {}, one)  #: a hard fail
+    said = _reproduced(c, own, pounds, verdict, made)  #: None: its author's figure is owed
+    unrun, rungs = ({}, rungs | {"reproduce": said}) if said else ({"reproduce": NO_FIGURE}, rungs)
+    if said and said[0] is Answer.FAIL:  #: a hard fail: a verdict unlike its own re-run
+        return _stopped(verdict, rungs, unrun, one)
     rungs["folds"] = _folded(pooled)
     rungs["market"] = _marketed(market.judge(verdict, own, beside, held, pounds), beside, rungs)
     rungs["regime"] = _weathered(own, verdict, made)
     rungs["stress"] = _stressed(c, own, settings, pounds)
     if EASED and rungs["stress"][0] is Answer.FAIL:  #: a hard fail: the shuffle is not run
-        return _stopped(len(verdict.trades), rungs, unrun)
+        return _stopped(verdict, rungs, unrun, one)
     if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
-    read = {name: rungs[name][0] for name in deflated.NAMED if name in rungs}
+    rungs["plateau"] = _plateaued(c, own, pounds, verdict, surface)
+    answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
     return {
         "trades": len(verdict.trades),
         "rungs": reported(rungs),
         "drawdown": drawdowns([t.gross - t.costs.total for t in verdict.trades], trials.name(c)),
         "holding": _held(verdict, own, beside, held, pounds, settings),
         "unrun": unrun,
-        "every": all(answer is Answer.PASS for answer, _ in rungs.values()),
-    } | ({"answer": deflated.rule(read).name} if len(read) == len(deflated.NAMED) else {})
+        "every": answer == Answer.PASS.name and gates(rungs),
+    } | ({} if answer is None else {"answer": answer})
 
 
-def basket_answer(basket: Verdict, stressed: Answer) -> str:
-    """A basket's answer's name. Off: the ladder's own. EASED: a basket the ladder fails on enough
-    trades, whose after-cost mean is T_INCUBATE standard errors above nothing and whose stress
-    passed, is INCUBATE; a PASS stays PASS, and any other stress answer is never INCUBATE."""
+def every(rungs: Judged) -> bool:
+    """Every rung that gates passed: a rung only reported (`deflated.REPORTED`, the luck rung
+    since L18) holds nothing back."""
+    return all(a is Answer.PASS for n, (a, _) in rungs.items() if n not in deflated.REPORTED)
+
+
+def gates(rungs: Judged) -> bool:
+    """`every` for the one answer's cell: a GRADED rung's WEAK is left out, as it is the
+    scorecard's and never stops a cell going forward; its FAIL still does."""
+    return every({n: (a, why) for n, (a, why) in rungs.items() if n not in GRADED or a not in WEAK})
+
+
+def _plateaued(
+    c: Cell,
+    own: Sequence[Bar],
+    pounds: Rates,
+    first: Verdict,
+    surface: plateau.Surface | plateau.Fixed | None,
+) -> Pair:
+    """The plateau rung (L17) on the surface handed in, else on one built from the rule's
+    variants, each run on the cell's own line, window and bars; a FAULT where it cannot be."""
+
+    def tried(name: str) -> Verdict:
+        return ready(Cell(name, c.line, c.start, c.end), own, pounds, ())
+
+    try:
+        built = surface or plateau.at(c.strategy, rulebook.specs(), first, tried)
+        return plateau.judged(built)
+    except ValueError as cannot:  #: a fault in the test, said as one with its reason
+        return Answer.FAULT, f"the plateau could not be judged: {cannot}"
+
+
+def basket_answer(
+    basket: Verdict, rungs: Mapping[str, Answer], stressed: Answer, yearly: float | None
+) -> str:
+    """A basket's answer's name, by the one rule over the rungs it has (`rungs`: its own, the
+    retail rung among them when read) and the stress it stands on: the least HARD gate short of
+    PASS; else a soft rung's FAULT; else the `scorecard`, a yearly Sharpe over SHARPE_STOP a stop.
+    EASED: a basket the ladder fails on enough trades, whose after-cost mean is T_INCUBATE
+    standard errors above nothing and whose stress passed, is INCUBATE: its hard gates set aside
+    (it never goes forward), its soft rungs and the yearly stop read the same way."""
     pending = basket.answer is Answer.FAIL and basket.t is not None and basket.t >= T_INCUBATE
-    return INCUBATE if EASED and pending and stressed is Answer.PASS else basket.answer.name
+    incubates = EASED and pending and stressed is Answer.PASS
+    read = {n: a for n, a in rungs.items() if not incubates or n not in HARD}
+    said = answered(read | {"stress": stressed}, yearly)
+    return INCUBATE if incubates and said == Answer.PASS.name else said
 
 
 def stress_answer(c: Cell, own: Sequence[Bar], pounds: Rates) -> Answer:
     """The stress rung's answer on a line, for a basket: it stands on its lines' stress."""
     return _stressed(c, own, Settings(CAPITAL), pounds)[0]
-
-
-def _charged(c: Cell, count: int, family: int | None) -> int:
-    """The trials a cell is charged: the register's, or with EASED its rule's family's."""
-    if EASED and family is None:
-        raise ValueError(f"{c.strategy}: EASED judges by the rule's family count, none given")
-    return family if EASED and family is not None else count
 
 
 def _held(
@@ -189,10 +277,15 @@ def _marketed(against: market.Against, beside: Line, rungs: Judged) -> Pair:
     )
 
 
-def _stopped(trades: int, rungs: Judged, unrun: Mapping[str, str]) -> dict[str, Any]:
-    """A line stopped at a hard fail: the rungs judged so far, the verdict FAIL, no shuffle."""
-    return {"trades": trades, "rungs": reported(rungs), "unrun": unrun, "every": False} | {
-        "answer": Answer.FAIL.name
+def _stopped(
+    first: Verdict, rungs: Judged, unrun: Mapping[str, str], one: Deflated
+) -> dict[str, Any]:
+    """A line stopped at a hard fail: the rungs judged so far, no shuffle, and the verdict the
+    one rule's (`answered`) on them, never a PASS."""
+    said = answered({name: a for name, (a, _) in rungs.items()}, one.yearly, stop=True)
+    return {"trades": len(first.trades), "rungs": reported(rungs), "unrun": unrun} | {
+        "every": False,
+        "answer": said,
     }
 
 
@@ -239,6 +332,24 @@ class Pool:
     dollars: bool  #: a line in dollars is pooled: the rates of exchange are in every cell's key
     folded: Pooled | None = None  #: pooled once, when first read
     failed: ValueError | None = None  #: why it could not be, told to every cell of the rule
+    looks: dict[Cell, Deflated] | None = None  #: the lines judged as one set, once, when first read
+    unlooked: ValueError | None = None  #: why they could not be, told to every cell of the rule
+
+    def among(self, c: Cell) -> Deflated:
+        """THE RULE'S OWN LINES ARE ITS FAMILY (L18): the cell's line judged among its rule's lines,
+        clustered (`deflated.judge_lines`), never against every line the register ever held."""
+        if self.unlooked is not None:  #: remembered, as `fold` remembers its own
+            raise self.unlooked
+        try:
+            if self.looks is None:  #: a line the sizing refused is no look of the rule's
+                kept = {c: first for c, first in self.firsts.items() if first.refusal is None}
+                self.looks = dict(zip(kept, deflated.judge_lines(list(kept.values())), strict=True))
+        except ValueError as cannot:
+            self.unlooked = cannot
+            raise
+        if c not in self.looks:  #: its line could not be read: an error row, never a crash
+            raise ValueError(f"{trials.name(c)}: no first rung in its rule's pool, no look")
+        return self.looks[c]
 
     def fold(self, pounds: Rates, made: Sequence[Reproduction] = ()) -> Pooled:
         """The lines folded by the last five whole years: once, a failure remembered."""
@@ -325,13 +436,13 @@ def shuffled(
     made: Sequence[Reproduction],
     graded: bool = False,
 ) -> Pair | None:
-    """The shuffle rung, run last and only on a trial that passed every rung before it: any
-    other is given the least of their answers and told it was not run, since a shuffle costs a
-    hundred runs; `graded` (EASED) runs it on every trial that reaches it. A trial short of a
-    rung before it (the folds,
-    behind an author's result) has no verdict to shuffle."""
-    before = {name: rungs[name][0] for name in deflated.NAMED[:-1] if name in rungs}
-    if len(before) < len(deflated.NAMED) - 1:
+    """The shuffle rung, run last and only on a trial that passed every rung it waits on
+    (BEFORE_SHUFFLE, no soft rung among them): any other is given the least of their answers and
+    told it was not run, since a shuffle costs a hundred runs; `graded` (EASED) runs it on every
+    trial that reaches it. A trial short of a rung it waits on (the folds, behind an author's
+    result) has no verdict to shuffle."""
+    before = {name: rungs[name][0] for name in BEFORE_SHUFFLE if name in rungs}
+    if len(before) < len(BEFORE_SHUFFLE):
         return None
     name, least = min(before.items(), key=lambda one: one[1])
     if least is not Answer.PASS and not graded:
@@ -342,9 +453,36 @@ def shuffled(
     share = shuffle.share(c, own, settings, pounds, made)
     return (
         Answer.PASS if share <= shuffle.SHARE else Answer.FAIL,
-        f"{shuffle.SHUFFLES} shuffles of its days, its share among them {share:.3f}; "
+        f"{shuffle.SHUFFLES} shuffles of its days, its share among them {shuffle.said(share)}; "
         f"{shuffle.SHARE} or under passes",
     )
+
+
+def _reproduced(
+    c: Cell, own: Sequence[Bar], pounds: Rates, verdict: Verdict, made: Sequence[Reproduction]
+) -> Pair | None:
+    """The reproduce rung in the form that judged it: the author's figures, each reproduced
+    (`reproduce.settled` refused any that was not); with none on file, `_determined`, but only
+    for a rule no author's test binds (`published_epon.TESTED`): one that binds waits, None."""
+    if made:
+        said = "; ".join(f"{m.figure.hand.value} result, {m.figure.source}" for m in made)
+        return Answer.PASS, f"reproduced: {said}"
+    test = TESTED.get(c.strategy)
+    return None if test is not None and test.candidate else _determined(c, own, pounds, verdict)
+
+
+def _determined(c: Cell, own: Sequence[Bar], pounds: Rates, verdict: Verdict) -> Pair:
+    """The reproduce rung where no author's figure is on file (DETERMINED): the cell and its
+    first rung run again on the same bars and code, PASS only on the identical verdict."""
+    again = ready(c, own, pounds, ())
+    said = "the identical verdict" if again == verdict else "another verdict"
+    why = (
+        f"{DETERMINED}: run again on the same bars and code, it gave {said}, "
+        f"{len(again.trades)} trades at {_n(again.t)} standard errors"
+    )
+    if again == verdict:
+        return Answer.PASS, why
+    return Answer.FAIL, f"{why}, against {len(verdict.trades)} at {_n(verdict.t)} first"
 
 
 def _stressed(c: Cell, own: Sequence[Bar], settings: Settings, pounds: Rates) -> Pair:
@@ -362,7 +500,7 @@ def _weathered(own: Sequence[Bar], verdict: Verdict, made: Sequence[Reproduction
     bought on, or a FAULT where the weather cannot be named."""
     try:
         said = rung_regimes.by_weather(
-            verdict.key.rung(rung_regimes.__name__), verdict.trades, weather.trend(own), made
+            verdict.key.rung(rung_regimes.__name__), verdict.trades, weather.named(own), made
         )
     except ValueError as cannot:  #: a fault in the test, said as one with its reason
         return Answer.FAULT, f"the weather could not be named: {cannot}"

@@ -15,7 +15,7 @@ import pytest
 from test_strategy import GOLDEN, START, _bars, _jumpy, _walk
 
 from desk.store import Bar
-from lab import blocks, fast, grid
+from lab import blocks, fast, grid, variants
 from lab.spec import Spec, SpecRule
 
 #: Either side of the warm-ups, and the middle of a walk.
@@ -102,7 +102,9 @@ def test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position() -
         "under_entry_low",
         "darvas_box",
         "darvas_stop",
+        "breadth_thrust",  # on ratio bars, not price bars: the fast engine serves none
     }
+    assert fast.Shared(_walk(1, 30)).fires("every_close", {}).all()  #: row 101's every close
 
 
 def test_rows_on_one_line_share_one_working_of_a_block() -> None:
@@ -132,12 +134,33 @@ def test_prices_too_close_for_floating_point_are_refused() -> None:
         fast.held(ROWS[3], fast.Shared(bars))
 
 
-def test_every_row_of_the_spec_book_trades_on_the_fast_engine_as_the_desk_trades() -> None:
+def test_the_fast_engine_matches_the_desk_on_the_golden_fixture() -> None:
     book = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
-    bars = tuple(  # a swinging volume, so the volume rows trade
-        replace(b, volume=1000 + 900 * (n * 7 % 5 - 2) // 2)
-        for n, b in enumerate(next(iter(_series().values())))
-    )
-    for name, row in book.items():
-        spec = Spec.parse({"name": name, **row})
-        assert fast.held(spec, fast.Shared(bars)).tolist() == _desk(spec, bars), name
+    for n, (label, raw) in enumerate(_series().items()):
+        bars = tuple(  # a swinging volume, so the volume rows trade
+            replace(b, volume=1000 + 900 * (k * 7 % 5 - 2) // 2) for k, b in enumerate(raw)
+        )
+        shared = fast.Shared(bars)  # one working of each block for every row on the line
+        for name, row in book.items():
+            spec = Spec.parse({"name": name, **row})
+            if name == "zweig_breadth_thrust":  # judged on ratio bars, not this price series
+                continue
+            made = variants.variants(spec) if spec.ranges and not n else ()  # the grid's too
+            for each in (spec, *(variant.spec for variant in made)):
+                found, desk = fast.held(each, shared).tolist(), _desk(each, bars)
+                apart = [k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b]
+                assert apart == [], f"{each.name} on {label}"
+    demark = {"name": "demark_sequential", **book["demark_sequential"]}
+    with pytest.raises(ValueError, match="case 0 gives"):  # a setting, not the book's constant
+        Spec.parse({**demark, "params": {"entry": {"n": 7}, "exit": {"n": 7}}})
+
+
+def test_a_close_exactly_on_a_keltner_band_is_not_beyond_it() -> None:
+    over, under = "close_over_keltner_band", "close_under_keltner_band"
+    # each last close is the band to the penny (exact margin 0): neither engine fires on it
+    ties = ((9, 375, over, 10), (5, 86, over, 10), (36, 861, under, 5), (36, 1095, under, 5))
+    for seed, cut, block, n in ties:
+        bars = _walk(seed, 1200)[:cut]
+        assert not fast.Shared(bars).fires(block, {"n": n})[-1], (seed, cut)
+        desk = blocks.BLOCKS[block].make(n)
+        assert not [desk.see(bar, False) for bar in bars][-1], (seed, cut)

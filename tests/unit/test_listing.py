@@ -59,14 +59,29 @@ def _but(fields: Sequence[str], at: int, value: str) -> list[str]:
     return [*fields[:at], value, *fields[at + 1 :]]
 
 
-@pytest.mark.parametrize("exchange", ["NASDAQ", "ARCA"])
+@pytest.mark.parametrize(
+    ("london", "exchange"),
+    [("LSEETF", "NASDAQ"), ("LSEETF", "ARCA"), ("LSE", "NYSE"), ("LSE", "BATS")],
+)
 def test_each_line_is_read_as_the_gateway_gives_it_and_only_questions_are_sent(
-    exchange: str,
+    london: str, exchange: str
 ) -> None:
+    #: a fund on London's fund board or a share on its main board; a share on NYSE (O75: the
+    #: research list's 255 London and 119 NYSE shares were named another thing, 28 Nov)
     listed, sent = _read(
-        FEED, IITU_IS, ENDS[0], FEED, PENCE, _but(AAPL_IS, 20, exchange), ENDS[1], CENTS
+        FEED,
+        _but(IITU_IS, 20, london),
+        ENDS[0],
+        FEED,
+        PENCE,
+        _but(AAPL_IS, 20, exchange),
+        ENDS[1],
+        CENTS,
     )
-    assert listed == {"IITU": IN_PENCE, "AAPL": replace(IN_CENTS, exchange=exchange)}
+    assert listed == {
+        "IITU": replace(IN_PENCE, exchange=london),
+        "AAPL": replace(IN_CENTS, exchange=exchange),
+    }
     assert sent[2:] == [  # after the greeting and the start: a line, its price steps, the next
         _frame("9|8|0|0|IITU|STK||0.0|||SMART|LSEETF|GBP|||0|||".split("|")),
         _frame(("91", "984")),
@@ -84,9 +99,23 @@ def test_the_request_for_idtl_carries_the_masters_exchange_currency_and_isin() -
     sent: list[bytes] = []
     listed = listing.converse(wire, sent.append, (idtl,))["IDTL"]
     assert sent[2] == _frame(
-        "9|8|0|0|IDTL|STK||0.0|||SMART|LSEETF|USD|||0|ISIN|IE00BSKRJX20|".split("|")
+        f"9|8|0|0|IDTL|||0.0|||SMART|LSEETF|USD|||0|ISIN|{idtl.isin}|".split("|")
     )
     assert isinstance(listed, Listing) and listed.exchange == "LSEETF"
+
+
+def test_a_line_asked_by_isin_is_the_listing_the_broker_answers_with_that_isin() -> None:
+    idtl = next(line for line in LINES if line.symbol == "IDTL")
+    sent: list[bytes] = []
+    real = _but(_but(_but(IITU_IS, 2, "E20Y"), 8, "USD"), 17, "1")
+    real[-6], real[32] = "984,984,3051,984", str(idtl.isin)
+    wire = io.BytesIO(_frame(*OPEN, real, ENDS[0], PENCE))
+    listed = listing.converse(wire, sent.append, (idtl,))["IDTL"]
+    assert isinstance(listed, Listing) and listed.line == idtl and listed.contract == "212969319"
+    other = _but(real, 32, "IE00B3WJKG14")
+    wire = io.BytesIO(_frame(*OPEN, other, ENDS[0]))
+    unlisted = listing.converse(wire, sent.append, (idtl,))["IDTL"]
+    assert isinstance(unlisted, Unlisted) and "is another thing" in unlisted.reason
 
 
 @pytest.mark.parametrize(
@@ -215,3 +244,21 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
     (tmp_path / listing.KEPT / "2026-11-16.json").write_text('{"IITU": {}, "AAPL": {}}')
     with pytest.raises(ValueError, match="cannot read"):
         listing.kept(tmp_path, at, (IITU, AAPL))
+
+
+@pytest.mark.parametrize(
+    ("symbol", "theirs"),
+    [("RR", "RR."), ("BT-A", "BT.A"), ("IITU", "IITU"), ("3LGO", "3LGO")],
+)
+def test_a_london_line_is_asked_and_known_by_the_brokers_own_spelling(
+    symbol: str, theirs: str
+) -> None:
+    #: O75, 28 Nov: the broker found none of RR, BA, NG, AV, UU, TW, QQ, JD or BT-A as the
+    #: archive spells them and listed all nine as RR. ... BT.A (paper 4002, client 241, 21:2x)
+    line = Line(symbol, "LSE", "GBP", 1, NO_TAX)
+    wire = io.BytesIO(_frame(*OPEN, _but(_but(IITU_IS, 2, theirs), 20, "LSE"), ENDS[0], PENCE))
+    sent: list[bytes] = []
+    listed = listing.converse(wire, sent.append, (line,))[symbol]
+    assert sent[2] == _frame(f"9|8|0|0|{theirs}|STK||0.0|||SMART|LSEETF|GBP|||0|||".split("|"))
+    assert isinstance(listed, Listing) and listed.line == line
+    assert listing.name(line) == theirs and listing.name(AAPL) == "AAPL"

@@ -5,11 +5,26 @@ and trades its own known-answer test holds, worked by hand from the rule's own w
 to them by `lab.published.proven`, exactly as the desk's five are; a rule with nothing
 written here is refused. They are a book apart from `published.PUBLISHED`, which is the
 ladder's first set. Zweig's breadth thrust takes data the store does not hold: it is not here.
+
+THE AUTHOR'S TEST (`TESTED`), written down before any run so reproduction can be held to it:
+each rule's market, period and numbers printed, word for word, from the page named, read on
+22 November 2026 and never from memory. What was found is said plainly: the author's own test,
+a replication of the rule as coded (his ruling, 14 November), a test of a different rule (its
+numbers kept, never reproduced), or nothing free, with where it was looked for.
+
+SECONDARY FIGURES (his ruling, 14 November: published figures without buying books): where the
+author's own table is not to be had free, the best published replication of the rule as coded
+stands in, labelled secondary (`SECONDARY`), its source, date, rules, market and period written
+down with each number it prints. Where replications disagree, `span` gives the range, least to
+most, and reproduction must land inside it. RSI-2 goes first. Variants of a rule are tested on
+the ladder (`lab/variants.py`), never chosen here by eye (BT-15).
 """
 
 from __future__ import annotations
 
+import enum
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -330,3 +345,193 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
 }
+
+
+class Search(enum.Enum):
+    """What the search for a rule's published test found. Not `reproduce.Hand`, which names
+    whose a figure on file is: these are what was read before any figure is filed."""
+
+    AUTHOR = "the author's own test"
+    SECOND = "a secondary replication of the rule as coded"
+    OTHER = "a test of a different rule, never reproduced"
+    NONE = "no numbers found free"
+
+
+@dataclass(frozen=True)
+class Printed:
+    """A rule's published test as its page prints it; with none found, where it was looked for."""
+
+    found: Search
+    page: str  #: the address read, or, with nothing found, where it was looked for
+    market: str = ""
+    period: str = ""
+    numbers: str = ""  #: every number, word for word
+
+    def __post_init__(self) -> None:
+        if not self.page.strip():
+            raise ValueError(f"{self.found.value}: no page read and nowhere looked")
+        told = [part.strip() for part in (self.market, self.period, self.numbers)]
+        if self.found is Search.NONE and any(told):
+            raise ValueError(f"{self.page}: numbers found are not none found")
+        if self.found is not Search.NONE and not (self.page.startswith("https://") and all(told)):
+            raise ValueError(f"{self.page}: a test with no address, market, period or numbers")
+
+    @property
+    def candidate(self) -> bool:
+        """Whether reproduction may be held to it: the rule as coded, its numbers printed. Its
+        figure goes on file in `lab/reproduce.py` once the desk holds its market and period."""
+        return self.found in (Search.AUTHOR, Search.SECOND)
+
+    def said(self) -> str:
+        """The test in one line, for a results table."""
+        if self.found is Search.NONE:
+            return f"{self.found.value} (looked: {self.page})"
+        return f"{self.found.value}: {self.market}, {self.period}: {self.numbers} ({self.page})"
+
+
+_QS = "https://quantifiedstrategies.substack.com/p/"
+_OXFORD = "https://oxfordstrat.com/"
+_EMPIRICA = "https://empiricalab.substack.com/p/connors-rsi2-spy"
+_NOWHERE = "web search: no rules-based test of this rule published"
+TESTED: Mapping[str, Printed] = {
+    "donchian_channel_breakout": Printed(
+        Search.OTHER,
+        _QS + "donchian-breakout-strategy",
+        "SPY, EFA, EEM, GLD, TLT, DBC on monthly bars (rules paywalled, not Faith's)",
+        "from 2004 (QuantifiedStrategies, 10 August 2026)",
+        "No. of trades: 78; Average gain per trade: 4.9%; Win ratio: 51%; CAGR: 7.5%; "
+        "Max drawdown: -18%",
+    ),
+    "donchian_fade_chop": Printed(Search.NONE, _NOWHERE + " (searches find breakouts only)"),
+    "bollinger_squeeze": Printed(
+        Search.OTHER,
+        "https://articles.stockcharts.com/article/articles-arthurhill-2017-03-systemtrader---"
+        "testing-a-bollinger-band-squeeze-system-for-stocks-in-the-sp-1500-",
+        "S&P 1500 historical members (Arthur Hill: BandWidth under 6%, StochRSI in, RSI out)",
+        "1-January-2000 to 1-March-2017, filled at the next open",
+        "the Win% is below 50% (47%); average gain is more than twice the average loss",
+    ),
+    "darvas_box": Printed(Search.NONE, _NOWHERE + " (educational pages only)"),
+    "clenow_momentum": Printed(
+        Search.OTHER,
+        "https://www.quantconnect.com/forum/discussion/16578/"
+        "quot-stocks-on-the-move-quot-momentum-strategy-by-cabedovestment/",
+        "S&P 500 members ranked by slope times R2: a portfolio, not the desk's one-line rule",
+        "2009 until 2024-01-16 (CabedoVestment; the book's own test ran 1994 to 2015)",
+        "CAGR of 8.79% with a maximum drawdown of 24.1%; Win rate 59%",
+    ),
+    "connors_rsi2": Printed(
+        Search.SECOND,
+        _EMPIRICA,
+        "SPY, dividend-adjusted Yahoo daily bars, long only, no stop, 2 bps per side",
+        "from 29 January 1993 to 30 September 2026, filled at the close (Empirica Lab, 11 "
+        "October 2026)",
+        "265 trades; 204 of 265 winners; average trade 0.63%; 5.0% a year; maximum drawdown "
+        "14.8%; invested on 893 of 8,475 days, in the market 11% of the time",
+    ),
+    "connors_percent_b": Printed(
+        Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
+    ),
+    "connors_three_day_high_low": Printed(
+        Search.NONE, _QS + "larry-connors-3-day-highlow-method-4f3 (rules and numbers paywalled)"
+    ),
+    "dan_zanger_breakout": Printed(Search.NONE, _NOWHERE + " (interviews only)"),
+    "demark_sequential": Printed(
+        Search.NONE, _OXFORD + "indicators/td-sequential-2/ (a futures test, numbers in images)"
+    ),
+    "faber_tactical": Printed(
+        Search.AUTHOR,
+        "https://mebfaber.com/wp-content/uploads/2016/05/SSRN-id962461.pdf",
+        "S&P 500 total return (Cowles Commission and S&P data before 1971)",
+        "1901-2012, filled at the month's last close (the February 2013 update)",
+        "invested in the market approximately 70% of the time and making less than one "
+        "round-trip trade per year; The average return for the S&P 500 since 1901 was 11.26%, "
+        "while timing the S&P 500 returned 11.22%. However, the compounded returns for the two "
+        "are 9.32% and 10.18%, respectively; it would have reduced the drawdown from a "
+        "catastrophic 83.66% to a more manageable 42.24%; Taxes, commissions, and slippage "
+        "are excluded (timing's own: compounded 10.18%, drawdown 42.24%, ~70% invested)",
+    ),
+    "kell_breakout": Printed(Search.NONE, _NOWHERE + " (interviews only)"),
+    "keltner_channel_trend": Printed(Search.NONE, _NOWHERE + " (the 1960 rule defined only)"),
+    "mansfield_rs_momentum": Printed(Search.NONE, _NOWHERE + " (indicator pages only)"),
+    "minervini_breakout": Printed(
+        Search.OTHER,
+        "https://www.marketinout.com/blog/minervini-trend-template-backtest-markets",
+        "the Trend Template alone on S&P 500 members, sold under the 200-day average",
+        "from 2000 to 19 October 2026, at the close (MarketInOut, October 2026)",
+        "max drawdown: S&P 500 members: 48% against 54% (SPY)",
+    ),
+    "dual_momentum": Printed(
+        Search.NONE,
+        "Antonacci, Absolute Momentum (2014): MSCI US, not the S&P 500, its rows unreadable",
+    ),
+    "weekly_reversal_jegadeesh": Printed(
+        Search.OTHER,
+        "https://econpapers.repec.org/RePEc:bla:jfinan:v:45:y:1990:i:3:p:881-98",
+        "US stocks in decile portfolios on monthly forecasts, not the weekly rule",
+        "1934-87 (Jegadeesh's abstract)",
+        "The difference between the abnormal returns on the extreme decile portfolios over the "
+        "period 1934-87 is 2.49 percent per month",
+    ),
+    "williams_r": Printed(Search.NONE, _NOWHERE + " at -90 and -10"),
+    "weinstein_stage": Printed(Search.NONE, _NOWHERE + " (the method described only)"),
+    "raschke_swing": Printed(
+        Search.NONE, _OXFORD + "?p=5513 (42 futures 1980-2011, numbers in images only)"
+    ),
+}
+"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November): Faber's
+alone is its author's own; reproduction may be held only to a `candidate`."""
+
+
+@dataclass(frozen=True)
+class Replication:
+    """A published run of the rule as coded, standing in, labelled secondary, for an author's
+    table not to be had free: its numbers keyed by `reproduce.Measure` name, each as printed."""
+
+    page: str  #: the address read
+    dated: str  #: who published it and when, and the day it was read
+    rules: str  #: the rules it ran, as the page gives them
+    market: str
+    period: str  #: first and last day, and where it fills
+    figures: Mapping[str, Decimal]
+
+    def __post_init__(self) -> None:
+        told = (self.dated, self.rules, self.market, self.period)
+        if not (self.page.startswith("https://") and all(part.strip() for part in told)):
+            raise ValueError(f"{self.page}: a replication with no address, date, rules or period")
+        if not self.figures or not all(v.is_finite() for v in self.figures.values()):
+            raise ValueError(f"{self.page}: a replication that prints no number")
+
+
+SECONDARY: Mapping[str, tuple[Replication, ...]] = {
+    "connors_rsi2": (
+        Replication(
+            _EMPIRICA,
+            "Empirica Lab, 11 October 2026; read 27 November 2026",
+            "buy at the close when RSI(2) is below 10 and the close is above its 200-day "
+            "average; sell at the close when the close is above its 5-day average; no stop",
+            "SPY, dividend-adjusted Yahoo daily bars, fully in SPY or in cash, 2 bps per side",
+            "29 January 1993 to 30 September 2026, filled at the close of the signal day",
+            {
+                "TRADES": _D(265),
+                "MEAN_GAIN": _D("0.63"),
+                "CAGR": _D("5.0"),
+                "DRAWDOWN": _D("14.8"),
+                "INVESTED": _D(11),
+            },
+        ),
+    ),
+}
+"""The best replications found free of each rule as coded; the only home for secondary figures.
+Searched 27 November 2026 for RSI-2: Backtrex (RSI under 5, shorts, a stop), Loomi.Ai (an RSI
+exit too), Trading Time Machine (Nasdaq 100 members) and Quant for Free (under 5) ran
+other rules."""
+
+
+def span(rule: str, measure: str) -> tuple[Decimal, Decimal]:
+    """The least and most the replications of `rule` print for one number: where they disagree,
+    reproduction must land inside this range; where one prints it, the range is that number."""
+    printed = [one.figures[measure] for one in SECONDARY.get(rule, ()) if measure in one.figures]
+    if not printed:
+        raise ValueError(f"{rule}: no secondary replication prints {measure}")
+    return min(printed), max(printed)

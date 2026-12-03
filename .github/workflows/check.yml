@@ -21,7 +21,7 @@ concurrency:
 jobs:
   step:
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
-    # unit tests in five shares. tests/guards/test_workflow.py holds this list to check.py's.
+    # unit tests in eight shares. tests/guards/test_workflow.py holds this list to check.py's.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -34,15 +34,21 @@ jobs:
           - step: guards
           - step: types
           - step: unit
-            shard: 1/5
+            shard: 1/8
           - step: unit
-            shard: 2/5
+            shard: 2/8
           - step: unit
-            shard: 3/5
+            shard: 3/8
           - step: unit
-            shard: 4/5
+            shard: 4/8
           - step: unit
-            shard: 5/5
+            shard: 5/8
+          - step: unit
+            shard: 6/8
+          - step: unit
+            shard: 7/8
+          - step: unit
+            shard: 8/8
           - step: scenes
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +91,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           changed=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
-          guards=$(echo "$changed" | grep -E '^(BUDGET.json|manifest.toml|pyproject.toml|check.py|tests/guards/|\.github/)' || true)
+          guards=$(echo "$changed" | grep -E '^(BUDGET.json|manifest.toml|manifest/|pyproject.toml|check.py|tests/guards/|\.github/)' || true)
           if [ -n "$guards" ]; then
             echo "::warning title=This change touches a guard::$guards"
             echo "THIS CHANGE TOUCHES A GUARD - the operator approves it or it does not merge:"

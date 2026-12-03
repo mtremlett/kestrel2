@@ -3,15 +3,21 @@ pass and a kill condition written first, and comes off it promoted only on thirt
 paper trades, net positive (STR-17, LAD-11).
 
 BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own line for it
-(`lab/ladder.py`), never a bare word: every rung the one verdict rule names (`lab/deflated.py`)
-answered on it, the rule read again over those answers a pass, and the line saying the same;
-and no rung of the ladder listed unrun on it; and with its kill condition: the numbers,
-written down before its first paper trade, at which it is stopped. Written first, because a
-limit chosen while the losses are being watched is always a little further off. A candidate
-without the pass or without the condition cannot be made at all. The condition is two
-measured things, either one enough: its paper profit after every cost fallen so many pounds
-beneath its highest point (nothing made, until it has been ahead), or so many trades lost in
-a row. A fall deeper than the A-GATE's own (AG-05) is no condition, and is refused.
+(`lab/ladder.py`), never a bare word: every rung the one verdict rule reads (`verdict.one_answer`:
+hard gates, soft rungs, the yearly stop) answered on it, the rule read again a pass, and the line
+saying the same, so one WEAK soft rung passes and one failed hard gate never does; and no rung of
+the ladder listed unrun on it, reproduction among them: a rule no author's test binds is judged on
+determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
+(`verdict.NO_FIGURE`) is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
+rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill condition: the
+numbers, written down before its first paper trade, at which it is stopped. Its line was judged for
+luck at its set's full count of trials, every one its register holds: a line judged when the
+register held fewer is luck corrected for less than was tried (rungs-eponymous). Written first,
+because a limit chosen while the losses are being watched is always a little further off. A
+candidate without the pass or without the condition cannot be made at all. The condition is two
+measured things, either one enough: its paper profit after every cost fallen so many pounds beneath
+its highest point (nothing made, until it has been ahead), or so many trades lost in a row. A fall
+deeper than the A-GATE's own (AG-05) is no condition, and is refused.
 
 ON PAPER. The facts are the desk's own ledger's: its fills (`book.fills`) and the round
 trips made of them (`book.round_trips`), in pounds after every cost of both legs; nothing is
@@ -53,11 +59,17 @@ from desk.book import RoundTrip
 from desk.broker import Fill
 from desk.orders import pennies, strategy_of
 from desk.strategy import STRATEGIES
-from lab.deflated import NAMED, rule
+from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
+from lab.verdict import HARD, SHARPE_STOP, SOFT, one_answer
+
+#: The rules that may graduate to paper: the desk's five and every eponymous rule.
+RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 
 #: The A-GATE's own fall (AG-05, pounds): no candidate's kill condition may sit beneath it.
 DEEPEST = Decimal(1500)
+#: The rungs the one verdict rule reads off the ladder's line; its yearly rung is the yearly stop.
+READ = (*HARD, *SOFT, "yearly")
 
 
 @dataclass(frozen=True)
@@ -81,28 +93,44 @@ class Candidate:
     ladder: Mapping[str, Any]  #: the ladder's line for the strategy on one of the desk's lines
     declared: date  #: the day its kill condition was written; its paper trades come after
     kill: Kill
+    register: int  #: the set's full trial count (`trials.count`); its line judged at no fewer
 
     @property
     def strategy(self) -> str:
         return str((self.ladder.get("cell") or [""])[0])
 
     def __post_init__(self) -> None:
-        if self.strategy not in STRATEGIES:
+        if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
-        if self.ladder.get("unrun"):
+        unrun = self.ladder.get("unrun")
+        if not isinstance(unrun, Mapping):
+            raise ValueError(f"{self.strategy} has not passed the ladder: no rungs unrun said")
+        if unrun:
+            raise ValueError(f"{self.strategy} has not passed the ladder: unrun {unrun}")
+        judged = self.ladder.get("trials")
+        if not isinstance(judged, int) or self.register < 1 or judged < self.register:
             raise ValueError(
-                f"{self.strategy} has not passed the ladder: unrun {self.ladder['unrun']}"
+                f"{self.strategy} was judged against {judged} trials, its set's register "
+                f"{self.register}: its luck test is owed at the full count"
             )
         rungs, said = self.ladder.get("rungs", {}), self.ladder.get("answer")
-        answers = {name: Answer.__members__.get(str(rungs.get(name, [""])[0])) for name in NAMED}
-        if None in answers.values():
-            raise ValueError(f"{self.strategy} has not passed the ladder: no {NAMED} in {rungs}")
-        verdict = rule({name: answer for name, answer in answers.items() if answer is not None})
-        if verdict is not Answer.PASS or said != verdict.name:
-            raise ValueError(
-                f"{self.strategy} has not passed the ladder: its rungs give {verdict.name}, "
-                f"its line says {said}"
+        graded = {name: _graded(rungs.get(name, [""])[0]) for name in READ}
+        answers = {name: said for name, said in graded.items() if said is not None}
+        if len(answers) < len(READ):
+            raise ValueError(f"{self.strategy} has not passed the ladder: no {READ} in {rungs}")
+        stop = None if answers["yearly"] is Answer.PASS else SHARPE_STOP + 1
+        verdict = one_answer(answers, stop)
+        if verdict != Answer.PASS.name or said != verdict or self.ladder.get("every") is not True:
+            raise ValueError(  #: `every`: the rungs it declares (`ladder_parts`) passed too
+                f"{self.strategy} has not passed the ladder: its rungs give {verdict}, "
+                f"its line says {said}, every rung {self.ladder.get('every')}"
             )
+
+
+def _graded(name: object) -> Answer | None:
+    """A rung's answer as the ladder's line writes it: its grade WEAK (`verdict.reported`) is a
+    DOUBT, weak to the scorecard alike; a name that is no answer is None."""
+    return Answer.DOUBT if name == "WEAK" else Answer.__members__.get(str(name))
 
 
 @dataclass(frozen=True)
@@ -141,6 +169,15 @@ def standing(candidate: Candidate, fills: Iterable[Fill], trips: Iterable[RoundT
     else:
         answer = Answer.PASS if pennies(profit) > 0 else Answer.DOUBT
     return Standing(candidate, len(trades), bets, profit, killed, answer)
+
+
+def killed(
+    candidates: Iterable[Candidate], fills: Sequence[Fill], trips: Sequence[RoundTrip]
+) -> frozenset[str]:
+    """The strategies whose own kill condition is met on the desk's ledger: the set the day's
+    run is given (`day.trade`'s `killed`), so none of them buys again (R-RUNGS-7)."""
+    standings = (standing(candidate, fills, trips) for candidate in candidates)
+    return frozenset(s.candidate.strategy for s in standings if s.answer is Answer.FAIL)
 
 
 def effective(trades: Sequence[Trade]) -> int:

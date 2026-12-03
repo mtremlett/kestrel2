@@ -1,6 +1,6 @@
-"""rulebook - THE LAB'S ONE LIST OF RULES BY NAME: the desk's five (`desk.strategy.STRATEGIES`)
-and every rule of every `desk/eponymous_*.py`, found by the folder, each file naming its rules
-in an `EPONYMOUS` mapping of name to class.
+"""rulebook - THE LAB'S ONE LIST OF RULES BY NAME: the desk's five (`desk.strategy.STRATEGIES`),
+their variants (`desk.strategy.VARIANTS`) and every rule of every `desk/eponymous_*.py`,
+found by the folder, each file naming its rules in an `EPONYMOUS` mapping of name to class.
 
 Only the five are the A-GATE's candidates: promotion, sweep and transfer stay on `STRATEGIES`.
 A file that names its rules in no `EPONYMOUS` is not read here: its rules are not in the book
@@ -9,13 +9,24 @@ until it does, and the ladder refuses it loudly, by name, where it lists the epo
 
 from __future__ import annotations
 
+import hashlib
 import importlib
+import json
 import tomllib
+from dataclasses import replace
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import desk
-from desk.strategy import STRATEGIES, Rule
-from lab.spec import Spec
+from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
+from lab import universe, variants
+from lab.blocks import BLOCKS
+from lab.spec import PLACES, Ranges, Spec, SpecRule
+
+if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types only
+    from lab.cell import Cell
 
 DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
@@ -27,31 +38,119 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
     for path in sorted((folder or DESK).glob("eponymous_*.py")):
         module = importlib.import_module(f"{desk.__name__}.{path.stem}")
         for name, make in getattr(module, "EPONYMOUS", {}).items():
-            if name in found or name in STRATEGIES:
+            if name in found or name in STRATEGIES or name in VARIANTS:
                 raise ValueError(f"{module.__name__}: the rule {name!r} is named twice")
             found[name] = make
     return found
 
 
+#: The book read once per text of the file: its rows as written and as proven specs, keyed
+#: by the file and its bytes' sha256, so an edited file is read again and never served stale.
+_SPEC_BOOKS: dict[tuple[Path, str], tuple[dict[str, Any], dict[str, Spec]]] = {}
+
+
+def _read(book: Path | None) -> tuple[dict[str, Any], dict[str, Spec]]:
+    """The catalogue's rows by name as written, and each parsed (`Spec.parse` proves its known
+    answers), read again only when the file's bytes change (S1: every cell asks)."""
+    path = book or CATALOGUE
+    text = path.read_bytes()  # bounded: the spec book, one file of the code
+    at = (path, hashlib.sha256(text).hexdigest())
+    if at not in _SPEC_BOOKS:
+        table = tomllib.loads(text.decode("utf-8"))
+        made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
+        _SPEC_BOOKS[at] = (table, made)
+    return _SPEC_BOOKS[at]
+
+
 def specs(book: Path | None = None, folder: Path | None = None) -> dict[str, Spec]:
     """Every rule the catalogue names, as a parsed spec (each proven on its own known answers
-    by `Spec.parse`); a name that is no rule of the Python files is refused."""
-    table = tomllib.loads((book or CATALOGUE).read_text(encoding="utf-8"))
-    python = eponymous(folder)
-    unknown = sorted(set(table) - set(python))
-    if unknown:
-        raise ValueError(f"the catalogue names {unknown}, no rule of desk/eponymous_*.py")
-    return {name: Spec.parse({"name": name, **row}) for name, row in table.items()}
+    by `Spec.parse`); a row needs no Python file. `folder` is kept for the ladder's callers."""
+    del folder
+    return dict(_read(book)[1])
+
+
+def row(name: str, book: Path | None = None) -> bytes:
+    """The catalogue row a rule of that name is made from (a variant's, `row[settings]`, its
+    row's), as canonical text for a key; a name with no row is refused."""
+    table = _read(book)[0]
+    if (base := name.partition("[")[0]) not in table:
+        raise ValueError(f"no catalogue row is called {base!r}")
+    return json.dumps(table[base], sort_keys=True, default=str).encode()
+
+
+def _made(spec: Spec) -> type[Rule]:
+    """The rule a spec makes with no arguments, `SpecRule` by module and name (as a variant's)."""
+    return type(
+        "SpecRule",
+        (SpecRule,),
+        {"__init__": lambda self: SpecRule.__init__(self, spec), "__module__": SpecRule.__module__},
+    )
 
 
 def rules(folder: Path | None = None) -> dict[str, type[Rule]]:
-    """The desk's five, then the eponymous rules, by name."""
-    return {**STRATEGIES, **eponymous(folder)}
+    """The desk's five, their variants, the eponymous rules, then each catalogue row with no
+    Python rule, made from its spec."""
+    python = {**STRATEGIES, **VARIANTS, **eponymous(folder)}
+    return {**{n: _made(s) for n, s in specs().items() if n not in python}, **python}
 
 
 def rule(name: str, folder: Path | None = None) -> type[Rule]:
-    """The class of the rule of that name; a name the book does not know is refused."""
+    """The class of the rule of that name; a variant of a row (`row[settings]`) the book lacks
+    is made again from its row, kept out of `rules()`; any other name is refused."""
     book = rules(folder)
+    if name not in book and "[" in name:
+        return _variant(name, folder)
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
+
+
+_CENT = Decimal("0.0001")
+
+
+def _step(value: int | Decimal, num: int, den: int) -> int | Decimal:
+    """The value times num/den: whole numbers rounded half up, decimals to four places."""
+    scaled = Decimal(value) * num / den
+    if isinstance(value, int):
+        return int(scaled.quantize(1, rounding=ROUND_HALF_UP))
+    return scaled.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def ranges(spec: Spec) -> Ranges:
+    """The row's settings at their published value and a step either side, lowest first."""
+    made: dict[tuple[str, str], tuple[int | Decimal, ...]] = {}
+    for place in PLACES:
+        for param, value in spec.params[place].items():
+            held = BLOCKS[getattr(spec, place)].params[param]
+            around = (_step(value, 2, 3), value, _step(value, 3, 2))
+            kept = sorted({min(max(v, held.low), held.high) for v in around})
+            if len(kept) >= 3:
+                made[(place, param)] = tuple(kept)
+    return made
+
+
+def _variant(name: str, folder: Path | None) -> type[Rule]:
+    """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
+    book = specs(folder=folder)
+    try:
+        return variants.rule(book, name)
+    except ValueError:
+        row = book.get(name.partition("[")[0])
+        if row is None:
+            raise
+        return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
+
+
+def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
+    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
+    register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
+    `trials.rule_hash` finds no class `Variant`), over one window. Enter their `trials.name`s
+    in the register before any is run (B6)."""
+    from lab.cell import Cell  # the cycle: cell reads the book, so it is read when asked
+
+    return tuple(
+        Cell(name, line, start, end)
+        for line in universe.WATCHLIST
+        for name, make in rules(folder).items()
+        if make.declared.bar is Timeframe.DAILY and name not in VARIANTS
+    )

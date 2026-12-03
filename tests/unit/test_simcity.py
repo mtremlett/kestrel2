@@ -9,21 +9,37 @@ import cProfile
 import csv
 import random
 import sys
+from collections import Counter
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import IO, Any
 
 import pytest
 
-from desk import book, day, orders, simcity, strategy
+from desk import (
+    book,
+    day,
+    history_write,
+    orders,
+    pnl,
+    simcity,
+    simcity_incidents,
+    simcity_world,
+    store_parts,
+    strategy,
+    venues,
+)
 from desk.broker import Crash, Disconnected, Fault, Pretend
-from desk.lines import YARDSTICK
+from desk.incidents.gateway_silent import STOP_SILENT
+from desk.incidents.unbarred import UNBARRED
+from desk.lines import NO_TAX, YARDSTICK, Line
 from desk.orders import Settings
 from desk.simcity_census import Census, parts
 from desk.store import Bar
@@ -36,7 +52,7 @@ ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.7
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
-WORLD = simcity._Counted  #: a world's broker, kept for a test that puts another in its place
+WORLD = simcity_world._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
 def drawn(seed: int) -> random.Random:
@@ -47,7 +63,7 @@ def busy(patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...]) -> simc
     """The ten weeks in some worlds, with something done to the desk every morning it is fit
     for it and a fault waiting for every order."""
     patch.setattr(simcity, "EVENTFUL", 1)
-    patch.setattr(simcity, "FAULTY", 1)
+    patch.setattr(simcity_world, "FAULTY", 1)
     return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
 
 
@@ -55,15 +71,37 @@ def busy(patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...]) -> simc
 def lived(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, simcity.Night, list[object]]:
     """One world of the fourteen months, lived once for every test here that reads it; with
     it, its life and its round trips, counted while its book still stood. It is a
-    world that meets every scenario, before the send path cancelled what a dead desk left."""
+    world that meets every scenario, before the send path cancelled what a dead desk left. And
+    what each of its days read and wrote of the desk's own files, by file: each open counted as
+    a read, each file swapped in (book_parts.keep) as a write, under "+" and the file's name."""
     root, live, seen = tmp_path_factory.mktemp("nights"), simcity._live, list[object]()
+    run, swapped = simcity._Life.live, Path.replace
+    was: Callable[..., IO[Any]] = Path.open
+    reads = list[Counter[str]]()
 
     def watched(life: simcity._Life) -> None:
         live(life)
-        seen.extend((life, life.trips))
+        seen.extend((life, life.trips, reads))
+
+    def counted(life: simcity._Life, on: date) -> day.Record:
+        reads.append(Counter())
+        return run(life, on)
+
+    def opened(path: Path, *args: Any, **kwargs: Any) -> IO[Any]:
+        if reads:
+            reads[-1][path.name] += 1
+        return was(path, *args, **kwargs)
+
+    def replaced(path: Path, target: str | Path) -> Path:
+        if reads:
+            reads[-1]["+" + Path(target).name] += 1
+        return swapped(path, target)
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(simcity, "_live", watched)
+        patch.setattr(simcity._Life, "live", counted)
+        patch.setattr(Path, "open", opened)
+        patch.setattr(Path, "replace", replaced)
         return root, simcity.run(root, MARKET, ROOM, RATES, NOW, (7,)), seen
 
 
@@ -77,7 +115,7 @@ def sound(tmp_path_factory: pytest.TempPathFactory) -> simcity.Night:
 def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_is_recorded(
     lived: tuple[Path, simcity.Night, list[object]],
 ) -> None:
-    root, night, (life, trips) = lived
+    root, night, (life, trips, _) = lived
     assert isinstance(life, simcity._Life) and trips, "no round trip in fourteen months"
     plain = [record for record in life.records if record.profit is not None]
     counts = (len(life.records), len(life.records) - len(plain), trips, life.deaths)
@@ -109,6 +147,81 @@ def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_
     }
 
 
+def test_a_day_reads_the_desks_files_no_more_often_however_many_days_lie_behind_it(
+    lived: tuple[Path, simcity.Night, list[object]],
+) -> None:
+    """THE DEEP RUN'S READS PER DAY ARE FLAT. Each simulated day read the rates whole some
+    seventeen times and the records five, files that grow a row a day, so a day's work grew
+    with the days behind it: 0.3 s at day 50 of a world of the saved lines, 1.3 s at day 1,700,
+    and the 20 worlds never ended in the deep run's 7200 s (27 Nov: 01:03, 10:37, 12:40,
+    14:41). Each of the desk's files is read once until it is written (book_parts.read_once),
+    so a day reads each no more often than it writes it, and once more."""
+    reads = lived[2][2]
+    assert isinstance(reads, list) and len(reads) > 300, "fewer days than the fourteen months"
+    for name in (book.RATES, day.RECORDS, book.LEDGER):
+        often = [
+            (n, r[name], r["+" + name]) for n, r in enumerate(reads) if r[name] > r["+" + name] + 1
+        ]
+        assert not often, f"{name}: (day, reads, writes) read twice for a write: {often[:5]}"
+    written = {name: sum(r["+" + name] for r in reads) for name in (book.RATES, day.RECORDS)}
+    assert min(written.values()) >= lived[1].days, f"not written each day: no count {written}"
+    #: each is added to (book_parts.add), its reading grown by the day's rows: never read whole
+    #: again (27 Nov), so in all the world's days it is read but once or twice
+    assert all(sum(r[name] for r in reads) <= 2 for name in written), "read whole again by a day"
+
+
+def _repeating(symbol: str, base: int) -> tuple[Line, tuple[Bar, ...]]:
+    """A line whose every MONTH of sessions is the same rise and fall, so that a world, which deals
+    the months again, is the same market however they are dealt: each day's work is the same."""
+    line, bars = Line(symbol, "LSE", "GBP", 1, NO_TAX), list[Bar]()
+    for t, on in enumerate(venues.sessions("LSE", date(2020, 1, 2), date(2021, 6, 30))[:330]):
+        k = t % simcity.MONTH
+        rise = k if k < simcity.MONTH // 2 else simcity.MONTH - k
+        close = Decimal(base) * (100 + 3 * rise) / 100
+        start = bars[-1].close if bars else close
+        bars.append(Bar(on, start, max(start, close) + 1, min(start, close) - 1, close, 10_000))
+    return line, tuple(bars)
+
+
+def test_a_days_work_does_not_grow_with_the_days_the_desk_has_lived(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """THE DEEP RUN'S DAY IS FLAT (27 Nov): a world lives some 1,600 sessions, and a day that reads
+    every bar, fill, record and rate behind it again grew from 220k calls at day 50 to 1.12M at day
+    1,500, so twenty worlds never ended inside the deep run's 7200 s. In a market whose months are
+    alike, once every rule's window is full (200 sessions), the calls of a day 80 sessions on are
+    the calls of a day then, within a tenth: only the day's own work is done."""
+    market = dict(_repeating(f"R{n}", 40 + 5 * n) for n in (1, 2))
+    market[YARDSTICK] = next(iter(market.values()))
+    calls, live = list[int](), simcity._Life.live
+
+    def counted(life: simcity._Life, on: date) -> day.Record:
+        made = [0]
+
+        def profiled(_frame: object, event: str, _arg: object) -> None:
+            made[0] += event in ("call", "c_call")
+
+        sys.setprofile(profiled)
+        try:
+            return live(life, on)
+        finally:
+            sys.setprofile(None)
+            calls.append(made[0])
+
+    class Quiet(Census):  #: the census is a profiler too, and two cannot watch at once
+        def now(self, scenario: str | None) -> None:
+            self.scenario = scenario
+
+    monkeypatch.setattr(simcity, "Census", Quiet)
+    monkeypatch.setattr(simcity._Life, "live", counted)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: the same plain days, nothing done to them
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    night = simcity.run(tmp_path, market, ROOM, {"GBP": Decimal(1)}, NOW, (7,))
+    assert night.trips >= 20 and len(calls) >= 320, f"{night.trips} trips in {len(calls)} days"
+    then, now = (sum(calls[at : at + 40]) / 40 for at in (200, 280))
+    assert now <= then * 1.1, f"a day's calls grew from {then:.0f} to {now:.0f}"
+
+
 def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ran_it(
     lived: tuple[Path, simcity.Night, list[object]],
 ) -> None:
@@ -130,6 +243,10 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "orders.Charges.total": simcity.DAY,  #: a property is a part as a method is
         "book.round_trips": simcity.TRIPS,
         "book.conformance_cost": simcity.TRIPS,
+        "book.told": simcity.TRIPS,
+        "book.attributed": simcity.TRIPS,
+        "book.chains": simcity.TRIPS,
+        "book.currency_gain": simcity.TRIPS,
         **{f"broker.Fault.{fault.name}": simcity.FAULTS for fault in Fault},
     }
     for part, scenario in ran.items():
@@ -272,23 +389,23 @@ def test_a_desk_that_stops_is_a_red_night_and_a_night_that_dies_is_an_error_and_
 def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_used_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    door = simcity._Counted(SHORT, drawn(0))
+    door = simcity_world._Counted(SHORT, drawn(0))
     order = orders.Order("o-1", LINES[0], 1, Decimal(50), Decimal(1), Decimal(45))
-    monkeypatch.setattr(simcity, "FAULTY", 1)  #: a fault waits for every order
+    monkeypatch.setattr(simcity_world, "FAULTY", 1)  #: a fault waits for every order
     door.place(order)  #: no market has opened yet: the fault still waits on its line
     door.open(SESSIONS[1])
     for n in (2, 3):
         with suppress(Crash, Disconnected):
             door.place(replace(order, order_id=f"o-{n}"))
     assert (door.met[None], sum(door.met.values()), door.buys) == (1, 3, 3), door.met
-    monkeypatch.setattr(simcity, "FAULTY", 10**9)  #: and for none
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: and for none
     assert door.place(replace(order, order_id="o-4")).reason is None and door.met[None] == 2
 
 
 def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_shares_sold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity, "FAULTY", 10**9)
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     life, seen = (
         simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH)),
         list[object](),
@@ -348,8 +465,14 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         (book, "_settle", lambda *_: None, ["left working"], 0),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0),
-        (simcity, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
-        (simcity, "_Counted", lambda _, rng: WORLD(SHORT, rng), ["inside its day's range"], 0),
+        (simcity_world, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
+        (
+            simcity_world,
+            "_Counted",
+            lambda _, rng: WORLD(SHORT, rng),
+            ["inside its day's range"],
+            0,
+        ),
         (book, "_unless_killed", lambda *_: None, ["nothing reaches the", "drill is on the"], 4),
     ],
 )
@@ -365,8 +488,8 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
 ) -> None:
     monkeypatch.setattr(owner, name, broken_desk)
     monkeypatch.setattr(
-        simcity, "EVENTS", simcity.EVENTS[first:-6]
-    )  #: not the unheard hour nor the parked yardstick: each has its own test
+        simcity, "EVENTS", simcity.EVENTS[first:-13]
+    )  #: not the unheard hour, the parked yardstick nor the data faults: each has its own test
     night = busy(monkeypatch, tmp_path, (0, 1))
     for promise in promises:
         assert promise not in str(sound.broken), "broken on a sound desk"
@@ -385,17 +508,40 @@ def test_a_line_not_yet_begun_is_left_out_and_named_while_every_day_is_lived(
     assert night.days == len(SESSIONS[1:51])
 
 
-def test_a_gap_on_a_line_with_no_bar_before_it_is_a_fault_by_name_and_other_lines_are_unchanged(
+def test_scenarios_choose_only_lines_that_have_begun_so_a_late_line_halts_and_faults_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity, "EVENTS", ((simcity.GAPPED, simcity._gapped),))
+    both = {name: (name, fn) for name, fn in simcity.EVENTS}
+    chosen = (
+        both[simcity.GAPPED],
+        both[UNBARRED],
+        both[STOP_SILENT],
+    )
+    monkeypatch.setattr(simcity, "EVENTS", chosen)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    late = LINES[0]
-    young = {**SHORT, late: [bar for bar in SHORT[late] if bar.day >= SESSIONS[30]]}
-    faults = [
-        b for b in simcity.run(tmp_path, young, ROOM, RATES, NOW, (3,)).broken if "FAULT" in b
-    ]
-    assert faults and all(f"line {late.symbol}:" in b and "world 3" in b for b in faults), faults
-    assert not [
-        b for b in simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (3,)).broken if "FAULT" in b
-    ]
+    late = LINES[0]  #: the first London line by name, which the scenarios once always chose
+    young = {**SHORT, late: [bar for bar in SHORT[late] if bar.day >= SESSIONS[49]]}
+    night = simcity.run(tmp_path, young, ROOM, RATES, NOW, (3,))
+    assert late.symbol in night.left
+    assert not [b for b in night.broken if "FAULT" in b or "stops on" in b], night.broken
+
+
+def test_the_nights_events_live_the_four_data_faults(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    named = tuple(words for words, _ in simcity_incidents.DATA_EVENTS)
+    assert named == simcity_incidents.DATA_FAULTS
+    assert all(e in simcity.EVENTS for e in simcity_incidents.DATA_EVENTS)
+    monkeypatch.setattr(simcity, "EVENTS", simcity_incidents.DATA_EVENTS)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert words not in str(result.broken), "GREEN: each fault is named by the desk"
+        assert words in result.census["day.run"], f"the census names: {words}"
+    monkeypatch.setattr(history_write, "recent", lambda now: now)
+    monkeypatch.setattr(store_parts, "_far", lambda *_: False)
+    monkeypatch.setattr(history_write, "clashes", lambda *_: [])
+    monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
+    result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    for words in simcity_incidents.DATA_FAULTS:
+        assert any(words in broken for broken in result.broken), f"RED without: {words}"

@@ -14,3 +14,9 @@ pytest==8.3.4
 numpy==2.1.3
 # parquet reading for the head start's old stores, lab/headstart.py only (his ruling, 14 November; docs/DECISIONS.md)
 pyarrow==22.0.0
+# the one test runner across every core: the unit and scenes steps in parallel (his "yes approve both", 29 November; docs/DECISIONS.md)
+pytest-xdist==3.6.1
+# pytest-xdist's channel to its worker processes, its one dependency
+execnet==2.1.1
+# the time-zone database on Windows, which has none of its own: zoneinfo's UTC and Europe/London on the PC (his "yes approve both", 29 November)
+tzdata==2024.2

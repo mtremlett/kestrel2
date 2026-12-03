@@ -41,31 +41,37 @@ FAST: list[Step] = [
 FULL: list[Step] = [
     *FAST,
     ("types", ["mypy"]),
-    ("unit", ["pytest", "tests/unit", "-q"]),
-    ("scenes", ["pytest", "tests/scenes", "-q"]),
+    ("unit", ["pytest", "tests/unit", "-q", "--durations=15", "-n", "auto"]),
+    ("scenes", ["pytest", "tests/scenes", "-q", "-n", "auto"]),
 ]
 
 UNIT_DIR = "tests/unit"
 
-#: Seconds each slow unit file took, measured on 16 Nov (one local run of the whole unit step).
-#: A file not named here weighs its size at 20 KB a second. Split by size alone, three of the
-#: four slowest files shared one share, and the check waited 7 of its 7.5 minutes on it.
+#: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
+#: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
+#: not named here weighs its size at 20 KB a second. The 27 Nov table had gone stale (the pool's
+#: 459 s was 124 s, the noise kit's 340 s 110 s): share 5 ran 346 s beside share 1's 124 s.
+#: tests/unit/test_check.py holds the measured shares balanced.
 SECONDS = {
-    "test_lab_tune.py": 334,
-    "test_lab_sweep.py": 226,
-    "test_simcity.py": 200,
-    "test_lab_ladder_pool.py": 127,
-    "test_lab_ladder.py": 50,
-    "test_lab_shuffle.py": 49,
-    "test_lab_tape.py": 46,
-    "test_command.py": 44,
-    "test_lab_cell.py": 42,
-    "test_lab_rung_placebo.py": 24,
-    "test_lab_ladder_spec.py": 23,
-    "test_lab_ladder_epon.py": 13,
-    "test_supervisor.py": 12,
-    "test_book_invariants.py": 10,
-    "test_lab_ladder_rates.py": 7,
+    "test_lab_ladder.py": 159,
+    "test_lab_ladder_pool.py": 124,
+    "test_lab_rung_known_answer_noise.py": 110,
+    "test_lab_rung_known_answer.py": 107,
+    "test_simcity_incidents.py": 101,
+    "test_lab_ladder_epon.py": 85,
+    "test_simcity.py": 50,
+    "test_lab_shuffle.py": 43,
+    "test_lab_tape.py": 33,
+    "test_lab_chain.py": 32,
+    "test_lab_ladder_known_answer.py": 31,
+    "test_command.py": 31,
+    "test_lab_rung_registry.py": 26,
+    "test_lab_verdict.py": 21,
+    "test_lab_ladder_sets.py": 19,
+    "test_lab_rung_golden.py": 17,
+    "test_lab_ladder_spec.py": 17,
+    "test_lab_tune.py": 16,
+    "test_lab_variants.py": 12,
 }
 
 

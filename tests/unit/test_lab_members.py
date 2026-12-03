@@ -105,3 +105,37 @@ def test_a_record_that_contradicts_the_list_or_itself_is_refused() -> None:
     )
     assert record.symbols(day) == {pair[0].symbol, "OLD"}
     assert record.symbols(day - timedelta(1)) == {pair[0].symbol, "OLD", "GONE"}
+
+
+def test_a_review_is_taken_when_its_announcement_and_the_page_agree_and_a_difference_is_named() -> (
+    None
+):
+    """The FTSE's free route: the announcement of one review beside the page's members either
+    side of it (a committed fixture of both)."""
+    day = date(2024, 12, 18)
+    announced = members.changes("2024-12-18 +BAB +CCR -DLG -ITV")
+    before, after = frozenset({"AAL", "DLG", "ITV"}), frozenset({"AAL", "BAB", "CCR"})
+    got = members.reconcile(day, announced, before, after)
+    assert [(c.symbol, c.joined) for c in got] == [
+        ("BAB", True), ("CCR", True), ("DLG", False), ("ITV", False),
+    ]  # fmt: skip
+    with pytest.raises(
+        members.Disagreement, match=r"only the announcement has \['-ITV'\].*page has \['\+XYZ'\]"
+    ):
+        members.reconcile(day, announced, before - {"ITV"}, after | {"XYZ"})
+
+
+def test_the_survivors_share_of_a_past_day_is_the_bias_a_study_of_todays_list_carries() -> None:
+    """On 1 January 2010 279 of the S&P 500's 500 were still members; today, all of them."""
+    assert members.on("SP500", date(2010, 1, 1)).survived == 279 / 500
+    assert members.on("SP500", members.LAST).survived == 1.0
+
+
+def test_the_bias_is_stated_as_a_line_a_verdict_can_carry() -> None:
+    """A verdict says how many of the day's members a study of today's list leaves out."""
+    assert members.bias("SP500", date(2010, 1, 1)) == (
+        "survivorship: SP500 on 2010-01-01: 279 of 500 members still listed, 221 left"
+    )
+    assert members.bias("FTSE350", date(2020, 1, 1)) == (
+        "survivorship: FTSE350 on 2020-01-01: past members not recorded, bias unmeasured"
+    )

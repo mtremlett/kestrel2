@@ -2,29 +2,35 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day, day_money, orders
-from desk.broker import Pretend
+import pytest
+
+from desk import book, day, day_money, halt, intraday, orders, paper, strategy
+from desk.broker import Fault, Pretend, Report
 from desk.halt import Blocker, Stopped
-from desk.lines import Line
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Order, Settings
 from desk.risk import Standing
 from desk.store import Bar
 
 ROOM = Settings(Decimal(10_000))
 MON, TUE, A = date(2025, 11, 10), date(2025, 11, 11), Line("A", "LSE", "GBP", 1)
-BARS = {A: tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1) for d in (MON, TUE))}
+BARS = {
+    A: tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 10**7) for d in (MON, TUE))
+}
 
 
 def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_path: Path) -> None:
     free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
+    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     standing = day.standing(tmp_path, TUE)
-    assert standing == Standing(Decimal(300), Decimal(300), 0)
+    assert standing == Standing(Decimal(500), Decimal(500), 0)
     broker, order = Pretend(BARS, {}), Order("o-1", A, 1, *map(Decimal, (50, 1, 45)))
     broker.open(TUE)
     try:
@@ -59,12 +65,30 @@ def test_a_held_leveraged_lines_exposure_is_at_its_leverage_and_caps_the_next_bu
 
 def test_a_day_that_opens_past_a_loss_limit_tells_him_once_a_drawdown_alert(tmp_path: Path) -> None:
     free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
+    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     told: list[tuple[str, str]] = []
     for _ in range(2):
         day._alert(tmp_path, TUE, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
     assert [n for n, _ in told] == ["drawdown 2025-11-11"] * 2 and "DRAWDOWN ALERT" in told[0][1]
+
+
+def test_a_fall_past_1500_from_the_highest_point_tells_him_and_a_smaller_one_does_not(
+    tmp_path: Path,
+) -> None:
+    free = Charges(*[Decimal(0)] * 5)
+    told: list[tuple[str, str]] = []
+    for profit in (2_000, -1_500, -1):
+        n = len(day.records(tmp_path))
+        rows = [day.HEADER, *(day._row(r) for r in day.records(tmp_path))]
+        rows.append(
+            day._row(
+                day.Record(MON + timedelta(n), Decimal(profit), free, Decimal(0), (), Decimal(0), 0)
+            )
+        )
+        book._write(tmp_path / day.RECORDS, rows)
+        day._peak_fall(tmp_path, TUE, lambda n, w: told.append((n, w)))
+    assert [w for _, w in told] == ["DRAWDOWN ALERT: £1501 below its highest; paper, trading on."]
 
 
 def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes(
@@ -76,7 +100,7 @@ def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes
 
     def line(symbol: str, closes: list[Decimal]) -> tuple[Line, tuple[Bar, ...]]:
         return Line(symbol, "LSE", "GBP", 1), tuple(
-            Bar(d, c, c, c, c, 1) for d, c in zip(days, closes, strict=True)
+            Bar(d, c, c, c, c, 10**7) for d, c in zip(days, closes, strict=True)
         )
 
     held, twin, apart = line("H", wiggle), line("T", [c * 2 for c in wiggle]), line("P", other)
@@ -112,3 +136,309 @@ def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes
         orders.moves({"H"}, archive, "P"),
     )
     assert sent.filled == 1
+
+
+def test_the_currency_apart_from_trading_is_told_once_a_trade_has_closed(tmp_path: Path) -> None:
+    dollar, told = Line("U", "US", "USD", 1), list[tuple[str, str]]()
+    broker = Pretend({dollar: BARS[A]}, {})
+    for on, rate in ((MON, "0.8"), (TUE, "0.75")):
+        broker.open(on)
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1), "USD": Decimal(rate)})
+        if on == MON:
+            book.send(
+                tmp_path, broker, Order("o-2", dollar, 10, *map(Decimal, (50, 0.8, 45))), ROOM
+            )
+    day._currency(tmp_path, {dollar: BARS[A]}, TUE, lambda n, w: told.append((n, w)))
+    assert [n for n, _ in told] == ["currency 2025-11-11"] and "£-25.50 on open holdings" in told[
+        0
+    ][1]
+    told.clear()
+    book.send(tmp_path, broker, orders.Sale("s-2", dollar, 10), ROOM)
+    day._currency(tmp_path, {dollar: BARS[A]}, TUE, lambda n, w: told.append((n, w)))
+    assert [n for n, _ in told] == ["currency 2025-11-11"] and "£-25" in told[0][1]
+
+
+def test_the_interest_on_idle_cash_is_told_once_a_fill_has_begun_it(tmp_path: Path) -> None:
+    told, broker = list[tuple[str, str]](), Pretend(BARS, {})
+    day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
+    assert told == []
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order("o-4", A, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
+    assert [n for n, _ in told] == ["interest 2025-11-11"] and "£2.18" in told[0][1]
+
+
+def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_read(
+    tmp_path: Path,
+) -> None:
+    free = Charges(*[Decimal(0)] * 5)
+    kept = day.Record(MON, Decimal(5), free, Decimal(0), (), Decimal(0), 0, (), 0, None)
+    both = day.Record(
+        TUE,
+        Decimal(7),
+        free,
+        Decimal(0),
+        (),
+        Decimal(0),
+        0,
+        (),
+        0,
+        None,
+        *map(Decimal, ("1.50", "0.25")),
+    )
+    book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
+    assert day.records(tmp_path) == (kept, both)
+    old = [*day.HEADER[:11], *day.HEADER[13:]]  #: the header written before FX, by place
+    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[13:]]]
+    book._write(tmp_path / day.RECORDS, rows)
+    assert day.records(tmp_path) == (kept,)
+
+
+def test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines(
+    tmp_path: Path,
+) -> None:
+    bars, zoo = {YARDSTICK: BARS[A]}, "20251110-zoo_flip-VUAG-0800"
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    assert (day.standing(tmp_path, MON).new_lines, day.standing(tmp_path, MON, True).new_lines) == (
+        0,
+        1,
+    )
+    book.send(tmp_path, broker, orders.Sale(f"{zoo}S", YARDSTICK, 1), ROOM)
+    free = Charges(*[Decimal(0)] * 5)
+    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
+    assert theirs.day_loss > 0 and ours.day_loss + theirs.day_loss == 300  # one record, split
+
+
+def test_the_zoos_holdings_never_fill_the_desks_five_nor_the_desks_the_zoos(tmp_path: Path) -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in "ABCDEFGHIJ"]
+    broker = Pretend({line: BARS[A] for line in lines}, {})
+    broker.open(MON)
+
+    def buy(oid: str, line: Line) -> int:
+        return book.send(
+            tmp_path, broker, Order(oid, line, 1, *map(Decimal, (50, 1, 45))), ROOM
+        ).filled
+
+    assert [buy(f"20251110-zoo_x-{ln.symbol}-0800B", ln) for ln in lines[:5]] == [1] * 5
+    assert buy("20251110-trend-F", lines[5]) == 1  # the zoo's five leave the desk its own
+    assert [buy(f"20251110-d{n}-{ln.symbol}", ln) for n, ln in enumerate(lines[6:9])] == [1] * 3
+    with pytest.raises(Stopped, match="5 holdings already"):  # the zoo has five: its sixth goes not
+        buy("20251110-zoo_x-J-0805B", lines[9])
+    gone = book.send(tmp_path, broker, orders.Sale("20251110-goflat-A", lines[0], 1), ROOM)
+    assert gone.filled == 1  # go flat, the second kill level, still sells the zoo's shares
+
+
+class _In:
+    """Always in the market."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return True
+
+
+class _Out:
+    """Never in the market: what it holds, it sells."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return False
+
+
+def test_the_daily_zoo_buys_one_share_a_rule_only_when_on_and_yields_the_desks_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert len(intraday.ZOO_DAILY) == 26 and all(
+        n.startswith(orders.ZOO) for n in intraday.ZOO_DAILY
+    )
+    wed, a, b = date(2025, 11, 12), YARDSTICK, next(ln for ln in LINES if ln.symbol == "ISF")
+    bars = {ln: tuple(replace(BARS[A][0], day=d) for d in (MON, TUE, wed)) for ln in (a, b)}
+    broker, rates = Pretend(bars, {}), {"GBP": Decimal(1)}
+
+    def upto(on: date) -> dict[Line, tuple[Bar, ...]]:  # the bars saved before the day
+        return {a: tuple(bar for bar in bars[a] if bar.day < on)}
+
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (a,))
+    broker.open(TUE)
+    day.trade(tmp_path, upto(TUE), broker, ROOM, TUE, rates)
+    assert book.positions(tmp_path) == {}  # the switch off: the zoo sends nothing
+    day.trade(tmp_path, upto(TUE), broker, ROOM, TUE, rates, zoo=True)
+    assert book.positions(tmp_path) == {"VUAG": 1}  # on: one share, under its own allowance
+    assert (day.standing(tmp_path, TUE).new_lines, day.standing(tmp_path, TUE, True).new_lines) == (
+        0,
+        1,
+    )
+    book.send(
+        tmp_path,
+        broker,
+        Order("20251111-desk_in-ISF", b, 1, *map(Decimal, (50, 1, 45))),
+        replace(ROOM, lines=1),  # the zoo's line fills none of the desk's holdings
+    )
+    monkeypatch.setattr(strategy, "STRATEGIES", {"desk_in": _In})
+    broker.open(wed)
+    sessions, place = list[date | None](), broker.place
+
+    def placed(order: Order | orders.Sale) -> Report:  # the session each order is dated
+        sessions.append(order.session)
+        return place(order)
+
+    monkeypatch.setattr(broker, "place", placed)
+    day.trade(tmp_path, upto(wed), broker, ROOM, wed, rates, zoo=True)
+    assert set(sessions) == {TUE}  # dated the session it was decided on, as the paper door demands
+    assert book.positions(tmp_path)["VUAG"] > 1  # the zoo yielded the line the desk's rule bought
+    assert [f.order_id.split("-")[1] for f in book.fills(tmp_path) if f.day == wed] == [
+        "zoo_in",
+        "desk_in",
+    ]
+    yielded = next(f.order_id for f in book.fills(tmp_path) if f.day == wed and f.quantity < 0)
+    story = (tmp_path / book.STORY).read_text(encoding="utf-8")  # bounded: one test's few lines
+    assert story.count(yielded) == 4  # the yield intended and chained, then the zoo's own buy
+
+
+def test_the_days_zoo_buys_are_sized_on_their_own_sides_holdings_with_the_desk_holding_five(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pins #2105: the desk already holds 5 lines (its limit), yet each zoo buy of the day's
+    round fills one share, as the zoo is sized on the zoo's holdings alone (book.side)."""
+    lines = [ln for ln in LINES if ln.retail and ln.leverage == 1 and ln.isa][:8]
+    bars = {ln: BARS[A] for ln in lines}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for ln in lines[:5]:
+        sent = book.send(
+            tmp_path,
+            broker,
+            Order(f"20251110-desk-{ln.symbol}", ln, 1, *map(Decimal, (50, 1, 45))),
+            ROOM,
+        )
+        assert sent.filled == 1
+    assert len(book.positions(tmp_path)) == orders.HOLDINGS
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: tuple(lines[5:]))
+    first, rates = {ln: (BARS[A][0],) for ln in lines}, {ln.currency: Decimal(1) for ln in lines}
+    broker.open(TUE)
+    answers = day.trade(tmp_path, first, broker, ROOM, TUE, rates, zoo=True)
+    assert {(a.order_id.split("-")[-1], a.filled, a.blocker) for a in answers} == {
+        (ln.symbol, 1, None) for ln in lines[5:]
+    }
+    assert len(book.positions(tmp_path)) == 8  # five of the desk's and three of the zoo's
+
+
+def test_a_zoo_share_over_a_fifth_of_its_pounds_is_bought_while_the_zoos_total_fits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """23 Nov: 36 zoo buys (AAPL, TSLA, NVDA) refused 'one share costs more than the room of 200
+    pounds'; a share costing 1,300 is bought now, and the fourth would take the zoo past 5,000."""
+    lines = [ln for ln in LINES if ln.retail and ln.leverage == 1 and ln.isa][:4]
+    dear = tuple(
+        Bar(d, Decimal(1300), Decimal(1301), Decimal(1299), Decimal(1300), 10**7)
+        for d in (MON, TUE)
+    )
+    broker = Pretend({ln: dear for ln in lines}, {})
+    broker.open(TUE)
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: tuple(lines))
+    rates = {ln.currency: Decimal(1) for ln in lines}
+    answers = day.trade(
+        tmp_path, {ln: dear[:1] for ln in lines}, broker, ROOM, TUE, rates, zoo=True
+    )
+    assert sorted(a.filled for a in answers) == [0, 1, 1, 1]
+    over = next(a for a in answers if a.filled == 0)
+    assert "the zoo would hold 52" in str(over.reason) and over.blocker is Blocker.GATE
+
+
+def test_a_zoo_buy_of_a_line_the_desk_holds_stays_refused_until_shares_have_owners(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line's owner is its last buyer (book.side), not per share: a zoo buy of the desk's line
+    would hand it the whole line, and the zoo's sale would sell the desk's shares (blind review,
+    23 Nov; again 27 Nov: the broker keeps one stop per line under the newest buy's id, and
+    day._holders is the last buyer, so a mixed line moves the desk's stop and lets the zoo's
+    yield sell its shares). It stays refused until stops and holders are per side (zoo-own-side)."""
+    line = next(ln for ln in LINES if ln.retail and ln.leverage == 1 and ln.isa)
+    broker = Pretend({line: BARS[A]}, {})
+    broker.open(MON)
+    desk = Order(f"20251110-desk-{line.symbol}", line, 1, *map(Decimal, (50, 1, 45)))
+    assert book.send(tmp_path, broker, desk, ROOM).filled == 1
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (line,))
+    broker.open(TUE)
+    (answer,) = day.trade(
+        tmp_path, {line: BARS[A][:1]}, broker, ROOM, TUE, {"GBP": Decimal(1)}, zoo=True
+    )
+    assert (answer.filled, answer.blocker) == (0, Blocker.HELD) and "held already" in str(
+        answer.reason
+    )
+
+
+def test_a_round_sends_only_what_the_steps_time_allows_and_carries_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One cap over the whole round (R-RUNNER-456): strangers, the desk's sales, the zoo's yields,
+    the desk's buys, then the zoo's, ask the broker for paper.MAX_ORDERS in all; an order the
+    broker refused or part-filled takes a slot; a buy refused before the send (a killed rule) or
+    inside book.send (the day's new lines) takes none; every order past the cap is decided,
+    chained in the story and on the morning's list as CARRIED."""
+    lines = [ln for ln in LINES if ln.retail and ln.leverage == 1 and ln.isa][:20]
+    cheap = replace(BARS[A][0], open=Decimal(5), high=Decimal(5), low=Decimal(5), close=Decimal(5))
+    bars = {ln: tuple(replace(cheap, day=d) for d in (MON, TUE)) for ln in lines}
+    monkeypatch.setattr(strategy, "STRATEGIES", {"desk_in": _In, "desk_out": _Out})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In, "zoo_out": _Out})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: tuple(lines))
+    room = replace(ROOM, lines=20)
+    first, rates = {ln: (bars[ln][0],) for ln in lines}, {ln.currency: Decimal(1) for ln in lines}
+    full, one = paper.MAX_ORDERS, replace(room, new_lines=1)  #: one new desk line, 19 refused
+    none, no, rest = frozenset[str](), dict[str, Fault](), ("desk_in", "zoo_in")
+    shy = {lines[0].symbol: Fault.REJECT, lines[1].symbol: Fault.PARTIAL}  #: asked, short
+    held = ("desk_out", "zoo_in", "zoo_out")  #: a desk sale, a zoo yield, a zoo sale, 2 strangers
+    runs = (
+        (frozenset({"desk_in"}), room, full, no, (), {"zoo_in"}),
+        (none, one, full, no, (), {"zoo_in"}),
+        (none, room, 3, shy, (), set(rest)),
+        (none, room, 1, no, held, {"stranger", *held, *rest}),
+    )
+    for n, (killed, room, cap, faults, seeded, rules) in enumerate(runs):
+        root, broker = tmp_path / str(n), Pretend(bars, faults)
+        monkeypatch.setattr(paper, "MAX_ORDERS", cap)
+        broker.open(MON)
+        for rule, line in zip(seeded, lines[2:], strict=False):
+            book.send(
+                root,
+                broker,
+                Order(f"20251110-{rule}-{line.symbol}", line, 1, *map(Decimal, (5, 1, 4))),
+                room,
+            )
+        for line in lines[-2:] if seeded else ():
+            broker.inject(line.symbol, 1)
+        broker.open(TUE)
+        answers = day.trade(
+            root, first, broker, room, TUE, rates, killed=killed, strangers=True, zoo=True
+        )
+        carried = {s.order_id for s in answers if s.blocker is Blocker.CARRIED}
+        assert len(broker.submitted()) == len(seeded) + cap
+        assert sum(s.blocker in (None, Blocker.BROKER) for s in answers) == cap
+        assert {i.split("-")[1] for i in carried} == rules
+        assert {c.order_id for c in book.chains(root) if c.blocker == "CARRIED"} == carried
+        assert {b.order_id for b in halt.morning(root, TUE)[Blocker.CARRIED]} == carried
+
+
+def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
+    tmp_path: Path,
+) -> None:
+    """London refused every buy on Mon 23 Nov for Friday's 386.17 pounds lost: a loss never
+    crosses into a new week, as the week's own loss does not; within the week it stands."""
+    free, fri = Charges(*[Decimal(0)] * 5), MON - timedelta(days=3)
+    lost = day.Record(fri, Decimal("-386.17"), free, Decimal(0), (), Decimal(0), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    assert day.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 0)
+    today = replace(lost, day=MON, profit=Decimal(-300))
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost), day._row(today)])
+    assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0)

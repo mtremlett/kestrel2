@@ -1,0 +1,206 @@
+"""The step's intraday round (R-RUNNER-202): at each five-minute bar the rule's round is made
+once, a restart mid-session sends nothing twice, and with no rule the day is unchanged."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import ClassVar
+from unittest.mock import Mock
+
+import pytest
+import test_placing as tp
+from test_reports import END
+from test_running import FLAT_, MON, _desk, _step
+
+from desk import (
+    bar_rounds,
+    book,
+    command,
+    day,
+    handpark,
+    intraday,
+    kill,
+    paper,
+    rounds,
+    running,
+    running_notes,
+    venues,
+    watch,
+)
+from desk.broker import Disconnected, Pretend
+from desk.intraday import Span
+from desk.lines import YARDSTICK
+from desk.orders import ZOO_DAY, ZOO_ROOM, Order, is_zoo
+from desk.rollup import Candle
+from desk.store import Bar
+from desk.strategy import Action
+
+
+class _Flip:
+    """In the market on every other bar, from the first."""
+
+    span: ClassVar[Span] = Span.FIVE_MINUTES
+
+    def step(self, bar: Candle, holding: bool) -> bool:  # noqa: ARG002 - the rule's template
+        return bar.start.minute // 5 % 2 == 0
+
+
+def test_a_step_at_each_bar_makes_its_round_once_and_a_restart_sends_nothing_twice(
+    tmp_path: Path,
+) -> None:
+    desk, today = _desk(tmp_path)[0], MON.date()
+    open_ = venues.hours("LSE", today).open
+    kill.drill(tmp_path, open_)
+    broker = Pretend({YARDSTICK: [Bar(today, *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(today)
+    live = running_notes.Desk(**{**desk.__dict__, "rules": {"flip": _Flip}})
+    sent = []
+    for minutes in (0, 5, 5, 10, 10, 15):  # the bar's close; a restart re-runs the same moment
+        bar_rounds._intraday(live, broker, "LSE", open_ + timedelta(minutes=minutes), [])  # type: ignore[arg-type]
+        sent.append(book.positions(tmp_path).get("VUAG", 0))
+    assert sent[0] == 0 and sent[1] == sent[2] > 0 and sent[3] == sent[4] == 0 and sent[5] > 0
+    assert [f.order_id.split("-")[-1] for f in book.fills(tmp_path) if f.quantity != 0][:3] == [
+        "0800B",
+        "0805S",
+        "0810B",
+    ]
+    assert len(running_notes.notes(tmp_path)) == 3  # a bar that sent nothing leaves no note
+    assert rounds._pending(tmp_path, open_, None, False) == []  # the look failed: no round
+
+
+def test_the_zoo_is_off_by_default_and_trades_one_share_labelled_only_behind_its_switch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (desk, post), today = _desk(tmp_path), MON.date()
+    assert not desk.zoo and not command._desk(tmp_path, desk.post, tmp_path).zoo  # OFF by default
+    (tmp_path / running.ZOO_ON).touch()
+    assert command._desk(tmp_path, desk.post, tmp_path).zoo  # the one paper switch turns it on
+    open_ = venues.hours("LSE", today).open
+    kill.drill(tmp_path, open_)
+    broker = Pretend({YARDSTICK: [Bar(today, *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(today)
+    assert len(intraday.ZOO_RULES) == 7 and all(is_zoo(f"d-{n}-L") for n in intraday.ZOO_RULES)
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    bar_rounds._intraday(desk, broker, "LSE", open_ + timedelta(minutes=5), [])  # type: ignore[arg-type]
+    assert book.positions(tmp_path).get("VUAG", 0) == 0  # switch off: the zoo sends nothing
+    zoo, parked = replace(desk, zoo=True), tmp_path / handpark.FILE
+    parked.write_text("symbol,who,why\nVUAG,him,a test\n", encoding="utf-8")
+    bar_rounds._intraday(zoo, broker, "LSE", open_ + timedelta(minutes=5), [])  # type: ignore[arg-type]
+    assert "parked by hand" in running_notes.notes(tmp_path)[-1].words  # the daily buy's refusals
+    parked.unlink()
+    bar_rounds._intraday(zoo, broker, "LSE", open_ + timedelta(minutes=5), [])  # type: ignore[arg-type]
+    assert book.positions(tmp_path)["VUAG"] == 1  # tiny: one share, through the one gate
+    assert [f.order_id for f in book.fills(tmp_path)][0].split("-")[1] == "zoo_flip"
+    assert running_notes.MACHINERY in running_notes.notes(tmp_path)[-1].words
+    later = open_ + timedelta(minutes=6)  # his waking hours: each note of the day is told...
+    running._say(zoo, later, running.UNASKED)
+    zoo_said = [c.args[0] for c in post.call_args_list if "zoo_flip" in c.args[0]]
+    assert zoo_said == [f"{later:%H:%M} UK · VUAG · zoo_flip · BUY · 1 share · 40"]  # its fill
+    assert "1 of 2 orders filled" in bar_rounds.zoo_hour(tmp_path, later)  # it is the hour's line
+
+
+@pytest.mark.parametrize(
+    ("line", "held", "words"),
+    [
+        (replace(YARDSTICK, isa=False), {}, "ISA"),
+        (replace(YARDSTICK, retail=False), {}, "retail"),
+        (YARDSTICK, {"VUAG": 3}, "held already"),
+    ],
+)
+def test_an_intraday_buy_gets_the_daily_buys_refusals(
+    tmp_path: Path, line: object, held: dict[str, int], words: str
+) -> None:
+    desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
+    said = bar_rounds._order(desk, desk.room, buy, line, "id", Decimal(40), held)  # type: ignore[arg-type]
+    assert isinstance(said, str) and "not sent" in said and words in said
+
+
+def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: Path) -> None:
+    desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    full = {s: 1 for s in ("A1", "B2", "C3", "D4", "E5")}  # the desk's five: no zoo fill names one
+    buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    zoo = bar_rounds._order(
+        desk, ZOO_ROOM, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", Decimal(40), full
+    )
+    assert isinstance(zoo, Order)  # 23 Nov: 133 zoo buys refused "5 holdings already" (book.side)
+    mine = bar_rounds._order(
+        desk, desk.room, buy, YARDSTICK, "1-flip-VUAG-0805B", Decimal(40), full
+    )
+    assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
+
+
+def test_londons_round_waits_for_nine_after_the_dead_window(tmp_path: Path) -> None:
+    look = watch.Look(MON, (), {})  # R-RUNNER-453: no London market order before 09:00 has filled
+    assert rounds._pending(tmp_path, MON.replace(hour=8, minute=10), look) == []
+    assert rounds._pending(tmp_path, MON.replace(hour=9, minute=5), look) == ["LSE"]
+
+
+def test_the_steps_intraday_round_sends_through_a_broker_that_takes_an_order_dated_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk = replace(_desk(tmp_path, IITU=FLAT_)[0], rules={"flip": _Flip})
+    now, bar = datetime(2026, 12, 1, 9, 5, tzinfo=UTC), Mock()  # R-RUNNER-468: 143 refused
+    monkeypatch.setattr(watch, "look", lambda *_, **__: watch.Look(now, (), {}))
+    monkeypatch.setattr(rounds, "_round", Mock())
+    monkeypatch.setattr(bar_rounds, "_intraday", bar)
+    _step(monkeypatch, desk, now, [END], tp.EMPTY)
+    monkeypatch.setattr(paper, "dial", Mock(side_effect=ConnectionRefusedError))
+    with pytest.raises(Disconnected):  # past the session's gate: only the gateway is left
+        bar.call_args.args[1]._cleared(replace(tp.SALE, session=now.date()))
+
+
+def test_a_dear_zoo_buy_is_judged_by_the_zoo_day_and_its_total_never_passes_the_pounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, at = replace(_desk(tmp_path)[0], zoo=True), venues.hours("LSE", MON.date()).open
+    buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    dear = Decimal(
+        300
+    )  # over a fifth of the zoo's 1,000 pounds: ZOO_ROOM refuses, ZOO_DAY does not
+    assert isinstance(
+        bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", dear, {}), Order
+    )
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=dear)]})
+    monkeypatch.setattr(intraday, "today", lambda *_: [buy])
+    monkeypatch.setattr(day, "_zoo_full", lambda *_: "over the zoo's pounds")
+    sent = Mock()
+    monkeypatch.setattr(day, "_send", sent)
+    words = bar_rounds._rule_round(desk, Mock(), "LSE", at, "zoo_flip", _Flip, [])
+    assert words == ["over the zoo's pounds"] and not sent.called
+
+
+def test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, at = replace(_desk(tmp_path)[0], zoo=True), venues.hours("LSE", MON.date()).open
+    lines = tuple(replace(YARDSTICK, symbol=f"Z{i}") for i in range(20))
+    placed: list[str] = []  # R-RUNNER-507: 20 zoo buys at one bar, each waiting up to 120 s
+    candle = Mock(close=Decimal(40))
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: lines)
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {ln.symbol: [candle] for ln in lines})
+    monkeypatch.setattr(
+        intraday,
+        "today",
+        lambda *_: [
+            intraday.IntradayDecision("zoo_flip", ln.symbol, at, Action.BUY) for ln in lines
+        ],
+    )
+
+    def fake(_root: Path, _broker: object, order: Order, *_: object) -> book.Sent:
+        placed.extend({order.order_id} - set(placed))
+        return book.Sent(order.order_id, 1, None, None)
+
+    class Broker:
+        def report(self, order_id: str) -> object | None:
+            return object() if order_id in placed else None
+
+    monkeypatch.setattr(book, "send", fake)
+    for want in (paper.MAX_ORDERS, 2 * paper.MAX_ORDERS, 20):
+        bar_rounds._intraday(desk, Broker(), "LSE", at, [])  # type: ignore[arg-type]
+        assert len(placed) == want and len(set(placed)) == want  # the rest wait, none twice

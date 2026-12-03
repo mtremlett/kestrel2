@@ -1,14 +1,20 @@
 """tape - THE LADDER'S EXPENSIVE STAGE, KEPT (R-RUNNER-118): a rule's trades on a line, one file
-each, stored compressed, keyed by what made them (rule's code, engine's, bars), so an edited
-rung runs no simulation. Written whole or not at all: aside, forced to disk, renamed.
+each (a cell's shuffles, one file for all of them: `resamples`), stored compressed, keyed by
+what made them (rule's code, engine's, bars), so an edited rung runs no simulation. Written
+whole or not at all: aside, forced to disk, renamed.
 
 ONE SIMULATION PER LINE (R-RUNNER-169): a rule is run once on a line, from its first bar to its
 last, and every window (the first rung's, each fold's) is cut from that tape by date. A rule sees
 no bar after the one it decides on (the future-blind property test), so the cut is the record the
-window's own run would give: trades bought inside it, one still held at its end unsold."""
+window's own run would give: trades bought inside it, one still held at its end unsold.
+
+THE RATES ARE NOT IN THE KEY (#398): a tape holds trades, not money; costs, capital and rates
+price it afterwards in the rungs, so a change of settings re-prices the kept tape and simulates
+nothing."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import pickle
@@ -21,15 +27,52 @@ from pathlib import Path
 from desk.store import Bar
 from lab import cell, rulebook
 from lab.cell import Cell, Record, Trade
+from lab.spec import SpecRule
 
 FOLDER = "tapes"
 Run = Callable[[Cell, Sequence[Bar]], Record]
 
 
+def _own_text(source: bytes, mine: type, others: set[str]) -> bytes:
+    """The module's source with the top-level classes of the other rules cut out; a rule class
+    not defined at the top level (made at run time) keys by the whole module."""
+    tree = ast.parse(source)
+    top = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+    if mine.__name__ not in top:
+        return source
+    lines = source.splitlines(keepends=True)
+    for name in others & top.keys():
+        node = top[name]
+        last = node.end_lineno or node.lineno
+        first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+        lines[first - 1 : last] = [b""] * (last - first + 1)
+    return b"".join(lines)
+
+
+def code_of_rule(
+    strategy: str, root: Path = cell.ROOT, folder: Path | None = None, book: Path | None = None
+) -> str:
+    """sha256 of the files the rule's module reaches, its own file without the other rules'
+    classes, and for a rule made from a catalogue row that row as written (T1): an edited param
+    is a new key. A Windows line ending is not a change."""
+    known, mine = rulebook.rules(folder), rulebook.rule(strategy, folder)
+    module = mine.__module__
+    others = {c.__name__ for c in known.values() if c.__module__ == module and c is not mine}
+    digest = hashlib.sha256()
+    for path in cell.reached(root, module):
+        data = (root / path).read_bytes()  # bounded: one source file of the code
+        if path == module.replace(".", "/") + ".py":
+            data = _own_text(data, mine, others)
+        digest.update(data.replace(b"\r\n", b"\n") + b"\0")
+    if issubclass(mine, SpecRule):  #: its trades are its row's: the row is its code too
+        digest.update(rulebook.row(strategy, book))
+    return digest.hexdigest()
+
+
 @cache
 def rule_code(strategy: str) -> str:
-    """sha256 of the code of the rule's module and what it reaches."""
-    return cell.code_version(module=rulebook.rule(strategy).__module__)
+    """sha256 of the code of the rule's module (its siblings' classes cut) and what it reaches."""
+    return code_of_rule(strategy)
 
 
 def kept(folder: Path, run: Run, code_of: Callable[[str], str] = rule_code) -> Run:
@@ -43,15 +86,11 @@ def kept(folder: Path, run: Run, code_of: Callable[[str], str] = rule_code) -> R
         text = "\n".join((code_of(c.strategy), now.code, now.data, str(whole)))
         path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.tape"
         if path.exists():  # our own file, written whole by this module
-            held = Record(now, *pickle.loads(zlib.decompress(path.read_bytes())))  # noqa: S301
+            raw = path.read_bytes()  # bounded: one rule on one line, written once, never added to
+            held = Record(now, *pickle.loads(zlib.decompress(raw)))  # noqa: S301
         else:
             held = run(whole, bars)
-            folder.mkdir(parents=True, exist_ok=True)
-            aside = path.with_suffix(f".{os.getpid()}.new")  #: workers of a pass may share a tape
-            with (fresh := aside).open("wb", buffering=0) as out:
-                out.write(zlib.compress(pickle.dumps((held.bars, held.trades))))
-                os.fsync(out.fileno())
-            fresh.replace(path)
+            _write(path, (held.bars, held.trades))
         return _cut(c, held, bars)
 
     return tape
@@ -70,12 +109,67 @@ def _cut(c: Cell, whole: Record, bars: Sequence[Bar]) -> Record:
     return Record(cell.key(c, bars), inside, tuple(trades))
 
 
+def _write(path: Path, held: object) -> None:
+    """A tape written whole or not at all: aside, forced to disk, renamed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    aside = path.with_suffix(f".{os.getpid()}.new")  #: workers of a pass may share a tape
+    with aside.open("wb", buffering=0) as out:
+        out.write(zlib.compress(pickle.dumps(held)))
+        os.fsync(out.fileno())
+    aside.replace(path)
+
+
+#: The tapes' folder and the engine they keep, while `on` holds: the innermost block's last,
+#: the bare engine the outermost one's (a nested block's engine is a kept one).
+_ON: list[tuple[Path, Run]] = []
+
+
+@contextmanager
+def resamples(c: Cell, bars: Sequence[Bar]) -> Iterator[Run]:
+    """A run for the cell's resampled histories (the shuffle rung's), its n-th call answered
+    from the n-th of one tape for the cell (S5): keyed by the rule's code, the engine's and the
+    cell's own bars, each entry kept with the data version of the history that made it, so a
+    history not the same is run again on the bare engine. Written whole as the block ends, if
+    it grew, even when the block is broken off, so what was run is kept; with no tapes on, each
+    history is run."""
+    if not _ON:
+        yield lambda c, history: cell.run(c, history)
+        return
+    folder, run = _ON[-1][0], _ON[0][1]
+    now = cell.key(c, bars)
+    text = "\n".join(("resamples", rule_code(c.strategy), now.code, now.data, str(c)))
+    path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.shuffles"
+    held: list[tuple[str, int, tuple[Trade, ...]]] = []
+    if path.exists():  # our own file, written whole by this module
+        raw = path.read_bytes()  # bounded: one cell's resamples, a hundred trade lists at most
+        held = pickle.loads(zlib.decompress(raw))  # noqa: S301
+    grew, asked = [False], [0]
+
+    def resampled(c: Cell, history: Sequence[Bar]) -> Record:
+        at, asked[0] = asked[0], asked[0] + 1
+        key = cell.key(c, history)
+        if at < len(held) and held[at][0] == key.data:
+            return Record(key, held[at][1], held[at][2])
+        made = run(c, history)
+        held[at:] = [(key.data, made.bars, made.trades)]  #: a changed history: those after too
+        grew[0] = True
+        return made
+
+    try:
+        yield resampled
+    finally:
+        if grew[0]:  #: every entry answers only its own history, so a part is safe to keep
+            _write(path, held)
+
+
 @contextmanager
 def on(folder: Path) -> Iterator[None]:
     """`cell.run` keeps tapes under folder for the length of the block."""
     before = cell.run
     cell.run = kept(folder, before)  # type: ignore[assignment]  # the one place it is swapped
+    _ON.append((folder, before))
     try:
         yield
     finally:
+        _ON.pop()
         cell.run = before

@@ -239,3 +239,118 @@ quietly taking the trading line of the same symbol. Blind review, nothing blocki
 - *Key:* exclude files that themselves reach the rung (no list to keep) rather than a fixed list of orchestration modules (a second home for a fact). Kept rows get a new key once.
 - *Default pass = declared universe*, not the research list with a flag: transfer is never a verdict. Lines matched by full Line, not symbol.
 - *Pass time* is a field on `Pass` (a separate timer script would be forbidden scaffolding).
+
+### 2026-11-21 — the week's failing cells: ask the runner for fresh code, not a guard in the sweep
+
+2,810 cells failed each hourly pass because the week's clone ran pre-#1210 code on a store the nightly refresh had
+rewritten in the new format. Options: (a) make `lab/sweep.py` refuse a store newer than its code, (b) have the runner
+update the week's clone before each pass, (c) wait. **Decided (b)**, as R-GRID-8: the code a pass runs is the runner's to
+supply, and (a) would guard a symptom; (c) loses days. The grid-week wait is 2026-11-28 (seven unbroken days from the restart).
+
+### 2026-11-22 — variants run as cells; the transfer study stays on the five
+
+R-RUNNER-362: `sweep.cells()` now adds a cell per variant of each rule declaring the line (`desk.strategy.VARIANTS` joins the
+rule book; a variant named like an existing rule is refused). Question: should `transfer=True` include the variants?
+Options: (a) include them; (b) keep transfer on the published five. **Decided (b)**: the request says the fast grid stays on
+the published five and transfer is on STRATEGIES; variants go through the desk engine unchanged (no edit to `lab/cell.py`).
+
+### 2026-11-22 — the grid-week wait stays 2026-11-28; no stale-clone guard in lab/
+
+#1555 traced the 2,810 failing cells (`ValueError: Invalid isoformat string: ''`) to the week's own clone, frozen at 6793651f
+(14 Nov, before #1210); main's code reads the new store's blank-day fault rows and the same cells do not fail there. Options:
+(a) change `lab/` to guard against a stale clone (growing process code, refused by A1.7); (b) leave it to the runner's clone
+update (R-GRID-8). **Decided (b)**, on his words "always go with recommended". The 15 Nov 11:22 to 21 Nov 00:21 stop left no
+record (week-out/err empty); consistent with the week job being down until restarted.
+
+### 2026-11-22 — a raising pass is logged; failures name their causes (grid-week; #1562, #1563)
+
+2,810 cells failed each pass with `Invalid isoformat string: ''`, no location: pre-#1370 code in the week's stale clone.
+Options: (a) restart the seven days now; (b) wait for the clone to reach current main; (c) make cell code tolerate the old
+format (rejected: a second path). **Decided (b)**, wait stays 2026-11-28, on his "always go with recommended". Also: `week` logs
+a pass that raises as an error row and carries on (an unlogged exception was one route to the 15 Nov stop); each pass line
+carries `why`, its three commonest errors with counts. The stop's exact trigger is unproven.
+
+
+### 2026-11-22 — old .faults notes skipped in held() (grid-week; #1612)
+
+2,810 cells (7,650 in the held folder) failed because #1555 dropped `held()`'s `.faults` filter, believing the store no
+longer wrote those notes; 348 LSE and as many US `*.faults.csv` notes still sit beside the bars and were swept as tickers
+(`KeyError: 'day'`). Options: (A) delete the old files (deletes data, not GRID's to do); (B) skip them in `held()`.
+**Decided (B)**, recommended, on his "always go with recommended". Remains: the runner restarts the week job on current
+code; the grid-week wait stays 2026-11-28; old rows of the phantom journals in grid/held are inert.
+
+### 2026-11-22 — grid-week wait kept after the stale-clone finding (#1700)
+
+The 2,810 failures are `ValueError: Invalid isoformat string: ''` from the week's pre-#1210 clone (lines without
+`[file:line]`, so before #1370); on current main the same cells run. The 15 Nov 11:22 stop left empty logs, no trigger
+provable. Options: (a) re-date the wait; (b) drop it; (c) keep 2026-11-28. **Decided (c)**, recommended, on his
+"always go with recommended". Remains: the runner brings the clone to current main and restarts the week.
+
+### 2026-11-22 — only the sweep failures of a two-part card done (#1748)
+
+The card's first item (why 2,810 cells fail) was done: the cause is the week's pre-#1210 clone against the new-format
+store, and the pass line now carries the causes. Its second item, R-RUNGS-34 (`rule()` with `[`), is already met on
+main (`lab/rulebook.py`). Options: (a) do both; (b) the sweep only. **Decided (b)**, recommended, on his "always go with
+recommended". Remains: the runner brings the clone to current main and restarts the week job.
+
+### 2026-11-23 — grid-week wait recorded as 2026-11-28 (#2007)
+
+The 2,810 failed cells were journals written on 21 Nov by the old door that read the store's CSV (`Invalid isoformat
+string: ''`); current code on 3IN gives a Record, so they heal on the next full pass, and the `.faults` journals are
+fixed by #1612. The week stopped 15-21 Nov because a raising pass ended the job; #1562 logs it and carries on. Options:
+wait for the date, or run again earlier. **Decided** the date, recommended (his 13 Nov "always go with recommended"):
+the root causes are fixed on main and a full week needs a clean run.
+
+### 2026-11-23 — grid-week wait kept at 2026-11-28 (#2021)
+
+#2007 dropped the `.faults` filter, so each line's `<SYM>.faults.csv` note was swept as a ticker (about 2,810 of 5,325
+failing cells); #2021 restores it with a test. Options: start the week sooner, or wait for the date. **Decided** the date,
+recommended (his standing "always go with recommended"): the runner holds the box to that date. Remains: why the job
+stopped 15-21 Nov (no log), held lines from the history database alone.
+
+### 2026-11-23 — catalogue-only rows made into rules inside rulebook (#2104)
+
+A catalogue row with no `desk/eponymous_*.py` twin was refused by `specs()`. Options: make the rule through
+`variants.rule` (takes bracketed names only, outside the claim), or a tiny `SpecRule` subclass in `lab/rulebook.py`.
+**Decided** the subclass, inside the claim. `specs()` keeps an unused `folder` argument for `lab/ladder.py:384`.
+
+### 2026-11-26 — chain.py skips the pooled BASKET row (#2190)
+
+A catalogue row for the pooled BASKET is no tradable line. Options: skip it, or refuse it. **Decided** skip.
+Ranges ignore a row's own catalogue ranges and use the published value (x2/3, x3/2).
+
+### 2026-11-26 — chain.sweep picks its plan by tag (#2202)
+
+Options: pass a Plan, or look it up by the set's tag in EPON and LEV. **Decided** tag, as the request's signature. The test patches `published.proven` and the ranges, because the real ladder refuses a variant name (R-GRID-9, to RUNGS).
+
+### 2026-11-26 — chain.report uses plateau.choose for the centre (#2227)
+
+Options: add `variants.centre` (outside the claim; rejected), or call `plateau.choose` on a ranged copy of the row. **Decided** `plateau.choose`: the centre has one home, plateau. The request named `variants.centre`, which does not exist.
+
+### 2026-11-27 — lab.chain chains only the known sets (#2247)
+
+Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (EPON, LEV). **Decided** the known sets: grid-transfer.json and *.cells.json are not set tables. A failed chain does not fail the sweep pass (its line says so), since a failed pass would lose its count line.
+
+### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
+Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
+
+
+### 2026-11-29 — grid-week wait dated 2026-11-28 (#2638)
+
+Options: leave the wait at 29 Nov, or date it 28 Nov as the runner's hold ordered. Chose 28 Nov (his "always go with recommended"): the cause of the 2,810 failures is found and fixed on main, so only the clone's restart is outstanding.
+
+### 2026-11-29 — an overnight trade's sale day is the next bar's day (#2648)
+
+Options: price the sale on the same day as the buy, or on the next bar's day. Chose the next bar's day (the rung prices from `bought`; the overnight rule is sold at the next open). No new ruling beyond his standing one. Found, not fixed: `rung_late.py`, `stop_rules.py`, `rung_fit.py` still assume next-open trades; fix before row 101 (RUNGS).
+
+### 2026-11-29 — one home for the week's code: its clone, fast-forwarded each pass (#2707)
+
+Options: (A) `sweep.behind` fast-forwards the week's clone to origin/main before every pass, refusing by name (`StaleClone`) only when the clone has changes of its own; (B) the runner's grid-held passes write the journal. **Decided** A: B is a second path for one job. His words: "please always go with recommended". The restart of the week job is runner ops', outside this lane's files; grid-week's wait stays 2026-12-06 until it is restarted.
+
+### 2026-11-29 — his 22 lines get the daily rules the register can name; variants wait (#2702)
+
+Options: include the desk VARIANTS in `held_cells` (they cannot be named by `trials.rule_hash`, so they would run unregistered, a B6 hole) or leave them out until the register can name them. **Decided** the second: no unregistered trial is ever run. Result: 28 rules, 616 cells.
+
+### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
+
+Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.

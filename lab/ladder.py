@@ -16,22 +16,8 @@ verdict is the one rule over those six: no folds, or an author's figure not repr
 none; a worst fold too thin to say holds it at THIN. A rung not yet runnable is named on every
 line (UNRUN). Nothing goes to paper before all eleven.
 
-THE RUNG MAP (L2): the plan's eleven rungs and easing 4's twelfth, each `n name: module, test`.
-A row's names differ:
-`first` holds 1-3, `market` 4 and 6. Each rung's proof is in its own test; (unbuilt) marks a file
-not yet there; after the dash, what is owed. BUILT: the ladder judges by it (it declares a RUNG).
- 1 sample size, effective trades: lab/rung_sample.py, tests/unit/test_lab_rung_sample.py
- 2 costs charged: lab/rung_costs.py, tests/unit/test_lab_rung_costs.py
- 3 a confidence interval: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py
- 4 excess after market risk, by size: lab/rung_beta.py, tests/unit/test_lab_rung_beta.py
- 5 two regime windows: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py
- 6 benchmark excess by interval: lab/rung_benchmark.py, tests/unit/test_lab_rung_benchmark.py
- 7 deflated Sharpe: lab/rung_dsr.py, tests/unit/test_lab_rung_dsr.py - one clustered set (L14)
- 8 purged cross-validation: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py
- 9 placebo on blocks of days: lab/rung_placebo.py, tests/unit/test_lab_rung_placebo.py
-10 walk-forward folds: lab/folds.py, tests/unit/test_lab_folds.py - the ladder runs `pool`
-11 block bootstrap: lab/rung_bootstrap.py, tests/unit/test_lab_rung_bootstrap.py - no gate
-12 retail, basket beside market: lab/rung_retail.py, tests/unit/test_lab_rung_retail.py - no RUNG
+The rung map, and its count of rungs built, are `lab/ladder_map.py`'s (R-RUNNER-571): a new rung
+adds its row there, never here.
 
 RARE LARGE LOSSES (G2, R-RUNNER-103). The first rung counts ONE MORE trade the rule did not make: a
 loss at its own stop, the least any judged trade would have made, in the standard errors and all
@@ -43,42 +29,47 @@ bars, labelled `proxy: SPY for VUAG`. REFUSED (R-RUNNER-108): a line the desk's 
 is a judged outcome (`refused by the desk's sizing: <reason>`), kept, counted apart from errors.
 KEPT BY WHAT MADE IT. The results file holds one JSON line per cell as it finishes, forced to
 disk, found again by its key: the code this module reaches, the cell's bars and its market's,
-the rates, the count of trials and the reproductions. A cell kept under that key is skipped;
-change any and it is judged again. A cell that could not be judged (a line parked or stale, a
-short history, a day with no rate) keeps its reason and key, and is judged again only when the
-key differs; one with no key (its bars could not be read) is tried again after 30 minutes. A
-row is appended only when it differs from the cell's last. A cut line is cut off.
+the rates, the count of trials, the reproductions and numpy's version. A cell kept under that
+key is skipped; change any and it is judged again. A cell that could not be judged (a line
+parked or stale, a short history, a day with no rate) keeps its reason and key, and is judged
+again only when the key differs; one with no key (its bars could not be read) is tried again
+after 30 minutes. A row is appended only when it differs from the cell's last. A cut line is cut
+off.
 
 The sets as a command - SET EPON and the `python -m lab.ladder` door - are `lab/ladder_sets.py`.
+Split out of it (O79): the results file read by offset (`lab/ladder_kept.py`), the set's
+pre-flight (`lab/ladder_preflight.py`) and the eponymous rules' list (`lab/ladder_epon.py`).
 """
 
 from __future__ import annotations
 
 import hashlib
-import importlib
-import inspect
 import json
 import os
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-import desk
-from desk import archive, carry, keeper
-from desk.command import CAPITAL, DOLLARS, POUND
-from desk.lines import LINES, Line
+import numpy as np
+
+from desk import carry, keeper
+from desk.command import CAPITAL, POUND
+from desk.lines import DOLLARS, LINES, Line
 from desk.store import Bar
-from desk.strategy import STRATEGIES, Rule
-from lab import batch, cell, published, reproduce, rulebook, rung, tape, trials, verdict
+from desk.strategy import STRATEGIES
+from lab import batch, cell, published, reproduce, rung, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
+from lab.ladder_kept import Kept
+from lab.ladder_map import rungs_built as rungs_built  #: its callers' name (R-RUNNER-571)
 from lab.ladder_parts import (
     FAILED,
+    MARKETS,
     RUNGS,
     Shared,
     _count,
@@ -89,19 +80,18 @@ from lab.ladder_parts import (
     _resolve,
     faults,
 )
+from lab.ladder_preflight import _priced, _unrated, preflight
 from lab.rung import Answer, Rates
 
-__all__ = ["FAILED", "RUNGS", "Shared", "_count", "_resolve"]  #: what other modules take from here
+#: What other modules take from here.
+__all__ = ["FAILED", "MARKETS", "RUNGS", "Shared", "_count", "_resolve"]
 ME = "lab.ladder"  #: this module as the cell knows it, however the process was started
 QUESTION = "set 1: does a published rule earn on one of the desk's lines?"
 #: The one window: from where the daily history is carried back to, to the last session
 #: before the set first ran. A later end is a new set of trials, on purpose.
 START, END = date(2000, 1, 1), date(2026, 11, 13)
 FOLDS = verdict.FOLDS
-#: The market each venue's lines are set beside: the S&P 500 in New York, the FTSE 100 in London.
-MARKETS = {"US": "SPY", "LSE": "ISF"}
-FOLDER, RESULTS, POUNDS = "ladder", "set1.jsonl", "pound.jsonl"
-DESK = Path(desk.__file__).parent  #: the one list of eponymous files: this folder
+FOLDER, RESULTS = "ladder", "set1.jsonl"
 
 
 @dataclass(frozen=True)
@@ -125,70 +115,18 @@ def cells() -> tuple[Cell, ...]:
     )
 
 
-def rungs_built() -> tuple[int, int]:
-    """The map's rungs the ladder judges by (their module declares a RUNG), and the map's rungs."""
-    paragraph = (__doc__ or "").split("THE RUNG MAP")[1].split("\n\n")[0]
-    rows = [line for line in paragraph.splitlines() if line.lstrip()[:1].isdigit()]
-    mods = {r.split("lab/")[1].split(".py")[0] for r in rows if "(unbuilt)" not in r}
-    return len(mods - {n.rpartition(".")[2] for n in rung.found(RUNGS)[1]}), len(rows)
-
-
 def names(c: Cell) -> list[str]:
     """The trials a cell costs, as the register names them: itself alone, for a fold is no trial."""
     return [trials.name(c)]
 
 
-class Kept:
-    """The results file read line by line into an index of offsets only: each cell's last whole
-    line (its answer now) is found by seek, and `end` is where the last whole line ends, so a
-    line a stop cut short is cut off. No row is held."""
-
-    def __init__(self, results: Path) -> None:
-        self.path, self.at, self.end = results, {}, 0
-        if not results.exists():
-            return
-        with results.open("rb") as file:
-            for line in file:
-                if not line.endswith(b"\n"):
-                    break
-                self.at[tuple(json.loads(line)["cell"])] = (self.end, len(line))
-                self.end += len(line)
-
-    def get(self, key: tuple[str, ...]) -> verdict.Row | None:
-        """The cell's last line, read back from the file, or None."""
-        if key not in self.at:
-            return None
-        offset, size = self.at[key]
-        with self.path.open("rb") as file:
-            file.seek(offset)
-            return cast(verdict.Row, json.loads(file.read(size)))
-
-    def rows(self) -> Iterator[verdict.Row]:
-        """Every cell's last line, one at a time."""
-        return (cast(verdict.Row, self.get(key)) for key in self.at)
-
-
-def stored(home: Path) -> Bars:
-    """Each line's daily bars to the window's end, by the keeper; a stale line is refused."""
-
-    def bars(line: Line) -> Sequence[Bar]:
-        held, parked = keeper.saved(home, END + keeper.DAY, [line])
-        if parked:
-            raise ValueError(f"{line.symbol}: parked by the price store; waits on its bars")
-        return held[line]
-
-    return bars
-
-
-def rates(
-    ask: Callable[[Line, date], Sequence[Bar]] = archive.fetch, home: Path | None = None
-) -> dict[date, Decimal]:
+def rates(ask: Callable[[Line, date], Sequence[Bar]] | None = None) -> dict[date, Decimal]:
     """Pounds per dollar for each day to the window's end, by `desk/carry.py`'s one rule: one over
     the pound's last close before the day while fresh, carried across a UK-only holiday, else none.
-    With a home, asked of the archive only while the kept table lacks END."""
-    held = rung.kept_closes(
-        home and home / FOLDER / POUNDS, END, lambda: ask(POUND, END + keeper.DAY)
-    )
+    The pound's bars come from `ask` alone, the one door (`history_bars.pounds`); none: raises."""
+    if ask is None:
+        raise ValueError("ladder.rates: no source of the pound's bars; pass history_bars' door")
+    held = {bar.day: bar.close for bar in ask(POUND, END + keeper.DAY)}
     closes = {day: close for day, close in held.items() if DOLLARS[0] < close < DOLLARS[1]}
     first = min(closes, default=END)  #: no closes, no days, no rates
     days = [first + n * keeper.DAY for n in range(1, (END - first).days + 1)]
@@ -220,17 +158,16 @@ def run(
     if cell.code_version(module=ME) != cell.RUNGS[ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = cells() if todo is None else todo
+    preflight(todo, bars)
     results, count = begun(home, todo, plan)
     last = Kept(results)
     shared = Shared(todo)
-    register = results.with_suffix(".trials.jsonl")
-    kin = lambda rule: trials.family(register, plan.question, rule)  # noqa: E731 - read when EASED
     tally: Counter[str] = Counter()
     with tape.on(home / FOLDER / tape.FOLDER), results.open("ab") as out:
         out.truncate(last.end)
         for c in todo:
             was = last.get(tuple(batch.row(c)))
-            row = _one(c, bars, pounds, (plan.tag, count), was, shared, now(), kin)
+            row = _one(c, bars, pounds, (plan.tag, count), was, shared, now())
             if row != was:
                 out.write(json.dumps(row).encode() + b"\n")
                 out.flush()
@@ -257,12 +194,9 @@ def _one(
     was: verdict.Row | None,
     shared: Shared,
     now: datetime,
-    kin: Callable[[str], int] | None = None,
 ) -> verdict.Row:
-    """The cell's line: the one kept under the key these bars, rates and trials give, else its
-    answers now, or why it could not be judged."""
+    """The cell's row: kept under the key of its bars, rates, trials; else judged, or why not."""
     tag, count = tagged
-    family = kin(c.strategy) if verdict.EASED and kin else None  #: the rule's trials, if EASED
     head: dict[str, Any] = {"set": tag, "cell": batch.row(c), "trials": count}
     key = None  #: what this try covers, once the cell's bars are read
     try:
@@ -270,14 +204,14 @@ def _one(
         head |= {"proxy": f"proxy: {proxy.symbol} for {head['cell'][1]}"} if proxy else {}
         held = bars(beside := next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
         made = _made(c.strategy, shared, bars)
-        pool = _pool(c.strategy, shared, bars, pounds)
+        pool = _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
         mine = cell.key(c, own).rung(ME)
         days = sorted(
             d for d in pounds if d <= c.end and (c.line.currency != "GBP" or pool.dollars)
         )
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
         parts = [mine.code, mine.data, market, pool.data, str(count), f"capital {CAPITAL}"]
-        parts += [f"{d} {pounds[d]}" for d in days] + ([] if family is None else [f"in {family}"])
+        parts += [f"{d} {pounds[d]}" for d in days] + [f"numpy {np.__version__}"]
         parts += [tape.rule_code(c.strategy)] + [one.key.code + one.key.data for one in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key
@@ -287,8 +221,11 @@ def _one(
             return was  #: kept, or failed on all of this before: it waits for its key to change
         if (first := pool.firsts.get(c)) is not None and first.refusal is not None:
             return head | {"key": key, "refused": f"refused by the desk's sizing: {first.refusal}"}
+        if gap := _unrated(c, ((c.line, own), (beside, held)), pounds):
+            raise ValueError(gap)  #: the cell's reason, kept under its key; never a FAULT
         folded = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
-        judged = verdict.judge(c, own, beside, held, pounds, count, made, folded, first, family)
+        look = None if first is None else pool.among(c)  #: L18: among its rule's own lines
+        judged = verdict.judge(c, own, beside, held, pounds, count, made, folded, first, None, look)
         done = _declared(judged, pool, c, own, pounds, made, found)
         return head | {"key": key, "from": c.start.isoformat()} | done
     except FAILED as error:
@@ -301,36 +238,23 @@ def _one(
         )
 
 
-def eponymous(folder: Path = DESK, book: Path | None = None) -> tuple[str, ...]:
-    """Every rule of every `desk/eponymous_*.py`, then any the catalogue's specs add; a file with no
-    `EPONYMOUS` is refused. A rule that takes data (Zweig's breadth) is left out. A name in both is
-    one rule, listed once: the specs are read beside the Python rules, so none goes unregistered
-    when the Python ones go."""
-    for path in sorted(folder.glob("eponymous_*.py")):
-        module = importlib.import_module(f"{desk.__name__}.{path.stem}")
-        if not hasattr(module, "EPONYMOUS"):
-            raise ValueError(f"{module.__name__} names its rules in no EPONYMOUS mapping")
-    python = tuple(n for n, make in rulebook.eponymous(folder).items() if not _needs_data(make))
-    return python + tuple(n for n in rulebook.specs(book, folder) if n not in python)
-
-
-def _needs_data(make: type[Rule]) -> bool:
-    """Whether the rule cannot be made without an argument."""
-    return any(p.default is p.empty for p in inspect.signature(make).parameters.values())
-
-
 def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     """The command: the set run, then each rung any cell FAULTed on said on its own line with its
-    share and reason; 1 when most cells FAULTed, so a set that judged nothing is never green."""
+    share and reason; 1, and NOT PUBLISHED said, when over 1% of its cells FAULTed (L20).
+    The intraday and scalping sets keep no results file (their table is all), so none is read."""
     from lab import ladder_sets
 
     code = ladder_sets.main(env, argv)
-    plan = {"first": FIRST, "leveraged": ladder_sets.LEV}.get(argv[0] if argv else "")
-    stem = (plan or ladder_sets.EPON).stem
-    kept = Kept(Path(env["KESTREL2_DATA"]) / FOLDER / f"{stem}.jsonl")
-    said, mostly = faults(kept.rows())
+    sets = {"": ladder_sets.EPON, "first": FIRST}
+    sets |= {"leveraged": ladder_sets.LEV, "variants": ladder_sets.VAR}
+    plan = sets.get(argv[0] if argv else "")
+    if plan is None:
+        return code
+    kept = Kept(Path(env["KESTREL2_DATA"]) / FOLDER / f"{plan.stem}.jsonl")
+    kept.compact()  #: once the set is judged, never while a run holds the file
+    said, shown = faults(kept.rows())
     sys.stdout.write("".join(f"{line}" + chr(10) for line in said))
-    return code or int(mostly)
+    return code or int(not shown)
 
 
 if __name__ == "__main__":

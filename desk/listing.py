@@ -27,12 +27,30 @@ LISTED, LISTED_END, STEPS = "10", "52", "93"  #: the answers, by the gateway's o
 UNKNOWN = "200"  #: the gateway's notice that it lists nothing under a name
 ROUTE = "SMART"  #: where the desk's orders will go: the broker's own router
 #: The broker's names for the exchanges of each of the desk's venues, each seen from the
-#: gateway on one of the desk's lines. A line listed on any other is unlisted until its
-#: exchange is named here.
-EXCHANGES = {"LSE": frozenset({"LSEETF"}), "US": frozenset({"NASDAQ", "ARCA"})}
+#: gateway on one of the desk's lines (London's shares on LSE, New York's on NYSE and BATS: the
+#: research list's, 28 Nov). A line listed on any other is unlisted until its exchange is named.
+EXCHANGES = {
+    "LSE": frozenset({"LSEETF", "LSE"}),
+    "US": frozenset({"NASDAQ", "ARCA", "NYSE", "BATS"}),
+}
+#: The exchange a line is asked under, by its venue: London's fund board, where the desk's own
+#: London lines list (a share asked there came back as itself on LSE: 255 kept on 28 Nov);
+#: a US line is left to SMART.
+PRIMARY = {"LSE": "LSEETF", "US": ""}
 SHAPE = "a listing of a shape the desk does not read: {}"
 #: What the broker may multiply a currency's prices by: pounds alone are also priced in pence.
 UNITS = {"GBP": (1, 100), "USD": (1,)}
+
+
+def name(line: Line) -> str:
+    """The broker's own spelling of a London line's name, which every question carries: a
+    class of share after a dot, not a dash, and a name of one or two letters closed by a dot
+    (BT-A is BT.A, RR is RR.; all nine such of the research list, asked of paper 4002 on
+    28 Nov, were found so and none as spelt). A US line is asked as it is spelt."""
+    if line.venue != "LSE":
+        return line.symbol
+    spelt = line.symbol.replace("-", ".")
+    return spelt if len(spelt) > 2 else f"{spelt}."
 
 
 def _number(text: str) -> bool:
@@ -91,12 +109,24 @@ class Unlisted:
 def _contracts(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> list[list[str]] | str:
     """Every contract the broker lists under the line's name and currency, as it sent them;
     or its own words when it says it lists none."""
-    #: from the instrument master: the venue's one exchange (none where it has two), the
-    #: currency and the ISIN, so the broker is never left to guess the line from its symbol
-    venue = EXCHANGES[line.venue]
-    primary = next(iter(venue)) if len(venue) == 1 else ""
+    #: from the instrument master: the venue's exchange to ask under, the currency and the
+    #: ISIN, so the broker is never left to guess the line from its symbol
+    primary = PRIMARY[line.venue]
     kind, isin = ("ISIN", line.isin) if line.isin else ("", "")
-    asked = (number, 0, line.symbol, "STK", "", "0.0", "", "", ROUTE, primary, line.currency)
+    #: with an ISIN the security type is left empty: the ISIN names the thing, the type may not
+    asked = (
+        number,
+        0,
+        name(line),
+        "" if isin else "STK",
+        "",
+        "0.0",
+        "",
+        "",
+        ROUTE,
+        primary,
+        line.currency,
+    )
     send(paper.message(ASK_LINE, 8, *asked, "", "", 0, kind, isin, ""))
     found: list[list[str]] = []
     while True:
@@ -135,6 +165,18 @@ def _rule(fields: list[str]) -> str:
     raise ValueError(SHAPE.format(fields))
 
 
+def _named(fields: list[str], line: Line) -> str:
+    """The name to judge an answer by: the broker's symbol, or, for a line asked by its ISIN,
+    the line's own name when the answer carries that ISIN (the broker may list it under another
+    symbol: IDTL's real listing); another ISIN keeps the broker's symbol, so it is another thing."""
+    pairs = fields[31 : 31 + 2 * int(fields[30])]
+    return (
+        name(line)
+        if line.isin and ("ISIN", line.isin) in zip(pairs[::2], pairs[1::2], strict=True)
+        else fields[2]
+    )
+
+
 def _listing(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> Listing | Unlisted:
     found = _contracts(wire, send, number, line)
     if isinstance(found, str):
@@ -147,7 +189,7 @@ def _listing(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> Listi
     symbol, kind, currency, contract, magnifier, exchange = (
         fields[n] for n in (2, 3, 8, 12, 17, 20)
     )
-    if (symbol, kind, currency) != (line.symbol, "STK", line.currency) or (
+    if (_named(fields, line), kind, currency) != (name(line), "STK", line.currency) or (
         exchange not in EXCHANGES[line.venue]
     ):
         return Unlisted(

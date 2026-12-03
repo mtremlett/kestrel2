@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -58,6 +59,9 @@ class Line:
     #: The ISIN, the twelve-character international id the issuer and the broker both give
     #: (R-PAPER-3); None only for a reference series that is no security.
     isin: str | None = None
+    #: The first day of each change of the currency its prices are quoted in, recorded from the
+    #: issuer's notice, never inferred from the bars: the step that day is the unit, not a move.
+    requoted: frozenset[date] = field(default_factory=frozenset)
     #: The first day whose bars the store keeps, where the archive's older ones are in another
     #: unit than its newer: earlier bars are dropped with one fault, never rescaled by a guess.
     starts: date | None = None
@@ -84,6 +88,13 @@ class Line:
             raise ValueError(f"{self.symbol}: {self.isin!r} is not an ISIN with a good check digit")
         self._records()
 
+    def holes(self, days: Collection[date], first: date, last: date) -> list[date]:
+        """THE ONE RULE OF A HOLE (R-RUNGS-40): each session of the line's venue from first to
+        last, read from the one calendar, on which it holds no bar (days) and is not suspended.
+        The hover, the greenkeeper and the ladder's pre-flight (`lab/market.py` gaps) read it."""
+        held = frozenset(days) | self.suspended
+        return [d for d in venues.sessions(self.venue, first, last) if d not in held]
+
     def _records(self) -> None:
         if any(not r.is_finite() or r <= 0 or r == 1 for _, r in self.splits):
             raise ValueError(f"{self.symbol}: a split's ratio must be positive and not one")
@@ -95,8 +106,9 @@ class Line:
 #: The frozen lines, by the operator's rulings of 13 November 2026 (docs/DECISIONS.md). SPY,
 #: QQQ and GLD, US funds a UK ISA cannot buy, leave for VUAG (the S&P 500), EQQQ (the Nasdaq
 #: 100) and IDTL (US Treasuries of twenty years and more, which London prices in dollars):
-#: thirteen in London and seven in the US. GLD is gone; SPY and QQQ stay, recorded as lines
-#: no ISA holds, only until the ladder's tests stop naming them (docs/PLAN.md).
+#: thirteen in London and seven in the US. GLD is gone; SPY and QQQ stay only as price
+#: references (REFERENCE below), never traded, until the callers outside this module read
+#: REFERENCE instead of LINES (docs/PLAN.md, data-isa-twins).
 #: Each row records whether an ISA can hold its lines and whether a retail customer can buy
 #: them. IB1T, a note on bitcoin, has been open to retail since 8 October 2025 and shut out
 #: of a stocks and shares ISA since 6 April 2026. The leveraged three are as their issuers
@@ -145,14 +157,14 @@ MOVES = {
     "AMD": ((2008, 9, 29, "4.289999961853027"), (2008, 9, 30, "5.25")),  # range 3 to 6, then up
 }
 #: Each line's ISIN, as the broker's contract details give it (the conformance tapes of 14
-#: November 2026); IDTL's as its issuer lists it.
+#: November 2026); IDTL's as IBKR lists it (23 November: IE00BSKRJX20 is E20Y).
 ISINS = dict(
     pair.split(":")
     for pair in (
         "3LGO:IE00B8HGT870 2MU:IE00BKT66K01 SMGB:IE00BMC38736 IITU:IE00B3WJKG14"
         " VHYG:IE00BK5BR626 5QQQ:XS2399364152 ISF:IE0005042456 VUSA:IE00B3XXRP09"
         " SGLN:IE00B4ND3602 VUAG:IE00BFMXXD54 EQQQ:IE0032077012 IB1T:XS2940466316"
-        " IDTL:IE00BSKRJX20 AAPL:US0378331005 TSLA:US88160R1014 NVDA:US67066G1040"
+        " IDTL:IE00BSKRJZ44 AAPL:US0378331005 TSLA:US88160R1014 NVDA:US67066G1040"
         " SPCX:US84615Q1031 MSTR:US5949724083 AMD:US0079031078 MU:US5951121038"
         " SPY:US78462F1030 QQQ:US46090E1038"
     ).split()
@@ -217,6 +229,48 @@ LINES = tuple(
 #: readable as reference series, never traded (R-PAPER-16). They sit in LINES only until the
 #: callers that still take them from there (conformance, the Mansfield rule) move to this.
 REFERENCE = tuple(line for line in LINES if line.retail is False)
+
+
+#: Five more US lines, watched and never traded (not in LINES, so no caller can buy, rank or
+#: rehearse them): the polled round needs 27 lines to reach its floor (desk.keeper.POLLED).
+WATCHED = tuple(
+    Line(symbol, "US", "USD", 1, NO_TAX, None, None, underlying=symbol, source=name, isin=isin)
+    for symbol, name, isin in (
+        ("MSFT", "Microsoft Corp.", "US5949181045"),
+        ("AMZN", "Amazon.com Inc.", "US0231351067"),
+        ("GOOGL", "Alphabet Inc.", "US02079K3059"),
+        ("META", "Meta Platforms Inc.", "US30303M1027"),
+        ("AVGO", "Broadcom Inc.", "US11135F1012"),
+    )
+)
+#: Ten London lines he named (his 12:4x, 29 Nov), studied and never traded (not in LINES): each
+#: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
+#: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
+#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail unrecorded.
+STUDIED = tuple(
+    Line(symbol, "LSE", "GBP", leverage, NO_TAX, underlying=what, source=name, isin=isin)
+    for symbol, leverage, what, name, isin in (
+        ("AI3", 3, "SOLACTIVE US ARTIFICIAL INTELLIGENCE", "Leverage Shares 3x Long AI ETP page",
+         "XS2779861751"),
+        ("3SMH", 3, "MVIS US LISTED SEMICONDUCTOR 25",  # through SMH, the ETF its page names
+         "Leverage Shares 3x Long Semiconductors ETP page", "XS2399367502"),
+        ("SOX4", 4, "NYSE SEMICONDUCTOR", "Leverage Shares 4x Long Semiconductors ETP page",
+         "XS2779861082"),
+        ("MUSK", 3, "SPCX", "Leverage Shares 3x Long SpaceX ETP page", "XS3388189477"),
+        ("3NVD", 3, "NVDA", "Leverage Shares 3x Long NVIDIA ETP page", "XS2820604770"),
+        ("3AMD", 3, "AMD", "Leverage Shares 3x Long AMD ETP page", "XS2337090422"),
+        ("ICDU", 1, "S&P 500 CAPPED 35/20 CONSUMER DISCRETIONARY",
+         "iShares S&P 500 Consumer Discretionary Sector UCITS ETF page", "IE00B4MCHD36"),
+        ("IUSU", 1, "S&P 500 CAPPED 35/20 UTILITIES",
+         "iShares S&P 500 Utilities Sector UCITS ETF page", "IE00B4KBBD01"),
+        ("ICSU", 1, "S&P 500 CAPPED 35/20 CONSUMER STAPLES",
+         "iShares S&P 500 Consumer Staples Sector UCITS ETF page", "IE00B40B8R38"),
+        ("IESU", 1, "S&P 500 CAPPED 35/20 ENERGY", "iShares S&P 500 Energy Sector UCITS ETF page",
+         "IE00B42NKQ00"),
+    )
+)  # fmt: skip
+#: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
+POLLED_LINES = (*LINES, *WATCHED)
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band

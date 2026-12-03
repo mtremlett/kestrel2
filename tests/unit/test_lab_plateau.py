@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from itertools import product
+from typing import Any
 
 import pytest
 from test_lab_luck import DAY
-from test_lab_rung import FREE, line_of
+from test_lab_rung import FREE, _walk, line_of
 
-from lab import cell, plateau, rung
+from desk import strategy
+from desk.lines import LINES
+from lab import cell, ladder, plateau, rulebook, rung, trials, variants, verdict
 from lab.cell import Cell, Key, Trade
 from lab.plateau import Grid, Setting
-from lab.rung import Priced, Verdict
+from lab.rung import Answer, Priced, Verdict
 
 PASS, FAIL, PEAK = "0.010", "0.005", "0.030"  #: mean gains: 2.7, 1.3 and 8 standard errors
 FIVE = (10, 20, 30, 40, 50)
@@ -24,10 +28,15 @@ Edge = Callable[[Setting], str]
 
 
 class _AnyRule:
-    """The desk's five rules have no settings yet: here every setting is a rule by name."""
+    """The desk's five rules have no settings yet: here every setting is a rule by name. A rule
+    is still made as the desk makes it: one of the five from its class, any other from the rule
+    book (`cell._held` where the grid refuses, S9)."""
 
     def __contains__(self, name: str) -> bool:
         return True
+
+    def get(self, name: str) -> type[strategy.Rule] | None:
+        return strategy.STRATEGIES.get(name)
 
 
 @pytest.fixture(autouse=True)
@@ -172,3 +181,95 @@ def test_a_grid_or_a_surface_that_cannot_show_a_true_plateau_is_refused() -> Non
         key = Key(line[30,].key.cell, **{"code": "code", "data": "data", field: "other"})
         with pytest.raises(ValueError, match="one code and bars"):
             plateau.choose((FIVE,), line | {(30,): rung.verdict(key, line[30,].trades)})
+
+
+def test_the_rung_passes_a_setting_inside_a_plateau_and_fails_one_on_a_peak() -> None:
+    #: L17: plateau judged on a rule's variants, a FIXED rule NOT APPLICABLE
+    tried = _surface(_square, SEVEN, SEVEN)
+    inside, peak = (plateau.Surface((SEVEN, SEVEN), tried, own) for own in ((30, 30), (60, 60)))
+    assert plateau.judged(inside)[0] is Answer.PASS and plateau.judged(peak)[0] is Answer.FAIL
+    assert "1 steps deep among 49 tried, the centre (30, 30) 2 deep" in plateau.judged(peak)[1]
+    with pytest.raises(ValueError, match="not tried"):
+        plateau.judged(plateau.Surface((SEVEN, SEVEN), tried, (15, 30)))
+    book = rulebook.specs()
+    for ranged in ("donchian_channel_breakout", "donchian_channel_breakout[entry.n=40,exit.n=80]"):
+        with pytest.raises(ValueError, match="never FIXED"):
+            plateau.Fixed(ranged, book)  #: a ranged row, or one setting of it: a lone peak
+    rule = "donchian_channel_breakout"  #: built from the variants: a planted edge goes forward
+    firsts = {v.spec.name: _verdict(PASS, v.spec.name) for v in variants.variants(book[rule])}
+    edge, corner = (plateau.of(r, book, firsts) for r in (rule, f"{rule}[entry.n=40,exit.n=80]"))
+    assert isinstance(edge, plateau.Surface) and isinstance(corner, plateau.Surface)
+    assert (edge.own, corner.own, len(edge.tried)) == ((20, 20), (40, 80), 12)
+    assert [plateau.judged(s)[0] for s in (edge, corner)] == [Answer.PASS, Answer.FAIL]
+    assert plateau.of("breakout_20_10", book, {}) == plateau.Fixed("breakout_20_10", book)
+    for unmade in (f"{rule}[entry.n=41,exit.n=80]", "nosuch[entry.n=1]"):
+        with pytest.raises(ValueError, match="no variant is called"):
+            plateau.of(unmade, book, firsts)
+    fixed = plateau.judged(plateau.Fixed("breakout_20_10", book))
+    assert fixed[0] is Answer.PASS and fixed[1].startswith("NOT APPLICABLE: breakout_20_10")
+    row: dict[str, object] = {"answer": "PASS", "unrun": {}}
+    one = Cell("r", line_of("VUSA"), DAY, DAY)
+    for given, goes in ((inside, True), (peak, False), (plateau.Fixed("r", {}), True)):
+        said, _ = verdict._plateaued(one, (), {}, _verdict(PASS), given)
+        row["every"] = said is Answer.PASS
+        assert verdict.goes(row) is goes, f"an edge or a fixed rule goes forward: {given}"
+
+
+def test_the_verdict_builds_the_plateau_itself_from_the_rules_variants_on_the_cells_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: L17 wired: with no surface handed in, the verdict builds one. A FIXED rule is NOT
+    #: APPLICABLE; a setting that failed its first rung is 0 deep, no neighbour run for it; one
+    #: that passed has every variant of its row run on its own line and window, for real
+    rule, isf = "donchian_channel_breakout", next(one for one in LINES if one.symbol == "ISF")
+    own = _walk(3, 0, 0, days=3100)[-2400:]
+    c = Cell(rule, isf, own[0].day, own[-1].day)
+    won, lost = _verdict(PASS, rule), _verdict(FAIL, rule)  #: the cell's own first rung
+    monkeypatch.setattr(cell, "STRATEGIES", strategy.STRATEGIES)  #: the real rules, run for real
+    asked: list[Cell] = []
+    ready = verdict.ready
+
+    def told(c: Cell, *rest: Any) -> Verdict:
+        asked.append(c)
+        return ready(c, *rest)
+
+    monkeypatch.setattr(verdict, "ready", told)
+    fixed = verdict._plateaued(replace(c, strategy="breakout_20_10"), own, {}, won, None)
+    assert fixed[0] is Answer.PASS and fixed[1].startswith("NOT APPLICABLE: breakout_20_10")
+    failed = verdict._plateaued(c, own, {}, lost, None)
+    assert failed == (Answer.FAIL, f"{_deep(0, 1)} the centre (20, 20) 0 deep; 2 asked")
+    assert asked == []
+    passed = verdict._plateaued(c, own, {}, won, None)
+    names = [v.spec.name for v in variants.variants(rulebook.specs()[rule])]
+    assert [(a.strategy, a.line, a.start, a.end) for a in asked] == [
+        (name, isf, c.start, c.end) for name in names
+    ]
+    assert passed[0] is Answer.FAIL and passed[1].startswith(_deep(0, 12)), passed
+    monkeypatch.setattr(verdict, "ready", lambda *_: (_ for _ in ()).throw(ValueError("no bar")))
+    assert verdict._plateaued(c, own, {}, won, None) == (
+        Answer.FAULT,
+        "the plateau could not be judged: no bar",
+    )
+
+
+def _deep(depth: int, tried: int) -> str:
+    return f"its setting {depth} steps deep among {tried} tried,"
+
+
+def test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone_peak_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: O95 I8 (B6, docs/DECISIONS.md): the cell's setting is its author's, written before any
+    #: result; its variants can only fail it, so, like a fold, they are no trial of the set.
+    #: Driven with no surface handed in: a plateau around the setting PASSes, a lone peak FAILs
+    rule, book = "donchian_channel_breakout", rulebook.specs()
+    c = Cell(rule, line_of("VUSA"), DAY, DAY + timedelta(days=9))
+    assert ladder.names(c) == [trials.name(c)]
+    setting = {v.spec.name: v.setting for v in variants.variants(book[rule])}
+    for edge, answer in ((PASS, Answer.PASS), (FAIL, Answer.FAIL)):
+        gains = {name: PASS if s == (20, 20) else edge for name, s in setting.items()}
+        monkeypatch.setattr(
+            verdict, "ready", lambda one, *_, g=gains: _verdict(g[one.strategy], one.strategy)
+        )
+        said = verdict._plateaued(c, (), {}, _verdict(PASS, rule), None)
+        assert said[0] is answer, said

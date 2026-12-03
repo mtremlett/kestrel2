@@ -1,18 +1,19 @@
-"""The research bars in the history database: what grid/store and the pound's table hold is
+"""The research bars in the history database: what grid/store holds is
 read back from it bar for bar, each under its source, and a second import adds nothing."""
 
 from __future__ import annotations
 
-import json
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, store, venues
+import pytest
+
+from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
-from lab import universe, universe_history
+from lab import shiller, universe, universe_history, universe_parts
 
 END = date(2026, 11, 2)
 US, LSE = Line("AAPL", "US", "USD", 1), Line("ISF", "LSE", "GBP", 1)
@@ -28,48 +29,21 @@ def _bars(line: Line) -> tuple[Bar, ...]:
     )
 
 
-def test_the_stores_bars_and_the_pound_enter_with_their_sources_and_a_second_import_adds_nothing(
-    tmp_path: Path,
-) -> None:
-    root, path, table = tmp_path / "store", tmp_path / bars.LIVE, tmp_path / "pound.jsonl"
-    stooq = _bars(LSE)[3:5]
-    store.shelve(root / "LSE", LSE, stooq)  # the second source's fill of two days the archive lacks
-    kept = {US: _bars(US), LSE: tuple(b for b in _bars(LSE) if b not in stooq)}
-    for line, answer in kept.items():
-        assert not store.prepare(root / line.venue, {line: answer}, END)
-    table.write_text(
-        "".join(json.dumps([d.isoformat(), "1.30"]) + "\n" for d in DAYS[US]), encoding="utf-8"
-    )
-
-    first = universe_history.run(root, path, table, [US, LSE], [LSE], END)
-    assert "bars added" in first and "has no bar" not in first
-    for line in (US, LSE):
-        assert bars.daily(path, line) == _bars(line)
-    assert bars.sources(path, LSE, bars.DAILY) == {
-        Source.ARCHIVE: len(DAYS[LSE]) - 2,
-        Source.MATRIX_DAILY: 2,
-    }
-    assert bars.sources(path, US, bars.DAILY) == {Source.ARCHIVE: len(DAYS[US])}
-    assert [b.close for b in bars.daily(path, POUND)] == [Decimal("1.30")] * len(DAYS[US])
-    assert universe_history.run(root, path, table, [US, LSE], [LSE], END).startswith(
-        "research history: 0 bars added, 0 pound days added"
-    )
-
-
-def test_a_session_with_no_bar_is_named_never_invented(tmp_path: Path) -> None:
-    root, path, table = tmp_path / "store", tmp_path / bars.LIVE, tmp_path / "pound.jsonl"
-    kept = [b for b in _bars(LSE) if b.day != DAYS[LSE][4]]
-    store.prepare(root / "LSE", {LSE: kept}, END)  # parks the line; its bars are kept
-    table.write_text(json.dumps(["2026-10-30", "1.30"]) + "\n", encoding="utf-8")
-    said = universe_history.run(root, path, table, [LSE], universe.YARDSTICKS, END)
-    assert f"ISF has no bar on {DAYS[LSE][4]}" in said
+def test_a_missing_session_is_named_and_a_complete_line_is_not(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path, Source.ARCHIVE) as opened:  # ISF lacks its fifth session
+        opened.days(LSE, [b for b in _bars(LSE) if b.day != DAYS[LSE][4]])
+        opened.days(US, _bars(US))
+    first = universe_history.run(path, universe.YARDSTICKS, END)
+    assert f"research history; ISF has no bar on {DAYS[LSE][4]}" in first
     assert universe_history.missing(path, LSE, DAYS[LSE][-1] + timedelta(1)) == (DAYS[LSE][4],)
+    assert universe_history.run(path, [US], END) == "research history"
 
 
 def test_the_pounds_noon_rates_fill_only_the_days_before_the_archives_first(tmp_path: Path) -> None:
-    path, table = tmp_path / bars.LIVE, tmp_path / "pound.jsonl"
-    table.write_text(json.dumps([DAYS[US][2].isoformat(), "1.30"]) + "\n", encoding="utf-8")
-    universe_history.enter_pound(table, path)
+    path, one = tmp_path / bars.LIVE, Decimal("1.30")
+    with bars.writing(path, Source.ARCHIVE) as opened:
+        opened.days(POUND, [Bar(DAYS[US][2], one, one, one, one, 0)])
     given = f"observation_date,DEXUSUK\n{DAYS[US][0]},1.50\n{DAYS[US][1]},\n{DAYS[US][2]},1.99\n"
     assert universe_history.enter_noon(path, given) == 1  # the blank day and the held day: none
     assert universe_history.enter_noon(path, given) == 0
@@ -78,3 +52,37 @@ def test_the_pounds_noon_rates_fill_only_the_days_before_the_archives_first(tmp_
         (DAYS[US][2], Decimal("1.30")),
     ]
     assert bars.sources(path, POUND, bars.DAILY) == {Source.FED_NOON: 1, Source.ARCHIVE: 1}
+
+
+def test_research_reads_the_database_and_names_a_line_it_lacks(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path, Source.ARCHIVE) as opened:
+        opened.days(US, _bars(US))
+    assert universe_parts.read(path, US).bars == _bars(US)
+    with pytest.raises(FileNotFoundError, match="ISF on LSE"):
+        universe_parts.read(path, LSE)
+
+
+def test_the_1901_line_enters_once_and_reads_back(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    rows = [f"1901-{m:02d}-01,6.10,0.24,0.5" for m in (1, 2, 3)]
+    table = "\n".join(["Date,SP500,Dividend,Earnings", *rows])
+    assert universe_history.enter_shiller(path, table) == 3
+    assert universe_history.enter_shiller(path, table) == 0
+    held = bars.daily(path, shiller.LINE)
+    assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
+    assert held[0].close == Decimal("6.1000") and held[1].close == Decimal("6.1200")
+    assert bars.sources(path, shiller.LINE, bars.DAILY) == {Source.SHILLER: 3}
+
+
+def test_the_command_puts_the_line_from_january_1901_in_the_store(tmp_path: Path) -> None:
+    given = tmp_path / "shiller.csv"
+    rows = [f"{y}-{m:02d}-01,6.10,0.24" for y, m in ((1900, 12), (1901, 1), (1901, 2))]
+    given.write_text("\n".join(["Date,SP500,Dividend", *rows]), encoding="utf-8")
+    said = universe_history.main(["shiller", str(given)], tmp_path)
+    assert said == "SPXTR: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
+    assert bars.daily(tmp_path / bars.LIVE, shiller.LINE)[0].day == date(1901, 1, 1)
+    again = universe_history.main(["shiller", str(given)], tmp_path)
+    assert again == "SPXTR: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
+    with pytest.raises(ValueError, match="shiller <table.csv>"):
+        universe_history.main(["noon"], tmp_path)

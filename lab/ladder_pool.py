@@ -14,6 +14,7 @@ runs `AHEAD` rules before the group that reads them, so a rule's rows are writte
 from __future__ import annotations
 
 import json
+import multiprocessing
 import os
 import sys
 import threading
@@ -28,7 +29,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from lab import batch, cell, ladder, tape, trials, tune, verdict
+from lab import batch, cell, ladder, ladder_kept, tape, tune, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import YEARS
@@ -36,6 +37,9 @@ from lab.ladder import FIRST, Plan
 from lab.rung import Rates
 
 SPARE = 2  #: cores left to the rest of the PC
+#: How every machine starts a worker (O95 I11): Linux would fork, handing the worker whatever
+#: the parent had set, which Windows never does; one way, so GitHub's run is the PC's
+START = "spawn"
 RESERVE = 0.2  #: the share of the PC's memory kept free of the pool
 PEAK = 5 * 2**30  #: bytes one worker reaches at its peak, as measured overnight
 BELOW_NORMAL = 0x4000  #: Windows' BELOW_NORMAL_PRIORITY_CLASS
@@ -45,7 +49,6 @@ Task = tuple[
     tuple[int | str, int],
     list[verdict.Row | None],
     datetime,
-    Callable[[str], int],
 ]
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
@@ -54,6 +57,15 @@ _kept = ExitStack()  #: holds the worker's tape context open
 
 
 STOP = "STOP"  #: the file the runner writes in the ladder's folder to ask a pass to end
+STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its answer
+
+
+class Stopped(Exception):
+    """A pass cut short by STOP, why in its one argument: typed (O95 I5), so no table, chain or
+    phone is made of a part-way pass by reading its words."""
+
+    def __str__(self) -> str:
+        return f"{STOPPED}: {self.args[0]}"
 
 
 def _asked(stop: Path, began: float) -> str | None:
@@ -202,14 +214,12 @@ def _warm(unit: Unit) -> None:
 
 def _group(task: Task) -> list[verdict.Row]:
     """One group's rows, each cell's as `ladder._one` makes it."""
-    group, rule_cells, tagged, was, now, kin = task
+    group, rule_cells, tagged, was, now = task
     shared = ladder.Shared(rule_cells)
     rows: list[verdict.Row] = []
     for c, before in zip(group, was, strict=True):
         try:
-            rows.append(
-                ladder._one(c, _held["bars"], _held["pounds"], tagged, before, shared, now, kin)
-            )
+            rows.append(ladder._one(c, _held["bars"], _held["pounds"], tagged, before, shared, now))
         except Exception as error:  # noqa: BLE001 - a cell's break is its row, not the set's end
             head: dict[str, Any] = {"set": tagged[0], "cell": batch.row(c), "trials": tagged[1]}
             rows.append(
@@ -272,31 +282,34 @@ def run(
     size: int | None = None,
     memory: Callable[[], tuple[int, int]] = _memory,
 ) -> str:
-    """`ladder.run` on the pool: the same register, results file and keys; one line of counts."""
+    """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
+    A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept."""
     if cell.code_version(module=ladder.ME) != cell.RUNGS[ladder.ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
     results, count = ladder.begun(home, todo, plan)
-    last = ladder.Kept(results)
+    last = ladder_kept.Kept(results)
     stamp = now()
     stop, began = home / ladder.FOLDER / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
-    kin = partial(trials.family, results.with_suffix(".trials.jsonl"), plan.question)
     tasks: list[Task] = []
     for rule, run_of in groupby(todo, key=lambda c: c.strategy):
         group = list(run_of)
         mine = [c for c in todo if c.strategy == rule]
         before = [last.get(tuple(batch.row(c))) for c in group]
-        tasks.append((group, mine, (plan.tag, count), before, stamp, kin))
+        tasks.append((group, mine, (plan.tag, count), before, stamp))
     tally: Counter[str] = Counter()
     tapes = home / ladder.FOLDER / tape.FOLDER
     size = size or workers(*memory())
-    inner = ProcessPoolExecutor(size, initializer=_begin, initargs=(make_bars, pounds, tapes))
+    way = multiprocessing.get_context(START)
+    inner = ProcessPoolExecutor(
+        size, mp_context=way, initializer=_begin, initargs=(make_bars, pounds, tapes)
+    )
     with inner, results.open("ab") as out:
         out.truncate(last.end)
         why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began))
     if why:
-        return f"stopped after a unit: {why}"
+        raise Stopped(why)
     return (
         f"ladder set {plan.tag} on {size} cores: {len(todo)} cells, judged against "
         f"{count} trials: {tally['judged']} judged now, {tally['kept']} kept from before, "

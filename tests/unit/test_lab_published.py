@@ -17,7 +17,7 @@ from test_lab_rung import POUND, SHAPE, TEN_K, _bars
 from desk import strategy
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, grid, published, rung
+from lab import cell, grid, published, published_tables, rung
 from lab.cell import Cell
 from lab.published import Published
 
@@ -52,6 +52,7 @@ def test_each_rule_the_ladder_judges_gives_its_published_answers_and_names_its_s
     assert set(published.PUBLISHED) == set(strategy.STRATEGIES)
     for name, rule in published.PUBLISHED.items():
         assert published.proven(name) is rule and rule.source.strip()
+        assert published.proven(f"{name}[window=30]") is rule, "a variant proves its base"
         #: the fast grid answers a series with a trade itself, so it too is held to the rule
         traded = [grid.prices(case.bars()) for case in rule.cases if case.trades]
         assert any(_answers(name, prices) for prices in traded), name
@@ -97,26 +98,31 @@ def test_code_that_is_not_the_published_rule_is_refused_and_gives_no_verdict(
 def test_no_rule_is_proven_on_an_indicator_that_does_not_give_its_published_table(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tables = published.indicators()
-    assert tables is published.INDICATORS and len(tables) == 5
+    tables = published_tables.indicators()
+    assert tables is published_tables.INDICATORS and len(tables) == 5
     for table in tables.values():  #: every printed column is held, on prices given exactly
         assert table.source.strip() and table.given and all(table.printed.values())
     with pytest.raises(ValueError, match="prints nothing"):
         replace(tables["moving average"], printed={})
     #: the commonest mistake: the deviation of a sample (over 19), where Bollinger's is over 20
-    sample = Decimal(stdev(published.INDICATORS["Bollinger's bands"].given["Price"][:20]))
+    sample = Decimal(stdev(published_tables.INDICATORS["Bollinger's bands"].given["Price"][:20]))
     monkeypatch.setattr(strategy._Window, "deviation", lambda _: sample)
     wrong = r"Bollinger's bands, its Standard Deviation, is not.*StockCharts.*1\.3255 at row 0"
-    for refused in (published.indicators, lambda: published.proven(BREAKOUT)):
-        published.indicators.cache_clear()
+    for refused in (published_tables.indicators, lambda: published.proven(BREAKOUT)):
+        published_tables.indicators.cache_clear()
         published.proven.cache_clear()
         with pytest.raises(ValueError, match=wrong):
             refused()
     monkeypatch.undo()
+    #: and a band line drawn one deviation under the average, where Bollinger's is two
+    monkeypatch.setattr(strategy, "lower_band", lambda mean, dev: mean - dev)
+    with pytest.raises(ValueError, match=r"its Lower Band, is not.*87\.4160 at row 0"):
+        published_tables.indicators()
+    monkeypatch.undo()
     #: and a plain 14-day average passed off as Wilder's: right on the first row, wrong after
     monkeypatch.setattr(strategy._Wilder, "add", _plain)
     with pytest.raises(ValueError, match=r"under the RSI, its Avg Gain,.*0\.2384 at row 1"):
-        published.indicators()
+        published_tables.indicators()
     monkeypatch.undo()
     #: and a true range blind to the gap from yesterday's close: the day's own range alone
     step = strategy._Supertrend.step
@@ -127,11 +133,18 @@ def test_no_rule_is_proven_on_an_indicator_that_does_not_give_its_published_tabl
 
     monkeypatch.setattr(strategy._Supertrend, "step", blind)
     with pytest.raises(ValueError, match=r"true range, its TR, is not.*0\.4200 at row 8"):
-        published.indicators()
+        published_tables.indicators()
+    monkeypatch.undo()
+    #: and a rule that stops feeding its lines while it holds: right flat, wrong once in
+    rsi_step = strategy._Rsi2.step
+    lazy = lambda r, bar, held: held or rsi_step(r, bar, held)  # noqa: E731 - one line
+    monkeypatch.setattr(strategy._Rsi2, "step", lazy)
+    with pytest.raises(ValueError, match=r"its Gain, while holding, is not.*0\.0000 at row 1"):
+        published_tables.indicators()
     monkeypatch.undo()
     #: every row of every column is held, to the last place printed: any one of them out by
     #: one in that place, or a column a row short, is refused, and named
-    held = cast(MutableMapping[str, Any], published.INDICATORS)
+    held = cast(MutableMapping[str, Any], published_tables.INDICATORS)
     for name, table in dict(tables).items():
         for column, printed in table.printed.items():
             one = Decimal(1).scaleb(-len(str(printed[0]).split(".")[1]))
@@ -143,5 +156,13 @@ def test_no_rule_is_proven_on_an_indicator_that_does_not_give_its_published_tabl
                 with pytest.raises(
                     ValueError, match=re.escape(f"the desk's {name}, its {column}, is not")
                 ):
-                    published.indicators()
+                    published_tables.indicators()
         monkeypatch.setitem(held, name, table)
+
+
+def test_a_variant_is_held_to_its_rows_publication_and_refused_without_one() -> None:
+    #: a variant is its row's code at other settings (L17): the row's known answers prove it
+    row = "donchian_channel_breakout"
+    assert published.proven(f"{row}[entry.n=40,exit.n=80]") is published.proven(row)
+    with pytest.raises(ValueError, match=r"no_such_rule: no published rule on file"):
+        published.proven("no_such_rule[entry.n=40]")

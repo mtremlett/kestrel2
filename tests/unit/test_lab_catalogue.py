@@ -1,8 +1,10 @@
-"""Spec parity: every strategy of the spec book (`lab/catalogue.toml`) decides, on every day of
-every fixture series, exactly as the Python rule of the same name in `desk/eponymous_*.py`."""
+"""Spec parity: every row of `lab/catalogue.toml` decides, on every day of every fixture series,
+exactly as its Python rule in `desk/eponymous_*.py` while that file stands, and as its pinned
+fingerprint always, so a twin can be deleted with its trades still held; every rule has a row."""
 
 from __future__ import annotations
 
+import hashlib
 import random
 import tomllib
 from datetime import date, timedelta
@@ -12,9 +14,9 @@ from pathlib import Path
 import pytest
 
 from desk.store import Bar
-from desk.strategy import _run
-from lab import rulebook
-from lab.spec import Spec, SpecRule
+from desk.strategy import Rule, _run
+from lab import ladder_epon, rulebook
+from lab.spec import Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
 RULES = rulebook.eponymous()
@@ -35,15 +37,81 @@ def _bars(seed: int, days: int = 1500) -> tuple[Bar, ...]:
     return tuple(made)
 
 
-@pytest.mark.parametrize("name", sorted(BOOK))
-def test_each_spec_decides_as_its_python_rule_on_every_day(name: str) -> None:
-    assert name in RULES, f"{name} is no rule of desk/eponymous_*.py"
-    spec = Spec.parse({"name": name, **BOOK[name]})
-    seen: set[str] = set()
+def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
+    """The row's Python twin; Zweig's reads the day's breadth, imported only while it stands."""
+    if BOOK[name]["entry"] != "breadth_thrust":
+        return RULES[name]()
+    from desk.eponymous_zweig_breadth_thrust import Breadth  # noqa: PLC0415
+
+    return RULES[name]({day: Breadth(*pair) for day, pair in counts.items()})  # type: ignore[call-arg]
+
+
+# Each row's decisions on the five fixture series, hashed: the proof of identical trades that
+# outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
+PINNED: dict[str, str] = {
+    "bll_moving_average": "4fab7fe6f28a97c1",
+    "bll_range_break": "a12800c338d9dabb",
+    "bollinger_squeeze": "17ee5331ac438f40",
+    "clenow_momentum": "445d61ba0c4fa625",
+    "connors_percent_b": "c0a6ebcfcd27e3f4",
+    "connors_rsi2": "e49cc20b59ae9a43",
+    "connors_three_day_high_low": "3355b32f1df9f7a3",
+    "dan_zanger_breakout": "cdfb37b7a054f3e2",
+    "darvas_box": "e53f80e7166e342d",
+    "demark_sequential": "b15e955c6a91dd3d",
+    "donchian_channel_breakout": "688d2e50ba73e28d",
+    "donchian_fade_chop": "2a2ae783512a0be7",
+    "dual_momentum": "2553c4ba7cffd393",
+    "faber_tactical": "e3e740cd7dc9a946",
+    "kell_breakout": "6524f0498454f29a",
+    "keltner_channel_trend": "740e0378cdb11415",
+    "mansfield_rs_momentum": "91df48c7a44471e5",
+    "minervini_breakout": "89b5f189c037b8a0",
+    "raschke_swing": "a90ea8d722dbccf4",
+    "weekly_reversal_jegadeesh": "a99c155880d7c216",
+    "weinstein_stage": "3377a7d485b98347",
+    "williams_r": "1cbc06de44c8d404",
+    "zweig_breadth_thrust": "bab612f0aa487836",
+}
+
+
+ZWEIG = "zweig_breadth_thrust"  # the last row proven (#1382): its own check closes B4's parity
+
+
+@pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG}))
+def test_each_spec_decides_as_its_python_rule_and_its_pin_on_every_day(name: str) -> None:
+    """Every other row trades as its Python twin and its pin on the five fixture series."""
+    _decides_as_its_twin_and_pin(name)
+
+
+def test_zweig_breadth_thrust_row_trades_as_its_python_twin() -> None:
+    """Zweig's row, read on breadth-ratio bars, trades as his Python rule and its pin."""
+    _decides_as_its_twin_and_pin(ZWEIG)
+
+
+def _decides_as_its_twin_and_pin(name: str) -> None:
+    """The row's decisions equal its twin's (while it stands) and hash to its pin."""
+    assert name in BOOK, f"{name}: a desk rule with no catalogue row"
+    spec, seen, print_ = Spec.parse({"name": name, **BOOK[name]}), set(), hashlib.sha256()
     for seed in range(5):
-        bars = _bars(seed)
-        theirs = tuple(_run(name, RULES[name](), "X", bars))
-        mine = tuple(_run(name, SpecRule(spec), "X", bars))
-        assert mine == theirs, f"{name} seed {seed}: the spec differs from the rule"
-        seen |= {d.action.name for d in theirs}
+        bars, draw = _bars(seed), random.Random(seed)  # noqa: S311 - a test draw
+        counts = {b.day: (draw.randint(1, 99), draw.randint(1, 99)) for b in bars}
+        breadth = BOOK[name]["entry"] == "breadth_thrust"  # the row reads the breadth ratio
+        mine = tuple(_run(name, SpecRule(spec), "X", ratio_bars(counts) if breadth else bars))
+        if name in RULES:
+            theirs = tuple(_run(name, _twin(name, counts), "X", _bars(seed)))
+            assert mine == theirs, f"{name} seed {seed}: the spec differs from the rule"
+        seen |= {d.action.name for d in mine}
+        print_.update(repr(mine).encode())
     assert seen >= {"BUY", "SELL"}, f"{name}: the five fixture series never buy and sell"
+    assert PINNED.get(name) == print_.hexdigest()[:16], f"{name}: {print_.hexdigest()[:16]}"
+
+
+def test_quarry_rows_carry_hand_derived_cases() -> None:
+    """B6: the old desk's families enter as rows whose source is marked QUARRY, each proven on its
+    own hand-worked cases (`Spec.parse`), none a published rule's twin, and none listed in EPON."""
+    quarry = {n for n, row in BOOK.items() if row["source"].startswith(ladder_epon.QUARRY)}
+    assert quarry >= {"bll_range_break", "bll_moving_average"}  #: a mistyped mark is not one
+    assert quarry == {n for n, row in BOOK.items() if "quarry" in row["source"].lower()}
+    assert all(Spec.parse({"name": n, **BOOK[n]}).cases for n in quarry)
+    assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())

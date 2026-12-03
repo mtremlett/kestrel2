@@ -3,7 +3,7 @@ of what it did there, keyed by the versions of the code and the bars that produc
 
 The trades are the desk's own decisions. The fast grid engine (`lab/grid.py`) works them out
 wherever it can; it holds what the desk's engine holds after every bar or it refuses, and a
-cell it refuses is decided by the desk's own engine (`strategy.decide`), the same record
+cell it refuses is decided by the desk's own engine (that one rule's run), the same record
 either way. The rule is shown every bar the line has up to the window's end, so the history
 before the window warms it, and nothing after the end is read. A trade belongs to the window
 it was bought in. The record holds days only: a price, a profit or a verdict is a later
@@ -28,16 +28,17 @@ from __future__ import annotations
 import ast
 import hashlib
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import localcontext
 from pathlib import Path
 
-from desk import strategy
 from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, _run
 from lab import grid, rulebook
+from lab.spec import Holding
 
 ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
@@ -60,10 +61,6 @@ class Cell:
         made = (("strategy", strategy), ("line", line), ("start", start), ("end", end))
         for field, value in made:
             object.__setattr__(self, field, value)
-
-    @property
-    def symbol(self) -> str:
-        return self.line.symbol
 
     def __str__(self) -> str:
         on = f"{self.line.symbol} on {self.line.venue}"
@@ -140,39 +137,54 @@ def _closure(root: Path, graph: dict[str, set[str]], start: set[str], out: set[s
     return seen
 
 
-def reached(root: Path, module: str = CELL) -> tuple[str, ...]:
+def reached(
+    root: Path, module: str = CELL, graph: dict[str, set[str]] | None = None
+) -> tuple[str, ...]:
     """The module's file, its packages', and every file under root they reach through imports,
     except the files that reach the module in turn: they run it, they do not judge for it, so
-    a change to a runner of the module is not a change to what it makes."""
+    a change to a runner of the module is not a change to what it makes. `graph` is shared by
+    callers that ask for many modules, so each file is parsed once (R-GRID-7)."""
     if (own := _file(root, module)) is None:
         raise ValueError(f"{module}: no module of that name under {root}")
-    graph: dict[str, set[str]] = {}
+    graph = {} if graph is None else graph
     start = _files(root, module)
     everything = _closure(root, graph, start, set())
-    runners = {p for p in everything - start if own in _closure(root, graph, {p}, set())}
-    return tuple(sorted(_closure(root, graph, start, runners)))
+    upward: set[str] = (
+        set()
+    )  # the files that reach the module, found walking the imports backwards once
+    waiting = {own}
+    while waiting:
+        waiting = {p for p in everything if graph[p] & waiting} - upward
+        upward |= waiting
+    return tuple(sorted(_closure(root, graph, start, upward - start)))
 
 
-def code_version(root: Path = ROOT, module: str = CELL) -> str:
+def code_version(
+    root: Path = ROOT, module: str = CELL, graph: dict[str, set[str]] | None = None
+) -> str:
     """sha256 of the text of every file reached; a Windows line ending is not a change."""
     digest = hashlib.sha256()
-    for path in reached(root, module):
+    for path in reached(root, module, graph):
         digest.update((root / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return digest.hexdigest()
 
 
-def rungs(root: Path = ROOT) -> dict[str, str]:
+def rungs(root: Path = ROOT, graph: dict[str, set[str]] | None = None) -> dict[str, str]:
     """The code version of each rung: a module of lab/ that reaches this one, whose trades
-    it makes something of."""
+    it makes something of. One import graph for all of them: each file parsed once."""
+    graph = {} if graph is None else graph
     names = [f"lab.{path.stem}" for path in sorted((root / "lab").glob("[!_]*.py"))]
-    upon = [name for name in names if name != CELL and _file(root, CELL) in reached(root, name)]
-    return {name: code_version(root, name) for name in upon}
+    upon = [
+        name for name in names if name != CELL and _file(root, CELL) in reached(root, name, graph)
+    ]
+    return {name: code_version(root, name, graph) for name in upon}
 
 
 #: The code this process loaded, read once as it loads it: this module's, and each rung's,
-#: so no key claims a cost model or a rung edited on disk since.
-LOADED = code_version()
-RUNGS = rungs()
+#: so no key claims a cost model or a rung edited on disk since. One graph: each file parsed once.
+_GRAPH: dict[str, set[str]] = {}
+LOADED = code_version(ROOT, CELL, _GRAPH)
+RUNGS = rungs(ROOT, _GRAPH)
 
 
 def _data_version(bars: Sequence[Bar]) -> str:
@@ -202,26 +214,36 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
 
 def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
-    own engine's wherever the grid refuses to give one."""
-    if cell.strategy not in STRATEGIES:  #: an eponymous rule has no array form: the desk's engine
-        held: list[bool] = []
-        with localcontext(ARITHMETIC):
-            for decision in _run(cell.strategy, rulebook.rule(cell.strategy)(), cell.symbol, bars):
-                was = held[-1] if held else False
-                held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
-        return held
-    try:
-        held = grid.held(cell.strategy, grid.prices(bars)).tolist()
-    except grid.TooClose:
-        held = []
-        for decision in strategy.decide({cell.symbol: bars}):
-            if decision.strategy == cell.strategy:
-                was = held[-1] if held else False
-                held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
+    own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
+    if cell.strategy in STRATEGIES:
+        with suppress(grid.TooClose):  #: floating point cannot call it: the desk's engine does
+            held: list[bool] = grid.held(cell.strategy, grid.prices(bars)).tolist()
+            return held
+    #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
+    #: `decide` builds it, with no rule book read
+    make = STRATEGIES.get(cell.strategy) or rulebook.rule(cell.strategy)
+    held = []
+    with localcontext(ARITHMETIC):
+        for decision in _run(cell.strategy, make(), cell.line.symbol, bars):
+            was = held[-1] if held else False
+            held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
     return held
 
 
+def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
+    """An overnight rule is flat at every close and sold at the next open, so each close it
+    buys at is a trade of its own: bought that day, sold the day after (None on the last bar)."""
+    rule = rulebook.rule(cell.strategy)()
+    with localcontext(ARITHMETIC):
+        wanted = [bar.day for bar in bars if rule.step(bar, False)]
+    after = dict(zip([bar.day for bar in bars], [bar.day for bar in bars[1:]], strict=False))
+    return tuple(Trade(day, after.get(day)) for day in wanted if day >= cell.start)
+
+
 def _trades(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
+    spec = rulebook.specs().get(cell.strategy.partition("[")[0])
+    if spec is not None and spec.holding is Holding.OVERNIGHT:
+        return _nights(cell, bars)
     held = _held(cell, bars)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
     before = [False, *held[:-1]]

@@ -82,6 +82,7 @@ from lab import luck, rulebook
 from lab.cell import Cell
 from lab.luck import Corrected
 from lab.rung import Verdict
+from lab.spec import SpecRule
 
 HEAD = b'{"register": "trials"}\n'  #: a register's first line: an empty file is not one
 #: Fixed before any result. Two trials whose daily returns correlate by LINK or more are one
@@ -102,7 +103,11 @@ def name(cell: Cell) -> str:
 def rule_hash(rule: str) -> str:
     """The first twelve letters of the hash of the rule's code as this process loaded it."""
     made = rulebook.rule(rule)
-    return code_hash(inspect.getsource(sys.modules[made.__module__]), made.__name__)
+    code = code_hash(inspect.getsource(sys.modules[made.__module__]), made.__name__)
+    if not issubclass(made, SpecRule):
+        return code
+    #: a catalogue row is the rule's code too: a setting changed is a new trial, as in the tape key
+    return hashlib.sha256(f"{code}\n".encode() + rulebook.row(rule)).hexdigest()[:12]
 
 
 def code_hash(source: str, name: str) -> str:
@@ -161,10 +166,21 @@ def count(register: Path, question: str) -> int:
     return len(_asked(_read(register)[0], question))
 
 
-def family(register: Path, question: str, rule: str) -> int:
-    """Every trial ever entered under the question for this rule: all its variants, abandoned
-    sets included, whatever line, window or version of its code (a name opens with its rule)."""
-    return sum(t.startswith(rule + " ") for t in _asked(_read(register)[0], question))
+def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
+    """EASING 1 (R-RUNNER-225, his 16 Nov yes): THE RULE'S FAMILY, every trial of it ever entered
+    in these registers under any question: the rule at any code (its hash in the name) and each
+    variant of its grid (`rule[...]`), abandoned sets included, for no trial is ever taken out.
+    The caller hands every register the desk keeps; a rule's lines alone hide its failed grids."""
+    if not registers or not rule.strip():
+        raise ValueError(f"{rule!r} in {len(registers)} registers: no family to count")
+    kin = {
+        trial
+        for register in registers
+        for entered in _read(register)[0].values()
+        for trial in entered
+        if trial == rule or trial.startswith((f"{rule} ", f"{rule}["))
+    }
+    return frozenset(kin)
 
 
 def correct(register: Path, question: str, verdicts: Sequence[Verdict]) -> tuple[Corrected, ...]:
@@ -254,6 +270,25 @@ def clustered(register: Path, question: str, returns: Mapping[str, Sequence[floa
     """The question's trials as one clustered set: those with returns as their clusters, and
     every other trial the register holds a look of its own."""
     return clusters(returns, _rest(register, question, returns))
+
+
+def daily(verdicts: Sequence[Verdict]) -> dict[str, list[float]]:
+    """THE RETURNS TO HAND IN from a set's own lines: each trial's gain after costs on the day
+    its sale filled, nothing on any other day of one window: the span of all their windows, so
+    a line whose bars begin later is aligned day for day with the rest (L18)."""
+    if not verdicts or len({name(v.key.cell) for v in verdicts}) < len(verdicts):
+        raise ValueError(f"{len(verdicts)} lines, none or one trial twice: not one set")
+    first = min(v.key.cell.start for v in verdicts)
+    last = max(v.key.cell.end for v in verdicts)
+    out: dict[str, list[float]] = {}
+    for verdict in verdicts:
+        row = [0.0] * ((last - first).days + 1)
+        for trade in verdict.trades:
+            if not first <= (sold := trade.held[1]) <= last:
+                raise ValueError(f"{name(verdict.key.cell)}: sold {sold}, outside its window")
+            row[(sold - first).days] += float(trade.gain)
+        out[name(verdict.key.cell)] = row
+    return out
 
 
 def _groups(alike: NDArray[np.float64]) -> list[list[int]]:

@@ -5,6 +5,7 @@ beside the market's, to the penny, or the lines on which the book is not the bro
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import astuple, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -12,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, day, halt, venues
-from desk.broker import Crash, Fault, Pretend, Report, Restopping
+from desk import book, day, day_money, halt, venues
+from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings
@@ -29,7 +30,7 @@ def _line(
 ) -> tuple[Line, tuple[Bar, ...]]:
     half = Decimal(reach)
     return Line(symbol, "LSE", "GBP", 1), tuple(
-        Bar(on, c, c + half, c - half, c, 1)
+        Bar(on, c, c + half, c - half, c, 10**7)
         for on, c in zip(DAYS, map(Decimal, map(str, closes)), strict=False)
     )
 
@@ -44,7 +45,7 @@ ARCHIVE = dict(
 MARKET = {
     **ARCHIVE,
     YARDSTICK: tuple(
-        Bar(on, c + 1, c + 1, c, c, 1)
+        Bar(on, c + 1, c + 1, c, c, 10**7)
         for on, c in zip(DAYS[19:], map(Decimal, ("10", "10", "10.2", "10.1")), strict=True)
     ),
 }
@@ -53,9 +54,12 @@ ARCHIVE_LINES = {line.symbol: line for line in ARCHIVE}
 FIVE = Settings(Decimal(10_000), new_lines=5, correlation=Decimal(2))  #: A to D, F move alike
 
 
-def _trade(root: Path, broker: Restopping, on: date) -> tuple[book.Sent, ...]:
+def _trade(
+    root: Path, broker: Restopping, on: date, market: dict[str, Decimal] | None = None
+) -> tuple[book.Sent, ...]:
     before = {line: tuple(b for b in bars if b.day < on) for line, bars in ARCHIVE.items()}
-    return day.trade(root, before, broker, FIVE, on, {"GBP": Decimal(1)}, strangers=True)
+    rates = {"GBP": Decimal(1)}
+    return day.trade(root, before, broker, FIVE, on, rates, strangers=True, live=market)
 
 
 class Door:
@@ -64,7 +68,22 @@ class Door:
     def __init__(self, inner: Pretend) -> None:
         self.report, self.place, self.fills = inner.report, inner.place, inner.fills
         self.holdings, self.stops, self.cancel = inner.holdings, inner.stops, inner.cancel
-        self.restop = inner.restop
+        self.restop, self.cancel_stop = inner.restop, inner.cancel_stop
+
+
+def test_a_buy_into_a_gap_down_open_is_refused_or_stopped_under_the_market(tmp_path: Path) -> None:
+    """The signal's close is 9, its stop 8.1: an open at 8 is through the stop, so no buy is sent;
+    an open at 8.5 rests the stop under 8.5; an open at the close changes nothing."""
+    for live, root in ((Decimal(8), "through"), (Decimal("8.5"), "under"), (Decimal(9), "none")):
+        broker = Pretend(ARCHIVE, {})
+        broker.open(DAYS[21])
+        first = _trade(tmp_path / root, Door(broker), DAYS[21], {"A": live})[0]
+        stop = broker.resting_stops().get("A", (0, Decimal(0)))[1]
+        assert (first.blocker, stop) == {
+            "through": (Blocker.GATE, 0),
+            "under": (None, Decimal("7.65")),
+            "none": (None, Decimal("8.1")),
+        }[root]
 
 
 def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_send(
@@ -103,27 +122,56 @@ def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_s
     assert held.blocker is Blocker.HELD and "A is held already" in str(held.reason)
 
 
+def test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value(tmp_path: Path) -> None:
+    """SIZ-10: the day feeds each line's own bars to the size, so a thin line buys fewer shares
+    than the same line trading 10**7 a day, and never over 1% of the pounds it traded."""
+    on, bought = DAYS[21], {}
+    for name, volume in (("deep", 10**7), ("thin", 100)):
+        bars = {k: tuple(replace(b, volume=volume) for b in v) for k, v in ARCHIVE.items()}
+        before = {k: tuple(b for b in v if b.day < on) for k, v in bars.items()}
+        broker = Pretend(bars, {})
+        broker.open(on)
+        root = tmp_path / name
+        day.trade(root, before, broker, FIVE, on, {"GBP": Decimal(1)}, strangers=True)
+        bought[name] = book.positions(root)["A"]
+    traded = sum(b.close * 100 for b in ARCHIVE[ARCHIVE_LINES["A"]][1:21])
+    assert 0 < bought["thin"] < bought["deep"]
+    assert bought["thin"] * 9 <= traded / 100
+
+
+def test_a_buy_whose_expected_gain_is_under_twice_its_round_trip_cost_is_flagged(
+    tmp_path: Path,
+) -> None:
+    """TRD-10: the flat fixture moves a penny or so a day, under twice its round trip: the buy is
+    told as THIN and still sent (a flag, never a skip)."""
+    on, told = DAYS[21], list[str]()
+    before = {k: tuple(b for b in v if b.day < on) for k, v in ARCHIVE.items()}
+    broker = Pretend(ARCHIVE, {})
+    broker.open(on)
+    rates = {"GBP": Decimal(1)}
+    sent = day.trade(tmp_path, before, broker, FIVE, on, rates, lambda *said: told.append(said[1]))
+    assert [t for t in told if "THIN" in str(t)], told
+    assert book.positions(tmp_path).get("A") and sent[0].reason is None
+
+
 def test_a_day_the_book_is_not_the_brokers_buys_nothing_and_sells_only_lines_that_agree(
     tmp_path: Path,
 ) -> None:
     broker = Pretend(ARCHIVE, {})
     broker.open(DAYS[21])
-    broker.inject("Z", 5)  #: bought by hand
+    broker.inject("Z", 5)  #: bought by hand: a line the day has no order for
     stale = {line: bars[:20] for line, bars in ARCHIVE.items()}  #: no bar yet for the day before
     room, pounds = Settings(Decimal(10_000)), {"GBP": Decimal(1)}
     assert day.trade(tmp_path, stale, broker, room, DAYS[21], pounds) == (), "decided on old bars"
     unread = halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD]  #: no silence: every line is named
     assert [b.order_id for b in unread] == list("ABCDHFG")
-    refused = _trade(tmp_path, broker, DAYS[21])
-    assert [s.order_id[-1] for s in refused] == list("ABCDHF") and broker.submitted() == ()
-    assert all(s.filled == 0 and "['Z']" in str(s.reason) for s in refused), "no reason given"
-    assert {s.blocker for s in refused} == {Blocker.BOOK}
-    broker.inject("Z", -5)
-    assert len(halt.morning(tmp_path, DAYS[21])[Blocker.BOOK]) == 7
-    bought = _trade(tmp_path, broker, DAYS[21])  #: the same morning, once the books agree
-    assert [s.filled > 0 for s in bought] == [True] * 5 + [False]
+    bought = _trade(tmp_path, broker, DAYS[21])  #: Z differs: only Z's orders refused
+    assert [s.order_id[-1] for s in bought] == list("ABCDHF") and "Z" not in broker.submitted()
+    assert [s.filled > 0 for s in bought] == [True] * 5 + [False], "one line stopped the others"
+    assert len(halt.morning(tmp_path, DAYS[21])[Blocker.BOOK]) == 1, "Z is said on the list"
     #: the morning's list as its last run left it: G unread, F at the gate, no order at the book
-    assert [len(b) for b in halt.morning(tmp_path, DAYS[21]).values()] == [1, 0, 0, 0, 0, 1, 0]
+    assert [len(b) for b in halt.morning(tmp_path, DAYS[21]).values()] == [1, 0, 0, 1, 0, 1, 0, 0]
+    broker.inject("Z", -5)
     broker.open(DAYS[22])
     broker.inject("A", -1)  #: one share of A sold by hand
     sold = _trade(tmp_path, broker, DAYS[22])
@@ -185,13 +233,29 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
     #: and five fills' shares worth 11,271.00 for the next day to open from
     first = (DAYS[21], Decimal("-26.27"), pounds[0], Decimal("200.00"), (), Decimal("11271.0"), 5)
     #: no halt, so it counts; and the heat: 221 each to a stop under its fill: A to D 1.05, H 0.9
-    assert astuple(_run(tmp_path, broker, DAYS[21])) == (*first, (), 0, Decimal("1127.10"), True)
+    assert astuple(_run(tmp_path, broker, DAYS[21])) == (
+        *first,
+        (),
+        0,
+        Decimal("1127.10"),
+        Decimal("0.00"),
+        Decimal("0.00"),
+        True,
+    )  #: the currency and the idle cash's interest, kept beside the profit
     with pytest.raises(ValueError, match="the day is over"):  #: the ledger has later fills
         day.run(tmp_path, MARKET, broker, capital, DAYS[19], {"GBP": Decimal(1)})
     assert len(broker.submitted()) == 5, "orders sent on old decisions, for a day that is over"
     #: A to D sold where they closed, and H by its stop at 8: 221 lost, and 27.818 of costs
     last = (DAYS[22], Decimal("-248.82"), pounds[1], Decimal("-98.04"), (), Decimal(0), 10)
-    assert astuple(_run(tmp_path, broker, DAYS[22])) == (*last, (), 0, 0, True)
+    assert astuple(_run(tmp_path, broker, DAYS[22])) == (
+        *last,
+        (),
+        0,
+        0,
+        Decimal("0.00"),
+        Decimal("1.07"),
+        True,
+    )
     with pytest.raises(ValueError, match="VUAG"):  #: a desk given no yardstick has no record
         bare = Pretend(ARCHIVE, {})
         bare.open(DAYS[21])
@@ -274,10 +338,11 @@ def test_a_day_whose_book_is_not_the_brokers_names_the_lines_and_withholds_its_p
     other, late = tmp_path / "other", Pretend(MARKET, {})
     late.inject("Z", 5)
     assert _run(other, late, DAYS[21]).profit is None
+    sent = late.submitted()
     late.inject("Z", -5)  #: the yardstick closed at 10 before the first day, and at 10.1 now
     with pytest.raises(ValueError, match="the day is over"):  #: its record made, no fill since
         day.run(other, MARKET, late, capital, DAYS[21], {"GBP": Decimal(1)})
-    assert late.submitted() == (), "orders sent on old decisions, for a day whose record is made"
+    assert late.submitted() == sent, "orders sent on old decisions, for a day whose record is made"
     assert _run(other, late, DAYS[22]).market == Decimal("100.00")
     with pytest.raises(ValueError, match="the day is over"):  #: nor the newest of two records
         day.run(other, MARKET, late, capital, DAYS[22], {"GBP": Decimal(1)})
@@ -292,6 +357,7 @@ def test_a_day_whose_book_is_not_the_brokers_names_the_lines_and_withholds_its_p
 
 def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later_day(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     broker, capital = Pretend(MARKET, {}), Settings(Decimal(10_000))
     broker.open(DAYS[21])
@@ -315,8 +381,23 @@ def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later
         day.publish(tmp_path, MARKET, broker, capital, date(2025, 2, 6))
     book.record_rates(tmp_path, DAYS[22], {"GBP": Decimal(1)})
     first = next(iter(MARKET))  #: A, still held: its bar for the day is owed, not yesterday's
-    with pytest.raises(ValueError, match="no close of A for"):
-        day.publish(tmp_path, {**MARKET, first: MARKET[first][:-1]}, broker, capital, DAYS[22])
+    held = book.positions(tmp_path)
+    owing = {line: bars[:-1] if line.symbol in held else bars for line, bars in MARKET.items()}
+    one = tmp_path_factory.mktemp("refused")
+    shutil.copytree(tmp_path, one, dirs_exist_ok=True)
+    every = day.publish(one, owing, broker, capital, DAYS[22])  #: all owed: named, published
+    assert every.profit is None and every.worth == 0
+    assert every.mismatches == tuple(sorted(s + day_money.NO_CLOSE_OWED for s in held))
+    assert all(day_money.is_owed(m) for m in every.mismatches)
+    with pytest.raises(day_money.CloseOwed):
+        day_money.close(owing, first, DAYS[22])
+    #: the held lines but A have theirs: A is named, the rest valued, the profit withheld
+    shutil.rmtree(one)
+    shutil.copytree(tmp_path, one)
+    refused = day.publish(one, {**MARKET, first: MARKET[first][:-1]}, broker, capital, DAYS[22])
+    assert (refused.profit, refused.mismatches) == (None, ("A" + day_money.NO_CLOSE_OWED,))
+    assert refused.worth > 0, "the other lines were not valued"
+    assert day.records(one)[-1] == refused, "the named line reads back from the comma file"
     halted = replace(first, suspended=frozenset({DAYS[22]}))  #: unless it did not trade
     rest = {line: bars for line, bars in MARKET.items() if line != first}
     missed = day.publish(tmp_path, {**rest, halted: MARKET[first][:-1]}, broker, capital, DAYS[22])
@@ -333,7 +414,7 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     dollar, capital, (fri, mon) = Line("U", "US", "USD", 1), Settings(Decimal(10_000)), DAYS[19:21]
     #: three days' closes, each a dollar over its open
     closes = zip(DAYS[18:21], map(Decimal, (50, 51, 52)), strict=True)
-    held = tuple(Bar(on, c - 1, c + 1, c - 2, c, 1) for on, c in closes)
+    held = tuple(Bar(on, c - 1, c + 1, c - 2, c, 10**7) for on, c in closes)
     archive = {dollar: held, YARDSTICK: tuple(replace(bar, close=Decimal(10)) for bar in held)}
     broker, at = Pretend(archive, {}), {"USD": Decimal("0.8005"), "GBP": Decimal(1)}
     broker.open(fri)  #: ten bought by hand at the open of 50, through the send path
@@ -398,3 +479,39 @@ def test_a_holding_whose_stop_was_lost_is_on_that_days_list_with_the_stop_to_put
     book.record_rates(tmp_path, DAYS[22], {"GBP": Decimal(1)})
     day.publish(tmp_path, MARKET, broker, room, DAYS[22])
     assert halt.stopped(tmp_path, DAYS[22]) is None, "a list for a day whose orders never went"
+
+
+def test_records_kept_before_currency_and_interest_are_read_not_refused(tmp_path: Path) -> None:
+    """The live desk's records.csv of 16 November, written before the FX columns: Charges' own
+    'currency' column stays in its place and the record reads (London NO-GO, 23 Nov 05:30)."""
+    names = "day,profit,commission,spread,slippage,currency,uk_taxes,market,worth,counted,heat"
+    first = "2026-11-16,-35.95,3.76,1.85,1.85,0.55,0.00,-36.26,3675.63,2,163.15,,0"
+    (tmp_path / day.RECORDS).write_text(f"{names},halted,stopped,differ\n{first}\n", "utf-8")
+    (kept,) = day.records(tmp_path)
+    assert (kept.day, kept.profit) == (date(2026, 11, 16), Decimal("-35.95"))
+    assert kept.costs.currency == Decimal("0.55"), "Charges' currency moved or lost"
+
+
+def test_one_home_gives_each_buy_refusal_or_none(tmp_path: Path) -> None:
+    """R-RUNNER-445: an ISA-no line, a hand-parked line and a held line each get their refusal."""
+    line = Line("A", "LSE", "GBP", 1)
+    (tmp_path / "parked.csv").write_text("symbol,who,why\nB,him,a test\n", encoding="utf-8")
+    no_isa = day.refusal(tmp_path, "n", replace(line, isa=False), {})
+    assert no_isa and no_isa[1] is Blocker.GATE and "ISA" in no_isa[0]
+    assert (hand := day.refusal(tmp_path, "n", replace(line, symbol="B"), {}))
+    assert hand[1] is Blocker.GATE and "parked by hand" in hand[0]
+    assert (held := day.refusal(tmp_path, "n", line, {"A": 5})) and held[1] is Blocker.HELD
+    assert day.refusal(tmp_path, "n", line, {}) is None
+
+
+def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_path: Path) -> None:
+    broker = Pretend(MARKET, {})
+    book._record(tmp_path / "conformance", [Fill("c.1", "c-1", "Z", 5, Decimal(1), DAYS[20])])
+    broker.inject("Z", 5)  #: conformance's own, held at the broker beside the desk's
+    assert _run(tmp_path / "desk", broker, DAYS[21]).mismatches == ()
+    stray = Pretend(MARKET, {})  #: a holding nobody's book owns is still named
+    stray.inject("Y", 2)
+    stray.inject("Z", 5)
+    assert day.publish(
+        tmp_path / "d2", MARKET, stray, Settings(Decimal(10_000)), DAYS[21]
+    ).mismatches == ("Y",)

@@ -6,16 +6,15 @@ sent again. One the door did not take is an error raised, and is asked again. Th
 one SQLite file: the desk and the watch outside it are two processes, each write whole.
 
 Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
-clock inside his waking day (he sleeps 22:00 to 08:00, docs/DECISIONS.md). THE MORNING
-MESSAGE, from 08:00 and owed by 08:30: whether what the desk can ask before the open would
-stop today's orders. THE EVENING MESSAGE, from 21:05, five minutes past New York's latest
-bell, and owed by 21:30: the day's fills, what is held, and the last day on record. One that
-is late still goes, until 22:00; after that it is not sent.
+clock inside his waking day (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, owed by 08:30:
+whether anything the desk can ask before the open would stop today's orders. THE EVENING
+MESSAGE, from 21:05, owed by 21:30: fills, blocked signals, the week's cost against its net
+profit, what is held, the last day on record. One that is late still goes, until 22:00.
 
-THE ALARM ON SILENCE (`watch`), judged from outside the desk's process: a daily message not
-delivered by its hour is told to him, once, at any hour. Each daily message says the kill
-switch and halts, read and never written (_gate). THE EMAIL FALLBACK (with_mail, summary):
-after two Telegram refusals in a row every line also goes by email; one summary each day."""
+THE ALARM ON SILENCE (`watch`), from outside the desk's process: a daily message not
+delivered by its hour is told to him, once. Each says the kill switch and halts (_gate).
+THE EMAIL FALLBACK (with_mail, summary): after two Telegram refusals every line also goes by
+email; one summary each day."""
 
 from __future__ import annotations
 
@@ -34,7 +33,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, gateway, halt, kill, venues
+from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
+from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
 from desk.lines import LINES
@@ -42,7 +42,7 @@ from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
-from desk.orders import Leg, Refused, leg_of
+from desk.orders import Leg, Refused, leg_of, strategy_of
 from desk.supervisor import WAIT
 
 MESSAGES = "messages.db"
@@ -64,15 +64,15 @@ BOT_KEY = re.compile(r"[0-9]+:[A-Za-z0-9_-]+")
 READ, LIMIT = 65536, 4096  #: most bytes read, most characters sent
 CUT = " ... (cut short here: the whole of it is on the desk's delivery record)"
 SILENT = (
-    "THE DESK IS SILENT. Its {} message for {:%a %d %b} was owed by {:%H:%M} UK and is not on "
-    "its delivery record at {:%H:%M}. Please look at the PC: the desk may not be running."
+    "🚨 DESK SILENT\n{} message, {:%a %d %b}: owed by {:%H:%M} UK, not on the delivery record "
+    "at {:%H:%M}\nPlease look at the PC: the desk may not be running"
 )
 CLEAR = (
-    "As things stand the desk is set for today on paper: the Gateway answered, today's check "
-    "of the account named nothing, and the kill switch is off and drilled."
+    "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"
 )
+NOT_TRADING = "🚨 The desk is not trading: no fill on the ledger for today by 09:30 UK"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
-STALE = "The paper Gateway was not ready just now, so this is the desk's ledger as last read ({}). "
+STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
 DOWN = 2  #: strikes
 
@@ -92,17 +92,16 @@ class Delivery:
             raise ValueError(f"the message {self.name!r}: {self.number!r} is not Telegram's number")
 
 
-MORNING = Daily("morning", gateway.WAKES, time(8, 30))
+MORNING = Daily("morning", time(5, 40), time(8, 30))
 EVENING = Daily("evening", time(21, 5), time(21, 30))
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
 def telegram(env: Mapping[str, str]) -> Post:
-    """THE ONE REAL DOOR: his phone, by Telegram's bot service, with the key and the chat id
-    the environment gives. Either missing, or a key of no key's shape, is refused here by
-    name and never shown. What it posts is Undelivered unless Telegram says yes and gives the
-    message's number, each step inside SECONDS. Its words never hold the key: of what the far
-    end said they repeat the refusal's number and Telegram's own description, no more."""
+    """THE ONE REAL DOOR: his phone, by Telegram's bot service, with the key and chat id the
+    environment gives; one missing or of no key's shape is refused here by name, never shown.
+    A post is Undelivered unless Telegram says yes with the message's number, each step inside
+    SECONDS. Its words never hold the key, only the refusal's number and Telegram's description."""
     missing = [name for name in SECRETS if not env.get(name, "").strip()]
     if missing:
         raise ValueError(f"no {' or '.join(missing)} in the desk's environment: his to set")
@@ -156,12 +155,10 @@ def deliveries(root: Path) -> tuple[Delivery, ...]:
 
 def send(root: Path, now: datetime, name: str, text: str, post: Post) -> Delivery:
     """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
-    record that cannot be written is an error raised with nothing said. Already delivered
-    under its name, it is not sent again and the delivery made is given back. Else it goes,
-    cut where Telegram would refuse its length, and its number is kept. Undelivered, it stays
-    asked and goes at the next asking; so does one whose number was never kept (the desk died
-    at the door), which he may be told twice, never not at all. A moment not in UTC, or no
-    name or words, is refused before anything."""
+    record that cannot be written stops it unsaid. Already delivered under its name, it is not
+    sent again. Else it goes, cut where Telegram would refuse its length, and its number is
+    kept. Undelivered, it stays asked and goes at the next asking, as does one whose number was
+    never kept (told twice, never not at all). A moment not in UTC, or no words, is refused."""
     sound(now, name, text)
     with _record(root) as record:
         record.execute(ASK, {"at": now.isoformat(), "name": name, "text": text})
@@ -178,26 +175,26 @@ def _today(daily: Daily, now: datetime) -> tuple[str | None, datetime]:
     """The daily message's name today, None on a day no venue trades; and the UK moment."""
     sound(now, daily.name, daily.name)
     local = gateway._uk(now)
-    today = local.date()
-    trades = any(venues.sessions(venue, today, today) for venue in {line.venue for line in LINES})
-    return (f"{daily.name} {today}" if trades else None), local
+    day_ = local.date()
+    trades = any(venues.sessions(v, day_, day_) for v in {line.venue for line in LINES})
+    return (f"{daily.name} {day_}" if trades else None), local
 
 
 def _goes(daily: Daily, now: datetime) -> tuple[str | None, str]:
     """The name the daily message goes under now (none off-day, early, asleep), and its opening."""
     name, local = _today(daily, now)
-    opens = f"{daily.name.capitalize()}, {local:%a %d %b, %H:%M} UK."
+    icon = "🌅" if daily is MORNING else "🌙"
+    opens = f"{icon} {daily.name.capitalize()} {local:%a %d %b %H:%M} UK"
     return (name if daily.start <= local.time() < SLEEPS else None), opens
 
 
 def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
-    """What the desk can ask before the open that would stop every order today, each in the
-    words of whoever would refuse it: the kill switch on, no drill of it within its month,
-    today's check of the paper account not clean, the gateway not ready. The send path
-    also asks what the broker lists (desk/placing.py)."""
+    """What the desk can ask before the open that would stop every order today, each in its
+    refuser's words: kill switch on, no drill this month, account check not clean, gateway not
+    ready. The send path also asks what the broker lists (desk/placing.py)."""
+    unchecked = None
     try:
         clearance.require(root, now, "today's orders")
-        unchecked = None
     except Refused as refusal:
         unchecked = str(refusal)
     drilled = kill.drilled(root, now.date())
@@ -209,45 +206,43 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
 def _state(root: Path) -> str:
     """What the desk holds, by its ledger, and the last day it published a record of."""
     held = ", ".join(f"{symbol} {shares}" for symbol, shares in book.positions(root).items())
+    now = f"📒 Held: {held or 'nothing'}"
     kept = day.records(root)
     if not kept:
-        return f"Held: {held or 'nothing'}. No day is on the desk's record yet."
+        return f"{now}\n📅 No day on the desk's record yet"
     last, since = kept[-1], ""
     if last.profit is None:
-        told = f"no profit published, the book is not the broker's on {', '.join(last.mismatches)}"
+        told = f"⏸️ No profit published: book differs from broker on {', '.join(last.mismatches)}"
     else:
-        since = ", with the withheld days before it" if any(r.mismatches for r in kept[-2:]) else ""
+        since = " (withheld days before it)" if any(r.mismatches for r in kept[-2:]) else ""
         told = (
-            f"after £{last.costs.total:,.2f} of costs the book {_made(last.profit)}; simply "
-            f"holding the market would have {_made(last.market)}"
+            f"{_made('Book', last.profit)} after £{last.costs.total:,.2f} costs\n"
+            f"{_made('Holding the market', last.market)}"
         )
-    return f"Held: {held or 'nothing'}. The last day on record, {last.day:%a %d %b}{since}: {told}."
+    verdict = f"{'counts' if last.counts else 'does not count'} · {streak.count(kept).says()}"
+    return f"{now}\n📅 Last day on record {last.day:%a %d %b}{since}\n{told}\n🏁 Verdict: {verdict}"
 
 
 def _gate(root: Path) -> str:
     """The kill switch's state and the halts in force, read only."""
-    on = (
-        "; ".join(f"in force since {h.at:%Y-%m-%d %H:%M} UTC" for h in halt.in_force(root))
-        or "none"
-    )
+    forced = (f"in force since {h.at:%Y-%m-%d %H:%M} UTC" for h in halt.in_force(root))
+    on = "; ".join(forced) or "none"
     killed = (book.killed(root) or "off").replace("the kill switch is ", "")
-    return f"Kill: {killed}; halts: {on}."
+    return f"🔌 Kill: {killed} · halts: {on}"
 
 
 def _lost(root: Path, today: date) -> str:
-    """The stops lost today and still to be put back, each once, by order id, shares and level,
-    as the day's list holds them (day._bare); no word at all on a day with none."""
+    """The stops lost today and still to be put back (day._bare); none on a day without."""
     if halt.stopped(root, today) is None:
         return ""
     found = halt.morning(root, today)[Blocker.BOOK]
     back = [b.reason.rpartition(PUT_BACK)[2] for b in found if PUT_BACK in b.reason]
-    return f"Lost stops to put back: {'; '.join(back)}. " if back else ""
+    return f"🔻 Lost stops to put back: {'; '.join(back)}\n" if back else ""
 
 
 def _stopped(root: Path, today: date) -> str:
-    """Each stop that filled today, told with its money: the shares and price sold, the average
-    price bought, the result in pounds after every cost (book.round_trips); no word, and no
-    pricing asked, on a day with none."""
+    """Each stop that filled today, with shares and price sold, average bought, and the result
+    after every cost (book.round_trips); no word, and no pricing asked, on a day with none."""
     if not any(
         f.day == today and leg_of(f.order_id, f.quantity) is Leg.STOP for f in book.fills(root)
     ):
@@ -260,51 +255,68 @@ def _stopped(root: Path, today: date) -> str:
     for trips in by_fill.values():
         sold, shares = trips[0].sell, sum(t.sell.quantity for t in trips)
         paid = sum(t.buy.price * t.buy.quantity for t in trips) / -shares
-        result = _made(sum((t.profit for t in trips), Decimal(0)))
+        result = _made("Result", sum((t.profit for t in trips), Decimal(0)))
         told.append(
-            f"{sold.symbol}'s stop filled: {-shares} sold @ {sold.price:,.2f} "
-            f"(bought {paid:,.2f}), {result} after costs. "
+            f"🛑 {sold.symbol}'s stop filled: {-shares} sold @ {sold.price:,.2f} "
+            f"(bought {paid:,.2f})\n{result} after costs\n"
         )
     return "".join(told)
 
 
-def _made(amount: Decimal) -> str:
-    return f"{'lost' if amount < 0 else 'made'} £{abs(amount):,.2f}"
+def _extras(root: Path, today: date) -> str:
+    """Blocked signals today; the last 7 days' costs against net profit (MSG-13, NS-14)."""
+    week = [r for r in day.records(root) if 0 <= (today - r.day).days < 7]
+    blocked = sum(r.stopped or 0 for r in week if r.day == today)
+    costs = sum((r.costs.total for r in week), Decimal(0))
+    net = _made("Net profit", sum((r.profit or Decimal(0) for r in week), Decimal(0)))
+    told = f"💷 Costs, last 7 days: £{costs:,.2f}\n{net} in them\n" if week else ""
+    return (f"🚧 Blocked signals today: {blocked}\n" if blocked else "") + told
 
 
-def morning(root: Path, now: datetime, known: Known, post: Post) -> Delivery | None:
+def _made(who: str, amount: Decimal) -> str:
+    return f"{pnl.icon(amount)} {who} {'lost' if amount < 0 else 'made'} £{abs(amount):,.2f}"
+
+
+def _heat(root: Path, capital: Decimal) -> str:
+    """The last day's heat (pounds lost were every stop hit), in pounds and share of capital."""
+    heat = next((r.heat for r in day.records(root)[-1:]), None)
+    if heat is None:
+        return ""
+    return f"\n🔥 Stops held at its end: heat £{heat:,.0f} ({heat / capital:.1%})"
+
+
+def morning(
+    root: Path, now: datetime, known: Known, post: Post, capital: Decimal
+) -> Delivery | None:
     """THE MORNING MESSAGE, once on each day a venue trades, from the hour he wakes: whether
-    anything the desk can ask stops today's orders (stops), as of the moment it says; what it
-    holds; the stops lost and still to be put back; the last day on record.
-    known is the gateway as it was just asked. None when no message goes now."""
+    anything (stops) halts today's orders; what is held; stops lost and to be put back; the last
+    day on record and its heat. known is the gateway just asked. None when none goes now."""
     name, opens = _goes(MORNING, now)
     if name is None:
         return None
-    reasons = "; ".join(reason.rstrip(".") for reason in stops(root, now, known))
-    said = f"As things stand the desk would send NO order today: {reasons}." if reasons else CLEAR
+    reasons = "".join(f"\n• {reason.rstrip('.')}" for reason in stops(root, now, known))
+    said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
     lost = _lost(root, gateway._uk(now).date())
-    return send(root, now, name, f"{opens} {said} {lost}{_gate(root)} {_state(root)}", post)
+    told = f"{opens}\n{said}\n{lost}{_gate(root)}\n{_state(root)}{_heat(root, capital)}"
+    return send(root, now, name, told, post)
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | None:
-    """THE EVENING MESSAGE, once on each day a venue trades, once every market has been shut
-    five minutes: the fills the ledger holds for the day, what the desk holds and the last
-    day on record; and, when the gateway just asked was not ready, that the ledger may be
-    behind the broker. None when no message goes now."""
+    """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
+    shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
+    ready, that the ledger may be behind the broker. None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
     today = gateway._uk(now).date()
-    dealt = ", ".join(
-        f"{'bought' if fill.quantity > 0 else 'sold'} {abs(fill.quantity)} {fill.symbol}"
+    dealt = "".join(
+        f"\n{'🟢 bought' if fill.quantity > 0 else '🔴 sold'} {abs(fill.quantity)} {fill.symbol}"
         for fill in book.fills(root)
         if fill.day == today
     )
-    stale = "" if known else STALE.format(known.words.rstrip("."))
-    fills = (
-        f"{_stopped(root, today)}The desk's fills today: {dealt or 'none'}. {_lost(root, today)}"
-    )
-    told = f"{opens} {stale}{fills}{_gate(root)} {_state(root)}"
+    stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
+    fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
+    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root)}"
     return send(root, now, name, told, post)
 
 
@@ -316,12 +328,36 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
         return None
     name = f"pnl {gateway._uk(now):%Y-%m-%d %H}"
     with _record(root) as record:
-        gone = record.execute(
-            "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL", (name,)
-        )
-        if gone.fetchone():
+        taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
+        if record.execute(taken, (name,)).fetchone():
             return None
     return send(root, now, name, words(), post)
+
+
+def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
+    """EACH FILL OF TODAY, TOLD ONCE (his 29 Nov), the zoo's and the desk's alike, at the first
+    asking after the ledger holds it: one line under the broker's own id, a correction's revision
+    dropped (book._revision), so never twice. The time
+    is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
+    A fill of an earlier day is never told late."""
+    local = gateway._uk(now)
+    return tuple(
+        send(root, now, f"fill {book._revision(fill.execution_id)[0]}", _fill(local, fill), post)
+        for fill in book.fills(root)
+        if fill.day == local.date()
+    )
+
+
+def _fill(local: datetime, fill: Fill) -> str:
+    """A fill in one line: time UK, ticker, rule, side, shares, price. An order id no rule reads
+    from is told as itself: one odd fill never stops his other messages (pattern 20)."""
+    try:
+        rule = strategy_of(fill.order_id)
+    except ValueError:
+        rule = f"order {fill.order_id}"
+    side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
+    many = f"{shares} share{'s' if shares != 1 else ''}"
+    return f"{local:%H:%M} UK · {fill.symbol} · {rule} · {side} · {many} · {fill.price}"
 
 
 def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
@@ -332,18 +368,26 @@ def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
 
 
 def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
-    """THE ALARM ON SILENCE, asked from outside the desk's own process every few minutes:
-    each daily message owed by now and not delivered is told to him, once, at any hour.
-    Given back: every such alarm standing, told now or before; none, and the desk has said
-    all it owes today. A late message ends its own alarm."""
-    owed = [(daily, *_today(daily, now)) for daily in (MORNING, EVENING)]
+    """THE ALARM ON SILENCE, asked from outside the desk every few minutes: each daily message
+    owed and not delivered is told to him, once, at any hour. Given back: each alarm standing."""
+    owed = [(d, *_today(d, now)) for d in (MORNING, EVENING)]
     with _record(root) as record:
         taken = record.execute("SELECT name FROM messages WHERE number IS NOT NULL").fetchall()
     return tuple(
-        send(root, now, f"silence {name}", SILENT.format(daily.name, at, daily.owed, at), post)
-        for daily, name, at in owed
-        if name and at.time() >= daily.owed and (name,) not in taken
+        send(root, now, f"silence {name}", SILENT.format(d.name.title(), at, d.owed, at), post)
+        for d, name, at in owed
+        if name and at.time() >= d.owed and (name,) not in taken
     )
+
+
+def idle(root: Path, now: datetime, post: Post) -> Delivery | None:
+    """ "THE DESK IS NOT TRADING", once on a day a venue trades, from 09:30 UK, when the ledger
+    holds no fill dated today. Telegram only; never at his night."""
+    name, at = _today(MORNING, now)
+    traded = any(fill.day == at.date() for fill in book.fills(root))
+    if name is None or traded or not time(9, 30) <= at.time() < SLEEPS:
+        return None
+    return send(root, now, f"idle {name}", NOT_TRADING, post)
 
 
 def _mailed(root: Path, now: datetime, name: str, text: str, mail: Mail) -> None:
@@ -386,4 +430,4 @@ def summary(root: Path, now: datetime, mail: Mail) -> None:
     """THE DAILY SUMMARY EMAIL, whatever Telegram does, from the evening's hour."""
     name, opens = _goes(EVENING, now)
     if name:
-        _mailed(root, now, f"summary {name}", f"{opens} {_state(root)}", mail)
+        _mailed(root, now, f"summary {name}", f"{opens}\n{_state(root)}", mail)

@@ -106,6 +106,15 @@ def test_a_window_too_thin_holds_the_whole_at_thin_and_a_cut_is_two_windows() ->
         _cell(short)
 
 
+def test_a_line_whose_bars_end_before_the_set_end_answers_thin_cut_at_its_own_last_bar() -> None:
+    bars = _walk(0, 0.008, days=300)
+    window = Cell("breakout_20_10", line_of("VUSA"), bars[0].day, bars[-1].day + timedelta(20_000))
+    first = rung.judge(cell.run(window, bars), bars, TEN_K, POUND)
+    answer, words = rung_regimes.RUNG.judge(first, bars, POUND)
+    assert answer is Answer.THIN, words
+    assert str(bars[0].day + (bars[-1].day - bars[0].day) / 2) in words
+
+
 def test_known_answer_thirty_trades_a_window_worked_by_hand() -> None:
     #: first window: 15 gains of +2% and 15 of 0, mean 1%, spread 1% * sqrt(30/29), so t = sqrt(29)
     #: = 5.385: PASS. second window: 15 of +1% and 15 of -1%, mean 0, t = 0: FAIL. A trade bought on
@@ -127,3 +136,19 @@ def test_known_answer_thirty_trades_a_window_worked_by_hand() -> None:
         Answer.FAIL,
         Answer.FAIL,
     )
+
+
+def test_power_case_a_real_edge_over_sixty_trades_is_never_failed_by_the_weather() -> None:
+    #: a t=3 edge over 60 trades is about 2.1 standard errors in each state of 30: a coin toss to
+    #: pass both, so a state short of T_PASS is DOUBT (soft, MAX_WEAK); only a state that lost fails
+    rng = random.Random(11)  # noqa: S311 - a repeatable test sample, not a secret
+
+    def weathered(edge: float) -> Answer:
+        priced = _priced(rng, edge, 30, 30)
+        labels = {p.trade.bought: "up" if p.trade.bought < CUT else "down" for p in priced}
+        return rung_regimes.by_weather(KEY, priced, labels).answer
+
+    said = [weathered(3 / 60**0.5) for _ in range(300)]
+    #: recorded: about a third PASS, the rest DOUBT, none FAIL; a state that lost fails
+    assert Answer.FAIL not in said and 0.15 <= said.count(Answer.PASS) / 300 <= 0.6, said
+    assert weathered(-1.0) is Answer.FAIL

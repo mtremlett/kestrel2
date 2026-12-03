@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import UTC, date, datetime, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import history, live, paper
+from desk import conformance_tape, history, listing, live, paper
 from desk.bars import Five
 from desk.history import Busy
 from desk.lines import LINES, POUND, Line
@@ -72,6 +73,20 @@ def test_the_bars_are_those_from_since_and_before_the_day_asked() -> None:
     assert got[1] == Bar(date(2026, 11, 13), prices[0], prices[1], prices[2], prices[3], 53638)
 
 
+def test_a_volume_the_broker_gives_as_a_decimal_is_read_in_whole_shares() -> None:
+    """IBKR gives a volume as a decimal where shares trade in parts (the greenkeeper's run of 28
+    Nov died on '2831.4'): read once here, to the nearest whole share; -1 is none; else refused."""
+    for given, read in (("2831.4", 2831), ("2831.5", 2832), ("53638", 53638), ("-1", 0)):
+        wire = conversation(TAPE.replace("|53638|", f"|{given}|"))
+        paper.start(wire, lambda _: None)
+        got = history.ask(wire, lambda _: None, VUAG, DAY, SINCE)
+        assert isinstance(got, tuple) and got[1].volume == read
+    wire = conversation(TAPE.replace("|53638|", "|1e9|"))
+    paper.start(wire, lambda _: None)
+    with pytest.raises(ValueError, match="'1e9' is no plain number"):
+        history.ask(wire, lambda _: None, VUAG, DAY, SINCE)
+
+
 def test_a_line_the_broker_will_not_give_is_refused_in_its_words() -> None:
     wire = conversation(NONE)
     paper.start(wire, lambda _: None)
@@ -86,16 +101,24 @@ def test_a_count_that_does_not_fit_the_bars_is_refused_loudly() -> None:
         history.ask(wire, lambda _: None, VUAG, DAY, SINCE)
 
 
-def test_each_line_is_asked_as_its_own_client_paced_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_each_line_is_asked_as_its_own_client_unheld_by_the_small_bar_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     waits: list[float] = []
     wire = conversation(TAPE, NONE)
     monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
     got = history.gather((VUAG, IDTL), DAY, SINCE, MONDAY_NOON, waits.append)
-    assert waits == [history.PACING] and history.CLIENT == 225
+    assert waits == [] and history.CLIENT == 225
     assert isinstance(got[IDTL], Refused) and got[VUAG] != got[IDTL]
 
 
 def test_nothing_is_asked_in_a_desk_round(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
+    moment = datetime(2026, 11, 16, 9, 10, tzinfo=UTC)
+    with pytest.raises(Busy, match="09:00-09:30"):
+        history.gather((VUAG,), DAY, SINCE, moment)
+    assert history.quiet(datetime(2026, 11, 16, 8, 10, tzinfo=UTC))
+    monkeypatch.undo()
     monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
     for hour, minute in ((8, 0), (8, 29), (14, 30), (14, 59)):
         with pytest.raises(Busy):
@@ -103,9 +126,8 @@ def test_nothing_is_asked_in_a_desk_round(monkeypatch: pytest.MonkeyPatch) -> No
     assert history.quiet(datetime(2026, 11, 16, 8, 30, tzinfo=UTC))
 
 
-def test_a_pull_fills_the_gaps_only_paced_and_resumes_after_a_stop() -> None:
+def test_a_pull_fills_the_gaps_only_unheld_and_resumes_after_a_stop() -> None:
     done: set[history.Ask] = {(VUAG, "1d")}
-    waits: list[float] = []
     asked: list[history.Ask] = []
 
     def fetch(line: Line, frame: str) -> Refused:
@@ -119,10 +141,10 @@ def test_a_pull_fills_the_gaps_only_paced_and_resumes_after_a_stop() -> None:
     first = history.plan((VUAG, IDTL), done)
     assert not {f for _, f in first} & {"1h", "4h", "1wk"}  # rolled up locally, not asked
     assert len(first) == everything - 1 and (VUAG, "1d") not in first
-    assert history.pull(first, fetch, keep, waits.append, limit=4) == 4
-    assert waits == [history.PACING] * 3 and len(done) == 5
+    assert history.pull(first, fetch, keep, limit=4) == 4
+    assert len(done) == 5
     rest = history.plan((VUAG, IDTL), done)
-    assert history.pull(rest, fetch, keep, waits.append) == everything - 5
+    assert history.pull(rest, fetch, keep) == everything - 5
     assert len(set(asked)) == len(asked) == everything - 1 and not history.plan((VUAG, IDTL), done)
 
 
@@ -201,4 +223,93 @@ def test_a_walk_back_pages_before_each_page_until_one_is_empty(
     assert history.run([(VUAG, "1d")], keep, DAY, MONDAY_NOON, waits.append) == 1
     ends = [re.search(r"\d{8} 00:00:00 UTC", m.decode()) for m in sent if b"UTC" in m]
     assert [e.group()[:8] if e else "" for e in ends] == ["20261116", "20251116", "20241116"]
-    assert waits == [history.PACING] * 2 and len(kept[0]) == 5  # type: ignore[arg-type]
+    assert waits == [] and len(kept[0]) == 5  # type: ignore[arg-type]
+
+
+def test_only_a_pacing_refusal_from_the_broker_slows_the_pull(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pacing = "4|2|9001|162|Historical Market Data Service error: request pacing violation"
+    waits: list[float] = []
+    wire = conversation(NONE, pacing, TAPE, EMPTY)
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    asks = [(VUAG, "1m"), (VUAG, "1d"), (IDTL, "1d")]
+    kept: list[object] = []
+    keep = lambda _l, _f, got: kept.append(got)  # noqa: E731
+    assert history.run(asks, keep, DAY, MONDAY_NOON, waits.append) == 3
+    assert waits == [history.PACING]  # the "no security" refusal did not slow it; pacing did
+
+
+def test_a_line_is_asked_under_the_brokers_own_spelling() -> None:
+    rolls = Line("RR", "LSE", "GBP", 1)
+    assert history.request(rolls, DAY, SINCE)[4:].decode().split("\0")[3] == "RR."
+
+
+def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pence = Listing(VUAG, "1", "LSE", 100, ((Decimal(0), Decimal("0.5")),))
+    monkeypatch.setattr(listing, "kept", lambda *_: {"VUAG": pence})
+    first = datetime(
+        2026, 11, 16, 11, 0, tzinfo=UTC
+    )  # the 11:00 bar ended, the 12:00 one still forms
+    wire = conversation(
+        TAPE.replace("20261112", str(int(first.timestamp()))).replace(
+            "20261113", str(int((first + timedelta(hours=1)).timestamp()))
+        )
+    )
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    pull = history.recent(MONDAY_NOON + timedelta(minutes=20), tmp_path, lambda _: None)
+    got = pull(VUAG, "30m")
+    assert isinstance(got, list) and [b.start for b in got] == [first]
+    assert got[0].open == Decimal("1.107") and "rolled up" in str(pull(VUAG, "1h"))
+    assert isinstance(pull(VUAG, "1d"), Refused)
+    assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
+
+
+def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
+    #: O75, 28 Nov: as paper 4002 answered FERG (10 March 2021, 14:30 UTC, NYSE's open); every
+    #: hole of FERG's, DATA's, POLN's, SUPN's and PNN's lies before its first bar, and a page
+    #: wholly before it the broker never answers (150 s silent), so it is asked, not waited on
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    sent: list[bytes] = []
+    wire = conversation(f"88|{history.ID}|1615386600")
+    paper.start(wire, sent.append)
+    assert history.first(wire, sent.append, ferg) == date(2021, 3, 10)
+    #: answered, the question is closed: the broker keeps it open under its number, and the next
+    #: line's was refused 321 'Duplicate head time stamp query' (paper 4002, 28 Nov 22:0x)
+    assert sent[-1] == paper.message(history.HEAD_DONE, history.ID)
+    asked = sent[-2][4:].decode().split("\0")[:-1]
+    assert asked[:2] == ["87", str(history.ID)] and asked[3:5] == ["FERG", "STK"]
+    assert asked[-3:] == ["1", "TRADES", "2"]  # trading hours, the trades, epoch seconds
+    refused = conversation(NONE)
+    paper.start(refused, lambda _: None)
+    got = history.first(refused, lambda _: None, rolls)
+    assert isinstance(got, Refused) and "200" in got.reason
+    with pytest.raises(ValueError, match="first bar"):
+        bad = conversation(f"88|{history.ID}|soon")
+        paper.start(bad, lambda _: None)
+        history.first(bad, lambda _: None, ferg)
+
+
+def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ferg, rolls = Line("FERG", "US", "USD", 1), Line("RR", "LSE", "GBP", 1)
+    wire = conversation(f"88|{history.ID}|1615386600", NONE)
+    dials: list[int] = []
+
+    def dial(talk: Callable[[io.BytesIO, paper.Send], object]) -> object:
+        dials.append(1)
+        return talk(wire, lambda _: None)
+
+    monkeypatch.setattr(paper, "dial", dial)
+    #: a line the broker refuses has no first bar known: its pages are asked as before
+    assert history.firsts((ferg, rolls), MONDAY_NOON, paper.Door(231)) == {
+        "FERG": date(2021, 3, 10)
+    }
+    assert dials == [1]
+    monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
+    monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
+    with pytest.raises(Busy, match="09:00-09:30"):
+        history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))

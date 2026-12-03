@@ -14,8 +14,9 @@ idea carries over, and no cell of it is judged on a line its strategy did not de
 
 The unit handed to the auto-tune (`lab/tune.py`) is a ticker, not a cell: a worker reads one
 ticker's bars once, runs every strategy on them and lets them go, so no worker ever holds the
-universe. The bars are read as research reads them (`universe.read`): a ticker the store has
-parked for trading is studied too, on its longest run at one scale of price.
+universe. The bars are read as research reads them (`universe.read`), from the history database
+alone: a ticker the store has parked for trading is studied too, on its longest run at one
+scale of price.
 
 Each ticker has a journal of its own, in its venue's folder since one symbol can be two
 companies, written by the batch service: one worker at a time holds a ticker, so one process
@@ -52,11 +53,11 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import IO, Any
 
-from desk import archive, venues
+from desk import archive, bars, venues
 from desk.lines import NO_TAX, STAMP_DUTY, Line
 from desk.store import Bar
-from desk.strategy import STRATEGIES
-from lab import batch, tune, universe
+from desk.strategy import STRATEGIES, VARIANTS
+from lab import batch, chain, tune, universe
 from lab.cell import Cell
 
 if sys.platform == "win32":
@@ -67,6 +68,7 @@ else:
 PAUSE = timedelta(hours=1)  #: from one pass's start to the next's, in the week
 LIMIT = timedelta(hours=48)  #: the longest a pass may run: a full sweep fits a weekend (LAD-10)
 WEEK, LOCK = "week.jsonl", "pass.lock"
+HOME = Path(__file__).parents[1]  #: the clone whose code a pass runs
 COUNTS = ("cells", "ran", "kept", "failed", "undone")
 
 
@@ -79,6 +81,7 @@ class Pass:
     failed: int  #: recorded with their error, and run again on the next pass
     undone: int  #: on a ticker whose worker died: no outcome in this pass
     seconds: float = 0.0  #: how long the pass took by the clock: a full sweep fits a weekend
+    why: tuple[tuple[str, int], ...] = ()  #: the commonest errors of the failed cells, each counted
 
 
 def declared() -> tuple[Line, ...]:
@@ -89,12 +92,22 @@ def declared() -> tuple[Line, ...]:
 
 
 def cells(line: Line, start: date, end: date, transfer: bool = False) -> tuple[Cell, ...]:
-    """The strategies that declare the ticker, each over one window; with transfer, every
-    strategy, for the transfer study."""
-    return tuple(
+    """The strategies that declare the ticker, then their variants, each over one window; with
+    transfer, the five alone, for the transfer study."""
+    made = tuple(
         Cell(name, line, start, end)
         for name, rule in STRATEGIES.items()
         if transfer or line in rule.declared.universe
+    )
+    return (
+        made
+        if transfer
+        else made
+        + tuple(
+            Cell(name, line, start, end)
+            for name, rule in VARIANTS.items()
+            if line in rule.declared.universe
+        )
     )
 
 
@@ -108,7 +121,7 @@ def held(root: Path) -> tuple[Line, ...]:
         known.get((path.stem, venue), Line(path.stem, venue, *money[venue][:1], 1, money[venue][1]))
         for venue in sorted(venues.RULES)
         for path in sorted((root / venue).glob("*.csv"))
-        if not path.stem.endswith(".faults")
+        if not path.stem.endswith(".faults")  # a note beside the bars, never a ticker
     )
 
 
@@ -117,23 +130,23 @@ def journal(kept: Path, line: Line) -> Path:
     return kept / line.venue / f"{line.symbol}.jsonl"
 
 
-def reader(root: Path) -> Callable[[Line], tuple[Bar, ...]]:
-    """A ticker's bars from the research store at root, one ticker's at a time (a read that
-    fails is tried, and fails, for each cell)."""
+def reader(path: Path) -> Callable[[Line], tuple[Bar, ...]]:
+    """A ticker's bars from the history database beside the live file at path, one ticker's
+    at a time (a read that fails is tried, and fails, for each cell)."""
 
     @lru_cache(maxsize=1)
     def bars(line: Line) -> tuple[Bar, ...]:
-        return universe.read(root, line).bars
+        return universe.read(path, line).bars
 
     return bars
 
 
 def work(
-    root: Path, kept: Path, start: date, end: date, lines: Sequence[Line], transfer: bool = False
+    path: Path, kept: Path, start: date, end: date, lines: Sequence[Line], transfer: bool = False
 ) -> None:
-    """A worker's work: each ticker's bars read once from the research store at root, every
+    """A worker's work: each ticker's bars read once from the history database at path, every
     strategy run on them, each outcome kept in the ticker's journal as it finishes."""
-    bars = reader(root)
+    bars = reader(path)
     for line in lines:
         journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
         batch.run(cells(line, start, end, transfer), bars, journal(kept, line))
@@ -146,6 +159,7 @@ def _tally(
     now: failed, or a record, run in this pass unless the journal held it before. A cell the
     pass wrote no line for, on a ticker whose worker died, is undone; so is one with no line."""
     fates: Counter[str] = Counter()
+    why: Counter[str] = Counter()
     for (line, group), had in zip(todo.items(), before, strict=True):
         rows = batch.rows(journal(kept, line))
         held = {(*row["cell"], row["code"], row.get("data")) for row in rows[:had]}
@@ -156,10 +170,12 @@ def _tally(
                 fates["undone"] += 1
             elif "error" in row:
                 fates["failed"] += 1
+                why[row["error"]] += 1
             else:
                 known = (*name, row["code"], row["data"]) in held
                 fates["kept" if known else "ran"] += 1
-    return Pass(report, sum(map(len, todo.values())), *(fates[name] for name in COUNTS[1:]))
+    counts = {name: fates[name] for name in COUNTS[1:]}
+    return Pass(report, sum(map(len, todo.values())), **counts, why=tuple(why.most_common(3)))
 
 
 def alone(kept: Path) -> IO[bytes]:
@@ -179,7 +195,7 @@ def alone(kept: Path) -> IO[bytes]:
 
 def run(
     lines: Sequence[Line],
-    root: Path,
+    path: Path,
     kept: Path,
     start: date,
     end: date,
@@ -189,7 +205,7 @@ def run(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     transfer: bool = False,
 ) -> Pass:
-    """One pass over the lines, whose bars the research store at root holds: every cell (of
+    """One pass over the lines, whose bars the history database at path holds: every cell (of
     the strategies declaring the line, or all of them for a transfer study) from
     start to end run under the auto-tune or found kept, in the journals under kept. The
     auto-tune's flag and log are written in data. A ticker listed twice is refused: two
@@ -201,7 +217,7 @@ def run(
     with alone(kept):
         began = clock()
         before = [len(batch.rows(journal(kept, line))) for line in lines]
-        each = partial(work, root, kept, start, end, transfer=transfer)
+        each = partial(work, path, kept, start, end, transfer=transfer)
         report = tune.run(lines, each, machine, data, threads, clock)
         done = _tally(todo, kept, before, report)
         return replace(done, seconds=(clock() - began).total_seconds())
@@ -212,11 +228,11 @@ def fresh(root: Path, kept: Path, data: Path, limit: timedelta = LIMIT) -> dict[
     that ended it. A pass still running at the limit is ended. Its words go to files, not
     pipes: a pipe would wait on for any worker the ended pass left holding it."""
     command = [sys.executable, "-m", "lab.sweep", str(root), str(kept), str(data)]
-    home, seconds = Path(__file__).parents[1], limit.total_seconds()
+    seconds = limit.total_seconds()
     with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
         try:
             done = subprocess.run(  # noqa: S603
-                command, cwd=home, stdout=out, stderr=err, check=False, timeout=seconds
+                command, cwd=HOME, stdout=out, stderr=err, check=False, timeout=seconds
             )
         except subprocess.TimeoutExpired:
             return {"error": f"TimeoutExpired: ended at its limit of {limit}"}
@@ -229,6 +245,24 @@ def fresh(root: Path, kept: Path, data: Path, limit: timedelta = LIMIT) -> dict[
     return counts
 
 
+def behind(home: Path) -> dict[str, str] | None:
+    """Brings the clone at home forward to origin's main, then None: a pass runs the code at
+    its own home (the week's clone ran pre-#1210 code and failed 2,810 cells an hour), and
+    main moves every ten minutes, so a clone only checked went stale within the week's first
+    hour (R-RUNNER-582). The error, by name, when it cannot be brought forward."""
+    git = ["git", "-C", str(home)]
+    subprocess.run([*git, "fetch", "--quiet", "origin", "main"], check=True)  # noqa: S603
+    merge = [*git, "merge", "--ff-only", "--quiet", "origin/main"]
+    if subprocess.run(merge, check=False).returncode:  # noqa: S603
+        return {"error": f"StaleClone: {home} cannot be brought forward to origin/main: no pass"}
+    return None
+
+
+def current(root: Path, kept: Path, data: Path) -> dict[str, Any]:
+    """One pass, only on a clone holding all of main's code: else the refusal, by name."""
+    return behind(HOME) or fresh(root, kept, data)
+
+
 def week(
     once: Callable[[], dict[str, Any]],
     data: Path,
@@ -239,13 +273,16 @@ def week(
     """Pass after pass, one starting each PAUSE, or as the last ends if that is later, until
     one has ended that many days after the first began: so a week nothing stops shows its
     whole length in its log, from its first pass's start to its last one's end. Each pass
-    is a line of that log in data, with its count or its error. A pass that fails is logged
-    and the week carries on."""
+    is a line of that log in data, with its count or its error. A pass that fails, or raises
+    (the week stopped unlogged between 15 and 21 November), is logged and the week carries on."""
     end: datetime | None = None
     while True:
         started = clock()
         end = end or started + timedelta(days=days)
-        counts = once()
+        try:
+            counts = once()
+        except Exception as error:  # noqa: BLE001 - a pass that raises is logged, not the week's end
+            counts = {"error": f"{type(error).__name__}: {error}"}
         ended = clock()
         times = {"started": started.isoformat(), "ended": ended.isoformat()}
         with (data / WEEK).open("a", encoding="utf-8") as log:
@@ -279,6 +316,14 @@ def workers(now: datetime) -> int:
     return max(1, (os.cpu_count() or 2) - free)
 
 
+def summary(done: Pass) -> dict[str, Any]:
+    """A pass's log line: its counts, the tickers whose worker died, and the commonest
+    errors of its failed cells, so a cell failing every pass says why in the log."""
+    died = [f"{line.symbol} on {line.venue}" for line in done.report.died]
+    counts = {name: getattr(done, name) for name in (*COUNTS, "seconds")}
+    return {**counts, "died": died, "why": [list(pair) for pair in done.why]}
+
+
 def main(argv: Sequence[str]) -> None:
     """One pass over the declared universe from the archive's first day to today, its count
     written out; with --transfer, the transfer study over the research list, or with --held
@@ -291,12 +336,13 @@ def main(argv: Sequence[str]) -> None:
     parser.add_argument("--transfer", action="store_true", help="transfer study: research list")
     args = parser.parse_args(argv)
     if args.days:
-        return week(partial(fresh, args.store, args.kept, args.data), args.data, args.days)
+        return week(partial(current, args.store, args.kept, args.data), args.data, args.days)
     window, threads = (archive.SINCE, datetime.now(UTC).date()), workers(datetime.now(UTC))
-    folders = (args.store, args.kept)
+    folders = (args.data / bars.LIVE, args.kept)  # the bars from the one door, never the store
     study = args.held or args.transfer
     lines = held(args.store) if args.held else universe.UNIVERSE if study else declared()
     done = run(lines, *folders, *window, tune.windows(), args.data, threads, transfer=study)
+    chain.main({"KESTREL2_DATA": str(args.data)})  # its lines first: the count stays the last
     died = [f"{line.symbol} on {line.venue}" for line in done.report.died]
     counts = {name: getattr(done, name) for name in (*COUNTS, "seconds")}
     sys.stdout.write(json.dumps({**counts, "died": died}) + "\n")

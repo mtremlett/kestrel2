@@ -3,7 +3,13 @@ more than chance would give?
 
 A cell's trades (`lab/cell.py`) are priced as the desk trades: decided after a close, filled at the
 next open, sized by the desk's sizer from the one capital number, the line alone in the book.
-A trade is judged only once both fills fall on bars the rule was shown.
+A trade is judged once its buy fills on a bar the rule was shown. MARKED OPEN (his 29 Nov): one
+still held at the window's end, or sold on its last bar, is sold at that last close with a sale's
+every cost, unless its stop sold it first; the verdict counts them. ONE HOLDING MODEL
+(`lab.spec.Holding`): an OVERNIGHT trade is sized and bought at the close it was decided on and
+sold at the next bar's open (Friday's close to Monday's open is one trade), the rule's own sell
+unread; no stop rests while the market is shut, so an open at or under its level is the stop's
+sale at that open.
 
 ITS COSTS WHOLE, by the desk's one cost model (`orders.charges`), none worked out here: commission,
 a sale's fees, half the spread and slippage on both legs (a stop's sale slips further), the
@@ -24,6 +30,9 @@ THE AUTHOR'S RESULT FIRST. A rule with an author's figure on file (`lab/reproduc
 no verdict until each figure's reproduction is handed over, made by the code as it now is; the
 verdict carries them. The trades counted are the effective ones: each judged whole, each its own
 bet, since a rule holds one position on a line at a time.
+ITS STATED RATE: a cell with no edge passes at most as often as Student's t on MIN_TRADES trades
+reaches T_PASS (`luck.tail`, about 2.7%); `noise_band` is the exact binomial count of passes that
+so many noise cells, of this rung or any other, land in all but once in a thousand runs.
 """
 
 from __future__ import annotations
@@ -32,14 +41,13 @@ import enum
 import hashlib
 import importlib
 import inspect
-import json
 import pkgutil
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
-from pathlib import Path
+from math import comb
 from types import ModuleType
 
 from desk import orders
@@ -47,15 +55,19 @@ from desk.broker import Pretend
 from desk.lines import Line
 from desk.orders import Charges, Leg, Settings
 from desk.orders import Refused as Declined
+from desk.store import NO_RATES as NO_RATES  #: a pound line's, which reads no rate
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, Action, Decision
-from lab import cell, published, reproduce
+from lab import cell, published, reproduce, rulebook
 from lab.cell import Cell, Key, Record, Trade
 from lab.reproduce import Reproduction
+from lab.spec import Holding
 
 #: A-GATE (AG-01): thirty trades is the fewest a t-statistic can fairly judge; two errors the bar.
 MIN_TRADES = 30
 T_PASS = Decimal(2)
+#: A noise band holds all but this share of runs of a sound rung, split between its two ends.
+MISS = 0.001
 #: Pounds per unit of a line's currency, for each day it trades.
 Rates = Mapping[date, Decimal]
 
@@ -80,6 +92,7 @@ class Priced:
     held: tuple[date, date]  #: the day its buy filled, and the day its sale did
     #: the return had its stop sold it, with a stop's costs (G2); None for a hand-built trade
     stopped: Decimal | None
+    marked: bool = False  #: still held at the window's end: sold at its last close
 
     @property
     def gross(self) -> Decimal:
@@ -110,6 +123,11 @@ class Verdict:
         return self.refusal is not None
 
     @property
+    def marked(self) -> int:
+        """How many of its trades were still held at the window's end, priced at its last close."""
+        return sum(p.marked for p in self.trades)
+
+    @property
     def gains(self) -> tuple[Decimal, ...]:
         """For the standard errors: each judged gain and ONE MORE planted at a stop (G2)."""
         return planted(self.trades)
@@ -126,17 +144,21 @@ def judge(
     rates: Rates,
     reproduced: Sequence[Reproduction] = (),
 ) -> Verdict:
-    """The record's trades priced on the bars that made it; none before its reproductions."""
+    """The record's trades priced on the bars that made it, as its rule's own spec holds them
+    (a rule with no spec row: next open); none before its reproductions."""
     published.proven(record.key.cell.strategy)
     behind = reproduce.settled(record.key.cell.strategy, reproduced)  #: before anything is priced
     if cell.key(record.key.cell, bars) != record.key:
         raise ValueError(f"{record.key.cell}: these bars or this code did not make the record")
     read = cell.shown(record.key.cell, bars)
     at = {bar.day: n for n, bar in enumerate(read)}
-    done = [t for t in record.trades if t.sold is not None and at[t.sold] + 1 < len(read)]
+    spec = rulebook.specs().get(record.key.cell.strategy.partition("[")[0])
+    night = spec is not None and spec.holding is Holding.OVERNIGHT
+    price = _overnight if night else _price
+    done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
         try:
-            priced = tuple(_price(record.key.cell, t, read, at, settings, rates) for t in done)
+            priced = tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
         except Declined as error:  #: the one place the sizing's refusal is judged: as REFUSED
             return Verdict(
                 record.key.rung(__name__), orders.BROKER, (), None, Answer.FAULT, behind, str(error)
@@ -194,11 +216,11 @@ def _price(
     rates: Rates,
 ) -> Priced:
     """Sized at the close it was decided on, bought at the next open through the desk's own
-    pretend broker, where its stop rests; sold by the stop, or at the open after the sell.
-    Each leg's value and its every cost in pounds at its own day's rate."""
-    if trade.sold is None:
-        raise ValueError(f"{c.line.symbol}, bought {trade.bought}: still held, so it has no price")
-    line, decided, out = c.line, at[trade.bought], at[trade.sold] + 1
+    pretend broker, where its stop rests; sold by the stop, or at the open after the sell, or,
+    still held at the window's end, at its last close. Each leg's value and its every cost in
+    pounds at its own day's rate."""
+    line, decided = c.line, at[trade.bought]
+    out = len(read) if trade.sold is None else at[trade.sold] + 1
     decision = Decision(c.strategy, c.line.symbol, trade.bought, Action.BUY)
     held = read[decided + 1 : out]
     sized_at = rate(line, rates, held[0].day)
@@ -211,16 +233,56 @@ def _price(
     (bought, *stopped) = broker.fills()
     if stopped:
         sale = (Leg.STOP, stopped[0].price, stopped[0].day)
+    elif out == len(read):  #: marked open: sold at the window's last close
+        sale = (Leg.SALE, read[-1].close, read[-1].day)
     else:  #: an open at or under the stop is the stop's sale: it rests there before the sale
-        gapped = read[out].open <= order.stop
-        sale = (Leg.STOP if gapped else Leg.SALE, read[out].open, read[out].day)
-    paid, buying = _leg(line, rates, order.quantity, Leg.BUY, bought.price, bought.day)
+        sale = _at_open(read[out], order.stop)
+    buy, marked = (Leg.BUY, bought.price, bought.day), out == len(read) and not stopped
+    return _priced(line, rates, order, trade, buy, sale, marked)
+
+
+def _overnight(
+    c: Cell,
+    trade: Trade,
+    read: Sequence[Bar],
+    at: Mapping[date, int],
+    settings: Settings,
+    rates: Rates,
+) -> Priced:
+    """Sized and bought at the close it was decided on, sold at the next bar's open; no stop
+    rests overnight, so an open at or under its level is the stop's sale at that open."""
+    line, close, morning = c.line, read[at[trade.bought]], read[at[trade.bought] + 1]
+    decision = Decision(c.strategy, line.symbol, trade.bought, Action.BUY)
+    order = orders.size(decision, line, close.close, rate(line, rates, close.day), settings, {})
+    buy = (Leg.BUY, close.close, close.day)
+    return _priced(line, rates, order, trade, buy, _at_open(morning, order.stop))
+
+
+Fill = tuple[Leg, Decimal, date]  #: a leg, its price and its day
+
+
+def _at_open(bar: Bar, stop: Decimal) -> Fill:
+    """A sale at the bar's open: the stop's, when it opens at or under the stop's level."""
+    return (Leg.STOP if bar.open <= stop else Leg.SALE, bar.open, bar.day)
+
+
+def _priced(
+    line: Line,
+    rates: Rates,
+    order: orders.Order,
+    trade: Trade,
+    buy: Fill,
+    sale: Fill,
+    marked: bool = False,
+) -> Priced:
+    """Both legs' values and every cost in pounds at each one's day's rate, and the return had
+    the stop sold it on the sale's day (G2)."""
+    paid, buying = _leg(line, rates, order.quantity, *buy)
     received, selling = _leg(line, rates, order.quantity, *sale)
     at_stop, stopping = _leg(line, rates, order.quantity, Leg.STOP, order.stop, sale[2])
     ifstopped = (at_stop - paid - (buying + stopping).total) / paid
-    return Priced(
-        trade, order.quantity, paid, received, buying + selling, (bought.day, sale[2]), ifstopped
-    )
+    held = (buy[2], sale[2])
+    return Priced(trade, order.quantity, paid, received, buying + selling, held, ifstopped, marked)
 
 
 def _leg(
@@ -269,39 +331,45 @@ def interval(gains: Sequence[Decimal]) -> tuple[Decimal, Decimal, Decimal]:
         return mean, mean - T_PASS * error, mean + T_PASS * error
 
 
-def kept_closes(
-    table: Path | None, last: date, fetch: Callable[[], Sequence[Bar]]
-) -> dict[date, Decimal]:
-    """A line's closes as one table kept at `table` (none: not kept): `fetch` is asked only
-    while the table lacks the close of `last`, and what it brings is added to what is held."""
-    held: dict[date, Decimal] = {}
-    if table is not None and table.exists():
-        rows = map(json.loads, table.read_text(encoding="utf-8").splitlines())
-        held = {date.fromisoformat(day): Decimal(close) for day, close in rows}
-    if table is None or last not in held:
-        held = {bar.day: bar.close for bar in fetch()} | held
-    if table is not None:
-        table.parent.mkdir(parents=True, exist_ok=True)
-        lines = (json.dumps([day.isoformat(), str(close)]) for day, close in sorted(held.items()))
-        (fresh := table.with_suffix(".new")).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        fresh.replace(table)
-    return held
+def noise_band(cells: int, rate: float, miss: float = MISS) -> tuple[int, int]:
+    """The fewest and most passes among this many independent cells that each pass at `rate`,
+    leaving no more than half of `miss` beyond either end (the exact binomial)."""
+    if cells < 1 or not 0 < rate < 1 or not 0 < miss < 1:
+        raise ValueError(f"a band of {cells} cells at {rate}, missing {miss}: out of range")
+    below = 0.0
+    low = high = cells
+    for k in range(cells + 1):
+        below += comb(cells, k) * rate**k * (1 - rate) ** (cells - k)
+        if below > miss / 2 and low == cells:
+            low = k
+        if below >= 1 - miss / 2:
+            high = k
+            break
+    return low, high
 
 
 @dataclass(frozen=True)
 class Rung:
     """A rung as its module declares it, in `RUNG`: its name, its bar in words, and its one
-    judging function, which reads the first rung's verdict (the priced trades) and answers."""
+    judging function, which reads the first rung's verdict (the priced trades) and answers. A
+    rung that also needs the bars and the day's rates (the block bootstrap) gives `redrawn`."""
 
     name: str
     bar: str
-    judge: Callable[[Verdict], tuple[Answer, str]]
+    read: Callable[[Verdict], tuple[Answer, str]]
+    redrawn: Callable[[Verdict, Sequence[Bar], Rates], tuple[Answer, str]] | None = None
+
+    def judge(
+        self, first: Verdict, bars: Sequence[Bar] = (), rates: Rates = NO_RATES
+    ) -> tuple[Answer, str]:
+        """The rung's answer on the first rung's verdict, the bars that made it and the rates."""
+        return self.redrawn(first, bars, rates) if self.redrawn else self.read(first)
 
     @property
     def code(self) -> str:
         """sha256 of the declaring module's text: part of a cell's key, so a changed rung is
         judged again."""
-        text = inspect.getsource(sys.modules[self.judge.__module__])
+        text = inspect.getsource(sys.modules[self.read.__module__])
         return hashlib.sha256(text.encode()).hexdigest()
 
 

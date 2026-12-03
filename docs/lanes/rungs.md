@@ -8,6 +8,15 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
+### 2026-11-22 — more B5 ranges; the ladder's door (#1564, #1570, #1578, #1582, #1587)
+- His standing ruling ("always go with recommended") keeps rungs-promotion held until R-RUNGS-7 is ticked and a rule has passed the ladder; B5 variants were worked instead, and #1582 fixed the ladder's door (options: change nothing; the owed door fix; touch GRID's or held files, refused by the claim; chose the door fix, a real defect in a RUNGS file).
+- Clenow (#1564): every setting is shared by two blocks. Options: range none; range the score window (60/90/120) and the selling average (50/100/200); range all four (81 variants). Chose the middle: each variant is still a statable rule, nine trials, no change to `lab/variants.py`.
+- Weinstein (#1570): range only `entry.ago` (3/5/10), not the shared 150-day lookback, which would buy over one average and sell under another.
+- Mansfield (#1578): 26/52/78 weeks around the published 52 (13/26/39 would leave 52 off-centre; 78 weeks, 390 sessions, fits the 400-day bound); entry and exit ranged apart.
+- Faber and dual momentum (#1587): entry and exit lookbacks ranged apart (8/10/12 months; 9/12/15), as Mansfield; a mismatched pair is a fair hysteresis variant, counted as a trial.
+- #1582: intraday and scalping keep no results file, so the door hands back their run's code and reads nothing; EPON, first, LEV, VAR unchanged.
+- Blind review skipped on the data-only rows (held by the plateau test); #1570 and #1582 reviewed, nothing blocking.
+
 ### 2026-11-13 to 14 Nov — folded: the first rungs and the lane's early boxes (#65-#206)
 Settled entries folded by the scribe (git keeps every word); each is one decision per box, all taken as the recommended option under his standing ruling of 13 November:
 - **Luck, trials, deflated Sharpe (#98, #91):** a chance multiplied by every trial, one 5% test across the set, bands 0.90 and 0.50, a yearly Sharpe above 2 flagged, one register of every trial ever tried (a dropped candidate stays counted); the test is fixed before any result.
@@ -322,3 +331,411 @@ then the break was removed:
 ### 2026-11-21 — the EPON table: one row per rule (R-RUNNER-334, #1360)
 - `ladder_sets.condense` rewrites ladder/sets/<tag>.md after write_table: one row per rule, every cell kept whole in <tag>.cells.json. Furthest rung = the last rung run by the rule's best line (one that goes forward, else the one that ran most rungs); a rule with no line judged shows its error or refusal as the reason.
 - Options: change `verdict.write_table` itself (declined: outside the claim); condense after it (chosen).
+
+### 2026-11-21 — the stop-rule rung sizes every rival by today's risk (R-RUNNER-408, #1277)
+- Options: a flat risk budget for all rivals; or the budget today's stop risks (10% x leverage). Chose the second so the fixed-stop baseline is unchanged. Trades lacking 21 bars of history, or where any rival buys no share, are dropped for all rivals so the same trades judge every rule. Pre-registration: docs/DECISIONS.md, 21 Nov.
+
+### 2026-11-21 — Zweig's marks are constants (R-MONEY-45, #1382)
+- Zweig's marks (0.40, 0.615, 10 days) are the book's own, not settings, as in the DeMark blocks. Options: params with a Decimal range (needs a new range kind); constants (chosen, smaller).
+
+### 2026-11-21 — the scorecard rule as constants (R-RUNNER-435, #1411)
+- `scorecard` returns PASS, FAIL or STOP; FAULT counts as FAIL. Options: ignore a FAULT; count it as FAIL (chosen: a faulted rung proves nothing). Not yet wired into `judge()`.
+
+### 2026-11-21 — the results file is compacted by the command (R-RUNNER-434, #1420)
+- `Kept.compact()` runs in `door` after the set is judged, not inside `run()`. Options: inside `run` (would erase superseded history an existing test reads, and a run's own file handle); in the command (chosen, safer).
+
+### 2026-11-21 — rung 4's judge moves; the count stays 5 (R-RUNNER-369, #1425)
+- Row 4 now names `lab/market.py`, not a `rung_*` module, so `rungs_built()` would have counted 6 though the ladder still runs `market.judge`, not `banded` (blind review, blocking). Options: (a) accept 6; (b) keep row 4 on the empty rung_beta.py; (c) a row owing `- no RUNG` counts as unbuilt. Chose (c): the published count moves only when the ladder's judging does; the map test pins it at 5 (tightened, not loosened).
+- `market.judge`'s PASS/FAIL rule versus `banded`'s three bands is not unified here (would change verdicts). Found, not fixed.
+
+### 2026-11-21 — Zweig's breadth is one fixed series (R-MONEY-45, #1430)
+- Zweig's blind-test breadth changed from a random series to a fixed one. Options: keep random and add a second fixed walk (more lines, against the unit-test budget), or one fixed series serving both tests (chosen; the future-blind test still cuts it at six random days).
+
+### 2026-11-21 — a done box is closed by a real in-claim change (rungs-tape-cache, #1440, #1445)
+- The box was re-issued though done (pattern 22); an empty pull request is closed by the runner. Options: (a) another empty PR, (b) a real in-claim change landing with the tick, (c) stop. Chose (b): the tape read marked bounded (#1440), the docstring saying why rates are not keyed (#1445).
+
+### 2026-11-21 — opening range breakout sells at the session's last bar (R-RUNNER-198, #1439)
+- A position held at the last bar is sold on that bar (the card's "out at the last bar"), not on the engine's `flat` second-last-bar sale; the rule takes its venue as a constructor argument, default LSE.
+
+### 2026-11-21 — intraday mean reversion band (R-RUNNER-353, #1443)
+- The band includes the current bar, as the daily Bollinger rule does; holding sells when the close is over the middle.
+
+### 2026-11-21 — promotion.killed fails loudly (R-RUNGS-7, #1447)
+- A candidate whose ledger is malformed (a buy before its condition was written) makes `killed` raise. Options: skip it quietly, or fail loudly. Chosen: fail loudly (canon A4); a silent skip would let a killed strategy keep buying.
+
+### 2026-11-21 — where a row's variant ranges live (B5, #1459)
+- Options: (a) each caller passes ranges to `variants`, as before; (b) the row holds them and `Spec.parse` checks them. Chosen (b): the box asks for variants from a row's ranges, and validation happens once at the boundary (canon A2). Plateau's finer rules (three values or more, neighbours a tenth apart) stay in `lab/plateau.py` and bite at `centre`; moving them to entry would make spec import the ladder's chain.
+
+### 2026-11-21 — proving every rule is a row (R-MONEY-45, #1464)
+- Options: (a) a new test (adds unit-test lines, main has no margin); (b) widen the existing parity test to rows and rules together. Chosen (b): zero net lines, one test, the failure names the rule.
+
+### 2026-11-21 — which rows get ranges now (B5, #1469, #1473)
+- RSI-2: options (a) every row whose entry and exit have their own settings; (b) also Faber, Weinstein, dual momentum. Chosen (a): those three publish one lookback shared by entry and exit, so ranging them apart makes six of nine variants rules nobody published and triples the luck count. They wait until `lab/variants.py` can tie two settings to one value.
+- Williams %R: options (a) lookback, (b) the two thresholds, (c) both. Chosen (b): entry and exit share one %R window and ranges allow one setting per block, so varying n in one block would split the window; (c) needs multi-setting ranges.
+
+### 2026-11-21 — one market for the weather table (R-RUNNER-371, #1481)
+- `weather.write` keeps one table, so the ladder job runs it on the US line (SPY) only. Options: SPY only, or a table per venue. Chosen SPY only (smallest step). The test drives `weather_line` directly, since a fixture database is heavy.
+
+### 2026-11-22 — intraday pricing lives beside the rules (R-RUNNER-354, #1488)
+- lab/intraday.py already held the rules and the claim named only it. Options: a new module (outside the claim) or add beside the rules. Chose the second; a later card may split it. No stop is modelled intraday: a 10% stop cannot be reached within a session.
+
+### 2026-11-22 — Keltner's ranges (B5, #1489)
+- Options: (a) 5/10/20 on both bands, as Donchian's row; (b) finer 8/10/12; (c) one band. Chose (a): meaningful spread, published 10 at the centre, nine trials keep the luck bar modest.
+
+### 2026-11-22 — weather names stay up/down (R-RUNNER-372, #1494)
+- `weather.named` keeps up/down so `by_weather` is unchanged. Rejected a new good/bad pair: it touches rung_regimes and verdict for nothing.
+
+### 2026-11-22 — Connors three-day ranges (B5, #1496)
+- Options: (a) entry run 2/3/4 and exit average 3/5/8, nine variants; (b) the 200-day filter too, 27. Chose (a): fewer trials for the luck test, same shape as ranged rows.
+
+### 2026-11-22 — a refused line is a row, not a crash (R-RUNNER-355, #1505)
+- A line whose bars the store cannot serve whole is a row saying "refused" and why. Options: crash the set, skip silently, refuse in the table. Chose the table, so nothing is hidden. Capital is the desk's CAPITAL as in other sets.
+
+### 2026-11-22 — Connors %b ranges (B5, #1503)
+- Options: (a) buy threshold only; (b) buy threshold, run and sale threshold together; (c) every setting incl. band and filter. Chose (b): 27 variants, published 20/3/80 centred; (c) would be 81+ trials and raise the luck bar for nothing.
+
+### 2026-11-22 — manifest line left alone (R-RUNNER-373, #1510)
+- The lanes guard allows only added manifest lines, so lab/history_bars.py's purpose line was not widened. Options: leave it, or loosen the guard. Taken (recommended): leave it; no guard loosened.
+
+### 2026-11-22 — momentum burst source (R-RUNNER-200, #1513)
+- Source: Bonde's momentum burst (a daily-bar idea, adapted to one-minute bars, stated in the docstring). Options: Crabel or Raschke patterns, but none is a one-minute burst. lab/ is 12,531 lines, under the 20,000 phase ceiling in BUDGET.json (the request's 12,000 is stale).
+
+### 2026-11-22 — variants count in the family first (B5, #1507)
+- Options: (a) enter the catalogue's variants into the EPON register now; (b) first make the count read `rule[settings]` names; (c) promotion. Chose (b): (a) would charge four ranged rules for trials never run and change eased verdicts before the grid chain runs them; (c) is held until R-RUNGS-7.
+
+### 2026-11-22 — Turtle Soup ranges (B5, #1521)
+- Lookback 10/20/40 (doubles and halves around 20, as Donchian), age 2/4/6; every age is below the shortest lookback so no variant is empty. Options: rungs-eponymous (needs a passed rule) or a B5 row; chose the row.
+
+### 2026-11-22 — intraday session is the UTC day (R-RUNNER-206, #1520)
+- Options: venue sessions via desk/venues, or the UTC calendar day of bar starts. Chose UTC day (simplest, matches the fixture); window 20 bars (card gave N only). Venue-aware sessions can follow. Promotion held until R-RUNGS-7.
+
+### 2026-11-22 — VWAP distance a fraction (R-RUNNER-356, #1523)
+- Options: fixed price distance, a fraction of VWAP, an ATR multiple. Chose 1% of VWAP: price-scale-free. Source: Berkowitz, Logue and Noser 1988 for VWAP; the rule is ours.
+
+### 2026-11-22 — Jegadeesh ranges, GRID asked for the rule book (B5, #1529)
+- Options: (a) wire variants into the ladder now (needs GRID's `lab/rulebook.py`); (b) enter variants in the register without running them (charges trials never run, breaks B6); (c) range more rows and ask GRID. Chose (c) (R-RUNGS-33). Clash with #1521 on Turtle Soup: kept main's gap [2, 4, 6] (landed, reviewed, passes the plateau test).
+
+### 2026-11-22 — Zanger and Bollinger ranges; rungs-promotion stays held (B5, #1527, #1538)
+- His ruling ("please always go with recommended to avoid waiting for me to attend"): rungs-promotion waits on R-RUNGS-7, so B5 was worked. Options for the next step: (a) wire variants into the grid chain (beyond a card, touches GRID's chain), (b) enter variants in a register now (charges trials never run), (c) one more row's ranges. Chose (c).
+- Zanger: its 50 days and 1.5x volume are the port's own reading, so it most needs neighbours tried; Faber, Weinstein and dual momentum need tied settings, passed over. Bollinger: options (a) its 20 days and 2 deviations, (b) the port's six months and exit, (c) all four. Chose (b): published settings fixed, 9 trials not 81.
+
+### 2026-11-22 — variants counted in their own set (B5, #1530)
+- Options: (a) enter every variant in EPON's register now; (b) a variants set of its own, run by the ladder. Chose (b): the plan names variants as their own family, and charging EPON for unrun variants would change its golden verdicts. Needs the ladder to run a variant cell, so `variants.find` is built here and GRID asked for the rule book half (R-RUNGS-33).
+
+### 2026-11-22 — scalping edge needed is gross of cost (R-RUNNER-357, #1532)
+- `edge_needed` = cost + T_PASS x standard error of the gains, as the request asks the edge needed to pass the cost.
+
+### 2026-11-22 — intraday layers (R-RUNNER-359, R-RUNNER-360, #1531, #1541)
+- Expansion compares a bar with EARLIER bars only (options: include itself; chosen: exclude, so a wide bar cannot dampen its own test). Opening range is time-based (30 min from the session's first bar), so a missing bar cannot shift it.
+- Volatility: MIN_SESSIONS=5, MIN_RETURNS=2; thirds by count of earlier values strictly below (options: interpolated percentiles; chose counts, no interpolation to hide).
+
+### 2026-11-22 — B5 variants, SCALP, intraday contest (#1535, #1543, #1544, #1546, #1550, #1551)
+- Promotion held: his standing ruling ("always go with recommended") keeps rungs-promotion back until R-RUNGS-7 is ticked and a rule has passed the ladder. Options: promotion anyway, B5 variants, rungs-eponymous. Took B5 variants (smallest step, no other lane's file); #1544 only restored SCALP after a conflict.
+- Set VAR has its own register, not EPON's (#1535): 84 extra trials in EPON's would change its luck-corrected verdicts mid-run. Own register keeps EPON's golden verdicts and names the family before it runs (B6).
+- Which settings to range: Kell the breakout length and exit (the 10/20-day averages define the setup); Bollinger squeeze the six-month look-back and exit (this port's reading); Minervini the pivot lookback and exit average, not the trend template (a definition, not a knob); Donchian fade 10/20/40 on both channels, the exit not 80 (a midpoint exit that long is another range). Fewer trials keep the luck bar honest.
+- Blind review skipped on #1543, #1546, #1551 (four to eight lines of data, held by the plateau test, seen failing; ten-minute cards) and on #1550 (card under ten minutes).
+- SCALP (#1544): a rule with no trades on a line shows FAULT (no spread), as INTRADAY does; cost column a dash.
+- Intraday contest (#1550): edges scored on bars where both layer and daily label are named (same bars, a fair contest); scoring is `lab.weather.edges`' rule restated on bar starts; folds are contiguous slices of bar pairs.
+
+### 2026-11-22 — B5 ranges finished, bracket refused (#1591, #1574, #1595, #1604, #1615)
+- Promotion held: his standing ruling ("please always go with recommended to avoid waiting for me to attend") keeps rungs-promotion back until R-RUNGS-7 is ticked and a rule has passed the ladder; B5 was worked instead.
+- Bracket in a row name (#1591): refuse in `Spec.parse` (A2: the bad state cannot be built) rather than a cleverer `variants.find` or leaving it.
+- A setting two places share (#1574): (a) range each place apart (9 trials, six of rules nobody published); (b) a joined key `entry+exit` moving one value in both; (c) leave unranged. Chose (b). On conflicts with #1578 and #1587 it kept the joined key and main's values (Mansfield 130/260/390).
+- Zweig (#1595): range the port's 230-session hold (115/230/345), not Zweig's published thresholds. Blind review skipped (3-line data change under the plateau test).
+- Darvas (#1604): `n` ranged 2/3/4 jointly over entry and stop, both read one set of boxes.
+- DeMark (#1615): range the setup length 9 (7/9/11) shared by entry and exit, not the countdown 13 (nine variants for little gain).
+- Montecarlo (#1597): an error row is skipped before its keys are read, no try/except; a later error row keeps the same cell's earlier good row, since `priced` refuses stale trades.
+
+### 2026-11-22 — rung map, import cycle, sizing block, RSI table (#1625, #1620, #1621, #1637, #1640)
+- What "built" means for the rung count (#1625). Options: (a) infer it from `rung_*` module names, which counts `lab/folds.py` as built though it declares no RUNG; (b) count only row modules that declare a RUNG. Chose (b): the map's own definition, and an overstated count is the old desk's failure (pattern 3). Rungs built is 4 of 12.
+- Breaking B5's cycle (#1620), by his standing ruling "always go with recommended": rungs-promotion stays held until R-RUNGS-7, so B5 was worked, because R-RUNGS-33 was blocked by a cycle in this lane's file. Options: move `find`/`variants` into `lab/spec.py`, or strip `lab/variants.py` to spec-only. Chose stripping (deletes two wrappers, adds nothing to a 400-line module). `Variant.setting` is typed like `Spec.Ranges`'s values rather than `plateau.Setting`, giving the alias a second home (pattern 8); accepted, as `lab.spec` already writes it.
+- Plan notes (#1621): B5's two notes collided in a merge; kept main's (rungs-b5, waits R-RUNGS-33) and pointed GC at it, one id for one box (pattern 8).
+- Form of the sizing block (#1637). Options: (a) wait for a sizing contest that does not exist (#1481's table is the market-weather contest); (b) invent a lab sizer; (c) the desk's own volatility rule in `desk/risk.py`. Chose (c): canon B2 and A4 settle it; (b) would be a second home, (a) a wait on nothing.
+- Where the RSI's known answers come from (#1640). Options: (a) ChartSchool's cs-rsi.xls RSI column, already on file; (b) a worked example from the Grimes text. Chose (a): no new fixture; Grimes stays the source for what ChartSchool does not print. Guard proven (A7): an RSI from a gain/loss ratio rounded to two places was refused at row 0 (70.50 against 70.53), and the out-by-one sweep refuses every row moved by 0.01.
+
+### 2026-11-22 — fast engine stop, variant rule, plateau step, pound door, clustered DSR, rung gate (#1616, #1655, #1660, #1672, #1673, #1676)
+- B5 vs the held promotion (#1616), under his standing ruling ("please always go with recommended to avoid waiting for me to attend"): rungs-promotion stays held until R-RUNGS-7 is ticked and a rule passes the ladder. Options: (a) wait for R-RUNGS-33 and do nothing; (b) prove the engine that will judge the variants agrees with the desk at every variant's settings. Chose (b): GC sweeps the variants on the fast engine; it found `held()` ignoring a firing stop (`clenow_momentum[entry.n=60,exit.n=50]`).
+- Where a variant's binding lives (#1655). Options: (a) decline, the rule book is GRID's; (b) write it in `lab/rulebook.py`, which the check refuses; (c) beside `find` in `lab/variants.py`. Chose (c): everything RUNGS can do in its own files, GRID's change is two lines. The class is `SpecRule`'s so the code key reads the real engine.
+- Plateau (#1660). Options: (a) close the PR until the claim widens; (b) land what fits, behaviour unchanged where no surface is given. Took (b). The NOT APPLICABLE key was dropped: it needed two ladder tests changed and read a fact from a rule's name (canon B3).
+- Pound gate (#1672). (1) `ask` required, or optional and raising when missing: chose optional-and-raise, as the card words the gate and it keeps `lab/transfer.py` type-clean until grid-door-pound. (2) Montecarlo's grid jobs: kept on the grid's own store, since held trades are checked against the bars that made them; moving them is the grid lane's card. Ladder jobs read the database.
+- Clustered DSR (#1673). Options: replace `judge(gains, trials, spread)` or add `judge_set` beside it. Added beside: replacing breaks `tests/unit/test_lab_rung_dsr.py`, outside the claim; one bar formula stays and a parity test pins it to `deflated`. Merging the two (decision e) is left to rungs-each-rung.
+- Rung gate form (#1676). Options: (a) a test that every rung module declares a RUNG, red today; (b) a ratchet pinning the eight off-path modules; (c) nothing until the merges land. Chose (b): green now, fails on any new dead rung, becomes (a) when the list is empty (canon A3, Part C). Every merge needs files outside the claim (lab/ladder.py, manifest.toml, target modules) and R-RUNGS-29.
+
+### 2026-11-22 — input gaps named before a set runs (#1680)
+- Where the gap check lives. Options: (a) in each rung's judge, (b) a pre-flight function per rung called by the set runner, (c) in the store. Took (b): faults are fixed at entry, never answered by a rung (decision d); the store's calendar check is DATA's.
+- Rates checked on every bar day of the window, or only trade days. Options: (a) every day, (b) trade days. Took (a): which days a trade reads is unknown until the rule has run, and a hole on a later trade day is the same fault; the wiring card may leave a line out instead of refusing the set.
+- A bar outside the calendar's years (before 1993, after 2029) raises loudly from `venues.sessions` rather than being skipped: no silent defaults (canon A2).
+
+### 2026-11-22 — plateau, luck gate, sets, indicators, published tests (#1702, #1706, #1707, #1711, #1714, #1721, #1740, #1742, #1749)
+- How a no-settings rule shows on the plateau rung (#1702). Options: (a) PASS with a "NOT APPLICABLE" reason on the table; (b) a new answer value in lab/rung.py; (c) drop plateau from both rungs. Took (a): visible, reviewed. Who may declare a rule fixed: the type checks the spec book, so a ranged row or a variant raises at the constructor (canon A2).
+- `plateau.of` (#1742): a bare rule name not in the spec book is FIXED (no settings); a bracketed name with no row is refused, since a bracket only names a variant. Options: refuse every unknown, or pass all as FIXED. Took the split.
+- Luck correction (#1714, L18 b): one correction, not two. Options: (a) keep both (needs t>=4.6, nothing passes); (b) deflated Sharpe the gate, Bonferroni rung report-only; (c) drop the luck rung. Took (b). The verdict still counts the luck rung in `every`: R-RUNGS-36.
+- Where the 1% lives (#1706): (a) folds.py beside `gaps`, (b) ladder_sets.py, (c) published*.py. Took (a), one home. Exactly 1% is published, over 1% is not; an empty set is publishable (refusing it is the runner's business). Blind review owed when wired.
+- Printed band column (#1707): (a) the Grimes book (prints no numeric band column), (b) StockCharts' free cs-bbands.xls. Took (b), rounded to four places; blind review recomputed all 23 rows.
+- Holding run (#1749): hold from bar 0, alternate, or from the first smoothed day. Took the first smoothed day, since Supertrend refuses to hold with no band. Window tables take the flag unused. rungs-blocks and rungs-fast-engine files untouched, per his standing "go with recommended".
+- Sizing block (#1711): editing the registry files was refused by the claim (pattern 21); landed only the step that fits, making the sizer a `Block`.
+- Published tests (#1721): figures kept as a record beside each rule in `published_epon.py` (not `reproduce.FIGURES`, outside the claim and refuses non-first-set rules); a separate `Search` enum to avoid an import cycle; a test of a different rule keeps its numbers but is never a candidate (canon B6).
+- Beta rung (#1740): chose deleting the empty module, the only step fully inside `lab/rung_*.py`; wiring or merging the other seven changes the ladder map outside the claim.
+
+### 2026-11-23 — luck gate, clustered lines, input gaps, reproduction, indicators retired (#1766, #1768, #1771, #1786, #1792, #1795, #1804, #1829)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend", 13 Nov), in all eight: rungs-blocks held (waits: operator), s4's run on it stopped, rungs-fast-engine held (shares lab/fast.py); lanes take boxes clear of lab/block_base.py, lab/blocks.py, lab/spec.py, lab/fast.py, lab/variants.py. Holding is runner ops' work.
+- Remaining indicator tables (#1766, #1795). Options: (a) buy a book or data (spending, his hard line, no); (b) only the local books (none print them); (c) free public spreadsheets or blog tables. Took record-where-we-looked and retire: blog tables contradict themselves, and working a table ourselves is not a published reference (STR-14). Supertrend stays pinned by known answers in lab/published.py.
+- Registry test (#1768). Options: (a) add a RUNG to an off-path module, (b) merge rung_bootstrap into rung_ci, (c) land only the in-claim preparation. Took (c): (a) breaks the ladder map's count (pinned at 4), (b) deletes a file the map names, both outside the claim (pattern 21). rung_stops is the stop-rule study, to be renamed out of rung_.
+- A line that never traded (#1771). Options: (a) count it as a clustered look, (b) keep it out of the deflated looks but in the luck tally, (c) refuse the set. Took (b): no trade, no Sharpe to have been picked; (a) refused any single-cluster set, (c) blocked ordinary sets.
+- Which rungs gate (#1792). Options: (a) one helper `verdict.every` skipping `deflated.REPORTED`, (b) special-case luck at each of three sites. Took (a): one home (canon A4).
+- Fault for the 1% stop (#1786). Options: (a) a cell with any rung FAULT, (b) each rung answer on its own, (c) the cell's one-rule answer. Took (a): (b) lets a 10% rate through, (c) is often WEAK or missing. Cells whose bars cannot be read stay their own error row (retried in 30 minutes, not answers). A dollar line with no rates refuses the whole set.
+- Faber's tolerances (#1804). Options: (a) a figure class in published_epon.py, (b) add the measures to `reproduce.Measure` and use `reproduce.Stated`. Took (b): (a) is two homes and an import cycle. Proposed before any run: CAGR 10.18 within 0.5 points, drawdown 42.24 within 3, invested 70 within 5.
+- Open position at period end (#1829). Options: (a) not counted, the pound sits flat (the module's one rule); (b) marked to the last close. Took (a); over 112 years one open stretch moves CAGR by hundredths; if Faber's figure misses on this alone, (b). INVESTED counts closes N, not N-1 gaps; both recorded.
+
+### 2026-11-23 — one verdict rule, L18 step 3, L20 wired, rung fold, holds (#1803, #1837, #1844, #1845, #1849, #1865)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend"), in all six: rungs-blocks held (waits: operator), s4's run on it stopped, rungs-fast-engine held too (shares lab/fast.py, #1849); lanes take only boxes clear of lab/block_base.py, lab/blocks.py, lab/spec.py, lab/fast.py, lab/variants.py. Options were hold rungs-blocks only, hold both, or widen the claim and build; took hold both. #1836 was already closed as superseded by #1843; reopening would duplicate a fold (pattern 16).
+- Wire or delete the scorecard (#1803). Options: (a) wire it as the one answer, (b) delete it and keep lowest-of-NAMED. Took (a): the box and easing 6 ask for it, the retail rung's test pins its signature. One rule with EASED off as well (no second rule kept).
+- Where yearly sits (#1803). Options: (a) a hard gate, (b) the scorecard's SHARPE_STOP. Took (b), reading `deflated.FLAG`, so 2.0 has one home.
+- Regime fairness (#1803). Options: (a) two bands (kills about two thirds of real t=3 edges), (b) three bands per state on the weather rung only (LAD-08). Took (b); the date-cut rung's golden verdict is untouched. A soft rung's FAULT: (a) FAIL, (b) FAULT. Took (b): a broken test says nothing of the rule (LAD-06). Merge conflict with #1792: kept main's `every` and added `gates` (soft rungs left out), one home for what holds a cell back.
+- Missing indicator tables (#1837). Options: (a) build from my own working and call it published (refused, STR-14, canon A5); (b) buy a book (spending, his hard line, no); (c) park with waits: operator (failure pattern 12). Took (c).
+- Which merge first (#1844). Options: (a) bootstrap into ci, inside the claim; (b) other merges needing targets outside the claim; (c) wire a rung, changing golden verdicts. Took (a). Its tests stay in their own file (the map allows one test file per rung), and a FOLDED pin fails once anything in lab/ calls `rung_ci.bootstrap` (canon Part C), driven red by a planted caller.
+- Where the rule's set is judged (#1845). Options: (a) each set runner calls `deflated.judge_lines`; (b) `verdict.Pool` judges once per rule and hands each cell its judgement. Took (b). `family` stays beside `among` until the three outside callers pass `among`.
+- What "not published" means (#1865). Options: (a) write no table and delete a stale one; (b) write it with a `## NOT PUBLISHED` section and a red exit. Took (b): faults stay visible, the red exit still stops users, the pinned EPON table test keeps its heading. The pre-flight sits in `_pooled` (inside the claim), covering all three pooled doors.
+
+### 2026-11-23 — shuffle on hard gates, paper gate opened, full trial count, stop study renamed (#1869, #1876, #1895, #1901)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend"): rungs-blocks and rungs-fast-engine held (waits: operator); rungs-epon-first held while R-RUNGS-38 is open (the monthly line with its own calendar is desk files outside the claim); rungs-eponymous waits: operator.
+- What the shuffle waits on (#1869). Options: (a) the hard gates before it alone, (b) those plus yearly, (c) all of NAMED as before. Took (b): a yearly Sharpe over 2 is a hard stop whatever the rungs say, so skipping the shuffles there costs no verdict; (c) let a soft market rung kill cells through the back door.
+- The market test (#1869). Options: (a) keep FAIL, which held only because of the leak, (b) pin the one rule's exact answer. Took (b): on that fixture the folds are THIN, so THIN. A FAIL on any soft rung alone is pinned to FAIL through `one_answer`; nothing weakened.
+- Who may graduate to paper (#1876). Options: (a) only the desk's five, (b) the five and every eponymous rule. Took (b): the box names eponymous rules beside others, and his 22 Nov standing orders ask for every agreed paper strategy. Admitting a rule trades nothing by itself; the desk's mapping decides.
+- Reproduction unrun (#1876). Options: (a) refuse every unrun, (b) excuse it for all, (c) excuse it only where no author's test binds the rule. Took (c): (a) shuts every rule out for ever, (b) lets Faber through unreproduced.
+- Next step with no passed rule (#1895). Options: (a) wait, (b) the cap of ten side by side (no caller yet), (c) the full-trial-count check in the one gate. Took (c): a stale line judged at a smaller count would otherwise pass; no new module. A blind review found nothing blocking; its two non-blocking points (missing count read as 0, a null count raising TypeError) were fixed.
+- Which merge (#1901). Options: (a) a merge (dsr into deflated, etc.), needing R-RUNGS-29 and targets outside the claim; (b) rename the stop-rule study out of rung_. Took (b): smallest green step lowering the gate (six to five off-path); a pure rename, no blind review.
+
+### 2026-11-23 — each ladder cell among its own rule's lines, benchmark merged, promotion on the one rule (#1924, #1934, #1942)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend"): rungs-epon-first held while R-RUNGS-38 is open; nothing to act on.
+- What a basket is charged (#1924). Options: (a) the rule's ever-entered family (the count being deleted); (b) nothing, one look; (c) one look per basket the set judges. Took (c): a basket is picked from the set's baskets, so their count is its honest family, and it never grows with abandoned runs (L18, decision b).
+- Lines of one rule on different windows (#1924). Options: (a) refuse the set, so every cell of the rule errors; (b) align on the span of all windows. Took (b): the box asks for it.
+- rung_benchmark (#1934). Options: (a) wire it as a second excess-over-market judge; (b) merge it into market by deletion; (c) leave it. Took (b): plan decision e rules it, market does the same job on the path and also measures beta, and a second code path for one job is forbidden (canon A2, B2). Raw holding is still reported by lab/holding.py.
+- The declared regime rung in `every` (#1942). Options: (a) a hard gate, so one thin half kills a cell; (b) leave declared rungs out of `every`; (c) its WEAK is soft and its FAIL still stops. Took (c): the box scores regime with MAX_WEAK, and a FAIL must still stop a cell. `verdict.gates` now leaves out only a GRADED rung's WEAK; for `judge`'s own cell nothing changes, as `every` also needs PASS.
+- Promotion's yearly stop (#1942): read from the line's yearly rung (the line holds no Sharpe figure); a yearly rung that is not PASS is the stop. The review's blocking hole, the candidate never reading the line's `every`, is closed.
+- Scribe #1943 was closed on a wrong reading (#1952): #1924 landed as 2dc2522c (the train squash-merges, so GitHub shows it closed). Scribe #1954 restored with its fold. Options: (a) restore, (b) close again. Took (a): every folded PR is on main.
+
+### 2026-11-23 — missing pound day named, placebo dropped, pound read pinned (#1951, #1961, #1966)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend"): rungs-epon-first held while R-RUNGS-38 is open; the monthly line with its own calendar needs desk files outside any RUNGS claim, so it stays under that box's Remains.
+- A missing pound day (#1951). Options: (a) keep refusing the whole set (L20 as written), (b) name it in the cell's reason, (c) fill it inside the ladder. Took (b): the box asks for it, and the cell's key carries the rates, so the cell is judged again once the one writer mends the day. (c) is forbidden: mending happens at entry, never in a rung. Bar gaps still refuse the set. The pooled path (`ladder_sets._pooled`, line 275) still refuses: outside the claim.
+- The placebo rung (#1961). Options: (a) move the block method into shuffle.py (wider claim, a second method for one question); (b) delete the unwired duplicate, so shuffle is the one home of the timing question (canon A1.3, failure pattern 8); (c) leave it. Took (b): dead code, git keeps it. Lost: placebo kept each fortnight whole, where shuffle reorders single days. Net 299 lines deleted.
+- Pound read (#1966). Options: (a) end with no change, (b) pin the read half in a test inside the claim, (c) edit lab/ladder_sets.py anyway. Took (b): (c) breaks the claim (failure pattern 21), and (a) leaves "reads it from the stored DEXUSUK series" unproved.
+- Scribes #1952 and #1954: #1952 closed scribe #1943 on a misreading; #1954 restored the fold, as every PR it folds is on main (squash-merged).
+- rungs-pound-gap's claim gap (runner ops, 23 Nov, taken by his standing ruling "please always go with recommended to avoid waiting for me to attend"). Options: (a) keep `waits: operator`, (b) widen the box's files to lab/ladder_sets.py and tests/unit/test_lab_ladder_sets*.py. Took (b): the remaining line lives in lab/ladder_sets.py, and the wait was only for the claim.
+
+### 2026-11-23 — rung merges' claims named; scribe #1984 closed (#1974)
+- Rung merges (#1974). Options: (a) move rung_sample/rung_dsr and break tests outside the claim, (b) a second, weaker deflated rung on rung_dsr (a duplicate, canon A2), (c) name in the rung map the claim each merge needs. Took (c).
+- Scribe #1984 conflicted with main: #1976 had folded #1951, #1961 and #1966, and runner ops had already widened rungs-pound-gap to lab/ladder_sets.py and its tests. Options: (a) rebase #1984, (b) close it and fold only #1974 here. Took (b): one home per fact, no double rows.
+- Scribes #1965, #1976, #1987 (23 Nov): each restored over main by keeping main's text and adding only the fold main lacked (one home per fact); rungs-epon-first stays held on R-RUNGS-38 under his standing ruling ("please always go with recommended to avoid waiting for me to attend").
+
+### 2026-11-23 — pooled set names a missing pound day, dsr merged into deflated, last merges' claims named (#1992, #2010, #2020)
+- Standing ruling taken for him ("please always go with recommended to avoid waiting for me to attend"): rungs-pound-gap's claim gap acted on inside the widened claim; rungs-each-rung held (waits: operator) until runner ops widen its files (R-RUNGS-41).
+- Pooled pre-flight (#1992). Options: (a) call `ladder.preflight` from `_pooled.go` (one pre-flight for both set runners, canon A1.2); (b) duplicate the unrated filter in ladder_sets (a second code path, refused by A2). Took (a). The test sits inside the existing pooled-set test (unit-test lines guard).
+- Merging dsr (#2010). Options: (a) keep rung_dsr's caller API (trials, spread) as a new public function in deflated; (b) delete it and prove rung 7 through the functions `_deflated` already uses. Took (b): the API had no caller (A1.3, A4). The refusal of a bad count or spread moved to `best_by_luck`.
+- The re-issued dsr card (#2020). Options: (a) busy work inside the claim; (b) correct the rung map and say Waits. Took (b) (failure patterns 12 and 22): sample and retail merges break tests outside the claim; pattern 21 forbids drifting it. Request R-RUNGS-41 asks runner ops to widen the claim.
+
+### 2026-11-23 — survivorship bias per listed line (#2061)
+- Where several research lists name a line, the first in the mapping is used (options: first, or the worst bias; first is the simple one and deterministic). A first day before the record starts is clamped to `members.FIRST`, otherwise `members.on` raises.
+
+### 2026-11-23 — the sizing block registered (#2097)
+- Sizers live in their own registry `SIZES` beside `BLOCKS`, not inside `BLOCKS` as the box wrote. Options: (a) inside `BLOCKS`: turns `tests/unit/test_lab_fast.py::test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position` red, a file outside this claim, and wrong anyway (a sizer never fires, so it has no fast firing to match); (b) a sibling registry, one home for sizers, the spec reading both. Took (b).
+- A spec's size is optional and never ranged (no `lab.variants` change). Options: required (breaks every catalogue row, outside the claim) or optional. Took optional; a row without one is sized as today.
+- Runner ops' ruling, taken for him by his standing ruling ("please always go with recommended to avoid waiting for me to attend"): rungs-pound-gap's claim gap needs lab/ladder_sets.py and tests/unit/test_lab_ladder_sets*.py, outside this claim; left to the card that holds them.
+
+### 2026-11-23 — rungs-eponymous handed out with nothing to graduate
+- Read on the research store (23 Nov 21:5x): EPON.jsonl holds 0 PASS (FAIL 124,585, FAULT 318,066, THIN 57,489); the grid-transfer set's 43 PASS are PRE-REVIEW transfer scores, not the eleven rungs. Its after: link rungs-trustworthy is unticked. Options: (a) build the cap of ten on paper in lab/promotion.py now, with no caller; (b) record and hold. Took (b): uncalled code is dead code (canon A1.3, A4), and the gate a candidate passes is built (#127, #1256, #1876, #1895, #1942).
+- Runner ops' ruling, taken by his standing ruling ("please always go with recommended to avoid waiting for me to attend"): rungs-pound-gap's claim already holds lab/ladder_sets.py and its tests (PLAN); nothing left to act on.
+- Handed out again (23 Nov 22:2x, failure pattern 12): EPON.jsonl unchanged since 21 Nov (804,450 lines: 0 PASS, FAIL 124,585, FAULT 318,066, THIN 57,489, the rest load errors). Options: (a) `Waits: operator` (parks on him, against his 22 Nov ruling); (b) ask runner ops to hold a box whose after: link is open. Took (b).
+
+### 2026-11-24 — rung_sample and rung_retail folded; the bootstrap's wiring (#2140, #2151, #2161, #2173)
+- Where the stated rate lives (#2140): lab/luck imports lab/rung, so rung 1 cannot compute luck.tail at import without a cycle. Options: (a) STATED in rung.py by an import inside a function, (b) STATED in luck.py (not claimed), (c) `noise_band` in rung.py and STATED as the calibration test's constant, its only reader. Took (c): no cycle, no inline import, the constant is fixed at load before any monkeypatch, so the broken-copy test keeps its meaning.
+- Where retail lives (#2151): (a) give it a RUNG (impossible: the registry hands a rung only the first rung's verdict, retail needs the market's days), (b) lab/verdict.py (outside the claim, already the busiest module), (c) lab/basket.py beside its only caller. Took (c). Blind review skipped: a pure move, test bodies verbatim.
+- Where the bootstrap is wired (#2161): (a) a special case for ci in `ladder_parts._declared`; (b) widen `Rung.judge` to take the first verdict with the bars and rates, so ci answers on the interval and the block draw together; (c) carry bars and rates on `rung.Verdict`. Took (b): one interface, no special case, a Verdict stays the priced trades alone. #2173 landed it (R-RUNNER-503): a bootstrap FAIL on an interval PASS is DOUBT, not FAIL, by LAD-08/LAD-06; its entry is in docs/DECISIONS.md.
+- Runner ops' claim gap for rungs-pound-gap (lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py), taken by his standing ruling "please always go with recommended to avoid waiting for me to attend": (a) edit those files in a rung card, (b) leave the box to its own card. Took (b): the files are already named in PLAN's claim, so the gap is met; one objective per session (A8). Same answer in #2140, #2151, #2161, #2141.
+
+### 2026-11-24 — the ladder's blind review; rungs-eponymous held again (#2174, #2141)
+- #2174: a read-only blind review of the whole ladder found no blocking defect (no look-ahead, uncosted result, fold off-by-one or failed cell counted as pass). Two small defects in lab/ladder_sets.py were fixed though not blocking, as they sit in the claim: a pass stopped by the runner's STOP crashed the table (now it returns the stop line and writes no table), and the survivorship line counted every line as uncorrected (now only those no list names). The row trial count against the count each answer is deflated by (ladder.py:356, `pool.among`) is left as is: a ruling on L18, not a bug.
+- #2141, how to hold rungs-eponymous (EPON.jsonl still 804,450 lines, 0 PASS, unchanged since 21 Nov; second hand-out, failure pattern 12). Options: (a) `Waits: operator` (parks paper work on him, against his 22 Nov ruling); (b) build the cap of ten on paper with no caller (dead code, A1.3); (c) record it and ask runner ops to hold a box whose after: link is open (R-RUNGS-42). Took (c).
+
+### 2026-11-26 — the rung gate reads waiting is empty; FOLDED pin deleted (#2183)
+- Runner's ruling "claim gap rungs-pound-gap needs lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py", taken by his standing ruling "please always go with recommended to avoid waiting for me to attend". Options: (a) edit lab/ladder_sets.py here, (b) record it met. Chose (b): rungs-pound-gap's files already name both and the box is ticked by #1992 (the pooled set runs `ladder.preflight`); nothing is owed.
+- FOLDED pin in the registry test. Options: (a) keep it, (b) fix its search string to `bootstrap(`, (c) delete it and pin the map instead. Chose (c): its own words say take it off FOLDED once wired, and wiring is proven by test_lab_rung_ci's behaviour test; a text search for a call is weaker (failure pattern 10), while the map pin keeps the docstring from drifting back to "unwired" (pattern 18).
+
+### 2026-11-26 — pooled-set pin; known-answer kit half built; rungs-pound-gap left (#2189, #2175)
+- Runner ops' claim-gap ruling for rungs-pound-gap (needs lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py), taken by his standing ruling "please always go with recommended to avoid waiting for me to attend". Options: (a) build it in #2189, (b) leave it for a card whose claim names those files. Chose (b): the claim lacks the files and the session's objective was restoring #2189.
+- The known-answer kit's edge assertion (#2175). Options: a red test (refused), xfail (forbidden, pattern 4), pin today's state (taken: edge heard, not yet forward). Restored by a pure git mv, since only the name broke the lane guard. Tighten once L17 wires `plateau.of`.
+
+### 2026-11-26 — the whole-ladder blind review; rungs-pound-gap already met (#2218)
+- The claim gap rungs-pound-gap (runner ops, asked again 26 Nov: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py). Options: rebuild it, or record it met. Chose met: #1992 made `_pooled.go` call `ladder.preflight` (lab/ladder_sets.py:296), pinned by test_lab_ladder_sets.py:194. His words: "please always go with recommended to avoid waiting for me to attend".
+- How to detect a stopped pass. Options: compare the answer text inline; one constant both modules read; a typed return from `go`. Chose the constant `ladder_pool.STOPPED`: one home, smallest change; a typed result touches every `go` and its fakes (the debt in failure pattern 14).
+- The reviewer's three non-blocking findings. Options: fix here or record. Chose record: they change published counts and cache keys, not a verdict, and the first needs lab/verdict_parts.py, outside the claim.
+
+### 2026-11-26 — the shuffle rung stops once a trial cannot pass (S3, RUNGS lane)
+
+The shuffle rung passes a trial only when at most 5 of its 101 (itself and 100 shuffles) do as
+well. Once a sixth does, no shuffle left can change the answer, so the rung stops there instead
+of running all 100: a failing trial costs as few runs as it needs, a passing one the same 100.
+Options: run all 100 and report the exact share (as before); stop at six and report "at least 6
+of 101" (chosen: the PASS/FAIL answer is identical by construction, and the overnight EPON run
+is about 20 rules of mostly failing cells). The text changes: a FAIL's reason now says
+"its share among them at least 6 of 101" where it gave a figure such as 0.683; a PASS's reason
+is unchanged; a trial of under two trades, never shuffled, says "1 (under two trades: no shuffle
+run)". A FAIL's exact share is no longer recorded anywhere; nothing reads it. No threshold or
+answer changes. Proven by
+`tests/unit/test_lab_shuffle.py::test_a_shuffle_stopped_once_it_cannot_pass_answers_as_the_full_one`
+(the early answer equals a full run's on a passing and a failing walk) and
+`test_five_as_good_passes_the_sixth_fails_and_stops_there` (the edge, ties and None scripted).
+
+### 2026-11-27 — set 1 publishes; the stress reason names untested episodes; secondary figure for RSI-2 (#2257, #2254, #2273, #2266)
+- Claim gap rungs-pound-gap (runner ops asked in #2254, #2256, #2257, #2266, #2273: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py), under his standing words "please always go with recommended to avoid waiting for me to attend". Options: edit those files in a session whose claim lacks them (refused; failure pattern 21), or hand it on. Taken: hand it on; rungs-pound-gap is ticked on main (#1992), so runner ops only widens the card's claim if a session is still wanted. rungs-epon-first stays held until R-RUNGS-38 (#2273).
+- Survivorship note for set 1 (#2257). Options: (a) leave it off, (b) name every line "not corrected". Taken (b): set 1 trades each rule on its declared lines over the whole window, so saying none was corrected is the honest line.
+- Golden row change (canon B5, the desk approves, his 22 Nov ruling; #2254, recorded #2273): the fixture book's first row's stress reason changes from "...the limit is 2,000.00" to "...the limit is 2,000.00; untested: the 2008 crash". The fixture history starts after October 2007, so 2008 was never tested and the old text hid it; the answer (PASS) and every number stay.
+- Untested episodes are named, not turned into WEAK/THIN (#2254). Options: (a) name them, answer unchanged; (b) mark the rung WEAK when any episode is untested. Taken (a): it is what R-RUNNER-550 asks, and (b) is a rule change a line listed after 2008 would fail forever.
+- #2270 duplicated #2254 (#2273). Options: rebase it (leaving only the DECISIONS lines) or close it and carry the record in one clean change. Taken: close it.
+- RSI-2's stand-in replication (#2266). Options: Empirica Lab (the exact rule on SPY, 1993-2026), Backtrex (shorts, a stop, a 200-day exit), Loomi.Ai (also exits on RSI over 70), Trading Time Machine (Nasdaq 100, extra entry condition), Quant for Free (RSI under 5, S&P 1500). Taken: Empirica Lab, the only one running the rule as coded on a market the desk holds; the rest are named in `SECONDARY`'s docstring as rejected. Only printed numbers are filed (no computed per cents). Measure keys stay strings because `reproduce` imports `published_epon`; moving `Measure` to a shared module is later work. No blind review: no money path, no verdict code.
+
+### 2026-11-27 — the trials key sees the catalogue row; the regimes cut; the real shuffle in tests (#2262, #2278, #2256)
+- Trials hash (R-RUNNER-551, #2262): the catalogue row joins the rule hash only for rules made from a row (SpecRule, `row[settings]` variants), the tape key's own condition. Rejected: hashing every named row, which would recount Python rules whose row is not their code.
+- Regimes (R-RUNNER-552, #2278): a tradeless half is THIN only when the whole record traded (a whole with none stays FAULT). Options: change `rung.decide` (outside the claim) or map it in this rung. Taken: in the rung.
+- Real shuffle (R-RUNNER-548, #2256): options were editing ladder_sets files (refused) or handing on; handed on. A branch conflict (old whole-file line-ending rewrite of test_lab_ladder.py) was resolved by taking main's file and re-applying the two edits, so the diff carries only the change. Remains: the pooled test is slow (~18 min on a busy PC); a cheaper real shuffle needs lab/shuffle.py.
+
+### The ladder's hold stays until the speed work lands (his ruling, Fri 27 November 2026, 08:4x)
+
+Asked whether EPON should start on the rungs already landed, his words through the chat seat:
+"No, keep the hold". `job-ladder.hold` stays in the runner's state, and EPON waits on the
+critical path: E4 (#2226) and E5 (#2232) land first, `lab/ladder.py` is split so the new rungs
+stop waiting on one hub file (E16, E17), then E8, E11, E12 and E13 each in its own module and
+test, and the E20 blind review after E13. The check: the runner starts no ladder job while the
+hold file exists. Recorded by runner ops 241 for coordinator 240.
+
+### 2026-11-27 — the pool's tape test, variants proved by base, a catalogue row without Python, the Keltner tie, the phone summary (#2293, #2302, #2295, #2309, #2315, #2320, #2312)
+- Windows-red pool test (#2293). Options: (a) force "spawn" in the pool and rework every pool test that patches state; (b) warm the cell's units in-process in this one test; (c) leave it. Took (b): canon A3, smallest fix at the root. (a) is recorded as found, not fixed.
+- Claim gap rungs-pound-gap (#2293, #2302, #2315, #2320), under his standing "always go with recommended": already met on main (#1992, `_pooled.go` calls `ladder.preflight`); options widen or rebuild or verify; verified, nothing changed. rungs-epon-first stays held (waits: R-RUNGS-38).
+- Variant to base (#2302). Options: (a) `proven` reduces `rule[settings]` to its base, as `rulebook.row` does; (b) each variant its own publication. Took (a): the known answers prove the code, not the setting. #2302 had gone red on a Claim line carrying instruction text; corrected and re-run, not closed.
+- Catalogue row with no Python file (#2295). Used `rulebook._made`, the spec maker, not `rulebook.rules()`, which reads only the default catalogue and would drop a custom book's rows.
+- Zweig ratio bars (#2309). A session with no advance and no decline is left out: options were a 0.5 bar or a gap; left out so nothing is invented.
+- Keltner tie (#2315). The desk's block (Decimal division, buys at the tie) or the fast engine (exact sums, does not)? The fast engine, by "a close over the upper band" and canon B4; fix the desk's `_Keltner.see` at the source (A2). Extending the book parity test now with Keltner rows skipped was refused: a skipped row is a set-aside test (pattern 4).
+- No Telegram key when a set finishes (#2320). Options: (a) skip quietly; (b) say `telegram: NOT TOLD` and end 1; (c) crash before judging. Took (b), canon A4; the table is written first. A sqlite fault on the message record raises. The runner must pass TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID.
+
+### 2026-11-27 — R-GRID-9's GRID half handed back to GRID (R-RUNNER-565)
+- The daily audit (R-RUNNER-565): #2302 ticked R-GRID-9 whole, but only RUNGS's half (`published.proven` proves `rule[settings]` by its base rule) landed; `rulebook.specs()` carrying ranges is in GRID's lab/rulebook.py. Options: (a) leave the tick and let GRID find it, (b) build it here (another lane's file, pattern 21), (c) open GRID's half as its own request. Took (c), under his standing "please always go with recommended to avoid waiting for me to attend": one box per piece of work, so the runner's done list closes only what landed (pattern 22).
+- R-RUNNER-566 declined: the branch and claim guards are not RUNGS's files. R-RUNGS-46's wiring is met on main (#2226: `verdict.judge` builds the plateau itself); its tightening rides open #2232 and #2237, never rebuilt (pattern 16).
+
+### 2026-11-27 — the rung map leaves the ladder's docstring (R-RUNNER-571, RUNGS, Builder R)
+
+The rung map and its "rungs built: n of m" count lived in `lab/ladder.py`'s docstring, so every
+new rung had to edit the file most RUNGS cards claim (failure patterns 16 and 18). They move,
+unchanged row for row, to `lab/ladder_map.py` as data (`MAP`, `rows()`, `rungs_built()`);
+`ladder.rungs_built` stays the name its callers use. Options for the home: `lab/rung_map.py`
+as carded, or `lab/ladder_map.py`. Chosen: `lab/ladder_map.py`, because `rung.found` reads every
+`lab/rung_*.py` as a rung's own module, so a `rung_map` would be named an unwired rung on every
+cell (why #2380 was red and closed). Counts unchanged (6 of 14); no answer changes. Every kept
+cell is judged once more, as after any edit of `lab/ladder.py`. Proven by
+`tests/unit/test_lab_ladder_map.py::test_the_ladders_docstring_holds_no_rung_map_so_a_new_rung_never_edits_it`
+and the map tests now reading `lab/ladder_map.py`, seen red on main (no module).
+
+### 2026-11-27 — claim gap rungs-pound-gap recorded as met, five times over (#2328, #2345, #2348, #2358, #2383, #2402, #2411, #2425, #2428)
+- Runner ops asked for rungs-pound-gap's claim to be widened to lab/ladder_sets.py and tests/unit/test_lab_ladder_sets*.py, and held rungs-epon-first on R-RUNGS-38. Options: (a) edit those files from an unrelated claim, which the check refuses and which builds the work twice (pattern 16); (b) record it as already met. Took (b), by his standing words "please always go with recommended to avoid waiting for me to attend": #1992 is on main (`_pooled.go` calls `ladder.preflight`), the box is ticked, and PLAN's files line already names both files. The STATUS line asking runner ops to widen it is dropped.
+
+### 2026-11-27 — known-answer kit: record the blockers, tighten nothing (#2328, #2402)
+- Tighten the edge assertion now? Options: (a) tighten here, (b) leave it to #2326 and file what blocks. Took (b) in #2328: #2326 holds the same file, and "goes forward" cannot pass while reproduce is unrun (`verdict_parts.goes` needs `unrun == {}`), so R-RUNGS-48 asks for reproduce judged on determinism or declared not applicable.
+- In #2402 (probe on the 6,200-day walks): fit FAILS (the planted rise follows any trend; supertrend_10_3 moves 0.91) and liquidity FAILS (the fixture's volume is 1), and 16 lines took over ten minutes. Options: (a) lengthen the walks and assert PASS, which cannot be green; (b) write the blockers in the kit's docstring. Took (b) by the stop rule (A8). The later crowd edge (L15b, Builder R2) answers it.
+- #2328's restore: red was `step (unit 2/5)` CANCELLED, not a test. Options: close, or bring up to date and re-run. Took the second (docstring-only change).
+
+### 2026-11-27 — catalogue rows pinned by fingerprint; deletion left to MONEY (#2345, #2383, #2425)
+- Proving identical trades once a twin is deleted. Options: (a) keep every Python file forever, against the box; (b) rely on each row's hand-written cases, too weak (a few bars, not the fixture's trades); (c) pin a 16-hex sha256 of each row's fixture decisions, taken while the twin matched. Took (c), a golden in B5's sense: a changed hash is a changed rule and needs its reason here.
+- Not deleting the files here, though the names fit this claim. Options: (a) delete the 19 and edit their importers (manifest/money.toml, desk/intraday.py, lab/rulebook.py, lab/ladder*.py, lab/published*.py, seven tests: all outside the claim, pattern 21); (b) land the in-claim step and name the rest. Took (b); MONEY's money-epon-room holds seven of them, and the zoo's eleven go only when it runs rows (R-RUNGS-51).
+- "Zweig waits on breadth data" (#2425). Options: leave waiting, or treat parity as met. Met: the row reads ratio bars from `lab.spec.ratio_bars`, so parity on the fixture needs no breadth store; real breadth data matters only to judging on real prices (R-RUNNER-557). No id ticked: the box also says the Python files are deleted.
+
+### 2026-11-27 — Keltner exact ties: the fast engine is right (#2348, #2411)
+- At an exact tie which engine is right? The fast engine, which works in whole numbers and says "not beyond"; the desk's `_Keltner` divides by 3 in decimals and rounds a tie into a fire. Strict "over/under the band" must not depend on rounding at the 26th decimal (B4). Copying the rounding into the fast engine was rejected; the fix is in lab/blocks.py (R-RUNGS-49).
+- Land the full-fixture parity with Keltner left out? No: a special case for a test input (A3). #2411 lands the check with the desk's rounding pinned in `DESK_ROUNDS`, a list that can only shrink, and leaves rungs-fast-engine open, since the two engines do not yet match. Variants run on the first series only (walk 36 ties too; all series take 54 s).
+
+### 2026-11-27 — set 2 published from the grid's study file (#2358)
+- Options: (a) call `lab.transfer.main` from the ladder door, which needs store and folders the runner chooses and writes the study from a second place; (b) read its finished results file. Took (b): one writer of the study (GRID's); the ladder publishes and tells (LAD-09). "Goes forward" for set 2 is always none: the study is PRE-REVIEW, a PASS there is counted, never promoted (B6).
+
+### 2026-11-28 — a stale market under a basket is a named FAULT (#2428)
+- A market with bars ending before the basket's last sale. Options: (a) drop the retail rung silently (pattern 10); (b) judge only to the market's last bar, a different trial; (c) FAULT the retail rung naming the gap. Took (c): it fails loudly, keeps the rule from going forward, and the table is still written.
+- A market the keeper refuses (`keeper.Stale`) counts as one holding no bars, caught narrowly in `_against`, never broadly. Pound-gap's claim widening stays runner ops' (one objective, A8).
+
+### 2026-11-28 — the overnight holding lives in the rule's spec row (#2513)
+- Where the holding lives. Options: (a) a `judge` argument, (b) the rule's own spec row, read by the rung. Took (b): one home for the fact (pattern 8); (a) was the restored branch's choice and a blind review showed it silently ignored at every caller.
+- Land although the box note said "held until the EPON re-run has finished". Options: wait, or land. Took land: additive, no catalogue row names `overnight`, so every existing verdict is priced by the unchanged path.
+- The planted-stop return (G2) for overnight trades is a sale at the stop's level next morning: conservative, one model for every trade; revisit when row 101 is judged.
+- Runner ops' claim-gap order for rungs-pound-gap (`lab/ladder_sets.py`) taken by his standing ruling "always go with recommended"; those files are outside this claim, nothing changed (the box is ticked, #1992).
+
+### 2026-11-28 — the eponymous test accepts spec-only rows (#2514)
+- How to compare rows when the families differ. Options: (a) compare whole files (breaks once a file is gone: `trials` is the family's size), (b) filter to the Python rules and set `trials` to one value before comparing, plus check every row's trials equals the full family. Took (b): keeps "same names give the same rows" and still checks the trial count.
+- Runner ops' claim gap for rungs-pound-gap, taken by his standing ruling ("always go with recommended"). Options: (a) record it met, (b) edit PLAN outside the claim. Took (a): the box on main already lists both files.
+- Blind review not run: a test-only change, no lab/ladder, verdict or rung code.
+
+### 2026-11-28 — every_close as a new entry name, row waits (#2523)
+- Add row 101 now with an every-other-close stand-in, or land the block and wait? Waited: a control that trades half the nights is a false baseline (canon A5), and STATUS bars row 101 from naming `overnight` before lab/cell.py reads the holding. Request R-RUNGS-53 to GRID.
+- A new ENTRY name reusing `Always`, rather than letting an entry name a filter block: spec.py refuses a block of the wrong kind, one class serves both.
+- Claim gap for rungs-pound-gap: neither file is in this claim, so nothing changed; runner ops closes it against #1992. Blind review: APPROVE at 0c8f443b.
+
+### 2026-11-28 — variant parity pins known Keltner ties, Zweig left out (#2524)
+- Keltner disagreements. Options: (a) fix the desk's rounding in lab/blocks.py, (b) pin them as known ties that may only shrink, as test_lab_fast does. Took (b): blocks.py is outside the claim, and each tie was proved an exact tie first, so no real disagreement is excused.
+- Zweig's breadth-thrust variants are out of the parity test: the fast engine has no breadth firing, so there is no second engine to hold them to.
+- Claim gap for rungs-pound-gap: options (a) edit the files here, (b) record it for runner ops. Took (b): a drifting claim is failure pattern 21.
+
+### 2026-11-29 — a named hole is left out, never waited for (#2551)
+- How the pre-flight treats a hole the greenkeeper names as held by no source (his 28 Nov: "if there are gaps then the greenkeeper process needs to backfill them all"; his standing ruling: "please always go with recommended to avoid waiting for me to attend"). Options: (a) keep refusing: no fill ever opens the set; (c) pass it like a suspension: refused by blind review, since a line's own missing days would be judged across unseen; (b) leave the line's cells out, each named in the table and the closing line, and judge the rest. Took (b): nothing is judged across a hole and nothing is invented; lines are left out by their data, never their results.
+- One home for the mark: `lab/market.py` (`HOLES_FILE`, `named`), validated on entry; with no file nothing is named, so every hole refuses as before.
+- Runner ops' claim-gap ruling for rungs-pound-gap, taken under "always go with recommended": recorded as met (ticked on main, #1992), no change.
+
+### 2026-11-29 — the old desk's families listed; QUARRY rows held back (#2557)
+- Runner ops' claim gap for rungs-pound-gap (needs lab/ladder_sets.py and its tests). Options: (a) edit them here; (b) leave them to that card, whose files line already names both. Took (b): outside this claim, and the check refuses them.
+- Where the families come from. Options: (a) the predecessor's folders; (b) the desk's own notes copy. Took (b): the predecessor's folders are not touched, and the quarry is read, never run.
+- QUARRY rows and set EPON. Options: (a) loosen the published-twenty tests (weakens a test to get green, canon A3); (b) land the rows with EPON's list changed (needs files outside the claim); (c) hold the rows until EPON leaves QUARRY rows out. Took (c). The mark stays the source opening "QUARRY <family>:", since `Spec.parse` refuses an extra field.
+- Which technical rules: only those the existing blocks express as their authors wrote them; the Turtles' 55/20 system is a Donchian variant, not a second row.
+
+### 2026-11-29 — how a row is marked QUARRY, which rows first (#2576)
+- Runner ops' claim gap for rungs-grid-chain (needs lab/chain.py, tests/unit/test_lab_chain.py), by his standing ruling. Options: (a) edit them here; (b) widen that card's claim. Took (b): the widening is runner ops', listed under Remains.
+- The mark. Options: (a) a new `set` key (needs lab/spec.py, outside the claim, and widens `Spec.parse`); (b) a name prefix (the mark in every trial name); (c) a source prefix `QUARRY:`. Took (c): the source is the row's provenance and no parser change is needed. One home, `lab.ladder_epon.QUARRY`; `lab/rulebook.py` would suit better if a second reader comes.
+- Which rows first: only rules existing blocks express; the other families need accounts, filings, ranking or blocks `lab/blocks.py` lacks.
+- No ranges on the new rows: BLL's grids (50/150/200) do not centre on the published setting, and a ranged row would join set VAR's trial count. Ranging is B5/GC's work.
+- Ticked rungs-quarry-rows: its files and check scope it to entering the rows and keeping them apart; a ladder set that judges them is new work (lab/ladder_sets.py), under Remains.
+
+### 2026-11-29 — the eponymous-file floor, the grid-chain claim gap (#2652)
+- Runner ops' ruling under his standing words "please always go with recommended to avoid waiting for me to attend": the rungs-grid-chain claim gap. The box needs lab/chain.py and tests/unit/test_lab_chain.py, both GRID's. Options: (a) edit GRID's files (refused: not my claim); (b) add a duplicate sweep in lab/ladder_pool.py (refused: a second code path, canon A2); (c) change no RUNGS file and point the box at the check that exists (taken): `tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_tapes`.
+- R-MONEY-82: lowering a unit test's floor is not loosening a guard (tests/guards untouched); the floor stops the glob passing on nothing. Options: keep 16 (blocks MONEY, a gate that can never open, pattern 20), drop the floor (vacuous), 12 as asked (taken).
+
+### 2026-11-29 — Keltner compares on exact sums (#2636)
+- Restored the unlanded PR (runner's order): merged main, blind review at its head on claude-fable-5-2, APPROVE, no blocking findings; 72,000 random bars, 0 disagreements with exact fractions, 59 exact ties, none fired. Non-blocking notes left alone: n=0 fails at the first bar (unreachable, a spec bounds n to 2..400); `maxlen or 0`; a re-sum of up to 400 bars per bar; the ties test does not assert its cases are exact ties.
+- Fix compares exact sums rather than rounding the band, matching the fast engine (exact). The tie lists `DESK_ROUNDS` and `KELTNER_TIES` are deleted.
+- rungs-grid-chain claim gap (his 13 Nov ruling, "please always go with recommended"). Options: (a) edit lab/chain.py here; (b) leave it to GRID, who own it. Took (b). On main `chain.ranges` makes donchian at (13, 20, 30) while the catalogue row ranges (10, 20, 40), so `rulebook.rule('donchian_channel_breakout[entry.n=13,exit.n=13]')` is refused: two homes for one row's ranges (pattern 8). Root fix is one home (R-RUNGS-50, GRID's).
+
+### 2026-11-29 — a fold's wording, not its code (#2670)
+- R-RUNGS-45: options (a) change the wording only, (b) also delete `Folded.trials`. Took (a): the request asks only for wording, and deleting the property changes behaviour, which canon A8 forbids mixing with a wording change. `Folded.trials` and test_lab_folds.py:87's comment stay as found, not fixed.
+- rungs-grid-chain claim gap again: runner ops widens the claim or re-cards under GRID (his standing ruling; options as in #2652).
+
+### 2026-11-29 — #2715 closed on the churn guard; a claim gap recorded (#2717)
+Runner ops' ruling (his 13 Nov: "please always go with recommended to avoid waiting for me to attend"): rungs-grid-chain needs lab/chain.py and tests/unit/test_lab_chain.py. Options: (a) edit them here, (b) record it for runner ops to widen the box's claim. Took (b): neither file is in this session's claim.
+#2715 (the pre-flight counts a market's holes from the cell's start) was red on the churn guard alone: `lab/market.py` would hold three fixes in ten changes and FAILURE_PATTERNS names no mechanism. Options: (a) retitle it `feat`, (b) leave it open and red, (c) close it with the mechanism named and keep its branch. Took (c): (a) is a relabel the canon forbids (A3), (b) leaves a red slot the runner re-hands, and the guard says a lane records the finding and ends.
+
+### 2026-11-30 — a cell starts at its market's first bar (#2723)
+Options: (a) clamp the start in `ladder_parts._resolve`; (b) let the market rung skip days its market lacks; (c) hold London cells until ISF's full history is held. Took (a): one rule in the one place a start is resolved, no exception in a rung, no wait on DATA. His 13 Nov: "please always go with recommended to avoid waiting for me to attend".
+A proxied cell (SPY standing in for VUAG) is set beside the proxy's market, the judged line's, because every caller and the market rung already read it; London's market must never clamp or refuse SPY's longer history (blind review of e467580a).
+A market the keeper refuses has no first bar. Options: (a) raise in `_resolve`, which drops the line from every pool and basket and loses the gap the basket names (#2293); (b) catch `keeper.Stale` there and leave the start to the cell's own bars; (c) clamp in each of `_resolve`'s four callers (outside the claim). Took (b): one exception type, its reason on the line, and every path that sets a day beside the market reads it again and names the gap.
+
+### 2026-11-30 — where the market pre-flight's count starts and ends (#2741)
+Options: (a) from the cell's start to its last held bar by the window's end; (b) from the cell's start to the window's end; (c) leave it at the first held bar. Took (a): the card names the start; (b) would refuse every set whose window ends on a day not yet stored, a gate that never opens (pattern 20). Through the ladder this is a guard behind rungs-market-start; it bites for direct `folds.gaps`/`folds.preflight` callers.
+
+### 2026-11-30 — the 29-trade cut after open trades are marked (#2752)
+The marked trade moved the t of test_lab_rung's 29-trade cut from above 2.5 to 2.47. Options: (a) hunt a new cut length, (b) assert only t > T_PASS, (c) floor 2.4. Took (c) on the blind review: well past the pass bar and the tightest floor the real figure clears. The golden re-pin and the ruling are in docs/DECISIONS.md (30 Nov, rungs-open-marked, B5).
+
+### 2026-11-30 — how to skip a market's missing day (#2754)
+Options: (a) drop the line's days before the earlier of the market's first bar and the window's start, so a start-day market counts from day two; (b) excuse the one missing day in the fault check; (c) move the cell's start a day later upstream. Took (a): the card's own words, one line at the source, and it excuses no hole after the market starts nor a late market (blind review's BLOCKING finding on the first head, fixed in `since = min(market's first day, cell start)`). (b) is a special case; (c) is another file and changes the first rung's window.
+
+### 2026-11-30 — the canary leaves check.py's weights alone (#2757)
+Options: (a) change the shard weight in check.py and test_check.py as the card's claim allows; (b) leave them. Took (b): `tests/guards/test_lanes.py::test_a_lane_changes_only_its_own_files` refuses check.py on a RUNGS branch, and loosening a guard is his alone, default no; the weight only balances the unit shares and limits nothing. GitHub measured the canary at 61 s, so the file weighs about 75 s against 19 in the table: a seat that may edit check.py writes it.
+
+### 2026-12-01 — the pre-flight and the named-hole reader read one window (#2778)
+Options: (a) both count from the window's start through `market.holes`, so a named hole before a listing leaves the line out, named; (b) both count from the first bar in the window, judging around an unnamed leading hole the writer could still fill (refused, A2); (c) start each cell at its line's listing date, which needs that date in reference data outside this lab. Took (a); recorded in docs/DECISIONS.md. Later: (c), so a line listed days after its window opens (AMCR) is judged from its listing.
+
+### 2026-12-01 — Faber's figure stays off file: the desk's rule reads a monthly line a month late (R-RUNNER-500)
+Measured outside the repository on the held US:SPXTR (1,470 months, 1901-01 to 2023-06), 1901-2012: buy and hold compounds 9.39% (Faber 9.32%: the line is his market). `faber_tactical` through `cell.run` makes 66 trades, compounded 7.82% (close fill) or 7.86% (next open), drawdown 53.42% / 43.02%, invested 68.23%, against his 10.18%, 42.24%, ~70%. The same arithmetic judging each month at its own close gives 10.14%, 47.53%, 69.5% with cash at nothing, 11.32%, 42.91% with cash at 3.5% a year; one month late it gives 7.95%. So the gap is the rule's daily reading (a month-end judged on the next bar, one month late on a line of one bar a month) and, for the drawdown, cash that earned bills. Options: (a) put the figure on file now, which stops every Faber verdict on a reproduction that fails; (b) loosen its tolerances to fit, refused (tolerances are fixed before a run); (c) wait for a monthly reading of the rule (MONEY) and a bills series (DATA), keeping `lab/reproduce.py` unchanged until both. Took (c); `reproduce`'s calendar check, which reads US sessions, must also take a monthly line when the figure goes on file.
+
+### 2026-12-02 — a published row is served by a desk file or a catalogue spec (#2798)
+Options: (a) served = desk eponymous files plus catalogue specs (`rulebook.eponymous()` plus `rulebook.specs()`); (b) `rulebook.rules()`, which also counts the five and their variants. Chose (a): the narrower set, so a published row cannot be served by a non-eponymous rule. A planted spec-only row passes; a row with neither file nor spec fails, named.

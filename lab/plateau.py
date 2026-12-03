@@ -14,8 +14,10 @@ and bars. A setting of the grid with no verdict was never tried, and a failure l
 surface is that: leaving it out cannot draw its neighbours together. What this module cannot
 see is the caller's to keep: that the grid was written down before any result; that the
 window is in-sample, a setting being chosen on history only and judged afterwards by the
-folds rung (`lab/folds.py`); and that every setting of the grid is entered as a trial the
-luck rung counts (`lab/trials.py`), the centre's neighbours as much as the centre.
+folds rung (`lab/folds.py`); and, where a caller picks a setting by its plateau (`choose`), that
+every setting of the grid is entered as a trial the luck rung counts (`lab/trials.py`), the
+centre's neighbours as much as the centre. The rung (below) picks nothing: the cell's setting
+is its author's, and its variants can only fail it, so, as a fold, they are no trial (O95 I8).
 
 THE DEPTH. One step from a setting is every setting whose parameters are each the same value
 or the next one on the grid, above or below: eight neighbours for two parameters, the corners
@@ -41,17 +43,25 @@ twice, and a plateau of them is a peak: neighbouring values are at least STEP ap
 share of the lower, so whole numbers above ten cannot be tried one by one. A parameter is
 above nothing. A parameter with under three values has no setting with a neighbour on both
 sides. Values are whole numbers or exact decimals, compared exactly.
+
+THE RUNG (L17). A cell tried at its settings passes when its own setting is DEPTH deep, inside
+a plateau of its rule's variants (`lab/variants.py`), and fails on a peak or an edge. A rule
+with no settings to try (no ranges) is FIXED: plateau is NOT APPLICABLE to it, said in the
+rung's reason where it is reviewed, and never blocks it (decision a). A cell's own setting
+that failed its first rung is 0 deep whatever its neighbours, so `at` runs no variant for it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from fractions import Fraction
 from itertools import product
 
-from lab.rung import Verdict
+from lab import variants
+from lab.rung import Answer, Verdict
+from lab.spec import Spec
 
 Value = int | Decimal
 #: A setting: one value of each parameter, in the grid's order.
@@ -63,6 +73,77 @@ Place = tuple[int, ...]  #: a setting's rank along each parameter of the grid
 DEPTH = 2
 #: The least step between neighbouring values of a parameter, as a share of the lower.
 STEP = Decimal("0.1")
+
+
+@dataclass(frozen=True)
+class Surface:
+    """A cell's rule tried at its grid's settings, and the cell's own setting among them."""
+
+    grid: Grid
+    tried: Mapping[Setting, Verdict]
+    own: Setting
+
+
+@dataclass(frozen=True)
+class Fixed:
+    """A rule with no settings to choose among: no setting was picked, so no peak was. A
+    ranged row of the spec book, or a variant of one, is refused: its surface is judged."""
+
+    rule: str
+    book: Mapping[str, Spec] = field(repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        row = self.book.get(self.rule)
+        made = {v.spec.name for v in variants.family(self.book)}
+        if (row is not None and row.ranges) or self.rule in made:
+            raise ValueError(f"{self.rule}: it has settings to choose among, never FIXED")
+
+
+def of(rule: str, book: Mapping[str, Spec], firsts: Mapping[str, Verdict]) -> Surface | Fixed:
+    """A cell's plateau for `verdict.judge`: its row's variants' first rungs on the cell's line
+    and window (`firsts`, by rule name), the cell's own setting among them, a row's own being
+    its written settings; a rule with no ranges is FIXED, a variant no row makes refused."""
+    named, _, _ = rule.partition("[")
+    row = book.get(named) if named == rule else variants.find(book, rule) and book[named]
+    if row is None or not row.ranges:
+        return Fixed(rule, book)
+    made = variants.variants(row)
+    tried = {v.setting: firsts[v.spec.name] for v in made if v.spec.name in firsts}
+    written = tuple(row.params[places.split("+")[0]][param] for places, param in row.ranges)
+    own = next((v.setting for v in made if v.spec.name == rule), written)
+    return Surface(tuple(row.ranges.values()), tried, own)
+
+
+def at(
+    rule: str, book: Mapping[str, Spec], own: Verdict, first: Callable[[str], Verdict]
+) -> Surface | Fixed:
+    """A cell's plateau built for `verdict.judge` (L17): FIXED, or its row's variants' first
+    rungs asked of `first` by name; a cell whose own first rung failed is 0 deep, its own
+    verdict alone on the surface, and no variant is run for it."""
+    found = of(rule, book, {})
+    if isinstance(found, Fixed) or not own.passed:
+        return found if isinstance(found, Fixed) else replace(found, tried={found.own: own})
+    named = rule.partition("[")[0]
+    return of(rule, book, {v.spec.name: first(v.spec.name) for v in variants.variants(book[named])})
+
+
+def judged(surface: Surface | Fixed) -> tuple[Answer, str]:
+    """The plateau rung on a cell: PASS where its own setting is DEPTH deep, else FAIL; a
+    FIXED rule passes as NOT APPLICABLE, its reason saying so for the review."""
+    if isinstance(surface, Fixed):
+        return Answer.PASS, (
+            f"NOT APPLICABLE: {surface.rule} carries no settings to choose among, so none was "
+            "picked from a peak (decision a)"
+        )
+    deep = depths(surface.grid, surface.tried)
+    if surface.own not in deep:
+        raise ValueError(f"{surface.own!r}: the cell's own setting was not tried")
+    centre = choose(surface.grid, surface.tried)
+    said = (
+        f"its setting {deep[surface.own]} steps deep among {len(deep)} tried, the centre "
+        f"{centre.setting} {centre.depth} deep; {DEPTH} asked"
+    )
+    return (Answer.PASS if deep[surface.own] >= DEPTH else Answer.FAIL), said
 
 
 @dataclass(frozen=True)

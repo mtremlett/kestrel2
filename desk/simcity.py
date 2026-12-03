@@ -7,55 +7,39 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
-import random
-from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from shutil import rmtree
 from types import ModuleType
 
-from desk import book, broker, day, halt, kill, orders, strategy
-from desk.broker import Crash, Fault, Pretend, Report
-from desk.lines import YARDSTICK
-from desk.orders import HOLDINGS, Order, Sale, Settings
-from desk.simcity_census import Census
-from desk.simcity_incidents import (
-    CANCELLED,
-    DEAF,
-    HOLE,
-    LEFT,
-    LIVE,
-    LOCKED,
-    PARKED,
-    SILENT,
-    SLOW,
-    STALE,
-    STOP_SILENT,
-    UNBARRED,
-    UNHELD,
-    beside,
-    cancelled,
-    deaf,
-    gateway_silent,
-    hole,
-    locked,
-    minutes,
-    parked,
-    silent,
-    slow,
-    stale,
-    unbarred,
-    unheld,
+from desk import (
+    book,
+    broker,
+    day,
+    incidents,
+    kill,
+    orders,
+    simcity_incidents,
+    strategy,
 )
-from desk.simcity_parts import MONTH, Archive, Night, _market
-from desk.simcity_parts2 import _behind, _gapped, _killed
+from desk.broker import Fault
+from desk.orders import Settings
+from desk.simcity_census import Census
+from desk.simcity_checks import THROUGH as THROUGH
+from desk.simcity_checks import _stops as _stops
+from desk.simcity_checks import _through as _through
+from desk.simcity_checks import _told as _told
+from desk.simcity_night import MONTH, Archive, Night, _behind, _gapped, _killed
+from desk.simcity_world import RESTART as RESTART
+from desk.simcity_world import Rates as Rates
+from desk.simcity_world import _Life as _Life
+from desk.simcity_world import _market as _market
+from desk.simcity_world import history as history
 from desk.strategy import Action
 
-Rates = Mapping[str, Decimal]  #: the pounds per unit of each currency, every day of the night
-
-__all__ = ["MONTH", "Archive", "Night", "_gapped", "_market"]  #: given on from simcity_parts, 2
+__all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_night, 2
 
 NIGHTS = "simcity.csv"
 HEADER = (
@@ -65,12 +49,10 @@ HEADER = (
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, day, kill)
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
-FAULTY = 4  #: of the orders at the broker's door, one in so many finds a fault waiting
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 FORGOTTEN = 8  #: of the stops cancelled by hand, one in so many is never put back
 RULES = "the rules alone, on all the data"
 DAY = "a day of the desk"
-RESTART = "the desk dies mid-send and is started again"
 FAULTS = "the broker's faults"
 BEHIND = "a position appears behind the desk's back"
 UNSTOPPED = "a stop is cancelled by hand"
@@ -78,96 +60,6 @@ GAPPED = "every line opens at its low"
 STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
-
-
-class _Counted(Pretend):
-    """One world's pretend broker: one in FAULTY orders finds a seeded fault waiting, counted."""
-
-    def __init__(self, archive: Archive, rng: random.Random) -> None:
-        super().__init__(archive, {})
-        self._rng, self.met = rng, Counter[Fault | None]()
-        self.buys = 0  #: the orders to buy that reached the door
-
-    def place(self, order: Order | Sale) -> Report:
-        self.buys += isinstance(order, Order)
-        if self._rng.randrange(FAULTY) == 0:
-            self._faults[order.line.symbol] = self._rng.choice(tuple(Fault))
-        waiting = self._faults.get(order.line.symbol)
-        try:
-            return super().place(order)
-        finally:  #: counted however the order ended, an error raised to the desk too
-            self.met[None if order.line.symbol in self._faults else waiting] += 1
-
-    def reopen(self, on: date, market: Archive) -> None:
-        """The market's bars for the day as the world has made them again."""
-        self._bars.update(
-            {(x.symbol, b.day): b for x, bars in market.items() for b in bars if b.day == on}
-        )
-
-    def lose_stop(self, symbol: str) -> Callable[[], None]:
-        """Cancel a resting stop by hand; what is given back puts it back as it was."""
-        stop = self._stops[symbol]
-        self.cancel_stop(symbol)
-        return lambda: self.put_stop_back(symbol, stop.level)
-
-
-class _Life:
-    """One desk's life in one world: its market, its broker, and its promises kept or not."""
-
-    def __init__(
-        self, desk: Path, archive: Archive, room: Settings, rates: Rates, seed: int, census: Census
-    ) -> None:
-        self.desk, self.room, self.rates, self.seed, self.census = desk, room, rates, seed, census
-        self.rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
-        self.market = _market(archive, self.rng)
-        self.pretend = _Counted(self.market, self.rng)
-        self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
-        self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
-        self.records, self.deaths, self.trips = list[day.Record](), 0, 0
-        self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
-        self.stopped = ""  #: the day the desk said it could not go on, and its words
-
-    def promise(self, words: str, kept: bool) -> None:
-        self.kept[words] = kept and self.kept.get(words, True)
-
-    def live(self, on: date) -> day.Record:
-        """One day whole, from the data saved by its end, and its record."""
-        saved = {
-            x: [b for b in bars if b.day <= on]
-            for x, bars in self.market.items()
-            if bars[0].day < on
-        }
-        scenario, buys = self.census.scenario, self.pretend.buys
-        record = self._run(saved, on)
-        self.census.now(scenario)
-        odd = set(record.mismatches) - book.adopted(self.desk, on)  #: strangers, sold, are none
-        quiet = not (odd and self.pretend.buys > buys)
-        self.promise("nothing is bought on a day the book is not the broker's", quiet)
-        held, stopped = book.positions(self.desk), dict(self.pretend.stops())
-        net = Counter[str]()  #: shares of a stranger's not sold: none of the desk's lines
-        for f in book.fills(self.desk):
-            net[f.symbol] += f.quantity * (orders.strategy_of(f.order_id) == "stranger")
-        own = len(held.keys() - {s for s, n in net.items() if n > 0})
-        self.promise(f"never more than {HOLDINGS} lines are held", own <= HOLDINGS)
-        self.promise("no order is left working at a day's end", not self.pretend.working())
-        bare = {*held} - {*stopped} - {*record.mismatches}
-        self.promise("a line held with no stop at the broker is named that day", not bare)
-        mine = dict(self.pretend.holdings())  #: a line whose shares are not the book's is not
-        told = {b.reason.partition(":")[0] for b in halt.morning(self.desk, on)[halt.Blocker.BOOK]}
-        untold = {s for s, n in held.items() if s not in stopped and mine.get(s) == n} - told
-        self.promise("a line held with no stop is on that day's list, with its stop", not untold)
-        named = odd and held == stopped == mine
-        self.promise("no line is named on a day the book is the broker's", not named)
-        self.records.append(record)
-        return record
-
-    def _run(self, saved: Archive, on: date) -> day.Record:
-        try:
-            return day.run(self.desk, saved, self.pretend, self.room, on, self.rates, True)
-        except Crash:  #: the desk died mid-send: it is started again, and runs the same day
-            self.deaths += 1
-            self.census.now(RESTART)
-            return self._run(saved, on)
 
 
 def _unstopped(life: _Life, on: date) -> None:
@@ -180,25 +72,27 @@ def _unstopped(life: _Life, on: date) -> None:
         put_back()
 
 
-Event = tuple[str, Callable[[_Life, date], object]]
+Event = incidents.Event
 EVENTS: tuple[Event, ...] = (
-    (STALE, stale),
+    *incidents.DRAWN[:1],  #: the keeper's stale one is drawn first
     (BEHIND, _behind),
     (UNSTOPPED, _unstopped),
     (GAPPED, _gapped),
     (KILLED, _killed),
-    (HOLE, hole),
-    (LEFT, beside),
-    (CANCELLED, cancelled),
-    (PARKED, parked),
-    (DEAF, deaf),
-    (UNHELD, unheld),
-    (UNBARRED, unbarred),
-    (LOCKED, locked),
-    (LIVE, minutes),
-    (SILENT, silent),
-    (SLOW, slow),
-    (STOP_SILENT, gateway_silent),
+    (THROUGH, _through),
+    *incidents.DRAWN[1:],
+    (simcity_incidents.OLD, simcity_incidents.old_records),
+    (simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),
+    (simcity_incidents.LINK_LOST, simcity_incidents.link_lost),
+    *simcity_incidents.DATA_EVENTS,
+)
+
+MORNINGS = (
+    incidents.LONE,
+    (simcity_incidents.NEVER, simcity_incidents.never_refreshed),
+    (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),
+    (simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),
+    (simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),
 )
 
 
@@ -254,23 +148,6 @@ def run(
     return night
 
 
-def _stops(life: _Life) -> None:
-    """The first stop resting is moved to the level it has, and a buy sized at that stop is sold
-    at its own price: no scenario's draw decides whether these parts run (R-RUNNER-391)."""
-    symbol, (shares, level) = next(iter(life.pretend.resting_stops().items()))
-    life.pretend.restop(symbol, level)
-    life.promise(
-        "a stop moved to its own level stays there",
-        life.pretend.resting_stops()[symbol][1] == level,
-    )
-    line = next(x for x in life.market if x.symbol == symbol)
-    order = Order(f"stops-{symbol}", line, shares, level * 2, life.rates[line.currency], level)
-    kept = orders.gap_loss(order, order.price) == 0 and not orders.gapped(
-        order, order.price, life.room
-    )
-    life.promise("a sale at the price it was sized at loses nothing to a gap", kept)
-
-
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning. On one in EVENTFUL of the mornings it holds a line
     under its stop after a plain record, a thing is done to it, each in the seed's order."""
@@ -291,6 +168,10 @@ def _live(life: _Life) -> None:
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
             life.done |= {scenario} if ran else set()
+        elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
+            census.now(owed[0][0])
+            ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
+            life.done |= {owed[0][0]} if ran else set()
         else:
             life.live(on)
     census.now(RECKONING)
@@ -312,6 +193,7 @@ def _live(life: _Life) -> None:
     shut = sum(-t.sell.quantity for t in trips) == sum(-f.quantity for f in fills if f.quantity < 0)
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
+    life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
     cash, costs = book.dealt(life.desk, life.market, date.max, date.min, 0)
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)

@@ -18,12 +18,12 @@ import pyarrow as pa  # type: ignore[import-untyped]  # ships no stubs
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 import pytest
 
-from desk import archive, bars, store, venues
+from desk import archive, bars
 from desk.bars import Five, Source
 from desk.lines import LINES, Line
 from desk.store import Bar, Refused
 from lab import headstart
-from lab.headstart import Adopted
+from lab.headstart import Adopted, Tally
 
 US, UK = Line("BA", "US", "USD", 1), Line("BA", "LSE", "GBP", 1)  #: one symbol, two companies
 NOON = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)  #: a Friday; the Thursday has no daily bar
@@ -267,54 +267,6 @@ def test_the_parquet_and_stooq_stores_are_read_on_their_own_clocks_and_adopted_o
     assert headstart.main(register, store, day) == f"{again}; bars filled 0, met 0, differ 0"
 
 
-def _history(tmp_path: Path, closes: list[float]) -> tuple[Path, Path]:
-    """The old stores of BA: pence matrices from 2 June to 13 November 2025, and a database
-    giving the closes of the last days as pounds, later days first."""
-    days = venues.sessions("LSE", date(2025, 6, 2), date(2025, 11, 13))
-    stamps = [
-        (datetime(d.year, d.month, d.day, tzinfo=UTC) - bars.EPOCH) // timedelta(milliseconds=1)
-        for d in days
-    ]
-    rows = [[5000 + n % 3, 5200, 4900, 5100, 900] for n in range(len(days))]
-    np.save(tmp_path / "BA.UK_1d_ts.npy", np.array(stamps, dtype=np.int64))
-    np.save(tmp_path / "BA.UK_1d_ohlcv.npy", np.array(rows, dtype=np.float64).T)
-    old = tmp_path / "old.db"
-    _database(
-        old,
-        [
-            ("BA.L", "1d", f"{d}T00:00:00+00:00", 50, 52, 49, c, 9)
-            for d, c in zip(days[::-1], closes, strict=False)
-        ],
-    )
-    return tmp_path, old
-
-
-def test_a_daily_history_joins_the_archives_day_with_its_gap_bridged_by_five_minute_bars(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    mon = Bar(date(2025, 11, 17), Decimal(51), Decimal(52), Decimal(50), Decimal(51), 70)
-    friday = datetime(2025, 11, 14, 10, tzinfo=UTC)
-    fives = [
-        _five(friday, "51 52 50 51", 3),
-        _five(friday + timedelta(minutes=5), "51 53 51 52", 4),
-    ]
-    monkeypatch.setattr(archive, "fetch", lambda *_: (mon,))
-    monkeypatch.setattr(archive, "fetch_five", lambda *_: tuple(fives))
-    stores = _history(tmp_path, [51.0, 51.0, 49.0])
-    said = headstart.daily(UK, tmp_path / "data", stores, date(2025, 11, 18))
-    assert "agree on 2 of 3 days" in said
-    kept = store.read(tmp_path / "data" / "daily" / "LSE", "BA")
-    assert (kept[0].day, kept[-3:-1], kept[-1]) == (date(2025, 6, 2), kept[-3:-1], mon)
-    assert kept[-2] == Bar(
-        date(2025, 11, 14), Decimal(51), Decimal(53), Decimal(50), Decimal(52), 7
-    )
-    (tmp_path / "two").mkdir()
-    stores = _history(tmp_path / "two", [49.0, 49.0, 51.0])
-    with pytest.raises(ValueError, match="2 of the 3 bars already held"):
-        headstart.daily(UK, tmp_path / "other", stores, date(2025, 11, 18))
-    assert not (tmp_path / "other").exists()
-
-
 def test_an_old_store_in_adjusted_prices_never_writes_over_the_raw_and_a_real_difference_is_refused(
     tmp_path: Path,
 ) -> None:
@@ -389,3 +341,85 @@ def test_ibkr_stores_stamps_are_the_venues_wall_clock_read_to_utc_and_adopted_on
     assert bars.sources(store, uk, bars.FIVE) == {Source.ARCHIVE: 1, Source.IBKR_STORE: 1}
     again = headstart.adopt(store, Source.IBKR_STORE, answers, daily)
     assert [got.filled for got in again.values()] == [0, 0]
+
+
+def test_a_bar_before_the_hours_are_known_is_refused_by_name_not_dropped_silently(
+    tmp_path: Path,
+) -> None:
+    """The window before mid-April 2010: sessions reach 1993, hours only 2010 (venues)."""
+    old = datetime(2009, 3, 3, 14, 35, tzinfo=UTC)
+    day = replace(DAY, day=old.date())
+    got = headstart.adopt(tmp_path / "bars.db", Source.DATABASE, {UK: [_five(old)]}, {UK: [day]})
+    why = f"{old:%Y-%m-%d %H:%M} is outside the trading hours of the LSE calendar"
+    assert got == {UK: Adopted(0, 0, 0, (why,))}
+
+
+def test_the_old_store_is_checked_against_the_one_store_and_a_restore_is_drilled(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "bars.db"
+    old = [_at(0), _at(5), _at(10)]
+    with bars.writing(store) as round_:
+        round_.five(UK, [old[0], old[2]])
+    answers: Mapping[Line, Iterable[Five] | Refused] = {UK: old, US: Refused("x")}
+    got = headstart.compare(store, answers)
+    short = got[UK]
+    assert (short.old, short.held, short.same, short.missing) == (3, 2, True, (old[1].start,))
+    assert headstart.compare(store, {UK: [old[0], old[2]]})[UK].missing == ()
+    assert headstart.compare(store, {UK: [_at(0, "10 11 9 9.5")]})[UK].same is False
+    assert US not in got
+    assert headstart.drill(store, tmp_path / "scratch", [UK, US]) == {UK: Tally(2, 2, True, ())}
+
+
+def test_the_old_daily_rows_are_checked_against_the_one_stores_days(tmp_path: Path) -> None:
+    old, one = tmp_path / "old.db", tmp_path / "bars.db"
+    held, gone = replace(DAY, day=date(2026, 3, 2)), replace(DAY, day=date(2026, 3, 3))
+    _database(old, [("BA.L", "1d", f"{b.day}", 10, 11, 9, 10, 500) for b in (held, gone)])
+    with bars.writing(one) as round_:
+        round_.days(UK, [held])
+    got = headstart.compare_days(one, old, [UK])[UK]
+    assert (got.old, got.held, got.same) == (2, 1, True)
+    assert [at.date() for at in got.missing] == [gone.day]
+
+
+def test_the_old_hourly_bars_are_checked_against_the_one_stores_hours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from desk.spans import Timed
+    from lab import headstart_hours
+
+    held, gone = _at(0), _at(60)
+    monkeypatch.setattr(headstart_hours, "hours", lambda *_: (gone, held))
+    one = tmp_path / "bars.db"
+    with bars.writing(one, Source.STOOQ_HOURLY) as round_:
+        round_.timed(
+            UK,
+            "1h",
+            [Timed("1h", *(held.start, held.open, held.high, held.low, held.close, held.volume))],
+        )
+    got = headstart.compare_hours(one, tmp_path, [UK])[UK]
+    assert (got.old, got.held, got.same, got.missing) == (2, 1, True, (gone.start,))
+
+
+def test_an_old_store_is_named_deletable_only_once_counts_checksums_and_the_drill_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old, one = tmp_path / "old.db", tmp_path / "bars.db"
+    rows = [
+        ("3LGO.L", "5m", f"{b.start:%Y-%m-%dT%H:%M}:00+00:00", 10, 11, 9, 10, 5) for b in _gone()
+    ]
+    _database(old, rows)
+    register = tmp_path / "register.md"
+    register.write_text(f"| IMPORT | `{old}` |\n", encoding="utf-8")
+    with bars.writing(one) as round_:
+        round_.five(LINES[0], _gone()[:1])
+    headstart.checked(register, one, tmp_path / "r1")
+    assert "old.db: KEEP: not proven" in capsys.readouterr().out
+    with bars.writing(one) as round_:
+        round_.five(LINES[0], _gone())
+    headstart.checked(register, one, tmp_path / "r2")
+    assert "old.db: deletable on his yes" in capsys.readouterr().out
+
+
+def _gone() -> list[Five]:
+    return [_at(0), _at(5)]

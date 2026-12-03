@@ -41,6 +41,16 @@ def test_a_line_held_under_the_desks_own_stop_for_exactly_its_shares_is_no_diffe
         == ()
     )
     assert clearance.differences(QUIET, LISTED, {}, (AAPL, IITU), DOOR) == ()
+    zoo = replace(OURS, client=str(paper.ZOO_CLIENT))  # the zoo's stop is the desk's own too
+    held = {"AAPL": 10}
+    assert clearance.differences(Account((TEN,), (zoo,)), LISTED, held, (AAPL, IITU), DOOR) == ()
+    two = (
+        replace(OURS, shares=Decimal(9), left=Decimal(9)),
+        replace(zoo, broker_id="9", shares=Decimal(1), left=Decimal(1)),
+    )
+    assert clearance.differences(Account((TEN,), two), LISTED, held, (AAPL, IITU), DOOR) == ()
+    twice = (zoo, replace(zoo, broker_id="9"))  # two stops of the zoo's one client stay a fault
+    assert len(clearance.differences(Account((TEN,), twice), LISTED, held, (AAPL,), DOOR)) == 2
     with pytest.raises(ValueError, match="999"):  # the desk's own, on no line of the desk's
         clearance.differences(
             Account((), (replace(OURS, contract="999"),)), LISTED, {}, (AAPL,), DOOR
@@ -171,3 +181,54 @@ def test_a_moment_not_in_utc_is_refused(tmp_path: Path, monkeypatch: pytest.Monk
         with pytest.raises(ValueError, match="UTC"):
             _check(monkeypatch, tmp_path, moment, QUIET)
     assert clearance.checks(tmp_path) == ()
+
+
+def test_the_conformance_desks_share_is_set_apart_by_its_ledger_for_any_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, theirs = tmp_path / "desk", tmp_path / clearance.BESIDE
+    for folder in (desk, theirs):
+        folder.mkdir()
+    row = "C1,20261113-conf-AAPL,AAPL,25,171.5,2026-11-13"
+    held = Account((replace(TEN, shares=Decimal(25)),), (replace(OURS, client="223", number="9"),))
+    assert _check(monkeypatch, desk, NOW, held).found == (  # no ledger row: all of it differs
+        HOLDS.format(25, 0),
+        ORDER.format("SELL", "STP, PreSubmitted", "1234567", 223, "not the desk's own"),
+    )
+    (theirs / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + row, encoding="utf-8")
+    later = NOW + timedelta(hours=1)
+    assert _check(monkeypatch, desk, later, held).found == ()  # its 25 and its stop: clean
+    thin = replace(held, holdings=(replace(TEN, shares=Decimal(20)),))  # unlike its ledger
+    found = _check(monkeypatch, desk, later + timedelta(hours=1), thin).found
+    assert found == (HOLDS.format(20, 25),)
+    big = replace(held.orders[0], shares=Decimal(26))  # a stop for more than its ledger holds
+    assert (
+        len(
+            _check(
+                monkeypatch, desk, later + timedelta(hours=2), Account(held.holdings, (big,))
+            ).found
+            or ()
+        )
+        == 1
+    )
+
+
+def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_for_it_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own held line with no stop at all is settling for the conformance door (the sale that
+    clears it needs the check clean); the desk's door still names it, and a wrong stop is named."""
+    row = "C1,20261113-rsi2-AAPL,AAPL,10,171.5,2026-11-13"
+    (tmp_path / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + row, encoding="utf-8")
+    bare = Account((TEN,), ())
+    odd = Account((TEN,), (replace(OURS, shares=Decimal(4)),))
+    answers = iter((LISTED, bare, LISTED, bare, LISTED, odd))
+    monkeypatch.setattr(
+        listing, "read", lambda lines, _door: next(answers) if lines is LINES else {}
+    )
+    monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+    mine = paper.Door(int(clearance.CONFORMANCE))
+    assert clearance.check(tmp_path, NOW, mine).found == ()
+    assert clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found == (STOP.format(0, 10),)
+    wrong = clearance.check(tmp_path, NOW + timedelta(hours=2), mine).found
+    assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named

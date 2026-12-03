@@ -37,7 +37,13 @@ def saved(monkeypatch: pytest.MonkeyPatch) -> None:
         "saved",
         lambda _home, _day, lines: ({x: tuple(SHORT[x]) for x in lines}, frozenset()),
     )
-    monkeypatch.setattr(command, "rates", lambda _root, _day: RATES)
+    monkeypatch.setattr(
+        command,
+        "rates",
+        lambda home, _day: RATES
+        if home.name not in ("desk", "conformance")
+        else pytest.fail(f"rates given a records folder, not the store's home: {home}"),
+    )
 
 
 def test_the_command_lives_the_saved_store_in_a_night_and_its_code_is_zero_only_for_green(
@@ -92,7 +98,13 @@ def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
     )
     keeper.keep(tmp_path, NOW, (line,), lambda _line, _day: bars, lambda _l, _n: (), lambda: 0.0)
     monkeypatch.setattr(simcitycmd, "LINES", (line,))
-    monkeypatch.setattr(command, "rates", lambda _root, _day: RATES)
+    monkeypatch.setattr(
+        command,
+        "rates",
+        lambda home, _day: RATES
+        if home.name not in ("desk", "conformance")
+        else pytest.fail(f"rates given a records folder, not the store's home: {home}"),
+    )
     monkeypatch.setattr(simcity, "run", run)
     with pytest.raises(RuntimeError, match="keeper holds"):
         simcitycmd.main([], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
@@ -129,6 +141,23 @@ def test_a_night_ends_inside_its_time_and_a_world_blocked_on_its_store_names_it(
     gate = threading.Event()
     monkeypatch.setattr(keeper, "saved", lambda *_: gate.wait())
     monkeypatch.setattr(simcitycmd, "LIMIT", 0.2)
-    with pytest.raises(TimeoutError, match="stuck in reading the price store.*wait"):
+    with pytest.raises(TimeoutError, match="(?s)stuck in reading the price store.*wait"):
         simcitycmd.main([], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
     gate.set()
+
+
+def test_a_timeout_names_the_outermost_and_innermost_frames_of_every_thread() -> None:
+    """A work waiting deep inside nested calls: the error names where it began and waits."""
+    gate = threading.Event()
+
+    def innermost_wait() -> None:
+        gate.wait()
+
+    def outermost_work() -> None:
+        innermost_wait()
+
+    with pytest.raises(TimeoutError) as stuck:
+        simcitycmd.within(0.2, "nested", outermost_work)
+    gate.set()
+    words = str(stuck.value)
+    assert "outermost_work" in words and "innermost_wait" in words and "MainThread" in words

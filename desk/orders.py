@@ -5,11 +5,12 @@ ONE ROUNDING POLICY for what is published of it."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import astuple, dataclass, field, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
+from operator import attrgetter
 
 from desk.lines import Line
 from desk.orders_parts import (
@@ -30,11 +31,10 @@ from desk.orders_parts import (
 from desk.orders_parts import (
     STOP_SLIPS as STOP_SLIPS,
 )
-from desk.orders_parts2 import MOVES_DAYS as MOVES_DAYS
-from desk.orders_parts2 import MOVES_FROM as MOVES_FROM
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
 from desk.risk import Standing
+from desk.store import Bar
 from desk.strategy import Action, Decision
 
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
@@ -46,6 +46,10 @@ STOP_FALL = Decimal("0.10")
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
 #: lose when a gap jumps its stop; the stop alone risks STOP_FALL / HOLDINGS of it (2%).
 GAP_LOSS = Decimal("0.05")
+#: SIZ-10, the one home (R-MONEY, docs/DECISIONS.md): no position above this share of its line's
+#: traded value over the last TRADED_DAYS sessions, so the desk never is the market.
+LIQUIDITY = Decimal("0.01")
+TRADED_DAYS = 20
 
 
 @dataclass(frozen=True)
@@ -54,8 +58,10 @@ class Settings:
     #: The loss and order-rate limits (R-RUNNER-156, docs/DECISIONS.md): a share of the capital
     #: lost in a day or in a week, and the new lines entered in a day, each past which the gate
     #: refuses a new entry.
-    day_loss: Decimal = Decimal("0.02")
-    week_loss: Decimal = Decimal("0.05")
+    #: His Wed 02 Dec 18:3x, paper only (docs/DECISIONS.md): "loosen the limit to allow
+    #: trading tomorrow ... increase the limit to 400": 4% a day (was 2%), 10% a week (was 5%).
+    day_loss: Decimal = Decimal("0.04")
+    week_loss: Decimal = Decimal("0.10")
     new_lines: int = 4
     #: R-RUNNER-158 (docs/DECISIONS.md): the most of the capital one underlying market may
     #: control, a leveraged line counted at its exposure; past it the gate refuses a buy.
@@ -64,13 +70,15 @@ class Settings:
     #: correlated past it with a line held is refused (canon B1, docs/DECISIONS.md); above 1 it
     #: never refuses.
     correlation: Decimal = Decimal("0.90")
+    holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
+    lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
             raise ValueError(f"a capital of {self.capital} pounds")
         if self.correlation <= 0:
             raise ValueError(f"a correlation cap of {self.correlation}")
-        if not (0 < self.day_loss <= self.week_loss <= 1) or self.new_lines < 1:
+        if not (0 < self.day_loss <= self.week_loss <= 1) or min(self.new_lines, self.lines) < 1:
             raise ValueError(f"limits of {self.day_loss}, {self.week_loss} and {self.new_lines}")
 
 
@@ -121,6 +129,9 @@ class Leg(Enum):
     STOP = "sold by the stop resting at the broker"
 
 
+_TRIP = (Leg.BUY, Leg.SALE)
+
+
 @dataclass(frozen=True)
 class Charges:
     """Every cost of a leg, or of legs added together, in pounds: none can be left out."""
@@ -132,19 +143,28 @@ class Charges:
     uk_taxes: Decimal  #: on a purchase, the part of its value the line states (Line.uk_tax)
 
     @property
+    def amounts(self) -> tuple[Decimal, ...]:
+        """The lines in their order, as they are kept: read off, not deep-copied as astuple does
+        (27 Nov: adding up every fill's costs that way was a third of a SimCity day's work)."""
+        return _AMOUNTS(self)
+
+    @property
     def total(self) -> Decimal:
-        return sum(astuple(self), Decimal(0))
+        return sum(self.amounts, Decimal(0))
 
     def __add__(self, other: Charges) -> Charges:
-        return Charges(*(a + b for a, b in zip(astuple(self), astuple(other), strict=True)))
+        return Charges(*(a + b for a, b in zip(self.amounts, other.amounts, strict=True)))
 
     def part(self, shares: int, of: int) -> Charges:
         """The share of a fill's costs that some of its shares carry."""
-        return Charges(*(a * shares / of for a in astuple(self)))
+        return Charges(*(a * shares / of for a in self.amounts))
 
     def published(self) -> Charges:
         """Each line as it is published: rounded once, by the one policy (pennies)."""
-        return Charges(*map(pennies, astuple(self)))
+        return Charges(*map(pennies, self.amounts))
+
+
+_AMOUNTS = attrgetter(*Charges.__dataclass_fields__)
 
 
 def pennies(amount: Decimal) -> Decimal:
@@ -195,6 +215,16 @@ def stop_under(line: Line, price: Decimal) -> Decimal:
     return price * (1 - STOP_FALL * line.leverage)
 
 
+def _most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
+    """The most whole shares whose cost (paid) fits the room, 0 if one does not; one is the
+    pounds of a share, which bounds the search."""
+    fits, over = 0, int(room / one) + 2
+    while over - fits > 1:  #: cost grows with the shares, so halve the gap until it closes
+        middle = (fits + over) // 2
+        fits, over = (middle, over) if paid(middle) <= room else (fits, middle)
+    return fits
+
+
 def size(
     decision: Decision,
     line: Line,
@@ -202,31 +232,62 @@ def size(
     fx: Decimal,
     settings: Settings,
     held: Mapping[str, int],
+    market: Decimal | None = None,
+    traded: Decimal | None = None,
 ) -> Order:
     """The most whole shares whose cost, with the shares of the line already held, fits the
     line's room, and the stop, for a buy; fx is pounds per unit of the line's currency, and
-    held is the book (book.positions)."""
+    held is the book (book.positions). Given the live price (market), the stop rests 10% under
+    it, never above the signal's, and a buy is refused that the signal's stop would sell at once.
+    Given the pounds the line traded over its last TRADED_DAYS sessions (traded_value), the shares
+    held and ordered are held to LIQUIDITY of them; None caps nothing."""
     if decision.action is not Action.BUY or decision.symbol != line.symbol:
         raise ValueError(f"{line.symbol}: only a buy for this line is sized, not {decision}")
     order_id = order_id_of(decision)
-    stop = stop_under(line, price)
+    stop = stop_under(line, min(price, market or price))
 
     def order(quantity: int) -> Order:
-        return Order(order_id, line, quantity, price, fx, stop, session=decision.day)
+        return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
 
-    room, one = _room(line, settings), order(1)  #: one share proves the price, rate and stop
-    if cost(one) > room:
+    if market is not None:
+        _above_stop(replace(order(1), stop=stop_under(line, price)))
+
+    #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
+    #: gap up never makes a holding cost more than its room.
+    counted = max(price, market or price)
+
+    room = _room(line, settings)
+    fits = _most(room, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
+    if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {room} pounds")
-    fits, over = 1, int(room / (price * fx)) + 1
-    while over - fits > 1:  #: cost grows with the shares, so halve the gap until it closes
-        middle = (fits + over) // 2
-        fits, over = (middle, over) if cost(order(middle)) <= room else (fits, middle)
     already = held.get(line.symbol, 0)
+    if traded is not None:
+        fits = min(fits, int(LIQUIDITY * traded / (counted * fx)))
     if fits <= already:
         raise Refused(f"{order_id}: {already} shares held leave no room for more")
     bought = order(fits - already)
-    gate(bought, settings, held)
+    gate(bought, settings, held, traded=traded)
     return bought
+
+
+def traded_value(bars: Sequence[Bar], fx: Decimal) -> Decimal:
+    """The pounds a line traded over its last TRADED_DAYS bars, each at its close, at fx."""
+    return sum((b.close * b.volume for b in bars[-TRADED_DAYS:]), Decimal(0)) * fx
+
+
+def expected_gain(bars: Sequence[Bar], order: Order) -> Decimal:
+    """The pounds a trade is expected to gain: the line's mean daily close-to-close move over its
+    last TRADED_DAYS bars (no rule forecasts one), on the order's shares, at its rate."""
+    last = bars[-TRADED_DAYS - 1 :]
+    moves = [abs(b.close - a.close) for a, b in zip(last, last[1:], strict=False)]
+    return sum(moves, Decimal(0)) / max(len(moves), 1) * order.quantity * order.fx
+
+
+def thin(order: Order, gain: Decimal) -> bool:
+    """TRD-10: whether the pounds a trade is expected to gain are under twice the pounds its
+    round trip costs, every charge of both legs (charges), so it is flagged, not skipped."""
+    legs = (charges(order.line, leg, order.quantity, order.price, order.fx) for leg in _TRIP)
+    return gain < 2 * sum((c.total for c in legs), Decimal(0))
 
 
 def gap_loss(order: Order, fill: Decimal) -> Decimal:
@@ -245,6 +306,19 @@ def gapped(order: Order, fill: Decimal, settings: Settings) -> bool:
 def order_id_of(decision: Decision) -> str:
     """The id of the order a decision makes: its day, its strategy and its line."""
     return f"{decision.day:%Y%m%d}-{decision.strategy}-{decision.symbol}"
+
+
+ZOO = "zoo_"  #: the front of every zoo rule's name (desk/intraday.py): a MACHINERY TEST's
+#: THE ZOO'S OWN ALLOWANCE, apart from the desk's (day.standing counts each alone; his 24 Nov ruling
+#: in docs/DECISIONS.md): 5,000 pounds, 20 lines, 20 new lines a day.
+ZOO_ROOM = Settings(Decimal(5_000), new_lines=20, lines=20)
+#: The daily round's: a line's room the whole of it; the zoo's total within it is day._zoo_full's.
+ZOO_DAY = replace(ZOO_ROOM, holdings=1)
+
+
+def is_zoo(order_id: str) -> bool:
+    """Whether the order, or the stop it left, is a zoo rule's: its strategy part begins ZOO."""
+    return order_id.split("-")[1:2] != [] and order_id.split("-")[1].startswith(ZOO)
 
 
 def strategy_of(order_id: str) -> str:
@@ -271,6 +345,7 @@ def gate(
     standing: Standing | None = None,
     exposure: Mapping[str, Decimal] | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
+    traded: Decimal | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
     held is the book (book.positions): a sale needs the shares in it, for the desk is long
@@ -282,7 +357,8 @@ def gate(
     its underlying market over its share of the capital; None checks nothing. Given the daily
     returns of the order's line and of the lines held, over the same days (moves, by symbol), a
     buy is refused that moves with a held line above the settings' correlation; None checks
-    nothing, as does a line with no returns."""
+    nothing, as does a line with no returns. Given the pounds the line traded (traded_value), a
+    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10)."""
     symbol = order.line.symbol
     if isinstance(order, Sale):
         if order.quantity > held.get(symbol, 0):
@@ -298,14 +374,24 @@ def gate(
         _within_underlying(order, settings, exposure)
     if moves is not None:
         _apart(order, settings, held, moves)
-    if symbol not in held and len(held) >= HOLDINGS:
-        raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {HOLDINGS}")
+    if symbol not in held and len(held) >= settings.lines:
+        raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
+    _liquid(whole, traded)
     if cost(whole) > _room(order.line, settings):
         raise Refused(
             f"{order.order_id}: {cost(whole)} pounds for {whole.quantity} shares, counted "
             f"{order.line.leverage} times for what it controls, is over a fifth of the "
             f"capital of {settings.capital}"
+        )
+
+
+def _liquid(whole: Order, traded: Decimal | None) -> None:
+    """Refuses shares worth over LIQUIDITY of the pounds the line traded; None checks nothing."""
+    if traded is not None and whole.quantity * whole.price * whole.fx > LIQUIDITY * traded:
+        raise Refused(
+            f"{whole.order_id}: {whole.quantity} shares are over {LIQUIDITY:.0%} of the "
+            f"{traded} pounds {whole.line.symbol} traded in {TRADED_DAYS} days"
         )
 
 
@@ -321,4 +407,4 @@ def _above_stop(order: Order) -> None:
 def _room(line: Line, settings: Settings) -> Decimal:
     """Pounds one holding in the line may cost: a fifth of the capital, counted at what the
     line controls."""
-    return settings.capital / HOLDINGS / line.leverage
+    return settings.capital / settings.holdings / line.leverage

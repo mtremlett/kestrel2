@@ -4,8 +4,10 @@ were, and a stop takes up from the last tape finished."""
 
 from __future__ import annotations
 
+import importlib
 import pickle
 import shutil
+import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
@@ -16,9 +18,10 @@ from pathlib import Path
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows
 
+import desk
 from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, ladder, ladder_sets, rung, tape, verdict
+from lab import cell, ladder, ladder_epon, ladder_set_epon, published, rulebook, rung, tape, verdict
 from lab.cell import Cell, Record
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
@@ -38,7 +41,12 @@ def uneased(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def sims(monkeypatch: pytest.MonkeyPatch) -> list[Cell]:
-    """Every simulation the cell engine is asked for, in order."""
+    """Every simulation the cell engine is asked for, in order. The rules' publications are
+    proven first: `published.proven` simulates each once per process and keeps the answer, so
+    counted here its simulation fell to whichever test ran first (alone or in parallel, the
+    settings test counted two, 29 Nov); proven before the count, each count is its own test's."""
+    for rule in RULES:
+        published.proven(rule)
     asked: list[Cell] = []
     real = cell.run
 
@@ -81,11 +89,11 @@ def test_a_rung_changed_runs_no_simulation_and_a_rule_changed_only_its_own(
 def test_the_rows_are_the_rows_there_were_cold_warm_and_with_no_tapes(
     tmp_path: Path, sims: list[Cell], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rules = ladder.eponymous()
+    rules = ladder_epon.eponymous()
     todo = tuple(Cell(rule, VUSA, ladder.START, ladder.END) for rule in rules)
 
     def asked(home: Path) -> str:
-        return ladder.run(home, _door(BOOK), {}, todo, CLOCK, ladder_sets.EPON)
+        return ladder.run(home, _door(BOOK), {}, todo, CLOCK, ladder_set_epon.EPON)
 
     asked(tmp_path / "cold")
     cold, made = (tmp_path / "cold" / "ladder" / "EPON.jsonl").read_bytes(), len(sims)
@@ -164,3 +172,39 @@ def test_a_tape_is_stored_compressed_and_reads_back_the_same(tmp_path: Path) -> 
     assert tape.kept(tmp_path, lambda *_: pytest.fail("simulated"))(c, bars) == tape.kept(
         tmp_path / "cold", cell.run
     )(c, bars)
+
+
+def test_editing_one_rule_of_a_file_leaves_its_sibling_keyed_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shared helper moves both keys; a Windows line ending moves neither."""
+    home = tmp_path / "desk"
+    home.mkdir()
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(home)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))  #: the planted file leaves no trace
+    importlib.invalidate_caches()
+    (home / "__init__.py").write_text("")
+    text = "H = 1\n\n\nclass A: ...\n\n\nclass B:\n    n = 1\n\n\nEPONYMOUS = {'pa': A, 'pb': B}\n"
+    path = home / "eponymous_planted.py"
+
+    def keys(source: str | bytes) -> list[str]:
+        path.write_bytes(source if isinstance(source, bytes) else source.encode())
+        return [tape.code_of_rule(n, tmp_path, home) for n in ("pa", "pb")]
+
+    a, b = keys(text)
+    edited = keys(text.replace("n = 1", "n = 2"))
+    assert edited[0] == a and edited[1] != b
+    moved = keys(text.replace("H = 1", "H = 2"))
+    assert moved[0] != a and moved[1] != b
+    assert keys(text.replace("\n", "\r\n").encode()) == [a, b]
+
+
+def test_a_rule_made_from_a_catalogue_row_is_keyed_by_its_row(tmp_path: Path) -> None:
+    """T1: a row's params edited in the catalogue give its variants a new key, so no stale tape
+    or verdict is read; a Python rule of the same name, which never reads the row, keeps its own."""
+    variant, python = "connors_three_day_high_low[entry.n=2,exit.n=3]", "connors_three_day_high_low"
+    edited = tmp_path / "catalogue.toml"
+    text = rulebook.CATALOGUE.read_text(encoding="utf-8")
+    edited.write_text(text.replace("filter = { n = 200 }", "filter = { n = 150 }", 1), "utf-8")
+    assert tape.code_of_rule(variant, book=edited) != tape.code_of_rule(variant)
+    assert tape.code_of_rule(python, book=edited) == tape.code_of_rule(python)

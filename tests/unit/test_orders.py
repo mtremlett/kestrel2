@@ -12,6 +12,7 @@ import pytest
 
 from desk import orders
 from desk.lines import STAMP_DUTY, Line
+from desk.store import Bar
 from desk.strategy import Action, Decision
 
 PLAIN, THREE_X, FIVE_X = (
@@ -65,6 +66,23 @@ def test_a_buy_is_refused_when_the_live_price_is_at_or_under_its_stop() -> None:
                 orders.gate(order, TEN_K, {})
         else:
             orders.gate(order, TEN_K, {})
+
+
+def test_the_first_stop_is_under_the_live_price_and_a_gap_past_the_signals_is_refused() -> None:
+    def sized(live: str | None) -> orders.Order:
+        market = None if live is None else Decimal(live)
+        return orders.size(
+            _buy(DOLLAR), DOLLAR, Decimal("145.98"), Decimal("0.79"), TEN_K, {}, market
+        )
+
+    assert sized("140").stop == Decimal("126.0")
+    assert sized("150").stop == sized(None).stop
+    gapped_up = orders.size(_buy(PLAIN), PLAIN, Decimal(100), Decimal(1), TEN_K, {}, Decimal(130))
+    live_cost = orders.cost(replace(gapped_up, price=Decimal(130)))
+    assert live_cost <= Decimal(2000), "a live price 30% over sizes within the room"
+    assert gapped_up.quantity == 15 and gapped_up.price == Decimal(100)
+    with pytest.raises(orders.Refused, match="emergency rule"):
+        sized("130")
 
 
 def test_the_stop_sits_where_the_market_under_the_line_has_fallen_ten_percent() -> None:
@@ -174,3 +192,47 @@ def test_a_sale_passes_the_gate_only_for_shares_the_book_holds() -> None:
     for bad in ("", "garbage", "20261116-rule", "20261116--P"):
         with pytest.raises(ValueError, match="no strategy can be read"):
             orders.strategy_of(bad)
+
+
+def test_no_position_is_above_a_hundredth_of_the_twenty_day_traded_value() -> None:
+    bar = Bar(ON, Decimal(1), Decimal(1), Decimal(1), Decimal(1), 1000)
+    traded = orders.traded_value([bar] * 25, Decimal(1))
+    assert traded == 20000  #: only the last twenty bars count
+    one = Decimal(1)
+    assert orders.size(_buy(PLAIN), PLAIN, one, one, TEN_K, {}, None, traded).quantity == 200
+    with pytest.raises(orders.Refused, match="no room"):
+        orders.size(_buy(PLAIN), PLAIN, one, one, TEN_K, {PLAIN.symbol: 200}, None, traded)
+    big = replace(orders.size(_buy(PLAIN), PLAIN, one, one, TEN_K, {}), quantity=201)
+    with pytest.raises(orders.Refused, match="over 1%"):
+        orders.gate(big, TEN_K, {}, traded=traded)
+
+
+def test_a_trade_expected_to_gain_under_twice_its_round_trip_cost_is_flagged() -> None:
+    order = _order(PLAIN, 100, "10")
+    trip = sum(
+        (
+            orders.charges(PLAIN, leg, 100, Decimal(10), Decimal(1)).total
+            for leg in (orders.Leg.BUY, orders.Leg.SALE)
+        ),
+        Decimal(0),
+    )
+    assert trip > 0
+    assert orders.thin(order, 2 * trip - Decimal("0.01"))
+    assert not orders.thin(order, 2 * trip)
+
+
+def test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th() -> None:
+    zoo = orders.ZOO_ROOM
+    assert (zoo.capital, zoo.new_lines, zoo.lines) == (Decimal(5_000), 20, 20)
+    assert orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), orders.ZOO_DAY, {}).quantity
+    twenty = {f"S{n}": 1 for n in range(20)}
+    orders.gate(_order(PLAIN, 1, "1"), zoo, {f"S{n}": 1 for n in range(19)})  # a 20th line
+    with pytest.raises(orders.Refused, match="20 holdings already, at most 20"):
+        orders.gate(_order(PLAIN, 1, "1"), zoo, twenty)  # a 21st
+    with pytest.raises(orders.Refused, match="5 holdings already, at most 5"):
+        orders.gate(_order(PLAIN, 1, "1"), TEN_K, {s: 1 for s in "VWXYZ"})  # the desk's 6th
+
+
+def test_the_expected_gain_is_the_mean_daily_move_on_the_orders_shares() -> None:
+    bars = [Bar(date(2026, 1, 1 + i), *(Decimal(10 + i % 2),) * 4, 10) for i in range(5)]
+    assert orders.expected_gain(bars, _order(PLAIN, 100, "10")) == 100

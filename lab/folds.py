@@ -18,8 +18,9 @@ failed on enough trades; then one with too few, which is not enough evidence and
 fail; then one that passed. Among folds of one answer, the worst is the one whose
 out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
 trades standing lowest. The strategy passes this rung when that fold passes the first
-rung, which is every fold passing it. Every fold's out-of-sample verdict is a trial the
-luck rung counts (`lab/luck.py`).
+rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
+ladder's luck rung counts none (`lab/ladder.py`); `Folded.trials` only hands a caller the
+out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among them.
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
@@ -30,7 +31,7 @@ cell (`reproduced`), so a rule with one is folded like any other.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -43,6 +44,8 @@ from lab import cell, market, rung
 from lab.cell import Cell
 from lab.reproduce import Reproduction
 from lab.rung import Answer, Rates, Verdict
+
+FAULTS_PUBLISHED = Decimal("0.01")  #: the most of a set's answers FAULT with its table published
 
 
 class Judged(Protocol):
@@ -99,11 +102,11 @@ YEARS = 5  #: the last whole calendar years of a window are its folds (M6)
 
 @dataclass(frozen=True)
 class Folded(Walked[Verdict]):
-    """The first rung's folds of a window; each out-of-sample verdict is a trial."""
+    """The first rung's folds of a window, judged on the worst; a fold is no trial."""
 
     @property
     def trials(self) -> tuple[Verdict, ...]:
-        """Every fold's out-of-sample verdict: the trials this strategy cost."""
+        """Every fold's out-of-sample verdict, for a caller that picks among them to correct."""
         return tuple(fold.outside for fold in self.folds)
 
 
@@ -114,7 +117,7 @@ def cut(window: Cell, bars: Sequence[Bar], folds: int) -> tuple[tuple[Cell, Cell
     parts = folds + 1
     if folds < 1 or len(days) < parts:
         raise ValueError(
-            f"{window.strategy} on {window.symbol}, {window.start} to {window.end}: "
+            f"{window.strategy} on {window.line.symbol}, {window.start} to {window.end}: "
             f"{len(days)} bars cannot be cut into {folds} folds and the part before them"
         )
     edges = [n * len(days) // parts for n in range(1, parts + 1)]
@@ -217,6 +220,34 @@ def pool(
         return Year(y, out[0], out[1], out[2], inside[2], _answer(out[1], out[2], out[3]))
 
     return Pooled(tuple(year(y) for y in range(first, last + 1)))
+
+
+def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
+    """Every gap in the pooled lines' inputs over each one's whole window (`market.gaps`), the
+    span every rung reads, not the folded years alone: a set with one refuses to start, never a
+    FAULT counted as an answer (L20)."""
+    return tuple(g for c, bars in cells for g in market.gaps(c.line, bars, c.start, c.end))
+
+
+class Gaps(Exception):
+    """A set refused by its pre-flight: its inputs have gaps, which the one writer mends; the set
+    waits for that fill, never judged around it (L20). No ValueError: no cell's `FAILED` takes
+    a set's wait for its own fault."""
+
+
+def preflight(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> None:
+    """The set runner's pre-flight (L20): a set whose inputs have a gap refuses to start
+    (`Gaps`), naming how many and the first, so the gap is mended at entry by the one writer,
+    never in a rung."""
+    if found := gaps(cells):
+        many = f"{len(found)} gap" + ("s" if len(found) > 1 else "")
+        raise Gaps(f"{many} in the set's inputs: the set refuses to start, first {found[0]}")
+
+
+def published(faults: int, cells: int) -> bool:
+    """Whether a set's table may be published (L20): FAULT in at most `FAULTS_PUBLISHED` of its
+    cells. Over it, the faults are the table's news and its passes are not believed."""
+    return faults <= FAULTS_PUBLISHED * cells
 
 
 def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:

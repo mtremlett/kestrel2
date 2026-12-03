@@ -8,11 +8,11 @@ from decimal import Decimal
 
 import pytest
 from test_lab_luck import DAY
-from test_lab_rung import FREE, POUND, SHAPE, TEN_K, _bars, _walk
+from test_lab_rung import AAPL, FREE, POUND, SHAPE, TEN_K, _bars, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, folds, luck, rung
+from lab import cell, folds, ladder_preflight, luck, rung
 from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Folded
 from lab.rung import Answer, Priced, Verdict
@@ -52,7 +52,7 @@ def test_a_window_is_cut_into_equal_parts_and_a_trade_across_a_boundary_is_in_ne
     ends = [(i.end, o.start, o.end) for i, o in folds.cut(inner, bars, 2)]
     assert ends == [(days[4], days[5], days[8]), (days[8], days[9], days[12])]
     for count, bad in [(0, bars), (25, bars), (1, bars[:1])]:
-        with pytest.raises(ValueError, match="cannot be cut"):
+        with pytest.raises(ValueError, match=f"on {VUSA.symbol},.*cannot be cut"):
             folds.cut(_window(bad), bad, count)
     assert len(folds.cut(_window(bars), bars, 24)) == 24, "a bar a part is the limit"
     research = replace(LINES[0], symbol="ABBV")  #: a research line the desk does not trade
@@ -115,3 +115,34 @@ def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_l
     assert fair.worst.outside is failed and fair.answer is Answer.FAIL and _t(lost) < _t(failed)
     faulty = Folded((Fold(many, failed), Fold(many, empty), Fold(empty, many)))
     assert faulty.worst.outside is empty and faulty.answer is Answer.FAULT and not faulty.passed
+
+
+def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions() -> None:
+    bars = _bars(SHAPE)[4:7]  #: Tuesday to Thursday, 5 to 7 January 2010
+    usd = (Cell("breakout_20_10", AAPL, bars[0].day, bars[-1].day), bars)
+    assert folds.gaps([usd, (_window(bars), bars)]) == ()
+    holed = (usd[0], bars[::2])  #: Wednesday 6 January missing, a session of US
+    (said,) = folds.gaps([holed])
+    assert said == f"AAPL has no bar on {bars[1].day}, a session of US"
+    folds.preflight([usd])  #: whole: the set starts
+    with pytest.raises(folds.Gaps, match=f"^1 gap in the set's inputs.* {bars[1].day}"):
+        folds.preflight([holed])
+    late = (usd[0], bars[1:])  #: a market whose first bar is a session after its cell's start
+    assert folds.gaps([late]) == (f"AAPL has no bar on {bars[0].day}, a session of US",)
+    #: 1% FAULT is published; over 1% is not
+    assert folds.published(1, 100) and not folds.published(1, 99) and folds.published(0, 0)
+
+
+def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
+    """A gap the writer may fill refuses the set; one no source holds leaves its line out, named,
+    over the window the pre-flight reads (DECISIONS, 1 Dec, rungs-epon-gaps)."""
+    #: AMCR, June 2019: a bar long before its window, none on its first sessions (its listing)
+    week = _bars(SHAPE)[3:7]  #: Monday 4 to Thursday 7 January 2010
+    todo = [Cell("breakout_20_10", AAPL, week[1].day, week[-1].day)]
+    door = {AAPL: [week[0], *week[2:]]}
+    with pytest.raises(folds.Gaps, match=f"^1 gap .* {week[1].day}"):  #: unnamed: the writer's
+        ladder_preflight.preflight(todo, lambda line: door.get(line, week))
+    named = {"AAPL": frozenset({week[1].day})}  #: asked of every source, none holds it
+    left = ladder_preflight.holed(todo, lambda line: door.get(line, week), named)
+    said = f"1 sessions no source holds (the greenkeeper's), the first {week[1].day}"
+    assert left == {todo[0]: f"AAPL (US): left out, {said}"}, "named by line, the same window"

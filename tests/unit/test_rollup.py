@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
-from desk.rollup import Candle, merged, rollup, weekly
+import pytest
+
+from desk import venues
+from desk.rollup import Candle, merged, monthly, rollup, weekly
 
 OPEN = datetime(2026, 11, 16, 8, 0, tzinfo=UTC)  # a London Monday in winter: 08:00 to 16:30
 
@@ -41,10 +46,27 @@ def test_a_gap_or_a_partial_interval_is_not_written() -> None:
 def test_no_bar_crosses_the_session_break() -> None:
     day = [minute(n) for n in range(510)]  # the whole 8h30 session
     assert [c.start for c in rollup("LSE", day, "4h")] == [OPEN, OPEN + timedelta(hours=4)]
+    two = rollup("LSE", day, "2h")  # four whole 2h bars; 16:00-18:00 would pass the close
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert two[0].volume == 120 * minute(0).volume
     last = rollup("LSE", day, "1h")[-1]  # 16:00-17:00 would pass the 16:30 close
     assert last.start == OPEN + timedelta(hours=7)
     assert len(rollup("LSE", day, "30m")) == 17
     assert rollup("LSE", [minute(-5), minute(600)], "5m") == []  # before the open, after the close
+
+
+def test_two_hour_bars_roll_from_the_hour_inside_the_session() -> None:
+    hours = [minute(60 * h, 100 + h) for h in range(10)]  # one bar an hour, 1h bars
+    two = rollup("LSE", hours, "2h", base="1h")  # 08:00 to 17:00 held, the close 16:30
+    assert [c.start for c in two] == [OPEN + timedelta(hours=2 * n) for n in range(4)]
+    assert (two[0].open, two[0].high, two[0].low, two[0].close, two[0].volume) == (
+        Decimal(100),
+        Decimal(103),
+        Decimal(99),
+        Decimal(102),
+        20,
+    )
+    assert {c.source for c in two} == {"rollup:1h"}  # 16:00-18:00, held whole, passes the close
 
 
 def day(d: int, price: int) -> Candle:
@@ -70,6 +92,30 @@ def test_weekly_bars_need_every_session_of_the_week() -> None:
     assert weekly("LSE", week[:3] + week[4:]) == []  # Thursday missing
 
 
+@pytest.mark.parametrize(
+    ("venue", "year", "month", "last"),
+    [("LSE", 2026, 8, 28), ("US", 2026, 11, 30), ("LSE", 2026, 11, 30)],
+)
+def test_a_monthly_bar_closes_on_the_calendars_last_session(
+    venue: str, year: int, month: int, last: int
+) -> None:
+    """LSE shuts Monday 31 August (bank holiday), so August closes on Friday the 28th."""
+    first = datetime(year, month, 1, tzinfo=UTC).date()
+    held = venues.sessions(venue, first, (first + timedelta(31)).replace(day=1) - timedelta(1))
+    assert held[-1].day == last
+    days = [
+        Candle(datetime(d.year, d.month, d.day, tzinfo=UTC), Decimal(i + 10), Decimal(i + 20),
+               Decimal(i + 5), Decimal(i + 11), 100, "stooq")
+        for i, d in enumerate(held)
+    ]  # fmt: skip
+    (bar,) = monthly(venue, days)
+    assert (bar.start, bar.open, bar.close, bar.volume) == (
+        datetime(year, month, 1, tzinfo=UTC), Decimal(10), Decimal(len(held) + 10), 100 * len(held),
+    )  # fmt: skip
+    assert (bar.high, bar.low) == (Decimal(len(held) + 19), Decimal(5))
+    assert monthly(venue, days[:-1]) == []  # the last session missing: no bar
+
+
 def test_a_pulled_bar_wins_over_a_rolled_one_and_a_disagreement_is_a_fault() -> None:
     built = rollup("LSE", [minute(n) for n in range(15)], "5m")  # 08:00, 08:05, 08:10
     same = replace(built[0], source="ibkr")
@@ -81,3 +127,37 @@ def test_a_pulled_bar_wins_over_a_rolled_one_and_a_disagreement_is_a_fault() -> 
         (OPEN + timedelta(minutes=10), "rollup:1m"),
     ]
     assert faults == [(off, built[1])]  # the agreeing pulled bar is no fault
+
+
+def test_a_rolled_hour_equals_its_twelve_five_minute_bars() -> None:
+    fives = rollup("LSE", [minute(n) for n in range(60)], "5m")
+    (hour,) = rollup("LSE", fives, "1h", base="5m")
+    assert (hour.start, hour.open, hour.high, hour.low, hour.close, hour.volume) == (
+        OPEN,
+        fives[0].open,
+        max(c.high for c in fives),
+        min(c.low for c in fives),
+        fives[-1].close,
+        sum(c.volume for c in fives),
+    )
+    assert len(fives) == 12 and hour.source == "rollup:5m"
+
+
+def test_the_calendar_is_asked_once_per_day_not_once_per_candle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    sessions, hours = venues.sessions, venues.hours
+
+    def counted(name: str, real: Callable[..., Any]) -> Callable[..., Any]:
+        def ask(*args: Any) -> Any:
+            asked.append(name)
+            return real(*args)
+
+        return ask
+
+    monkeypatch.setattr(venues, "sessions", counted("s", sessions))
+    monkeypatch.setattr(venues, "hours", counted("h", hours))
+    got = rollup("LSE", [minute(n) for n in range(510)], "5m")
+    assert len(got) == 102 and got[0].open == Decimal(0) and got[-1].close == Decimal(510)
+    assert len(asked) <= 2

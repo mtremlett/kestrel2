@@ -28,10 +28,11 @@ from desk import eponymous_keltner_channel_trend as keltner
 from desk import eponymous_momentum as momentum
 from desk import eponymous_raschke_swing as raschke
 from desk import eponymous_williams_r as williams
+from desk.grimes import GRIMES
 from desk.lines import LINES, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
-from desk.strategy import WIRING, Action, Rule
+from desk.strategy import STRATEGIES, WIRING, Action, Rule
 from desk.strategy_parts import ZERO, _Exponential, _Wilder, rsi
 
 
@@ -158,9 +159,10 @@ def today(
     )
 
 
-# THE ZOO (the operator, 21 November 2026): twenty textbook rules kept as MACHINERY, NOT EDGE,
+# THE ZOO (the operator, 21 November 2026): textbook rules kept as MACHINERY, NOT EDGE,
 # to exercise the desk on every regime and on daily, 15- and 5-minute bars while the ladder
-# looks for edge. None is in STRATEGIES or RULES; none reaches money without the whole ladder.
+# looks for edge. None is a zoo name in STRATEGIES or RULES; none reaches money without the
+# whole ladder.
 GAP = Decimal("0.01")  #: a gap: the session opens a hundredth or more from the last close
 STRETCH = Decimal("0.005")  #: the VWAP scalp buys a close this share under the session's VWAP
 
@@ -338,10 +340,14 @@ class Machine:
 
 
 _FILES = (bands, squeeze, breakouts, clenow, connors, three_day, faber, keltner, momentum, raschke)
-#: The desk's daily rules the zoo may name: the wiring rule and the eponymous files' rules.
+#: His three trend rules (29 November 2026), the desk's own, taken as a MACHINERY TEST too.
+_HIS = ("supertrend_10_3", "trend_50_200", "breakout_20_10")
+#: The desk's daily rules the zoo may name: his three, the wiring rule and the files' rules.
 _DAILY: Mapping[str, type[Rule]] = {
+    **{name: STRATEGIES[name] for name in _HIS},
     **WIRING,
     **{name: rule for file in (*_FILES, williams) for name, rule in file.EPONYMOUS.items()},
+    **GRIMES,  #: Grimes's ten setups (desk/grimes.py), a MACHINERY TEST since his 22 Nov ruling
 }
 
 
@@ -363,8 +369,13 @@ _T, _MR, _MO, _V, _R = (
     Regime.RANGE,
 )
 _G, _S = Regime.GAPPER, Regime.SCALP
-#: The twenty, their sources cited in full on the pull request that chose them (21 November 2026).
+#: His three first (29 November 2026): the daily round gives a line to the first rule that buys it.
+#: Then twenty, their sources cited in full on the pull request that chose them (21 November 2026);
+#: then Grimes's ten (22 November 2026), each a setup of his catalogue's section 3.
 ZOO: tuple[Machine, ...] = (
+    _daily("supertrend_10_3", Regime.TREND, "Seban, the Supertrend indicator"),
+    _daily("trend_50_200", Regime.TREND, "the golden cross, the 50 and 200-day averages"),
+    _daily("breakout_20_10", Regime.TREND, "Donchian; Faith, Way of the Turtle (2007)"),
     _daily("ema_9_21", _T, "the 9/21 exponential cross, the desk's wiring rule"),
     _daily("donchian_channel_breakout", _T, "Faith, Way of the Turtle (2007)"),
     _daily("faber_tactical", _T, "Faber (2007), the 10-month average"),
@@ -385,14 +396,37 @@ ZOO: tuple[Machine, ...] = (
     _intraday("micro_pullback_5m", _S, _MicroPullback, "the 9/21 pullback scalp"),
     _intraday("rsi2_scalp_5m", _S, _Rsi2Scalp, "Connors and Alvarez (2008), on 5-minute bars"),
     _intraday("ema_cross_5m", _S, _EmaCross, "the 9/21 exponential cross, on 5-minute bars"),
+    *(
+        _daily(
+            name, regime, f"Grimes, The Art and Science of Technical Analysis (2012), {name[:4]}"
+        )
+        for name, regime in zip(GRIMES, (_T, _T, _T, _T, _V, _R, _MR, _MO, _R, _MO), strict=True)
+    ),
 )
 
 
+#: The zoo's day-trading rules, which the desk trades on PAPER only behind its one switch
+#: (desk/running.py ZOO_ON), one share each, as a MACHINERY TEST: never in RULES, never judged.
+ZOO_RULES: Mapping[str, Callable[[], IntradayRule]] = {
+    m.name: m.rule  # type: ignore[misc]  # each zoo _Day defines step: test_intraday_zoo runs it
+    for m in ZOO
+    if m.span and issubclass(m.rule, _Day)
+}
+#: The zoo's daily rules, which the desk's morning round trades on PAPER behind the same switch
+#: (desk/day.py _zoo), one share each, as a MACHINERY TEST: never in STRATEGIES, never judged.
+ZOO_DAILY: Mapping[str, type[Rule]] = {
+    m.name: m.rule  # type: ignore[misc]  # span None: a daily Rule (Machine.__post_init__)
+    for m in ZOO
+    if m.span is None
+}
+
+
 def zoo_lines() -> tuple[Line, ...]:
-    """The zoo's fixed lines, by the master's facts: London's plain (unleveraged) lines and every
-    US security; the operator's ten US lines wait on a tenth in the master."""
+    """The zoo's fixed lines, by the master's facts: every London line, his leveraged ones too
+    (his 29 Nov), and every US security, never a line the master marks isa=no; the operator's ten
+    US lines wait on a tenth in the master."""
     return tuple(
         line
         for line in LINES
-        if (line.venue == "LSE" and line.leverage == 1) or (line.venue == "US" and line.isin)
+        if line.isa is not False and (line.venue == "LSE" or (line.venue == "US" and line.isin))
     )

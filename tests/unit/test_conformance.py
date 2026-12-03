@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from test_reports import CENT
 
-from desk import archive, book, clearance, command, conformance, listing, paper, placing
+from desk import archive, book, clearance, command, conformance, keeper, listing, paper, placing
 from desk.broker import Fill, Pretend
 from desk.lines import LINES, Line
 from desk.listing import Listing, Unlisted
@@ -32,6 +32,7 @@ LISTED: dict[str, Listing | Unlisted] = {
     "VUAG": Listing(VUAG, "3", "LSEETF", 100, CENT),  # priced in pence at the broker
     "SPY": Listing(SPY, "4", "ARCA", 1, CENT),
 }
+HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
@@ -57,9 +58,17 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
     return (Bar(FRI, *(Decimal(close),) * 4, traded),) if before > FRI else ()
 
 
+def _store(patch: pytest.MonkeyPatch, fetch: Callable[[Line, date], tuple[Bar, ...]]) -> None:
+    """The desk's store holds what fetch says; the archive is never asked."""
+    patch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
+    patch.setattr(
+        keeper, "saved", lambda _h, day, lines: ({x: fetch(x, day) for x in lines}, set())
+    )
+
+
 def _plan(patch: pytest.MonkeyPatch) -> conformance.Plan:
-    patch.setattr(archive, "fetch", _fetch)
-    return conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP)
+    _store(patch, _fetch)
+    return conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
 
 
 def _market(run: conformance.Plan, *lines: Line) -> Pretend:
@@ -85,11 +94,17 @@ def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_date
     assert run.second == Order(ID.format(3), VUAG, 18, Decimal(110), Decimal(1), Decimal(99))
     assert run.refusal == Decision("conf0lse1005", "SPY", FRI, Action.BUY)
     with pytest.raises(ValueError, match="no plain line"):
-        conformance.plan([], SPY, MON.date(), FX, STAMP)
-    with pytest.raises(ValueError, match="VUAG: the archive has no bar of 2026-11-16"):
+        conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
+    with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-16"):
         conformance.plan(
-            [VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP
+            [VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME
         )  # Tuesday: Monday's
+
+
+def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = _plan(monkeypatch)
+    _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
+    assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
 
 
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -222,7 +237,16 @@ def _world(
             raise TimeoutError(f"{order.order_id}-stop: it has not sold")
         broker.open(MON.date() + timedelta(days=1))
 
-    patch.setattr(command, "rates", lambda _root, _day: FX)
+    patch.setattr(
+        command,
+        "rates",
+        lambda home, _day: FX
+        if home.name not in ("desk", "conformance")
+        else pytest.fail(f"rates given a records folder, not the store's home: {home}"),
+    )
+    patch.setattr(
+        keeper, "saved", lambda _home, day, lines: ({x: _fetch(x, day) for x in lines}, frozenset())
+    )
     patch.setattr(paper, "dial", lambda _talk: paper.Account((), ()))
     patch.setattr(listing, "read", lambda _lines, _door: LISTED)
     patch.setattr(
@@ -296,6 +320,22 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
         _run(tmp_path, MON, "paris")
 
 
+def test_a_reasons_read_that_times_out_marks_the_reason_unread_and_the_run_goes_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+
+    def slow(_door: paper.Door) -> dict[str, str]:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(conformance, "reasons", slow)
+    assert _run(tmp_path, MON, "london") == 0
+    with (tmp_path / "conformance" / "trades-london-20261116-1005.csv").open(newline="") as kept:
+        rows = list(csv.reader(kept))[1:]
+    assert [row[1] for row in rows[:-1]] == list(PRETEND)
+    assert {row[4] for row in rows[:-1]} == {"reason not read: timed out"}
+
+
 def test_the_why_read_gives_each_cancelled_order_its_reason_but_not_in_a_desk_rounds_hours(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -367,6 +407,33 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
 
 
+def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    apart: list[frozenset[str]] = []
+
+    def seen(_root: Path, now: datetime, door: paper.Door) -> clearance.Check:
+        apart.append(door.apart.holdings if door.apart else frozenset())
+        return clearance.Check(now, ())
+
+    monkeypatch.setattr(clearance, "check", seen)
+    real = book.positions
+
+    def positions(root: Path, *upto: date) -> dict[str, int]:
+        return {"VUAG": 5} if root == tmp_path / "conformance" else real(root, *upto)
+
+    monkeypatch.setattr(book, "positions", positions)  # an earlier run's buy, in its own book
+    for shares, said in ((5, "an earlier run's own 5 still held"), (7, "the run's own meet")):
+        held = paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ())
+        monkeypatch.setattr(paper, "whole", lambda _door=None, held=held: held)
+        assert _run(tmp_path, MON, "london") == 1
+        out = capsys.readouterr().out
+        assert said in out and "the broker holds 0" not in out
+    # its own holding is never put apart: the check before settle, the one after
+    assert apart == [frozenset(), frozenset()]
+
+
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -394,3 +461,29 @@ def test_whatever_stops_a_run_outside_its_steps_the_account_is_still_put_back(
     with pytest.raises(OSError, match="the record's disk"):
         _run(tmp_path, MON, "london")
     assert (broker.submitted()[-1], broker.holdings()) == (ID.format(9), ())
+
+
+def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_gates_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    thanksgiving = datetime(2026, 11, 26, 10, 5, tzinfo=UTC)  # New York shut, London in session
+    day = date(2026, 11, 25)
+
+    def saved(
+        _home: Path, _day: date, lines: list[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+        return {
+            x: (Bar(day, *(Decimal(LAST[x.symbol][0]),) * 4, LAST[x.symbol][1]),) for x in lines
+        }, set()
+
+    monkeypatch.setattr(keeper, "saved", saved)
+    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
+    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
+    monkeypatch.setattr(
+        conformance,
+        "_raised",
+        lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
+    )
+    assert _run(tmp_path, thanksgiving, "london") == 0
+    assert "6 of 6 steps done on VUAG" in capsys.readouterr().out

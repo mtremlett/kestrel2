@@ -68,7 +68,7 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes()
     )
     assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.FAIL
     assert 2 < min(_t(just)) < max(_t(just)) < 2.05 and just.answer is Answer.PASS
-    none = _against(_bars(SHAPE), _rising(0), 23)
+    none = _against(_bars(SHAPE), _rising(0), 20)  #: bought on the last close, never filled
     assert none.answer is Answer.FAULT, "no trade: a fault in the test"
 
 
@@ -78,17 +78,33 @@ def test_a_trade_not_judged_ends_the_days_counted_on_the_day_it_was_bought() -> 
     def trades(n: int, start: int = 0) -> tuple[cell.Trade, ...]:
         return cell.run(Cell("breakout_20_10", VUSA, bars[start].day, bars[n].day), bars).trades
 
-    #: still held at the window's end, and sold on its last day with no morning after to fill
-    held = next(n for n in range(4000, 5000) if trades(n)[-1].sold is None)
-    sold = next(n for n in range(4000, 5000) if trades(n)[-1].sold == bars[n].day)
-    for end in (held, sold):
-        cut = _against(bars, up, end)
-        assert cut.verdict.trades[-1].trade == trades(end)[-2], "the last trade is not judged"
-        assert bars[cut.days].day == trades(end)[-1].bought, "bar 0 moves from nothing"
+    #: bought on the window's last close, its buy never fills: the one trade not judged
+    end = next(n for n in range(4000, 5000) if trades(n)[-1].bought == bars[n].day)
+    cut = _against(bars, up, end)
+    assert cut.verdict.trades[-1].trade == trades(end)[-2], "the last trade is not judged"
+    assert bars[cut.days].day == trades(end)[-1].bought, "bar 0 moves from nothing"
+    #: still held at the window's end, it is judged, marked at its last close (his 29 Nov)
+    ends = ((n, trades(n)[-1]) for n in range(4000, 5000))
+    held = next(n for n, t in ends if t.sold is None and t.bought < bars[n].day)
+    assert _against(bars, up, held).verdict.trades[-1].trade == trades(held)[-1]
     #: the days before a window's start warm the rule, and are not counted
-    late = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[sold].day), bars)
+    late = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[end].day), bars)
     after = market.judge(rung.judge(late, bars, ROOM, POUND), bars, YARDSTICK, up, POUND)
     assert after.answer is Answer.PASS and cut.days - after.days == 999
+
+
+def test_a_cell_starting_on_its_markets_first_bar_is_judged_from_its_second_day() -> None:
+    bars, up = _walk(0, 0.008), _rising(100)  #: the market's first bar is the cell's start
+    run = cell.run(Cell("breakout_20_10", VUSA, bars[1000].day, bars[-1].day), bars)
+    young = up[1000:]
+    whole = rung.judge(run, bars, ROOM, POUND)
+    first = market.judge(whole, bars, YARDSTICK, young, POUND)
+    assert first.answer is Answer.PASS, first.fault  #: no FAULT for the day before its market
+    assert market.judge(whole, bars, YARDSTICK, up, POUND).days - first.days == 1
+    later = market.judge(whole, bars, YARDSTICK, young[:5] + young[6:], POUND)
+    assert f"VUAG has no bar on {young[5].day}" in later.fault, "a later hole is still a fault"
+    late = market.judge(whole, bars, YARDSTICK, young[1:], POUND)
+    assert f"VUAG has no bar on {young[0].day}" in late.fault, "a market starting late is short"
 
 
 def test_each_day_of_a_trade_is_marked_at_its_close_and_the_days_sum_to_its_gain() -> None:
@@ -141,6 +157,13 @@ def test_what_cannot_be_the_market_it_took_is_refused() -> None:
     lost = market.judge(verdict, bars, YARDSTICK, up[:2500] + up[2501:], POUND)
     assert lost.answer is Answer.FAULT and (lost.line, lost.wide, lost.days) == (None, None, 0)
     assert f"VUAG has no bar on {hole} to set beside it" in lost.fault
+    #: L20: before a set starts, its input is read against the one calendar
+    gap, span = up[:2502] + up[2503:], (up[0].day, up[-1].day)
+    assert market.gaps(YARDSTICK, up, *span) == () == market.gaps(AAPL, [], *span)
+    said = f"VUAG has no bar on {up[2502].day}, a session of LSE"
+    assert market.gaps(YARDSTICK, gap, *span) == (said,)
+    shut = replace(YARDSTICK, suspended=frozenset({up[2502].day}))  #: a suspension is no gap
+    assert market.gaps(shut, gap, *span) == ()
     with pytest.raises(ValueError, match="did not make the verdict"):
         market.judge(verdict, bars[:-1], YARDSTICK, up, POUND)
     with pytest.raises(ValueError, match="never moved"):

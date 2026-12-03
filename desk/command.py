@@ -39,6 +39,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from desk import (
+    bar_rounds,
     book,
     clearance,
     gateway,
@@ -51,11 +52,12 @@ from desk import (
     paper,
     placing,
     pnl,
+    rounds,
     running,
+    running_notes,
     venues,
 )
 from desk import day as days
-from desk.command_parts import DOLLARS as DOLLARS
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -64,15 +66,18 @@ from desk.keeper import Broker
 from desk.lines import LINES
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
-from desk.running import DAY, VENUES, Desk
+from desk.running import ZOO_ON
+from desk.running_notes import DAY, VENUES, Desk
 from desk.trading_hours import trading
 
 ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
 CAPITAL = Decimal(10_000)  #: the paper desk's one capital, in pounds, until he rules another
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
 NAMED = (OSError, HTTPException, ValueError, kill.Failed, messenger.Undelivered, paper.NotPaper)
+RUN_SECONDS = 3300  #: a rehearsal's own limit: the runner ends it at 3600 s, its cancel unrun
+#: The longest one step can take at the rehearsal's account: its orders' waits and the knock.
+STEP_BOUND = paper.MAX_ORDERS * placing.SHUT_SECONDS + paper.SECONDS
 USAGE = "python -m desk.running [--preflight | --rehearse]"
-RUN = timedelta(minutes=30)  #: the rehearsal's longest run, as the runner allows it
 OPEN = "REHEARSAL NO-GO: not begun: {}."
 GO = (
     "REHEARSAL GO: {:%a %d %b} lived again in {} steps at the paper Gateway ({} failed and the "
@@ -112,16 +117,24 @@ def _desk(root: Path, post: messenger.Post, home: Path, broker: Broker | None = 
         root,
         Settings(CAPITAL),
         post,
-        partial(rates, root, broker=broker),
+        partial(rates, home, broker=broker),
         home / keeper.HOT,
         partial(keeper.saved, home),
         paper.Door(paper.DESK),
+        zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
 
 def _phone(env: Mapping[str, str]) -> str:
     messenger.telegram(env)
     return "its key is set"
+
+
+def _email(env: Mapping[str, str]) -> str:
+    if not any(env.get(name, "").strip() for name in SMTP):
+        return "no SMTP_ setting, his phone alone"
+    messenger.smtp(env)  #: names each missing setting
+    return "its settings are set"
 
 
 def _knock(now: datetime, door: paper.Door) -> str:
@@ -146,7 +159,7 @@ def _account(root: Path, now: datetime, door: paper.Door) -> str:
 def _prices(desk: Desk, today: date) -> str:
     """The lines with a bar of the session before today, on each venue that trades today."""
     saved = desk.held(today)
-    fits = [running._fit(saved, v, today) for v in VENUES if venues.sessions(v, today, today)]
+    fits = [rounds._fit(saved, v, today) for v in VENUES if venues.sessions(v, today, today)]
     fit, out = sum(len(lines) for lines, _, _ in fits), [s for _, left, _ in fits for s in left]
     if not fits:
         return "no market trades today"
@@ -174,6 +187,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         ("his phone", lambda: _phone(env)),
+        ("the email", lambda: _email(env)),
         ("the Gateway", lambda: _knock(now, desk.door)),
         ("the kill switch", lambda: _switch(root, now)),
         ("the paper account", lambda: _account(root, now, desk.door)),
@@ -203,14 +217,14 @@ def _moments(on: date) -> list[datetime]:
 
 def _amiss(desk: Desk, on: date, left: Sequence[str], changes: Sequence[str]) -> list[str]:
     """What a rehearsed day left that a good day does not, each thing in words."""
-    root, kept = desk.root, running.notes(desk.root)
+    root, kept = desk.root, running_notes.notes(desk.root)
     done, told = {note.what for note in kept}, {d.name for d in messenger.deliveries(desk.root)}
     wrong = [
         f"{VENUES[venue]}'s round of orders was not made"
         for venue in VENUES
-        if venues.sessions(venue, on, on) and running.ORDERS.format(venue) not in done
+        if venues.sessions(venue, on, on) and running_notes.ORDERS.format(venue) not in done
     ]
-    wrong += [note.words for note in kept if note.what == running.UNCLEAN]
+    wrong += [note.words for note in kept if note.what == running_notes.UNCLEAN]
     daily = (messenger.MORNING.name, messenger.EVENING.name)
     wrong += [f"the {name} message was not written" for name in daily if f"{name} {on}" not in told]
     if [record.day for record in days.records(root)] != [on]:
@@ -223,19 +237,43 @@ def _amiss(desk: Desk, on: date, left: Sequence[str], changes: Sequence[str]) ->
     return wrong
 
 
-def _live(desk: Desk, moments: Sequence[datetime], clock: Callable[[], datetime]) -> list[str]:
+def _live(
+    desk: Desk, moments: Sequence[datetime], clock: Callable[[], datetime]
+) -> tuple[list[str], str, int]:
     """A step at each moment, as the day's: one that fails is named and the next carries on; the
-    run stops, named, if a market comes near by the clock."""
-    failed = list[str]()
-    for at in moments:
+    run stops, named apart from the failures, if a market comes near by the clock or its own time
+    (RUN_SECONDS) is spent. Also the steps not run, which the tally never counts as passed."""
+    failed, began = list[str](), clock()
+    for n, at in enumerate(moments):
+        if (clock() - began).total_seconds() + STEP_BOUND > RUN_SECONDS:
+            return (
+                failed,
+                f"{at:%H:%M} UTC stopped, the rehearsal's {RUN_SECONDS} s were spent",
+                len(moments) - n,
+            )
         if near := trading(clock()):
-            failed.append(f"{at:%H:%M} UTC stopped, {' and '.join(near)} near")
-            break
+            return failed, f"{at:%H:%M} UTC stopped, {' and '.join(near)} near", len(moments) - n
         try:
             running.step(desk, at)
         except Exception as fault:  # noqa: BLE001 - a failed step is the rehearsal's finding
-            failed.append(f"{at:%H:%M} UTC {type(fault).__name__}")
-    return failed
+            failed.append(f"{at:%H:%M} UTC {type(fault).__name__}: {str(fault) or repr(fault)}")
+    return failed, "", 0
+
+
+def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[str]:
+    """How the account differs from as found; a stalled last read leaves it unproven, so NO-GO."""
+    try:
+        return found.changes(before, paper.whole(door))
+    except NAMED as why:
+        return [f"the account read after the run stalled: {why}"]
+
+
+def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
+    """The steps that failed, named, and how many passed of all, those never run told apart."""
+    named = [*failed, *filter(None, [stopped])]
+    steps = f"; steps that failed: {', '.join(named)}" * bool(named)
+    passed = f" ({total - unrun - len(failed)} of {total} steps passed"
+    return f"{steps}{passed}{f', {unrun} not run' * bool(unrun)})"
 
 
 def rehearse(
@@ -250,7 +288,11 @@ def rehearse(
     stops at once.
     A step that fails is counted and the next carries on; then the desk's own orders still
     working are cancelled and the account is read again, whatever happened."""
-    today, before = now.date(), paper.whole(paper.Door(paper.DESK))
+    today = now.date()
+    try:
+        before = paper.whole(paper.Door(paper.DESK))
+    except NAMED as why:
+        return False, f"REHEARSAL NO-GO: the account read before the run stalled: {why}."
     open_now = trading(now)
     barred = (
         f"{' and '.join(open_now)} trade now, soon or just ended, and an order it sent could fill"
@@ -271,17 +313,18 @@ def rehearse(
         frozenset(h.name for h in before.holdings if h.shares),
         frozenset(o.broker_id for o in before.orders),
     )
-    door = paper.Door(paper.DESK, found)  #: the account found is not the rehearsal's to see
-    desk = replace(_desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent), door=door)
-    failed = _live(desk, moments, clock)
+    door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
+    desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
+    desk = replace(desk, door=door, zoo=(root / ZOO_ON).exists())  #: the desk's switch, rehearsed
+    failed, stopped, unrun = _live(desk, moments, clock)
     left = placing.Paper(listing.read(LINES, door), desk.root, lambda: now, door).cancel()
-    if wrong := _amiss(desk, on, left, found.changes(before, paper.whole(door))):
-        steps = f"; steps that failed: {', '.join(failed)}" * bool(failed)
-        return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{steps}"
-    words = " ".join(note.words for note in running.notes(desk.root))
+    if wrong := _amiss(desk, on, left, _changes(found, before, door)):
+        tally = _tally(len(moments), failed, stopped, unrun)
+        return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{tally}"
+    words = " ".join(note.words for note in running_notes.notes(desk.root))
     orders, sent = words.count(" shares done"), words.count(": the broker says ")
-    counts = (on, len(moments), len(failed), orders, sent, len(said), UNSENT * (not sent))
-    return True, GO.format(*counts)
+    counts = (on, len(moments), len(failed) + bool(stopped), orders, sent, len(said))
+    return True, GO.format(*counts, UNSENT * (not sent))
 
 
 def hourly(desk: Desk, now: datetime) -> None:
@@ -289,8 +332,12 @@ def hourly(desk: Desk, now: datetime) -> None:
     today = now.date()
 
     def words() -> str:
+        known = gateway.known(now, door=desk.door)  #: the Gateway's state is read first
+        if since := running.down_since(desk.root, known, now):
+            return pnl.down(now, since) + bar_rounds.zoo_hour(desk.root, now, down=True)
         daily = desk.held(today)[0]
-        return pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
 

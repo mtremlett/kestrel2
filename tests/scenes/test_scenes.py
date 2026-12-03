@@ -60,23 +60,34 @@ def _run_days(root: Path, broker: Pretend, days: Sequence[date]) -> list[day.Rec
 # ---------------------------------------------------------------- the scenes
 
 
-def test_scene_1_the_days_data_is_clean_or_the_line_is_parked(tmp_path: Path) -> None:
-    parked = store.prepare(tmp_path, SPOILT, TODAY)
+def _judged() -> tuple[dict[str, tuple[store.Bar, ...]], list[store.Parked]]:
+    """The spoilt archive through the store's one judgement: each line's bars, the lines parked."""
+    kept, parked = {}, []
+    for line, answer in SPOILT.items():
+        bars, _, park = store.judge(line, answer, TODAY)
+        kept[line.symbol] = tuple(bars)
+        parked += [park] if park else []
+    return kept, parked
+
+
+def test_scene_1_the_days_data_is_clean_or_the_line_is_parked() -> None:
+    kept, parked = _judged()
 
     assert [(p.symbol, p.day) for p in parked] == [(BAD.symbol, TODAY)]
     assert parked[0].reason.strip(), "a parked line names its reason"
     for line in LINES:
         if line != BAD:
-            assert store.read(tmp_path, line.symbol) == CLEAN[line], f"{line.symbol} incomplete"
-    kept = store.read(tmp_path, BAD.symbol)
-    assert WRONG_UNIT not in kept, "the bad bar reached the store"
-    assert [b.day for b in kept] == sorted({b.day for b in kept}), "a date is stored twice"
+            assert kept[line.symbol] == CLEAN[line], f"{line.symbol} incomplete"
+    assert WRONG_UNIT not in kept[BAD.symbol], "the bad bar was kept"
+    days = [b.day for b in kept[BAD.symbol]]
+    assert days == sorted(set(days)), "a date is kept twice"
 
 
-def test_scene_2_the_decision_cannot_see_the_future(tmp_path: Path) -> None:
-    parked = {p.symbol for p in store.prepare(tmp_path, SPOILT, TODAY)}
-    trading = [line.symbol for line in LINES if line.symbol not in parked]
-    bars = {symbol: store.read(tmp_path, symbol) for symbol in trading}
+def test_scene_2_the_decision_cannot_see_the_future() -> None:
+    every_bar, parked = _judged()
+    skip = {p.symbol for p in parked}
+    trading = [line.symbol for line in LINES if line.symbol not in skip]
+    bars = {symbol: every_bar[symbol] for symbol in trading}
 
     every = strategy.decide(bars)
     names = {d.strategy for d in every}
@@ -164,6 +175,11 @@ def test_scene_5_the_position_is_closed(tmp_path: Path) -> None:
         not trip.sell.order_id.endswith("-stop") for trip in trips
     ), "no round trip closed by the strategy's own rule: a buy and its sale"
     ids = {fill.execution_id for fill in broker.fills()}
+    opens = {(s, bar.day): bar.open for line in CLEAN for s in [line.symbol] for bar in CLEAN[line]}
+    assert all(f.price <= opens[f.symbol, f.day] for f in broker.fills() if f.quantity < 0)
+    assert all(
+        f.price == opens[f.symbol, f.day] for f in broker.fills() if f.quantity > 0
+    ), "a buy filled away from the market's price: the spread and slippage are charged beside it"
     pounds = {line.symbol for line in LINES if line.currency == "GBP"}
     for trip in trips:
         if trip.buy.symbol in pounds:
@@ -226,3 +242,21 @@ def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> 
     assert again == records, "the same days replayed from the saved data gave other records"
     with pytest.raises(TypeError):
         orders.Charges(Decimal(1), Decimal(1), Decimal(1), Decimal(1))  # type: ignore[call-arg]
+
+
+def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> None:
+    """The reference run (TST-21, GOV-09, canon B5): a size, stop or threshold that moves a
+    figure here fails until the new figures are explained in docs/DECISIONS.md and re-pinned."""
+    broker = Pretend(MARKET, {})
+    records = _run_days(tmp_path, broker, SESSIONS[1:])
+    trips = book.round_trips(tmp_path, MARKET)
+    penny = Decimal("0.01")
+    golden = (
+        len(records),
+        len(broker.fills()),
+        len(trips),
+        sum((r.profit for r in records if r.profit is not None), Decimal(0)),
+        sum((t.costs.total for t in trips), Decimal(0)).quantize(penny),
+        sum((r.market for r in records), Decimal(0)),
+    )
+    assert golden == (310, 68, 34, Decimal("1204.66"), Decimal("368.55"), Decimal("783.73"))

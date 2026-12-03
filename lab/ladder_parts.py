@@ -15,7 +15,7 @@ from typing import Any
 from desk import keeper
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import cell, reproduce, verdict
+from lab import cell, folds, reproduce, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.reproduce import Reproduction
@@ -23,6 +23,8 @@ from lab.rung import Answer, Rates
 
 RUNGS = "lab"  #: the package whose `rung_*` modules declare the rungs the ladder runs
 PROXIES = {"VUAG": "SPY"}  #: a short-history line and the longer series that may stand in for it
+#: The market each venue's lines are set beside: the S&P 500 in New York, the FTSE 100 in London.
+MARKETS = {"US": "SPY", "LSE": "ISF"}
 #: A cell that waits on data is tried again no sooner than this after its last try.
 RETRY = timedelta(minutes=30)
 FAILED = (ValueError, OSError, keeper.Stale)  #: what may leave a cell unjudged; all else is a bug
@@ -39,11 +41,18 @@ class Shared:
 
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
-    """The cell as judged from its first bar, with its bars (a proxy's where one stands in)."""
+    """The cell as judged from its first bar and its market's (no day is judged without its
+    market), with its bars (a proxy's where one stands in, beside the proxy's own market). A
+    market the keeper refuses has no first bar to start from: the cell's own row and the basket's
+    retail rung each read it again and name that gap (#2293)."""
     own = bars(c.line)
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
-    start = max([c.start, *(bar.day for bar in own[:1])])
+    try:
+        beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+    except keeper.Stale:  #: named where the market is judged, never here (#2293)
+        beside = ()
+    start = max([c.start, *(bar.day for bar in [*own[:1], *beside[:1]])])
     return Cell(c.strategy, c.line, start, c.end), own, proxy
 
 
@@ -76,7 +85,7 @@ def _count(tally: Counter[str], row: verdict.Row, was: verdict.Row | None) -> No
     tally["missed"] += fate in ("kept", "judged") and "unrun" not in row
     tally["short"] += "unrun" in row and "answer" not in row
     tally["every"] += row.get("every", False)
-    tally["behind"] += row.get("every", False) and "reproduce" in row["rungs"]
+    tally["behind"] += row.get("every", False) and "reproduction" in row
 
 
 def _made(rule: str, shared: Shared, bars: Bars) -> tuple[Reproduction, ...]:
@@ -97,7 +106,8 @@ def _declared(
     found: tuple[Sequence[Any], Sequence[str]],
 ) -> dict[str, Any]:
     """The cell's answers with each rung that its module declares (`rung.found`) added, judged
-    on the first rung's verdict; the one rule's answer stays the named rungs'. A rung module
+    on the first rung's verdict; the one answer stays `verdict.one_answer`'s, and a soft rung
+    added is left out of `every` (`verdict.gates`), as its WEAK is the scorecard's. A rung module
     that declares none is named unrun. A cell with no first rung (the author's result not
     reproduced) has none to read."""
     declared, waiting = found
@@ -105,11 +115,12 @@ def _declared(
         return judged
     modules = ", ".join(name.rpartition(".")[2] for name in waiting)
     unrun = judged["unrun"] | ({"unwired": f"{UNWIRED}: {modules}"} if waiting else {})
-    rungs = dict(judged["rungs"])
+    rungs, added = dict(judged["rungs"]), {}
     for one in declared:
-        answer, reason = one.judge(pool.firsts.get(c) or verdict.ready(c, own, pounds, made))
-        rungs[one.name] = [answer.name, reason]
-    every = judged["every"] and all(a == Answer.PASS.name for a, _ in rungs.values())
+        first = pool.firsts.get(c) or verdict.ready(c, own, pounds, made)
+        added[one.name] = one.judge(first, own, pounds)
+        rungs[one.name] = [added[one.name][0].name, added[one.name][1]]
+    every = judged["every"] and verdict.gates(added)
     return judged | {"rungs": rungs, "unrun": unrun, "every": every}
 
 
@@ -127,16 +138,20 @@ def _due(was: verdict.Row, now: datetime) -> bool:
 
 def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
     """One line for each rung that any judged cell FAULTed on: its share of the cells, the rung
-    and the commonest reason; and whether most of the cells did (a set that judged nothing)."""
+    and the commonest reason; and whether the set's table may be published (L20): a cell with any
+    rung FAULT is a fault, and over `folds.FAULTS_PUBLISHED` of the cells stops it."""
     judged = [row["rungs"] for row in rows if "rungs" in row]
-    said, mostly = [], False
+    said = []
     for name in dict.fromkeys(n for rungs in judged for n in rungs):
         reasons = Counter(
             r[name][1] for r in judged if name in r and r[name][0] == Answer.FAULT.name
         )
         if reasons:
-            share = sum(reasons.values())
             why = reasons.most_common(1)[0][0]
-            said.append(f"FAULT: {share} of {len(judged)} cells at rung {name}: {why}")
-            mostly |= 2 * share > len(judged)
-    return said, mostly
+            said.append(
+                f"FAULT: {sum(reasons.values())} of {len(judged)} cells at rung {name}: {why}"
+            )
+    faulted = sum(any(a == Answer.FAULT.name for a, _ in r.values()) for r in judged)
+    if not (published := folds.published(faulted, len(judged))):
+        said.append(f"NOT PUBLISHED: {faulted} of {len(judged)} cells FAULT")
+    return said, published

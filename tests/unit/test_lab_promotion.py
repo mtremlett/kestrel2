@@ -14,22 +14,24 @@ from test_lab_rung import FREE
 
 from desk.book import RoundTrip
 from desk.broker import Fill
-from lab import deflated, promotion
+from lab import promotion
 from lab.promotion import Candidate, Kill, Standing
 from lab.rung import Answer
+from lab.verdict import NO_FIGURE
 
-RULE, DAY = "breakout_20_10", date(2026, 1, 1)
+RULE, DAY, SET = "breakout_20_10", date(2026, 1, 1), 100  #: SET: trials its register holds
 
 
 def _row(rule: str = RULE, answer: str = "PASS", **rungs: str) -> dict[str, Any]:
     """The ladder's line for the rule on VUSA: every named rung passed, but those given."""
-    named = dict.fromkeys(deflated.NAMED, "PASS") | rungs
+    named = dict.fromkeys(promotion.READ, "PASS") | rungs
     said = {name: [one, f"{name}'s reason"] for name, one in named.items()}
-    return {"cell": [rule, "VUSA", "LSE"], "rungs": said, "answer": answer}
+    line = {"cell": [rule, "VUSA", "LSE"], "rungs": said, "answer": answer, "trials": SET}
+    return line | {"every": True, "unrun": {}}
 
 
-ON_PAPER = Candidate(_row(), DAY, Kill(Decimal(300), 4))
-TWO = Candidate(_row(), DAY, Kill(Decimal(300), 2))
+ON_PAPER = Candidate(_row(), DAY, Kill(Decimal(300), 4), SET)
+TWO = Candidate(_row(), DAY, Kill(Decimal(300), 2), SET)
 
 
 def _buy(day: int, line: str = "VUSA", rule: str = RULE, order: int | None = None) -> Fill:
@@ -71,11 +73,20 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     thin, beaten = _row(folds="THIN"), _row(answer="THIN", market="FAIL")
     del (short := _row())["rungs"]["market"]
     unrun = _row() | {"unrun": {"costs": "declares no rung"}}
-    for row in (thin, beaten, _row(answer="DOUBT"), _row(folds="OK"), short, unrun):
+    faber = _row("faber_tactical") | {"unrun": {"reproduce": NO_FIGURE}}
+    #: the one verdict rule (L19): a WEAK soft rung passes; a WEAK hard gate or yearly stop never
+    assert Candidate(_row(regime="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
+    hard = [_row(deflated="WEAK"), _row(shuffle="FAIL"), _row(yearly="WEAK"), _row(regime="FAIL")]
+    del (silent := _row())["unrun"]  #: a line that does not say what was unrun
+    hard += [_row(ci="FAIL") | {"every": False}, silent]
+    for row in (thin, beaten, _row(answer="DOUBT"), _row(folds="OK"), short, unrun, faber, *hard):
         with pytest.raises(ValueError, match="has not passed the ladder"):
-            Candidate(row, DAY, ON_PAPER.kill)
+            Candidate(row, DAY, ON_PAPER.kill, SET)
+    for judged, register in ((SET, SET + 1), (None, 0), (SET, 0)):
+        with pytest.raises(ValueError, match=f"judged against {judged} trials, .* {register}"):
+            Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
-        Candidate(_row("a_hunch"), DAY, ON_PAPER.kill)
+        Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET)
     for fall in ("0", "-1", "NaN", "Infinity", "1500.01"):
         with pytest.raises(ValueError, match="a fall of"):
             Kill(Decimal(fall), 4)
@@ -166,8 +177,14 @@ def test_the_kill_condition_written_first_kills_and_nothing_after_revives() -> N
         assert dead.answer is Answer.FAIL and dead.killed is not None
         assert str(DAY + timedelta(2)) in dead.killed
     #: four losers in a row kill; three, a flat trade, and three more do not
-    row = _stand(_run("-1", "-1", "-1", "-1", "900"))
+    losers = _run("-1", "-1", "-1", "-1", "900")
+    row = _stand(losers)
     assert row.answer is Answer.FAIL
+    #: the day's run is given the killed strategies, the living left out
+    alive = Candidate(_row("trend_50_200"), DAY, ON_PAPER.kill, SET)
+    fills = [trip.buy for trip in losers]
+    assert promotion.killed([ON_PAPER, alive], fills, losers) == {RULE}
+    assert promotion.killed([TWO, alive], fills, losers[4:]) == frozenset()
     assert row.killed == f"by {DAY + timedelta(11)} it had lost 4 trades in a row"
     assert _stand(_run(*["-1"] * 3, "0", *["-1"] * 3)).killed is None
     #: the row is read in the order the ledger sold them, within a day too, and a part
@@ -192,3 +209,14 @@ def test_the_kill_condition_written_first_kills_and_nothing_after_revives() -> N
     assert both.killed == f"by {DAY + timedelta(5)} it had fallen 300.00 from its highest point"
     rowed = _stand([first, _trip(4, 5, "-1"), _trip(7, 8, "-298")], on=TWO)
     assert rowed.killed == f"by {DAY + timedelta(5)} it had lost 2 trades in a row"
+
+
+def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
+    #: O95 I9: since 26 Nov a rule no author's test binds is judged on determinism
+    #: (`verdict.DETERMINED`); a row written before then says its reproduction was never run
+    #: (`verdict.NO_FIGURE`), and a rule never seen to give one verdict twice goes not to paper
+    owed = {"unrun": {"reproduce": NO_FIGURE}}
+    for old in (RULE, "donchian_fade_chop", "faber_tactical"):
+        with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
+            Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
+    assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE

@@ -41,17 +41,20 @@ WHICH MARKET is the caller's to say, and nothing calls this rung yet (docs/STATU
 must trade on the line's own venue: closes hours apart, or sessions one has and the other
 has not, understate the risk taken. Refused loudly: such a market; bars that did not make the
 verdict; a market or a line that never moved; days that leave no spread to judge by. A counted
-day the market has no bar on is a data fault: the answer is FAULT and `fault` names the day.
+day the market has no bar on is a data fault: the answer is FAULT and `fault` names the day;
+a cell starting on its market's first bar counts from its second, the first with a close before.
 """
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
+from pathlib import Path
 from statistics import fmean
 
 from desk.lines import Line
@@ -59,6 +62,11 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, rung
 from lab.rung import Answer, Priced, Rates, Verdict
+
+#: THE ONE HOME OF THE NAMED MARK (R-RUNNER-575): the greenkeeper's holes no source holds, a
+#: file it keeps in the data folder, `{"SYMBOL": ["YYYY-MM-DD", ...]}`, read only by `named`.
+HOLES_FILE = "greenkeeper-holes.json"
+Named = Mapping[str, frozenset[date]]
 
 
 @dataclass(frozen=True)
@@ -98,7 +106,10 @@ def judge(
     judged = {priced.trade for priced in verdict.trades}
     unjudged = [trade.bought for trade in cell.run(c, bars).trades if trade not in judged]
     last = min(unjudged, default=c.end)
-    days = [bar.day for bar in read if bar.day <= last]
+    #: a day before both the window and the market's first close is no hole: a cell starting on
+    #: that close counts from its second day; a market starting later is short, a named FAULT
+    since = min(held[0].day, c.start) if held else c.start
+    days = [bar.day for bar in read if since <= bar.day <= last]
     #: the first day counted is the window's first with a close before it to move from
     days = days[max(1, sum(1 for day in days if day < c.start)) - 1 :]
     seen = {bar.day for bar in held}
@@ -113,6 +124,41 @@ def judge(
         wide = fit(own, _moves(market, held, rates, days))
     passed = min(line.t, wide.t) >= rung.T_PASS
     return Against(verdict, market, len(own), line, wide, Answer.PASS if passed else Answer.FAIL)
+
+
+def named(home: Path) -> Named:
+    """The holes the greenkeeper asked every source for and none holds, by symbol, read once on
+    entry. No file: none named yet, so every hole still refuses its set (closed, never open). A
+    named hole is never excused: the ladder leaves its line's cells out (`ladder_preflight`)."""
+    file = home / HOLES_FILE
+    if not file.is_file():
+        return {}
+    try:  #: a bad shape, date or JSON text names the file
+        data = json.loads(file.read_text("utf-8"))  # bounded: a day per hole, shrinking as filled
+        if not isinstance(data, dict) or not all(isinstance(d, list) for d in data.values()):
+            raise ValueError("not a symbol's list of ISO days")
+        return {str(s): frozenset(map(date.fromisoformat, days)) for s, days in data.items()}
+    except (ValueError, TypeError) as bad:
+        raise ValueError(f"{file}: {bad}, so no hole is named") from bad
+
+
+def holes(line: Line, bars: Sequence[Bar], first: date, last: date) -> list[date]:
+    """THE PRE-FLIGHT'S ONE WINDOW (rungs-epon-gaps): each hole, oldest first, from first, the
+    cell's start, to its last bar by last, by the one rule (`Line.holes`, which the greenkeeper
+    reads too): a line that begins after its window is short by its missing sessions. `gaps`
+    and the named holes (`ladder_preflight.holed`) both read it, so a hole one refuses the other
+    can name. A day with no rate of pounds is no hole: its cell names it (`_unrated`)."""
+    days = [bar.day for bar in bars if first <= bar.day <= last]
+    return line.holes(days, first, days[-1]) if days else []
+
+
+def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:
+    """A rung's input checked before it is judged (L20): each of its `holes`, said. Empty: it
+    is whole."""
+    said = f"a session of {line.venue}"
+    return tuple(
+        f"{line.symbol} has no bar on {day}, {said}" for day in holes(line, bars, first, last)
+    )
 
 
 def _moves(line: Line, bars: Sequence[Bar], rates: Rates, days: Sequence[date]) -> list[float]:
@@ -154,3 +200,14 @@ def fit(own: Sequence[float], market: Sequence[float]) -> Fit:
     if not left:
         raise ValueError(f"{n} days all on one line: no spread to judge the excess by")
     return Fit(beta, excess, excess / math.sqrt(left * (1 / n + level**2 / swing)))
+
+
+def banded(own: Sequence[float], market: Sequence[float]) -> Answer:
+    """Rung 4 alone, on the strategy's days and the benchmark's, paired and oldest first: the
+    excess of `fit` in its standard errors banded by the first rung's bar (`rung.band`), never
+    by its sign. Under MIN_TRADES days THIN, never a fail; no day at all a FAULT (LAD-06)."""
+    if not own:
+        return Answer.FAULT
+    if len(own) < rung.MIN_TRADES:
+        return Answer.THIN
+    return rung.band(fit(own, market).t)

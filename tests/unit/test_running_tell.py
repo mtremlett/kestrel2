@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 from test_reports import IITU
-from test_running import DIP, ID, MON, _desk, _told
+from test_running import DIP, ID, MON, VOLUME, _desk, _told
 
-from desk import halt, running
+from desk import halt, rounds, running
 from desk.broker import Pretend
 from desk.messenger import Undelivered
 from desk.orders import Order, Sale
@@ -23,7 +23,7 @@ def test_a_broker_that_disagrees_after_an_order_has_gone_reaches_him_once_naming
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     desk, post = _desk(tmp_path, IITU=DIP)
-    today = Bar(MON.date(), Decimal(36), Decimal(36), Decimal(36), Decimal(36), 1)
+    today = Bar(MON.date(), Decimal(36), Decimal(36), Decimal(36), Decimal(36), VOLUME)
     broker = Pretend({IITU: (*DIP, today)}, {})
     broker.open(MON.date())
     place = broker.place
@@ -33,15 +33,16 @@ def test_a_broker_that_disagrees_after_an_order_has_gone_reaches_him_once_naming
         raise Unprotected(f"{order.order_id}: these do not agree")
 
     monkeypatch.setattr(broker, "place", disagree)
-    running._round(desk, broker, "LSE", MON)  # type: ignore[arg-type]
+    rounds._round(desk, broker, "LSE", MON)  # type: ignore[arg-type]
     post.side_effect = [
         1,
+        2,
         Undelivered("down"),
         7,
         8,
         9,
         10,
-    ]  #: the morning goes, the disagreement fails once
+    ]  #: the morning goes, then its fill, and the disagreement fails once
     with pytest.raises(Undelivered):
         running._say(desk, MON, running.UNASKED)
     for _ in range(2):
@@ -52,7 +53,7 @@ def test_a_broker_that_disagrees_after_an_order_has_gone_reaches_him_once_naming
     quiet, door = _desk(tmp_path / "quiet", IITU=DIP)
     fine = Pretend({IITU: (*DIP, today)}, {})
     fine.open(MON.date())
-    running._round(quiet, fine, "LSE", MON)  # type: ignore[arg-type]
+    rounds._round(quiet, fine, "LSE", MON)  # type: ignore[arg-type]
     running._say(quiet, MON, running.UNASKED)
     assert not any("do not agree" in words for words in _told(door)) and _told(door), "morning only"
     assert not halt.in_force(quiet.root)

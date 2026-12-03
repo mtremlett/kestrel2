@@ -12,13 +12,15 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from desk import archive, book, day, keeper, venues
+from desk import bars as hot_bars
+from desk import book, day, keeper, paper, venues
 from desk.broker import Broker, Pretend
 from desk.command import CAPITAL
-from desk.halt import Blocker
+from desk.halt import Blocker, Stopped
 from desk.lines import LINES, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
-from desk.running import DAY
+from desk.placing_parts import OVER, cancel
+from desk.running_notes import DAY
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -52,27 +54,84 @@ class Side:
     fall: Fall
 
 
+class Unsettled(Exception):
+    """An order of an earlier run's is still working at the broker after its cancel."""
+
+
+def settle(
+    root: Path, broker: Broker, door: paper.Door, account: paper.Account, today: date, stamp: str
+) -> list[str]:
+    """R-RUNNER-569: BEFORE A RUN SENDS, what its own earlier runs left at the broker is settled.
+    A line its own book still holds is SOLD (the sale cancels the line's stop first and puts it
+    back if it fails: shares are never left bare, nor left to bar every run); each other order of
+    the door's own client still working in the account read is cancelled, and any fill booked to
+    this run's book; what was done is said, one line each. A desk order (another client) is never
+    touched. A sale the desk's gate refuses is said (the line stays held and stopped, and the run's
+    own check then bars the run, naming it); an order the broker will not end is raised, named:
+    the run then sends nothing."""
+    done, held = list[str](), book.positions(root)
+    for line in (x for x in LINES if x.symbol in held):
+        name = _named(line, today, f"conf8{line.venue.lower()}{stamp}")
+        order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
+        try:
+            sold = book.send(root, broker, order, ROOM)
+            done.append(f"{order.order_id}: sold {sold.filled} of {order.quantity} {line.symbol}")
+        except (
+            Stopped,
+            Refused,
+        ) as refused:  #: said, never hidden: the line stays held and stopped
+            done.append(f"{order.order_id}: not sold, {refused}")
+    mine = [o for o in account.orders if o.client == str(door.client) and o.ref.strip()]
+    resting = [o for o in mine if o.state not in OVER and o.symbol not in held]
+    if resting:
+        said = paper.dial(lambda wire, send: cancel(wire, send, [o.number for o in resting], door))
+        stuck = [
+            f"{o.ref} ({said.get(o.number, 'no word')})"
+            for o in resting
+            if said.get(o.number) not in OVER
+        ]
+        if stuck:
+            raise Unsettled(f"an earlier order is still working at the broker: {'; '.join(stuck)}")
+        done += [
+            f"{o.ref}: {o.action} {o.shares} {o.kind} {o.state}, {said[o.number]}" for o in resting
+        ]
+    book.collect(root, broker)
+    return done
+
+
 def _named(line: Line, today: date, name: str) -> Decision:
     """An order's name: dated its venue's session before today (placing.Paper._cleared)."""
     before = venues.sessions(line.venue, today - 9 * DAY, today)[-2]
     return Decision(name, line.symbol, before, Action.BUY)
 
 
-def _last(line: Line, today: date, home: Path | None) -> Bar:
-    """A line's bar of the session before today: from the desk's store (the long database, IBKR
-    first) when a home is given, else the archive; none, and nothing is sized."""
+class Barless(ValueError):
+    """A line with no bar of the session before: the plan leaves it out."""
+
+
+def _last(line: Line, today: date, home: Path) -> Bar:
+    """A line's bar of the session before today, from the desk's store (the long database, IBKR
+    first), never the archive; none, and nothing is sized."""
     last = _named(line, today, "bar").day
-    if home is None:
-        held, source = archive.fetch(line, today), "the archive"
-    else:
-        try:
-            held, source = keeper.saved(home, today, [line])[0][line], "the store"
-        except keeper.Stale as e:
-            raise ValueError(f"{line.symbol}: the store has no bar of {last}: {e}") from e
+    try:
+        held = keeper.saved(home, today, [line])[0][line]
+    except keeper.Stale as e:
+        raise Barless(f"{line.symbol}: the store has no bar of {last}: {e}") from e
     bars = [bar for bar in held if bar.day == last]
     if not bars:
-        raise ValueError(f"{line.symbol}: {source} has no bar of {last}, the session before")
+        raise Barless(f"{line.symbol}: the store has no bar of {last}, the session before")
     return bars[-1]
+
+
+def _live(line: Line, today: date, home: Path) -> Decimal | None:
+    """The latest price the store holds of today's session (its last five-minute bar), the live
+    price orders.size takes as its market; none while no bar of today is held."""
+    found = venues.hours(line.venue, today)
+    try:
+        today_bars = hot_bars.five(home / keeper.HOT, line, found.open, found.close)
+    except (LookupError, FileNotFoundError):  # the store holds no bar of today: none is live
+        return None
+    return today_bars[-1].close if today_bars else None
 
 
 def plan(
@@ -81,30 +140,41 @@ def plan(
     today: date,
     fx: Mapping[str, Decimal],
     stamp: str,
-    home: Path | None = None,
+    home: Path,
     seed: int | None = None,
 ) -> Plan:
     """The run's orders: on the line given that traded the most money in its last session (or,
     given a seed, the line that seed draws of them, the same line for the same seed and lines),
-    sized at its close by the desk's own sizer; and one share of the line to be refused. Every
-    order id carries the stamp: book.send answers an id the broker already knows from the broker's
-    word of it, so a second run of a day on the first's ids would send nothing."""
+    sized at its close by the desk's own sizer (a line with no bar of the session before is left
+    out); and one share of the line to be refused. Every order id carries the stamp:
+    book.send answers an id the broker already knows from the broker's word of it,
+    so a second run of a day on the first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
-    bars = {line: _last(line, today, home) for line in lines}
+    bars, gaps = dict[Line, Bar](), list[Barless]()
+    for each in lines:  #: one bar-less line is left out, the plan made of the rest
+        try:
+            bars[each] = _last(each, today, home)
+        except Barless as e:
+            gaps.append(e)
+    if not bars:
+        raise gaps[0]
     line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
     if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
         line = random.Random(seed).choice(sorted(bars, key=lambda line: line.symbol))  # noqa: S311 - a drawn line, no secret
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
-    def sized(name: str, line: Line, close: Decimal) -> Order:
-        return size(_named(line, today, name + its), line, close, fx[line.currency], ROOM, {})
+    live = _live(line, today, home)
 
-    first = replace(sized("conf1", line, bars[line].close), quantity=1)
+    def sized(name: str) -> Order:
+        decision = _named(line, today, name + its)
+        return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, live)
+
+    first = replace(sized("conf1"), quantity=1)
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
-    return Plan(today, refusal, first, sale, sized("conf3", line, bars[line].close), stamp)
+    return Plan(today, refusal, first, sale, sized("conf3"), stamp)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -194,7 +264,7 @@ def pretend(run: Plan, price: Decimal | None = None, rests: bool = False) -> dic
             return
         broker.open(today + DAY)
         if broker.holdings():  #: the stop above the market: it sells at once, at that bar
-            broker.place(Sale(f"{buy.order_id}-stop", buy.line, buy.quantity))
+            broker.place(Sale(f"{buy.order_id}-stop", buy.line, buy.quantity, session=today))
 
     with TemporaryDirectory() as scratch:
         live(Side(Path(scratch), broker, lambda: (), fall), run, said.__setitem__)

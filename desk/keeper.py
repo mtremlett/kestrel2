@@ -1,18 +1,11 @@
-"""keeper - THE STORE'S KEEPER: one command, `python -m desk.keeper`, that does whatever the store
-is owed when called, and ends; the runner calls it every five minutes of a weekday. On a day no
-venue trades it ends at once, unless the store lacks bars before a venue's next session.
+"""keeper - THE STORE'S KEEPER: `python -m desk.keeper` does whatever the store is owed, and ends.
 
 THE DAILY BARS of a venue's lines, cleaned by the one store, at the first call before any open and
-once its session is over and SETTLED has passed (`target`). IBKR is asked first, ROOM lines a call
-(`history.daily`, R-RUNNER-276, his ruling of 17 November); the archive fills what it gives none,
-each line's newest bar named by its source, a close the two differ on recorded and the broker's
-held. A record says what was held and who is parked; the door (`saved`) reads no bars it does not
-cover. A line refused, or the broker not asked, is asked again; one parked, for TRIES calls.
+once its session is settled (`target`): IBKR first, ROOM lines a call (`history.daily`); the archive
+fills the rest, each newest bar named by its source, a differing close recorded, the broker's held.
 
-THE FIVE-MINUTE ROUND, in each venue's hours, comes from IBKR's paper gateway alone (`live`); the
-archive only fills past gaps. THE REFERENCE SERIES (SPY, the pound in dollars) are kept once a day
-after the US close. A venue with no line answered or clean is a miss (exit 1), as is a line whose
-newest daily bar is older than its venue's last settled session (`stale`)."""
+THE FIVE-MINUTE ROUND is IBKR's alone (`live`); THE REFERENCE SERIES are kept daily after the US
+close. A venue with no line answered or a line staler than its last session (`stale`) is a miss."""
 
 from __future__ import annotations
 
@@ -27,33 +20,72 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
-from desk import archive, bars, carry, history, keeper_live, keeper_receipt, live, store, venues
+from desk import (
+    archive,
+    bars,
+    carry,
+    history,
+    history_write,
+    keeper_live,
+    keeper_receipt,
+    live,
+    store,
+    venues,
+)
 from desk.bars import Five
 from desk.keeper_rotate import Kept, order
 from desk.keeper_rotate import load as _kept
 from desk.keeper_rotate import record as _record
-from desk.lines import ADJUSTED, DOLLARS, LINES, POUND, REFERENCE, YARDSTICK, Line
-from desk.store import Bar, Parked, Refused
-from desk.store_scope import judge as scoped_judge
+from desk.keeper_round import _due, _held
+from desk.keeper_round import _kept_in as _kept_in  # re-exported: store_scope tests
+from desk.keeper_round import pound_closes as pound_closes  # re-exported: desk.backfill
+from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, YARDSTICK, Line
+from desk.store import Bar, Refused
 
-#: In the data folder: each venue's record of its last refresh (no prices), and the short database.
 DAILY, HOT = "daily", bars.LIVE
-MARKS = "reference"  #: beside a venue's record, the day each reference series was last kept
-#: THE STORE RULES' VERSION (a hash of desk/store.py): a record of another is cleaned again.
-RULES = hashlib.sha256(Path(store.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+CLASHES_SAID = "clashes_said.txt"  #: beside the live database: each roll-up clash, as said once
+RULES = hashlib.sha256(  #: a hash of every desk/store*.py: a record of another is cleaned again
+    b"\0".join(
+        f.read_bytes().replace(b"\r\n", b"\n")
+        for f in sorted(Path(store.__file__).parent.glob("store*.py"))
+    )
+).hexdigest()
 SETTLED = timedelta(minutes=30)
 HELD = SETTLED + timedelta(minutes=5 + 4)  #: by this long after the auction the closes are held
 LATE = timedelta(minutes=15)  #: a line's five-minute bars are late, and it is parked, after this
 ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two venues fit in SPENT
-TRIES = 6  #: the calls at which a line parked for a fault is asked again (half an hour)
 SPENT = 150.0  #: seconds of a call in which the archive is still asked (runner: 240)
 DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
+#: polled tickers by minutes: (floor, ceiling)
+POLLED = {5: (27, 270), 15: (81, 810), 60: (324, 3240)}
+
+
+def pace(minutes: int, rate: int, refusals: int) -> int:
+    """The next round's tickers: a refusal halves the rate, a clean round adds a quarter."""
+    floor, ceiling = POLLED[minutes]
+    return max(floor, rate // 2) if refusals else min(ceiling, max(rate + 1, int(rate * 1.25)))
+
+
+def polled(home: Path, now: datetime, minutes: int, ask: keeper_live.Minutes) -> str:
+    """One `--polled <minutes>` run at the kept rate (floor first); keeps pace()'s next rate."""
+    kept = home / f"polled_{minutes}.rate"
+    rate = int(kept.read_text()) if kept.is_file() else POLLED[minutes][0]  # bounded: one integer
+    words, asked, refusals = keeper_live.polled_round(
+        home / HOT, POLLED_LINES, now, ask, minutes, rate
+    )
+    measured = asked == rate or refusals  #: a round short of its rate proved no capacity
+    (tmp := kept.with_suffix(".tmp")).write_text(
+        str(pace(minutes, rate, refusals) if measured else rate)
+    )
+    tmp.replace(kept)
+    return words
+
+
 When = TypeVar("When")
 Read = TypeVar("Read")
 Ask = Callable[[Line, When], Read]
-#: The broker's daily bars for lines before a day: the store's first source (R-RUNNER-189).
-Broker = Callable[[Sequence[Line], date], Mapping[Line, store.Answer]]
+Broker = Callable[[Sequence[Line], date], Mapping[Line, store.Answer]]  #: the first source
 
 
 class Stale(LookupError):
@@ -61,8 +93,7 @@ class Stale(LookupError):
 
 
 def target(venue: str, now: datetime) -> date:
-    """The day a venue's bars are readied for: today until its session is over and SETTLED has
-    passed, else tomorrow."""
+    """The day a venue's bars are readied for: today until its session is settled, else tomorrow."""
     day = now.date()
     trades = venues.sessions(venue, day, day) == (day,)
     return day if trades and now < venues.hours(venue, day).auction + SETTLED else day + DAY
@@ -71,86 +102,6 @@ def target(venue: str, now: datetime) -> date:
 def _short(venue: str, last: Kept | None, day: date) -> bool:
     """The venue's last refresh lacks a session before a day: none was made, or it traded since."""
     return last is None or bool(venues.sessions(venue, last.day, day - DAY))
-
-
-def _shelf(folder: Path, line: Line) -> tuple[Bar, ...] | None:
-    """The older bars the head start shelved for a line; none if none."""
-    try:
-        return store.read(folder / store.HISTORY, line.symbol)
-    except FileNotFoundError:
-        return None  # a line the head start never shelved
-
-
-def pound_closes(hot: Path) -> store.Rates:
-    """The pound's closes in dollars held (R-RUNGS-16): a bar in dollars is told from a move."""
-    try:
-        held = bars.daily(hot, POUND)
-    except (LookupError, FileNotFoundError):  # never kept: no close is held
-        held = ()
-    return {bar.day: bar.close for bar in held if DOLLARS[0] < bar.close < DOLLARS[1]}
-
-
-def _source(kept: Sequence[Bar], answer: store.Answer, broker: store.Answer | None) -> str:
-    """Who gave a line's newest kept bar: the broker, else the archive (and why not the broker)."""
-    gave = [{b.day for b in a} if isinstance(a, list | tuple) else None for a in (broker, answer)]
-    day = kept[-1].day if kept else None
-    if day in (gave[0] or ()):
-        return "IBKR"
-    why = "not asked" if gave[0] is None else "gave none"
-    return f"archive (IBKR {why})" if day in (gave[1] or ()) else "the shelf, or none"
-
-
-def _dropped(kept: Sequence[Bar], *answers: store.Answer | None) -> set[date]:
-    """The days the answers gave that the judge did not keep: withdrawn, never deleted."""
-    given = {b.day for a in answers if not isinstance(a, Refused | None) for b in a}
-    return given - {b.day for b in kept}
-
-
-def _standing(hot: Path, line: Line, day: date, broker: store.Answer | None) -> store.Answer | None:
-    """The bars that stand first for a line: the broker's if it gave any this call, else the days
-    of its window the store already holds, so a call that did not ask the broker leaves its bars
-    as they are and the archive restates none (R-RUNNER-341)."""
-    if isinstance(broker, list | tuple):
-        return broker
-    try:
-        return tuple(b for b in bars.daily(hot, line) if b.day >= day - history.RECENT) or broker
-    except (LookupError, FileNotFoundError):
-        return broker  # the line was never kept: nothing stands over the archive
-
-
-def _kept_in(
-    hot: Path,
-    folder: Path,
-    answers: Mapping[Line, store.Answer],
-    day: date,
-    first: Mapping[Line, store.Answer],
-    standing: bool = True,
-) -> tuple[list[Parked], tuple[str, ...]]:
-    """The answers judged by the one store and kept as one round, whole; the lines parked, and in
-    words each source of a newest bar and each close the broker and the archive differ on."""
-    parked, rates, named, said = [], pound_closes(hot), dict[str, list[str]](), []
-    with bars.writing(hot) as round_:
-        for line, answer in answers.items():
-            broker = first.get(line)
-            shelf = bars.bridged(hot, line, day, _shelf(folder, line), answer, broker)
-            stands = _standing(hot, line, day, broker) if standing else broker
-            kept, faults, park = scoped_judge(line, answer, day, rates, shelf=shelf, broker=stands)
-            round_.daily(line, kept, withdrawn=_dropped(kept, answer, broker))
-            parked += [park] if park else []
-            named.setdefault(_source(kept, answer, broker), []).append(line.symbol)
-            said += [f"{line.symbol}: {f.what}, held" for f in faults if "(broker)" in f.what]
-    return parked, (*(f"newest bar from {k}: {', '.join(v)}" for k, v in named.items()), *said)
-
-
-def _due(last: Kept | None, lines: Sequence[Line], now: datetime) -> tuple[list[Line], int]:
-    """The lines asked on this call, and its number: all on a first call of a date, else those
-    refused, not asked, or parked (a parked one for TRIES calls)."""
-    if last is None or last.at.date() != now.date():
-        return list(lines), 1
-    again = last.refused
-    if last.tries < TRIES or len(last.parked) == len(lines):  # as a parked line: TRIES calls
-        again |= last.unasked | set(last.parked)
-    return [line for line in lines if line.symbol in again], last.tries + 1
 
 
 def _refresh(
@@ -175,16 +126,12 @@ def _refresh(
         return None
     answers = archive.gather(asked, readied, ask)
     ordered = order(asked, last.tried if last and same else ())
-    first = (
-        broker(ordered[:ROOM], readied) if broker else {}
-    )  # IBKR first, the yardstick before all
+    first = broker(ordered[:ROOM], readied) if broker else {}  # IBKR first, the yardstick first
     heard = {ln for ln, got in first.items() if isinstance(got, list | tuple)}
     unasked = frozenset(ln.symbol for ln in asked if broker and ln not in heard)
     refused = {ln.symbol for ln, a in answers.items() if isinstance(a, Refused) and ln not in heard}
     given = {line: answer for line, answer in answers.items() if line.symbol not in refused}
-    found, notes = _kept_in(
-        hot, folder, given if same else answers, readied, first, last is not None
-    )
+    found, notes = _kept_in(hot, given if same else answers, readied, first, last is not None)
     parked = {
         symbol: why for symbol, why in before.items() if symbol not in {ln.symbol for ln in given}
     }
@@ -207,8 +154,8 @@ def _refresh(
 def saved(
     home: Path, day: date, lines: Sequence[Line] = LINES
 ) -> tuple[dict[Line, tuple[Bar, ...]], frozenset[str]]:
-    """THE PRICE STORE'S DOOR: every line's daily bars before a day, as last refreshed, and the
-    symbols parked. A venue with a session its last refresh did not ask for is Stale."""
+    """THE PRICE STORE'S DOOR: every line's daily bars before a day, and the symbols parked;
+    Stale if a venue's last refresh missed a session."""
     held: dict[Line, tuple[Bar, ...]] = {}
     parked: set[str] = set()
     for line in lines:
@@ -243,7 +190,7 @@ def _reference(
         return told
     for line in series:
         folder = home / DAILY / line.venue
-        mark = folder / MARKS / f"{line.symbol}.kept"
+        mark = folder / "reference" / f"{line.symbol}.kept"
         if mark.is_file() and mark.read_text(encoding="utf-8") == day.isoformat():
             continue
         answer = archive.gather([line], day, ask)[line]
@@ -270,8 +217,7 @@ def _ended(hot: Path, line: Line, now: datetime) -> list[Five] | None:
 
 
 def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
-    """EACH LINE NOT TO BE TRADED NOW, and why: in session for LATE with no ended bar in the last
-    LATE, or whose bars there are out of line."""
+    """EACH LINE NOT TO BE TRADED NOW, and why: no ended bar for LATE, or bars out of line."""
     parked = {}
     for line in lines:
         ended = _ended(hot, line, now)
@@ -294,10 +240,7 @@ def stale(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     for line in lines:
         ready = target(line.venue, now)
         due = venues.sessions(line.venue, ready - 10 * DAY, ready - DAY)[-1:]
-        try:
-            last = bars.daily(hot, line)[-1].day
-        except (LookupError, FileNotFoundError, IndexError):  # none held: stale
-            last = None
+        last = (days := _held(hot, line)) and days[-1].day or None  # none held: stale
         if due and (last is None or last < due[0]):
             told.append(f"{line.symbol}: daily bars end {last}, not the {line.venue} {due[0]}")
     return told
@@ -346,6 +289,8 @@ def keep(
     told += keeper_live.rounds(  # the fast round first, under half the call's time
         home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED
     )
+    if (home / HOT).is_file():
+        keeper_live.roll(home / HOT, now - keeper_live.RECENT)  # this week's bars, not tonight's
     for venue in sorted({line.venue for line in lines}):
         mine = [line for line in lines if line.venue == venue]
         ask = _within(daily, clock, ends)
@@ -357,14 +302,37 @@ def keep(
                 told.append(
                     (f"FIRST-LIGHT FAULT: the yardstick {YARDSTICK.symbol} is parked: {why}", True)
                 )
-    spoken = [words for words, _ in told]
-    spoken += _reference(home, now, _within(ancient, clock, ends), series)
+    again = _within(ancient, clock, ends)
+    spoken = [words for words, _ in told] + _reference(home, now, again, series)
     return spoken, [words for words, miss in told if miss]
 
 
+def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
+    """THE ROLL-UP ROUND: each line's held five-minute bars built into 15m, 30m, 1h and 4h bars
+    and its daily bars into weekly ones, through the one writer, marked rollup:<from>; a partial
+    span writes nothing, and a round that built nothing says nothing.
+    Twice: the 30m bars of the first pass are the second's 1h and 4h."""
+    long = bars.files(hot)[bars.DAILY]
+    if not (hot.is_file() and long.is_file()):
+        return []
+    since = history_write.recent(now)  # the whole history is rolled and judged nightly (quality)
+    landed = sum(history_write.roll(hot, line, now, since) for line in lines for _ in range(2))
+    found = [f"FAULT {f}" for line in lines for f in history_write.clashes(hot, line, now, since)]
+    said = hot.with_name(CLASHES_SAID)  # a clash is said once: the held bar stays as it stood
+    seen = said.read_text("utf-8").splitlines() if said.is_file() else []  # bounded: its reach
+    live = [s for s in seen if s.split()[3] >= f"{since:%Y-%m-%d}"]  # older than the reach: gone
+    known = set(live)
+    faults = [f for f in found if f not in known]
+    if faults or len(live) < len(seen):
+        said.write_text("".join(f"{f}\n" for f in live + faults), "utf-8")
+    return faults + [
+        f"roll-up: {landed} coarser bars built from the five-minute and daily bars"
+    ] * bool(landed)
+
+
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
-    """THE COMMAND: what was done, a line each; a miss on stderr, and exit 1. `--live`: one run of
-    one-minute bars; `--roll`: the live day copied to the long database."""
+    """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
+    `--polled 5|15|60`: a ramped round; `--roll`: the live day copied to the long database."""
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
@@ -372,8 +340,13 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, LINES, now, ask)
         done = [words]
+    elif len(args) == 2 and args[0] == "--polled":
+        minutes = int(args[1])
+        ask = live.minutes(home, home / HOT, client=live.POLLED_CLIENTS[minutes])
+        done = [polled(home, now, minutes, ask)]
     else:
         done, missed = keep(home, now, broker=broker or history.daily(now, home=home))
+        done += rolled(home / HOT, LINES, now)
         if stopped := parked_live(home / HOT, LINES, now):
             done.append(f"parked live, not traded: {stopped}")
         if late := delays(home / HOT, LINES, now):

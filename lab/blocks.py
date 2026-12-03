@@ -2,10 +2,10 @@
 shown every bar after its close, answering whether it fires. The indicators are the desk's
 own proven parts (`desk.strategy`'s windows, held to the published tables), never copied.
 
-Four kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
+Five kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
 a held position has lost too much; a FILTER allows or forbids a buy. A block compares the bar
 with what it saw BEFORE it, then takes it in. One not yet fed enough bars does not fire (a
-filter then forbids).
+filter then forbids). A SIZE block never fires: it says how many shares a buy takes.
 """
 
 from __future__ import annotations
@@ -14,7 +14,9 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
+from itertools import pairwise
 
+from desk.risk import shares_for_risk, volatility
 from desk.store import Bar
 from desk.strategy import ZERO, _Wilder, _Window, rsi
 from lab.block_bands import (
@@ -27,6 +29,7 @@ from lab.block_bands import (
 )
 from lab.block_base import Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
+from lab.block_breadth import BreadthThrust
 from lab.block_months import (
     MonthEndNotOverAgo,
     MonthEndNotOverAverage,
@@ -224,19 +227,21 @@ class CloseAtMidpoint(_Channel):
 
 class _Keltner(Block):
     """The band of the last `n` bars, this one's included: the average of the typical price
-    (high, low and close over three) plus or minus the average of the range."""
+    (high, low and close over three) plus or minus the average of the range. It is compared
+    on sums times 3n, never divided, so a close exactly on the band is not beyond it."""
 
     def __init__(self, n: int, upper: bool) -> None:
-        self._typical, self._range, self._upper = _Window(n), _Window(n), upper
+        self._bars: deque[tuple[Decimal, Decimal]] = deque(maxlen=n)
+        self._upper = upper
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the close is over the upper band or under the lower."""
-        self._typical.add((bar.high + bar.low + bar.close) / 3)
-        self._range.add(bar.high - bar.low)
-        if not self._typical.full:
+        self._bars.append((bar.high + bar.low + bar.close, 3 * (bar.high - bar.low)))
+        if len(self._bars) < (self._bars.maxlen or 0):
             return False
-        centre, width = self._typical.mean(), self._range.mean()
-        return bar.close > centre + width if self._upper else bar.close < centre - width
+        typical, width = (sum(part, ZERO) for part in zip(*self._bars, strict=True))
+        close = 3 * len(self._bars) * bar.close
+        return close > typical + width if self._upper else close < typical - width
 
 
 class RsiUnder(Block):
@@ -300,7 +305,7 @@ class TrailingStop(Block):
 
 
 class Always(Block):
-    """Fires on every bar: the filter that forbids nothing."""
+    """Fires on every bar: the filter that forbids nothing, the entry that buys every close."""
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
@@ -313,6 +318,31 @@ class Never(Block):
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
         return False
+
+
+class VolatilitySize(Block):
+    """The SIZING block: shares whose one-day typical move is the pounds of risk allowed, the
+    move read from the last n close-to-close returns. The desk's own rule (`desk.risk`), never
+    a copy, so the lab sizes as the desk will: before n returns are seen it sizes nothing, and a
+    window that never moved has no risk to size by, so it refuses (ValueError), as the desk does.
+    Shown bars through the one block interface, so the registry can hold it; it never fires."""
+
+    def __init__(self, n: int) -> None:
+        if n < 2:
+            raise ValueError(f"volatility sizing needs a window of two or more returns, got {n}")
+        self.n, self.closes = n, deque[Decimal](maxlen=n + 1)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Takes in the next bar's close; a sizer never fires."""
+        self.closes.append(bar.close)
+        return False
+
+    def shares(self, risk: Decimal) -> int:
+        """Shares to buy at the last close for this much risk; 0 until n returns are seen."""
+        if len(self.closes) <= self.n:
+            return 0
+        moves = tuple(float(b / a - 1) for a, b in pairwise(self.closes))
+        return shares_for_risk(risk, self.closes[-1], volatility(moves))
 
 
 _DAYS = Param(int, 2, 400)
@@ -363,10 +393,15 @@ BLOCKS: Mapping[str, Spot] = {
     "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": _DAYS}),
     "turtle_soup": Spot(Kind.ENTRY, TurtleSoup, {"n": _DAYS, "gap": _AGO}),
     "under_entry_low": Spot(Kind.STOP, UnderEntryLow, {}),
-    "td_buy_countdown": Spot(Kind.ENTRY, BuyCountdown, {}),
-    "td_sell_setup": Spot(Kind.EXIT, SellSetup, {}),
-    "darvas_box": Spot(Kind.ENTRY, DarvasBreakout, {}),
-    "darvas_stop": Spot(Kind.STOP, DarvasStop, {}),
+    "td_buy_countdown": Spot(Kind.ENTRY, BuyCountdown, {"n": _DAYS}),
+    "td_sell_setup": Spot(Kind.EXIT, SellSetup, {"n": _DAYS}),
+    "breadth_thrust": Spot(Kind.ENTRY, BreadthThrust, {}),  #: on ratio bars
+    "darvas_box": Spot(Kind.ENTRY, DarvasBreakout, {"n": _DAYS}),
+    "darvas_stop": Spot(Kind.STOP, DarvasStop, {"n": _DAYS}),
     "no_filter": Spot(Kind.FILTER, Always, {}),
+    "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
 }
+#: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
+#: firing for the fast engine to match (`lab.fast`) and no place among the four that decide.
+SIZES: Mapping[str, Spot] = {"volatility_size": Spot(Kind.SIZE, VolatilitySize, {"n": _DAYS})}

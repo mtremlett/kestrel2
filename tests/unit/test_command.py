@@ -9,7 +9,6 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 from unittest.mock import Mock
@@ -22,18 +21,23 @@ from test_running import MADE, fast_store
 
 from desk import (
     archive,
+    bars,
     book,
     clearance,
     command,
+    command_parts,
     day,
+    gateway,
     halt,
     history,
     keeper,
     listing,
     messenger,
     paper,
+    placing,
     pnl,
     running,
+    running_notes,
     venues,
 )
 from desk.lines import LINES, Line
@@ -87,6 +91,7 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         return {n: fetch(n, day) for n in LINES}, set()
 
     patch.setattr(keeper, "saved", saved)
+    patch.setattr(keeper, "pound", lambda _home, _day: Decimal("0.800000"))
     patch.setattr(paper, "dial", dial)
     patch.setattr(listing, "read", lambda _, _door: LISTED)
     return answers
@@ -101,14 +106,14 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
 ) -> None:
     _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
-    assert _run(tmp_path, MON) == 0  # he sleeps: a knock
-    assert capsys.readouterr().out == "STEP Mon 16 Nov 07:15 UTC: done.\n"
+    assert _run(tmp_path, MON.replace(hour=5, minute=35)) == 0  # he sleeps: a knock
+    assert capsys.readouterr().out == "STEP Mon 16 Nov 05:35 UTC: done.\n"
     # London open, and no key of his: the round is made on the store's bars at the pound's
     # rate, and only then the step fails, naming what he must set
     with pytest.raises(messenger.Undelivered, match="no TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID"):
-        _run(tmp_path, MON.replace(hour=8, minute=5))
+        _run(tmp_path, MON.replace(hour=9, minute=5))
     desk = tmp_path / "desk"
-    (note,) = running.notes(desk)
+    (note,) = running_notes.notes(desk)
     assert note.what == "orders LSE" and "none sent in this round" in note.words
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8") and not messenger.deliveries(desk)
     assert ASKED and {home for home, _ in ASKED} == {tmp_path}
@@ -116,46 +121,30 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
         _run(tmp_path, MON, "--now")
 
 
-def test_the_doors_refuse_a_pound_they_cannot_trust(
+def test_the_dollar_band_has_one_home_desk_lines() -> None:
+    assert not hasattr(command, "DOLLARS")
+    assert not hasattr(command_parts, "DOLLARS")
+
+
+def test_the_pound_is_read_from_the_price_store_alone_the_broker_and_archive_never_asked(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     today = MON.date()
-    _world(monkeypatch)
-    # the pound: a rate on the day's record is the day's, whatever the archive says later
-    assert command.rates(tmp_path, today) == {"GBP": 1, "USD": Decimal("0.8")}
-    book.record_rates(tmp_path, today, {"USD": Decimal("0.75")})
-    assert command.rates(tmp_path, today)["USD"] == Decimal("0.75")
-    old, ask = today - timedelta(days=5), today + timedelta(days=1)
-    # no close; one too old; the day's own, still moving; and one in pounds per dollar
-    for given in ((), (_flat(old, "1.25"),), (_flat(ask, "1.25"),), (_flat(today, "0.8"),)):
-        monkeypatch.setattr(archive, "fetch", lambda _line, _day, given=given: given)
-        with pytest.raises(ValueError, match="no pound in dollars to trust"):
-            command.rates(tmp_path, ask)
-    moving = (_flat(today, "1.25"), _flat(ask, "1.3"))  # the day's own bar is passed over
-    monkeypatch.setattr(archive, "fetch", lambda _line, _day: moving)
-    assert command.rates(tmp_path, ask)["USD"] == Decimal("0.8")
-    # London shut, New York open: the last pound is carried, with no archive asked
     monkeypatch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
-    for kept, shut in (
-        (date(2025, 4, 17), date(2025, 4, 21)),
-        (date(2025, 12, 24), date(2025, 12, 26)),
-    ):
-        book.record_rates(tmp_path, kept, {"USD": Decimal("0.77")})
-        assert command.rates(tmp_path, shut)["USD"] == Decimal("0.77")
-    # IBKR first: its pound is the day's whatever the archive says, a wide gap a fault in the log;
-    # none from IBKR, the archive's, named; none from either, no rate
-    none = {command.POUND: Refused("no quote")}
-    archived = (_flat(old + timedelta(4), "1.25"),)
-    monkeypatch.setattr(archive, "fetch", lambda _line, _day: archived)
-    gives: dict[str, Answer] = {"a": (_flat(today, "1.60"),), "b": Refused("no")}
-    for name, rate in (("a", "0.625"), ("b", "0.8")):
-        broker = partial(_ibkr, gives[name])
-        assert command.rates(tmp_path / name, ask, broker)["USD"] == Decimal(rate)
-    logs = [(tmp_path / n / command.POUND_LOG).read_text(encoding="utf-8") for n in "ab"]
-    assert "IBKR 1.60; FAULT" in logs[0] and "IBKR gave none (no); archive 1.25" in logs[1]
-    monkeypatch.setattr(archive, "fetch", lambda _line, _day: ())
-    with pytest.raises(ValueError, match="IBKR: no quote; archive"):
-        command.rates(tmp_path / "c", ask, lambda _lines, _day: none)
+
+    def broker(*_: object) -> dict[Line, Answer]:
+        pytest.fail("the broker was asked")
+
+    with bars.writing(tmp_path / keeper.HOT) as round_:
+        round_.daily(command.POUND, [_flat(FRI, "1.25")])
+    desk = tmp_path / "desk"
+    assert command.rates(tmp_path, today, broker) == {"GBP": 1, "USD": Decimal("0.8")}
+    book.record_rates(desk, today, {"USD": Decimal("0.75")})  # a file's rate is not asked first
+    assert command.rates(tmp_path, today)["USD"] == Decimal("0.8")
+    rehearsal = desk / command.REHEARSALS / "20261122T180044"  # records deeper than the store
+    assert command._desk(rehearsal, Mock(), tmp_path).rates(today)["USD"] == Decimal("0.8")
+    with pytest.raises(ValueError, match="no pound in dollars is held fresh"):
+        command.rates(tmp_path, today + timedelta(days=30))
     with pytest.raises(SystemExit, match="KESTREL2_DATA names no whole path to a folder"):
         command.main([], {"KESTREL2_DATA": ""})
 
@@ -166,18 +155,16 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     answers, desk = _world(monkeypatch), tmp_path / "desk"
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert capsys.readouterr().out == (
-        "PREFLIGHT Mon 16 Nov: READY. his phone: its key is set; the Gateway: it answered; the "
-        "kill switch: off, and drilled today; the paper account: it is the desk's book; prices: "
+        "PREFLIGHT Mon 16 Nov: READY. his phone: its key is set; "
+        "the email: no SMTP_ setting, his phone alone; the Gateway: it answered; "
+        "the kill switch: off, and drilled today; the paper account: it is the desk's book; "
+        "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
-        "(2026-11-16: IBKR gave none (the broker was not asked); archive 1.25); halts: "
+        "(kept before); halts: "
         "none in force.\n"
     )
-    assert clearance.checks(desk)[-1].found == () and not running.notes(desk)
-    # the pound is kept: the US round reads it with the archive unreachable
-    assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")
-    with monkeypatch.context() as down:
-        down.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
-        assert command.rates(desk, MON.date())["USD"] == Decimal("0.8")
+    assert clearance.checks(desk)[-1].found == () and not running_notes.notes(desk)
+    assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")  # the pound is kept
     called = halt.call(desk, MON, "a crash")  # a halt: ready, and said at the front
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert "Nov: READY, BUT NO BUY GOES: a halt is in force. his" in capsys.readouterr().out
@@ -190,7 +177,8 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     assert line.startswith("PREFLIGHT Mon 16 Nov: NOT READY. his phone: ValueError: no TELEGRAM")
     assert "the kill switch: ValueError: the kill switch is on, pulled at" in line
     assert "the paper account: ValueError: it is not the desk's book: IITU" in line
-    assert ". Ready: the Gateway: it answered; prices: 22 lines to trade on; the pound" in line
+    assert ". Ready: the email: no SMTP_ setting, his phone alone; the Gateway: it answered" in line
+    assert "prices: 22 lines to trade on; the pound" in line
 
     def shut(_talk: object) -> object:
         raise ConnectionRefusedError
@@ -203,9 +191,9 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     assert "prices: ValueError: no line has a bar of the session before" in line
     # an untrusted pound is named in the line and nothing is kept for the day
     tue = MON + timedelta(days=1)
-    monkeypatch.setattr(archive, "fetch", lambda *_: ())
+    monkeypatch.setattr(keeper, "pound", lambda *_: (_ for _ in ()).throw(keeper.Stale("none")))
     assert _run(tmp_path, tue, "--preflight", **KEYS) == 1
-    assert "the pound: ValueError: " in capsys.readouterr().out
+    assert "the pound: ValueError: none" in capsys.readouterr().out
     assert str(tue.date()) not in (desk / book.RATES).read_text(encoding="utf-8")
 
 
@@ -215,7 +203,7 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     answers, whole, script = _world(monkeypatch), running.step, dict[int, dict[bytes, Said]]()
     fast_store(tmp_path / keeper.HOT, 51)
 
-    def step(desk: running.Desk, now: datetime) -> None:
+    def step(desk: running_notes.Desk, now: datetime) -> None:
         answers.update(script.get(now.hour * 100 + now.minute, {}))
         whole(desk, now)
 
@@ -230,13 +218,13 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
         0,
         "REHEARSAL GO: Fri 13 Nov lived again in 199 steps at the paper Gateway (0 failed and "
         "the next carried on), no market trading: 0 orders decided, 0 of them sent to the broker "
-        "and cancelled, none filled; the account left as found, the day's record made, 4 messages "
+        "and cancelled, none filled; the account left as found, the day's record made, 5 messages "
         "written and none sent to his phone. NO ORDER REACHED THE BROKER: this rehearsal does not "
         "prove the sending.\n",
     )
     (scratch,) = (tmp_path / "desk" / "rehearsals").iterdir()
     assert [record.day for record in day.records(scratch)] == [FRI]
-    assert [note.what for note in running.notes(scratch)] == ["orders LSE", "orders US"]
+    assert [note.what for note in running_notes.notes(scratch)] == ["orders LSE", "orders US"]
     assert [path.name for path in (tmp_path / "desk").iterdir()] == ["rehearsals"]
     # a step that fails is named and the next carries on, as in the day: one bad reading at
     # London's open and it is GO all the same, saying so; every reading bad, and it is not
@@ -254,6 +242,16 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     # orders of the desk's own still working at its end are cancelled, and named: NO-GO
     code, line = rehearse(4, _2200={tp.ACCOUNT: tp.WORKING, tp.CANCELS: tp.GONE})
     assert code == 1 and "not as found; left working, now cancelled: ('a', 'f')" in line
+    # the desk's zoo switch is rehearsed too: on in the desk, on at every rehearsed step
+    zoos: list[bool] = []
+    monkeypatch.setattr(running, "step", lambda desk, _now: zoos.append(desk.zoo))
+    (tmp_path / "desk" / running.ZOO_ON).touch()
+    rehearse(5)
+    assert zoos and all(zoos)
+    (tmp_path / "desk" / running.ZOO_ON).unlink()
+    zoos.clear()
+    rehearse(6)
+    assert zoos and not any(zoos)  #: off by default: no file, no zoo (CANON B6)
     # not begun: on a day a market trades, or with the desk's own kill switch on; and with
     # the kill switch on
     book.turn(tmp_path / "desk", book.Switch.ON, MON, "his word")
@@ -264,6 +262,84 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
         "REHEARSAL NO-GO: not begun: London and New York trade now, soon or just"
     )
     assert "; the kill switch is on, pulled at 2026-11-16 07:15 UTC: his word." in line
+
+
+def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    reads, whole = [0], paper.whole
+    monkeypatch.setattr(running, "step", lambda *_: None)
+
+    def stall(door: paper.Door | None = None) -> paper.Account:
+        reads[0] += 1
+        if reads[0] == stalls[0]:
+            raise TimeoutError("no answer in 30 s")
+        return whole(door)
+
+    stalls = [1]
+    monkeypatch.setattr(paper, "whole", stall)
+    assert _run(tmp_path, SUNDAY, "--rehearse") == 1
+    assert capsys.readouterr().out == (
+        "REHEARSAL NO-GO: the account read before the run stalled: no answer in 30 s.\n"
+    )
+    reads[0], stalls[0] = 0, 3  #: the cancel reads once between
+    assert _run(tmp_path, SUNDAY + timedelta(seconds=1), "--rehearse") == 1
+    line = capsys.readouterr().out
+    assert "the account read after the run stalled: no answer in 30 s" in line
+    assert "199 of 199 steps passed" in line
+
+
+def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    ran, whole, reads = [0], paper.whole, [0]
+
+    def stall(door: paper.Door | None = None) -> paper.Account:
+        reads[0] += 1
+        if reads[0] == 3:  #: the read after the run
+            raise TimeoutError("no answer in 30 s")
+        return whole(door)
+
+    monkeypatch.setattr(paper, "whole", stall)
+    monkeypatch.setattr(running, "step", lambda *_: ran.append(0))
+    each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
+    clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
+    assert command.main(["--rehearse"], {"KESTREL2_DATA": str(tmp_path)}, clock) == 1
+    out = capsys.readouterr().out
+    assert "(9 of 199 steps passed, 190 not run)" in out and "; steps that failed: " in out
+    assert " UTC stopped, the rehearsal's " in out
+
+
+def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ticks, steps = iter(range(0, 10_000_000, 600)), list[datetime]()
+    monkeypatch.setattr(running, "step", lambda _desk, at: steps.append(at))
+    moments = command._moments(FRI)
+    desk = command._desk(tmp_path, Mock(), tmp_path)
+    clock = lambda: SUNDAY + timedelta(seconds=next(ticks))  # noqa: E731 - ten minutes a call
+    failed, stopped, unrun = command._live(desk, moments, clock)
+    assert unrun == len(moments) - len(steps)
+    spent = f"the rehearsal's {command.RUN_SECONDS} s were spent"
+    assert 0 < len(steps) < len(moments) and failed == []
+    assert stopped == f"{moments[len(steps)]:%H:%M} UTC stopped, {spent}"
+
+
+def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A Friday: 313 orders, each its wait and 6 s more (5 s ran out at 17:50), three 30 s dials;
+    every step runs, so the run ends by itself and the cancel after it (rehearse) finds none."""
+    moments = command._moments(FRI)
+    cost = (313 * (placing.SHUT_SECONDS + 6) + 3 * 30) / len(moments)
+    now = [SUNDAY]
+    monkeypatch.setattr(running, "step", lambda *_: now.append(now[-1] + timedelta(seconds=cost)))
+    desk = command._desk(tmp_path, Mock(), tmp_path)
+    assert command._live(desk, moments, lambda: now[-1]) == ([], "", 0)
 
 
 def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_stops_as_found(
@@ -298,7 +374,7 @@ def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_st
     for said, end in cases.items():
         answers[tp.ACCOUNT], answers[tp.FILLS] = account, [*real, END]
 
-        def step(desk: running.Desk, now: datetime, end: Said = end) -> None:
+        def step(desk: running_notes.Desk, now: datetime, end: Said = end) -> None:
             whole(desk, now)
             if (now.hour, now.minute) == (22, 0):
                 answers[tp.ACCOUNT] = end
@@ -342,6 +418,19 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
     assert told.call_args.args[-1] == open_london.replace(hour=10)
 
 
+def test_with_the_broker_unreachable_the_hourly_says_not_trading_and_counts_no_fills(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    post = Mock(side_effect=range(1, 9))
+    monkeypatch.setattr(pnl, "told", Mock(side_effect=AssertionError("profit told while down")))
+    monkeypatch.setattr(gateway, "known", Mock(return_value=gateway.Known(gateway.State.HIS, "x")))
+    desk, at = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
+    command.hourly(desk, at)
+    said = post.call_args.args[0]
+    assert "NOT trading: the paper Gateway is down since 09:00 UK" in said
+    assert "orders are not sent" in said and "filled" not in said and "✅" not in said
+
+
 def test_the_email_fallback_is_wired_only_when_his_smtp_settings_are_set(tmp_path: Path) -> None:
     now = MON.replace(hour=21)
     env = {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}
@@ -360,3 +449,13 @@ def test_the_evening_summary_goes_by_email_once_when_the_desk_has_a_mail_door(
         running._say(replace(desk, mail=mail), moment, running.UNASKED)
     (call,) = mail.call_args_list
     assert call.args[0].startswith("Kestrel desk: summary")
+
+
+def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    def bare(*_: object) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(running, "step", bare)
+    failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
+    assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
+    assert unrun == 0 and stopped == ""

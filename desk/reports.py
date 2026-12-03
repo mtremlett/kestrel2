@@ -22,9 +22,7 @@ from typing import BinaryIO
 
 from desk import paper
 from desk.broker import Fill
-from desk.lines import Line
 from desk.listing import Listing, Unlisted
-from desk.orders import charges, leg_of, pennies
 from desk.paper import Resting
 
 ASK_FILLS, ASK_ENDED = 7, 99  #: what this module sends: two questions, neither places an order
@@ -174,15 +172,19 @@ def stop_to_sell(order: Resting) -> bool:
     return (order.action, order.kind) == ("SELL", "STP")
 
 
-def ours(door: paper.Door, client: str, ref: str, symbol: str = "") -> bool:
+def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = False) -> bool:
     """Whether an order, or a fill of one, is the door's own: placed by its own client,
     under an order id of the desk's, and not on a line the account held when the door's
     process put its share apart (the real desk's, which the door's client only shares a
-    number with). Anything else on the account is someone else's: a hand at the broker's
-    screen, the old desk, another program."""
+    number with). With zoo, the zoo's client is the desk's own too, to the desk's door and
+    the zoo's (the readers of the whole account); the side operations ask for their own
+    client alone. Anything else is someone else's: a hand at the broker's screen, the old
+    desk, another program."""
     if door.apart and symbol in {name.split()[0] for name in door.apart.holdings}:
         return False
-    return client == str(door.client) and bool(ref.strip())
+    side = {paper.DESK, paper.ZOO_CLIENT}
+    own = side if zoo and door.client in side else {door.client}
+    return client in map(str, own) and bool(ref.strip())
 
 
 def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: object) -> Listing:
@@ -195,7 +197,10 @@ def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: obje
 
 
 def fills(
-    executions: Iterable[Execution], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+    executions: Iterable[Execution],
+    listings: Mapping[str, Listing | Unlisted],
+    door: paper.Door,
+    zoo: bool = False,
 ) -> Fills:
     """The broker's fills told apart: the desk's own as its ledger keeps them, each priced
     in its line's currency, and everyone else's as given. listings is each line as the
@@ -207,7 +212,7 @@ def fills(
     others: list[Execution] = []
     last: dict[str, datetime] = {}
     for e in executions:
-        if not ours(door, e.client, e.ref, e.symbol):
+        if not ours(door, e.client, e.ref, e.symbol, zoo):
             others.append(e)
             continue
         listed = _line(e.contract, listings, e)
@@ -232,7 +237,10 @@ def fills(
 
 
 def orders(
-    resting: Iterable[Resting], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+    resting: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    door: paper.Door,
+    zoo: bool = False,
 ) -> Orders:
     """The orders the broker lists as open told apart: the desk's own stops resting to
     sell, the desk's own other orders, and everyone else's. resting is the account's open
@@ -242,7 +250,7 @@ def orders(
     unsettled: list[Resting] = []
     others: list[Resting] = []
     for order in resting:
-        if not ours(door, order.client, order.ref, order.symbol):
+        if not ours(door, order.client, order.ref, order.symbol, zoo):
             others.append(order)
             continue
         line = _line(order.contract, listings, order).line
@@ -251,50 +259,3 @@ def orders(
         else:
             unsettled.append(order)
     return Orders(tuple(stops), tuple(unsettled), tuple(others))
-
-
-@dataclass(frozen=True)
-class Gap:
-    """One paper day's result as the backtest of its decisions expected it, beside the real
-    one, in pounds, each rounded once (orders.pennies). The gap is real less expected: negative
-    when the broker filled the desk worse than the backtest did."""
-
-    expected: Decimal
-    real: Decimal
-    gap: Decimal
-
-
-def _result(
-    fills: Iterable[Fill],
-    lines: Mapping[str, Line],
-    closes: Mapping[str, Decimal],
-    rates: Mapping[str, Decimal],
-) -> Decimal:
-    """What the day's fills gained marked at the day's closes, after the cost model's charges
-    (orders.charges), in pounds. A symbol with no line or close is an error, not a zero."""
-    total = Decimal(0)
-    for fill in fills:
-        line = lines[fill.symbol]
-        fx = Decimal(1) if line.currency == "GBP" else rates[line.currency]
-        leg, shares = leg_of(fill.order_id, fill.quantity), abs(fill.quantity)
-        paid = charges(line, leg, shares, fill.price, fx).total
-        total += fill.quantity * (closes[fill.symbol] - fill.price) * fx - paid
-    return total
-
-
-def day_gap(
-    expected: Iterable[Fill],
-    real: Iterable[Fill],
-    lines: Mapping[str, Line],
-    closes: Mapping[str, Decimal],
-    rates: Mapping[str, Decimal],
-) -> Gap:
-    """The day's expected result beside the real one. expected is the fills the backtest
-    makes of the day's decisions on the day's bars; real, the desk's own fills the broker
-    made (fills().ours); lines, closes and rates, each symbol's line, the day's close in its
-    currency and the pounds a unit of each foreign currency buys. Both sides are priced by the
-    one cost model and marked at the same closes, so the gap is the fills' prices alone: a
-    decided order that never filled is a gap, as is a fill nobody decided."""
-    want = _result(expected, lines, closes, rates)
-    got = _result(real, lines, closes, rates)
-    return Gap(pennies(want), pennies(got), pennies(got - want))

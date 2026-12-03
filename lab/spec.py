@@ -4,17 +4,24 @@ wrong in any way and says which part and why. `SpecRule` runs a spec as the desk
 the one engine decides on it as it decides on a Python rule.
 
 A row: name, entry, exit, stop, filter (block names), params (per place), source and cases
-(known answers: bars as [high, low, close], the wish after each). A spec with no case is
-refused. Out of the market it buys when its entry fires and its filter allows; in it, it
-sells when its exit or its stop fires.
+(known answers: bars as [high, low, close], the wish after each), and may carry ranges (per
+place, a setting's values to try, lowest first, each held to its block; `lab.variants` makes
+them; a range may be written { from, to, step }, expanded here once, and the row's order,
+as "filter.n < filter.slow", keeps only the variants whose settings it holds), may name a
+size (a SIZE block, its parameters under params["size"]; never ranged), and may name its
+holding (`Holding`: how the first rung, `lab.rung`, fills it; next_open if unnamed).
+A spec with no case is refused. Out of the market it buys when its entry fires and its
+filter allows; in it, it sells when its exit or its stop fires.
 """
 
 from __future__ import annotations
 
+import enum
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
+from itertools import product
 from types import MappingProxyType
 from typing import Any, ClassVar
 
@@ -22,10 +29,30 @@ from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, RANGES, Declared, Timeframe
 from lab.block_base import Block, Kind, Param
-from lab.blocks import BLOCKS
+from lab.blocks import BLOCKS, SIZES
 
-PLACES = tuple(kind.value for kind in Kind)
+PLACES = tuple(kind.value for kind in Kind if kind is not Kind.SIZE)  #: the places that decide
+#: One setting of a row, as (place, parameter), and the values to try, lowest first.
+Ranges = Mapping[tuple[str, str], tuple[int | Decimal, ...]]
+Order = tuple[tuple[tuple[str, str], tuple[str, str]], ...]  #: (low, high) settings, by name
 _DAY = date(2020, 1, 1)
+_KNOWN = {**BLOCKS, **SIZES}  #: every block a place may name; its kind says which place
+
+
+class Holding(enum.Enum):
+    """How a rule's trade is held, priced by the one rung (`lab.rung.judge`)."""
+
+    NEXT_OPEN = "next_open"  #: decided at a close, bought at the next open, sold by stop or rule
+    OVERNIGHT = "overnight"  #: bought at the close, sold at the next open: one night, no stop
+
+
+def _holding(row: Mapping[str, Any]) -> Holding:
+    """The holding a row names, next_open when it names none, or refused."""
+    named = row.get("holding", Holding.NEXT_OPEN.value)
+    known = {h.value: h for h in Holding}
+    if not isinstance(named, str) or named not in known:
+        raise ValueError(f"spec {row['name']}: holding {named!r} is none of {sorted(known)}")
+    return known[named]
 
 
 @dataclass(frozen=True)
@@ -56,9 +83,9 @@ def _number(where: str, param: Param, value: Any) -> int | Decimal:
 def _place(row: Mapping[str, Any], place: str) -> tuple[str, Mapping[str, int | Decimal]]:
     """The block a place names, and its parameters checked against what the block takes."""
     name = row[place]
-    spot = BLOCKS.get(name) if isinstance(name, str) else None
+    spot = _KNOWN.get(name) if isinstance(name, str) else None
     if spot is None:
-        raise ValueError(f"{place}: unknown block {name!r}; known: {sorted(BLOCKS)}")
+        raise ValueError(f"{place}: unknown block {name!r}; known: {sorted(_KNOWN)}")
     if spot.kind.value != place:
         raise ValueError(f"{place}: block {name!r} is a {spot.kind.value}, not a {place}")
     given = row["params"].get(place, {})
@@ -78,6 +105,75 @@ def _case(n: int, raw: Any) -> Case:
     return Case(bars, tuple(bool(w) for w in raw["wants"]))  # type: ignore[arg-type]
 
 
+def _span(where: str, values: Any) -> Any:
+    """A range written { from, to, step } as its values, from up to to by step; any other
+    form as written. A step not a whole number above nought, or no values, is refused."""
+    if not isinstance(values, Mapping):
+        return values
+    if set(values) != {"from", "to", "step"}:
+        raise ValueError(f"{where}: {dict(values)!r} is no {{ from, to, step }}")
+    low, high, step = (values[k] for k in ("from", "to", "step"))
+    if any(type(n) is not int for n in (low, high, step)) or step <= 0 or low > high:
+        raise ValueError(f"{where}: {dict(values)!r} steps through no whole numbers")
+    return list(range(low, high + 1, step))
+
+
+def _order(row: Mapping[str, Any], ranges: Ranges) -> Order:
+    """A row's order rules, each "place.setting < place.setting" over two of its ranges."""
+    keys = {f"{place}.{param}": (place, param) for place, param in ranges}
+    rules = row.get("order", [])
+    if not isinstance(rules, list):
+        raise ValueError(f"spec {row['name']} order: {rules!r} is no list of rules")
+    made = []
+    for rule in rules:
+        sides = rule.split(" < ") if isinstance(rule, str) else []
+        if len(sides) != 2 or sides[0] == sides[1] or not set(sides) <= set(keys):
+            raise ValueError(f"spec {row['name']} order: {rule!r} is no 'a < b' of two ranges")
+        made.append((keys[sides[0]], keys[sides[1]]))
+    if made and not any(_holds(tuple(made), ranges, s) for s in product(*ranges.values())):
+        raise ValueError(f"spec {row['name']} order: {rules} leaves no variant")
+    return tuple(made)
+
+
+def _holds(order: Order, ranges: Ranges, setting: tuple[int | Decimal, ...]) -> bool:
+    """Whether a setting of the ranges keeps every order rule, each by its settings' names:
+    the first's value below the second's. A rule naming a setting not ranged is refused."""
+    at = dict(zip(ranges, setting, strict=True))
+    if missed := {key for rule in order for key in rule} - set(at):
+        raise ValueError(f"order {order}: {sorted(missed)} not among the ranges tried")
+    return all(at[low] < at[high] for low, high in order)
+
+
+def _ranges(row: Mapping[str, Any], params: Mapping[str, Mapping[str, Any]]) -> Ranges:
+    """A row's ranges as ((place, setting), values), each value held to its block; a range
+    off the row, of no values, or not rising (lowest first) is refused. Places joined by "+"
+    ("entry+exit") range one setting they share, moved together; their own values must agree."""
+    made: dict[tuple[str, str], tuple[int | Decimal, ...]] = {}
+    seen: set[tuple[str, str]] = set()  # each place's setting ranged once
+    given = row.get("ranges", {})
+    places = given.items() if isinstance(given, Mapping) else [("ranges", given)]
+    for place, settings in places:
+        spots = str(place).split("+")
+        alone = set(spots) <= set(PLACES) and len(set(spots)) == len(spots)
+        if not alone or not isinstance(settings, Mapping) or not settings:
+            raise ValueError(f"spec {row['name']} ranges: {place!r} is no place with settings")
+        for param, values in settings.items():
+            where = f"spec {row['name']} {place} {param}"
+            values = _span(where, values)
+            if any(param not in params[s] for s in spots) or not isinstance(values, list):
+                raise ValueError(f"{where}: {values!r} is no list of values for a setting")
+            twice = any((s, param) in seen for s in spots)
+            seen.update((s, param) for s in spots)
+            if not values or twice or len({params[s][param] for s in spots}) > 1:
+                raise ValueError(f"{where}: {values!r} is no list of values for one setting")
+            for spot in spots:
+                tried = tuple(_number(where, BLOCKS[row[spot]].params[param], v) for v in values)
+            if any(low >= high for low, high in zip(tried, tried[1:], strict=False)):
+                raise ValueError(f"{where}: {values} is not lowest first, each value once")
+            made[(place, param)] = tried
+    return MappingProxyType(made)
+
+
 @dataclass(frozen=True)
 class Spec:
     """A strategy as data. Made only by `Spec.parse`."""
@@ -90,32 +186,49 @@ class Spec:
     params: Mapping[str, Mapping[str, int | Decimal]]
     source: str
     cases: tuple[Case, ...]
+    ranges: Ranges  #: the settings `lab.variants` tries; none for a row tried as written
+    size: tuple[str, Mapping[str, int | Decimal]] | None  #: its SIZE block; None: sized as before
+    holding: Holding  #: how the first rung fills it
+    order: Order = ()  #: the ranges' order rules; `ordered` says whether a setting keeps them
 
     @classmethod
     def parse(cls, row: Mapping[str, Any]) -> Spec:
         """The spec a row describes, or a ValueError naming what is wrong with it."""
         fields = {"name", "source", "params", "cases", *PLACES}
-        if set(row) != fields:
+        extra = set(row) - fields - {"ranges", "size", "holding", "order"}
+        if fields - set(row) or extra:
             raise ValueError(
-                f"spec row: missing {sorted(fields - set(row))}, extra {sorted(set(row) - fields)}"
+                f"spec row: missing {sorted(fields - set(row))}, extra {sorted(extra)}"
             )
         name = row["name"]
         if not isinstance(name, str) or not name.strip() or not str(row["source"]).strip():
             raise ValueError(f"spec {name!r}: a name and a source are written")
-        if not isinstance(row["params"], Mapping) or set(row["params"]) - set(PLACES):
-            raise ValueError(f"spec {name}: params are given for the places {PLACES} only")
+        if "[" in name:  # `lab.variants` names a variant `row[settings]`: one trial, one name
+            raise ValueError(f"spec {name!r}: a bracket is a variant's name, never a row's")
+        named = (*PLACES, "size") if "size" in row else PLACES
+        if not isinstance(row["params"], Mapping) or set(row["params"]) - set(named):
+            raise ValueError(f"spec {name}: params are given for the places {named} only")
         if not row["cases"]:
             raise ValueError(f"spec {name}: no known-answer case")
         chosen = {place: _place(row, place) for place in PLACES}
+        ranges = _ranges(row, {place: chosen[place][1] for place in PLACES})
         spec = cls(
             name=name,
             source=str(row["source"]),
             params=MappingProxyType({place: chosen[place][1] for place in PLACES}),
             cases=tuple(_case(n, raw) for n, raw in enumerate(row["cases"])),
+            ranges=ranges,
+            size=_place(row, "size") if "size" in row else None,
+            holding=_holding(row),
+            order=_order(row, ranges),
             **{place: chosen[place][0] for place in PLACES},
         )
         spec.hold_cases()
         return spec
+
+    def ordered(self, setting: tuple[int | Decimal, ...]) -> bool:
+        """Whether a setting of the ranges, in their order, keeps the row's order rules."""
+        return _holds(self.order, self.ranges, setting)
 
     def hold_cases(self) -> None:
         """Refuse the spec unless its rule gives each of its own known answers."""
@@ -138,6 +251,8 @@ class SpecRule:
         self._blocks: dict[str, Block] = {
             place: BLOCKS[getattr(spec, place)].make(**spec.params[place]) for place in PLACES
         }
+        if spec.size is not None:
+            self._blocks["size"] = SIZES[spec.size[0]].make(**spec.size[1])
 
     def step(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar after its close: whether to be in the market from here."""
@@ -146,3 +261,21 @@ class SpecRule:
         if holding:
             return not (fired["exit"] or fired["stop"])
         return fired["entry"] and fired["filter"]
+
+    def shares(self, risk: Decimal) -> int:
+        """Shares a buy at the last close takes for this much risk, by the spec's SIZE block."""
+        if "size" not in self._blocks:
+            raise ValueError("this spec names no size block")
+        return self._blocks["size"].shares(risk)
+
+
+def ratio_bars(counts: Mapping[date, tuple[int, int]]) -> tuple[Bar, ...]:
+    """Ratio bars from `lab.universe.breadth`'s (advances, declines) per session: a bar whose
+    every price is advances over advances plus declines, the form Zweig's row reads. A session
+    with no advance and no decline has no ratio and is left out."""
+    bars = []
+    for day, (up, down) in sorted(counts.items()):
+        if up + down:
+            ratio = Decimal(up) / Decimal(up + down)
+            bars.append(Bar(day, ratio, ratio, ratio, ratio, up + down))
+    return tuple(bars)

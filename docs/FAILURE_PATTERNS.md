@@ -1,12 +1,7 @@
 # Failure patterns
 
-Each one is a way this desk has actually gone wrong, and the mechanism that now catches
-it. A pattern with no mechanism is an open debt and says so.
-
-Every mechanism named "guard" is a test in `tests/guards/test_guards.py` that has been
-driven against a deliberate violation. See `docs/DECISIONS.md` for the evidence.
-
----
+Each is a way this desk went wrong and the check that catches it (none: an open debt, said).
+Each "guard" is a `tests/guards/` test driven against a planted violation (`docs/DECISIONS.md`).
 
 **1. The guard that excuses a whole file.** A check searches a file for an escape word
 and, finding it anywhere, passes the file entirely. The live-money guard did this on day
@@ -23,17 +18,17 @@ predecessor's 2,000-line core stayed inside its cap while its runner grew to rea
 **3. Progress counted in activity.** Cards landed, commits made, tests added — all rising
 while the thing that matters does not move. The predecessor landed about 1,100 work cards
 in six weeks and proved 10 of 64 requirements.
-→ *Caught by:* the only progress number is scenes passing out of seven, and the plan
-requires a batch adding net lines to name the scene it advances.
+→ *Caught by:* the only progress number is plan boxes ticked on main per 24 hours, from one
+function, and the plan requires a batch adding net lines to name the scene it advances.
 
 **4. The set-aside test.** A test fails, is added to a known-failures list "for now", and
 is never fixed. The predecessor carried 2,221.
 → *Caught by:* a guard forbids skip and expected-failure markers. There is no list.
 
-**5. The test that reads the live desk.** A test passes honestly on the operator's
-machine because it reads his real data or his broker, and proves nothing about the code.
-→ *Caught by:* a guard forbids machine-specific paths, and GitHub runs the whole check on
-a machine with no access to any of it.
+**5. The test that reads the live desk.** A test passes on the operator's machine because it
+reads his real data or broker, or runs his PC's own tools (mypy 2.3.0 for the pinned 1.14.1, #2233).
+→ *Caught by:* a guard on machine paths; `test_the_check_runs_the_pinned_tools`; GitHub runs it with none of it.
+Twin: `lab/ladder_pool.py` forked on GitHub, spawned on the PC (I11): `test_the_pool_starts_its_workers_one_way_on_every_machine`.
 
 **6. The second version of a file.** `_v2`, `_new`, `_fixed`, or a file named after the
 session that wrote it. The predecessor had 1,218 session-named test files.
@@ -47,8 +42,8 @@ attempt does not restore it the commit is reverted, never patched over.
 **8. Two homes for one fact.** The same number, list or rule written down in two places,
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
-→ *Caught by:* the manifest names one owner per concept; duplicates are merged on sight.
-→ *Debt:* no automatic check finds two homes. Human discipline, for now.
+→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
+own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
@@ -67,10 +62,10 @@ time: built in #111, its proof found 14 minutes short of seven days in #118, a h
 able to stop the week for good in #125. Three changes in a row to one file.
 → *Caught by:* `lab/sweep.py`'s tests run a compressed week (minutes for days) through the
 same code, a hung pass among them, so a defect shows there before the real run; and the
-runner halts a lane whose second `fix` touches a file another `fix` touched within ten
-landed changes.
-→ *Debt:* that halt reads the change's title, and #125 was titled `feat`; the daily audit
-caught it instead.
+runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
+→ *Debt:* that halt reads the change's title, and #125 was titled `feat` (the daily audit caught it).
+Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live
+(#1334, #1597; I14, a line the database lacks: `test_a_line_missing_from_history_is_a_named_fault_never_a_stop`).
 
 **12. The blocked box handed out again.** A box that cannot be finished inside its lane
 (seven days of time, a book not yet bought, another lane's change) is handed to session
@@ -87,46 +82,44 @@ last run asked another lane for something, or named a file outside its claim, un
 claim changes or that request is done; it was driven against planted runs.
 
 **13. Tuning the cleaner on live lines.** Each parked line's next odd bar drives another
-rule or exception into `desk/store.py`, and exact real prices get written into
-`desk/lines.py`, so the store is fitted to the data one line at a time instead of designed
-once. On 14 November: three rule changes in twenty minutes on the same six London lines.
-→ *Caught by:* the runner halts a lane whose second `fix` touches a file another `fix`
-touched within ten landed changes; and `tests/unit/test_store_rules.py` (#225) pins every
-rule in `desk/store.py` to a row of one synthetic fixture table, so a rule added without a
-row fails. That guard was driven red with an unpinned rule (`docs/DECISIONS.md`,
-R-RUNNER-43, #225 and #227).
+rule into `desk/store.py` and `desk/store_parts.py`, or real prices into `desk/lines.py`: the
+store fitted a line at a time (14 Nov: three rule changes in twenty minutes on six lines). Twins:
+`desk/keeper.py`'s withdrawal of the days its judge drops (#855; #2088, VUAG 2019); and the writer,
+`desk/bars_form.py`, on which source takes a held day (#861, #2361, #2404): the keeper reads a marked
+day as unheld, the writer as held, so each re-clean met the gap live. → *Caught by:* the runner's
+halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/test_store_rules.py`
+(#225) pins every store rule to a fixture row (R-RUNNER-43, #227); the hover names off-IBKR days;
+`test_every_withdraw_rule_of_the_keeper_and_the_writer_is_pinned_by_a_row` each mark rule (27 Nov).
 
 **14. The judge fixed from the outside in.** `lab/ladder.py` took four fixes in ten changes
-(#402 and #419, two blind reviews; #405, a missing market day; #410, a failed cell judged
-again; #427, the "rungs built" count read from a docstring). Each review found a new edge
-in the one 400-line module that judges, counts, keeps tapes and writes the table, and each
-fix was true; no rung had a golden verdict pinned, so nothing showed a judgement drift
-until a reviewer read the code.
-→ *Caught by:* the rung registry (a `lab/rung_*.py` module declares its rung, so a new rung
-never edits the judge), the split of the module (`lab/ladder_parts.py`), and the churn
-guard. → *Debt:* a golden verdict per rung on the fixture, before and after every change,
-lands with the easing cards of 16 November (B5).
+(#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that judges,
+counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so nothing showed a
+drift until a reviewer read the code. → *Caught by:* the rung registry, the module split, the churn
+guard. Twins: `lab/ladder_sets.py` (#1992, 9db3dee8, #2218), 'stopped part-way' reached the table as
+text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
+rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
+a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
+`lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
+from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
-found a broker behaviour the pretend broker lacked (a second run's orders refused as
-duplicates, #435's minute; a run line naming the account when it meant the last step,
-#444; a stop "triggered" by cancelling it and selling at the market, compared with a
-pretend fill at the stop level, 16 November).
-→ *Caught by:* every run keeps its tape (real beside pretend, with the broker's own words),
-and a step whose two sides name different actions is a finding, not a pass (#557). The
-module was split (`desk/conformance_parts.py`).
+found a broker behaviour the pretend lacked (orders refused as duplicates, #435; a stop
+"triggered" by a cancel and a market sell, 16 Nov). Twin: `desk/history.py` met IBKR's bar
+answers one shape at a time (#739, #2053, #2460 a decimal volume); `desk/listing.py`, built for 22
+lines, met the research list's 400 shares one answer at a time (#2264, #2492, 'RR.', 28 Nov).
+→ *Caught by:* every run keeps its tape (the broker's own words); a step whose sides differ is
+a finding (#557); `desk/conformance_parts.py`; history reads each bar field once, refusing an unknown
+shape in IBKR's words; 'no unit' names each unlisted line. *Debt:* no table of IBKR's answers.
 
-**16. The request rebuilt in parallel.** One piece of work reaches several sessions
-through different doors and is built two to four times: on 16 November R-RUNNER-190 four
-times through the card door, R-RUNNER-209 twice through a serial run, and the stop at the
-fill three ways (its card, a serial run's own `stop_for`, and a book box needing the same
-broker method).
-→ *Caught by:* the runner (outside this repository) never hands out a card or offers a
-serial run a request that an open pull request names or an open card carries, and a
-branch can be held by hand before its pull request exists. → *Debt:* an interface that
-three pieces of work need (here `Broker.move_stop`) is carded first and the rest wait on
-it; on the runner's list.
+**16. The request rebuilt in parallel.** One piece of work reaches several sessions through
+different doors and is built two to four times: on 16 November R-RUNNER-190 four times through
+the card door, R-RUNNER-209 twice through a serial run, and the stop at the fill three ways (its
+card, a serial run's own `stop_for`, and a book box needing the same broker method).
+→ *Caught by:* the runner (outside this repository) never hands out a card or offers a serial run
+a request that an open pull request names or an open card carries, and a branch can be held by
+hand before its pull request exists. → *Debt:* an interface that three pieces of work need (here
+`Broker.move_stop`) is carded first and the rest wait on it; on the runner's list.
 
 **17. The decision asked again.** A session asks for approval the operator has already
 given (RUNGS, 16 November: per-rung checks its 15 November ruling allowed), and waits; or
@@ -135,14 +128,14 @@ a runner session asks him a second time. The lane idles for half an hour.
 `docs/DECISIONS.md`, and the runner's halt holds the card, never the lane. → *Debt:* no
 check reads a session's question against the recorded rulings.
 
-**18. The hand list beside the code.** A rule kept as a list by hand drifts from what the
-code does: the trading-path merge hold missed `desk/bars.py`, which the trading day
-imports, so a change reached it mid-session (16 November); conformance was scheduled
-inside the desk's rounds, which it rightly refuses; a job pointed at a function that had
-moved; the hourly report repeated a state long past.
-→ *Caught by:* the desk's rounds are kept once in the runner and every schedule and
-restart reads them; the hourly report reads current state. → *Debt:* the trading path
-computed from the desk step's imports instead of listed.
+**18. The hand list beside the code.** A rule kept by hand drifts from what the code does: the
+trading-path merge hold missed `desk/bars.py`, which the trading day imports (16 November);
+conformance was scheduled inside the desk's rounds; a job pointed at a moved function; the hourly
+report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353);
+`desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
+hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov).
+→ *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
+edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar.
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
@@ -150,22 +143,22 @@ grid file, the runner's own request list, all on 16 November; and the shared clo
 `.git/config`, rewritten by its own readers (every session start tracked a branch there, 208
 sections) until READY's reads failed (19 November).
 → *Caught by:* for `.git/config`, the runner writes it no more (its drive `drive_gitconfig`).
-Otherwise nothing yet; it is an open debt. The fix is one way to read and write each
-shared file, readers and writer under one lock, in each codebase; never a retry or a sleep.
+Elsewhere `test_file_replaces_never_rise` holds the replaces at 19. *Debt:* one way to read and
+write each shared file, readers and writer under one lock; never a retry or a sleep.
 
-**20. A gate that can never open.** A rule correct where it was written blocks its own
-purpose where it runs: the rehearsal was barred for the whole of any trading date, so the
-weekday rehearsal could never begin (16 November, 06:30), and then barred whenever the
-account held anything, so once the desk traded no rehearsal could pass.
-→ *Caught by:* the rehearsal is barred only while a market is open or near (#462). →
-*Debt:* a rehearsal beside held lines, never touching them, is being built; until it
-lands, the desk's day runs on the coordinator's recorded go.
+**20. A gate that can never open.** A rule correct where written blocks its purpose where it
+runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/running.py` set London
+in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
+`desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
+missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
+whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187).
+→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
-to a file outside it instead of stopping: #857 rewrote a lab test outside its card, and #902
-renamed its new test to another lane's name (19 November).
-→ *Caught by:* the runner disarms a pull request whose Claim line is not the claim its card
-gave, so it never lands; a card's files are fixed only by runner ops, with the cause.
+outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).
+Twin: a claim too narrow from the start (#2608 changed the Broker interface, its caller unclaimed).
+→ *Caught by:* the runner disarms a PR whose Claim line is not its card's (runner ops alone fix a
+card's files); K1 holds an interface box until it names each `Class.member` and claims its callers.
 
 **22. The done request handed out again.** A request found already met on main is left
 open in the lane's list, so every later session checks it again and lands an empty change:
@@ -175,6 +168,11 @@ again. Its root (20 November): the runner reads a done list one request per line
 `- R-X-n: ...`, and DATA's run-on list (`R-PAPER-23 #294, -22 #505, ...`) closed nothing, so
 41 of 100 merges in a day were empty re-verifications. → *Debt:* a check that every
 request named under `### Done for other lanes` stands on its own `- R-X-n:` line.
+A third root (22 November): a request written inside another's box, with no checkbox
+of its own (R-DATA-60 in R-DATA-62, R-MONEY-48 in R-MONEY-35), rode into the host's text,
+so DATA was handed it and answered it met 13 times in an hour, each answer dropped because
+it was not itself open. → *Caught by:* the runner ends a request's text at the next
+request, boxed or not (drive `drive_runon`).
 
 **23. The order the broker may hold, forgotten.** A gateway blip arrives after an order is
 sent (2110, 2157, 20 November 08:27): the desk called it never received and deleted its
@@ -203,14 +201,21 @@ worst-case waits plus a margin (6 orders x 120 s + 60 s; now 900 s).
 **25. The order the desk withdrew, never sent again.** An order id is fixed for its day, so
 an order the desk's own recovery cancelled at 0 filled answers every later send with its
 old Cancelled state: London's 09:00 round sent nothing (20 November).
-→ *Debt:* an order the desk itself cancelled is sent once more that day as `<id>-r1`,
-through the same gate (R-RUNNER-391, R-RUNNER-394).
+→ *Caught by:* it is sent once more that day as `<id>-r1` (`tests/unit/test_book_retry.py`).
 
 **26. The file read whole that grew.** The ladder kept every verdict it ever wrote, each
 re-judged cell adding a line and none removed, and read and parsed the whole file on every
-start. At 1.2 GB it held 12.8 GB, the machine swapped, and EPON judged nothing for nine
-hours (21 November). Thirty-seven reads like it were on main, unnoticed while files are small.
-→ *Caught by:* the ratchet `test_whole_file_reads_never_rise`: whole-file reads in `desk/`
-and `lab/` may fall and never rise; a file that cannot grow says why on the same line
-(`# bounded: <why>`). *Debt:* the growing stores among the 37 are streamed (ladder first,
-R-RUNNER-432) and a results file keeps one line per cell, compacted as it is written.
+start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
+Twin: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
+`desk/orders.py`: files re-read and rewritten, every fill re-priced, astuple): deep 2.8 h (27 Nov).
+→ *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
+(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the
+37 growing stores streamed (ladder first, R-RUNNER-432), one line per cell, compacted as written.
+
+**27. The folder guessed from another.** `rates` read the store above the records folder
+`desk/command.py` gave it: true live, false in the rehearsal (records two deeper), so Monday read
+NO-GO (22 Nov 18:06); conformance, `desk/simcitycmd.py` and the fills replay guessed alike. Twin:
+`desk/day_parts.py` read old records by names never written (#1967) and the day's loss from the
+last record of any date: Friday's refused every Monday buy (23 Nov). *Debt:* a loss has no date.
+→ *Caught by:* each caller names its home; the rates stubs fail when handed a records folder;
+`tests/unit/test_day.py` reads the live pre-FX records; #2039 plants Friday's loss on a Monday.

@@ -1,5 +1,5 @@
 """rollup - THE ONE BUILDER OF THE COARSER TIMEFRAMES from the finest bars a store holds (his
-ruling of 16 November 2026). Intraday: 1m bars become 2m, 5m, 10m, 15m, 30m, 1h and 4h bars,
+ruling of 16 November 2026). Intraday: 1m bars become 2m, 5m, 10m, 15m, 30m, 1h, 2h and 4h bars,
 each aligned to its venue's session open (desk/venues.py), none across a session break, none
 written part-built. Open is the first bar's, high the greatest, low the least, close the last,
 volume the sum; each bar is marked rollup:<from>. Pure: data in, data out."""
@@ -13,7 +13,7 @@ from decimal import Decimal
 from desk import venues
 
 #: The coarser intraday timeframes and their length in minutes.
-MINUTES = {"2m": 2, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "4h": 240}
+MINUTES = {"2m": 2, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "2h": 120, "4h": 240}
 
 
 @dataclass(frozen=True)
@@ -49,13 +49,18 @@ def rollup(venue: str, candles: list[Candle], timeframe: str, base: str = "1m") 
     if length % step or length <= step:
         raise ValueError(f"{timeframe} bars cannot be built from {base} bars")
     groups: dict[datetime, list[Candle]] = {}
+    held: dict[date, venues.Hours | None] = {}  # the calendar, asked once per day
     for candle in sorted(candles, key=lambda c: c.start):
         if candle.start.tzinfo is None:
             raise ValueError(f"{candle.start} has no time zone: the calendar cannot place it")
         day = candle.start.astimezone(UTC).date()
-        if venues.sessions(venue, day, day) != (day,):
+        if day not in held:
+            held[day] = (
+                venues.hours(venue, day) if venues.sessions(venue, day, day) == (day,) else None
+            )
+        hours = held[day]
+        if hours is None:
             continue
-        hours = venues.hours(venue, day)
         into = (candle.start - hours.open) // timedelta(minutes=length)
         start = hours.open + into * timedelta(minutes=length)
         if candle.start >= hours.open and start + timedelta(minutes=length) <= hours.close:
@@ -82,6 +87,24 @@ def weekly(venue: str, candles: list[Candle]) -> list[Candle]:
         _built(list(held.values()), datetime.combine(monday, time(), UTC), "rollup:1d")
         for monday, held in sorted(weeks.items())
         if tuple(held) == venues.sessions(venue, monday, monday + timedelta(days=6))
+    ]
+
+
+def monthly(venue: str, candles: list[Candle]) -> list[Candle]:
+    """The venue's daily candles as monthly bars, each starting on the month's first day and
+    closing on the venue's last session of it as the calendar gives it (a holiday month-end
+    falls back to the day before): only a month whose every session is held is written."""
+    months: dict[date, dict[date, Candle]] = {}
+    for candle in sorted(candles, key=lambda c: c.start):
+        if candle.start.tzinfo is None:
+            raise ValueError(f"{candle.start} has no time zone: the calendar cannot place it")
+        day = candle.start.astimezone(UTC).date()
+        months.setdefault(day.replace(day=1), {})[day] = candle
+    return [
+        _built(list(held.values()), datetime.combine(first, time(), UTC), "rollup:1d")
+        for first, held in sorted(months.items())
+        if tuple(held)
+        == venues.sessions(venue, first, (first + timedelta(32)).replace(day=1) - timedelta(1))
     ]
 
 

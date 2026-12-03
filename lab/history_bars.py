@@ -19,6 +19,7 @@ from desk.store import Bar
 from lab import ladder, universe
 from lab.batch import Bars
 
+FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 
 
@@ -40,13 +41,43 @@ def lines(home: Path) -> tuple[Line, ...]:
 
 def reader(home: Path) -> Bars:
     """Each line's daily bars to the window's end, as a worker makes them for itself; a line
-    the database lacks raises LookupError naming it."""
+    the database lacks is the reading cell's failure, a ValueError naming it (`ladder.FAILED`)."""
     path = database(home)
 
     def read(line: Line) -> Sequence[Bar]:
-        return [bar for bar in bars.daily(path, line) if bar.day <= ladder.END]
+        try:
+            held = bars.daily(path, line)
+        except LookupError as lacked:  #: the store's word for a line it never held
+            raise ValueError(str(lacked)) from lacked
+        return [bar for bar in held if bar.day <= ladder.END]
 
     return lru_cache(maxsize=4)(read)
+
+
+def holes(home: Path) -> dict[Line, tuple[date, ...]]:
+    """R-RUNGS-40: each research line's holes over its whole daily history, from its first bar
+    to its last, by the one rule the ladder's pre-flight refuses a set on (`Line.holes`), for the
+    greenkeeper to fill through the one writer; a line with none is left out."""
+    path, found = database(home), dict[Line, tuple[date, ...]]()
+    for line in lines(home):
+        days = [bar.day for bar in bars.daily(path, line)]
+        if days and (missing := line.holes(days, days[0], days[-1])):
+            found[line] = tuple(missing)
+    return found
+
+
+def facts(home: Path, series: str) -> dict[date, Decimal]:
+    """One macro series' observations from the history database's facts, by day. Read only; a
+    database without facts, or a day holding two values, raises naming the series."""
+    file = bars.files(database(home))[bars.DAILY]
+    if not file.is_file():
+        raise FileNotFoundError(f"{file}: no history database to take {series} from")
+    with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)) as held:
+        rows = held.execute(FACTS, (series,)).fetchall()
+    found = {date.fromisoformat(at): Decimal(value) for at, value in rows}
+    if len(found) != len(rows):
+        raise ValueError(f"{series}: a day holds two values in the history database")
+    return found
 
 
 def pounds(home: Path) -> dict[date, Decimal]:
