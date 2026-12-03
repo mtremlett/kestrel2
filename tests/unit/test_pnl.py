@@ -6,11 +6,12 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, halt, keeper, pnl
+from desk import bars, book, day, halt, keeper, pnl
 from desk.bars import Five
 from desk.book import Switch
 from desk.broker import Fill
 from desk.lines import LINES
+from desk.orders import Charges
 from desk.pnl import Mood
 from desk.store import Bar
 
@@ -81,9 +82,19 @@ def _at(clock: str) -> datetime:
     return datetime.fromisoformat(f"2026-11-16T{clock}").replace(tzinfo=UTC)
 
 
-def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:
+def test_the_hourly_day_figure_is_the_day_records_own(tmp_path: Path) -> None:
     rows = [("e0", "o0", "VUAG", 10, "99", FRI), ("e2", "o2", "EQQQ", 4, "300", FRI)]
     book._write(tmp_path / book.LEDGER, [book.COLUMNS, *rows, (*BOUGHT.__dict__.values(),)])
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+
+    def opened(
+        worth: int,
+    ) -> None:
+        free = Charges(*(Decimal(0),) * 5)
+        record = day.Record(FRI, Decimal(1), free, Decimal(0), (), Decimal(worth), 2)
+        book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(record)])
+
+    opened(2200)
 
     def flat(c: int) -> tuple[Decimal, Decimal, Decimal, Decimal, int]:
         return (Decimal(c),) * 4 + (1,)
@@ -100,6 +111,9 @@ def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Pa
         return pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW)
 
     assert told() == TEXT
+    opened(2000)  # a record that opened lower: the day is its own gain, +200 more
+    assert told().splitlines()[1] == "🟢 Day +£195.80 since Fri close, after costs"
+    opened(2200)
     halt.call(tmp_path, NOW, "a crash", by=halt.OPERATOR)
     assert told().endswith(Mood.HALTED.value)
     book.turn(tmp_path, Switch.ON, NOW + timedelta(minutes=1), "drill")

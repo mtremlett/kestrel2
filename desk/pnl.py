@@ -14,7 +14,7 @@ from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
-from desk import bars, book, halt, venues
+from desk import bars, book, day_parts, halt, venues
 from desk.broker import Fill
 from desk.lines import YARDSTICK, Line
 from desk.orders import charges, leg_of, pennies
@@ -79,6 +79,34 @@ def _base(
 
 
 def _gain(
+    root: Path,
+    lines: Sequence[Line],
+    closes: Mapping[str, Decimal],
+    last: Mapping[str, Decimal],
+    rates: Mapping[str, Decimal],
+    today: date,
+) -> Decimal:
+    """The day's gain in pounds, exact, as the day's record counts it (day.publish): what the
+    book holds now at the newest bar (else the last close), less what the last record that
+    carried a profit kept it worth, with the money moved by the fills no such record has
+    counted, after every cost of those fills (book.dealt)."""
+    known = {line.symbol: line for line in lines}
+    kept = [r for r in day_parts.records(root) if r.profit is not None]
+    since, opened, counted = (
+        (kept[-1].day, kept[-1].worth, kept[-1].counted)
+        if kept
+        else (today - timedelta(days=1), Decimal(0), 0)
+    )
+    cash, costs = book.dealt(root, lines, today, since, counted)
+    fx = {s: Decimal(1) if known[s].currency == "GBP" else rates[known[s].currency] for s in closes}
+    worth = sum(
+        (n * last.get(s, closes[s]) * fx[s] for s, n in book.positions(root, today).items()),
+        Decimal(0),
+    )
+    return worth - opened + cash - costs.total
+
+
+def _fills_gain(
     lines: Sequence[Line],
     before: Mapping[str, int],
     fills: Sequence[Fill],
@@ -86,7 +114,7 @@ def _gain(
     last: Mapping[str, Decimal],
     rates: Mapping[str, Decimal],
 ) -> tuple[dict[str, int], Decimal]:
-    """What is held now, and the day's gain in pounds, exact, after the costs of today's fills."""
+    """What is held now, and the gain summed from the fills alone, after their costs."""
     known = {line.symbol: line for line in lines}
     fx = {s: Decimal(1) if known[s].currency == "GBP" else rates[known[s].currency] for s in closes}
     price = {symbol: last.get(symbol, close) for symbol, close in closes.items()}
@@ -113,12 +141,29 @@ def report(
     capital: Decimal,
     mood: Mood,
 ) -> str:
-    """The message: what was held at the last close (before), today's fills, each line's last
-    close and newest bar price (last, absent when it has none today), the day's pounds per
-    unit of currency, the capital, and the desk's state. Every figure names its base: the day
+    """The message with the day's gain summed from the fills alone (SimCity's promise of the
+    bases); the desk's own is `told`, whose gain is the day record's (_gain)."""
+    held, gain = _fills_gain(lines, before, fills, closes, last, rates)
+    return _message(now, closed, gain, held, before, fills, closes, last, capital, mood)
+
+
+def _message(
+    now: datetime,
+    closed: date,
+    gain: Decimal,
+    held: Mapping[str, int],
+    before: Mapping[str, int],
+    fills: Sequence[Fill],
+    closes: Mapping[str, Decimal],
+    last: Mapping[str, Decimal],
+    capital: Decimal,
+    mood: Mood,
+) -> str:
+    """The message: the day's gain (_gain), what was held at the last close (before), today's
+    fills, each line's last close and newest bar price (last, absent when it has none today),
+    the capital, and the desk's state. Every figure names its base: the day
     and a line held at the close are since that close (closed); a line bought today is since
     its average buy price, told "since bought"."""
-    held, gain = _gain(lines, before, fills, closes, last, rates)
     day = pennies(gain)
     since = f"since {closed:%a} close"
     moves, names = {}, {}
@@ -178,4 +223,6 @@ def told(
         mood = Mood.HALTED
     if book.killed(root):
         mood = Mood.KILLED
-    return report(now, closed, list(daily), before, fills, closes, last, rates, capital, mood)
+    gain = _gain(root, list(daily), closes, last, rates, today)
+    held = dict(book.positions(root, today))
+    return _message(now, closed, gain, held, before, fills, closes, last, capital, mood)
