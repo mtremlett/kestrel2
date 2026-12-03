@@ -568,7 +568,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
-- [ ] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
+- [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
       hours roll to one 2h bar, and a 2h bar never crosses the session break
