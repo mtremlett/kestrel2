@@ -25,6 +25,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    running,
     store,
     store_parts,
     venues,
@@ -283,4 +284,35 @@ def shut_wait(life: _Life, on: date) -> None:
     door = placing.Shut(paper.DESK)
     each = placing._wait(door) + 6  # noqa: SLF001  #: the door's one wait, and 6 s more an order
     life.promise(SHUT_WAIT, FRIDAYS * each + 3 * 30 < command.RUN_SECONDS)  #: three 30 s dials
+    life.live(on)
+
+
+SLOW_STEP = "a rehearsal step whose gateway read times out is named, and the next step still runs"
+
+
+def slow_step(life: _Life, on: date) -> None:
+    """22 November, the rehearsal: a step's account read waited 30 s and timed out (TimeoutError).
+    The rehearsal must name that step as failed, never end, and run the step after it."""
+    stepped = list[datetime]()
+
+    def step(_desk: object, at: datetime) -> None:
+        stepped.append(at)
+        if len(stepped) == 1:
+            raise TimeoutError("timed out")
+
+    first = datetime.combine(on, time(), UTC)
+    real = vars(running)["step"]
+    vars(running)["step"] = step  # the first step's read times out
+    try:
+        failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop of steps
+            None,  # type: ignore[arg-type]  # the stub step reads no desk
+            [first, first + timedelta(minutes=5)],
+            lambda: first,
+        )
+    except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
+        failed, stopped, unrun = [], "ended", 1
+    finally:
+        vars(running)["step"] = real
+    named = len(failed) == 1 and "TimeoutError" in failed[0]
+    life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
     life.live(on)
