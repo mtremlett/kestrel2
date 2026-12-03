@@ -23,7 +23,7 @@ from desk.strategy import Action, Decision
 RECORDS = "records.csv"
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
-PARTS = ("own", "zoo")  #: the day's profit by side (book.Side): the desk's own, and the zoo's
+PARTS = ("own", "zoo", "own_worth", "zoo_worth")  #: by side (book.Side): profit, then worth
 HEADER = (*MONEY, *PARTS, "halted", "stopped", "differ")
 BEFORE_PARTS = [*MONEY, *HEADER[len(MONEY) + len(PARTS) :]]  #: before the sides were kept
 BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_PARTS[len(MONEY) :]]  #: by place: Charges has a currency
@@ -66,6 +66,8 @@ class Record:
     #: of that side owed its close; a refusal on one side never withholds the other
     own: Decimal | None = None
     zoo: Decimal | None = None
+    own_worth: Decimal | None = None  #: what each side's holdings were worth at the day's end:
+    zoo_worth: Decimal | None = None  #: the next record's side opens here, as the whole does
     counts: bool = field(init=False)  #: the verdict
 
     def __post_init__(self) -> None:
@@ -92,6 +94,8 @@ def _row(r: Record) -> tuple[object, ...]:
         r.interest,
         r.own,
         r.zoo,
+        r.own_worth,
+        r.zoo_worth,
     )
     return (*money, " ".join(h.isoformat() for h in r.halted), r.stopped, *r.mismatches)
 
@@ -111,7 +115,7 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
     if rows[:1] == [BEFORE_FX]:  #: records made before currency and interest have none
         rows = [BEFORE_PARTS, *(row[:11] + ["", ""] + row[11:] for row in rows[1:])]
     if rows[:1] == [BEFORE_PARTS]:  #: records made before the sides have none
-        rows = [list(HEADER), *(row[:13] + ["", ""] + row[13:] for row in rows[1:])]
+        rows = [list(HEADER), *(row[:13] + [""] * len(PARTS) + row[13:] for row in rows[1:])]
     if rows[:1] != [list(HEADER)]:
         raise ValueError("not the desk's records")
     return tuple(map(_one, rows[1:]))
@@ -119,18 +123,18 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
 
 def _one(row: list[str]) -> Record:
     """A record from its row, the halts' two places blank in a row that ends at its money."""
-    row = row + [""] * (17 - len(row))
+    row = row + [""] * (19 - len(row))
     return Record(
         date.fromisoformat(row[0]),
         Decimal(row[1]) if row[1] else None,
         Charges(*map(Decimal, row[2:7])),
         Decimal(row[7]),
-        tuple(row[17:]),
+        tuple(row[19:]),
         Decimal(row[8]),
         int(row[9]),
-        tuple(map(datetime.fromisoformat, row[15].split())),
-        int(row[16]) if row[16] else None,
-        *(Decimal(row[i]) if row[i] else None for i in (10, 11, 12, 13, 14)),
+        tuple(map(datetime.fromisoformat, row[17].split())),
+        int(row[18]) if row[18] else None,
+        *(Decimal(row[i]) if row[i] else None for i in range(10, 17)),
     )
 
 
@@ -247,11 +251,11 @@ def sides(
     day: date,
     kept: Sequence[Record],
     unlike: bool,
-) -> tuple[Decimal | None, Decimal | None]:
-    """The day's profit of the desk's own side and of the zoo's (side_profit), in PARTS' order;
-    neither when the book is not the broker's (unlike): that day's sides are not known."""
-    own, zoo = (None if unlike else side_profit(root, archive, day, kept, s) for s in book.Side)
-    return own, zoo
+) -> tuple[Decimal | None, ...]:
+    """The day's profit and worth of the desk's own side and of the zoo's (side_profit), in PARTS'
+    order; none when the book is not the broker's (unlike): that day's sides are not known."""
+    made = [(None, None) if unlike else side_profit(root, archive, day, kept, s) for s in book.Side]
+    return *(m[0] for m in made), *(m[1] for m in made)
 
 
 def side_profit(
@@ -260,21 +264,27 @@ def side_profit(
     day: date,
     kept: Sequence[Record],
     on: book.Side,
-) -> Decimal | None:
+) -> tuple[Decimal | None, Decimal | None]:
     """THE DAY'S PROFIT OF ONE SIDE, by the book's one pricing path (book.dealt, worth): its
-    holdings' change in worth since its last record that kept it (a record made before the sides
-    anchors the first), its cash and its costs, after every cost. None if a line of the side owes
-    its close, then or now: its profit is withheld and the next record carries it."""
-    kept_it = (r for r in reversed(kept) if (r.zoo if on is book.Side.ZOO else r.own) is not None)
+    holdings' change in worth since its last record that kept it, from the worth that record kept
+    (a record made before the sides anchors the first, its worth priced afresh), its cash and its
+    costs, after every cost. With its worth at the day's end; neither if a line of the side owes
+    its close, or its opening cannot be priced: its profit is withheld, the next carries it."""
+    zoo = on is book.Side.ZOO
+    kept_it = (r for r in reversed(kept) if (r.zoo_worth if zoo else r.own_worth) is not None)
     old = (r for r in reversed(kept) if r.own is None and r.zoo is None and r.profit is not None)
     anchor = next(kept_it, None) or next(old, None)
     since, counted = (anchor.day, anchor.counted) if anchor else (day, 0)
     if anchor is None:
         since = (kept[0].day if kept else day) - timedelta(days=1)
+    opened, was = (
+        day_money.worth(root, archive, since, on, counted)
+        if anchor is None or (anchor.own_worth is None and anchor.zoo_worth is None)
+        else ((anchor.zoo_worth if zoo else anchor.own_worth) or Decimal(0), ())
+    )
     cash, costs = book.dealt(root, archive, day, since, counted, on)
     now, owed = day_money.worth(root, archive, day, on)
-    then, was = day_money.worth(root, archive, since, on, counted)
-    return None if owed or was else pennies(now - then + cash - costs.total)
+    return (None, None) if owed or was else (pennies(now - opened + cash - costs.total), now)
 
 
 def _zoo_made(root: Path) -> dict[date, Decimal]:

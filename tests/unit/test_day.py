@@ -242,6 +242,8 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         Decimal("0.00"),
         Decimal("-26.27"),
         Decimal("0.00"),
+        Decimal("11271.00"),
+        Decimal("0.00"),
         True,
     )  #: the currency and the interest, beside the profit; the desk's own is all of it, the zoo's 0
     with pytest.raises(ValueError, match="the day is over"):  #: the ledger has later fills
@@ -257,6 +259,8 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         Decimal("0.00"),
         Decimal("1.07"),
         Decimal("-248.82"),
+        Decimal("0.00"),
+        Decimal("0.00"),
         Decimal("0.00"),
         True,
     )

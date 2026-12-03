@@ -221,8 +221,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     )
     book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[15:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[15:]]]
+    old = [*day.HEADER[:11], *day.HEADER[17:]]  #: the header written before FX, by place
+    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[17:]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 
@@ -696,6 +696,8 @@ def test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss(
     assert (
         first.own is not None and ours.week_loss == 60 - first.own
     ), "the week: Monday's own costs, Tuesday's fall"
+    assert first.own_worth is not None and last.own_worth is not None
+    assert last.own_worth - first.own_worth == last.own, "it opens from the worth its record kept"
     assert (last.zoo is None) == (zoo_close is None), "a zoo line owed its close withholds its side"
     assert last.profit == (
         None if zoo_close is None else last.own + (last.zoo or 0)
