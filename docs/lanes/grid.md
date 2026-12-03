@@ -354,3 +354,7 @@ Options: include the desk VARIANTS in `held_cells` (they cannot be named by `tri
 ### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
 
 Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.
+
+### 2026-12-03 — the trawl's memory ceiling is 95% (#2814)
+
+Options: keep `lab/tune.py` CEILING at 0.60, or raise it to 0.95. **Decided** 0.95: his ask, DECISIONS 29 Nov TRAWL item 5. Workers already run below normal priority and load only steps them down to a minimum of one, so a PC with no memory free and every core busy still finishes the pass. The runner-ops follow-up (restart the grid week job on current main, re-date grid-week's wait) is outside the lane's claim: left to runner ops, not done here.
