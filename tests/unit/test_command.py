@@ -16,7 +16,7 @@ from unittest.mock import Mock
 import pytest
 import test_placing as tp
 from test_paper import ACCOUNTS, HELLO, NEXT, Said, _account, _but, _order, _wire
-from test_reports import BOUGHT, END, LISTED
+from test_reports import BOUGHT, CENT, END, LISTED
 from test_running import MADE, fast_store
 
 from desk import (
@@ -40,7 +40,8 @@ from desk import (
     running_notes,
     venues,
 )
-from desk.lines import Line
+from desk.lines import TRADED, Line
+from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
 from desk.store import Answer, Bar, Refused
 
@@ -461,3 +462,26 @@ def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.Mo
     failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
     assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
     assert unrun == 0 and stopped == ""
+
+
+def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B1, O217: the rehearsal's last act cancels every order of the desk's own still working, on
+    each line the master trades (lines.TRADED), a zoo line beyond the desk's own too."""
+    answers = _world(monkeypatch)
+    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
+    monkeypatch.setattr(command, "TRADED", (*TRADED, zoox))
+
+    def read(wanted: Sequence[Line], _door: object = None) -> dict[str, Listing | Unlisted]:
+        """The broker lists the working orders' contract as ZOOX's, to whoever asks for ZOOX."""
+        zoos: dict[str, Listing | Unlisted] = {
+            "ZOOX": Listing(zoox, "212969319", "LSEETF", 100, CENT)
+        }
+        return zoos if zoox in wanted else {k: v for k, v in LISTED.items() if k != "IITU"}
+
+    monkeypatch.setattr(listing, "read", read)
+    monkeypatch.setattr(running, "step", lambda *_: answers.update({tp.ACCOUNT: tp.WORKING}))
+    answers.update({tp.CANCELS: tp.GONE})
+    assert _run(tmp_path, SUNDAY, "--rehearse") == 1
+    assert "left working, now cancelled: ('a', 'f')" in capsys.readouterr().out
