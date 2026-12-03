@@ -89,10 +89,10 @@ EASED = True
 HARD_FAILS = ("first", "reproduce", "stress")
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
-#: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not: easing 6 NARROWED, a counted
-#: trial (DECISIONS 3 Dec). The HARD gates (the after-cost mean, the deflated Sharpe, the
-#: out-of-sample folds, the shuffle) stop no line beyond HARD_FAILS, yet must every one PASS, or the
-#: cell's answer is the least of them: canon B6's luck and worst fold. The SOFT rungs are
+#: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not: what a PASS is. The HARD gates
+#: (the after-cost mean, the deflated Sharpe, the out-of-sample folds, the shuffle) stop no line
+#: beyond HARD_FAILS and fail no basket (`basket_answer`: INCUBATE), yet must every one PASS for
+#: a PASS, or a line's own answer is the least of them, its grade. The SOFT rungs are
 #: then scored by `scorecard`: no FAIL and at most MAX_WEAK WEAK; and a yearly Sharpe above
 #: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
 HARD = ("first", "deflated", "folds", "shuffle")
@@ -248,16 +248,19 @@ def basket_answer(
     basket: Verdict, rungs: Mapping[str, Answer], stressed: Answer, yearly: float | None
 ) -> str:
     """A basket's answer's name, by the one rule over the rungs it has (`rungs`: its own, the
-    retail rung among them when read) and the stress it stands on: the least HARD gate short of
-    PASS; else a soft rung's FAULT; else the `scorecard`, a yearly Sharpe over SHARPE_STOP a stop.
-    EASED: a basket the ladder fails on enough trades, whose after-cost mean is T_INCUBATE
-    standard errors above nothing and whose stress passed, is INCUBATE: its hard gates set aside
-    (it never goes forward), its soft rungs and the yearly stop read the same way."""
-    pending = basket.answer is Answer.FAIL and basket.t is not None and basket.t >= T_INCUBATE
-    incubates = EASED and pending and stressed is Answer.PASS
-    read = {n: a for n, a in rungs.items() if not incubates or n not in HARD}
-    said = answered(read | {"stress": stressed}, yearly)
-    return INCUBATE if incubates and said == Answer.PASS.name else said
+    retail rung among them when read) and the stress it stands on: PASS only as `answered` says.
+    EASED, EASING 6 AS REGISTERED: a basket short of that PASS whose after-cost mean is
+    T_INCUBATE standard errors above nothing on enough trades and whose stress passed has no
+    hard fail (HARD_FAILS), so every other rung is graded and reported and it is INCUBATE,
+    never PASS; a soft rung's FAULT and the yearly stop are still said. Any other: `answered`'s."""
+    full = {**rungs, "stress": stressed}
+    strict = answered(full, yearly)
+    t = basket.t if basket.answer in (Answer.PASS, Answer.FAIL) else None
+    earns = EASED and t is not None and t >= T_INCUBATE and stressed is Answer.PASS
+    if not earns or strict == Answer.PASS.name:
+        return strict
+    soft = answered({name: a for name, a in full.items() if name not in HARD}, yearly)
+    return soft if soft in (Answer.FAULT.name, "STOP") else INCUBATE
 
 
 def stress_answer(c: Cell, own: Sequence[Bar], pounds: Rates) -> Answer:
