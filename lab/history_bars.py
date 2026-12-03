@@ -6,15 +6,17 @@ grid/store folder, no market_live.db. A line the database lacks is named, never 
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import overload
 
 from desk import bars
 from desk.lines import Line
+from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
 from lab import ladder, universe
 from lab.batch import Bars
@@ -39,17 +41,36 @@ def lines(home: Path) -> tuple[Line, ...]:
     return tuple(line for line in universe.UNIVERSE if (line.venue, line.symbol) in kept)
 
 
+@overload
 def reader(home: Path) -> Bars:
-    """Each line's daily bars to the window's end, as a worker makes them for itself; a line
-    the database lacks is the reading cell's failure, a ValueError naming it (`ladder.FAILED`)."""
-    path = database(home)
+    """Each line's daily bars, the ladder's, typed as a set reads them."""
 
-    def read(line: Line) -> Sequence[Bar]:
+
+@overload
+def reader(home: Path, span: str) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
+    """Each line's bars of the span named."""
+
+
+def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
+    """Each line's bars of one span, 5m to 1wk, each span's window as the store holds it, up to
+    the window's end point in time (a bar not finished by `ladder.END`'s close is never served),
+    as a worker makes them for itself; a span or a line the store lacks is the reading cell's
+    failure, a ValueError naming it (`ladder.FAILED`), and a span no store holds is refused here."""
+    if span not in SPANS:
+        raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
+    path = database(home)
+    until = datetime.combine(ladder.END + timedelta(1), time(), UTC)
+    last = until - timedelta(seconds=SPANS[span].seconds)  #: the last start finished by then
+
+    def read(line: Line) -> Sequence[Bar | Five | Timed]:
         try:
-            held = bars.daily(path, line)
-        except LookupError as lacked:  #: the store's word for a line it never held
+            if span == bars.DAILY:
+                return [bar for bar in bars.daily(path, line) if bar.day <= ladder.END]
+            if span == bars.FIVE:
+                return bars.five(path, line, EPOCH, last + timedelta(seconds=1))
+            return bars.timed(path, line, span, EPOCH, last + timedelta(seconds=1))
+        except LookupError as lacked:  #: the store's word for a line or span it never held
             raise ValueError(str(lacked)) from lacked
-        return [bar for bar in held if bar.day <= ladder.END]
 
     return lru_cache(maxsize=4)(read)
 
