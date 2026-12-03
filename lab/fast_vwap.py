@@ -1,7 +1,8 @@
 """fast_vwap - the fast engine's firing of the VWAP blocks (`lab.block_vwap`), kept apart from
 `lab.fast` (which has no room). Each bar's anchor is found on whole arrays; the sums since it
 are worked in Python's whole numbers (the prices are whole numbers of a place, the volumes
-whole), so `3 * close * volume < worth` is exact and nothing here can be close."""
+whole), so `3 * close * volume < worth` is exact; a price or volume past 2**53, which floating
+point cannot hold whole, is refused with `TooClose`."""
 
 from __future__ import annotations
 
@@ -11,11 +12,13 @@ from itertools import accumulate
 import numpy as np
 
 from lab.fast_bands import Params
-from lab.grid import Bools, Floats, Prices, _windows
+from lab.grid import EXACT, Bools, Floats, Prices, TooClose, _windows
 
 
 def _under(p: Prices, volumes: Floats, anchors: Sequence[int | None]) -> Bools:
     """Whether each close is under the VWAP of the bars from its anchor (None: none yet) to it."""
+    if max(p.largest.max(initial=0), volumes.max(initial=0)) >= EXACT:
+        raise TooClose("a price or volume too long for floating point to hold whole")
     high, low, close, volume = (
         a.astype(np.int64).tolist() for a in (p.high, p.low, p.close, volumes)
     )

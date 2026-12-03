@@ -8,10 +8,11 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import blocks, fast
+from lab import blocks, fast, grid
 
 MONDAY = date(2026, 11, 30)
 
@@ -54,6 +55,10 @@ def test_vwap_and_avwap_anchor_known_answers() -> None:
     assert _both("under_avwap_low", SWING, n=3) == [False, False, False, True, False]
     # 4500 / 500 = 9 a tie, 3560 / 400 = 8.9 under 8.6, 4430 / 500 = 8.86 under 8.7
     assert _both("under_avwap_high", SWING, n=3) == [False, False, False, True, True]
+    # past 2**53 steps floating point rounds the prices: the fast engine refuses, never guesses
+    long = [_bar(0, "90.07199254741001", "90.0719925474099", "90.07199254740995", 1)]
+    with pytest.raises(grid.TooClose, match="too long"):
+        fast.Shared(long).fires("under_vwap", {})
 
 
 def test_an_anchor_never_reads_a_bar_after_the_one_judged() -> None:
