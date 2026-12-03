@@ -1,0 +1,117 @@
+"""Tests for lab/hand_signals.py: his read-only hand signals, on synthetic daily bars."""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal, localcontext
+from pathlib import Path
+from unittest.mock import Mock
+
+from desk import bars, messenger
+from desk.store import Bar
+from desk.strategy import ARITHMETIC
+from lab import hand_signals, universe
+from lab.hand_signals import Event
+
+LINE = universe.WATCHLIST[0]  #: 3LGO, a three times line by the instrument master
+RULE = "breakout_20_10"
+LATE = datetime(2026, 6, 1, 20, tzinfo=UTC)  #: after every fixture bar has closed
+FIRST = date(2026, 1, 5)
+
+
+def _bar(n: int, open_: str, high: str, low: str, close: str) -> Bar:
+    o, h, lo, c = map(Decimal, (open_, high, low, close))
+    return Bar(FIRST + timedelta(n), o, h, lo, c, 0)
+
+
+#: Thirty quiet days (each 9 to 11, a true range of 2), then a close of 12 over the 20-day high
+#: (bar 30), a run through TP1 (31), a wide fall the trail must not follow down (32), a run
+#: through TP2 (33), and a bar under the lifted trail (34).
+SERIES = [_bar(n, "10", "11", "9", "10") for n in range(30)] + [
+    _bar(30, "10", "12.5", "10", "12"),
+    _bar(31, "12", "16.5", "12", "16"),
+    _bar(32, "16", "16", "11", "15"),
+    _bar(33, "15", "21", "15", "20.5"),
+    _bar(34, "18", "18", "13", "13.5"),
+]
+
+
+def _mine(signals: tuple[hand_signals.Signal, ...]) -> list[tuple[Event, date]]:
+    return [(s.event, s.day) for s in signals if s.rule == RULE]
+
+
+def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
+    (buy,) = [s for s in hand_signals.newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    #: ATR(20) at the buy: nineteen ranges of 2 and the breakout's 2.5, so 2.025; R = 2 x 2.025
+    assert (buy.event, buy.day, buy.bought) == (Event.BUY, SERIES[30].day, SERIES[30].day)
+    assert (buy.levels.entry, buy.levels.stop, buy.trail) == (
+        Decimal(12),
+        Decimal("7.95"),
+        Decimal("7.95"),
+    )
+    assert buy.levels.targets == (Decimal("16.05"), Decimal("20.10"), Decimal("24.15"))
+    words = buy.words
+    for said in ("BUY", "3LGO", "3x", RULE, "daily", "12.00", "7.95", "16.05", "20.10", "24.15"):
+        assert said in words, said
+    assert words.endswith("machinery, unjudged: not advice")
+    assert buy.name == f"hand 3LGO {RULE} {SERIES[30].day} BUY"
+
+
+def test_a_rising_high_lifts_the_chandelier_and_a_fall_never_lowers_it() -> None:
+    with localcontext(ARITHMETIC):
+        lifted = Decimal("16.5") - 3 * Decimal(47) / 22  #: highest high less 3 x ATR(22)
+    (tp1,) = [s for s in hand_signals.newest(LINE, SERIES[:32], LATE) if s.rule == RULE]
+    assert (tp1.event, tp1.trail) == (Event.TP1, lifted)
+    #: bar 32's range of 5 widens the ATR, so its own trail would be 16.5 - 150/22, about 9.68:
+    #: not taken, so a low of 10 the next day is under the trail held at about 10.09
+    assert not [s for s in hand_signals.newest(LINE, SERIES[:33], LATE) if s.rule == RULE]
+    dips = [*SERIES[:33], _bar(33, "15", "15.5", "10", "10.5")]
+    (stop,) = [s for s in hand_signals.newest(LINE, dips, LATE) if s.rule == RULE]
+    assert (stop.event, stop.trail) == (Event.STOP, lifted)
+
+
+def test_each_target_and_the_stop_is_said_once_on_its_own_bar() -> None:
+    days = [b.day for b in SERIES]
+    assert _mine(hand_signals.signals(LINE, SERIES)) == [
+        (Event.BUY, days[30]),
+        (Event.TP1, days[31]),
+        (Event.TP2, days[33]),
+        (Event.STOP, days[34]),
+    ]
+    #: the newest bar's events only: the stop, never the old buy or targets again
+    assert _mine(hand_signals.newest(LINE, SERIES, LATE)) == [(Event.STOP, days[34])]
+
+
+def test_a_bar_not_yet_finished_says_nothing() -> None:
+    monday = date(2026, 3, 2)
+    shifted = [replace(b, day=monday - timedelta(30 - n)) for n, b in enumerate(SERIES[:31])]
+    morning = datetime(2026, 3, 2, 10, tzinfo=UTC)
+    evening = datetime(2026, 3, 2, 17, tzinfo=UTC)
+    assert not _mine(hand_signals.newest(LINE, shifted, morning))
+    assert _mine(hand_signals.newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
+
+
+def test_it_imports_no_broker_order_book_or_placing_module() -> None:
+    tree = ast.parse(Path(hand_signals.__file__).read_text(encoding="utf-8"))
+    named = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    named |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert not named & {"broker", "orders", "book", "placing", "paper", "desk.broker"}
+
+
+def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -> None:
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(LINE, SERIES[:32])
+    post = Mock(side_effect=range(1, 100))
+    records = tmp_path / "records"
+    first = hand_signals.run(records, tmp_path, LATE, post)
+    said = [call.args[0] for call in post.call_args_list]
+    assert said and all(w.endswith(hand_signals.UNJUDGED) for w in said)
+    assert any(w.startswith("TP1 3LGO") for w in said)
+    again = hand_signals.run(records, tmp_path, LATE + timedelta(hours=1), post)
+    assert post.call_count == len(said)
+    missing = len(universe.WATCHLIST) - 1
+    assert f"1 lines read, {len(said)} events sent" in first and "0 events sent" in again
+    assert universe.WATCHLIST[1].symbol in first and f"{missing} lines missing" in first
+    assert len(messenger.deliveries(records)) == len(said)
