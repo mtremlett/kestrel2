@@ -2,16 +2,36 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from test_running import MON as RUN
+from test_running import _desk
 
-from desk import book, day, day_money, halt, intraday, orders, paper, strategy
-from desk.broker import Fault, Pretend, Report
+from desk import (
+    bar_rounds,
+    book,
+    day,
+    day_money,
+    goflat,
+    halt,
+    intraday,
+    lines,
+    messenger,
+    orders,
+    paper,
+    rounds,
+    running_notes,
+    strategy,
+    venues,
+)
+from desk.broker import Fault, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Order, Settings
@@ -442,3 +462,76 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     today = replace(lost, day=MON, profit=Decimal(-300))
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost), day._row(today)])
     assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0)
+
+
+def _widened(monkeypatch: pytest.MonkeyPatch, line: Line) -> None:
+    """The master with one more traded line, seen by every module that reads its list."""
+    was = getattr(lines, "TRADED", LINES)
+    for module in [m for m in list(sys.modules.values()) if getattr(m, "TRADED", None) is was]:
+        monkeypatch.setattr(module, "TRADED", (*was, line))
+    monkeypatch.setattr(lines, "TRADED", (*was, line), raising=False)
+
+
+def test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O217 (the blind review of #2859): the zoo may trade a line the desk does not, so the gate's
+    standing, go-flat, the evening message and the round owed again read the master's every
+    traded line (lines.TRADED), never the desk's own alone."""
+    zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
+    _widened(monkeypatch, zoox)
+    assert zoox in intraday.zoo_lines() and zoox not in LINES  # the zoo picks from the master
+    broker, oid = Pretend({zoox: BARS[A]}, {}), "20251110-zoo_flip-ZOOX"
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(oid, zoox, 2, *map(Decimal, (50, 1, 45))), ROOM)
+    book.send(tmp_path, broker, orders.Sale(f"{oid}-stop", zoox, 1), ROOM)  # its stop sells one
+    assert day.standing(tmp_path, MON, True).new_lines == 1  # the gate reads the zoo's trip
+    assert "ZOOX's stop filled: 1 sold" in messenger._stopped(tmp_path, MON)
+    book._write(tmp_path / book.CANCELS, [["20251110-zoo_trend-ZOOX", MON.isoformat()]])
+    now = venues.hours("LSE", MON).open + timedelta(minutes=30)
+    running_notes._note(tmp_path, now, "orders LSE", "x")
+    assert rounds._again(tmp_path, now, SimpleNamespace()) == {"LSE": {"ZOOX"}}  # type: ignore[arg-type]
+    (tmp_path / goflat.FLAG).touch()
+    broker.open(TUE)
+    sold = goflat.step(tmp_path, broker, ROOM, venues.hours("LSE", TUE).open + timedelta(hours=1))
+    assert sold == ["20251110-goflat-ZOOX: 1 of 1 shares sold"] and book.positions(tmp_path) == {}
+
+
+class _Stops:
+    """A broker with ZOOX's stop resting that keeps each symbol whose stop it is asked to move."""
+
+    def __init__(self) -> None:
+        self.moved: list[str] = []
+
+    def stops(self) -> tuple[tuple[str, int], ...]:
+        """ZOOX's stop rests."""
+        return (("ZOOX", 1),)
+
+    def restop(self, symbol: str, *_: object) -> None:
+        """Keep the symbol moved."""
+        self.moved.append(symbol)
+
+
+def _held_zoox(root: Path) -> tuple[running_notes.Desk, _Stops]:
+    """A desk at root holding one share of ZOOX the zoo bought, and a broker resting its stop."""
+    root.mkdir()
+    book._record(root, [Fill("x", "20261116-zoo_flip-ZOOX", "ZOOX", 1, Decimal(50), MON)])
+    return replace(_desk(root)[0], rules={"flip": object}), _Stops()  # type: ignore[dict-item]
+
+
+def test_both_rounds_move_the_stop_of_a_zoo_line_outside_the_desks_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O217 (the blind review of #2876): the daily round and the intraday round each move every
+    held line's stop through restop on the master's list, a zoo line outside the desk's own too."""
+    _widened(monkeypatch, Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True))
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    monkeypatch.setattr(bar_rounds, "_rule_round", lambda *_: ["a zoo order"])
+    desk, broker = _held_zoox(tmp_path / "daily")
+    rounds._round(desk, broker, "LSE", RUN)  # type: ignore[arg-type]
+    assert broker.moved == ["ZOOX"]  # the daily round's stop move
+    desk, broker = _held_zoox(tmp_path / "intraday")
+    opened = venues.hours("LSE", RUN.date()).open + timedelta(minutes=5)
+    bar_rounds._intraday(desk, broker, "LSE", opened, [])  # type: ignore[arg-type]
+    assert broker.moved == ["ZOOX"]  # the intraday round's stop move

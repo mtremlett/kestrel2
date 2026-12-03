@@ -165,8 +165,8 @@ def judge(
     """Every rung's answer with its reason, the rungs not run with theirs, the verdict's.
     The folds are the rule's, pooled over its lines: `pooled` is asked only when they are read.
     `first` the cell's first rung if run already; `surface` its rule at its settings, or FIXED,
-    else built here (`_plateaued`); `among` it among its rule's own lines (L18), else charged
-    `count`."""
+    else built here (`_plateaued`); `among` it among its rule's family (L18, easing 1), else
+    charged `count`."""
     try:
         reproduce.settled(c.strategy, made)
     except ValueError as missed:  #: the rule as coded is not the author's: no verdict on ours
@@ -330,20 +330,32 @@ class Pool:
     firsts: dict[Cell, Verdict]  #: each line's first rung, run once to know it can be
     data: str  #: the version of every line's bars, in every cell's key
     dollars: bool  #: a line in dollars is pooled: the rates of exchange are in every cell's key
+    family: frozenset[str]  #: every trial of the rule the registers hold (`trials.family`)
+    entered: dict[Cell, str]  #: each line's trial as it was entered: as asked, before `_resolve`
     folded: Pooled | None = None  #: pooled once, when first read
     failed: ValueError | None = None  #: why it could not be, told to every cell of the rule
     looks: dict[Cell, Deflated] | None = None  #: the lines judged as one set, once, when first read
     unlooked: ValueError | None = None  #: why they could not be, told to every cell of the rule
 
     def among(self, c: Cell) -> Deflated:
-        """THE RULE'S OWN LINES ARE ITS FAMILY (L18): the cell's line judged among its rule's lines,
-        clustered (`deflated.judge_lines`), never against every line the register ever held."""
+        """THE RULE'S FAMILY (L18, easing 1): the cell's line judged among its rule's lines,
+        clustered, and charged every trial of the rule the registers hold
+        (`deflated.judge_family`), never every line of every rule. A line is one trial under the
+        name it was entered by and the one it is judged by (its first bar, its proxy): a judged
+        name already a trial (the proxy's own line, a set that asked it so) leaves the asked
+        name a look of its own, so the count is never below the registers'."""
         if self.unlooked is not None:  #: remembered, as `fold` remembers its own
             raise self.unlooked
         try:
             if self.looks is None:  #: a line the sizing refused is no look of the rule's
                 kept = {c: first for c, first in self.firsts.items() if first.refusal is None}
-                self.looks = dict(zip(kept, deflated.judge_lines(list(kept.values())), strict=True))
+                asked = {self.entered[c] for c in kept}
+                if strangers := sorted(asked - self.family):
+                    raise ValueError(f"{strangers}: judged but never entered in a register")
+                new = {c: trials.name(c) for c in kept if trials.name(c) not in self.family}
+                family = self.family - {self.entered[c] for c in new} | set(new.values())
+                judged = deflated.judge_family(list(kept.values()), family)
+                self.looks = dict(zip(kept, judged, strict=True))
         except ValueError as cannot:
             self.unlooked = cannot
             raise
