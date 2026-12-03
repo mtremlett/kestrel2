@@ -3346,6 +3346,22 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
 
+## 3 Dec - the fees measured at the paper account: the model's London fee is the plan's (MONEY lane, money-fees-measured)
+
+His 3 Dec: "question the fee/charges logic, as it seems to be very high". Measured once from outside the repository
+(read-only questions at 4002 as client 222: the day's executions and IBKR's commission report for each).
+48 fills on 3 Dec, 10:03 to 13:08. **47 London fills in pounds were each charged exactly 3.00 GBP**, from 1 share
+(IITU 34.91 pounds) to 437 (IB1T), values 4 to 1,990 pounds: `orders_parts.FEES["LSE"]` (0.05% of value, at least 3
+pounds) prices every one exactly, so the account is on IBKR UK's FIXED plan and the model is right. The fee is high
+because the plan's minimum is: a one-share zoo trade pays 6 pounds a round trip. No quiet change: FEES stays.
+**Not measured:** a US fill (none today), and the 0.05% above 6,000 pounds (no fill that large).
+**Found, not fixed:** the one London line quoted in dollars (IDTL, 1 share at 3.0235) was charged 4.00 USD, the
+3-pound minimum in dollars (about 0.75 pounds a dollar); `orders.charges` takes the minimum as 3 of the line's currency,
+so it prices that leg at about 2.25 pounds, a quarter short. The fix is in desk/orders.py, outside this claim.
+Options for the lowness of cost: (a) keep the fixed plan (recommended: it is what the account is on; the zoo is a
+machinery test, B6); (b) ask IBKR for the tiered plan, which is spending and his alone, so default no.
+Test: `test_the_fee_schedule_is_the_plan_the_paper_account_charges`.
+
 ## 3 Dec - easing 1's family counted from the registers, wiring owed (RUNGS lane, rungs-family-register)
 R-RUNNER-225 easing 1 (his 16 Nov 19:20 yes): a cell's luck and deflation count every variant of its rule's
 family ever run. Built: `trials.family(registers, rule)`, every trial of the rule in every register handed, under
