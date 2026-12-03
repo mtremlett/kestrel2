@@ -2015,6 +2015,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
       bars closed by that hour (B3, future-blind)
       {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
+- [ ] **HAND SIGNALS, the 9/21 cross** (his 3 Dec ask: "add the 9/21 EMA cross as a fourth rule"): the hand
+      signals say the desk's 9/21 exponential cross (`ema_9_21`, declared in `desk/strategy.py` beside his three,
+      its source already named in the zoo's list, which has traded it one share as a MACHINERY TEST since 21 Nov)
+      as a fourth rule: BUY on the close where the 9-day average first closes over the 21-day, SELL where it closes
+      under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
+      average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
+      {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
 
 ## Phase 5 — the edge
 
