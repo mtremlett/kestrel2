@@ -341,7 +341,9 @@ class Pool:
         """THE RULE'S FAMILY (L18, easing 1): the cell's line judged among its rule's lines,
         clustered, and charged every trial of the rule the registers hold
         (`deflated.judge_family`), never every line of every rule. A line is one trial under the
-        name it was entered by and the one it is judged by (its first bar, its proxy)."""
+        name it was entered by and the one it is judged by (its first bar, its proxy): a judged
+        name already a trial (the proxy's own line, a set that asked it so) leaves the asked
+        name a look of its own, so the count is never below the registers'."""
         if self.unlooked is not None:  #: remembered, as `fold` remembers its own
             raise self.unlooked
         try:
@@ -350,7 +352,8 @@ class Pool:
                 asked = {self.entered[c] for c in kept}
                 if strangers := sorted(asked - self.family):
                     raise ValueError(f"{strangers}: judged but never entered in a register")
-                family = self.family - asked | {trials.name(c) for c in kept}
+                new = {c: trials.name(c) for c in kept if trials.name(c) not in self.family}
+                family = self.family - {self.entered[c] for c in new} | set(new.values())
                 judged = deflated.judge_family(list(kept.values()), family)
                 self.looks = dict(zip(kept, judged, strict=True))
         except ValueError as cannot:

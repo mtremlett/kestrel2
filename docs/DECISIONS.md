@@ -3368,7 +3368,11 @@ its family grows. `judge_lines` (option (c), rejected) is deleted. Decided, with
   proxy. (a) add the judged name to the family: one trial counted twice; (b) the pool holds each line's entered
   name and swaps it for the judged one (chosen: the count is the register's own); a line never entered is refused.
 - A line the sizing refuses, or that cannot be read, was entered, so it is a look of the family (before: left out).
-- A proxy's second line (VUAG judged on SPY) stays a trial of its own: towards more looks, never fewer.
+- A proxy's second line (VUAG judged on SPY) stays a trial of its own: towards more looks, never fewer. The swap
+  is made only when the judged name is new to the family; one already a trial (the proxy's own line, a set that
+  asked the line from its first bar) leaves the asked name in. Blind review BLOCKED the first cut, which
+  swapped always: VUAG before SPY printed 1 trial of 2, SPY before VUAG 2. Pinned in both orders by
+  `test_a_proxied_line_and_its_proxy_are_two_trials_of_the_family_in_either_order` (red on 84dcd97a).
 - A variant's family is its row's (`trials.family` reads the name before `[`).
 - The baskets (`ladder_table.baskets`) judge no family, so they build no `Shared`: they keep the reproductions alone.
 Golden (B5): NO FIGURE MOVED. The fixture's register holds its two lines and nothing else, so its family is those

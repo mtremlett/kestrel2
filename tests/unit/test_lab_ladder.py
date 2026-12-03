@@ -305,6 +305,22 @@ def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: 
     assert said.startswith("proxy: SPY for VUAG <br>")
 
 
+def test_a_proxied_line_and_its_proxy_are_two_trials_of_the_family_in_either_order(
+    tmp_path: Path,
+) -> None:
+    #: easing 1: VUAG judged on SPY stays a trial of its own, towards more looks, never fewer;
+    #: SPY's bars cover the set's start, so SPY's judged name is its entered one
+    vuag = next(line for line in LINES if line.symbol == "VUAG")
+    pounds = {bar.day: Decimal("0.8") for bar in EDGE}
+    book = _door({vuag: EDGE[1500:], SPY: EDGE})
+    for order in ((vuag, SPY), (SPY, vuag)):
+        home = tmp_path / order[0].symbol
+        todo = [Cell("breakout_20_10", line, EDGE[0].day, ladder.END) for line in order]
+        ladder.run(home, book, pounds, todo)
+        said = [row["rungs"]["luck"][1] for row in _rows(home)]
+        assert all("times 2 trials of the breakout_20_10 family" in s for s in said), said
+
+
 def test_a_line_older_than_its_market_is_judged_from_the_markets_first_bar(tmp_path: Path) -> None:
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
     book = {VUSA: EDGE, ISF: NOISE[1000:]}  #: London's market begins 1,000 days after VUSA
