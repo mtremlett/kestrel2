@@ -85,7 +85,8 @@ def measure(fills: Sequence[Fill], bars: Bars) -> tuple[tuple[Slip, ...], int]:
 
 def report(rows: Sequence[Slip], waiting: int) -> str:
     """One line per line, in per cent of value, the line of counts, and every fill's mean slip
-    beside the model's (each line weighed by its fills): the figure set in DECISIONS."""
+    beside the model's (each line weighed by its count of fills, not by value): the figure set
+    in DECISIONS, said even when no fill was measured."""
     cent = Decimal(100)
     lines = [
         f"{r.line.symbol}: {r.fills} fills, measured {r.measured * cent:.4f}% "
@@ -94,7 +95,9 @@ def report(rows: Sequence[Slip], waiting: int) -> str:
     ]
     total = sum(r.fills for r in rows)
     lines.append(f"slippage: {total} fills on {len(rows)} lines, {waiting} waiting")
-    if total:
+    if not total:
+        lines.append(f"all lines: no fill measured, {waiting} waiting")
+    else:
         measured = sum(r.fills * r.measured for r in rows) * cent / total
         model = sum(r.fills * r.model for r in rows) * cent / total
         gap = measured - model
