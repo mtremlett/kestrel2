@@ -657,7 +657,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       17% of it. Measured once from outside the repository (A3: scaffolding's output is the evidence): a day's
       executions on the paper account and the commission report IBKR sends with each, read-only questions at 4002,
       set fill by fill beside the model's in DECISIONS with the plan the account is on; FEES then follows the
-      measured plan, one home, never a quiet change
+      measured plan, one home, never a quiet change. HIS SWITCH, Thu 3 Dec 14:1x (IBKR Client Portal, 'Stocks
+      (ETFs, Warrants) - Tiered', processed for the next business day): from Fri 4 Dec the account is IBKR Pro
+      TIERED, so FEES becomes IBKR UK's published tiered schedule (read on the day, its source and date in the
+      comment, exchange and clearing fees included) and the measure uses Friday's fills; the golden figures it moves
+      are re-pinned with their reason in DECISIONS (B5)
       {id: money-fees-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_fee_schedule_is_the_plan_the_paper_account_charges}
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
@@ -889,10 +893,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       limits move what they need into desk/grimes_parts.py (manifest row claimed); desk/ room comes from money-epon-room, above it in this book)
       (runner ops 106, 23 Nov, coordinator 103's D1: claim widened to the files its Remains name, the rules' sell logic and book.collect; the golden days move on his recorded yes)
       (coordinator 54, 22 Nov: settled: his yes to the golden days moving is recorded in STATUS, R-MONEY-62)
-- [ ] A gap that jumps the stop is judged at `book.collect` by `orders.gapped` (STP-10; split from money-time-gaps by
+- [x] A gap that jumps the stop is judged at `book.collect` by `orders.gapped` (STP-10; split from money-time-gaps by
       hub-split, 28 Nov): once the callers pass lines, settings and tell, `orders.gap_loss`/`gapped` read at `book.collect`,
       and SimCity's gap scenario holds it against the loss limit
       (hub-split 3, 29 Nov, O79: SimCity's gap scenario is desk/simcity_checks.py)
+      Done in #2788: SimCity's gap scenario holds a stop sold past the loss limit as halting buying. `day._stand_down` stays until money-time-gaps.
       {id: money-gapped-collect; waits: 2026-11-29; after: paper-collect-callers; files: desk/orders.py, tests/unit/test_orders.py, desk/simcity_checks.py,
       tests/unit/test_simcity.py, tests/unit/test_simcity_gaps.py, desk/book.py, tests/unit/test_book.py; check: tests/unit/test_simcity_gaps.py::test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit}
 - [x] Fills realistic: spread and slippage in every fill, from the one cost model (TRD-09)
@@ -1099,6 +1104,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
       moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
+      Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Remains: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven.
       {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
@@ -1398,6 +1404,14 @@ his PC with the desk's own client id (222), never 4001.
       held line, so it fails on the pretend broker's fake door
       BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+- [ ] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
+      conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
+      4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
+      desk's gate rightly refuses and the round names a fault that is the market, never the broker (pattern 20).
+      Reproduce first (A2): a test plants a line whose live price is under the stop sized from its last close; the
+      plan draws another line, or with none left names one plain refusal; never a second sizing path, never a
+      symbol named
+      {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own

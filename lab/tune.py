@@ -2,7 +2,7 @@
 in fresh worker processes under a memory ceiling Windows itself holds, as many at once as the
 free cores allow, fewer while the PC is short of memory or busy with other work.
 
-The ceiling is a Job Object every worker is put in: the workers together may commit 60% of
+The ceiling is a Job Object every worker is put in: the workers together may commit 95% of
 the PC's memory and each one its share of that, so a memory-hungry cell is refused its
 memory, it alone, and its neighbours and the PC carry on. Windows keeps the workers below
 normal priority, and ends them all if the pass itself dies. No pass runs without the
@@ -42,7 +42,7 @@ from typing import Any, Generic, Protocol, TypeVar
 from desk import venues
 
 T = TypeVar("T")
-CEILING = 0.60  #: the share of the PC's memory the workers together may commit
+CEILING = 0.95  #: the share of the PC's memory the workers together may commit
 FREE_MEMORY = 0.25  #: back off under this share of memory free
 BUSY = 0.85  #: back off above this share of the processor busy
 OPEN, SHUT = 8, 21  #: UK hours, on a trading day, in which two threads are left free
