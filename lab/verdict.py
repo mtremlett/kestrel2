@@ -81,15 +81,18 @@ MIN_BARS = 200 + 252
 STEP = Decimal("0.03")
 #: THE LADDER'S ONE SWITCH (R-RUNNER-225, 230; the scorecard, easing 6 of DECISIONS). Off: the first
 #: rung to fail keeps the shuffle unrun and every answer is the rung's own. On: only a hard fail
-#: (a negative after-cost mean, a failed reproduction, stress over its limit) stops a line; every
-#: other rung is run and graded PASS, WEAK or FAIL, and none stops it. On since card
-#: ease-switch-on (R-RUNNER-231), once.
+#: (`stops`) stops a line; every other rung is run and graded PASS, WEAK or FAIL, and none stops
+#: it. On since card ease-switch-on (R-RUNNER-231), once.
 EASED = True
+#: EASING 6 AS REGISTERED, ITS ONE HOME: the hard fails, the only rungs whose FAIL stops a line
+#: (the first's on a negative after-cost mean, a failed reproduction, stress over its limit).
+HARD_FAILS = ("first", "reproduce", "stress")
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
-#: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not. The HARD gates, registered
-#: before any run (the after-cost mean, the deflated Sharpe, the out-of-sample folds, the
-#: shuffle), must every one PASS, or the cell's answer is the least of them. The SOFT rungs are
+#: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not: what a PASS is. The HARD gates
+#: (the after-cost mean, the deflated Sharpe, the out-of-sample folds, the shuffle) stop no line
+#: beyond HARD_FAILS and fail no basket (`basket_answer`: INCUBATE), yet must every one PASS for
+#: a PASS, or a line's own answer is the least of them, its grade. The SOFT rungs are
 #: then scored by `scorecard`: no FAIL and at most MAX_WEAK WEAK; and a yearly Sharpe above
 #: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
 HARD = ("first", "deflated", "folds", "shuffle")
@@ -143,6 +146,14 @@ def answered(rungs: Mapping[str, Answer], yearly_sharpe: float | None, stop: boo
     return Answer.FAIL.name if stop and card == Answer.PASS.name else card
 
 
+def stops(rungs: Judged, t: Decimal | None) -> bool:
+    """Whether a line stops at the rungs judged so far: a FAIL of a HARD_FAILS rung, the first's
+    only on an after-cost mean `t` under nothing. Off, only a failed reproduction stopped one."""
+    asked = HARD_FAILS if EASED else ("reproduce",)
+    failed = {name for name in asked if name in rungs and rungs[name][0] is Answer.FAIL}
+    return bool(failed - (set() if t is not None and t < 0 else {"first"}))
+
+
 def _short(rungs: Mapping[str, Answer]) -> Answer | None:
     """The least HARD gate answered so far, where it is short of PASS; else None."""
     least = min((said for name, said in rungs.items() if name in HARD), default=Answer.PASS)
@@ -175,17 +186,17 @@ def judge(
     settings = Settings(CAPITAL)
     (one,) = (among,) if among is not None else deflated.judge([verdict], count - 1)
     rungs = named(verdict, one, c.strategy if EASED else None)
-    if EASED and verdict.answer is Answer.FAIL and verdict.t is not None and verdict.t < 0:
-        return _stopped(verdict, {"first": rungs["first"]}, {}, one)  #: a hard fail
+    if stops(rungs, verdict.t):  #: a hard fail at the first rung: a negative after-cost mean
+        return _stopped(verdict, {"first": rungs["first"]}, {}, one)
     said = _reproduced(c, own, pounds, verdict, made)  #: None: its author's figure is owed
     unrun, rungs = ({}, rungs | {"reproduce": said}) if said else ({"reproduce": NO_FIGURE}, rungs)
-    if said and said[0] is Answer.FAIL:  #: a hard fail: a verdict unlike its own re-run
+    if stops(rungs, verdict.t):  #: a hard fail: a verdict unlike its own re-run
         return _stopped(verdict, rungs, unrun, one)
     rungs["folds"] = _folded(pooled)
     rungs["market"] = _marketed(market.judge(verdict, own, beside, held, pounds), beside, rungs)
     rungs["regime"] = _weathered(own, verdict, made)
     rungs["stress"] = _stressed(c, own, settings, pounds)
-    if EASED and rungs["stress"][0] is Answer.FAIL:  #: a hard fail: the shuffle is not run
+    if stops(rungs, verdict.t):  #: a hard fail: the shuffle is not run
         return _stopped(verdict, rungs, unrun, one)
     if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
@@ -237,16 +248,19 @@ def basket_answer(
     basket: Verdict, rungs: Mapping[str, Answer], stressed: Answer, yearly: float | None
 ) -> str:
     """A basket's answer's name, by the one rule over the rungs it has (`rungs`: its own, the
-    retail rung among them when read) and the stress it stands on: the least HARD gate short of
-    PASS; else a soft rung's FAULT; else the `scorecard`, a yearly Sharpe over SHARPE_STOP a stop.
-    EASED: a basket the ladder fails on enough trades, whose after-cost mean is T_INCUBATE
-    standard errors above nothing and whose stress passed, is INCUBATE: its hard gates set aside
-    (it never goes forward), its soft rungs and the yearly stop read the same way."""
-    pending = basket.answer is Answer.FAIL and basket.t is not None and basket.t >= T_INCUBATE
-    incubates = EASED and pending and stressed is Answer.PASS
-    read = {n: a for n, a in rungs.items() if not incubates or n not in HARD}
-    said = answered(read | {"stress": stressed}, yearly)
-    return INCUBATE if incubates and said == Answer.PASS.name else said
+    retail rung among them when read) and the stress it stands on: PASS only as `answered` says.
+    EASED, EASING 6 AS REGISTERED: a basket short of that PASS whose after-cost mean is
+    T_INCUBATE standard errors above nothing on enough trades and whose stress passed has no
+    hard fail (HARD_FAILS), so every other rung is graded and reported and it is INCUBATE,
+    never PASS; a soft rung's FAULT and the yearly stop are still said. Any other: `answered`'s."""
+    full = {**rungs, "stress": stressed}
+    strict = answered(full, yearly)
+    t = basket.t if basket.answer in (Answer.PASS, Answer.FAIL) else None
+    earns = EASED and t is not None and t >= T_INCUBATE and stressed is Answer.PASS
+    if not earns or strict == Answer.PASS.name:
+        return strict
+    soft = answered({name: a for name, a in full.items() if name not in HARD}, yearly)
+    return soft if soft in (Answer.FAULT.name, "STOP") else INCUBATE
 
 
 def stress_answer(c: Cell, own: Sequence[Bar], pounds: Rates) -> Answer:
