@@ -15,6 +15,7 @@ from test_reports import CENT
 
 from desk import (
     archive,
+    bars,
     book,
     clearance,
     command,
@@ -28,7 +29,8 @@ from desk import (
 from desk.broker import Fill, Pretend
 from desk.lines import LINES, Line
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Sale
+from desk.orders import Order, Refused, Sale
+from desk.spans import Five
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -69,8 +71,14 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
     return (Bar(FRI, *(Decimal(close),) * 4, traded),) if before > FRI else ()
 
 
+def _today(line: Line) -> tuple[Five, ...]:
+    """The line's price of today in the store's five-minute bars: Friday's close, unmoved."""
+    return (Five(MON, *(Decimal(LAST.get(line.symbol, (50, 1))[0]),) * 4, 1),)
+
+
 def _store(patch: pytest.MonkeyPatch, fetch: Callable[[Line, date], tuple[Bar, ...]]) -> None:
-    """The desk's store holds what fetch says; the archive is never asked."""
+    """The desk's store holds what fetch says, and a price of today; the archive is never asked."""
+    patch.setattr(bars, "five", lambda _path, line, *_: _today(line))
     patch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
     patch.setattr(
         keeper, "saved", lambda _h, day, lines: ({x: fetch(x, day) for x in lines}, set())
@@ -116,6 +124,18 @@ def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.Monk
     run = _plan(monkeypatch)
     _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
     assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
+
+
+def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MSTR, 3 Dec 15:24: the store held no bar of today, so its stop was sized at 75.573 from
+    the 83.97 close while it traded 71.85, and the buy's stop sold at once. A line whose price
+    today is unknown is never drawn: the plan draws another, with none left one refusal."""
+    run = _plan(monkeypatch)  #: VUAG traded the most money
+    monkeypatch.setattr(bars, "five", lambda _p, line, *_: _today(line) if line == ISF else ())
+    assert run.second.line == VUAG
+    assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second.line == ISF
+    with pytest.raises(Refused, match="VUAG: the store holds no price of today"):
+        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
 
 
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
