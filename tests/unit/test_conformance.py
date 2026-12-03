@@ -431,6 +431,21 @@ def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_
     assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
 
 
+def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+    gone = {
+        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
+    }
+    monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
+    with pytest.raises(ValueError, match="no plain line"):
+        _run_soak(tmp_path, MON, "london")
+    assert "FAULT, the run stopped" in "".join(
+        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
+    )
+
+
 def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
