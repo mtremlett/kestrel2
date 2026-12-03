@@ -781,3 +781,9 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-01 — the day's record leaves conformance's shares out (money-day-beside, #2767)
 - The conformance folder name is taken from `desk.clearance.BESIDE` in day.py (option rejected: a copy in book.py; clearance imports book and holds the one constant).
+
+### 2026-12-03 - SimCity's gap promises judged by the book's own rules (#2788, #2790, #2799)
+- #2799: "a gap down to the low leaves a stop's loss inside the gap limit" judged a line held from before the gap by the close before it against its old buy price. Options: change the desk's stop, or the promise's judging. Chose the promise: STP-10 already measures against the buy price; now `_past_the_limit` judges each held line as the book does.
+- #2790: "an order cancelled unfilled is named that day" broke in worlds 5, 9, 16, 19, 22, 23 on the fixture: the desk named each order, but under the gate's blocker and, for a re-send, under `-r1`. Options: list a gate-refused retry under the broker's blocker (desk change), or fix the incident to read every blocker and both ids. Chose the incident: the promise is "named that day", and his standing ruling is "always go with recommended".
+- #2788: no decision beyond the plan; SimCity's gap scenario now promises a stop sold past the loss limit halts buying and the same sale inside it does not.
+- #2710: money-epon-room stopped, not worked around: editing RUNGS's `test_lab_published_wiring.py` is outside the claim (pattern 21). The blocker was cleared by RUNGS in #2798.
