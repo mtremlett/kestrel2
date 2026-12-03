@@ -14,7 +14,7 @@ from pathlib import Path
 from desk import book, day_money, halt, venues
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of
 from desk.risk import Standing
 from desk.store import Bar
@@ -232,7 +232,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
 def _zoo_made(root: Path) -> dict[date, Decimal]:
     """The zoo's pounds after every cost by the day each of its round trips closed."""
     made = dict[date, Decimal]()
-    for trip in book.round_trips(root, LINES):
+    for trip in book.round_trips(root, TRADED):
         if is_zoo(trip.buy.order_id):
             made[trip.sell.day] = made.get(trip.sell.day, Decimal(0)) + trip.profit
     return made

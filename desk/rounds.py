@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
 from desk.running_notes import DAY, MACHINERY, ORDERS, VENUES, Desk, Saved, _note, notes
 from desk.store import Bar
@@ -61,7 +61,7 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
         stamp = f"{now:%Y%m%d}-"
         cut = {
             line.symbol
-            for line in LINES
+            for line in TRADED
             if line.venue == venue
             for oid in mine
             if oid.startswith(stamp) and oid.endswith(f"-{line.symbol}")
@@ -142,7 +142,7 @@ def _round(
         _note(desk.root, now, name, words)
 
     sent = _trade(desk, broker, saved, now, tell, step)
-    restop.move(desk.root, broker, LINES)  #: each held line's stop, under its fill (R-RUNNER-220)
+    restop.move(desk.root, broker, TRADED)  #: each held line's stop, under its fill (R-RUNNER-220)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)

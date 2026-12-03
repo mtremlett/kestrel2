@@ -12,7 +12,7 @@ from pathlib import Path
 from desk import book, halt, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
-from desk.lines import LINES
+from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
@@ -41,7 +41,7 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None:
         return []
-    lines, said = {line.symbol: line for line in LINES}, []
+    lines, said = {line.symbol: line for line in TRADED}, []
     for symbol, shares in sorted(book.positions(root).items()):
         line = lines[symbol]
         if shares > 0 and venues.open_at(line.venue, now):
