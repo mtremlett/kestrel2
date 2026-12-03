@@ -3,7 +3,7 @@ pound are read there with no grid/store folder, and a line it lacks is named."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,6 +11,7 @@ import pytest
 
 from desk import bars
 from desk.lines import POUND
+from desk.spans import Five, Timed
 from desk.store import Bar
 from lab import history_bars, ladder, market, universe
 
@@ -66,3 +67,29 @@ def test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule(
     assert history_bars.holes(tmp_path) == {ONE: (lost,)}
     named = market.gaps(ONE, bars.daily(history_bars.database(tmp_path), ONE), *old[::5])
     assert named == (f"{ONE.symbol} has no bar on {lost}, a session of {ONE.venue}",)
+
+
+def test_a_reader_serves_each_span_and_names_one_it_lacks(tmp_path: Path) -> None:
+    """Bars of any span come through the one door, each read back as written up to the window's
+    end, point in time: a bar not finished by the end of `ladder.END` is never served; a span
+    the store lacks for a line, or one it never holds, is named."""
+    night = datetime.combine(ladder.END + timedelta(1), time(), UTC)
+    hours = [night - timedelta(hours=n) for n in (3, 1, -1)]  #: the last runs past the window
+    weeks = [datetime(2026, 11, d, tzinfo=UTC) for d in (2, 9)]  #: the 9th's week ends past it
+    fives = [night - timedelta(minutes=n) for n in (10, 5, -5)]
+    written = {
+        "1h": [Timed("1h", s, *(Decimal(7),) * 4, 1) for s in hours],
+        "1wk": [Timed("1wk", s, *(Decimal(8),) * 4, 2) for s in weeks],
+    }
+    five = [Five(s, *(Decimal(9),) * 4, 3) for s in fives]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        for span, timed in written.items():
+            opened.timed(ONE, span, timed)
+        opened.five(ONE, five)
+    assert list(history_bars.reader(tmp_path, "1h")(ONE)) == written["1h"][:2]
+    assert list(history_bars.reader(tmp_path, "1wk")(ONE)) == written["1wk"][:1]
+    assert list(history_bars.reader(tmp_path, bars.FIVE)(ONE)) == five[:2]
+    with pytest.raises(ladder.FAILED, match=f"4h bars for {ONE.symbol}"):
+        history_bars.reader(tmp_path, "4h")(ONE)
+    with pytest.raises(ValueError, match="'3h' is no span"):
+        history_bars.reader(tmp_path, "3h")

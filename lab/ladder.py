@@ -29,8 +29,8 @@ bars, labelled `proxy: SPY for VUAG`. REFUSED (R-RUNNER-108): a line the desk's 
 is a judged outcome (`refused by the desk's sizing: <reason>`), kept, counted apart from errors.
 KEPT BY WHAT MADE IT. The results file holds one JSON line per cell as it finishes, forced to
 disk, found again by its key: the code this module reaches, the cell's bars and its market's,
-the rates, the count of trials, the reproductions and numpy's version. A cell kept under that
-key is skipped; change any and it is judged again. A cell that could not be judged (a line
+the rates, the trials and family counted, the reproductions and numpy's version. A cell kept under
+that key is skipped; change any and it is judged again. A cell that could not be judged (a line
 parked or stale, a short history, a day with no rate) keeps its reason and key, and is judged
 again only when the key differs; one with no key (its bars could not be read) is tried again
 after 30 minutes. A row is appended only when it differs from the cell's last. A cut line is cut
@@ -161,7 +161,7 @@ def run(
     preflight(todo, bars)
     results, count = begun(home, todo, plan)
     last = Kept(results)
-    shared = Shared(todo)
+    shared = Shared(todo, home / FOLDER)
     tally: Counter[str] = Counter()
     with tape.on(home / FOLDER / tape.FOLDER), results.open("ab") as out:
         out.truncate(last.end)
@@ -203,16 +203,16 @@ def _one(
         c, own, proxy = _resolve(c, bars)
         head |= {"proxy": f"proxy: {proxy.symbol} for {head['cell'][1]}"} if proxy else {}
         held = bars(beside := next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
-        made = _made(c.strategy, shared, bars)
+        made = _made(c.strategy, shared.behind, bars)
         pool = _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
         mine = cell.key(c, own).rung(ME)
         days = sorted(
             d for d in pounds if d <= c.end and (c.line.currency != "GBP" or pool.dollars)
         )
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
-        parts = [mine.code, mine.data, market, pool.data, str(count), f"capital {CAPITAL}"]
-        parts += [f"{d} {pounds[d]}" for d in days] + [f"numpy {np.__version__}"]
-        parts += [tape.rule_code(c.strategy)] + [one.key.code + one.key.data for one in made]
+        parts = [mine.code, mine.data, market, pool.data, f"{count}, family {len(pool.family)}"]
+        parts += [f"capital {CAPITAL}", f"numpy {np.__version__}", tape.rule_code(c.strategy)]
+        parts += [f"{d} {pounds[d]}" for d in days] + [one.key.code + one.key.data for one in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key
         head |= {"reproduction": [reproduce.said(one) for one in made]} if made else {}
@@ -224,7 +224,7 @@ def _one(
         if gap := _unrated(c, ((c.line, own), (beside, held)), pounds):
             raise ValueError(gap)  #: the cell's reason, kept under its key; never a FAULT
         folded = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
-        look = None if first is None else pool.among(c)  #: L18: among its rule's own lines
+        look = None if first is None else pool.among(c)  #: L18, easing 1: among its family
         judged = verdict.judge(c, own, beside, held, pounds, count, made, folded, first, None, look)
         done = _declared(judged, pool, c, own, pounds, made, found)
         return head | {"key": key, "from": c.start.isoformat()} | done

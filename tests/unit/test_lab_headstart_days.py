@@ -3,22 +3,24 @@ a disagreement is said, and a second run adds nothing."""
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 import zipfile
 from contextlib import closing
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pyarrow as pa  # type: ignore[import-untyped]  # ships no stubs
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 import pytest
 
-from desk import bars, venues
+from desk import archive, backfill, bars, history, venues
 from desk.bars import Source
-from desk.lines import Line
-from desk.store import Bar
+from desk.lines import LINES, Line
+from desk.store import Bar, Refused
 from lab import headstart_days
 
 BA = Line("BA", "US", "USD", 1)
@@ -190,3 +192,39 @@ def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_pat
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY)[Source.STOOQ_RAW] == len(DAYS) - 6
     assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+
+
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The quality job's broker and archive refuse; its disk check never reads this PC's drive."""
+    refused = Refused("none")
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: lambda _l, _d: refused)
+    monkeypatch.setattr(backfill, "_archive", lambda _l, _d: refused)
+    monkeypatch.setattr(history, "recent", lambda _now, _home: lambda _l, _s: refused)
+    monkeypatch.setattr(archive, "five_pull", lambda _now: lambda _l, _s: refused)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _p: SimpleNamespace(total=100, free=50))
+
+
+def test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_stooq_in_pounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _no_network(monkeypatch)
+    iitu, vhyg = (next(x for x in LINES if x.symbol == s) for s in ("IITU", "VHYG"))
+    days, hole = venues.sessions("LSE", date(2026, 11, 2), date(2026, 11, 16)), date(2026, 11, 12)
+    with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
+        for line in (iitu, vhyg):  # VHYG has no Stooq file: named, and IITU still filled
+            held.days(line, [_fresh(d, "35.44") for d in days if d != hole])
+    file = tmp_path / "stooq/freq=d/market=uk/ticker=IITU.UK/part.parquet"
+    file.parent.mkdir(parents=True)
+    pence = dict.fromkeys(("open", "high", "low", "close"), [3544.0] * len(days))
+    at = {"ts": [datetime(d.year, d.month, d.day) for d in days], "volume": [9] * len(days)}
+    pq.write_table(pa.table({**at, **pence, "row_state": ["OK"] * len(days)}), file)
+    register = tmp_path / "data_register.md"
+    register.write_text(f"| IMPORT | `{tmp_path / 'stooq'}` |\n", encoding="utf-8")
+    code = headstart_days.gaps(tmp_path, register, datetime(2026, 11, 17, tzinfo=UTC))
+    said = capsys.readouterr().out
+    filled = {b.day: b for b in bars.daily(tmp_path / bars.LIVE, iitu)}[hole]
+    assert filled.close == Decimal("35.44")  # Stooq's 3544 pence, in the pounds held
+    assert bars.sources(tmp_path / bars.LIVE, iitu, bars.DAILY)[Source.STOOQ_DAILY] == 1
+    assert said.startswith("quality: RED, 1 bars backfilled,") and said.count("\n") == 1
+    assert "VHYG: 1 sessions missing, the first 2026-11-12" in said and "unfilled 1" in said
+    assert code == 1  # the quality job's own line and exit code: red, VHYG's hole named

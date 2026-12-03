@@ -14,6 +14,7 @@ from desk import (
     book_parts,
     day_money,
     halt,
+    incubation,
     restop,
     strategy,
     trend,
@@ -167,6 +168,7 @@ def trade(
     zoo: bool = False,
     live: Mapping[str, Decimal] | None = None,
     step: list[book.Sent] | None = None,
+    incubating: Sequence[incubation.Incubated] = (),
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
@@ -175,8 +177,8 @@ def trade(
     the day's pounds per unit of each currency. Nothing is sent for a day that is over. Every signal
     has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
     the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set.
-    A strategy in killed buys nothing. The zoo trades after (_zoo). live: prices. step: the desk
-    step's one round list (R-RUNNER-576): each send counts against paper.MAX_ORDERS."""
+    A strategy in killed buys nothing. The zoo trades after (_zoo), then the INCUBATE rules handed
+    (incubating; none: off). live: prices. step: the round's (R-RUNNER-576, paper.MAX_ORDERS)."""
     _stand_down(root, archive, broker, settings, tell)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
@@ -198,8 +200,7 @@ def trade(
     )
     try:
         _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
-        if zoo:
-            _zoo(root, broker, day, tell, due, archive, rates, sent)
+        _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -211,6 +212,24 @@ def _desks(due: Mapping[str, Line]) -> dict[str, Line]:
     the desk's own lines (lines.TRADED), which the zoo's rules alone trade (_zoo)."""
     zoos = {x.symbol for x in TRADED} - {x.symbol for x in LINES}
     return {symbol: line for symbol, line in due.items() if symbol not in zoos}
+
+
+def _apart(
+    zoo: bool,
+    incubating: Sequence[incubation.Incubated],
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    due: Mapping[str, Line],
+    archive: Mapping[Line, Sequence[Bar]],
+    rates: Mapping[str, Decimal],
+    sent: list[book.Sent],
+) -> None:
+    """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
+    is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade)."""
+    if zoo:
+        _zoo(root, broker, *told, due, archive, rates, sent)
+    incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
 
 
 def _stand_down(
