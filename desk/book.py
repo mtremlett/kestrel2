@@ -229,9 +229,14 @@ def _disagreed(
 ) -> Report:
     """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (R-PAPER-11,
     Unprotected): buying is halted until he lifts it, he is told (tell), and the broker's report
-    is given, so the order is never sent again. Else the kill switch is pulled, Alarm raised."""
+    is given, so the order is never sent again. With no one to tell, the book is read once more:
+    if it is the broker's on the line and every share is under its stop, the error is raised for
+    the caller to name, the switch off. Else the kill switch is pulled, Alarm raised."""
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
+    if tell is None and isinstance(error, placing.Unprotected) and _agrees(root, broker, order):
+        (root / GOING).unlink(missing_ok=True)  #: the order has gone and is booked
+        raise error
     if tell is None or not isinstance(error, placing.Unprotected):
         words = f"{order.order_id}: place failed with {error!r}; the kill switch is on"
         turn(root, Switch.ON, datetime.now(UTC), words)
@@ -242,6 +247,17 @@ def _disagreed(
     halt.stop(root, broker, datetime.now(UTC), why, by="send path")
     tell(f"disagree {order.order_id}", f"{words}. Buying is halted; sales go on.")
     return broker.report(order.order_id) or Report(order.order_id, (), words)
+
+
+def _agrees(root: Path, broker: Broker, order: Order | Sale) -> bool:
+    """The book is the broker's on the order's line, every share under its stop: one more reading.
+    A reading that cannot be completed is no agreement, so the kill switch is pulled."""
+    try:
+        return order.line.symbol not in _compare(root, broker)[1]
+    except Crash:
+        raise
+    except Exception:  # noqa: BLE001 - a broker that cannot be read is not agreed with
+        return False
 
 
 def _settle(root: Path, broker: Broker) -> None:

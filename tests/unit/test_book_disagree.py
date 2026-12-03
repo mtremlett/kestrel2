@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from desk import book, halt
-from desk.broker import Pretend, Report
+from desk.broker import Disconnected, Pretend, Report
 from desk.halt import Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
@@ -41,8 +41,30 @@ def test_a_place_that_disagrees_halts_buying_tells_him_once_and_a_sale_still_goe
     monkeypatch.setattr(broker, "place", disagree(broker))
     monkeypatch.setattr(quiet, "place", disagree(quiet))
     buy, room = Order("o-1", A, 10, *map(Decimal, (50, 1, 45))), Settings(Decimal(10_000))
-    with pytest.raises(book.Alarm):  #: with no one to tell, the kill switch's alarm stands
+    with pytest.raises(Unprotected):  #: no one to tell, book and broker agree: named, switch off
         book.send(tmp_path / "quiet", quiet, buy, room)
+    assert book.killed(tmp_path / "quiet") is None
+    odd = Pretend({A: (bar,)}, {})  #: another broker, which reports no shares held
+    odd.open(MON)
+    monkeypatch.setattr(odd, "place", disagree(odd))
+    monkeypatch.setattr(odd, "holdings", lambda: ())  #: or cannot be read at all, as a blip
+    with pytest.raises(book.Alarm):  #: the book is not the broker's: the kill switch's alarm
+        book.send(tmp_path / "quiet2", odd, buy, room)
+    assert book.killed(tmp_path / "quiet2") is not None
+    blip = Pretend({A: (bar,)}, {})
+    blip.open(MON)
+    monkeypatch.setattr(blip, "place", disagree(blip))
+    held = blip.holdings
+
+    def lost() -> tuple[tuple[str, int], ...]:
+        if blip.submitted():  #: the link drops once the order has gone
+            raise Disconnected("blip")
+        return held()
+
+    monkeypatch.setattr(blip, "holdings", lost)
+    with pytest.raises(book.Alarm):  #: a re-read that cannot complete is no agreement
+        book.send(tmp_path / "quiet3", blip, buy, room)
+    assert book.killed(tmp_path / "quiet3") is not None
     sent = book.send(tmp_path, broker, buy, room, lambda name, words: told.append((name, words)))
     assert sent.filled == 10
     assert len(halt.in_force(tmp_path)) == 1 and book.killed(tmp_path) is None
