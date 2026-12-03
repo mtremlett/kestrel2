@@ -646,8 +646,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       first (A2), from the ledger, stops.csv and the records since 30 Nov: each zoo round trip's exit by kind (its
       rule's sale, its stop, still open) and its result before and after costs (records: -328.07 on 1 Dec with 138.65
       commission over 100 fills; -124.52 on 2 Dec with 106.01 over 150), written in DECISIONS with the loss split into
-      prices and costs. Then each zoo rule rests the stop its own rule declares; no stop is loosened (B6: the zoo stays
-      a machinery test, one share, never evidence)
+      prices and costs. Then each zoo rule rests the stop its own rule declares; a rule that declares none rests 2 ATR(14)
+      of its own bar span under its fill, a trend rule trails a chandelier (highest high since entry less 3 ATR(22)), an
+      intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
+      instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [ ] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
