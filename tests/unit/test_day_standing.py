@@ -45,7 +45,7 @@ from desk import (
 from desk.broker import Fault, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, YARDSTICK, Line
-from desk.orders import Charges, Order, Settings
+from desk.orders import Charges, Order, Sale, Settings
 from desk.risk import Standing
 from desk.spans import Timed
 from desk.store import Bar
@@ -221,8 +221,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     )
     book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[13:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[13:]]]
+    old = [*day.HEADER[:11], *day.HEADER[14:]]  #: the header written before FX, by place
+    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[14:]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 
@@ -245,6 +245,11 @@ def test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines(
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
     assert theirs.day_loss > 0 and ours.day_loss + theirs.day_loss == 300  # one record, split
+    held = day.Record(MON, None, free, Decimal(0), ("A",), Decimal(0), 0)
+    kept = day.Record(TUE, Decimal(-300), free, Decimal(0), (), Decimal(0), 0, zoo=Decimal(-50))
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(held), day._row(kept)])
+    wed = date(2025, 11, 12)
+    assert day.standing(tmp_path, wed, True).week_loss == 50
 
 
 def test_the_zoos_holdings_never_fill_the_desks_five_nor_the_desks_the_zoos(tmp_path: Path) -> None:
@@ -476,6 +481,28 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0)
 
 
+def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(
+    tmp_path: Path,
+) -> None:
+    """Wed 2 Dec: the zoo's costs and buys still open (marked down) were charged to the desk, whose
+    own buy was refused: the record carries the zoo's part, and standing reads it."""
+    zoo, fall = (
+        "20251110-zoo_flip-VUAG-0800",
+        Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7),
+    )
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order(f"{zoo}B", YARDSTICK, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    day.publish(tmp_path, bars, broker, ROOM, MON)
+    tuesday = day.publish(tmp_path, bars, broker, ROOM, TUE)
+    assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
+    assert day.standing(tmp_path, TUE).day_loss == 0
+    assert day.standing(tmp_path, TUE, True).day_loss == -tuesday.profit
+
+
 def _widened(monkeypatch: pytest.MonkeyPatch, line: Line) -> None:
     """The master with one more traded line, seen by every module that reads its list."""
     was = getattr(lines, "TRADED", LINES)
@@ -552,6 +579,46 @@ def test_both_rounds_move_the_stop_of_a_zoo_line_outside_the_desks_own(
     opened = venues.hours("LSE", RUN.date()).open + timedelta(minutes=5)
     bar_rounds._intraday(desk, broker, "LSE", opened, [])  # type: ignore[arg-type]
     assert broker.moved == ["ZOOX"]  # the intraday round's stop move
+
+
+def test_a_zoo_holding_sold_by_go_flat_leaves_the_zoos_part_whole(tmp_path: Path) -> None:
+    """Blind review of #2896: a sale answers to the owner of the shares it closes, not its own id,
+    so go flat's sale of a zoo buy leaves no phantom holding to be marked day after day."""
+    fall = Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7)
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    buy = Order("20251110-zoo_flip-VUAG-0800B", YARDSTICK, 1, *map(Decimal, (50, 1, 45)))
+    book.send(tmp_path, broker, buy, ROOM)
+    flat = Sale("20251110-goflat-VUAG", YARDSTICK, 1, session=MON)
+    book.send(tmp_path, broker, flat, ROOM)
+    broker.cancel_stop("VUAG", zoo=True)
+    day.publish(tmp_path, bars, broker, ROOM, MON)
+    kept = day.publish(tmp_path, bars, broker, ROOM, TUE)
+    assert kept.profit is not None and kept.zoo == kept.profit
+    assert day.standing(tmp_path, TUE).day_loss == 0
+
+
+def test_a_sale_shared_by_the_desk_and_the_zoo_prices_the_zoos_part_as_the_books_own(
+    tmp_path: Path,
+) -> None:
+    """Blind review of #2896: one go-flat sale of 4 closes the zoo's 1 and the desk's 3; the zoo's
+    part carries its share of the sale's costs (a minimum fee shared), as its round trip does."""
+    fall = Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7)
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    for name, shares in (("20251110-zoo_flip-VUAG-0800B", 1), ("20251110-desk-VUAG-0800B", 3)):
+        book.send(
+            tmp_path, broker, Order(name, YARDSTICK, shares, *map(Decimal, (50, 1, 45))), ROOM
+        )
+    book.send(tmp_path, broker, Sale("20251110-goflat-VUAG", YARDSTICK, 4, session=MON), ROOM)
+    trips = [t for t in book.round_trips(tmp_path, bars) if "zoo" in t.buy.order_id]
+    made = day_money.zoo_day(tmp_path, bars, MON, MON - timedelta(days=4), 0)
+    assert made == sum(t.profit for t in trips) and len(trips) == 1
 
 
 def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
