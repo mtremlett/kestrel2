@@ -10,7 +10,8 @@ Source.MATRIX_DAILY, a row with a hole left; ibkr_store's daily parquet (the sam
 fetch record beside each file) under Source.IBKR_DAILY; mark_the_trend's Stooq files (a file a
 line, <SYMBOL>.d.parquet or <SYMBOL>.L.parquet) under Source.TREND_DAILY. Old rows that are
 the adjusted form of the as-traded days held are refused whole by the one store's check against
-them, and said. The yardsticks first, then the lines, then the research list."""
+them, and said. The yardsticks first, then the lines, then the research list. `python -m
+lab.headstart_days gaps` is the nightly quality job with local Stooq behind the broker (`gaps`)."""
 
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 
-from desk import archive, backfill, bars, daily_local, store
+from desk import archive, backfill, bars, daily_local, keeper, quality, store
 from desk.bars import Source
 from desk.daily_local import NoFile, NoUnit
 from desk.lines import LINES, Line
@@ -265,10 +266,18 @@ def main(old: Path, path: Path, lines: list[Line], day: date) -> str:
     return "\n".join(said)
 
 
+def gaps(home: Path, register: Path, now: datetime) -> int:
+    """THE NIGHTLY GAP FILL: desk/quality.py's job over the database in home, a day the broker
+    lacks taken from the register's stooq_store before the archive; its one line and exit code."""
+    return quality.run(home, now, local(register, home / keeper.HOT))
+
+
 if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
     REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
     try:
+        if sys.argv[1:] == ["gaps"]:
+            sys.exit(gaps(DATA, REGISTER, datetime.now(UTC)))
         FOUND = headstart.imports(REGISTER)
         OLDS = [p for p in FOUND if p.suffix == ".db" or _daily(p)]
         OLDS or sys.exit("headstart_days: the register tags no daily store IMPORT")
