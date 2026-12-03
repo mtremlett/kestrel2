@@ -39,7 +39,7 @@ def worth(
     Of one side's lines alone if only names it (its missing rate named, not stopping the day),
     and of the fills a record counted (counted)."""
     lines, priced, refused = {line.symbol: line for line in archive}, [], []
-    owner = book.owners(root)
+    owner = book.owners(root, upto, counted)
     for s, shares in book.positions(root, upto, counted=counted).items():
         if only is not None and owner.get(s, book.Side.DESK) is not only:
             continue

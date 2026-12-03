@@ -701,3 +701,14 @@ def test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss(
         None if zoo_close is None else last.own + (last.zoo or 0)
     ), "sides add up"
     assert theirs.day_loss == (0 if zoo_close is None else 40), "its open buy marked 40 down"
+
+
+def test_a_sale_is_on_the_side_that_held_the_line_whatever_id_sells_it(tmp_path: Path) -> None:
+    """Go flat sells a zoo line under the desk's id: its cash stays the zoo's, as its worth was."""
+    broker = Pretend(BARS, {})
+    broker.open(MON)
+    book.send(
+        tmp_path, broker, Order("20251110-zoo_x-A-0800B", A, 1, *map(Decimal, (50, 1, 5))), ROOM
+    )
+    book.send(tmp_path, broker, orders.Sale("20251110-goflat-A", A, 1), ROOM)
+    assert [side for _, side in book.holders(tmp_path)] == [book.Side.ZOO] * 2

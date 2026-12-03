@@ -160,9 +160,22 @@ def side_of(order_id: str) -> Side:
     return Side.ZOO if is_zoo(order_id) else Side.DESK
 
 
-def owners(root: Path) -> dict[str, Side]:
-    """The side of each line, by its last buy's (a line with no buy is the desk's)."""
-    return {f.symbol: side_of(f.order_id) for f in fills(root) if f.quantity > 0}
+def holders(root: Path) -> list[tuple[Fill, Side]]:
+    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
+    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
+    its holdings' worth always split by one key (a line with no buy before is the desk's)."""
+    held, out = dict[str, Side](), list[tuple[Fill, Side]]()
+    for f in fills(root):
+        held[f.symbol] = side_of(f.order_id) if f.quantity > 0 else held.get(f.symbol, Side.DESK)
+        out.append((f, held[f.symbol]))
+    return out
+
+
+def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
+    """The side of each line, by the last buy's among the fills dated by upto (the first counted
+    of them, if given)."""
+    seen = [(f, s) for f, s in holders(root) if f.day <= upto][:counted]
+    return {f.symbol: s for f, s in seen}
 
 
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
@@ -428,7 +441,8 @@ def dealt(
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    mine = [f for f in fresh if only is None or side_of(f.order_id) is only]
+    held = {f.execution_id: s for f, s in holders(root)}
+    mine = [f for f in fresh if only is None or held[f.execution_id] is only]
     return _moved(pounds, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
 
 
