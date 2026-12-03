@@ -34,7 +34,7 @@ from desk import (
 from desk.broker import Fault, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, YARDSTICK, Line
-from desk.orders import Charges, Order, Settings
+from desk.orders import Charges, Order, Sale, Settings
 from desk.risk import Standing
 from desk.store import Bar
 
@@ -557,3 +557,23 @@ def test_both_rounds_move_the_stop_of_a_zoo_line_outside_the_desks_own(
     opened = venues.hours("LSE", RUN.date()).open + timedelta(minutes=5)
     bar_rounds._intraday(desk, broker, "LSE", opened, [])  # type: ignore[arg-type]
     assert broker.moved == ["ZOOX"]  # the intraday round's stop move
+
+
+def test_a_zoo_holding_sold_by_go_flat_leaves_the_zoos_part_whole(tmp_path: Path) -> None:
+    """Blind review of #2896: a sale answers to the owner of the shares it closes, not its own id,
+    so go flat's sale of a zoo buy leaves no phantom holding to be marked day after day."""
+    fall = Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7)
+    bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    buy = Order("20251110-zoo_flip-VUAG-0800B", YARDSTICK, 1, *map(Decimal, (50, 1, 45)))
+    book.send(tmp_path, broker, buy, ROOM)
+    flat = Sale("20251110-goflat-VUAG", YARDSTICK, 1, session=MON)
+    book.send(tmp_path, broker, flat, ROOM)
+    broker.cancel_stop("VUAG", zoo=True)
+    day.publish(tmp_path, bars, broker, ROOM, MON)
+    kept = day.publish(tmp_path, bars, broker, ROOM, TUE)
+    assert kept.profit is not None and kept.zoo == kept.profit
+    assert day.standing(tmp_path, TUE).day_loss == 0
