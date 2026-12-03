@@ -10,11 +10,13 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from test_lab_basket import CALM, LINE_NAMES, _line_verdict
 from test_lab_rung import FREE
 
 from desk.book import RoundTrip
 from desk.broker import Fill
-from lab import promotion
+from desk.lines import LINES
+from lab import basket, deflated, promotion, verdict
 from lab.promotion import Candidate, Kill, Standing
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
@@ -23,10 +25,10 @@ RULE, DAY, SET = "breakout_20_10", date(2026, 1, 1), 100  #: SET: trials its reg
 
 
 def _row(rule: str = RULE, answer: str = "PASS", **rungs: str) -> dict[str, Any]:
-    """The ladder's line for the rule on VUSA: every named rung passed, but those given."""
-    named = dict.fromkeys(promotion.READ, "PASS") | rungs
+    """The ladder's row for the rule's basket: every rung asked of it passed, but those given."""
+    named = dict.fromkeys(basket.asked(), "PASS") | rungs
     said = {name: [one, f"{name}'s reason"] for name, one in named.items()}
-    line = {"cell": [rule, "VUSA", "LSE"], "rungs": said, "answer": answer, "trials": SET}
+    line = {"cell": [rule, *basket.NAME], "rungs": said, "answer": answer, "trials": SET}
     return line | {"every": True, "unrun": {}}
 
 
@@ -220,3 +222,53 @@ def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
         with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
             Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
     assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE
+
+
+def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Easing 2 as registered (R-RUNNER-225, O193): the rule's lines pooled, set beside their
+    market, are the row that decides, asked every rung a line is asked (the one registry: the
+    ladder's own, the plateau, each rung module's) and its retail rung; one not handed is unrun."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
+    calm, market = [_line_verdict(s, CALM) for s in LINE_NAMES], basket.Against(LINES[0], (), {})
+    kill, looks, handed = ON_PAPER.kill, 50, basket.handed()
+    assert {"plateau", "reproduce", "folds", "ci", "costs", "late", "fit"} <= set(handed)
+
+    def pooled(**said: Answer | None) -> dict[str, Any]:
+        """The basket's row, the ladder handing each rung PASS but those given (None: not)."""
+        ran = {n: said.get(n, Answer.PASS) for n in handed}
+        given = tuple((n, (a, "the ladder's")) for n, a in ran.items() if a is not None)
+        return basket.row(7, RULE, calm, looks, Answer.PASS, market, basket.LadderRungs(given))
+
+    won = pooled()
+    assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
+    assert set(won["rungs"]) == set(basket.asked()) and Candidate(won, DAY, kill, looks)
+    #: a line alone, every rung passed on it, promotes nothing
+    for cell in ([RULE, "VUSA", "LSE"], [RULE]):
+        with pytest.raises(ValueError, match="a line alone promotes nothing"):
+            Candidate(won | {"cell": cell}, DAY, kill, looks)
+    #: each rung the ladder does not hand, the plateau and each rung module's among them, is
+    #: listed unrun, never passed in silence, and the basket goes nowhere
+    for name in handed:
+        owed = pooled(**{name: None})
+        assert list(owed["unrun"]) == [name] and name not in owed["rungs"], name
+        assert not verdict.goes(owed)
+        with pytest.raises(ValueError, match=f"has not passed the ladder: .*{name}"):
+            Candidate(owed, DAY, kill, looks)
+    bare = basket.row(7, RULE, calm, looks, Answer.PASS)  #: as the table hands it today
+    assert set(bare["unrun"]) == {*handed, "retail"} and not verdict.goes(bare)
+    #: a hard fail through the one rule (`verdict.stops`): a failed reproduction fails it
+    failed = pooled(reproduce=Answer.FAIL)
+    assert (failed["answer"], failed["every"]) == ("FAIL", False)
+    #: a handed rung that fails holds it back: the plateau, a rung module's, the worst fold
+    for name in ("plateau", "ci", "folds"):
+        with pytest.raises(ValueError, match="has not passed the ladder"):
+            Candidate(pooled(**{name: Answer.FAIL}), DAY, kill, looks)
+    #: its own rungs are read from its pooled trades and its market, never handed in their place
+    for own in (*deflated.OWN, "retail", "a_hunch"):
+        with pytest.raises(ValueError, match=f"may hand a basket only .*: .*{own}"):
+            basket.LadderRungs(((own, (Answer.PASS, "")),))
+    with pytest.raises(ValueError, match="each once"):
+        basket.LadderRungs((("ci", (Answer.PASS, "")), ("ci", (Answer.FAIL, ""))))

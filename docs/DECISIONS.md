@@ -3388,3 +3388,27 @@ negative or sub-one-standard-error mean and stress over the limit (FAIL), too fe
 record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
 ('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
 planted among the stops the same test fails.
+
+## 3 Dec - easing 2 as registered: the basket's row decides, asked every rung a line is asked (RUNGS lane, rungs-basket-judged)
+
+Registered 16 Nov (R-RUNNER-225, easing 2, his yes): "the pooled basket is what is judged". Audited (O193): the
+basket was published, but its row said one word unrun ("ladder"), and promotion took any line's row. Easing 2 changes
+WHAT is judged, never WHICH rungs. #2854 tried this three times and was stopped (A8): its basket was asked a list of
+rungs kept by hand (pattern 18), which missed the plateau rung and the seven rung modules' (`ladder_parts._declared`).
+Options: (a) a list of the basket's rungs kept in `lab/basket.py`; (b) the ladder hands the basket each rung it ran
+and the basket asks whatever it is given; (c) the basket is asked what a line is asked, read from where each rung is
+declared, and lists unrun each it is not handed. Chosen (c): (a) is #2854's fault; under (b) a rung not handed is
+passed in silence. `basket.asked()` reads `deflated.OWN`, `verdict.HARD`, `SCORED` (the retail rung among them),
+`HARD_FAILS`, the plateau (named as `verdict.judge` names it) and `rung.found`; a test pins it to a judged line's
+rungs, plus retail, so a rung added to the ladder is asked of the basket or the check is red. The basket reads its
+own (first, luck, deflated, yearly) from its pooled trades and retail from its market; the rest (`basket.handed()`)
+the ladder hands as a frozen `basket.LadderRungs`, which refuses any other name and a name twice. A hard fail is the
+one rule's (`verdict.stops`, then `verdict.answered(stop=True)`, as a line's `_stopped`). `promotion.Candidate` takes
+only a basket's row, every rung of `basket.asked()` said, none unrun. Consequence, said plainly (pattern 20):
+`lab/ladder_table.baskets` hands no rung yet (O215, its own box), so every basket lists the ladder's rungs unrun and
+none is promoted: stricter than before, never looser. No threshold moved; the golden basket's answer and rungs are
+unchanged (only its unrun list grew, which no golden pins). Seen red first:
+`tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing`
+(`module 'lab.basket' has no attribute 'asked'`). Driven (A7): the plateau dropped from `asked` turns it and
+`test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung` red; the hard-fail stop removed, a basket
+whose reproduction failed read PASS and the check went red.

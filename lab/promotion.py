@@ -2,11 +2,13 @@
 pass and a kill condition written first, and comes off it promoted only on thirty effective
 paper trades, net positive (STR-17, LAD-11).
 
-BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own line for it
-(`lab/ladder.py`), never a bare word: every rung the one verdict rule reads (`verdict.one_answer`:
-hard gates, soft rungs, the yearly stop) answered on it, the rule read again a pass, and the line
-saying the same, so one WEAK soft rung passes and one failed hard gate never does; and no rung of
-the ladder listed unrun on it, reproduction among them: a rule no author's test binds is judged on
+BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own row for its BASKET
+(`lab/basket.py`: its lines pooled, set beside their market; easing 2, R-RUNNER-225, O193), never
+a bare word and never a line's row: a line alone promotes nothing. Every rung asked of a basket
+(`basket.asked`, every rung asked of a line and its retail rung) said on it; the one verdict rule
+(`verdict.one_answer`: hard gates, scored rungs, the yearly stop) read again a pass, and the row
+saying the same, so one WEAK scored rung passes and one failed hard gate never does; and no rung
+listed unrun on it, reproduction among them: a rule no author's test binds is judged on
 determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
 (`verdict.NO_FIGURE`) is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
 rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill condition: the
@@ -59,17 +61,18 @@ from desk.book import RoundTrip
 from desk.broker import Fill
 from desk.orders import pennies, strategy_of
 from desk.strategy import STRATEGIES
+from lab import basket
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
-from lab.verdict import HARD, SHARPE_STOP, SOFT, one_answer
+from lab.verdict import HARD, SCORED, SHARPE_STOP, one_answer
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 
 #: The A-GATE's own fall (AG-05, pounds): no candidate's kill condition may sit beneath it.
 DEEPEST = Decimal(1500)
-#: The rungs the one verdict rule reads off the ladder's line; its yearly rung is the yearly stop.
-READ = (*HARD, *SOFT, "yearly")
+#: The rungs the one verdict rule reads off the basket's row; its yearly rung is the yearly stop.
+READ = (*HARD, *SCORED, "yearly")
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ class Kill:
 class Candidate:
     """A strategy allowed onto paper: the ladder's line passing it, and its kill condition first."""
 
-    ladder: Mapping[str, Any]  #: the ladder's line for the strategy on one of the desk's lines
+    ladder: Mapping[str, Any]  #: the ladder's row for the strategy's basket, its lines pooled
     declared: date  #: the day its kill condition was written; its paper trades come after
     kill: Kill
     register: int  #: the set's full trial count (`trials.count`); its line judged at no fewer
@@ -102,6 +105,7 @@ class Candidate:
     def __post_init__(self) -> None:
         if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
+        _basket(self.strategy, self.ladder)
         unrun = self.ladder.get("unrun")
         if not isinstance(unrun, Mapping):
             raise ValueError(f"{self.strategy} has not passed the ladder: no rungs unrun said")
@@ -125,6 +129,18 @@ class Candidate:
                 f"{self.strategy} has not passed the ladder: its rungs give {verdict}, "
                 f"its line says {said}, every rung {self.ladder.get('every')}"
             )
+
+
+def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
+    """Refused unless the row is a basket's (a line alone promotes nothing) saying every rung
+    asked of it (`basket.asked`)."""
+    if tuple((ladder.get("cell") or [""])[1:]) != basket.NAME:
+        raise ValueError(
+            f"{strategy} has not passed the ladder: {ladder.get('cell')} is no basket's row, "
+            f"and a line alone promotes nothing"
+        )
+    if missing := [name for name in basket.asked() if name not in ladder.get("rungs", {})]:
+        raise ValueError(f"{strategy} has not passed the ladder: {missing} not said")
 
 
 def _graded(name: object) -> Answer | None:
