@@ -36,6 +36,7 @@ from lab.block_months import (
     MonthEndOverAgo,
     MonthEndOverAverage,
 )
+from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
@@ -402,6 +403,7 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    **OSCILLATOR_BLOCKS,
     **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
