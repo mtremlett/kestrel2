@@ -277,7 +277,7 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         with pytest.raises(ValueError, match="has not passed the ladder"):
             Candidate(held, DAY, kill, looks)
     with pytest.raises(ValueError, match="the declared rungs are"):
-        basket.LadderRungs(*[(Answer.PASS, "")] * 6, {"costs": (Answer.PASS, "")})
+        basket.LadderRungs(*(ok := (Answer.PASS, ""),) * 6, {"costs": ok})
     #: a failed worst fold, or a reproduction that failed, fails the basket: a hard fail
     for name in ("folds", "reproduce"):
         failed = pooled(Answer.PASS, Answer.PASS, RULE, **{name: Answer.FAIL})
@@ -292,10 +292,11 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     #: can be handed in their place; its stress is the least of its lines', handed once
     for own in ("first", "luck", "deflated", "yearly", "retail", "stress"):
         with pytest.raises(TypeError, match=own):
-            whole = basket.LadderRungs(
-                *[ok := (Answer.PASS, "")] * 6, dict.fromkeys(basket.DECLARED, ok)
+            handed: dict[str, Any] = {own: ok}
+            replace(
+                basket.LadderRungs(ok, ok, ok, ok, ok, ok, dict.fromkeys(basket.DECLARED, ok)),
+                **handed,
             )
-            replace(whole, **{own: ok})
     assert won["rungs"]["stress"][0] == "PASS" and "stress" not in won["unrun"]
     weak = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
     calm[:] = weak  #: a pooled deflated Sharpe of 0.89, a hard gate: WEAK, whatever is handed

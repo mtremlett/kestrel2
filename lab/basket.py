@@ -57,8 +57,8 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.store import Bar
 from lab import deflated, rung, verdict
-from lab.ladder_parts import UNWIRED
 from lab.cell import Cell
+from lab.ladder_parts import UNWIRED
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
 
 KEEPS = 0.8  #: the part of the market's return the basket must keep, if it is to pass on risk
@@ -186,7 +186,6 @@ class LadderRungs:
 
 
 DECLARED = tuple(one.name for one in rung.found()[0])  #: as a line's: none is set aside
-WAITING = rung.found()[1]  #: modules declaring no rung: unrun on a line, unrun on a basket
 #: The rungs a basket's row must say beside its own (first, luck, deflated, yearly) to decide.
 ASKED = (
     *(f.name for f in fields(LadderRungs) if f.name != "declared"),
@@ -247,7 +246,8 @@ def row(
         answer = Answer.FAIL.name
     if ran is not None:  #: after the answer: a declared rung gates `every`, as on a line
         rungs |= ran.declared
-    unwired = {"unwired": f"{UNWIRED}: {', '.join(WAITING)}"} if WAITING else {}
+    waiting = rung.found()[1]  #: modules declaring no rung: unrun on a line, unrun on a basket
+    unwired = {"unwired": f"{UNWIRED}: {', '.join(waiting)}"} if waiting else {}
     return {
         "set": tag,
         "cell": [rule, *NAME],
