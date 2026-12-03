@@ -10,10 +10,13 @@ from __future__ import annotations
 import csv
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    book,
+    book_parts,
     command,
     conformance,
     conformance_parts,
@@ -315,4 +318,31 @@ def slow_step(life: _Life, on: date) -> None:
         vars(running)["step"] = real
     named = len(failed) == 1 and "TimeoutError" in failed[0]
     life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
+    life.live(on)
+
+
+ONE_READ = "the pound's rates, asked for a thousand times with the file unchanged, are read once"
+ASKS = 1000  #: more than a deep world's days and trips: each asked the rates file afresh
+
+
+def one_read(life: _Life, on: date) -> None:
+    """22 November, deep SimCity: no end in 7200 s, in the currency gain's loop over the trips,
+    each reading the rates file whole. The file unchanged, any number of asks must read it once."""
+    foreign = next(x for x in LINES if x.currency != "GBP")
+    home, parsed = life.desk / "one-read", list[Path]()
+    home.mkdir(exist_ok=True)
+    book.record_rates(home, on, {foreign.currency: Decimal(1)})
+    real = vars(book_parts)["_BY_CURRENCY"]
+
+    def counted(path: Path) -> object:
+        parsed.append(path)
+        return real(path)
+
+    vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
+    try:
+        for _ in range(ASKS):
+            book.rate(home, foreign.currency, on)
+    finally:
+        vars(book_parts)["_BY_CURRENCY"] = real
+    life.promise(ONE_READ, len(parsed) <= 1)
     life.live(on)
