@@ -1,6 +1,7 @@
 """block_oscillators - the spec book's blocks that read an oscillator against its levels:
 Lambert's CCI and the close's z-score, each compared on whole sums, never divided, so a
-value exactly on its level is not beyond it; and the family's one table for `lab.blocks`."""
+value exactly on its level is not beyond it; Wilder's RSI over its level, and Chande and Kroll's
+Stoch RSI; and the family's one table for `lab.blocks`."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from decimal import Decimal
 from functools import partial
 
 from desk.store import Bar
-from desk.strategy import ZERO
+from desk.strategy import ZERO, _Wilder, rsi
 from lab.block_base import Block, Kind, Param, Spot
 
 
@@ -82,11 +83,68 @@ class ZScore(_Beyond):
         return bool(squares) and gap > 0 and n * gap * gap > self._z * self._z * squares
 
 
+class _Rsi:
+    """Wilder's `n`-bar RSI of the close, bar by bar: None until `n` changes have been seen."""
+
+    def __init__(self, n: int) -> None:
+        self._gain, self._loss = _Wilder(n), _Wilder(n)
+        self._last: Decimal | None = None
+
+    def add(self, close: Decimal) -> Decimal | None:
+        """The RSI with this close, the last one."""
+        last, self._last = self._last, close
+        if last is None:
+            return None
+        gain = self._gain.add(max(close - last, ZERO))
+        loss = self._loss.add(max(last - close, ZERO))
+        return None if gain is None or loss is None else rsi(gain, loss)
+
+
+class RsiOver(Block):
+    """Fires while Wilder's `n`-bar RSI of the close, this bar's included, is over `pct`; with
+    no loss yet it is 100, and an RSI of exactly `pct` is not over (`RsiUnder`'s mirror)."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._rsi, self._pct = _Rsi(n), Decimal(pct)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        value = self._rsi.add(bar.close)
+        return value is not None and value > self._pct
+
+
+class StochRsi(Block):
+    """Chande and Kroll's Stoch RSI (The New Technical Trader, 1994): where the `n`-bar RSI
+    stands in the range of its last `n` values, 0 at their lowest and 100 at their highest.
+    Fires while it is over `pct` (`over`) or under it, compared as 100 (RSI - lowest) against
+    `pct` (highest - lowest); a window whose RSIs are all equal has no Stoch RSI."""
+
+    def __init__(self, n: int, pct: int, over: bool) -> None:
+        self._rsi, self._pct, self._over = _Rsi(n), pct, over
+        self._values: deque[Decimal] = deque(maxlen=n)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        value = self._rsi.add(bar.close)
+        if value is None:
+            return False
+        self._values.append(value)
+        if len(self._values) < (self._values.maxlen or 0):
+            return False
+        low, spread = min(self._values), max(self._values) - min(self._values)
+        gap = 100 * (value - low) - self._pct * spread
+        return bool(spread) and (gap > 0 if self._over else gap < 0)
+
+
 _DAYS, _LEVEL, _Z = Param(int, 2, 400), Param(int, 0, 300), Param(Decimal, 0, 4)
+_UNDER, _OVER = Param(int, 1, 50), Param(int, 50, 99)
 #: The family's blocks by name, spread into `lab.blocks.BLOCKS` once.
 OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
     "cci_under": Spot(Kind.ENTRY, partial(Cci, over=False), {"n": _DAYS, "level": _LEVEL}),
     "cci_over": Spot(Kind.EXIT, partial(Cci, over=True), {"n": _DAYS, "level": _LEVEL}),
     "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": _DAYS, "z": _Z}),
     "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": _DAYS, "z": _Z}),
+    "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": _DAYS, "pct": _OVER}),
+    "stoch_rsi_under": Spot(Kind.ENTRY, partial(StochRsi, over=False), {"n": _DAYS, "pct": _UNDER}),
+    "stoch_rsi_over": Spot(Kind.EXIT, partial(StochRsi, over=True), {"n": _DAYS, "pct": _OVER}),
 }

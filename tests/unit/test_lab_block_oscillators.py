@@ -69,3 +69,35 @@ def test_a_value_the_float_cannot_call_is_refused_never_guessed(
     """Where only the exact block can tell, the fast engine refuses with TooClose."""
     with pytest.raises(grid.TooClose):
         fast.Shared(_bars(closes)).fires(name, params)
+
+
+#: n = 3: RSI 100 three times (a flat window), then 66.7, 83.3, 39.2, 51.9, 75.25, 50.7, 60.4,
+#: and from bar 6 a Stoch RSI of 0, exactly 50, 0, 28.8, 100, 0, 39.5; n = 2: RSI exactly 50 on
+#: bars 6 and 9.
+RSI_BARS = _bars((10, 11, 12, 13, 14, 15, 14, 16, 13, 14, 17, 15, 16))
+
+
+@pytest.mark.parametrize(
+    ("name", "params", "answer", "tie"),
+    [
+        ("rsi_over", {"n": 3, "pct": 75}, "0001110100100", False),
+        ("rsi_over", {"n": 2, "pct": 50}, "0011110100101", True),  # exactly 50 is not over
+        ("stoch_rsi_under", {"n": 3, "pct": 30}, "0000001011010", False),
+        ("stoch_rsi_under", {"n": 3, "pct": 50}, "0000001011011", True),  # nor under
+        ("stoch_rsi_under", {"n": 3, "pct": 1}, "0000001010010", False),  # the flat window: none
+        ("stoch_rsi_over", {"n": 3, "pct": 99}, "0000000000100", False),
+        ("stoch_rsi_over", {"n": 3, "pct": 50}, "0000000000100", True),
+    ],
+)
+def test_stoch_rsi_mfi_and_rsi_over_known_answers(
+    name: str, params: dict[str, int | Decimal], answer: str, tie: bool
+) -> None:
+    """A value exactly on its level only the exact block can call: the fast engine refuses it."""
+    block = BLOCKS[name].make(**params)
+    assert "".join("1" if block.see(bar, False) else "0" for bar in RSI_BARS) == answer
+    if tie:
+        with pytest.raises(grid.TooClose):
+            fast.Shared(RSI_BARS).fires(name, params)
+    else:
+        fired = fast.Shared(RSI_BARS).fires(name, params).tolist()
+        assert "".join("1" if f else "0" for f in fired) == answer
