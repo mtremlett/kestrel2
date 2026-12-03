@@ -37,14 +37,17 @@ def _cci(p: Prices, params: Params, over: bool) -> Bools:
 
 def _zscore(p: Prices, params: Params, over: bool) -> Bools:
     """The close's z-score of the last `n` bars beyond `z` (top / bottom): gap > 0 and
-    bottom^2 n gap^2 > top^2 times the squares about the sum; a flat window fires nothing."""
+    bottom^2 n gap^2 > top^2 times the squares about the sum, sure against the sizes before the
+    subtractions; a flat window fires nothing."""
     n = int(params["n"])
     top, bottom = Decimal(params["z"]).as_integer_ratio()
     window, total, gap = _sums(p.close, n, over)
     squares = ((n * window - total[:, None]) ** 2).sum(axis=1)
     side = _sure(p, gap, abs(n * window[:, -1]) + abs(total)) > 0
     left, right = bottom * bottom * n * gap * gap, top * top * squares
-    beyond = _sure(p, left - right, left + right, left + right) > 0
+    apart = abs(n * window) + abs(total)[:, None]  # the sizes before any cancellation
+    size = bottom * bottom * n * apart[:, -1] ** 2 + top * top * (apart**2).sum(axis=1)
+    beyond = _sure(p, left - right, size, size) > 0
     return _late(n - 1, side & (squares > 0) & beyond, len(p.close))
 
 

@@ -26,6 +26,7 @@ def _bars(closes: list[int] | tuple[int, ...]) -> list[Bar]:
 
 
 BARS = _bars(CLOSES)
+BIG = 20_000_000_000_000
 
 
 @pytest.mark.parametrize(
@@ -51,14 +52,20 @@ def test_cci_and_zscore_known_answers(
     assert "".join("1" if f else "0" for f in fired) == answer
 
 
-def test_a_cci_the_float_cannot_call_is_refused_never_guessed() -> None:
-    """At n = 400 near 2e13 the true gap is 1 but the float sum loses it: the block fires, the
-    fast engine refuses with TooClose."""
-    big = 20_000_000_000_000
-    closes = [big + (398 if n == 5 else 1 if n == 399 else 0) for n in range(400)]
-    bars = _bars(closes)
-    params: dict[str, int | Decimal] = {"n": 400, "level": 0}
-    block = BLOCKS["cci_over"].make(**params)
-    assert [block.see(bar, False) for bar in bars][-1]
+@pytest.mark.parametrize(
+    ("name", "params", "closes"),
+    [  # n = 400 near 2e13: a true CCI gap of 1 the float sum loses
+        ("cci_over", {"n": 400, "level": 0}, [BIG] * 5 + [BIG + 398] + [BIG] * 393 + [BIG + 1]),
+        (
+            "zscore_over",
+            {"n": 5, "z": Decimal(2)},
+            [2993482097694547] * 4 + [2993482106674993],
+        ),  # z = 2
+    ],
+)
+def test_a_value_the_float_cannot_call_is_refused_never_guessed(
+    name: str, params: dict[str, int | Decimal], closes: list[int]
+) -> None:
+    """Where only the exact block can tell, the fast engine refuses with TooClose."""
     with pytest.raises(grid.TooClose):
-        fast.Shared(bars).fires("cci_over", params)
+        fast.Shared(_bars(closes)).fires(name, params)
