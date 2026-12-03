@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 from desk import bars, messenger
@@ -38,12 +39,20 @@ SERIES = [_bar(n, "10", "11", "9", "10") for n in range(30)] + [
 ]
 
 
+def _newest(*given: Any) -> tuple[hand_signals.Signal, ...]:
+    return hand_signals.newest(*given).signals
+
+
+def _signals(*given: Any) -> tuple[hand_signals.Signal, ...]:
+    return hand_signals.signals(*given).signals
+
+
 def _mine(signals: tuple[hand_signals.Signal, ...]) -> list[tuple[Event, date]]:
     return [(s.event, s.day) for s in signals if s.rule == RULE]
 
 
 def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
-    (buy,) = [s for s in hand_signals.newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
     #: ATR(20) at the buy: nineteen ranges of 2 and the breakout's 2.5, so 2.025; R = 2 x 2.025
     assert (buy.event, buy.day, buy.bought) == (Event.BUY, SERIES[30].day, SERIES[30].day)
     assert (buy.levels.entry, buy.levels.stop, buy.trail) == (
@@ -62,26 +71,26 @@ def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
 def test_a_rising_high_lifts_the_chandelier_and_a_fall_never_lowers_it() -> None:
     with localcontext(ARITHMETIC):
         lifted = Decimal("16.5") - 3 * Decimal(47) / 22  #: highest high less 3 x ATR(22)
-    (tp1,) = [s for s in hand_signals.newest(LINE, SERIES[:32], LATE) if s.rule == RULE]
+    (tp1,) = [s for s in _newest(LINE, SERIES[:32], LATE) if s.rule == RULE]
     assert (tp1.event, tp1.trail) == (Event.TP1, lifted)
     #: bar 32's range of 5 widens the ATR, so its own trail would be 16.5 - 150/22, about 9.68:
     #: not taken, so a low of 10 the next day is under the trail held at about 10.09
-    assert not [s for s in hand_signals.newest(LINE, SERIES[:33], LATE) if s.rule == RULE]
+    assert not [s for s in _newest(LINE, SERIES[:33], LATE) if s.rule == RULE]
     dips = [*SERIES[:33], _bar(33, "15", "15.5", "10", "10.5")]
-    (stop,) = [s for s in hand_signals.newest(LINE, dips, LATE) if s.rule == RULE]
+    (stop,) = [s for s in _newest(LINE, dips, LATE) if s.rule == RULE]
     assert (stop.event, stop.trail) == (Event.STOP, lifted)
 
 
 def test_each_target_and_the_stop_is_said_once_on_its_own_bar() -> None:
     days = [b.day for b in SERIES]
-    assert _mine(hand_signals.signals(LINE, SERIES)) == [
+    assert _mine(_signals(LINE, SERIES)) == [
         (Event.BUY, days[30]),
         (Event.TP1, days[31]),
         (Event.TP2, days[33]),
         (Event.STOP, days[34]),
     ]
     #: the newest bar's events only: the stop, never the old buy or targets again
-    assert _mine(hand_signals.newest(LINE, SERIES, LATE)) == [(Event.STOP, days[34])]
+    assert _mine(_newest(LINE, SERIES, LATE)) == [(Event.STOP, days[34])]
 
 
 def test_a_bar_not_yet_finished_says_nothing() -> None:
@@ -89,8 +98,8 @@ def test_a_bar_not_yet_finished_says_nothing() -> None:
     shifted = [replace(b, day=monday - timedelta(30 - n)) for n, b in enumerate(SERIES[:31])]
     morning = datetime(2026, 3, 2, 10, tzinfo=UTC)
     evening = datetime(2026, 3, 2, 17, tzinfo=UTC)
-    assert not _mine(hand_signals.newest(LINE, shifted, morning))
-    assert _mine(hand_signals.newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
+    assert not _mine(_newest(LINE, shifted, morning))
+    assert _mine(_newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
 
 
 def test_it_imports_no_broker_order_book_or_placing_module() -> None:
@@ -115,3 +124,27 @@ def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -
     assert f"1 lines read, {len(said)} events sent" in first and "0 events sent" in again
     assert universe.WATCHLIST[1].symbol in first and f"{missing} lines missing" in first
     assert len(messenger.deliveries(records)) == len(said)
+
+
+def test_a_crashed_line_whose_stop_is_under_nothing_is_named_and_the_rest_alert(
+    tmp_path: Path,
+) -> None:
+    #: thirty days ranging 1 to 11 (an ATR near 10), then a close of 12: a stop of 12 - 2 x ATR
+    #: is under nothing, as on a 3x line after a crash; that BUY is refused and named, not raised
+    crashed = [_bar(n, "10", "11", "1", "10") for n in range(30)] + [
+        _bar(30, "10", "12", "10", "12")
+    ]
+    found = hand_signals.newest(LINE, crashed, LATE)
+    (refused,) = [r for r in found.refused if r.rule == RULE]
+    assert refused.day == crashed[-1].day and "not under the entry" in refused.why
+    calm = universe.WATCHLIST[1]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(LINE, crashed)
+        opened.days(calm, SERIES[:31])
+    post = Mock(side_effect=range(1, 100))
+    words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
+    said = [call.args[0] for call in post.call_args_list]
+    assert any(w.startswith(f"BUY {calm.symbol}") for w in said)
+    assert not any(LINE.symbol in w for w in said)
+    assert f"2 lines read, {len(said)} events sent" in words
+    assert f"{LINE.symbol} {RULE}" in words and "not under the entry" in words

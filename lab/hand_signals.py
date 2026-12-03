@@ -4,8 +4,11 @@ newest finished daily bar, each told him once by Telegram through `messenger.sen
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
 TP2, TP3 at 1R, 2R and 3R. While the trade is open the stop is a chandelier trail: the highest
-high since entry less 3 x ATR(22), never moved down. TP1-3 are said on the bar whose high first
+high since entry less 3 x ATR(22), never moved down; it starts from the entry close, so the
+highest high is never lower than the entry. TP1-3 are said on the bar whose high first
 reaches each, STOP on the bar whose low reaches the trail, SELL when the rule itself exits.
+A BUY whose stop would be at or under nothing (a 3x line after a crash) is refused, named in the
+round's words, and never stops the other lines or rules (pattern 20).
 It places nothing: it imports no broker, order, book or placing module. No rule here has passed
 the ladder, so every word ends by saying so (B6)."""
 
@@ -19,6 +22,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, localcontext
 from enum import Enum
 from pathlib import Path
+from typing import NamedTuple
 
 from desk import bars, messenger, venues
 from desk.lines import Line
@@ -47,6 +51,10 @@ class Event(Enum):
 TARGETS = (Event.TP1, Event.TP2, Event.TP3)
 
 
+class Unlevelled(ValueError):
+    """A BUY whose first stop is not between nothing and its entry: no trade to level."""
+
+
 @dataclass(frozen=True)
 class Levels:
     """A trade's entry and first stop, fixed at its BUY; the targets are R multiples of them."""
@@ -56,7 +64,7 @@ class Levels:
 
     def __post_init__(self) -> None:
         if not 0 < self.stop < self.entry:
-            raise ValueError(f"a stop of {self.stop} is not under the entry {self.entry}")
+            raise Unlevelled(f"a stop of {self.stop} is not under the entry {self.entry}")
 
     @property
     def targets(self) -> tuple[Decimal, Decimal, Decimal]:
@@ -95,6 +103,22 @@ class Signal:
         )
 
 
+@dataclass(frozen=True)
+class Refused:
+    """A rule's BUY on the bar of `day` that could not be levelled, and why."""
+
+    rule: str
+    day: date
+    why: str
+
+
+class Found(NamedTuple):
+    """What a line's bars say: the events, and the BUYs refused for want of a stop."""
+
+    signals: tuple[Signal, ...]
+    refused: tuple[Refused, ...]
+
+
 def _price(amount: Decimal) -> str:
     """A level as he would type it: to the penny, or to four places under 10."""
     return str(amount.quantize(Decimal("0.01") if amount >= 10 else Decimal("0.0001")))
@@ -128,18 +152,23 @@ def _trade(
             return
 
 
-def signals(line: Line, series: Sequence[Bar]) -> tuple[Signal, ...]:
+def signals(line: Line, series: Sequence[Bar]) -> Found:
     """Every event of each rule's trades over a line's daily bars, oldest first. A BUY before
-    the history holds an ATR(22) is no trade here: its trail could not be set."""
+    the history holds an ATR(22) is no trade here: its trail could not be set. One whose stop
+    is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
         made = decide({line.symbol: series})
         found: list[Signal] = []
+        refused: list[Refused] = []
         for rule in TREND_RULES:
             actions = [d.action for d in made if d.strategy == rule]
             for start, action in enumerate(actions):
                 if action is Action.BUY and start >= TRAIL_WINDOW:
-                    found.extend(_trade(line, rule, series, start, actions))
-        return tuple(found)
+                    try:  #: Levels is made before the BUY is yielded: nothing half-said
+                        found.extend(_trade(line, rule, series, start, actions))
+                    except Unlevelled as why:
+                        refused.append(Refused(rule, series[start].day, str(why)))
+        return Found(tuple(found), tuple(refused))
 
 
 def finished(line: Line, series: Sequence[Bar], now: datetime) -> list[Bar]:
@@ -150,16 +179,29 @@ def finished(line: Line, series: Sequence[Bar], now: datetime) -> list[Bar]:
     return [bar for bar in series if bar.day < today or (bar.day == today and done)]
 
 
-def newest(line: Line, series: Sequence[Bar], now: datetime) -> tuple[Signal, ...]:
-    """The events of the newest bar closed by now, and of no older one."""
+def newest(line: Line, series: Sequence[Bar], now: datetime) -> Found:
+    """The events and refusals of the newest bar closed by now, and of no older one."""
     shown = finished(line, series, now)
-    return tuple(s for s in signals(line, shown) if s.day == shown[-1].day) if shown else ()
+    if not shown:
+        return Found((), ())
+    every, last = signals(line, shown), shown[-1].day
+    return Found(
+        tuple(s for s in every.signals if s.day == last),
+        tuple(r for r in every.refused if r.day == last),
+    )
 
 
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
     """Each WATCHLIST line's newest events through the one door, each once by its name; a line
-    the history database lacks is named in the words, never stops the rest (pattern 20)."""
-    path, read, sent, missing = history_bars.database(home), 0, 0, list[str]()
+    the history database lacks, or a BUY refused for want of a stop, is named in the words and
+    never stops the rest (pattern 20). A message counts as sent when the door itself took it."""
+    path, read, missing, refused = history_bars.database(home), 0, list[str](), list[str]()
+    sent = list[int]()
+
+    def counted(text: str) -> int:
+        sent.append(post(text))
+        return sent[-1]
+
     for line in universe.WATCHLIST:
         try:
             series = bars.daily(path, line)
@@ -167,11 +209,14 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
             missing.append(line.symbol)
             continue
         read += 1
-        for signal in newest(line, series, now):
-            sent += messenger.send(records, now, signal.name, signal.words, post).at == now
+        found = newest(line, series, now)
+        refused += (f"{line.symbol} {r.rule} ({r.why})" for r in found.refused)
+        for signal in found.signals:
+            messenger.send(records, now, signal.name, signal.words, counted)
     return (
-        f"hand signals: {read} lines read, {sent} events sent, {len(missing)} lines missing"
+        f"hand signals: {read} lines read, {len(sent)} events sent, {len(missing)} lines missing"
         f"{': ' + ' '.join(missing) if missing else ''}"
+        f"{'; refused, no stop above nothing: ' + '; '.join(refused) if refused else ''}"
     )
 
 
