@@ -29,7 +29,7 @@ from desk import eponymous_momentum as momentum
 from desk import eponymous_raschke_swing as raschke
 from desk import eponymous_williams_r as williams
 from desk.grimes import GRIMES
-from desk.lines import LINES, Line
+from desk.lines import HIS_WATCHLIST, LINES, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.strategy import STRATEGIES, WIRING, Action, Rule
@@ -422,11 +422,11 @@ ZOO_DAILY: Mapping[str, type[Rule]] = {
 
 
 def zoo_lines() -> tuple[Line, ...]:
-    """The zoo's fixed lines, by the master's facts: every London line, his leveraged ones too
-    (his 29 Nov), and every US security, never a line the master marks isa=no; the operator's ten
-    US lines wait on a tenth in the master."""
+    """The zoo's lines, by the master's facts: every London line, his leveraged ones too (his 29
+    Nov), every US security, and every line of his watchlist (his 3 Dec); never a line the master
+    marks isa=no or no retail customer's, nor one without an ISIN."""
     return tuple(
         line
-        for line in LINES
-        if line.isa is not False and (line.venue == "LSE" or (line.venue == "US" and line.isin))
+        for line in dict.fromkeys((*LINES, *HIS_WATCHLIST))
+        if line.isa is not False and line.retail is not False and line.isin
     )

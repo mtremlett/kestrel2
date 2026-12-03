@@ -269,6 +269,51 @@ STUDIED = tuple(
          "IE00B42NKQ00"),
     )
 )  # fmt: skip
+#: Lines of his 3 Dec watchlist new to the master, each as the paper broker's contract details gave
+#: it (3 Dec 2026, client 251, asked by name in pounds, ANT in dollars): its ISIN, and its leverage
+#: and underlying from the broker's own description, quoted; never from the ticker. ISA and retail
+#: unrecorded. London's are exchange-traded products and funds: no UK tax, as 3LGO's and SGLN's.
+ADDED = tuple(
+    Line(symbol, venue, currency, leverage, NO_TAX, underlying=what,
+         source=f"IBKR contract details, 3 Dec 2026: {said}", isin=isin)
+    for symbol, venue, currency, leverage, what, said, isin in (
+        ("3LSI", "LSE", "GBP", 3, "SILVER", "WT SILVER 3X DAILY LEVERAGED", "XS3306516876"),
+        ("WXBT", "LSE", "GBP", 1, "BITCOIN", "WISDOMTREE PHYSICAL BITCOIN", "GB00BJYDH287"),
+        ("5SPY", "LSE", "GBP", 5, "S&P 500", "LS 5X LONG SPY ETP", "XS2399364582"),
+        ("MAG5", "LSE", "GBP", 5, "MAGNIFICENT 7", "LEVERAGE SHARES 5X LONG MAGN", "XS2779861249"),
+        ("SSLN", "LSE", "GBP", 1, "SILVER", "ISHARES PHYSICAL SILVER ETC", "IE00B4NCWG09"),
+        ("SPLT", "LSE", "GBP", 1, "PLATINUM", "ISHARES PHYSICAL PLATINUM", "IE00B4LHWP62"),
+        ("IISU", "LSE", "GBP", 1, "S&P 500 INDUSTRIALS", "ISH S&P500 INDUSTRIALS", "IE00B4LN9N13"),
+        ("IHCU", "LSE", "GBP", 1, "S&P 500 HEALTH CARE", "ISHARES S&P HEALTH CARE", "IE00B43HR379"),
+        ("3ANT", "LSE", "GBP", 3, "ANTHROPIC", "LS 3X L ANTHROPIC ETP", "XS3556798455"),
+        ("DAGB", "LSE", "GBP", 1, "CRYPTO AND BLOCKCHAIN", "VANECK CRYPTO AND BLOCKCHAIN",
+         "IE00BMDKNW35"),
+        ("3CON", "LSE", "GBP", 3, "COIN", "LS 3X LONG COIN", "XS2399367254"),
+        ("3TSL", "LSE", "GBP", 3, "TSLA", "LEVERAGE SHARES 3X TESLA ETP", "XS2757381400"),
+        ("ANT", "US", "USD", 1, "ANTHROPIC", "ANTHROPIC PBC-CL A, NASDAQ", "US03703U1079"),
+    )
+)  # fmt: skip
+#: HIS WATCHLIST, THE ONE HOME OF HIS LINES (his Thu 3 Dec, his Trading 212 list: "i need the zoo
+#: strategies working by 8am tomorrow ... on these tickers"), in his order, each the master's own
+#: line; the zoo (desk/intraday.py zoo_lines) and the lab (lab/universe.py WATCHLIST) read it.
+HIS_WATCHLIST = tuple(
+    map(
+        {ln.symbol: ln for ln in (*LINES, *STUDIED, *ADDED)}.__getitem__,
+        """QQQ SPY 3LGO 3LSI IB1T WXBT MSTR VUAG 5SPY MAG5 IITU 5QQQ AI3 SMGB 3SMH SOX4 SPCX MUSK
+        MU 2MU NVDA 3NVD AMD 3AMD ANT 3ANT DAGB 3CON TSLA 3TSL SGLN SSLN SPLT VHYG ICDU IISU IUSU
+        ICSU IESU IHCU""".split(),
+    )
+)
+#: The names on his list the master holds no line for, and why: never guessed into one.
+HELD_OUT = {
+    "SMH": "a US fund no UK retail customer can buy, as SPY and QQQ; SMGB is its London twin",
+    "LPLA": "two securities at the broker under the name: WisdomTree Platinum 2x in dollars in"
+    " London (JE00B2NFV134) and LPL Financial on NASDAQ (US50212V1008); which is his is unrecorded",
+    **dict.fromkeys(
+        ("VIX/VOLX", "TECH100", "USA500", "XAUUSD", "XAGUSD", "BTC", "ETH"),
+        "an index, spot price or coin his platform quotes: no exchange-traded share",
+    ),
+}
 #: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
 POLLED_LINES = (*LINES, *WATCHED)
 

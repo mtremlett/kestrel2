@@ -1074,6 +1074,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       hand number; one share each, the one risk gate and its order-rate limit unchanged; a MACHINERY TEST.
       Gate, written first: a zoo of more lines than 20 is given room for each of them.
       {id: money-zoo-room-lines; files: desk/orders.py, tests/unit/test_orders.py; after: money-zoo-his-ten; waits: 2026-12-03; check: tests/unit/test_orders.py::test_the_zoos_room_names_every_line_the_zoo_may_trade}
+- [x] His Trading 212 watchlist trades in the zoo (his Thu 3 Dec: "i need the zoo strategies working by 8am
+      tomorrow ... on these tickers"). The master holds his list once, `HIS_WATCHLIST` in desk/lines.py, which the
+      zoo and the lab (`lab/universe.py` WATCHLIST) both read; each new line as the paper broker's contract details
+      give it (ISIN, and leverage from the broker's own description, so the stop scales). The zoo takes each line
+      the master does not mark no-ISA or no-retail; a name with no line (SMH, LPLA, the indices, spot metals and
+      coins) is held out with its reason in `HELD_OUT`, never guessed. Paper only, one share each, behind ZOO_ON,
+      the one risk gate: a MACHINERY TEST (B6). A line trades once its bars are hot (data-ibkr-capacity); the
+      zoo's room is money-zoo-room-lines'. Gate, written first: every name on his list is a zoo line or named
+      {id: money-zoo-his-watchlist; files: desk/lines.py, desk/intraday.py, lab/universe.py, tests/unit/test_lines.py, tests/unit/test_intraday_zoo.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md;
+      check: tests/unit/test_intraday_zoo.py::test_the_zoo_trades_every_line_of_his_watchlist_the_master_lists_and_names_the_rest}
 - [ ] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind

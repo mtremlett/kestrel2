@@ -16,7 +16,8 @@ import pytest
 from desk import bars, intraday, venues
 from desk.grimes import GRIMES
 from desk.intraday import ZOO, Regime, Span
-from desk.lines import Line
+from desk.lines import HELD_OUT, HIS_WATCHLIST, Line
+from desk.orders import stop_under
 from desk.rollup import Candle
 from desk.spans import Five
 from desk.strategy import STRATEGIES, Action
@@ -80,17 +81,24 @@ def test_the_zoo_is_thirty_three_machines_over_every_regime_and_none_a_candidate
     assert all(m.source for m in ZOO)
 
 
-def test_the_zoo_trades_twelve_london_lines_his_leveraged_three_too_and_seven_us_all_isa() -> None:
-    lines = intraday.zoo_lines()
-    london = [line for line in lines if line.venue == "LSE"]
-    assert len(london) == 12 and all(line.isa for line in london)
-    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} == {
-        ("3LGO", 3),
-        ("2MU", 2),
-        ("5QQQ", 5),
-    }
-    us = [line for line in lines if line.venue == "US"]
-    assert len(us) == 7 and all(line.isin for line in us)
+def test_the_zoo_trades_every_line_of_his_watchlist_the_master_lists_and_names_the_rest() -> None:
+    """His 3 Dec watchlist: each name is a zoo line, or stays out for a reason the master records
+    (no ISA, no UK retail customer, or HELD_OUT's words), never a guess. The twenty fixed lines
+    stay; a leveraged line carries the leverage the broker's description gives, its stop scaled."""
+    zoo = {ln.symbol: ln for ln in intraday.zoo_lines()}
+    assert len(zoo) == len(intraday.zoo_lines()) and {"VUSA", "ISF", "EQQQ", "AAPL"} <= set(zoo)
+    out = [ln.symbol for ln in HIS_WATCHLIST if ln.symbol not in zoo]
+    assert out == ["QQQ", "SPY", "IB1T"], "a reference series twice, and a note no ISA holds"
+    assert all(False in (ln.isa, ln.retail) for ln in HIS_WATCHLIST if ln.symbol in out)
+    assert {"SMH", "LPLA", "VIX/VOLX", "BTC"} <= set(HELD_OUT) and not set(HELD_OUT) & set(zoo)
+    assert all(ln.isin for ln in zoo.values()) and len(zoo) == 37 + 5
+    leveraged = {s: ln.leverage for s, ln in zoo.items() if ln.leverage > 1}
+    assert leveraged == {
+        "3LGO": 3, "2MU": 2, "5QQQ": 5, "AI3": 3, "3SMH": 3, "SOX4": 4, "MUSK": 3, "3NVD": 3,
+        "3AMD": 3, "3LSI": 3, "5SPY": 5, "MAG5": 5, "3ANT": 3, "3CON": 3, "3TSL": 3,
+    }  # fmt: skip
+    assert stop_under(zoo["5SPY"], Decimal(100)) == Decimal(50)
+    assert stop_under(zoo["3TSL"], Decimal(100)) == Decimal(70)
 
 
 def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
@@ -98,6 +106,7 @@ def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
 ) -> None:
     plain = intraday.zoo_lines()[0]
     banned = dataclasses.replace(plain, symbol="NOISA", isa=False)
+    monkeypatch.setattr(intraday, "HIS_WATCHLIST", (banned,))
     monkeypatch.setattr(intraday, "LINES", (plain, banned))
     assert intraday.zoo_lines() == (plain,)
 
