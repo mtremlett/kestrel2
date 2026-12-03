@@ -1096,7 +1096,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (PAPER's) ride in the coordinator's one build, never a lane's. Paper only; money path: A6 blind review. Gate,
       written first: with one more traded line planted, the keeper saves and polls it, its listing is asked, its
       fills are collected, and a day holding it runs and publishes, no desk rule deciding on it
-      {id: money-traded-readers; files: desk/day.py, desk/simcity_fills.py, desk/simcitycmd.py, tests/unit/test_day_standing.py;
+      {id: money-traded-readers; files: desk/day.py, desk/simcity_fills.py, desk/simcitycmd.py, tests/unit/test_day_standing.py, tests/unit/test_simcitycmd.py;
       check: tests/unit/test_day_standing.py::test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day}
 - [ ] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
