@@ -292,6 +292,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2735 R-MONEY-74 step 1 done: live price passed in rounds; no net behaviour change for lines without bars. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect ticked: SimCity's gap scenario holds the loss limit at collect. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise was judged wrongly by its incident, now judged by every blocker and both ids. |
+| 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked by a second RUNGS test; nothing deleted. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2799 SimCity gap-limit promise judged against the buy price, not the prior close; world 6 promise unproven. |
 ### DATA
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2549 R-RUNNER-529 SimCity scenario for gateway 2110 on a read: green, red with the read masked.
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2555 money-time-gaps step 5, gap halt at the send path, box still open.

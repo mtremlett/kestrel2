@@ -781,3 +781,15 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-01 — the day's record leaves conformance's shares out (money-day-beside, #2767)
 - The conformance folder name is taken from `desk.clearance.BESIDE` in day.py (option rejected: a copy in book.py; clearance imports book and holds the one constant).
+
+### 2026-12-02 — SimCity's cancelled-order promise: fix the incident, not the desk (#2790)
+- World 15 exists only on the deep run's real data, so the break was reproduced on the fixture: worlds 5, 9, 16, 19, 22 and 23 of 25 broke "an order cancelled unfilled is named that day, and the book stays the broker's". The book WAS the broker's; only the naming half failed.
+- Options: (1) change the desk so a gate-refused retry is listed under the broker's blocker; (2) fix the incident's judging. Chose 2: the desk named each order, under the pre-trade gate's blocker, and a broker-refused re-send under its second id (`-r1`); the promise is "named that day", not "named by the broker's blocker". The incident now reads every blocker on the morning's list and both ids. His standing ruling: "always go with recommended".
+- Found, not fixed: a gate-refused retry is under the first id, a broker-refused one under `-r1` (`desk/halt.py`, `desk/day_send.py`, outside the claim). Zoo-own-side's held-back note is not in this claim. Blind review APPROVE.
+
+### 2026-12-02 — money-epon-room stopped, not widened (#2710)
+- Deleting the seven eponymous files frees 561 desk/ lines but `tests/unit/test_lab_published_wiring.py` (RUNGS) went red. Options: edit that test outside the claim (refused, pattern 21) or stop; stopped. RUNGS's #2798 has since made it read `rulebook.specs()`, so the deletion can be redone.
+
+### 2026-12-03 — SimCity's gap-limit promise was wrong, not the desk's stop (#2799)
+- The promise judged a line held from before the gap day by the close before the gap against its OLD buy price, so any line that had risen counted as a loss (13 of 20 worlds). Options: change the desk's stop, or the promise's judging. Chose the judging: the desk's loss rule STP-10 already measures against the buy price. `_past_the_limit` now judges each held line as the book does; test first, red on main.
+- The second promise (a gap through a stop sells at the open below it, world 6) did not reproduce on fixtures (worlds 0-11 clean), so no guess was made; box not ticked. Blind review APPROVE.
