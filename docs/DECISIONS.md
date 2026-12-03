@@ -3426,3 +3426,24 @@ unused, never spent), one reader of the parquet stays where it already lives, an
 home. What (a) gave that (b) must still give, carded in the box: the source used every night, by
 `python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
 exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
+
+## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
+
+His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
+reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
+30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
+short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
+registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
+overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
+Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
+read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
+and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
+only the full card (every gate passed, no graded FAIL, at most two WEAK); a basket short of it with no hard fail,
+its after-cost mean at least one standard error above nothing and its stress within the limit (easing 3's own bar,
+unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung say. Still said as they are: a
+negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
+(FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
+(easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
+record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
+('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
+planted among the stops the same test fails.
