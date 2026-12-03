@@ -1816,7 +1816,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       hard gates and any scored FAIL fails the cell (PLAN L19 'decision c', never entered in DECISIONS as a counted
       trial). The code meets the registration, or the narrowing is entered in DECISIONS as a counted trial with
       its reason; either way one written rule, pinned
-      {id: rungs-scorecard-registered; files: lab/verdict.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered}
+      {id: rungs-scorecard-registered; files: lab/verdict.py, lab/promotion.py, lab/basket.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder*.py, docs/DECISIONS.md; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered}
 - [x] Every gap in EPON's inputs answered by its kind before Thursday's run (O196, 405 after the token-free
       rehearsal, 30 Nov 19:04-19:09 on main 31d63f31, NOT EVIDENCE): the set refused at its pre-flight, '16784 gaps
       in the set's inputs ... first AMCR has no bar on 2019-06-07, a session of US', so the real run would too.
