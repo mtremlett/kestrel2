@@ -10,6 +10,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from functools import cache
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -193,6 +194,38 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
         with pytest.raises(ValueError, match="one rule's"):
             sour.among(rsi.key.cell)
     assert isinstance(sour.unlooked, ValueError)
+
+
+def test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included(
+    tmp_path: Path,
+) -> None:
+    #: easing 1 (R-RUNNER-225): the family is every trial of the rule in every register, never
+    #: the set's own lines (option (c)); kin by name, a longer rule's name no kin of it
+    rng = random.Random(5)  # noqa: S311 - a repeatable test draw, not a secret
+    lines = [
+        _verdict([rng.gauss(0.006, 0.02) for _ in range(40)], 0.33, n, line, 3)
+        for n, line in (("1", VUSA), ("2", AAPL))
+    ]
+    own = [trials.name(one.key.cell) for one in lines]
+    old = own[0].replace(trials.rule_hash("breakout_20_10"), "0123456789ab")  #: an old code
+    grid = [f"breakout_20_10[entry.n={n}]" for n in (10, 30)]  #: an abandoned set's variants
+    first, var = tmp_path / "set1.trials.jsonl", tmp_path / "var.trials.jsonl"
+    for register, entered in ((first, [*own, old, "breakout_20_100 x"]), (var, grid)):
+        trials.start(register)
+        trials.ask(register, "q")
+        trials.enter(register, "q", [*entered, "rsi2_pullback y"])
+    family = trials.family([first, var], "breakout_20_10")
+    assert family == {*own, old, *grid}
+    alone, charged = deflated.judge_lines(lines), deflated.judge_family(lines, family)
+    assert [one.luck.trials for one in (*alone, *charged)] == [2, 2, 5, 5], "the count printed"
+    assert all((a.bar or 0) < (c.bar or 0) for a, c in zip(alone, charged, strict=True))
+    (solo,) = deflated.judge_family(lines[:1], family)  #: one look measured, four without
+    assert solo.bar == pytest.approx(deflated.best_by_luck(1 / 39, 5))
+    for odd in ((lines, frozenset(own[:1])), ([], family)):
+        with pytest.raises(ValueError, match="not of the family|one rule's"):
+            deflated.judge_family(*odd)
+    with pytest.raises(ValueError, match="no family"):
+        trials.family([], "breakout_20_10")
 
 
 #: THE PROOFS OF RUNG 7 (R-RUNNER-135): the deflated Sharpe of a pick's gains against the count
