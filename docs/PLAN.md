@@ -270,6 +270,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
       Built (#2587): append-only, no lock, no replace; each line carries what the call saw, the next call reads the last whole line from the tail; a torn line is skipped (arrivals said again, never lost). Accepted: a line over 32 KB, the first call after deploy, a clock set back over midnight (repeats only).
       {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
+- [ ] The keeper never fails beside the greenkeeper (O205; coordinator 497, Thu 3 Dec 12:3x; his Telegram 2 and 3 Dec):
+      while a greenkeeper run lives, keeper rounds fail ('no end after 240 seconds' in `keeper_live.roll`, 'market_live.db
+      no round begun: database is locked'), so five-minute bars stop, the crash watch goes blind (VUAG unheard from 10:45
+      UTC, 3 Dec) and data quality reads RED (IITU 15m, SPY 5m one bar short). greenkeeper.jsonl's runs 10:47-11:01 and
+      12:01-12:30 cover every failure on 3 Dec; its run grew from 114 s to 833 s. Reproduce first (A2): a test holds a
+      greenkeeper-shaped write in flight (`history_write.keeper` answering page after page) beside a keeper round on the
+      same store, and the round must land; the holder named from the code, never guessed. Fixed at the source (one
+      writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
+      {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [ ] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
@@ -626,6 +635,28 @@ day's trading and reconciliation are built, and any broker can stand behind them
       its costs) is known only where the record is written with the archive's closes, so the record carries the zoo's part
       and standing reads it; one pricing path (the book's), never a second; read once, not per fill per call (pattern 26)
       {id: money-zoo-costs-apart; files: desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py; check: tests/unit/test_day_standing.py::test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss}
+- [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
+      'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
+      emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
+      line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
+      {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
+- [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
+      money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
+      fill (3 Dec: SGLN 54.96 to 49.46, EQQQ 513.39 to 462.05, IITU 34.66 to 31.19), the daily rules' figure. Measure
+      first (A2), from the ledger, stops.csv and the records since 30 Nov: each zoo round trip's exit by kind (its
+      rule's sale, its stop, still open) and its result before and after costs (records: -328.07 on 1 Dec with 138.65
+      commission over 100 fills; -124.52 on 2 Dec with 106.01 over 150), written in DECISIONS with the loss split into
+      prices and costs. Then each zoo rule rests the stop its own rule declares; no stop is loosened (B6: the zoo stays
+      a machinery test, one share, never evidence)
+      {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
+- [ ] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
+      never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
+      least 3 pounds, a US one at least 1 dollar), so a one-share zoo trade of IITU (34.66) pays 6 pounds a round trip,
+      17% of it. Measured once from outside the repository (A3: scaffolding's output is the evidence): a day's
+      executions on the paper account and the commission report IBKR sends with each, read-only questions at 4002,
+      set fill by fill beside the model's in DECISIONS with the plan the account is on; FEES then follows the
+      measured plan, one home, never a quiet change
+      {id: money-fees-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_fee_schedule_is_the_plan_the_paper_account_charges}
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
       last three frames of one thread, and the runner's own dump of every thread (15 s before its 6 h limit) never
@@ -1365,6 +1396,14 @@ his PC with the desk's own client id (222), never 4001.
       held line, so it fails on the pretend broker's fake door
       BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+- [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
+      the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
+      record, never a sum of its own
+      {id: paper-pnl-one-figure; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_day_figure_is_the_day_records_own}
+- [ ] The 05:40 card says when the day is checked, never "NOT ready" before its check (his Telegram Thu 3 Dec 05:40:
+      'NOT ready: the desk would send NO order today ... not checked today', while the check runs at its wake and
+      London traded at 09:04). Before the morning check the card says the check's time; after it, its verdict
+      {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_card_before_the_check_names_its_time_never_not_ready}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
@@ -2069,6 +2108,17 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [x] A runner commit may name a RUNNER box id of main's plan beside an O, G or item id
       (design item 8 (d))
       {id: runner-boxid; files: runner:hooks/boxid.py, drives:drive_boxid.py; check: drives:drive_boxid.py}
+- [ ] The greenkeeper never re-asks what it landed (O205, coordinator 497 Thu 3 Dec 12:3x): every run on 3 Dec asked 7
+      pages, landed the same 410 bars and filled 0 of 12 red cells, hourly. A cell whose pages are all answered and
+      still red is named in greenkeeper-holes.json and not asked again until a new bar is due. Its drive fails first on
+      a planted run that lands bars for a cell that stays red and asks again
+      {id: runner-greenkeeper-no-reask; files: runner:greenkeeper.py, drives:drive_greenreask.py; check: drives:drive_greenreask.py}
+- [ ] The jobs log is never torn, and never read whole (O203): two jobs ending together append to logs/jobs.jsonl
+      unlocked and tore row 6239 (1 Dec 08:58); `health.keeper_rounds` parses every row before its 24 h filter, so
+      `runner.py health` and the morning measure fail every day. One locked append (pattern 19), and health reads only
+      its own day from the end (pattern 26); the torn row stays (deleting data is his). Its drive fails first on two
+      planted simultaneous appends, and on a planted torn row older than a day
+      {id: runner-jobs-log-whole; files: runner:jobrun.py, runner:health.py, drives:drive_jobslog.py; check: drives:drive_jobslog.py}
 - [ ] One writer per path from the boxes: at hand-out the runner writes the session's
       `state/writers.json` row from its box's runner: files and drops it at the run's end; a
       second box naming a held file waits (design item 8 (c))
