@@ -70,6 +70,9 @@ SILENT = (
 CLEAR = (
     "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"
 )
+BEFORE_CHECK = (
+    "⏳ Not checked yet: the day's account check runs from {:%H:%M} UK, and its verdict follows"
+)
 NOT_TRADING = "🚨 The desk is not trading: no fill on the ledger for today by 09:30 UK"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
 STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
@@ -188,13 +191,19 @@ def _goes(daily: Daily, now: datetime) -> tuple[str | None, str]:
     return (name if daily.start <= local.time() < SLEEPS else None), opens
 
 
+def _checked(root: Path, now: datetime) -> bool:
+    """Has the day's account check been begun today (UTC)?"""
+    return any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
+
+
 def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     """What the desk can ask before the open that would stop every order today, each in its
     refuser's words: kill switch on, no drill this month, account check not clean, gateway not
     ready. The send path also asks what the broker lists (desk/placing.py)."""
     unchecked = None
     try:
-        clearance.require(root, now, "today's orders")
+        if _checked(root, now):  #: before the day's check there is no verdict to give
+            clearance.require(root, now, "today's orders")
     except Refused as refusal:
         unchecked = str(refusal)
     drilled = kill.drilled(root, now.date())
@@ -296,6 +305,8 @@ def morning(
         return None
     reasons = "".join(f"\n• {reason.rstrip('.')}" for reason in stops(root, now, known))
     said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
+    if not reasons and not _checked(root, now):
+        said = BEFORE_CHECK.format(MORNING.start)
     lost = _lost(root, gateway._uk(now).date())
     told = f"{opens}\n{said}\n{lost}{_gate(root)}\n{_state(root)}{_heat(root, capital)}"
     return send(root, now, name, told, post)
