@@ -1404,6 +1404,14 @@ his PC with the desk's own client id (222), never 4001.
       held line, so it fails on the pretend broker's fake door
       BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+- [ ] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
+      conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
+      4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
+      desk's gate rightly refuses and the round names a fault that is the market, never the broker (pattern 20).
+      Reproduce first (A2): a test plants a line whose live price is under the stop sized from its last close; the
+      plan draws another line, or with none left names one plain refusal; never a second sizing path, never a
+      symbol named
+      {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
 - [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
       record, never a sum of its own
