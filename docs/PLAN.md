@@ -2022,7 +2022,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       line's data version and a run id. Gate, written first: of two fixture lines, one names the rule that won
       in-sample with its out-of-sample figure, the other no rule; and the choice made at T is the same with and
       without bars after T
-      {id: rungs-hand-choice; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, manifest/rungs.toml; after: rungs-hand-door; check: tests/unit/test_lab_hand_choice.py::test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none}
+      {id: rungs-hand-choice; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_choice.py::test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none}
 - [ ] **HAND SIGNALS, said by the chosen rule only**: `lab/hand_signals.py` reads the choice file, so each line's
       events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
       unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
