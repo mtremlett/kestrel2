@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +16,7 @@ from desk import keeper as rounds
 from desk.history_write import clashes, held, keeper, main, roll
 from desk.lines import LINES, Line
 from desk.rollup import Candle
-from desk.spans import EPOCH
+from desk.spans import EPOCH, Five
 from desk.store import Bar, Refused
 
 LINE = next(line for line in LINES if line.symbol == "VUAG")
@@ -193,3 +195,30 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A greenkeeper's long answer (many pages) never holds the store in one round: it lands in
+    rounds of CHUNK bars, and the keeper's own round lands between them."""
+    live, other = tmp_path / bars.LIVE, next(ln for ln in LINES if ln.symbol != "VUAG")
+    monkeypatch.setattr("desk.history_write.CHUNK", 3)
+    real, rounds_made, kept = bars.writing, [], list[int]()
+
+    @contextmanager
+    def beside(path: Path, source: bars.Source = bars.Source.ARCHIVE) -> Iterator[bars.Round]:
+        with real(path, source) as round_:
+            rounds_made.append(source)
+            yield round_
+        if source is bars.Source.IBKR and len(rounds_made) > len(kept):  # the keeper's turn
+            with real(path, bars.Source.IBKR) as theirs:
+                kept.append(theirs.five(other, [Five(EPOCH, PRICE, PRICE, PRICE, PRICE, 1)]))
+
+    monkeypatch.setattr(bars, "writing", beside)
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    ones = tuple(Candle(open_ + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+                 for n in range(8))  # fmt: skip
+    keeper(live, {"VUAG": 1})(LINE, "1m", ones)
+    assert len(bars.timed(live, LINE, "1m", open_, open_ + timedelta(hours=1))) == 8
+    assert len(rounds_made) >= 3 and len(kept) == len(rounds_made)

@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
+from typing import TypeVar
 
 from desk import bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
@@ -19,8 +20,15 @@ from desk.rollup import Candle
 from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
 
+T = TypeVar("T")
 Keep = Callable[[Line, str, Got], int]
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
+CHUNK = 2000  #: bars in one round: a long answer or roll-up lands in rounds, never one long hold
+
+
+def _chunks(items: Sequence[T]) -> list[Sequence[T]]:
+    """The items in runs of CHUNK, oldest first; one empty run for none (still marked held)."""
+    return [items[i : i + CHUNK] for i in range(0, len(items), CHUNK)] or [items[:0]]
 
 
 def _timed(frame: str, one: Bar | Candle) -> Timed:
@@ -41,19 +49,23 @@ def keeper(path: Path, units: Mapping[str, int]) -> Keep:
         if not isinstance(got, tuple):
             return 0
         got = tuple(history.scaled(b, units[line.symbol]) for b in got)
-        with bars.writing(path, bars.Source.IBKR) as round_:
-            if frame == "1d":
-                return round_.days(line, (b for b in got if isinstance(b, Bar)))
-            if frame == "5m":
-                return round_.five(
-                    line,
-                    (
-                        Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                        for c in got
-                        if isinstance(c, Candle)
-                    ),
-                )
-            return round_.timed(line, frame, (_timed(frame, b) for b in got))
+        landed = 0
+        for part in _chunks(got):
+            with bars.writing(path, bars.Source.IBKR) as round_:
+                if frame == "1d":
+                    landed += round_.days(line, (b for b in part if isinstance(b, Bar)))
+                elif frame == "5m":
+                    landed += round_.five(
+                        line,
+                        (
+                            Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+                            for c in part
+                            if isinstance(c, Candle)
+                        ),
+                    )
+                else:
+                    landed += round_.timed(line, frame, (_timed(frame, b) for b in part))
+        return landed
 
     return keep
 
@@ -131,11 +143,14 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
-            landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
-        landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                                     for c in made["5m"]))  # fmt: skip
+        for f in frames:
+            for part in _chunks(made[f]):
+                with bars.writing(path, source) as round_:
+                    landed += round_.timed(line, f, (_timed(f, c) for c in part))
+    for part in _chunks(made["5m"]):
+        with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
+            landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+                                         for c in part))  # fmt: skip
     return landed
 
 
