@@ -72,6 +72,14 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     model = slippage.charge(LINE, fills[0]) / 2 + slippage.charge(LINE, fills[1]) / 2
     gap = (Decimal("0.001") - model) * 100
     assert said == f"all lines: measured 0.1000% model {model * 100:.4f}% gap {gap:+.4f}%"
+    rows = slippage.measure(fills, _bars)[0]
+    (own,) = slippage.measure([fills[0]], _bars)[0]
+    assert slippage.spread(rows) is not None and slippage.spread((own,)) is None
+    gaps = [Decimal("0.002") - slippage.charge(LINE, fills[0]), -slippage.charge(LINE, fills[1])]
+    assert rows[0].gaps == tuple(gaps)
+    sd = abs(gaps[0] - gaps[1]) / Decimal(2).sqrt()
+    assert slippage.spread(rows) == (sd, sd / Decimal(2).sqrt())
+    assert f"gap spread {sd * 100:.4f}% standard error" in slippage.report(rows, 0)
     assert slippage.report((), 2).splitlines()[-1] == "all lines: no fill measured, 2 waiting"
     entries = DECISIONS.read_text("utf-8").split("\n## ")
     (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
