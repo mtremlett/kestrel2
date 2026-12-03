@@ -634,7 +634,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       open zoo buy marked 40 pounds down still cost the desk 40.00. The zoo's day (its holdings' change in worth, its cash,
       its costs) is known only where the record is written with the archive's closes, so the record carries the zoo's part
       and standing reads it; one pricing path (the book's), never a second; read once, not per fill per call (pattern 26)
-      {id: money-zoo-costs-apart; files: desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py; check: tests/unit/test_day_standing.py::test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss}
+      RE-PLANNED as one box (coordinator 505, 3 Dec, O213): #2819 STOPPED under A8 after three BLOCKs (a double count;
+      an opening worth of 0; then SAFETY: a zoo-only refused close withheld the day and counted 0 for the desk, so the
+      desk could buy past its 200-pound limit). Root: a holding's side has no typed home: `book.side` splits zoo from
+      desk by a yes/no (`orders.is_zoo`), day_zoo keeps a second list of the zoo's lines, and an INCUBATE rule's
+      `inc_` fills fall on the desk's side. One mechanism: a typed side (desk, zoo, incubation) decided once in
+      `book.side` from the order id, read by the record and by standing, nowhere else; a refused worth on any side
+      fails safe for the desk (its limit counts the desk's own whole loss, or its buys are refused), never as 0.
+      Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
+      its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
+      {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
 - [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
