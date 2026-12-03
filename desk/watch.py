@@ -13,7 +13,7 @@ define it (desk/emergency.py). Then, at once:
 - A BLACK SWAN: the same, with a halt that only he lifts. Read at the market's two newest
   bars while that halt stands, it is read twice (Look.cash), which is what the sale of every
   position waits for. That sale is not built (STP-07): nothing is sold, and he is told so.
-- AN EMERGENCY, one line's: he is told, and that nothing parks one line yet.
+- AN EMERGENCY, one line's: the line is parked for that day (desk/handpark.py), he is told.
 
 THE WATCH'S HALTS FOLLOW THE MARKET, a crash's and a black swan's each on its own. One he
 lifts while the market still raises it is called again at the next look, and he is told: his
@@ -41,7 +41,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from desk import bars, emergency, halt, messenger, venues
+from desk import bars, emergency, halt, handpark, messenger, venues
 from desk.bars import Five
 from desk.broker import Broker
 from desk.emergency import Fall, Level, Unread
@@ -55,8 +55,8 @@ BACK = timedelta(days=10)  #: the market's last session is looked for no further
 WATCH = "the crash watch"  #: who calls the watch's halts, and lifts its own
 EARLY = "no bar of its own has ended this session"
 PARK = (
-    "NOT DONE: its rules may still buy this one until the line is parked: park the line by hand "
-    "(name it in parked.csv). A holding's stop rests at the broker as ever."
+    "DONE: the line is parked for today (parked.csv), so no rule buys it. A holding's stop "
+    "rests at the broker as ever, and the rules' sales stand."
 )
 DONE = {
     Level.CRASH: (
@@ -263,12 +263,14 @@ def look(
         level = Level.BLACK_SWAN if called.his else Level.CRASH
         name = f"watch {called.at:%Y-%m-%d %H:%M} {level.name}"
         owed.append((name, f"{called.why} {DONE[level]}"))
+    handpark.release(root, WATCH, f"{now:%Y-%m-%d}")
     cash = seen.cash and any(called.his for called in standing)
     for fall in sorted(seen.falls, key=lambda fall: not fall.market):
         if fall.market and cash:
             owed.append((f"watch {fall.on} BLACK_SWAN twice", TWICE.format(fall.words())))
         elif not fall.market and fall.level is not None:
             name = f"watch {fall.on} {fall.line.symbol} EMERGENCY"
+            handpark.park(root, fall.line.symbol, WATCH, f"{now:%Y-%m-%d} {fall.words()}")
             owed.append((name, f"{fall.words()} {PARK}"))
     if seen.blind:
         owed.append((f"watch {now:%Y-%m-%d %H}h blind", BLIND.format(seen.blind)))

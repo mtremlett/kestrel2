@@ -1,6 +1,8 @@
 """handpark - A LINE PARKED BY HAND (R-RUNNER-397): a symbol named in `parked.csv` under the
 desk's data folder (symbol, who, why; one per row) is never bought by any rule while it is
 listed. It is sold and stopped as ever. Delete its row and the next round buys it again.
+THE ONE DOOR in: `park` adds a row (his own row stands first), `release` takes back the rows
+a caller made on an earlier day, its why beginning with that day's date (EMG-01).
 
 WHAT IS NOT THE DESK'S OWN. A rehearsal's orders carry the rehearsal prefix, an id the desk
 never makes for itself, so a fill under one is found on the account, never traded."""
@@ -26,6 +28,28 @@ def parked(root: Path) -> dict[str, str]:
     if rows[:1] != [HEAD]:
         raise ValueError(f"{path}: not a list of lines parked by hand (symbol, who, why)")
     return {symbol: f"{who}: {why}" for symbol, who, why in rows[1:]}
+
+
+def _write(root: Path, rows: list[list[str]]) -> None:
+    """The whole list, head first."""
+    with (root / FILE).open("w", newline="", encoding="utf-8") as kept:
+        csv.writer(kept).writerows([HEAD, *rows])
+
+
+def park(root: Path, symbol: str, who: str, why: str) -> None:
+    """Park a symbol unless it is parked already: a row of his is never overwritten."""
+    if symbol not in parked(root):
+        root.mkdir(parents=True, exist_ok=True)
+        rows = [[s, *w.split(": ", 1)] for s, w in parked(root).items()]
+        _write(root, [*rows, [symbol, who, why]])
+
+
+def release(root: Path, who: str, today: str) -> None:
+    """Take back the rows `who` parked on an earlier day: why not beginning with today."""
+    rows = [[s, *w.split(": ", 1)] for s, w in parked(root).items()]
+    kept = [row for row in rows if row[1] != who or row[2].startswith(today)]
+    if kept != rows:
+        _write(root, kept)
 
 
 def is_foreign(order_id: str) -> bool:

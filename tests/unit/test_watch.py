@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import bars, halt, keeper, messenger, venues, watch
+from desk import bars, halt, handpark, keeper, messenger, venues, watch
 from desk.bars import Five
 from desk.emergency import Level
 from desk.lines import YARDSTICK, Line
@@ -272,6 +272,8 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
     _trade(tmp_path, ONE, {"16:40": 90})
     seen = _look(tmp_path, "10:05", post)
     assert [fall.level for fall in seen.falls] == [Level.EMERGENCY, None]
+    assert list(handpark.parked(root)) == ["THREE"], "the emergency parks its line, no other"
+    handpark.park(root, "ONE", "him", "his own")  #: his row stands over the watch's
     #: blind, still blind, blind into another hour, then New York alone
     for clock in ("10:31", "10:36", "11:01", "16:45"):
         _look(tmp_path, clock, post)
@@ -286,9 +288,10 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
         "watch 2025-11-12 end unread",  #: the day's last bar never came
         "watch 2025-11-13 08h blind",
     ]
-    assert "30.0% below its last close" in shock.text and "NOT DONE" in shock.text
-    assert "park the line by hand" in shock.text and "cannot" not in shock.text
+    assert "30.0% below its last close" in shock.text and "DONE: the line" in shock.text
+    assert "parked for today" in shock.text and "cannot" not in shock.text
     assert "THE CRASH WATCH IS BLIND" in blind.text and "since 10:05 UTC" in blind.text
     assert "ONE, on 2025-11-12, is 10.0% below" in alone.text
     assert "no fall is read from its bar of 2025-11-13 08:00" in unbelieved.text
     assert halt.kept(root) == (), "a halt called for one line, or for a market not read"
+    assert handpark.parked(root) == {"ONE": "him: his own"}, "the next day takes the watch's back"
