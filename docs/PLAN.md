@@ -1077,6 +1077,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
       check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
+- [ ] ONE INSTRUMENT MASTER FOR THE MONEY PATH (O217; the blind review of #2859, 3 Dec): the zoo may trade a line
+      outside the desk's own, yet the money path reads the desk's lines alone, so a paper fill on such a line stops
+      the risk gate on every later send ('the ledger trades lines the desk was not given'), leaves go-flat unable to
+      sell anything (safety B1), and fails the evening message, the round owed again and each step's stop move.
+      `desk/lines.py`, the one instrument master, names every line the desk may trade, its own and the zoo's, each
+      the master's typed line with its venue, currency, and ISA and retail status as recorded, never guessed; the
+      zoo picks only from it, and the gate's standing, go-flat, the messenger, the rounds and the stop's move read
+      it. Widens nothing today. The master's list (DATA's file) and go-flat's and the messenger's reads (PAPER's)
+      ride in the coordinator's one build, never a lane's. Paper only; money path: A6 blind review. Gate, written
+      first: a fill on a zoo line outside the desk's lines is read by the gate, sold by go-flat, and fails no
+      message, round or stop move
+      {id: money-instrument-master; files: desk/intraday.py, desk/day_parts.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py;
+      check: tests/unit/test_day_standing.py::test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat}
 - [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
       20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
       desk"; his 24 Nov 11:5x "you can loosen the number of trades and portfolio sizes as required", paper only):
