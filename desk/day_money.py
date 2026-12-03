@@ -61,26 +61,28 @@ def beside(
     archive: Mapping[Line, Sequence[Bar]],
     day: date,
     capital: tuple[Decimal, Decimal],
-    last: tuple[date, int],
-    withheld: bool,
+    zoo: Decimal | None,
 ) -> tuple[Decimal | None, Decimal | None, Decimal | None, Decimal | None]:
     """WHAT A RECORD KEEPS BESIDE ITS PROFIT, each to the penny: the heat, the currency's gain
     (BIC-04), the idle interest (BIC-03: capital and the yearly rate) and the zoo's part of the
-    profit (last: the record it carries on from, its day and its count), none if withheld."""
+    profit (zoo_day's, as publish read it: none if the day's profit is withheld)."""
     split = fx_split(root, archive, day)
     earned = idle_interest(root, archive, day, *capital)
-    zoo = None if withheld else pennies(zoo_day(root, archive, day, *last))
     fx = None if split is None else pennies(split[0] + split[2])
-    return heat(root, archive, day), fx, None if earned is None else pennies(earned), zoo
+    interest = None if earned is None else pennies(earned)
+    return heat(root, archive, day), fx, interest, None if zoo is None else pennies(zoo)
 
 
 def zoo_day(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, since: date, counted: int
-) -> Decimal:
+) -> tuple[Decimal, tuple[str, ...]]:
     """THE ZOO'S PART OF A RECORD'S PROFIT (his 22 Nov ruling, the zoo stands apart): its holdings'
     change in worth since the record before (as that record counted them), plus its cash, less
     its costs, over the very fills the whole book's day counts: the round trips closed AND the
-    buys still open. One pricing path, the book's (worth, book.dealt's own pricing)."""
+    buys still open. One pricing path, the book's (worth, book.dealt's own pricing). With it, the
+    lines it held then or holds now that the archive owes a close (the keeper may have withdrawn
+    the day the last record priced): named, as worth names them, for the day's profit to be
+    withheld; a holding is never opened at 0."""
     ledger, lines = book.fills(root), tuple(archive)
     old = [f for f in ledger if f.day <= since]
     fresh = old[counted:] + [f for f in ledger if since < f.day <= day]
@@ -92,12 +94,11 @@ def zoo_day(
         Charges(*(Decimal(0),) * 5),
     )
     then, now = _zoo_held(old[:counted]), _zoo_held([f for f in ledger if f.day <= day])
-    return (
-        worth(root, archive, day, now)[0]
-        - worth(root, archive, since, then)[0]
-        + cash
-        - costs.total
+    (closed, late), (opened, early) = (
+        worth(root, archive, day, now),
+        worth(root, archive, since, then),
     )
+    return closed - opened + cash - costs.total, (*early, *late)
 
 
 def _zoo_held(ledger: Sequence[Fill]) -> dict[str, int]:

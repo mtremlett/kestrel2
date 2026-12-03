@@ -115,13 +115,13 @@ def publish(
     since, opened, counted = next(plain, (start, Decimal(0), 0))
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
-    differ = (*differ, *refused)  #: a line owed its close is named, the day's profit withheld
+    zoo, owed = day_money.zoo_day(root, archive, day, since, counted)
+    differ = tuple(dict.fromkeys((*differ, *refused, *owed)))  #: owed a close: named, withheld
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    beside = day_money.beside(
-        root, archive, day, (settings.capital, RISK_FREE), (since, counted), bool(differ)
-    )
+    capital = settings.capital, RISK_FREE
+    beside = day_money.beside(root, archive, day, capital, None if differ else zoo)
     record = Record(
         day,
         profit,

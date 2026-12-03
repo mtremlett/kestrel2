@@ -488,3 +488,27 @@ def test_a_withheld_days_zoo_trip_is_counted_once_in_the_zoos_week(tmp_path: Pat
     assert tuesday.profit is not None and tuesday.profit < 0 and tuesday.zoo == tuesday.profit
     assert day.standing(tmp_path, TUE) == Standing(Decimal(0), Decimal(0), 0)
     assert day.standing(tmp_path, TUE, True) == Standing(-tuesday.profit, -tuesday.profit, 0)
+
+
+def test_a_zoo_line_whose_opening_close_is_withdrawn_withholds_the_day_named(
+    tmp_path: Path,
+) -> None:
+    """Blind review of #2819 at 27cff544: the keeper withdrew Monday's bar of a line the zoo held,
+    and the zoo's opening holding was priced 0: a zoo gain of 51.00 the desk was charged for. A
+    close the zoo's part needs and the archive lacks names the line and withholds the day."""
+    early = replace(BARS[A][0], day=MON - timedelta(days=3))
+    bars = {YARDSTICK: (early, *BARS[A]), A: BARS[A]}
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    for on in (MON, TUE):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    buy = Order("20251110-zoo_flip-A-0800B", A, 1, *map(Decimal, (50, 1, 45)))
+    book.send(tmp_path, broker, buy, ROOM)
+    monday = day.publish(tmp_path, bars, broker, ROOM, MON)
+    assert monday.profit is not None and monday.zoo == monday.profit < 0
+    tuesday = day.publish(tmp_path, {**bars, A: BARS[A][1:]}, broker, ROOM, TUE)
+    assert (tuesday.profit, tuesday.zoo) == (None, None)
+    assert tuesday.mismatches == ("A" + day_money.NO_CLOSE_OWED,)
+    loss = -monday.profit  #: Monday's stands for each side, and Tuesday counts for neither
+    assert day.standing(tmp_path, TUE) == Standing(Decimal(0), Decimal(0), 0)
+    assert day.standing(tmp_path, TUE, True) == Standing(Decimal(0), loss, 0)
