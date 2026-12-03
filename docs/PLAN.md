@@ -1904,10 +1904,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       His missing indicators and rules come into the spec book, each block known-answer tested (STR-14) and
       fired by the fast engine, matched to the desk's engine (B2). Every row is a trial family. None is
       handed out before Thursday's reset.
-  - [ ] TRAWL, bars of any span through the one door: `history_bars.reader(span)` serves 5m to 1wk bars of a
+  - [x] TRAWL, bars of any span through the one door: `history_bars.reader(span)` serves 5m to 1wk bars of a
         line, each span's own window as the store holds it (daily for years, 1h about 729 days, 5m to 30m
         about 60 days), point in time, an unheld span refused by name (B3, LAD-13). Gate: a fixture line's
-        1h and 1wk bars read back as written, and a span the store lacks is named
+        1h and 1wk bars read back as written, and a span the store lacks is named. Done: `reader(home, span)`, a bar
+        unfinished by `ladder.END`'s close never served (a week ending past it neither)
         {id: rungs-trawl-bars-span; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; after: data-trawl-2h; waits: 2026-12-03; check: tests/unit/test_lab_history_bars.py::test_a_reader_serves_each_span_and_names_one_it_lacks}
   - [ ] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
         on entry, with an order rule (fast < slow) a row may declare. A bad step or an empty range is refused by
