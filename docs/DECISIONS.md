@@ -3427,6 +3427,9 @@ home. What (a) gave that (b) must still give, carded in the box: the source used
 `python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
 exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
 
+## 3 Dec - the gap's spread and standard error computed by lab.slippage (MONEY lane, money-slippage-at-the-fill, part)
+The 3 Dec figures (spread 1.9455%, standard error 0.1588%) came from scaffolding; `lab.slippage` now says them itself: its report gains `gap spread X% standard error Y% over N fills` (sample deviation of each fill's slip less its own charge; none under two fills), seen red first in `test_the_ledgers_measured_slippage_is_set_beside_the_cost_model`. Not done: setting each fill against the price at its moment. The ledger (`desk/book_parts2.py`) keeps a fill's day only, so no moment exists to read; options: (a) guess a bar from the day (no, it is the close's flaw again); (b) the ledger keeps the fill's time, then a five-minute bar is read through `bars.five` (needs `desk/broker.py`, `desk/book_parts2.py` outside this claim). Taken (b), left as the remainder. Charges unchanged: the gap is one standard error, and a change waits on a measure that sees 0.1%.
+
 ## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
 
 His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
