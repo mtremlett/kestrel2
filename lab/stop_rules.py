@@ -48,15 +48,15 @@ class Side:
     answer: Answer
 
 
-def atr(bars: Sequence[Bar]) -> Decimal:
-    """The mean true range of the last WINDOW bars (the bar before each one gives its gap)."""
-    if len(bars) <= WINDOW:
-        raise ValueError(f"{len(bars)} bars: an ATR({WINDOW}) needs {WINDOW + 1}")
-    last = bars[-WINDOW - 1 :]
+def atr(bars: Sequence[Bar], window: int = WINDOW) -> Decimal:
+    """The mean true range of the last `window` bars (the bar before each one gives its gap)."""
+    if len(bars) <= window:
+        raise ValueError(f"{len(bars)} bars: an ATR({window}) needs {window + 1}")
+    last = bars[-window - 1 :]
     ranges = (
         max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
     )
-    return sum(ranges, Decimal(0)) / WINDOW
+    return sum(ranges, Decimal(0)) / window
 
 
 def stop_at(rule: str, line: Line, fill: Decimal, spread: Decimal) -> Decimal:

@@ -10,7 +10,9 @@ from desk import bars, book, halt, keeper, pnl
 from desk.bars import Five
 from desk.book import Switch
 from desk.broker import Fill
-from desk.lines import LINES
+from desk.day import HEADER, RECORDS, Record, _row
+from desk.lines import LINES, Line
+from desk.orders import Charges
 from desk.pnl import Mood
 from desk.store import Bar
 
@@ -81,9 +83,32 @@ def _at(clock: str) -> datetime:
     return datetime.fromisoformat(f"2026-11-16T{clock}").replace(tzinfo=UTC)
 
 
-def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:
+def _desk(tmp_path: Path, kept: int = 2200) -> dict[Line, list[Bar]]:
+    """The ledger, the rates and Friday's record (which kept the book worth `kept`) at tmp_path."""
     rows = [("e0", "o0", "VUAG", 10, "99", FRI), ("e2", "o2", "EQQQ", 4, "300", FRI)]
     book._write(tmp_path / book.LEDGER, [book.COLUMNS, *rows, (*BOUGHT.__dict__.values(),)])
+    for day in (FRI, MON):
+        book.record_rates(tmp_path, day, {"GBP": Decimal(1)})
+    nothing = Charges(*(Decimal(0),) * 5)
+    record = Record(FRI, Decimal(0), nothing, Decimal(0), (), Decimal(kept), 2, (), 0)
+    book._write(tmp_path / RECORDS, [HEADER, _row(record)])
+    flat = (Decimal(100),) * 4 + (1,)
+    return {VUAG: [Bar(FRI, *flat)], EQQQ: [Bar(FRI, *(Decimal(300),) * 4, 1)], UNHELD: []}
+
+
+def test_the_hourly_day_figure_is_the_day_records_own(tmp_path: Path) -> None:
+    # Held now 12 x 100 + 4 x 300 = 2,400 at the closes; the record kept the book worth 2,300
+    # (a loss it carried, or days it withheld): 2,400 - 2,300 - 201 bought - 3.201 costs = -104.20,
+    # never the since-the-close sum of -4.20.
+    daily = _desk(tmp_path, kept=2300)
+    with bars.writing(tmp_path / keeper.HOT) as round_:  # no bar yet today: the closes stand
+        round_.five(EQQQ, [])
+    text = pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW)
+    assert text.splitlines()[1] == "🔴 Day -£104.20 since Fri close, after costs"
+
+
+def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:
+    daily = _desk(tmp_path)
 
     def flat(c: int) -> tuple[Decimal, Decimal, Decimal, Decimal, int]:
         return (Decimal(c),) * 4 + (1,)
@@ -94,7 +119,6 @@ def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Pa
             [Five(_at(t), *flat(c)) for t, c in (("13:50", 99), ("13:55", 101), ("14:00", 150))],
         )
         round_.five(EQQQ, [Five(_at("13:55"), *flat(297))])
-    daily = {VUAG: [Bar(FRI, *flat(100))], EQQQ: [Bar(FRI, *flat(300))], UNHELD: []}
 
     def told() -> str:
         return pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW)

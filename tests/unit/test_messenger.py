@@ -207,6 +207,14 @@ def test_the_morning_message_says_whether_anything_stops_the_desk_today(tmp_path
         "0 of 10 clean days in a row, since 2026-11-12 did not count."
     )
     assert messenger.morning(stopped, HALF, GONE, post, CAP) == Delivery(HALF, sent.name, 2, told)
+    # before the day's check there is no verdict: the card says when it runs, never "NOT ready"
+    early = tmp_path / "early"
+    book.turn(early, Switch.DRILLED, MON - timedelta(days=3), "the drill")
+    waiting = messenger.morning(early, MON - timedelta(hours=2), READY, post, CAP)
+    assert (
+        waiting and "⏳ Not checked yet: the day's account check runs from 08:00 UK" in waiting.text
+    )
+    assert "NOT ready" not in waiting.text
 
 
 def test_the_morning_message_tells_the_heat_of_the_last_day_in_pounds_and_share(

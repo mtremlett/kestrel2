@@ -69,14 +69,14 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
     monkeypatch.setattr(verdict, "EASED", True)
     calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
     market = Against(LINES[0], (), {})  #: the retail rung's answer is planted below
-    for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "FAIL", False)):
+    for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "INCUBATE", False)):
         monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
         row = basket.row(7, RULE, calm, 50, Answer.PASS, market)
         assert (row["answer"], row["every"]) == (answer, every), retail
     assert basket.row(7, RULE, calm, 50, Answer.FAIL)["answer"] == "FAIL"  #: stress, soft, failed
     doubted = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
-    row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89, a HARD gate
-    assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "DOUBT"
+    row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89: graded
+    assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "INCUBATE"  #: easing 6
 
 
 def test_a_failing_basket_over_one_standard_error_is_incubate_listed_apart_and_never_goes(

@@ -42,8 +42,8 @@ attempt does not restore it the commit is reverted, never patched over.
 **8. Two homes for one fact.** The same number, list or rule written down in two places,
 which then disagree. The predecessor had three stop levels per position and two different
 figures for the pot.
-→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twin: `lab/promotion.py` kept its
-own excuses for a ladder row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`).
+→ *Caught by:* the manifest; `test_constants_with_two_homes_never_rise`. Twins: `lab/promotion.py` kept its own excuses for a ladder
+row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_never_promoted`); `desk/watch.py` told him what it did not do (#2065, #2836: `test_an_emergency_parks_its_line_with_no_hand`).
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
@@ -151,8 +151,8 @@ runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/runn
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
-whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187).
-→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test. *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
+whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187). Twin: `desk/conformance.py` and `desk/conformance_tape.py` (#2760, #2763, #2775): one line's fault stopped every conformance run, met live one fault at a time (one switch for both markets; the switch pulled when no one is told, MSTR 15:25 3 Dec; an unpriced line drawn).
+→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test; conformance's streak and its FAULT line (`conformance_tape.streaks`), the send path's reconcile before the switch (#2880). *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
 outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).
@@ -203,14 +203,14 @@ an order the desk's own recovery cancelled at 0 filled answers every later send 
 old Cancelled state: London's 09:00 round sent nothing (20 November).
 → *Caught by:* it is sent once more that day as `<id>-r1` (`tests/unit/test_book_retry.py`).
 
-**26. The file read whole that grew.** The ladder kept every verdict it ever wrote, each
-re-judged cell adding a line and none removed, and read and parsed the whole file on every
+**26. The file read whole that grew.** The ladder re-read every verdict it ever wrote at each
 start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
-Twin: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
-`desk/orders.py`: files re-read and rewritten, every fill re-priced, astuple): deep 2.8 h (27 Nov).
+Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
+`desk/orders.py`: every fill re-priced), deep 2.8 h (27 Nov); `desk/history_write.py` rolled each
+line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's).
 → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
-(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the
-37 growing stores streamed (ladder first, R-RUNNER-432), one line per cell, compacted as written.
+(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
+stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule).
 
 **27. The folder guessed from another.** `rates` read the store above the records folder
 `desk/command.py` gave it: true live, false in the rehearsal (records two deeper), so Monday read
