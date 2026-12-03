@@ -8,10 +8,12 @@ A row: name, entry, exit, stop, filter (block names), params (per place), source
 place, a setting's values to try, lowest first, each held to its block; `lab.variants` makes
 them; a range may be written { from, to, step }, expanded here once, and the row's order,
 as "filter.n < filter.slow", keeps only the variants whose settings it holds), may name a
-size (a SIZE block, its parameters under params["size"]; never ranged), and may name its
-holding (`Holding`: how the first rung, `lab.rung`, fills it; next_open if unnamed).
-A spec with no case is refused. Out of the market it buys when its entry fires and its
-filter allows; in it, it sells when its exit or its stop fires.
+size (a SIZE block, its parameters under params["size"]; never ranged), may write its filter
+as `filters`, 1 to 5 names all of which must hold (params["filters"] one per name, in order; the
+first is its `filter`, the rest `filters`, never ranged), and may name its holding (`Holding`:
+how the first rung, `lab.rung`, fills it; next_open if unnamed). A spec with no case is
+refused. Out of the market it buys when its entry fires and its every filter allows;
+in it, it sells when its exit or its stop fires.
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ Ranges = Mapping[tuple[str, str], tuple[int | Decimal, ...]]
 Order = tuple[tuple[tuple[str, str], tuple[str, str]], ...]  #: (low, high) settings, by name
 _DAY = date(2020, 1, 1)
 _KNOWN = {**BLOCKS, **SIZES}  #: every block a place may name; its kind says which place
+MOST_FILTERS = 5  #: a row's filters at most (TRAWL's combinations of 3 to 5)
+Placed = tuple[str, Mapping[str, int | Decimal]]  #: a block's name and its checked parameters
 
 
 class Holding(enum.Enum):
@@ -94,6 +98,26 @@ def _place(row: Mapping[str, Any], place: str) -> tuple[str, Mapping[str, int | 
     return name, MappingProxyType(
         {k: _number(f"{place} {name} {k}", p, given[k]) for k, p in spot.params.items()}
     )
+
+
+def _filters(row: Mapping[str, Any]) -> tuple[Mapping[str, Any], tuple[Placed, ...]]:
+    """A row writing `filters` as one writing its first as `filter`, and the rest placed; a
+    row writing both, none or more than five, or not one parameter set per filter, is refused."""
+    if "filters" not in row:
+        return row, ()
+    names, params = row["filters"], row["params"]
+    if "filter" in row or not isinstance(names, list) or not 1 <= len(names) <= MOST_FILTERS:
+        raise ValueError(f"spec {row['name']}: filter or filters, 1 to {MOST_FILTERS} names")
+    given = params.get("filters", [{}] * len(names)) if isinstance(params, Mapping) else None
+    if not isinstance(given, list) or len(given) != len(names):
+        raise ValueError(f"spec {row['name']} filters: params {given!r} are not one for each")
+    one = {k: v for k, v in row.items() if k != "filters"} | {"filter": names[0]}
+    one["params"] = {k: v for k, v in params.items() if k != "filters"} | {"filter": given[0]}
+    rest = (
+        _place({"filter": n, "params": {"filter": p}}, "filter")
+        for n, p in zip(names[1:], given[1:], strict=True)
+    )
+    return one, tuple(rest)
 
 
 def _case(n: int, raw: Any) -> Case:
@@ -190,10 +214,12 @@ class Spec:
     size: tuple[str, Mapping[str, int | Decimal]] | None  #: its SIZE block; None: sized as before
     holding: Holding  #: how the first rung fills it
     order: Order = ()  #: the ranges' order rules; `ordered` says whether a setting keeps them
+    filters: tuple[Placed, ...] = ()  #: the filters after `filter`, each of which must hold too
 
     @classmethod
     def parse(cls, row: Mapping[str, Any]) -> Spec:
         """The spec a row describes, or a ValueError naming what is wrong with it."""
+        row, filters = _filters(row)
         fields = {"name", "source", "params", "cases", *PLACES}
         extra = set(row) - fields - {"ranges", "size", "holding", "order"}
         if fields - set(row) or extra:
@@ -221,6 +247,7 @@ class Spec:
             size=_place(row, "size") if "size" in row else None,
             holding=_holding(row),
             order=_order(row, ranges),
+            filters=filters,
             **{place: chosen[place][0] for place in PLACES},
         )
         spec.hold_cases()
@@ -253,14 +280,16 @@ class SpecRule:
         }
         if spec.size is not None:
             self._blocks["size"] = SIZES[spec.size[0]].make(**spec.size[1])
+        self._filters = tuple(BLOCKS[name].make(**params) for name, params in spec.filters)
 
     def step(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar after its close: whether to be in the market from here."""
         with localcontext(ARITHMETIC):
             fired = {place: block.see(bar, holding) for place, block in self._blocks.items()}
+            allowed = [block.see(bar, holding) for block in self._filters]  # each sees every bar
         if holding:
             return not (fired["exit"] or fired["stop"])
-        return fired["entry"] and fired["filter"]
+        return fired["entry"] and fired["filter"] and all(allowed)
 
     def shares(self, risk: Decimal) -> int:
         """Shares a buy at the last close takes for this much risk, by the spec's SIZE block."""
