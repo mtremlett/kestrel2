@@ -36,6 +36,7 @@ from lab.block_months import (
     MonthEndOverAgo,
     MonthEndOverAverage,
 )
+from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
@@ -407,6 +408,7 @@ BLOCKS: Mapping[str, Spot] = {
     "under_avwap_week": Spot(Kind.ENTRY, UnderWeekVwap, {}),
     "under_avwap_low": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=False), {"n": _DAYS}),
     "under_avwap_high": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=True), {"n": _DAYS}),
+    **OSCILLATOR_BLOCKS,
     **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
