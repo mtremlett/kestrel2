@@ -279,12 +279,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       same store, and the round must land; the holder named from the code, never guessed. Fixed at the source (one
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
-- [ ] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
+- [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
-      run from 06:15 on 30 Nov. The held IBKR bar stays and no tolerance is loosened (pattern 13: a
+      run from 06:15 on 30 Nov (done in #2783; check moved to the test #2783 extended, coordinator 499). The held IBKR bar stays and no tolerance is loosened (pattern 13: a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
-      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_disagreement_already_recorded_is_never_raised_again}
+      {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
 - [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
       Treasuries 20+ years), each on the London venue; every line carries an ISA and
@@ -646,8 +646,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       first (A2), from the ledger, stops.csv and the records since 30 Nov: each zoo round trip's exit by kind (its
       rule's sale, its stop, still open) and its result before and after costs (records: -328.07 on 1 Dec with 138.65
       commission over 100 fills; -124.52 on 2 Dec with 106.01 over 150), written in DECISIONS with the loss split into
-      prices and costs. Then each zoo rule rests the stop its own rule declares; no stop is loosened (B6: the zoo stays
-      a machinery test, one share, never evidence)
+      prices and costs. Then each zoo rule rests the stop its own rule declares; a rule that declares none rests 2 ATR(14)
+      of its own bar span under its fill, a trend rule trails a chandelier (highest high since entry less 3 ATR(22)), an
+      intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
+      instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [ ] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
@@ -1312,7 +1314,7 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a zoo buy placed on the paper account's fixtures, its stop then moved on the zoo's side,
       the desk's stop untouched, and the stops listed on both sides.
       Remains (#2724 landed the listing of both sides): a zoo buy's stop under the zoo's client, with fills, report,
-      cancel, clearance, sale and _putback reading both sides (needs desk/clearance.py, desk/reports.py; the book's per-side counts are MONEY's, zoo-own-side; claim widened by runner ops 405, K1)
+      cancel, clearance, sale and _putback reading both sides (the readers are box paper-zoo-readers, first; the book's per-side counts are MONEY's, zoo-own-side)
       Split (coordinator 475, 1 Dec; the runner's 20:28 news: four sessions since 29 Nov each found the readers
       must move before the writer): the readers are box paper-zoo-readers; this box moves the stop after them
       {id: paper-zoo-stop-rests; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
@@ -1324,7 +1326,7 @@ his PC with the desk's own client id (222), never 4001.
       Money path: A6 blind review. Gate, written first: a fixture account with a zoo fill and a zoo stop under
       the zoo's client reads both as the desk's own, the day's check clean
       {id: paper-zoo-readers; files: desk/reports.py, desk/clearance.py, tests/unit/test_reports.py, tests/unit/test_clearance.py; check: tests/unit/test_reports.py::test_a_fill_and_a_stop_under_the_zoos_client_are_the_desks_own}
-- [ ] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
+- [x] A step's second order never finds its client id still taken (coordinator 477, 1 Dec; his 21:4x "Ensure
       uk and us conformance trades are fully functional"): at 20:57:26 the zoo's NVDA sale was sent and filled,
       and one second later its SPCX sale was refused at connect, IBKR 326 'client id already in use', which
       turned the kill switch on and stops all trading until he releases it (pattern 20). Each conversation
