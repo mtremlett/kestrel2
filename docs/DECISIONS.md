@@ -3600,6 +3600,15 @@ Check passed. Every month now counts; the plant failed "new: ['## 2099-01-05 - p
 `Check: drive: <name>` is taken by name, the drives being outside the repository.
 Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
 
+## 2026-12-04 - a rule exists only as something that fails; one session takes a box to landed
+His words (4 Dec, 10:1x): "everything ends up being a test or a gate or a hook. can we add this to an md file as i
+think we will forget this", and on removing hand-offs: "yes...do this now". CANON Part C's first and fourth rules are
+rewritten in place (the rulebook is at its cap): a rule is a test, a runner gate or a denying hook, never a sentence;
+one lane session takes its box to landed and ticks it in its own PR, a box handed twice with no new green test is set
+aside, and READY is read from the plan's boxes with their files free. The runner's half (no carry or scribe sessions,
+the set-aside, READY from the plan, an approval carried across a merge of main by git) is ordered to the coordinator.
+Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
+
 ## 4 Dec 2026: Double 7's is a catalogue row in RUNGS, not a desk file in MONEY (coordinator 541)
 money-connors7 waited on R-RUNGS-10, the request it itself answered, so it was never handed out for three weeks, and
 rungs-reproduce (EPON's gate) waited on it. Options: (a) one cross-lane session folding the rule into

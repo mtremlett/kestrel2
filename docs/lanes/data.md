@@ -750,3 +750,7 @@ Cause: `bars.writing` took BEGIN IMMEDIATE on both databases at entry, and a gre
 ### 2026-12-04 — the bills table names its source per month (DATA, #3037)
 
 The rate table is `Date,Rate,Source`, so the proxy before 1929 and bills after name themselves per month. Options: a separate proxy table (two homes, rejected); reuse `Source.FED_NOON` or `SHILLER` for the store (a false label, rejected; his "always go with recommended"). Remains: a new `Source` member in desk/bars_schema.py, outside this claim.
+
+### 2026-12-04 — a silent gateway is one day's refusal, not the job's death (DATA, #3053)
+
+The broker's ask for one line's day (`desk/backfill.py` `_broker`) now turns a `TimeoutError` into that day's refusal naming the line, the day and the wait, so `fill` asks the next source. Options: (A) answer the silence as a refusal and move on (chosen; failure pattern 20, one line never stops the job); (B) retry or wait longer (banned: hides timing); (C) let it stop the job (what happened on 3 Dec). Scope, by the coordinator's order ("always go with recommended"): backfill.py and its test only; the pattern-15 twin line (pence, then silence) in docs/FAILURE_PATTERNS.md is the coordinator's, and is on main.
