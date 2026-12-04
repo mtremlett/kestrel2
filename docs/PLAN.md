@@ -639,7 +639,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       173). Money path: A6 blind review
       Ticked (ro205, coordinator 203 17:0x): met by #2166 (R-RUNNER-486); the gate on main is the test in tests/unit/test_running.py that two steps of one day with different fetched rates both price at the first
       {id: money-rate-once; files: desk/book_parts.py, desk/running.py, tests/unit/test_running*.py, docs/lanes/money.md}
-- [ ] The zoo's costs and open trades stay on the zoo's side of the day's loss (coordinator 491, 2 Dec, O209; his 22 Nov
+- [x] The zoo's costs and open trades stay on the zoo's side of the day's loss (coordinator 491, 2 Dec, O209; his 22 Nov
       ruling, the zoo stands apart): Wed 2 Dec 09:04 the desk's own ISF buy was refused 'no buy past the day-loss limit',
       296.29 pounds 'lost in the last session', while Tuesday's record lost 328.07 of which the zoo's 100 one-share fills
       cost 138.65; only the zoo's closed round trips leave the desk's standing, so its commissions and its trades still
@@ -660,7 +660,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
-      Built in #2953 (not ticked: its check names no test the tree defines, and a box with Remains does not tick; the gate is test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss). Remains: carry a #2896-header record's zoo figure into the new column; a zoo side that cannot open counts 0; an INCUBATION side typed apart (incubation.py, orders.py); delete `_zoo_made` and the legacy path once the first new record's week has rolled.
+      Done in #2896, #2953; the mixed-day gate is named as the check in #2987; incubation is its own side in #2997. Later, separate cards: carry a #2896-header record's zoo figure into the new column; delete `_zoo_made` and the legacy path once the first new record's week has rolled.
 - [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
@@ -677,6 +677,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       of its own bar span under its fill, a trend rule trails a chandelier (highest high since entry less 3 ATR(22)), an
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
+      Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Remains: the per-rule level carried on the order and kept by restop (claim desk/orders.py, desk/restop.py, desk/book.py).
       {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
@@ -1136,11 +1137,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       No caller hands day.trade a rule until money-incubation-side is done (blind review of #2843).
       {id: money-incubation-wired; files: desk/incubation.py, desk/day.py, tests/unit/test_incubation.py; waits: 2026-12-03;
       check: tests/unit/test_incubation.py::test_an_incubated_rules_fill_lands_on_its_own_book_line}
-- [ ] Incubation is a third side at the gate (blind review of #2843): the book knows two sides, so an `inc_` buy
+- [x] Incubation is a third side at the gate (blind review of #2843): the book knows two sides, so an `inc_` buy
       takes one of the desk's five holdings, is judged on the desk's loss standing, and its profit lands in the
       desk's day record (B6: never evidence); and a line it holds refuses the desk's own buy, where the zoo yields.
       Money path: A6 blind review. Gate, written first: an incubated holding takes none of the desk's room, loss
       standing or profit, and yields its line to a desk buy
+      Done in #2997 (#2978 landed the side and yield first). Later, separate cards: incubation.held and day_send._holders go by the last buy while book.side goes by the opening buy (differ only when shares are adopted onto an incubated line); day_parts._part's fallback for a record with own withheld puts incubation's pounds in the desk's part; the inc stop shares the desk's side in desk/broker.py (zoo-own-side).
       {id: money-incubation-side; files: desk/book.py, desk/day_parts.py, desk/day_send.py, desk/day_zoo.py, desk/incubation.py, tests/unit/test_book.py, tests/unit/test_day_standing.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_an_incubated_holding_stands_apart_from_the_desks_room_loss_and_profit}
 - [x] Easing 8 (O193): the cost model checked against the paper ledger's real fills: `lab.slippage` run on the
       ledger, its measured slippage recorded in DECISIONS beside the model's; a gap over the model is a named
