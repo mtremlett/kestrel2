@@ -1275,8 +1275,22 @@ day's trading and reconciliation are built, and any broker can stand behind them
       lab/hand_signals.py already tells him; one home for the ATR, never a second copy), sent only when higher than the
       stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops). Sizing from the stop's distance is
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
-      chandelier, and a fall afterwards never lowers it
+      chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
       {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
+- [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
+      12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
+      stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
+      his 26 Nov ruling (R-RUNNER-543, risk-based sizing, book 0.5%, zoo 0.1%, 2 x ATR stop) never reached main. The
+      initial stop becomes the entry less 2 x ATR(14) of the line's own daily bars (no leverage multiplier: a 3x line's
+      ATR carries it), and shares = 0.5% of CAPITAL (zoo 0.1%) / (entry - stop), capped by the line's room; his "£1000"
+      is the money at risk per trade, never a fixed-pound stop. Gate, written first: a 3LGO buy at 68.74 with ATR 5.04
+      rests its stop at 58.66 and buys 116 shares (1,170 / 10.08) on a capital of 234,000
+      {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
+- [ ] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551): the risk of a
+      position is its shares x (price - its resting stop); the one pre-trade gate refuses a new entry whose risk would
+      take the book's open risk past 3% of CAPITAL; stops and sales still go through. Gate, written first: a fourth
+      position that takes open risk past 3% is refused, one that stays under is not
+      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py; after: money-atr-stop-risk-size; check: tests/unit/test_risk.py::test_a_new_entry_past_three_percent_open_risk_is_refused}
 - [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
