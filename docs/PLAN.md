@@ -1758,7 +1758,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
       95% and a fully busy PC still runs one worker
       {id: grid-trawl-tune95; files: lab/tune.py, tests/unit/test_lab_tune.py; waits: 2026-12-03; check: tests/unit/test_lab_tune.py::test_the_ceiling_is_95_percent_and_load_never_stops_the_pass}
-- [ ] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
+- [x] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
       rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
       {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
@@ -2438,12 +2438,12 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [x] A runner commit may name a RUNNER box id of main's plan beside an O, G or item id
       (design item 8 (d))
       {id: runner-boxid; files: runner:hooks/boxid.py, drives:drive_boxid.py; check: drives:drive_boxid.py}
-- [ ] The greenkeeper never re-asks what it landed (O205, coordinator 497 Thu 3 Dec 12:3x): every run on 3 Dec asked 7
+- [x] The greenkeeper never re-asks what it landed (O205, coordinator 497 Thu 3 Dec 12:3x): every run on 3 Dec asked 7
       pages, landed the same 410 bars and filled 0 of 12 red cells, hourly. A cell whose pages are all answered and
       still red is named in greenkeeper-holes.json and not asked again until a new bar is due. Its drive fails first on
       a planted run that lands bars for a cell that stays red and asks again
       {id: runner-greenkeeper-no-reask; files: runner:greenkeeper.py, drives:drive_greenreask.py; check: drives:drive_greenreask.py}
-- [ ] The jobs log is never torn, and never read whole (O203): two jobs ending together append to logs/jobs.jsonl
+- [x] The jobs log is never torn, and never read whole (O203): two jobs ending together append to logs/jobs.jsonl
       unlocked and tore row 6239 (1 Dec 08:58); `health.keeper_rounds` parses every row before its 24 h filter, so
       `runner.py health` and the morning measure fail every day. One locked append (pattern 19), and health reads only
       its own day from the end (pattern 26); the torn row stays (deleting data is his). Its drive fails first on two
