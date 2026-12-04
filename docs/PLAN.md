@@ -1113,7 +1113,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       path: A6 blind review. Gate, written first: the zoo names every studied line the master marks ISA, none other
       {id: money-zoo-his-ten; files: desk/intraday.py, desk/simcity*.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day_standing.py, tests/unit/test_simcity*.py, docs/DECISIONS.md;
       check: tests/unit/test_intraday_zoo.py::test_the_zoo_takes_every_studied_line_the_master_marks_isa}
-- [ ] ONE INSTRUMENT MASTER FOR THE MONEY PATH (O217; the blind review of #2859, 3 Dec): the zoo may trade a line
+- [x] ONE INSTRUMENT MASTER FOR THE MONEY PATH (O217; the blind review of #2859, 3 Dec): the zoo may trade a line
       outside the desk's own, yet the money path reads the desk's lines alone, so a paper fill on such a line stops
       the risk gate on every later send ('the ledger trades lines the desk was not given'), leaves go-flat unable to
       sell anything (safety B1), and fails the evening message, the round owed again and each step's stop move.
@@ -1125,7 +1125,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       first: a fill on a zoo line outside the desk's lines is read by the gate, sold by go-flat, and fails no
       message, round or stop move
       {id: money-instrument-master; files: desk/intraday.py, desk/day_parts.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py;
-      check: tests/unit/test_day_standing.py::test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat}
+      check: tests/unit/test_day_standing.py::test_a_fill_on_a_zoo_line_outside_the_desks_own_blinds_neither_the_gate_nor_go_flat} Met by #2876 (coordinator 541, 4 Dec: its check passes on main)
 - [ ] The zoo's room grows with its lines, so the soak test takes every line it may trade (his Tue 01 Dec
       20:2x "Yes, card it", to "stretch zoo trades and conformance trades to more and more fills to soak test the
       desk"; his 24 Nov 11:5x "you can loosen the number of trades and portfolio sizes as required", paper only):
@@ -1134,7 +1134,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       hand number; one share each, the one risk gate and its order-rate limit unchanged; a MACHINERY TEST.
       Gate, written first: a zoo of more lines than 20 is given room for each of them.
       {id: money-zoo-room-lines; files: desk/orders.py, tests/unit/test_orders.py; after: money-zoo-his-ten; waits: 2026-12-03; check: tests/unit/test_orders.py::test_the_zoos_room_names_every_line_the_zoo_may_trade}
-- [ ] EVERY READER OF THE LINE LIST READS THE MASTER'S TRADED LINES (O217; the builder of money-instrument-master,
+- [x] EVERY READER OF THE LINE LIST READS THE MASTER'S TRADED LINES (O217; the builder of money-instrument-master,
       3 Dec, named them): the master's list of traded lines (`lines.TRADED`) is read by the zoo and the gate, yet the
       keeper's daily save and polled rounds, the day's own line list (its archive, read by the ledger's sums, the
       day's worth and heat and the stop's move), the paper broker's listings and the ledger's collection of fills
@@ -1146,7 +1146,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       written first: with one more traded line planted, the keeper saves and polls it, its listing is asked, its
       fills are collected, and a day holding it runs and publishes, no desk rule deciding on it
       {id: money-traded-readers; files: desk/day.py, desk/simcity_fills.py, desk/simcitycmd.py, tests/unit/test_day_standing.py, tests/unit/test_simcitycmd.py;
-      check: tests/unit/test_day_standing.py::test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day}
+      check: tests/unit/test_day_standing.py::test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day} Met by #2884 (coordinator 541, 4 Dec: its check passes on main)
 - [x] Easing 3's desk side (O193; his 16 Nov 19:20 yes, kestrel2_notes/archive/ladder-easing-16nov.md): a cell the
       ladder calls INCUBATE trades on paper at its small fixed size on its own book line, apart from the desk's and
       the zoo's, through desk/incubation.py (on main since #2386, called by nothing but its test). Paper only, behind
@@ -1200,15 +1200,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-cancelled; files: desk/incidents/cancelled.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_simcity_incidents.py::test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers}
       Done in #2790 (coordinator 481, 2 Dec: its check green on main 4f1483a8; blind APPROVE e5e31b90).
-- [ ] SimCity's incidents that plan a conformance run hold a price of today (for paper-conformance-no-price, Thu
+- [x] SimCity's incidents that plan a conformance run hold a price of today (for paper-conformance-no-price, Thu
       3 Dec): MSTR's stop was sized from yesterday's close with no price of today and sold at once, so the plan is
       to refuse a line with no price of today. Three incidents (slow_reason, gateway_silent, unbarred) plan a run
       from a store of daily bars alone and would then die mid-night. Each writes the line's five-minute bar of the
       day (the world's open) beside its daily bars, as the live keeper would: the world's fact, never a loosened
       promise; unbarred's sabotage still turns it red. No behaviour of the desk changes. Gate, written first
       {id: money-simcity-price-of-today; files: desk/simcity_incidents.py, desk/incidents/gateway_silent.py, desk/incidents/unbarred.py, tests/unit/test_simcity_incidents.py;
-      check: tests/unit/test_simcity_incidents.py::test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today}
-- [ ] With no one to tell, a place that disagrees pulls the kill switch only when its line may not be as found (his
+      check: tests/unit/test_simcity_incidents.py::test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today} Met by #2881 (coordinator 541, 4 Dec: its check passes on main)
+- [x] With no one to tell, a place that disagrees pulls the kill switch only when its line may not be as found (his
       Thu 3 Dec, conformance "always progress and proceed"; the PAPER box paper-conformance-progress waits on it): at
       15:25 MSTR's buy filled and its stop sold at once, the account read 0 -> 0, and `_disagreed` pulled the switch
       though book and broker agreed on the line, flat. Now, with no tell, the send path reads the line once more:
@@ -1216,7 +1216,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       caller to name, the switch off; else, or any other failed place (an order the broker may hold, pattern 23),
       the switch is pulled as before. The desk's own path (tell given: buying halted, he is told) is unchanged.
       Money path: A6 blind review
-      {id: money-unprotected-line-found; files: desk/book.py, desk/incidents/unreachable.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off}
+      {id: money-unprotected-line-found; files: desk/book.py, desk/incidents/unreachable.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off} Met by #2880 (coordinator 541, 4 Dec: its check passes on main)
 - [x] Four copied bodies in the money lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
       desk/eponymous_bands.py's two equal __init__, and its step (= desk/strategy.py's); desk/eponymous_breakouts.py's
       _raise_stop and _forming (copied in the rungs lane, which then imports them from here); desk/incidents/locked.py's
