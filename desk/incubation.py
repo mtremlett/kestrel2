@@ -16,7 +16,7 @@ from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; gi
 from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
-from desk.lines import Line
+from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
 from desk.risk import Standing
 from desk.store import Bar
@@ -48,14 +48,25 @@ def held(root: Path) -> dict[str, int]:
 
 
 def standing(root: Path, day: date) -> Standing:
-    """WHERE THE INCUBATION STANDS: it spends none of the desk's loss standing and keeps none of its
-    own (its pounds are no record's, B6); its new lines are those it first bought today."""
+    """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
+    the pounds its closed round trips lost on the last day one closed before today, and in today's
+    ISO week, after every cost, so the gate's loss limits stop it as they stop the desk; its new
+    lines are those it first bought today."""
+    closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
+    made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
+    for t in closed:
+        if t.sell.day in made:
+            made[t.sell.day] += t.profit
+    week = sum(
+        (m for d, m in made.items() if d.isocalendar()[:2] == day.isocalendar()[:2]), Decimal(0)
+    )
+    last = made[max(made)] if made else Decimal(0)
     new = {
         f.symbol
         for f in book.fills(root)
         if f.day == day and f.quantity > 0 and is_incubating(f.order_id)
     }
-    return Standing(Decimal(0), Decimal(0), len(new))
+    return Standing(max(-last, Decimal(0)), max(-week, Decimal(0)), len(new))
 
 
 def buy(
