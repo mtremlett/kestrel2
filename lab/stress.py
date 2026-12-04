@@ -79,6 +79,7 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, rung
 from lab.cell import Cell
+from lab.reproduce import Reproduction
 from lab.rung import Answer, Priced, Rates, Verdict
 
 
@@ -161,17 +162,23 @@ class Stressed:
         return answer, why + (f"; untested: {', '.join(self.untested)}" if self.untested else "")
 
 
-def judge(window: Cell, bars: Sequence[Bar], settings: Settings, rates: Rates) -> Stressed:
-    """The trades of the line's whole history, priced by the first rung, taken through every
-    episode the rule was shown able to trade through and through the gap, each fill and each
-    close at its own day's rate."""
+def judge(
+    window: Cell,
+    bars: Sequence[Bar],
+    settings: Settings,
+    rates: Rates,
+    reproduced: Sequence[Reproduction] = (),
+) -> Stressed:
+    """The trades of the line's whole history, priced by the first rung (after the rule's
+    reproductions, as there), taken through every episode the rule was shown able to trade
+    through and through the gap, each fill and each close at its own day's rate."""
     record, read = cell.run(window, bars), cell.shown(window, bars)
     if read[0].day < window.start:
         raise ValueError(
             f"{window}: the line's bars begin on {read[0].day}, and a trade bought before the "
             "window would be left out of an episode it was held into: ask of the whole history"
         )
-    verdict = rung.judge(record, bars, settings, rates)
+    verdict = rung.judge(record, bars, settings, rates, reproduced)
     judged = {priced.trade for priced in verdict.trades}
     #: the days counted end where the first rung's judging does: at a trade it could not judge
     until = min((t.bought for t in record.trades if t not in judged), default=read[-1].day)

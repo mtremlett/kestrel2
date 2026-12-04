@@ -1450,3 +1450,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3081 RUNGS rungs-family-own-trials: a pre-registered family of up to 10 rules is charged its own trials (gate: six beside 400 → six).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3089 RUNGS rungs-zoo-hand-signals: every zoo daily rule's buy/sell told by hand on each watched line, labelled not proven (13 on Thu 3 Dec's bars).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3090 DATA data-inverse-lines: a line states its signed factor and cited source; factor model + gate test (one test, 19 lines). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3115 DATA data-keeper: daily bars now kept for every polled ticker. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3126 DATA data-weather step 2 of 5: index trend and breadth recorded, still acting on nothing. |

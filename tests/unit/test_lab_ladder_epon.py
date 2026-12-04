@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, eased_off  # noqa: F401 - used by name
-from test_lab_reproduce import AT_CLOSE, _figure
+from test_lab_reproduce import AAPL, AT_CLOSE, DAYS, _figure
 from test_lab_reproduce import _bars as _author
 
 import desk
@@ -45,9 +45,16 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
         monkeypatch.setitem(strategy.STRATEGIES, new, strategy.STRATEGIES[old])
         monkeypatch.setitem(grid.RULES, new, grid.RULES[old])
         monkeypatch.setitem(published.PUBLISHED, new, published.PUBLISHED[old])
+    #: the first rule has one, the second none; the author's market from bar 20 alone, warmed by
+    #: a line held at twice its price: the ladder hands the warm line's bars from the same door
     figure = replace(_figure(Fill.CLOSE, *AT_CLOSE), strategy=RULES[0], line=SGLN)
-    monkeypatch.setattr(reproduce, "FIGURES", (figure,))  #: the first rule has one, the second none
-    book = {VUSA: EDGE, ISF: NOISE, SGLN: _author()}
+    figure = replace(figure, start=DAYS[20], warm=AAPL)
+    monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+    two = [
+        replace(b, open=2 * b.open, high=2 * b.high, low=2 * b.low, close=2 * b.close)
+        for b in _author()
+    ]
+    book = {VUSA: EDGE, ISF: NOISE, SGLN: _author()[20:], AAPL: two}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
     said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF, SGLN], clock, RULES)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
