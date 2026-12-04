@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import replace
+from dataclasses import astuple, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import Mock
 
 from desk import bars, messenger
+from desk.spans import Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import hand_signals, universe
@@ -37,6 +38,11 @@ SERIES = [_bar(n, "10", "11", "9", "10") for n in range(30)] + [
     _bar(33, "15", "21", "15", "20.5"),
     _bar(34, "18", "18", "13", "13.5"),
 ]
+
+
+def _hours(given: list[Bar]) -> list[Timed]:
+    hour = datetime(2026, 3, 2, tzinfo=UTC)  #: a Monday's first hour, then one bar an hour
+    return [Timed("1h", hour + timedelta(hours=n), *astuple(b)[1:]) for n, b in enumerate(given)]
 
 
 def _newest(*given: Any) -> tuple[hand_signals.Signal, ...]:
@@ -112,17 +118,20 @@ def test_it_imports_no_broker_order_book_or_placing_module() -> None:
 def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -> None:
     with bars.writing(tmp_path / bars.LIVE) as opened:
         opened.days(LINE, SERIES[:32])
+        opened.timed(LINE, "1h", _hours(SERIES[:32]))
     post = Mock(side_effect=range(1, 100))
     records = tmp_path / "records"
     first = hand_signals.run(records, tmp_path, LATE, post)
     said = [call.args[0] for call in post.call_args_list]
     assert said and all(w.endswith(hand_signals.UNJUDGED) for w in said)
     assert any(w.startswith("TP1 3LGO") for w in said)
+    assert any(w.startswith("TP1 3LGO") and "1h bar of 2026-03-03 07:00" in w for w in said)
     again = hand_signals.run(records, tmp_path, LATE + timedelta(hours=1), post)
     assert post.call_count == len(said)
     missing = len(universe.WATCHLIST) - 1
     assert f"1 lines read, {len(said)} events sent" in first and "0 events sent" in again
     assert universe.WATCHLIST[1].symbol in first and f"{missing} lines missing" in first
+    assert f"no 1h bars: {universe.WATCHLIST[1].symbol}" in first
     assert len(messenger.deliveries(records)) == len(said)
 
 
@@ -170,3 +179,16 @@ def test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before() -> None:
     assert not ema(flat)  #: a bar before the cross says nothing
     assert ema(cross[:31]) == [(Event.BUY, days[30])]  #: BUY on the crossing bar's close
     assert ema(cross) == [(Event.BUY, days[30]), (Event.SELL, days[34])]  #: later bars blind
+
+
+def test_an_hours_signal_never_reads_a_later_bar() -> None:
+    hours = _hours(SERIES)
+    closed = hours[31].start  #: the hour of bar 30 is over, bar 31's is not
+    (buy,) = [s for s in _newest(LINE, hours, closed) if s.rule == RULE]
+    assert (buy.event, buy.day, buy.levels.stop) == (Event.BUY, hours[30].start, Decimal("7.95"))
+    assert "1h bar of 2026-03-03 06:00 UTC" in buy.words and " 1h 2026-03-03 06:00 " in buy.name
+    assert not _mine(_newest(LINE, hours, closed - timedelta(minutes=1)))  #: bar 30 not shut
+    #: B3: what is said up to an hour is the same with and without the bars after it
+    assert _newest(LINE, hours, closed) == _newest(LINE, hours[:31], closed)
+    told = [s for s in _signals(LINE, hours) if s.day <= hours[30].start]
+    assert told == list(_signals(LINE, hours[:31]))
