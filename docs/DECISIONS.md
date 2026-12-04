@@ -3631,3 +3631,11 @@ rule as a catalogue row only, which the ladder already reads as a rule (lab.ladd
 names as the rules' one home. Chosen (c): all its files are RUNGS', no guard moves, and no desk twin is added only to
 be deleted. money-connors7 and R-MONEY-67 are dropped; rungs-reproduce is after: rungs-double-7.
 Check: gate: rungs-double-7
+
+## 2026-12-04 - MONEY: restop moves the zoo's stop on the zoo's side (money-zoo-stops, step 3)
+First of step 2's order of work. `restop.move` now sends `zoo=True` for a buy whose id is a zoo rule's (`orders.is_zoo`), so a
+zoo-held line's stop moves on the zoo side and the desk's stop on the same ticker is untouched (the broker already keeps the
+two apart). Options: (a) pass `zoo` always (breaks `test_rounds_restop`, outside this claim); (b) pass it only for the zoo.
+**(b)**, behaviour for desk lines unchanged. Still 10% under each fill: no stop is loosened.
+Remains: `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one; held for `money-fees-measured`.
+Check: gate: money-zoo-stops

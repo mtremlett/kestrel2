@@ -13,15 +13,15 @@ from desk import book
 from desk.book_parts import keep
 from desk.broker import Restopping
 from desk.lines import Line
-from desk.orders import stop_under
+from desk.orders import is_zoo, stop_under
 
 
 def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
     symbol, with the new level. A level already kept is not sent again, so a step run twice
-    moves nothing. A line with no stop resting is left to the day's list (day._bare). Kill
-    switch on: nothing is sent."""
+    moves nothing. The stop moved is the side's of the buy (zoo or desk). A line with no stop
+    resting is left to the day's list (day._bare). Kill switch on: nothing is sent."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
@@ -43,7 +43,7 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     moved: dict[str, Decimal] = {}
     for symbol, (name, level) in due.items():
         if symbol in resting:
-            broker.restop(symbol, level)
+            broker.restop(symbol, level, **({"zoo": True} if is_zoo(name) else {}))
             kept[name] = level
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])
             moved[symbol] = level

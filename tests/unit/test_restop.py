@@ -3,14 +3,16 @@ its stop there, and the next step moves it to 10% under the fill's own price, on
 
 from __future__ import annotations
 
+from dataclasses import astuple
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-from desk import book, day, restop, venues
-from desk.broker import Pretend
+from desk import book, book_parts, day, restop, venues
+from desk.broker import Fill, Pretend
 from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
@@ -72,3 +74,20 @@ def test_a_stops_row_for_a_line_sold_to_nothing_is_history_and_never_sent(tmp_pa
     assert restop.move(tmp_path, broker, [LINE]) == {} and sends == []
     assert broker.resting_stops() == {}, "no stop was rested on a line held at 0"
     assert book.levels(tmp_path) == {"1-stop": Decimal("8.1")}, "the history is left as it was"
+
+
+def test_a_zoo_held_lines_stop_is_moved_on_the_zoo_side_and_a_desks_on_the_desks(
+    tmp_path: Path,
+) -> None:
+    """Two sides rest apart (zoo-own-side): each level goes to its buy's side."""
+    fills = [
+        Fill("x-1", "d-zoo_a-1", "A", 5, Decimal(10), DAYS[0]),
+        Fill("x-2", "d-rule-1", "B", 5, Decimal(10), DAYS[0]),
+    ]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    broker = Mock()
+    broker.stops.return_value = [("A", 5), ("B", 5)]
+    lines = [LINE, Line("B", "LSE", "GBP", 1)]
+    assert restop.move(tmp_path, broker, lines) == {"A": Decimal(9), "B": Decimal(9)}
+    sides = {c.args[0]: c.kwargs for c in broker.restop.call_args_list}
+    assert sides == {"A": {"zoo": True}, "B": {}}
