@@ -76,8 +76,6 @@ def judge(
 
     Every setting tried is a trial, so a family count below the settings in hand is refused.
     """
-    if trials < len(tried):
-        raise ValueError(f"row {row}: {trials} trials for {len(tried)} settings tried")
     verdict = plateau.choose(grid, tried).verdict
     line = f"{verdict.key.cell.line.symbol}.{verdict.key.cell.line.venue}"
     return _judged(row, line, grid, tried, trials, walk, rerun, TICKER)
@@ -122,6 +120,8 @@ def _judged(
     kind: str,
 ) -> Winner | Refused:
     """The plateau's centre of one surface, put through every test after costs."""
+    if trials < len(tried):
+        raise ValueError(f"row {row}: {trials} trials for {len(tried)} settings tried")
     centre = plateau.choose(grid, tried)
     verdict = centre.verdict
     if not centre.passed:

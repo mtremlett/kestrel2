@@ -108,5 +108,7 @@ def test_a_setting_winning_on_one_line_is_never_generic() -> None:
     flat = {s: _verdict(FAIL, str(s), "ISF", (0, 7300)) for s in _tried()}
     one = trawl_board.generic("row", GRID, {"VUSA": _tried(), "ISF": flat}, 49, _walk, lambda v: v)
     assert isinstance(one, Refused) and "ticker-specific" in one.reason and "VUSA" in one.reason
+    with pytest.raises(ValueError, match="trials for 49 settings"):
+        trawl_board.generic("row", GRID, both, 3, _walk, lambda v: v)
     with pytest.raises(ValueError, match="1 lines pooled"):
         trawl_board.generic("row", GRID, {"VUSA": _tried()}, 49, _walk, lambda v: v)
