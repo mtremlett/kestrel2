@@ -1,16 +1,24 @@
 """ladder_preflight - THE SET RUNNER'S PRE-FLIGHT (L20): each line a set's cells read, its own (or
 its proxy's) and its market's, read once; a gap in a line's bars refuses the set, a day with no
 pound rate is its cell's named reason. Split out of `lab/ladder.py` (O79), which runs it before
-anything is written; it never imports the ladder."""
+anything is written; it never imports the ladder. `refusals` is EPON's rehearsal (no cell run),
+`python -m lab.ladder_preflight` the runner's call at each landing (rungs-epon-preflight-seconds)
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+import importlib
+import os
+import re
+import sys
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
+from functools import lru_cache
+from pathlib import Path
 
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import folds, market, rung
+from lab import folds, market, progress, rung
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, _resolve
@@ -104,3 +112,63 @@ def _priced(bars: Bars, pounds: Rates, rule: str, todo: Sequence[Cell]) -> Bars:
         return held
 
     return read
+
+
+#: EPON's gate in `docs/PLAN.md`: the set starts once each box its `after:` names is ticked.
+GATE = "rungs-epon-first"
+
+
+def refusals(plan: str, todo: Sequence[Cell], bars: Bars, known: Named) -> tuple[str, ...]:
+    """Why set EPON would not start on main now, each named, without running a cell: each open
+    (or missing) box of its gate, each gap in the lines it reads (a hole the greenkeeper named
+    is left out, as the set leaves it, `holed`), the pool not importable. Empty: it would start."""
+    note = re.search(rf"\{{id:\s*{GATE};[^}}]*?after:([^;}}]+)", plan)
+    if note is None:
+        return (f"the plan holds no gate box {GATE}",)
+    ticked = {box.key: box.ticked for box in progress.boxes(plan)}
+    said = [
+        f"the gate's box {one} is {'missing' if ticked.get(key) is None else 'open'}"
+        for one in (one.strip() for one in note[1].split(","))
+        if not ticked.get(key := f"id:{one}")
+    ]
+    read, lines = lru_cache(maxsize=8)(bars), dict[tuple[Line, date, date], list[Cell]]()
+    for one in todo:  #: a line's window at a time, its bars (and its market's) read once
+        lines.setdefault((one.line, one.start, one.end), []).append(one)
+    for cells in lines.values():
+        left = holed(cells, read, known)
+        said += folds.gaps(inputs([one for one in cells if one not in left], read))
+    return tuple(dict.fromkeys([*said, *_pool()]))  #: a market beside many lines, said once
+
+
+def _pool() -> list[str]:
+    """The pool not importable, named, never passed over: the set could not start it."""
+    try:
+        importlib.import_module("lab.ladder_pool")
+    except ImportError as why:
+        return [f"the pool cannot be imported: {why}"]
+    return []
+
+
+def main(env: Mapping[str, str], plan: Path = Path(progress.PLAN)) -> int:
+    """The runner's call at each landing: EPON's cells on the store's lines (`ladder_set_epon`),
+    their `refusals` one a line, or that it would start; 1 when it would not."""
+    if pool := _pool():  #: the set's own modules import the pool: named before they are
+        sys.stdout.write(pool[0] + chr(10))
+        return 1
+    from lab import ladder_set_epon, members  # it imports this module
+    from lab.ladder_epon import eponymous
+    from lab.ladder_survivors import survivors
+
+    if not env.get("KESTREL2_DATA"):
+        sys.exit("ladder_preflight: KESTREL2_DATA names no data folder, so EPON has no store")
+    home = Path(env["KESTREL2_DATA"])
+    make, _, held = ladder_set_epon.store(home)
+    todo, _ = survivors(eponymous(), held, members.RECORDS)
+    text = plan.read_text("utf-8")  # bounded: one repository document, as `progress` reads it
+    said = refusals(text, todo, make(), market.named(home))
+    sys.stdout.write(chr(10).join(said or ("EPON would start",)) + chr(10))
+    return int(bool(said))
+
+
+if __name__ == "__main__":
+    sys.exit(main(os.environ))

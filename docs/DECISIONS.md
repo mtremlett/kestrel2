@@ -3671,6 +3671,28 @@ ported from the predecessor's leverage list, O234) waits for a desk/lines.py slo
 data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops, and the A/B/C grade sizing, come after
 EPON's run.
 Check: gate: money-drawdown-stop
+## 2026-12-04 - PAPER: conformance beside the zoo, route (c) by each side's stops: built, BLOCKED by blind review (paper-conformance-beside-zoo)
+
+**Options.** (c) as carded: read each side's shares live from its own resting stops (`reports.covered`), the run's door
+taking the desk's and zoo's stop shares off each holding, `placing.on` taking the run's off for the desk's and zoo's
+doors, `Paper._before` ignoring the run's stop, `tape.share` as broker less the run's book, `_plain` barring only a
+working order that is no stop. Built green (f16c023a: fast check, mypy, the four #2912 findings as tests). (b) is
+closed (the zoo holds all seven US lines).
+**Decided: not landed** (his "always go with recommended"; blind review, Fable, of f16c023a: BLOCK). Why:
+1. A leftover whose stop sold on a line the desk or zoo holds fewer shares of than the run's book bars every later run:
+   the book is collected only after the overlap return, so it stays stale (`conformance.trade`, `tape.share`).
+2. `_raised` sizes its above-market stop from the account remainder, not the run's book: while the zoo's own sale has
+   its stop cancelled and its market order working (up to 120 s), the run reads the zoo's share as its own and rests a
+   stop over it, which sells it: the account goes short and the desk's agreement test halts buying.
+3. A side's stops are its shares only while it holds exactly one held stop: with the run's buy part-filled, two run
+   stops during a swap, or its stop cancelled for its sale, `placing.on` misreads the desk's shares (5 read as -13 or
+   23); `Paper.restop` then rests a desk stop over shares it does not hold until the desk's next send.
+The broker lists one holding per line, so two sides cannot be told apart from the account alone. The fix needs the run's
+shares from its own fills (collected before every read), no line a neighbour has an order on mid-run, and one place
+sizing stops from a book, not the account (pattern 20): `desk/book.py`, `desk/restop.py`, `desk/conformance_parts.py`
+and `desk/day.py` as well as this claim. **Next.** Re-card with those files claimed; until then a market whose every
+plain line the zoo holds is a failed run, as before.
+Check: gate: paper-conformance-beside-zoo
 
 ## 2026-12-04 - rungs-reproduce claims the EPON test its run needed; EPON stays behind every rungs box (his ruling)
 His words (4 Dec 13:4x, via chat 501): "fix the issue now and at source"; then (14:0x): "please ensure there are no more
@@ -3702,6 +3724,17 @@ money-slippage-at-the-fill leaves EPON's gate: it needs each fill's time in the 
 desk/book_parts2.py), a measurement only, while the figure EPON prices with is set by money-cost-not-below-measured,
 which stays in the gate (failure pattern 21: a claim too narrow from the start).
 Check: gate: rungs-epon-first
+
+
+## 2026-12-04 - A fall of 15% from the high refuses every new desk entry; the golden run re-pinned (his ruling)
+His words (4 Dec 11:5x, AG-05 as amended): "at most 15% below the high", "limit drawdown with excellent use of stops". The one
+pre-trade gate (`orders.gate`, `_within_standing`) refuses a buy while the book's pounds below its high (`Standing.fall`) are at or
+past `Settings.peak_fall` of the capital (15%); sales and stops pass, the zoo keeps its own standing. The golden run
+(`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved, re-pinned as canon B5 asks: fills 68 to 30, round trips 34 to 15,
+the run's profit 1204.66 to 294.30 pounds, its costs 368.55 to 168.08; the market yardstick 783.73 unchanged. Why: the fixture's
+book falls past 15% of its capital below its high and then takes no new entry, so half its trades are never made. The figure is the
+fixture's, never evidence of an edge. The 1,500-pound told alert (`day_told.PEAK_FALL`) is retired: he is told by the gate's own figure and limit, 'DRAWDOWN HALT'. Blind review found the gate has no release once the book is flat; options: a window on the high or a reset when flat (both rejected: each frees a book still falling by a slow bleed, the very thing his words forbid), or the halt stays until he lifts it (chosen: safe, and his words give no reset; a release he can give is the next box, never a guess). He is told the halt is permanent.
+Check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not
 
 ## 2026-12-04 - EPON's last verdict-changers carded; three met boxes ticked; stamp duty never waits on the ISA swap (his ruling)
 His words (4 Dec 14:0x, via chat 501): "can write all cards we need for epon? can we tick all cards for epon?" and

@@ -327,7 +327,7 @@ def _orders(
         sent.append(answer)
     _yields(root, broker, settings, (day, tell), decided, archive, sent)  #: none without the zoo
     _alert(root, day, settings, tell)
-    _peak_fall(root, day, tell)
+    _peak_fall(root, day, settings, tell)
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
