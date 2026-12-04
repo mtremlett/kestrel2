@@ -3580,12 +3580,12 @@ gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a
 Check: gate: rungs-epon-first
 
 ## 2026-12-04 - G10: a ruling names its check (coordinator builder)
-His agreement G10: every register row names the check that fails on its breach. 99 sections here cited his
-ruling and 95 named no check that exists. `test_every_new_ruling_names_its_check` judges each `## ` section
+His agreement G10: every register row names the check that fails on its breach. 100 sections here cited his
+ruling and 99 named no check that exists. `test_every_new_ruling_names_its_check` judges each `## ` section
 alone: one citing his ruling must carry `Check: tests/<file>.py::test_<name>` (file and function must exist),
 `Check: gate: <box-id>` (a docs/PLAN.md box) or `Check: drive: <name>`; those on main without one may fall,
 never rise, and any Check naming what does not exist fails. Driven (A7): a planted section "the zoo trades on
-Sundays (his ruling)" with no Check failed "rulings with no named check: 95 on main, 96 now"; with
+Sundays (his ruling)" with no Check failed "rulings with no named check: 99 on main, 96 now; new: [the plant]"; with
 `Check: tests/unit/test_day.py::test_the_zoo_trades_on_sundays` it failed "defines no
 test_the_zoo_trades_on_sundays"; with `Check: gate: zoo-sundays`, "is no box of docs/PLAN.md"; removed, green.
 Four rulings given their checks (EPON's wait, the pinned tools, the loss limits, the named hole): 95 owed.
