@@ -695,3 +695,6 @@ Options: A, `pnl.report` takes the record's profit as an optional argument and k
 
 ### 2026-12-03 — delete the unused Trading 212 client for room (#2951)
 Options: delete `desk/t212.py` (172 lines, no caller, rebuildable from git for the open Trading 212 box) or `records_kept.py` (94 lines, runner wiring pending). Took t212.py, the only dead module of 100+ lines. R-MONEY-85 declined: it edits MONEY's `desk/broker.py` and `desk/book_parts2.py`.
+
+### 2026-12-04 — the held-back paper-watcher order stays out of paper-conformance-reference (#3157)
+Options: fold the held-back order into the box (outside its claim, `tests/unit/test_conformance.py` only), or leave it. Left: it needs a `desk/` deletion card, which runner ops arranges.
