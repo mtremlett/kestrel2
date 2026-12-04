@@ -286,6 +286,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       plants a second writer on the ATTACHed hot db, or a hot table grown past a day (NEW scanning it, pattern 26), and
       the roll ends inside its budget or names the holder; the holder found from the code, never a longer timeout, a retry
       or a sleep. A third fix on `keeper_live.roll` (G13): the session records the mechanism in FAILURE_PATTERNS 13
+      Done in #3146 (roll searches hot bars by key, 65 s to 14 s) and #3156 (second-writer check). Watch for 'no end after 240 seconds'; a smaller roll window is next if 14 s under load is too slow.
       {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
@@ -482,6 +483,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] The full research universe, 5,000 and more, once the grid's first pass works
       Built (#1788): 1,066 lines after the S&P 400 and 600 (docstring corrected, #1814). Remains: the Russell 1000/2000 lists from a published source, added in lab/universe.py once the grid's first pass runs clean (grid-week showed 2,810 cells failing an hour on 22 Nov); no ticker is written from memory.
       Done in #2605: IHG corrected to the London pound line; IAD and JMGI retired (broker names neither). Remains: IHG resolving at the broker, seen at the next greenkeeper pass.
+      Done in #3158: RUSSELL adds 1,481 US lines from iShares' IWB/IWM holdings (3 Dec 2026), the research list 3,541. Remains: the broker's answer for each new line (greenkeeper); the 5,000 target is not reached.
       {id: data-full-universe; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-research-home; waits: 2026-11-29; check: tests/unit/test_lab_universe.py::test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list}
 - [x] Every research line is one the broker can name
       The broker answers "No security definition" for three research lines (IAD, IHG, JMGI; 29 Nov), so their
