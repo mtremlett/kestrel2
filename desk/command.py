@@ -30,6 +30,7 @@ no check named the account, nothing was left working or filled, and the account 
 from __future__ import annotations
 
 import os
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -180,6 +181,29 @@ def _pound(desk: Desk, today: date) -> str:
     return f"a dollar is £{rate['USD']}, kept for the day ({how})"
 
 
+NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason to stop
+UNBUILT = (
+    "the whole check on main",
+    "one SimCity world",
+    "the rungs' known answers",
+    "a canary bar across two sources",
+    "the lines' checksums",
+)
+JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+
+
+def _record(root: Path, file: str) -> str:
+    """The last line of a record the desk's other jobs keep: "not run" if none, an error if red."""
+    path = root / file
+    last = ""
+    if path.exists():
+        with path.open(encoding="utf-8") as kept:
+            last = next((row.strip() for row in reversed(deque(kept, 1))), "")
+    if last.startswith("RED"):
+        raise ValueError(last)
+    return last or "not run"
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the
@@ -195,6 +219,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
+        *((name, partial(_record, root, file)) for name, file in JOB_RECORDS),
+        *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
     ready, wrong = list[str](), list[str]()
     for name, probe in probes:
@@ -203,9 +229,10 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
     head = f"PREFLIGHT {today:%a %d %b}: "
+    red = any(w.startswith(name) for w in wrong for name, _ in JOB_RECORDS)
     if wrong:
         fine = "; ".join(ready) or "nothing"
-        return False, f"{head}NOT READY. {'; '.join(wrong)}. Ready: {fine}."
+        return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 
