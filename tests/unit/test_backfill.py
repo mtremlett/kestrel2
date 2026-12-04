@@ -121,6 +121,31 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     assert doors == [paper.Door(history.CLIENT)]
 
 
+def test_a_silent_gateway_on_one_line_is_that_days_refusal_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+
+    def gather(lines: tuple[object, ...], *_: object) -> dict[object, list[Bar]]:
+        if lines[0] is ISF:
+            raise TimeoutError("timed out")
+        return {lines[0]: [bar(FRIDAY, "601")]}
+
+    monkeypatch.setattr(history, "gather", gather)
+    monkeypatch.setattr(history, "priced", lambda _h, _n, got, _d: got)
+    asks = backfill.ordered(
+        backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC)),
+        lambda *_: [bar(LOST, "10")],
+    )
+    wrote, named = backfill.fill(path, [(ISF, LOST), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {LOST}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"] and not named
+    refusal = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))(ISF, LOST)
+    assert isinstance(refusal, Refused) and f"ISF {LOST}" in refusal.reason
+
+
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
     tmp_path: Path,
 ) -> None:
