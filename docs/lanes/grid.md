@@ -379,3 +379,8 @@ Options and choices, each with his "always go with recommended":
 - Board: the winner's trial count is passed in as the whole family's (`trials.family`), not recomputed; the refusal when it is below the settings tried lives in the shared judge step, so ticker and generic boards refuse alike (#2994, #3013).
 - "Generic" needs at least 2 lines winning alone (options: a majority, or 2); took 2, the gate's "one line only". The pooled line is labelled ALL (#3013).
 - Restarting the grid week job and re-dating grid-week's wait is runner ops' alone, outside every claim here; left to them.
+
+### 2026-12-04 — the transfer rung judges behind reproductions (#3194)
+
+- Decided: `lab/transfer.py` takes the ladder's door (`history_bars.reader`) and makes each rule's reproductions once via `ladder_parts._made`, as montecarlo does.
+- Restarting the grid week job and re-dating grid-week's wait is runner ops' alone (his "always go with recommended"), outside the claim; taken as recommended and left under Remains.
