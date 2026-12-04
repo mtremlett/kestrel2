@@ -31,7 +31,7 @@ def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
     rests = {s: Decimal(old) for s, (_, old) in held.items()}
 
     class Broker:
-        stops = staticmethod(lambda: tuple((s, 1) for s in rests))
+        sides = staticmethod(lambda: (tuple((s, 1) for s in rests), ()))
         restop = staticmethod(lambda s, level: sent.append((s, level)))
 
     for venue in ("LSE", "US", "LSE"):  #: the last round finds the levels kept

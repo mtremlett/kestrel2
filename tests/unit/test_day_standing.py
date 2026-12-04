@@ -559,9 +559,9 @@ class _Stops:
     def __init__(self) -> None:
         self.moved: list[str] = []
 
-    def stops(self) -> tuple[tuple[str, int], ...]:
-        """ZOOX's stop rests."""
-        return (("ZOOX", 1),)
+    def sides(self) -> tuple[tuple[tuple[str, int], ...], ...]:
+        """ZOOX's stop rests, on the zoo's side."""
+        return (), (("ZOOX", 1),)
 
     def restop(self, symbol: str, *_: object) -> None:
         """Keep the symbol moved."""
