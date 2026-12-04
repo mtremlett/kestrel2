@@ -16,9 +16,40 @@ from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
 from desk.lines import Line
-from desk.orders import ZOO, ZOO_DAY, Order, Refused, Sale, Settings, cost, order_id_of, size
+from desk.orders import (
+    ZOO,
+    ZOO_DAY,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    cost,
+    order_id_of,
+    size,
+)
 from desk.store import Bar
 from desk.strategy import Action, Decision
+
+ZOO_ATRS, ATR_DAYS = (
+    Decimal(2),
+    14,
+)  #: a zoo rule that declares no stop rests 2 ATR(14) under its price
+
+
+def zoo_level(bars: Sequence[Bar]) -> Decimal | None:
+    """THE ZOO RULE'S OWN STOP (his 3 Dec: ATR, not a blind 10%): 2 ATR(14) of the line's bars
+    under the last close, the ATR the mean true range of the last 14; None while the bars are
+    too few or the level would not be above zero. Only the zoo's path asks (SimCity's money path
+    never runs the zoo); `size` keeps the 10% (orders.stop_under) as the
+    floor, so it only tightens."""
+    if len(bars) <= ATR_DAYS:
+        return None
+    ranges = [
+        max(b.high - b.low, abs(b.high - a.close), abs(b.low - a.close))
+        for a, b in zip(bars[-ATR_DAYS - 1 : -1], bars[-ATR_DAYS:], strict=True)
+    ]
+    level = bars[-1].close - ZOO_ATRS * sum(ranges, Decimal(0)) / ATR_DAYS
+    return level if level > 0 else None
 
 
 def _yields(
@@ -83,7 +114,9 @@ def _zoo(
                 answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
             else:
                 close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(root, broker, d, line, close, day, tell, sent, rates)
+                answer = _zoo_buy(
+                    root, broker, d, line, close, day, tell, sent, rates, archive[line]
+                )
             book.chain(root, made, answer)
             sent.append(_answer(root, day, answer))
 
@@ -113,9 +146,11 @@ def _zoo_buy(
     tell: book.Tell | None,
     round_: Sequence[book.Sent],
     rates: Mapping[str, Decimal],
+    bars: Sequence[Bar],
 ) -> book.Sent:
     """A zoo rule's buy: one share, refused as the desk's own buy is (a line the desk holds stays
-    refused: the zoo's sale would sell its shares), sized on the zoo's side, within its pounds."""
+    refused: the zoo's sale would sell its shares), sized on the zoo's side, within its pounds,
+    its stop 2 ATR under it (zoo_level)."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
     if no := refusal(root, name, line, held):
@@ -125,7 +160,7 @@ def _zoo_buy(
             name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
         )
     try:
-        order = replace(size(d, line, *price, ZOO_DAY, mine), quantity=1)
+        order = replace(size(d, line, *price, ZOO_DAY, mine, level=zoo_level(bars)), quantity=1)
         if full := _zoo_full(root, order, rates):
             raise Refused(full)
     except Refused as refused:

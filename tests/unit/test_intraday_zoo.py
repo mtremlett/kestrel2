@@ -6,20 +6,24 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Sequence
+from dataclasses import astuple
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
+from unittest.mock import Mock
 
 import pytest
 
-from desk import bars, intraday, venues
+from desk import bars, book, book_parts, day_zoo, intraday, orders, restop, venues
+from desk.broker import Fill
 from desk.grimes import GRIMES
 from desk.intraday import ZOO, Regime, Span
 from desk.lines import Line
 from desk.rollup import Candle
 from desk.spans import Five
-from desk.strategy import STRATEGIES, Action
+from desk.store import Bar
+from desk.strategy import STRATEGIES, Action, Decision
 
 DAY, NEXT = date(2026, 11, 16), date(2026, 11, 17)
 Row = tuple[float, float, float, float] | tuple[float, float, float, float, int]
@@ -229,3 +233,27 @@ def test_a_us_half_day_sells_a_day_trader_before_its_early_close() -> None:
         Action.SELL,
         Action.HOLD,
     ]
+
+
+def test_a_zoo_buy_rests_the_stop_its_own_rule_declares(tmp_path: Path) -> None:
+    """A zoo rule that declares none rests 2 ATR(14) under its price, 10% the floor (3 Dec)."""
+    days = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:16]
+    bars_ = [Bar(on, Decimal(100), Decimal(101), Decimal(99), Decimal(100), 10**7) for on in days]
+    assert day_zoo.zoo_level(bars_) == Decimal(96), "ATR 2, so two of them under the 100 close"
+    assert day_zoo.zoo_level(bars_[:14]) is None, "fifteen bars make the first ATR(14)"
+    assert day_zoo.zoo_level([dataclasses.replace(b, high=Decimal(300)) for b in bars_]) is None
+    line = Line("A", "LSE", "GBP", 1)
+    buy = Decision("zoo_a", "A", days[-1], Action.BUY)
+    sized = orders.size(buy, line, Decimal(100), Decimal(1), orders.ZOO_DAY, {}, level=Decimal(96))
+    assert sized.stop == Decimal(96), "tighter than the 10% floor of 90"
+    fill = Fill("x-1", "d-zoo_a-1", "A", 1, Decimal(100), days[0])
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, astuple(fill)])
+    (tmp_path / book.STOPS).write_text("stop,level\nd-zoo_a-1-stop,96\n", encoding="utf-8")
+    assert restop.move(tmp_path, Mock(), [line]) == {}, "the rule's level is kept, not loosened"
+    gapped = dataclasses.replace(fill, price=Decimal(95))
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, astuple(gapped)])
+    sent = Mock()
+    sent.sides.return_value = [[], [("A", 1)]]
+    assert restop.move(tmp_path, sent, [line]) == {
+        "A": Decimal("85.5")
+    }, "a gap under it: the floor"
