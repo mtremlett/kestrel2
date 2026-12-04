@@ -9,12 +9,15 @@ from decimal import Decimal
 
 import pytest
 from test_lab_folds import _verdict, _window
+from test_lab_reproduce import AT_CLOSE, _figure
+from test_lab_reproduce import _bars as _author
 from test_lab_rung import POUND, SHAPE, TEN_K, _bars, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, folds, luck, regime, rung, trials
+from lab import cell, folds, luck, regime, reproduce, rung, trials
 from lab.regime import Replay, Replayed, Tag
+from lab.reproduce import Fill
 
 AAPL = next(line for line in LINES if line.symbol == "AAPL")
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
@@ -129,3 +132,19 @@ def test_a_replay_that_could_show_nothing_is_refused_as_a_fault_in_the_test() ->
         gap = {day: name for day, name in weather.items() if day != bars[5].day} | bad
         with pytest.raises(ValueError, match=f"{bars[5].day} has no regime"):
             _judge(bars, gap)
+
+
+def test_a_rule_with_its_authors_figure_on_file_is_replayed_once_handed_its_reproduction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every replay is judged by the first rung, so each waits for the reproduction (O240)."""
+    figure = _figure(Fill.CLOSE, *AT_CLOSE)
+    monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+    bars, made = _walk(0, EDGE, -EDGE), reproduce.reproduce(figure, _author())
+    weather = _weather(bars, "fair", "foul")
+    with pytest.raises(ValueError, match="no verdict before its published result"):
+        _judge(bars, weather)
+    found = regime.judge(_window(bars), bars, TEN_K, POUND, weather, 2, (made,))
+    assert {v.reproduced for v in found.trials} | {r.verdict.reproduced for r in found.periods} == {
+        (made,)
+    }
