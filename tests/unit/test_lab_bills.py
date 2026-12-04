@@ -30,8 +30,14 @@ def test_a_monthly_rate_table_is_a_line_from_1901_naming_each_source() -> None:
         GOOD.replace("3.5", "-1"),
         GOOD.replace("commercial paper", " "),
         GOOD.replace("1900-12-01,3.0,proxy\n1901-01-01", "1901-01-02"),
+        GOOD.replace("1900-12-01,3.0,proxy\n1901-01-01", "1901-02-01"),
+        GOOD.replace("1901-02-01", "1901-01-01"),
+        GOOD.replace("3.5", "Infinity"),
+        GOOD.replace("3.5", "abc"),
+        GOOD.replace("3.5", "1e9"),
+        GOOD.replace("1901-01-01,3.5,commercial paper", "1901-01-01,3.5"),
     ],
 )
 def test_a_gap_a_bad_rate_or_a_late_start_is_refused(bad: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"19\d\d-\d\d-\d\d|does not begin"):
         bills.monthly(bad)

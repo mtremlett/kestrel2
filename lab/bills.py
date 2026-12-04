@@ -10,10 +10,12 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from io import StringIO
 
 from lab.shiller import JANUARY_1901
+
+MOST_PERCENT = Decimal(100)
 
 
 @dataclass(frozen=True)
@@ -34,13 +36,29 @@ def monthly(text: str) -> list[Month]:
             continue
         if day.day != 1 or (months and _number(day) != _number(months[-1].day) + 1):
             raise ValueError(f"{day} is not the month after the one before it")
-        rate, source = Decimal(row["Rate"]), row["Source"].strip()
-        if rate < 0 or not source:
-            raise ValueError(f"{day} has a rate or source that cannot be")
-        months.append(Month(day, rate, source))
+        months.append(Month(day, _rate(day, row.get("Rate")), _source(day, row.get("Source"))))
     if not months or months[0].day != JANUARY_1901:
         raise ValueError(f"the table does not begin at {JANUARY_1901}")
     return months
+
+
+def _rate(day: date, cell: str | None) -> Decimal:
+    """A finite rate from 0 to 100 percent, or a refusal naming the month."""
+    try:
+        rate = Decimal(cell or "")
+    except InvalidOperation:
+        raise ValueError(f"{day} has a rate that is not a number: {cell!r}") from None
+    if not rate.is_finite() or not 0 <= rate <= MOST_PERCENT:
+        raise ValueError(f"{day} has a rate outside 0 to {MOST_PERCENT} percent: {rate}")
+    return rate
+
+
+def _source(day: date, cell: str | None) -> str:
+    """The month's named source, or a refusal naming the month."""
+    source = (cell or "").strip()
+    if not source:
+        raise ValueError(f"{day} names no source")
+    return source
 
 
 def _number(day: date) -> int:
