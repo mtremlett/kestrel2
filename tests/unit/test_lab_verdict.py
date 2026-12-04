@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, ROOM, VUSA, eased_off  # noqa: F401 - used by name
 
+from desk.command import CAPITAL
 from desk.store import Bar
 from lab import deflated, ladder, market, shuffle, verdict
 from lab.cell import Cell
@@ -138,11 +139,11 @@ def test_a_line_too_young_to_have_traded_is_too_young_and_no_fault() -> None:
 
 
 def test_resampled_drawdowns_are_parts_of_the_capital_and_drawn_the_same_again() -> None:
-    #: +500 and -500 drawn twice: a fall of 0, 500, 500 or 1,000 pounds, of 10,000 capital
-    both = [Decimal(500), Decimal(-500)]
+    #: +5% and -5% of the capital drawn twice: a fall of 0, 5, 5 or 10% of it
+    both = [CAPITAL / 20, -CAPITAL / 20]
     assert verdict.drawdowns(both, "a trial") == {"median": 0.05, "p95": 0.1}
     assert verdict.drawdowns(both, "a trial") == verdict.drawdowns(both, "a trial")
-    assert verdict.drawdowns([Decimal(-1000)], "x") == {"median": 0.1, "p95": 0.1}
+    assert verdict.drawdowns([-CAPITAL / 10], "x") == {"median": 0.1, "p95": 0.1}
 
 
 @OFF
