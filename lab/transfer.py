@@ -32,10 +32,11 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, history_bars, ladder, plateau, rung, sweep
-from lab.batch import Failed
+from lab import batch, history_bars, ladder, ladder_parts, plateau, rung, sweep
+from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
+from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
 
 LABEL = "PRE-REVIEW"
@@ -116,11 +117,13 @@ def study(kinds: Sequence[Family], lines: Sequence[Line], score: Score) -> Study
     return Study(tuple(rows), fits, bare)
 
 
-def scorer(path: Path, kept: Path, rates: Rates) -> Score:
+def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
     """The first rung's verdict on a strategy and a line, its bars from the history database
     at path, its cell kept in the sweep's journal of that line under kept, over the ladder's
-    one window."""
+    one window. A rule judged behind its authors' figures is judged behind its reproductions,
+    made once from the ladder's door."""
     settings = Settings(CAPITAL)
+    behind: dict[str, tuple[Reproduction, ...]] = {}
 
     bars = sweep.reader(path)
 
@@ -131,7 +134,8 @@ def scorer(path: Path, kept: Path, rates: Rates) -> Score:
             (outcome,) = batch.run([todo], bars, sweep.journal(kept, line))
             if isinstance(outcome, Failed):
                 return None
-            return rung.judge(outcome, bars(line), settings, rates)
+            made = ladder_parts._made(name, behind, door)
+            return rung.judge(outcome, bars(line), settings, rates, made)
         except ladder.FAILED:
             return None  # a line whose bars or rates cannot judge it is counted, not guessed
 
@@ -169,7 +173,11 @@ def main(argv: Sequence[str]) -> None:
     root, kept, data = (Path(folder).resolve() for folder in argv[:3])
     lines = sweep.held(root)
     with sweep.alone(kept):
-        done = study(families(), lines, scorer(data / LIVE, kept, history_bars.pounds(data)))
+        done = study(
+            families(),
+            lines,
+            scorer(data / LIVE, kept, history_bars.pounds(data), history_bars.reader(data)),
+        )
     page, rows = report(done, len(lines))
     (data / FOLDER).mkdir(parents=True, exist_ok=True)
     for suffix, text in ((".md", page), (".json", json.dumps(rows, indent=1))):
