@@ -3691,3 +3691,15 @@ here): Tiered fees (desk/orders_parts.py:33 says fixed pricing), R-MONEY-84 (a d
 3-pound minimum as 3 of its own currency), the risk-free rate in the lab's Sharpe (R-MONEY-65), total return in the
 ladder (bars.total_return unused in lab), and the lab's SPY read from lines.REFERENCE before data-isa-twins moves it.
 Check: gate: rungs-epon-first
+
+## 2026-12-04 - EPON's stalled gate boxes claim the files their runs needed (his ruling)
+His words (4 Dec 13:4x, via chat 501): "what needs to happen to accelerate this?" and (14:0x) "rungs must be best in
+class and all ready before we start ladder testing with the epon set." Decided, from each box's last run (runs.jsonl):
+money-drawdown-stop claims tests/scenes/test_scenes.py and docs/DECISIONS.md, because its gate moves the pinned golden
+run (68 trades to 30) and a golden changes only with its plain-English reason (B5); money-cost-not-below-measured claims
+tests/unit/test_lab_slippage.py and docs/DECISIONS.md, whose test pins the old 0.05% figures in a DECISIONS quote.
+money-slippage-at-the-fill leaves EPON's gate: it needs each fill's time in the ledger (desk/broker.py,
+desk/book_parts2.py), a measurement only, while the figure EPON prices with is set by money-cost-not-below-measured,
+which stays in the gate (failure pattern 21: a claim too narrow from the start).
+Check: gate: rungs-epon-first
+
