@@ -32,6 +32,20 @@ def test_waits_for_ten_months_of_month_ends() -> None:
     assert _trades([*range(100, 110), 120]) == {20: Action.BUY}  # the tenth arrives: in
 
 
+def test_a_monthly_bar_is_its_own_month_end() -> None:
+    # one bar a month: ten flat month-ends, the 11th (110) is over its average 101: BUY on that
+    # bar itself, not a month later; the 12th (90) is under its average 100: SELL on it
+    bars = [
+        Bar(date(2020 + m // 12, m % 12 + 1, 28), *(Decimal(c),) * 4, 1)
+        for m, c in enumerate([*[100] * 10, 110, 90, 90])
+    ]
+    got = decide({"X": bars})
+    assert {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD} == {
+        10: Action.BUY,
+        11: Action.SELL,
+    }
+
+
 def test_declares_no_holding_period_and_says_why() -> None:
     # his ruling 21 Nov: each rule's hold limit is its own sell logic's; stated, no time stop
     assert "Holding period: none" in eponymous_faber_tactical.__doc__

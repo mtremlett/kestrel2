@@ -17,7 +17,8 @@ measures the rule itself, after costs, on the desk's own data. Secondary sources
 THE DESK'S READING: the template shows a rule one daily bar at a time, and the last bar of a
 month is known to be so only when the next month's first bar arrives. So the month-end close is
 judged on that first bar: the decision is made one session after the paper's, on the same
-information. Nothing between month-ends changes it.
+information. Nothing between month-ends changes it. On a monthly line (bars over 20 days
+apart) each bar is its month's only bar, so it is judged at its own close.
 Holding period: none. The sale is the month-end close under its 10-month average alone; the
 paper gives no day limit, so none is declared.
 
@@ -37,6 +38,8 @@ from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timefram
 NAME = "faber_tactical"
 #: the paper's months of average
 MONTHS = 10
+#: days between bars beyond which the line is monthly (no daily line goes three weeks unquoted)
+MONTHLY_GAP = 20
 
 
 class FaberTactical:
@@ -48,12 +51,22 @@ class FaberTactical:
         self._ends = _Window(MONTHS)
         self._previous: Bar | None = None
         self._wants = False
+        self._monthly = False
 
     def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the template's signature; this rule ignores the position
         """Shown the next bar after its close: whether to be in the market from here."""
         previous = self._previous
         self._previous = bar
-        if previous is not None and (previous.day.year, previous.day.month) != (
+        if previous is None:
+            return self._wants
+        if (bar.day - previous.day).days > MONTHLY_GAP:
+            # a bar a month apart: each bar is its month's only bar, so its own month-end
+            if not self._monthly:
+                self._ends.add(previous.close)
+                self._monthly = True
+            self._ends.add(bar.close)
+            self._wants = self._ends.full and bar.close > self._ends.mean()
+        elif not self._monthly and (previous.day.year, previous.day.month) != (
             bar.day.year,
             bar.day.month,
         ):
