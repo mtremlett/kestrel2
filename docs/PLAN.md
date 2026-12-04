@@ -1710,7 +1710,9 @@ his PC with the desk's own client id (222), never 4001.
       and this file) reads one side's shares and stops, so a desk or zoo stop is sized from its own side, never the
       whole account. Acceptance is #2912's four review findings, each a test: a failed run on a held line never
       bars a later run; a desk or zoo stop firing mid-run leaves the run's shares read right; the run's stop never
-      blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). A6 blind review (money path)
+      blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). Remains (#3052, route (c) by stops BLOCKED
+      again, f16c023a; code reverted): the run's shares from its own fills, collected before every read; claim also
+      desk/book.py, desk/restop.py, desk/conformance_parts.py and desk/day.py. A6 blind review (money path)
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, desk/placing.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, tests/unit/test_placing.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
@@ -1781,7 +1783,8 @@ his PC with the desk's own client id (222), never 4001.
       O231 (4), the line said READY on 30 Nov-4 Dec with the deep run and the quality record red; a red last deep or
       quality record names itself and turns the line NO-GO, a missing one is named "not run". Gate, written first: a
       morning line missing any of the five names is refused by the test, and a planted red deep record turns a green
-      morning NO-GO
+      morning NO-GO. Owed by the jobs: the deep run and quality jobs must write `desk/deep.record` and `desk/quality.record`
+      (a RED line when red); until then the line says "not run" (#3162; R-PAPER-52, R-PAPER-53)
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
 - [ ] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       tests/unit/test_conformance.py takes SPY from LINES (its refusal step, its listings); SPY and QQQ leave LINES for

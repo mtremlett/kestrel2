@@ -882,6 +882,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2775 paper-settle-before-check ticked: check, settle, check; not yet seen on a real run. |
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2789 paper-conformance-beside-zoo BLOCKED: blind review rejected the change (reverted); needs a wider claim, R-PAPER-50. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3157 paper-conformance-reference (box open, named test missing): conformance tests take SPY from REFERENCE and size shares from the plan, passing at both capitals. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
