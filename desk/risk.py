@@ -17,9 +17,10 @@ class Standing:
     day_loss: Decimal  #: the last published session's loss
     week_loss: Decimal  #: since the week's open
     new_lines: int
+    fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
 
     def __post_init__(self) -> None:
-        if min(self.day_loss, self.week_loss) < 0 or self.new_lines < 0:
+        if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
             raise ValueError(f"a standing of {self}: losses and new lines are never below nothing")
 
 
@@ -35,6 +36,17 @@ def loss_limit(standing: Standing, capital: Decimal, day: Decimal, week: Decimal
                 f"the {name}-loss limit: {lost} pounds lost {when}, the limit "
                 f"{share:.0%} of the capital of {capital} ({capital * share} pounds)"
             )
+    return None
+
+
+def fall_limit(standing: Standing, capital: Decimal, share: Decimal) -> str | None:
+    """Whether the book stands at or past its share of the capital below its highest point
+    (AG-05), in words, or None while it is nearer the high."""
+    if standing.fall >= capital * share:
+        return (
+            f"the fall limit: {standing.fall} pounds below the book's highest, the limit "
+            f"{share:.0%} of the capital of {capital} ({capital * share} pounds)"
+        )
     return None
 
 

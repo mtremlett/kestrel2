@@ -13,7 +13,7 @@ import pytest
 from desk import halt, orders
 from desk.lines import Line
 from desk.orders import Order, Refused, Settings
-from desk.risk import Standing
+from desk.risk import Standing, fall_limit
 
 TEN_K = Settings(capital=Decimal(10_000))
 NOW = datetime(2025, 11, 17, 10, tzinfo=UTC)
@@ -25,8 +25,15 @@ def _buy(symbol: str) -> Order:
     )
 
 
-def _standing(day: int = 0, week: int = 0, lines: int = 0) -> Standing:
-    return Standing(Decimal(day), Decimal(week), lines)
+def _standing(day: int = 0, week: int = 0, lines: int = 0, fall: int = 0) -> Standing:
+    return Standing(Decimal(day), Decimal(week), lines, Decimal(fall))
+
+
+def test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not() -> (
+    None
+):
+    assert fall_limit(_standing(fall=1499), TEN_K.capital, TEN_K.peak_fall) is None
+    assert "fall limit" in str(fall_limit(_standing(fall=1500), TEN_K.capital, TEN_K.peak_fall))
 
 
 def test_the_gate_refuses_past_a_loss_limit_or_a_fifth_new_line_and_buys_under_all_three() -> None:

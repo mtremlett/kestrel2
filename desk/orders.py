@@ -63,6 +63,9 @@ class Settings:
     day_loss: Decimal = Decimal("0.04")
     week_loss: Decimal = Decimal("0.10")
     new_lines: int = 4
+    #: AG-05 as amended (his 4 Dec ruling): "at most 15% below the high"; at or past this share of
+    #: the capital below the book's highest point the gate refuses every new entry.
+    peak_fall: Decimal = Decimal("0.15")
     #: R-RUNNER-158 (docs/DECISIONS.md): the most of the capital one underlying market may
     #: control, a leveraged line counted at its exposure; past it the gate refuses a buy.
     underlying: Decimal = Decimal("0.40")
@@ -76,6 +79,8 @@ class Settings:
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
             raise ValueError(f"a capital of {self.capital} pounds")
+        if not 0 < self.peak_fall <= 1:
+            raise ValueError(f"a fall limit of {self.peak_fall}")
         if self.correlation <= 0:
             raise ValueError(f"a correlation cap of {self.correlation}")
         if not (0 < self.day_loss <= self.week_loss <= 1) or min(self.new_lines, self.lines) < 1:
