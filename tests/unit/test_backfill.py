@@ -96,6 +96,26 @@ def test_the_pounds_gaps_are_filled_from_the_fed_and_a_day_it_lacks_is_named(
     assert backfill.fill_pound(path, table, date(2020, 1, 10))[0] == []
 
 
+def test_a_silent_broker_on_one_line_is_named_and_the_next_source_fills_it(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+
+    def broker(line: object, day: date) -> list[Bar]:
+        if line == ISF:
+            raise TimeoutError("30 s")
+        return [bar(day, "601")]
+
+    asks = backfill.ordered(broker, lambda _line, day: [bar(day, "10")])
+    wrote, named = backfill.fill(path, [(ISF, LOST), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {LOST}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"] and not named
+    silent = backfill.fill(
+        path, [(ISF, date(2025, 10, 22))], backfill.ordered(broker, lambda *_: []), TODAY
+    )
+    assert "no answer for ISF 2025-10-22 within its wait (30 s)" in silent[1][0]
+
+
 def test_the_brokers_pence_are_turned_into_pounds_on_entry() -> None:
     pence = Bar(FRIDAY, Decimal("7791"), Decimal("7823"), Decimal("7626"), Decimal("7716"), 9)
     pounds = Bar(FRIDAY, Decimal("77.91"), Decimal("78.23"), Decimal("76.26"), Decimal("77.16"), 9)

@@ -45,6 +45,15 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
 
 
+def _answer(ask: Ask, line: Line, day: date) -> store.Answer:
+    """A source that gives no answer in its wait is that day's refusal, naming line, day and wait
+    (failure pattern 20: one silent step never stops the job); the next source is asked."""
+    try:
+        return ask(line, day)
+    except TimeoutError as silent:
+        return Refused(f"no answer for {line.symbol} {day} within its wait ({silent})")
+
+
 def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
     """The sources in their order: the broker, local Stooq (when a folder is given), the archive."""
     near = ((Source.STOOQ_DAILY, local),) if local else ()
@@ -63,7 +72,7 @@ def fill(
             continue
         why = []
         for source, ask in asks:
-            got = _accepted(path, line, day, ask(line, day), today)
+            got = _accepted(path, line, day, _answer(ask, line, day), today)
             if isinstance(got, Bar):
                 with bars.writing(path, source) as opened:
                     opened.days(line, [got])
