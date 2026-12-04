@@ -236,7 +236,9 @@ def _priced(
         if line.currency not in rates
     ) + tuple(
         Fault(
-            symbol, f"its price is not tradeable (live {live.get(symbol)}), so nothing sent for it"
+            symbol,
+            f"its price is not tradeable (close {archive[line][-1].close}, live {live.get(symbol)})"
+            ", so nothing sent for it",
         )
         for symbol, line in due.items()
         if line.currency in rates and not _sane(archive[line][-1].close, live.get(symbol))

@@ -554,3 +554,22 @@ def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_p
     assert day.publish(
         tmp_path / "d2", MARKET, stray, Settings(Decimal(10_000)), DAYS[21]
     ).mismatches == ("Y",)
+
+
+@pytest.mark.parametrize("close", [Decimal(0), Decimal(-1)])
+def test_one_lines_bad_close_is_named_and_every_other_line_trades(
+    tmp_path: Path, close: Decimal
+) -> None:
+    """A line whose last close is 0 or below is refused like a bad live price (R-MONEY-89)."""
+    before = {line: tuple(b for b in bars if b.day < DAYS[21]) for line, bars in ARCHIVE.items()}
+    odd = list(before)[1]
+    before[odd] = (*before[odd][:-1], replace(before[odd][-1], close=close))
+    broker = Pretend(ARCHIVE, {})
+    broker.open(DAYS[21])
+    sent = day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [
+        b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == odd.symbol
+    ]
+    assert len(listed) == 1 and "price" in listed[0].reason
+    assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
+    assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
