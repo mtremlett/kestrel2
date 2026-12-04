@@ -14,7 +14,7 @@ from desk import book, halt, handpark, paper
 from desk.broker import Broker
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
-from desk.orders import Order, Refused, Sale, Settings, is_zoo, strategy_of
+from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Standing
 
 
@@ -81,9 +81,19 @@ def _send(
 
 
 def _sold(root: Path, day: date, zoo: bool) -> set[str]:
-    """The lines one side (orders.is_zoo) sold on day, by its rule or its stop."""
+    """The lines one side sold on day, by its rule or its stop: the zoo's (orders.is_zoo) or the
+    desk's own (the incubation's is apart: _sold_any)."""
+    return _sold_by(root, day, "zoo" if zoo else "desk")
+
+
+def _sold_any(root: Path, day: date) -> set[str]:
+    """The lines any side sold on day: the zoo's, the incubation's and the desk's."""
+    return _sold_by(root, day, "zoo", "inc", "desk")
+
+
+def _sold_by(root: Path, day: date, *sides: str) -> set[str]:
     return {
         f.symbol
         for f in book.fills(root)
-        if f.day == day and f.quantity < 0 and is_zoo(f.order_id) == zoo
+        if f.day == day and f.quantity < 0 and book.kind(f.order_id) in sides
     }
