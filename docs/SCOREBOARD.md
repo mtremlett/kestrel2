@@ -317,6 +317,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3093 money-drawdown-stop step 1: fall in Standing, 15% share in Settings; gate refusal waits on the golden re-pin. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3095 money-trend-reference met by test: the US index line is read from REFERENCE. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3101 money-trend-reference ticked: its test renamed to the plan check's name, no behaviour change. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
