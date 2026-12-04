@@ -228,7 +228,24 @@ def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
     _choose(tmp_path, {LINE.symbol: RULE, other.symbol: None})
     post = Mock(side_effect=range(1, 100))
     words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
-    (said,) = [call.args[0] for call in post.call_args_list]  #: one rule, one line: one BUY
+    (said,) = [c.args[0] for c in post.call_args_list if " zoo " not in c.args[0]]  #: one BUY
     assert said.startswith(f"🟡 {LINE.symbol} (3x) buy signal") and "rule breakout 20/10" in said
     assert said.endswith(f"NOT proven (luck 0.48) · {hand_signals.UNJUDGED}")
     assert f"no chosen rule: {other.symbol} " in words
+
+
+def test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message(
+    tmp_path: Path,
+) -> None:
+    other = universe.WATCHLIST[1]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(other, SERIES[:31])
+        opened.timed(other, "1h", _hours(SERIES[:31]))
+    _choose(tmp_path, {other.symbol: None})
+    post = Mock(side_effect=range(1, 100))
+    hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
+    said = [call.args[0] for call in post.call_args_list]
+    (zoo,) = [w for w in said if "rule zoo breakout 20/10 " in w]  #: the zoo's, on the day only
+    assert zoo.startswith(f"🟡 {other.symbol} buy signal $12.00 (daily bar Wed 4 Feb)")
+    assert zoo.endswith(f"{hand_signals.ZOO_FIGURE} · {hand_signals.UNJUDGED}")
+    assert all("rule zoo " in w for w in said)  #: no chosen rule: the zoo's words alone
