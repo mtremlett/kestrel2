@@ -13,11 +13,13 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from itertools import product
+from itertools import combinations, product
+from math import comb
 
-from lab.spec import Spec
+from lab.spec import MOST_FILTERS, Spec
 
 BUDGET = 100_000  #: settings a pass may hold, the stop overlays counted
+LEAST_FILTERS = 3  #: a combination's fewest filters (its most is the spec's)
 
 
 class Preset(enum.Enum):
@@ -75,3 +77,18 @@ def settings(spec: Spec, preset: Preset, seed: int) -> tuple[Setting, ...]:
         if len(made) > BUDGET:
             raise ValueError(f"spec {spec.name}: {preset.name.lower()} is over {BUDGET} settings")
     return tuple(made)
+
+
+def combos(blocks: Sequence[str], seed: int) -> tuple[tuple[str, ...], ...]:
+    """INDICATOR_COMBO's sets: every set of 3 to 5 distinct filter blocks, once each, in a seeded
+    order; each set is a trial, crossed with every stop overlay, so more than the budget is
+    refused by name (never cut), and so are fewer than 3 distinct blocks."""
+    names = sorted(set(blocks))
+    if len(names) != len(blocks) or len(names) < LEAST_FILTERS:
+        raise ValueError(f"combos: {len(blocks)} blocks, need {LEAST_FILTERS}+ distinct")
+    sizes = range(LEAST_FILTERS, MOST_FILTERS + 1)
+    if sum(comb(len(names), k) for k in sizes) * len(Overlay) > BUDGET:
+        raise ValueError(f"combos of {len(names)} blocks are over {BUDGET} settings")
+    sets = [c for k in sizes for c in combinations(names, k)]
+    random.Random(seed).shuffle(sets)  # noqa: S311 - a repeatable draw, not a secret
+    return tuple(sets)

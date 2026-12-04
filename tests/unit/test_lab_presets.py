@@ -41,3 +41,15 @@ def test_a_pass_over_budget_is_refused_by_name_never_cut() -> None:
         presets.settings(_kell(span, []), Preset.EXHAUSTIVE, 1)
     quick = presets.settings(row, Preset.QUICK, 1)
     assert all(s.values[0] < s.values[1] for s in quick)
+
+
+def test_combos_are_three_to_five_filters_under_the_budget() -> None:
+    blocks = [f"b{i}" for i in range(8)]
+    sets = presets.combos(blocks, 1)
+    assert len(sets) == len(set(sets)) == 56 + 70 + 56
+    assert all(3 <= len(s) <= 5 and len(set(s)) == len(s) for s in sets)
+    assert sets == presets.combos(blocks, 1) != presets.combos(blocks, 2)
+    assert len(sets) * len(Overlay) <= presets.BUDGET
+    for bad in (blocks[:2], ["a", "a", "b", "c"], [f"b{i}" for i in range(30)]):
+        with pytest.raises(ValueError, match="combos"):
+            presets.combos(bad, 1)
