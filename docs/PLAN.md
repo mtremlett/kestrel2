@@ -709,6 +709,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
       Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
+- [ ] FAULT, ALL PAPER TRADING STOPPED since 14:40 Fri 4 Dec (O247): every desk-day round fails on one line, `ValueError:
+      IDTL: 0 stops and 0 shares, none moved` (desk/placing_parts.py `moved`, from `Paper.restop`, from `desk/restop.py`
+      `move`). Coordinator 563's reading, to be proven by the test first: `move` asks `broker.stops()` of BOTH sides
+      and sends a line whose newest buy is one side's when only the OTHER side's stop rests on it (`symbol in resting`),
+      so the side asked holds no stop and its shares are all covered. Fix at the source: `move` sends a restop only for
+      a line with a stop resting on the buy's own side; never catch the ValueError, never special-case IDTL. One line
+      never stops the day (pattern 20). {id: money-restop-own-side; files: desk/restop.py, tests/unit/test_restop.py,
+      docs/DECISIONS.md; check: tests/unit/test_restop.py::test_a_line_whose_stop_rests_only_on_the_other_side_is_not_moved}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
       fill (3 Dec: SGLN 54.96 to 49.46, EQQQ 513.39 to 462.05, IITU 34.66 to 31.19), the daily rules' figure. Measure
