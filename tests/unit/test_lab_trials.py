@@ -177,6 +177,7 @@ def test_a_stop_part_way_loses_no_whole_line_and_damage_is_refused(register: Pat
     #: a whole line that is no trial is damage, and is never counted around
     asked = three[: three.index(b", ")]
     damage = [b"not a trial", b"5", b'{"trial": "one"}', b'{"question": "never", "trial": "one"}']
+    damage += [b'{"question": "f", "family": []}', b'{"question": "f", "family": [" x"]}']
     ends = b', "trial": null}|, "trial": " "}|, "trail": 1}|, "trial": "x", "more": 1}|}'
     for line in (*damage, *(asked + end for end in ends.split(b"|")), b'{"question": " "}'):
         register.write_bytes(whole + line + b"\n")
@@ -187,3 +188,19 @@ def test_a_stop_part_way_loses_no_whole_line_and_damage_is_refused(register: Pat
     with pytest.raises(RuntimeError, match="another process"):
         trials._append(register, whole[:-1], [{"question": "late"}])  # noqa: SLF001 - the stale read itself
     assert register.read_bytes() == whole
+
+
+def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> None:
+    trials.enter(register, ASKED, [f"rule {n} on a line" for n in range(400)])
+    six = (*(c.strategy for c in FIVE[1:]), "hand drawn", "hand_drawn[n=2]")
+    trials.ask(register, LONDON, family=six)
+    assert trials.enter(register, LONDON, [*NAMES[1:], "hand drawn on VUAG", six[5]]) == 6
+    (charged,) = trials.correct(register, LONDON, [_on(FIVE[1], 9, 0.008)])
+    assert charged.trials == 6 and trials.count(register, ASKED) == 400
+    #: a rule outside the family is never entered under it, and the family is fixed once
+    with pytest.raises(ValueError, match="not of the family"):
+        trials.enter(register, LONDON, [NAMES[0]])
+    eleven = [f"r{n}" for n in range(11)]
+    for late, why in ((["rule 3", "new"], "tried before"), (eleven, "1 to 10")):
+        with pytest.raises(ValueError, match=why):
+            trials.ask(register, "a family registered after its run", family=late)
