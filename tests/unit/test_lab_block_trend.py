@@ -19,6 +19,8 @@ from lab.fast_bands import Params
 #: Stack: EMA2 12.5 > EMA3 12 > EMA4 11.5 on the 4th bar, then EMA2 10.83 < EMA3 11 (broken).
 #: Over: EMA3 11 under 12, 10 over 9, 11.5 under 13.
 #: Off: EMA3 10, then 7.5 for a close of 5 (a third under); 8 for a close of 6 (25%: not more).
+#: RSI2 (Wilder): gains 0.5, 1.25, 0.625, 2.31 against losses 0.5, 0.25, 1.625, 0.81, so 50,
+#: 83.3, 27.8, 74: over 60 on the 3rd and 5th bars, from under it on the bar before.
 KNOWN: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     ("ema_cross_over", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [3]),
     ("ema_cross_under", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [4]),
@@ -28,6 +30,8 @@ KNOWN: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     ("close_over_ema", {"n": 3}, [10, 11, 12, 9, 13], [2, 4]),
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 5, 13], [3]),
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 6], []),  #: exactly 25%: not more
+    ("close_under_ema_stop", {"n": 3}, [10, 11, 12, 9, 13], [3]),
+    ("rsi_cross_over", {"n": 2, "pct": 60}, [10, 11, 10, 12, 9, 13], [3, 5]),
 )
 ST: Params = {"n": 10, "mult": Decimal(3)}
 #: MACD (Appel): the line, EMA2 less EMA3, is -0.5, 0.33, -0.64 on the crosses' series above.
@@ -52,6 +56,8 @@ GOLDEN: tuple[tuple[str, Params], ...] = (
     ("close_over_ema", {"n": 20}),
     ("close_off_ema", {"n": 20, "pct": 3}),
     ("adx_over", {"n": 14, "pct": 25}),
+    ("close_under_ema_stop", {"n": 20}),
+    ("rsi_cross_over", {"n": 14, "pct": 50}),
 )
 
 
