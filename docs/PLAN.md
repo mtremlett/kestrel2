@@ -529,19 +529,19 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       324 hourly as the guaranteed floor, rising toward 270, 810 and 3,240 only as far as a
       measured ramp on the paper port allows (every request counted with its error codes;
       any pacing refusal halves the rate); daily bars for every ticker (DAT-01, DAT-05)
-      (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, and desk/lines.py with its test, for the lines beyond today's twenty; two runs stopped on it, real_loop)
+      (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, for the lines beyond today's twenty (the master's part is carded apart, coordinator 555); two runs stopped on it, real_loop)
       Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Remains: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
       Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Remains: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
       NEXT, first (coordinator 423, Mon 30 Nov; his words 09:5x, "Please add the other ten into the zoo please", for
       AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU, superseding his 29 Nov 12:4x "studied ... never traded"):
-      each `STUDIED` line in desk/lines.py records its ISA status from a cited source (the issuer's page or the
+      each `STUDIED` line in the master records its ISA status from a cited source (the issuer's page or the
       broker's contract details, quoted with the date read; never guessed: a line that cannot be shown is marked
       unknown and named); `POLLED_LINES` takes the studied lines so their bars are hot; `keeper.POLLED`'s floors come
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
       `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
-      (coordinator 549, Fri 4 Dec: set aside 5 endings holding desk/lines.py, one of its 3 slots, so R-RUNGS-21 could not be carded;
+      (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
       narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
       ISA status is lines.py work and is carded again when a lines.py slot frees.)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
@@ -2238,7 +2238,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; the other five wait on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
@@ -2346,7 +2346,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       coordinator 551): test_lab_ladder.py counts and picks from LINES (its PUBLISHED x LINES count, its named lines), as
       do the known-answer and EPON ladder tests; SPY and QQQ leave LINES for lines.REFERENCE, so each reads them from
       REFERENCE and counts only traded lines. Gate, written first: the ladder tests pass with SPY and QQQ absent from LINES
-      {id: rungs-reference-lines; files: tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_known_answer.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder.py::test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines}
+      {id: rungs-reference-lines; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_known_answer.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder.py::test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines}
 - [ ] **A pre-registered family is charged only its own trials** (O231 (2), coordinator 545, 4 Dec; canon B6): a family
       of at most ten rules registered before any run is corrected for luck by its own trial count, never the whole
       register's. Gate, written first: a family of six beside a register of 400 is charged six
