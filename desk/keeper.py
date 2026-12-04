@@ -283,8 +283,10 @@ def keep(
     series: Sequence[Line] = (*REFERENCE, *ADJUSTED, POUND),
     broker: Broker | None = None,
     back: Ask[datetime, tuple[Five, ...]] = keeper_live.recent,
+    every: Sequence[Line] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses among it."""
+    """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses among it.
+    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now!r} is not a moment in UTC")
     idle = not any(venues.sessions(venue, now.date(), now.date()) for venue in venues.RULES)
@@ -295,8 +297,9 @@ def keep(
     )
     if (home / HOT).is_file():
         keeper_live.roll(home / HOT, now - keeper_live.RECENT)  # this week's bars, not tonight's
-    for venue in sorted({line.venue for line in lines}):
-        mine = [line for line in lines if line.venue == venue]
+    daily_lines = lines if every is None else every
+    for venue in sorted({line.venue for line in daily_lines}):
+        mine = [line for line in daily_lines if line.venue == venue]
         ask = _within(daily, clock, ends)
         kept = _refresh(home / HOT, home / DAILY / venue, mine, now, ask, idle, broker)
         if kept is not None:
@@ -349,7 +352,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         ask = live.minutes(home, home / HOT, client=live.POLLED_CLIENTS[minutes])
         done = [polled(home, now, minutes, ask)]
     else:
-        done, missed = keep(home, now, TRADED, broker=broker or history.daily(now, home=home))
+        done, missed = keep(
+            home, now, TRADED, broker=broker or history.daily(now, home=home), every=POLLED_LINES
+        )
         done += rolled(home / HOT, TRADED, now)
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
