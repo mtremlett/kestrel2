@@ -1271,12 +1271,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
-      line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail
-      lab/hand_signals.py already tells him; one home for the ATR, never a second copy), sent only when higher than the
+      line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail the hand signals already tell
+      him; the ATR read from the desk's one home that money-atr-stop-risk-size builds, never a second copy; desk/ may
+      not import lab/, coordinator 553), sent only when higher than the
       stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops). Sizing from the stop's distance is
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
       chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
-      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
+      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops, money-atr-stop-risk-size; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
 - [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
       stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
@@ -1285,12 +1286,21 @@ day's trading and reconciliation are built, and any broker can stand behind them
       ATR carries it), and shares = 0.5% of CAPITAL (zoo 0.1%) / (entry - stop), capped by the line's room; his "£1000"
       is the money at risk per trade, never a fixed-pound stop. Gate, written first: a 3LGO buy at 68.74 with ATR 5.04
       rests its stop at 58.66 and buys 116 shares (1,170 / 10.08) on a capital of 234,000
-      {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
+      {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop, paper-capital-234k; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
 - [ ] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551): the risk of a
       position is its shares x (price - its resting stop); the one pre-trade gate refuses a new entry whose risk would
       take the book's open risk past 3% of CAPITAL; stops and sales still go through. Gate, written first: a fourth
       position that takes open risk past 3% is refused, one that stays under is not
       {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py; after: money-atr-stop-risk-size; check: tests/unit/test_risk.py::test_a_new_entry_past_three_percent_open_risk_is_refused}
+- [ ] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
+      take-profits", DECLINED 29 Nov "needs risk-based sizing first" and never re-carded; coordinator 553): no code in
+      desk/ takes a profit; the levels live only as messages to him (the hand signals). With R the buy price less its
+      first stop (money-atr-stop-risk-size), TP1 sells a third at +1R and moves the rest's stop to the buy price, TP2
+      sells a third at +2R, the last third leaves by its rule or its stop; R from the stop the desk rested (one
+      home, never a second copy), the book stays the sum of fills, the stop never moves down. Gate, written
+      first: one holding walked through +1R (a third sold, stop at the buy price), +2R (a third sold) and the rule's
+      exit, its shares and stop matching at each step
+      {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-stop-risk-size, money-stop-ratchet; check: tests/unit/test_restop.py::test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy}
 - [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
@@ -1653,19 +1663,25 @@ his PC with the desk's own client id (222), never 4001.
       at step 10 of 199 reads '9 of 199 steps passed, 190 not run', never '198 of 199' (O105/O109, coordinator 318,
       28 Nov: #2496 landed with its blind review BLOCKED on this, so the box stays open; #2496 built the stalled-read line and the 'N of M' tally, but the check named below does not exist yet. done: #2512 the early-stopped count, #2568 its test)
       {id: nogo-line-names-cause; files: desk/command.py, tests/unit/test_command*.py; check: tests/unit/test_command.py::test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran}
+- [ ] **The paper desk trades his pot's size: 234,000 pounds** (O233 (1) / O237 (3), his ruling 4 Dec 11:5x: "set the
+      paper capital to the money you actually plan to trade", "i have £234,000 in my pot right now"; carded by
+      coordinator 553, drafted by 547 and never landed): the desk's one capital, desk/command.py CAPITAL, is 10,000
+      pounds, so every size, limit and A-GATE figure is judged on a pot 23 times smaller than his. CAPITAL becomes
+      234,000; every limit is already a share of it (orders.Settings), so nothing else moves. Paper only: live capital
+      stays his hard line. Gate, written first: CAPITAL is the ruling's 234,000 and the day-loss limit the gate reads is
+      4% of it, 9,360 pounds
+      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [ ] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
       halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
       canary bar across two sources, or the lines' checksums. Each is named in the line by its result, or "not
       built" when it is not; an unbuilt item never turns the line NOT READY (one item never stops the desk,
-      pattern 20), a built one that fails does. Gate, written first: a morning line missing any of the five
-      names is refused by the test
+      pattern 20), a built one that fails does. Merged in (coordinator 553, PAPER's two desk/command.py slots, G30):
+      O231 (4), the line said READY on 30 Nov-4 Dec with the deep run and the quality record red; a red last deep or
+      quality record names itself and turns the line NO-GO, a missing one is named "not run". Gate, written first: a
+      morning line missing any of the five names is refused by the test, and a planted red deep record turns a green
+      morning NO-GO
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
-- [ ] **The pre-flight is NO-GO while the last deep or quality record is red** (O231 (4), coordinator 545, 4 Dec): the
-      morning line said READY on 30 Nov-4 Dec with the deep run and the quality record red. A red last record names
-      itself and turns the line NO-GO; a missing one is named "not run". Gate, written first: a planted red deep record
-      turns a green morning NO-GO
-      {id: paper-preflight-red-deep; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-names-all; check: tests/unit/test_command.py::test_a_red_deep_or_quality_record_turns_the_preflight_no_go}
 - [ ] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       tests/unit/test_conformance.py takes SPY from LINES (its refusal step, its listings); SPY and QQQ leave LINES for
       lines.REFERENCE, so the tests read a refused line from REFERENCE or use a line that stays. Gate, written first: the
@@ -2548,12 +2564,12 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
-- [ ] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
+- [x] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
       with its sessions, hours since first start, cost and ending, red past 3 sessions or 2 hours; an idle slot beside a READY box and a set-aside box shown; conformance shows the
       switch's current state and streak, never an old fault's text as if current. Its drive fails first on a planted
       card of four sessions shown green, and a planted old fault shown as the switch
       {id: runner-card-hourly; files: runner:hourly.py, drives:drive_cardhourly.py; check: drives:drive_cardhourly.py}
-- [ ] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
+- [x] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
