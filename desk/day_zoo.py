@@ -13,7 +13,7 @@ from pathlib import Path
 from desk import book, intraday, strategy, trend
 from desk.broker import Broker
 from desk.day_parts import standing
-from desk.day_send import _answer, _holders, _send, _sold, refusal
+from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import ZOO, ZOO_DAY, Order, Refused, Sale, Settings, cost, order_id_of, size
@@ -30,13 +30,14 @@ def _yields(
     archive: Mapping[Line, Sequence[Bar]],
     sold: list[book.Sent],
 ) -> None:
-    """THE ZOO YIELDS (his 22 Nov): a line a desk rule buys today that a zoo rule holds is first
-    sold out of the zoo, under its rule's id, intended, chained and added to the round's (sold)."""
+    """THE ZOO AND THE INCUBATION YIELD (his 22 Nov; #2843): a line a desk rule buys today that a
+    zoo or an incubating rule holds is first sold out of that side, under its rule's id, intended,
+    chained and added to the round's (sold)."""
     (day, tell), lines = told, {line.symbol: line for line in archive}
     held, holders = book.positions(root), _holders(root)
     wanted = {d.symbol: d.day for d in decided if d.action is Action.BUY and d.symbol in held}
     for symbol, on in wanted.items():  #: once a line, dated as the buy: the paper door's session
-        if (holder := holders.get(symbol, "")).startswith(ZOO):
+        if (holder := holders.get(symbol, "")).startswith((ZOO, book.INC)):
             zoo = order_id_of(Decision(holder, symbol, on, Action.SELL))
             sale = Sale(zoo, lines[symbol], held[symbol], session=on)
             made = book.intend(root, zoo, (holder, symbol, on), archive[sale.line][-1])
@@ -119,7 +120,7 @@ def _zoo_buy(
     mine = book.side(root, held, name)
     if no := refusal(root, name, line, held):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold(root, day, True) | _sold(root, day, False):
+    if d.symbol in _sold_any(root, day):
         return book.Sent(
             name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
         )

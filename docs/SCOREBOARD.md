@@ -298,6 +298,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2830 money-epon-room built: seven eponymous files left desk/, about 560 lines of room. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2897 restored the deep SimCity one-read timeout carry. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2931 money-hold-limits closed by one gate test. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2896 O209 zoo costs and open trades kept out of the desk's day loss. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2942 R-RUNNER-585 met: SimCity scenario for the conformance-us "no plain line" stop. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2953 money-zoo-costs-apart met: the zoo no longer spends the desk's 200-pound day-loss limit. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2971 no box ticked: `day._stand_down` passes lines to `book.collect`; one of three callers now judges gaps. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
@@ -897,6 +901,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2814 GRID grid-trawl-tune95 ticked: workers' ceiling 95% of memory, load never stops the pass. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2921 grid-trawl-presets built: presets for the trawl, budget refused by name. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2946 grid-trawl-combos built; combos distinct, 3-5 long, within budget. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2961 grid-trawl-cell-span done; cells carry their timeframe. |
 
 ### RUNGS
 

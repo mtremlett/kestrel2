@@ -659,6 +659,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
+      Built in #2953 (not ticked: its check names no test the tree defines, and a box with Remains does not tick; the gate is test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss). Remains: carry a #2896-header record's zoo figure into the new column; a zoo side that cannot open counts 0; an INCUBATION side typed apart (incubation.py, orders.py); delete `_zoo_made` and the legacy path once the first new record's week has rolled.
 - [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
@@ -1611,18 +1612,18 @@ search over every rule of the spec book, at his ranges, on every line and all ei
 winners are plateau centres, never peaks, and go into the ladder. Every setting it tries is a trial the
 luck rung counts (canon B6). None of these boxes is handed out before Thursday's reset.
 
-- [ ] TRAWL, a cell names its timeframe: `Cell` carries its span, read through the one door, and its key
+- [x] TRAWL, a cell names its timeframe (#2961; remains: reading intraday bars through `history_bars.reader` into `run` belongs to grid-trawl-pass): `Cell` carries its span, read through the one door, and its key
       differs per span, so a 1h result is never mistaken for a daily one (LAD-13, BT-04). Gate: two cells
       that differ only in span have two keys, and each reads its own span's bars
       {id: grid-trawl-cell-span; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-trawl-bars-span; waits: 2026-12-03; check: tests/unit/test_lab_cell.py::test_a_cells_key_names_its_span}
-- [ ] TRAWL, presets: `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
+- [x] TRAWL, presets (#2921): `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
       ported as an idea from the predecessor's PRESET_RANGE_TARGETS (6, 10 and 20 values per dimension,
       spread evenly and seeded, both ends always in; exhaustive gives every value), with his stop overlays
       (none, fixed, support trail, ATR ratchet) crossed in. A pass's budget is 100,000 settings, and one
       over budget is refused by name, never cut silently (LAD-13). Gate: standard gives 10 values per
       dimension, the same ones twice, ends included
       {id: grid-trawl-presets; files: lab/presets.py, tests/unit/test_lab_presets.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_a_preset_spreads_its_values_evenly_ends_included}
-- [ ] TRAWL, combinations: `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
+- [x] TRAWL, combinations (#2946): `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
       book's filter blocks, seeded, under the same 100,000 budget, each set a trial (LAD-13). Gate: the
       combos are distinct, 3 to 5 long, and never more than the budget
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}

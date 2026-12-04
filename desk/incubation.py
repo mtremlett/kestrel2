@@ -12,16 +12,16 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 
 from desk import book, strategy, trend
+from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
 from desk.day_parts import standing
-from desk.day_send import _answer, _holders, _send, _sold, refusal
+from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
 from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
 
-INC = "inc_"  #: the front of every incubating rule's strategy name: its own line of the book
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
 MOST_OPEN = 2  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
@@ -38,8 +38,7 @@ class Incubated:
 
 def is_incubating(order_id: str) -> bool:
     """Whether the order, or the stop it left, is an incubating rule's."""
-    parts = order_id.split("-")
-    return len(parts) > 1 and parts[1].startswith(INC)
+    return book.kind(order_id) == "inc"
 
 
 def held(root: Path) -> dict[str, int]:
@@ -114,7 +113,7 @@ def _bought(
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
     if no := refusal(root, name, line, book.positions(root)):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold(root, day, True) | _sold(root, day, False):
+    if d.symbol in _sold_any(root, day):
         return book.Sent(
             name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
         )
