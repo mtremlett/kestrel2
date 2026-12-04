@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -226,3 +228,28 @@ def test_a_split_in_the_sessions_closing_price_is_one_finding_and_the_brokers_ba
     ].close == PRICE + Decimal("0.01")
     keep(LINE, "5m", (Candle(last, PRICE, PRICE + 1, PRICE, PRICE, 5, "ibkr"),))
     assert clashes(live, LINE, at) == ["VUAG 5m 2026-11-12 16:25: rolled and held differ"]
+
+
+def test_a_roll_holds_the_write_lock_for_one_batch_never_for_the_whole_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The greenkeeper rolls a line's whole history (O205): one round for all of it held the short
+    database for minutes, so every keeper round beside it failed. Each round holds a batch."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    keep(LINE, "1m", tuple(
+        Candle(open_ + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+        for n in range(30)))  # fmt: skip
+    monkeypatch.setattr("desk.history_write.BATCH", 2)
+    sizes: list[int] = []
+    write = bars.Round._write
+
+    def spy(self: bars.Round, put: str, line: Line, span: str, given: Iterable[Any]) -> int:
+        batch = list(given)
+        sizes.append(len(batch))
+        return write(self, put, line, span, batch)
+
+    monkeypatch.setattr(bars.Round, "_write", spy)
+    assert roll(live, LINE, open_ + timedelta(days=1)) > 6
+    assert max(sizes) <= 2
+    assert len(bars.five(live, LINE, open_, open_ + timedelta(hours=1))) == 6
