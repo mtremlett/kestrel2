@@ -1373,7 +1373,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
-      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
+      Claim widened (coordinator 586, 4 Dec 20:4x): the 19:35 run's cost fix turns four pinned costs in test_lab_rung.py red (RUNGS owns it: rungs-rung-costs-from-rates lands first, so they follow the rates) and moves the golden run, re-pinned with its reason in DECISIONS (desk approves, his 22 Nov); nothing loosened
+      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: rungs-rung-costs-from-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
 - [ ] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
       501, his 14:0x "rungs must be best in class and all ready before we start ladder testing with the epon set"): the
       desk's schedule is IBKR UK fixed pricing (desk/orders_parts.py:33) and a dollar-quoted London line pays the 3-pound
@@ -1778,7 +1779,8 @@ his PC with the desk's own client id (222), never 4001.
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
       Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Remains:
       the named check was never written (tick refused 19:07): it plants SPY and QQQ out of LINES and runs the conformance steps
-      {id: paper-conformance-reference; files: tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
+      Claim widened (coordinator 586, 4 Dec 20:4x): the 20:06 run wrote the check and saw it fail for the real reason, desk/conformance_parts.py:204/216 and desk/conformance.py:294 read SPY from LINES (StopIteration); those reads move to lines.REFERENCE
+      {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
 - [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
       buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
@@ -1792,6 +1794,12 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 7,000 lines (`BUDGET.json`, his ruling) when he merges the pull request that carries it.
 
 ### The grid lane's book
+
+- [ ] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
+      `lab/transfer.py` asks `rung.judge` without the rule's reproductions (line 134), so a reproduced rule never passes
+      the transfer rung; stress, regime and Monte Carlo already pass them (#3147, #3168). Gate, written first: a reproduced
+      rule's transfer verdict is judged behind its reproductions, made once from the ladder's door
+      {id: grid-transfer-reproductions; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_reproduced_rule_is_judged_behind_its_reproductions_on_transfer}
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
 first pass and the rest. (A cell names its line and venue, R-DATA-1: done in #73.) Order:
@@ -1903,6 +1911,12 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
+      four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
+      money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
+      out from `desk/orders_parts.py`'s rates, passing at today's and at doubled rates; no figure loosened
+      {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
+
 **Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
 each judged after costs, the two shown side by side, and the verdict given on the worst
 fold; every fold is a trial the luck rung counts (canon B6, AG-01).
@@ -1981,11 +1995,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
       lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
       Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; remains: R-RUNGS-61 (ladder hands the warm bars), R-RUNGS-62 (stress/regime/montecarlo/transfer pass reproductions), then the check
+      Claim widened again (coordinator 586, 4 Dec 20:4x): the 18:39 run named lab/transfer.py:134 as the last judge asked without the reproductions (montecarlo done, #3168); GRID owns it: grid-transfer-reproductions, this box after it
       Claim widened (coordinator 580, 4 Dec): the 18:2x and 19:0x runs both ended BLOCKED on lab/verdict.py, where the
       reproduce hard gate lives (`verdict.HARD_FAILS`); no open box claims it (540 of 800 lines); claimed with its test
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py, lab/verdict.py,
       tests/unit/test_lab_verdict.py, tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
-      after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
+      after: rungs-double-7, grid-transfer-reproductions; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
       judged by the loss limit when MONEY sets it (R-RUNGS-11); first run on real bars
