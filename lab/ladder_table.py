@@ -116,10 +116,11 @@ def baskets(
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
-                first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
+                reproduced = _made(rule, behind, bars)
+                first = verdict.ready(made, own, pounds, reproduced)
                 firsts.append(first)
                 if not first.refused:
-                    stresses.append(verdict.stress_answer(made, own, pounds))
+                    stresses.append(verdict.stress_answer(made, own, pounds, reproduced))
             except FAILED:
                 continue
         firsts = [first for first in firsts if not first.refused]
