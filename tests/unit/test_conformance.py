@@ -161,6 +161,11 @@ def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.Monkey
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
 
 
+def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = _plan(monkeypatch)
+    assert conformance.pretend(run) == _pretend(run.second.quantity)
+
+
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
     assert conformance.pretend(_plan(monkeypatch)) == _pretend(_plan(monkeypatch).second.quantity)
 
