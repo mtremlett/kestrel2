@@ -780,3 +780,8 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - A missing choice file. Options: (a) say every rule as before; (b) say nothing, quietly; (c) raise. Took (c): fail loudly (A4); (a) tells him unmeasured rules, (b) is a silent failure (pattern 10).
 - The file is read whole (a row a line, rewritten weekly).
 - A rule change between weeks. Options: (a) keep telling an already-sent trade's exits under its old rule; (b) only the chosen rule's events. Took (b) for now; the gap is open in STATUS.
+
+### 2026-12-04 — four copied bodies merged (#3051)
+- Gate threshold: ten syntax nodes. Options: the ratchet's 25, which misses three of the four copies; zero, which flags every one-line `raise NotImplementedError`; ten, which catches exactly the four named copies and nothing else. Took ten: it catches what the card names without busy work on trivial stubs.
+- How to share the box's methods. Options: assign the breakouts' functions as class attributes (mypy refuses on the self type); inherit `_Darvas`. Took inheriting: the lab's formation is a subclass of the breakouts' so its `n` stays a parameter.
+- intraday's `register` takes the tag and question as arguments, no defaults (canon A2: no defaults that mask a missing value).
