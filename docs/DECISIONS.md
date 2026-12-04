@@ -3569,6 +3569,19 @@ loosened. **Remains:** the build (a per-rule level carried on the order and kept
 `desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
 smaller than a rule's edge; the zoo stays a machinery test (B6).
 
+## 2026-12-04 - MONEY: the zoo's per-rule stop, what stands in its way (money-zoo-stops, step 2)
+His "always go with recommended" (13 Nov), taken on the runner-ops order that zoo-own-side's gap needs `desk/broker.py`
+and PAPER's files. Read on main: the broker already moves and cancels one side's stop (`Restopping.restop(symbol, level,
+zoo=False)`), so that gap is met; what is not: `restop.move` never passes `zoo`, so for a zoo-held line it would move the
+desk's stop (or raise), and `book.levels` keys a level by order id alone. A per-rule level on the zoo's order therefore
+needs, in order: `restop.move` side-aware (by `orders.is_zoo`), then `Order` carrying the rule's level, then each rule in
+`desk/intraday.py` declaring one. Options: (a) all in one pull request; (b) land nothing, hold; (c) record the order of
+work and land each in its own card. **(c).** (a) breaks the ten-minute card and mixes a restructure with a behaviour
+change (A8); (b) leaves the next session to re-derive this. Nothing is loosened: 10% stays the floor, and step 1's
+measure (0 of 66 exits by a stop) still says the build waits on `money-fees-measured`.
+Remains: side-aware `restop.move` first (test: a zoo-held line's stop moves, the desk's on the same ticker untouched).
+Check: gate: money-zoo-stops
+
 ## 2026-12-04 - EPON waits for every rungs box that judges it (RUNGS, chat 500)
 His words (3 Dec, repeated 4 Dec 08:3x): "i told you not to start epon until all cards were done." The ladder
 started EPON at 03:21 because `rungs-epon-first`'s `after:` named 19 boxes, not every open rungs box. Options:
