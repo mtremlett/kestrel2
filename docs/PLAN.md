@@ -1760,7 +1760,7 @@ his PC with the desk's own client id (222), never 4001.
       14:4x: the conformance run sizes 425 shares where it pinned 18; eight lab tests priced or pinned on the old pot), so
       those tests are made to hold at any capital first, in their own lanes' boxes; this box then flips the one number
       {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
-- [ ] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
+- [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
       halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
       canary bar across two sources, or the lines' checksums. Each is named in the line by its result, or "not
