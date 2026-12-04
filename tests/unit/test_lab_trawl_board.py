@@ -92,3 +92,23 @@ def test_a_centre_over_the_flag_or_a_bad_fold_or_a_changed_engine_is_refused() -
 def _weak() -> trawl_board.Walk:
     failing = _verdict(FAIL, "x", days=TEN_YEARS)
     return lambda v: Walked((Fold(v, v), Fold(v, failing)))
+
+
+def test_a_setting_winning_on_one_line_is_never_generic() -> None:
+    both = {
+        "VUSA": _tried(),
+        "ISF": {s: _verdict(_strong(s), str(s), "ISF", (0, 7300)) for s in _tried()},
+    }
+    won = trawl_board.generic("row", GRID, both, SEVEN_AND_FORTY, _walk, lambda v: v)
+    assert isinstance(won, Winner) and won.kind == trawl_board.GENERIC and won.line == "ALL"
+    assert (
+        won.setting == ("30", "30")
+        and _judge(_tried(), _walk, lambda v: v).kind == "ticker-specific"
+    )
+    flat = {s: _verdict(FAIL, str(s), "ISF", (0, 7300)) for s in _tried()}
+    one = trawl_board.generic("row", GRID, {"VUSA": _tried(), "ISF": flat}, 49, _walk, lambda v: v)
+    assert isinstance(one, Refused) and "ticker-specific" in one.reason and "VUSA" in one.reason
+    with pytest.raises(ValueError, match="trials for 49 settings"):
+        trawl_board.generic("row", GRID, both, 3, _walk, lambda v: v)
+    with pytest.raises(ValueError, match="1 lines pooled"):
+        trawl_board.generic("row", GRID, {"VUSA": _tried()}, 49, _walk, lambda v: v)
