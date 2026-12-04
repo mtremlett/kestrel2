@@ -24,7 +24,11 @@ dividends paid since give nearly the same gains per cent, and far fewer points.
 
 The rule is shown every bar the line has up to the period's end, so history before the
 period warms it, and a trade belongs to the period it was bought in. A trade is counted once
-both its fills fall on bars the rule was shown: one still held at the end is not.
+both its fills fall on bars the rule was shown: one still held at the end is not. An author
+whose averages were warm on his market's first day had history before it: the figure names that
+WARM line (the index a fund follows), whose bars before that day, scaled to the market's close
+on it, warm the rule; the calendar is held to the market's own bars, the warm line's to its own
+entry. Double 7's on SPY so make Connors' 153 trades; unwarmed, 140 (4 Dec).
 
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
@@ -62,16 +66,17 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 
 from desk import venues
-from desk.lines import Line
+from desk.lines import LINES, Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, published, published_epon
 from lab.cell import Cell, Key, Trade
+from lab.universe_history import SPX_LINE
 
 
 class Fill(enum.Enum):
@@ -125,6 +130,9 @@ class Figure:
     fill: Fill
     stated: tuple[Stated, ...]
     hand: Hand  #: the author's own table, or a replication standing in for it
+    warm: Line | None = (
+        None  #: the line whose history the author's averages had before his market's
+    )
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -168,21 +176,40 @@ class Reproduction:
         return all(found.same for found in self.found)
 
 
-#: The figures on file, each read from the page that printed it. None yet: those read and
-#: waiting are in `docs/DECISIONS.md`, each with the market or the rule it waits for.
-FIGURES: tuple[Figure, ...] = ()
+#: The figures on file, each read from the page that printed it, its nearness fixed then (#141);
+#: those read and waiting are in `docs/DECISIONS.md`, each with the market or rule it waits for.
+FIGURES: tuple[Figure, ...] = (
+    Figure(
+        "connors_double_7",
+        "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
+        next(line for line in LINES if line.symbol == "SPY"),
+        date(1993, 1, 29),  #: SPY's first day, as printed; its end is not printed: the chapter's
+        date(2007, 12, 31),  #: other tables end with 2007, and SPY is under its average in 2008
+        Fill.CLOSE,
+        (
+            Stated(Measure.TRADES, Decimal(153), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("80.4"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.85"), Decimal("0.05")),
+            Stated(Measure.NET_POINTS, Decimal("122.36"), Decimal(10)),
+        ),
+        Hand.AUTHOR,
+        SPX_LINE,  #: its 200-day average buys from 12 February 1993: warm on SPY's first day
+    ),
+)
 
 
-def reproduce(figure: Figure, bars: Sequence[Bar]) -> Reproduction:
+def reproduce(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = ()) -> Reproduction:
     """The figure's numbers as the desk's code makes them on the author's market, from the
-    line's bars, oldest first, each beside the author's own."""
+    line's bars, oldest first, each beside the author's own; warmed, where the figure says so,
+    by its warm line's bars before the market's first day."""
     published.proven(figure.strategy)
     c = Cell(figure.strategy, figure.line, figure.start, figure.end)
-    record = cell.run(c, bars)
-    read = cell.shown(c, bars)
-    first = min(figure.start, read[0].day)
+    whole = _warmed(figure, bars, warm)
+    record = cell.run(c, whole)
+    read = cell.shown(c, whole)
+    first = min(figure.start, bars[0].day)
     traded = set(venues.sessions(figure.line.venue, first, figure.end))
-    odd = sorted(traded ^ {bar.day for bar in read})
+    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= first})
     if odd:
         raise ValueError(
             f"{figure.source}: {len(odd)} days of {figure.line.symbol} from {first} are a "
@@ -220,6 +247,27 @@ def said(one: Reproduction) -> str:
 
 _POUND = (Measure.CAGR, Measure.DRAWDOWN, Measure.INVESTED)  #: one pound's path, made only if asked
 _Legs = tuple[int, Decimal, int, Decimal]  #: bought and sold: the bar each fills on, its price
+
+
+def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequence[Bar]:
+    """The author's market with its warm line's bars before its first day, each scaled by the two
+    closes of that day: the rule's averages as warm on the first day as the author's were."""
+    if (figure.warm is None) != (not warm):
+        named = "no warm line" if figure.warm is None else f"warm line {figure.warm.symbol}"
+        raise ValueError(f"{figure.source}: {named}, and {len(warm)} warm bars handed")
+    if not warm:
+        return bars
+    join = next((bar for bar in warm if bar.day == bars[0].day), None)
+    if join is None:
+        raise ValueError(f"{figure.source}: no warm bar on {bars[0].day}, the market's first")
+    with localcontext(ARITHMETIC):
+        k = bars[0].close / join.close
+        scaled = [
+            replace(bar, open=bar.open * k, high=bar.high * k, low=bar.low * k, close=bar.close * k)
+            for bar in warm
+            if bar.day < join.day
+        ]
+    return (*scaled, *bars)
 
 
 def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Legs]:
