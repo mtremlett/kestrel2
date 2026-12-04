@@ -319,6 +319,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3101 money-trend-reference ticked: its test renamed to the plan check's name, no behaviour change. |
 ### DATA
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3156 DATA data-keeper-roll-hang ticked: a second hot writer does not hold the roll. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3158 DATA data-full-universe: research list 2,060 to 3,541 lines (Russell 1000/2000 added). |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2842 money-costs-calibrated ticked: 150 paper fills cost 0.2721% against the model's 0.1340%; gap named money-slippage-at-the-fill. |
