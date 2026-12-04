@@ -54,6 +54,7 @@ def reader(home: Path, span: str) -> Callable[[Line], Sequence[Bar | Five | Time
 def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
     """Each line's bars of one span, 5m to 1wk, each span's window as the store holds it, up to
     the window's end point in time (a bar not finished by `ladder.END`'s close is never served),
+    daily bars on total return (`bars.total_return`: a reference line's dividend-adjusted twin),
     as a worker makes them for itself; a span or a line the store lacks is the reading cell's
     failure, a ValueError naming it (`ladder.FAILED`), and a span no store holds is refused here."""
     if span not in SPANS:
@@ -65,7 +66,7 @@ def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar 
     def read(line: Line) -> Sequence[Bar | Five | Timed]:
         try:
             if span == bars.DAILY:
-                return [bar for bar in bars.daily(path, line) if bar.day <= ladder.END]
+                return [bar for bar in bars.total_return(path, line) if bar.day <= ladder.END]
             if span == bars.FIVE:
                 return bars.five(path, line, EPOCH, last + timedelta(seconds=1))
             return bars.timed(path, line, span, EPOCH, last + timedelta(seconds=1))

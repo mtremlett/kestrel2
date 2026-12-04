@@ -510,8 +510,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] UK stamp duty and taxes confirmed line by line, in one table by instrument type
       (NS-05): the table is built and the five London funds confirmed; still owed, the five
       London products seen on a contract note, the research list's London shares name by
-      name, Ireland's 1%, and the default removed (R-DATA-4, R-DATA-5)
-      {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty_and_no_default}
+      name, and Ireland's 1% (R-DATA-4). Re-scoped by coordinator 569: its run stopped because removing the
+      default touches callers in 65 files; the removal is the box below, after this one (R-DATA-5)
+      {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
+- [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
+      guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
+      {id: data-stamp-duty-default; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
 - [ ] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
       an ISA eligibility change on any line held or researched raises an alert (BIC-11)
       {id: data-lifecycle; files: desk/lifecycle.py, tests/unit/test_lifecycle.py; after: data-isa-twins; check: tests/unit/test_lifecycle.py::test_an_issuer_closure_on_a_held_line_raises_an_alert}
@@ -716,6 +720,27 @@ day's trading and reconciliation are built, and any broker can stand behind them
       record (a typed value, never a caught-and-ignored exception, never a symbol special case). Opus review (money path).
       {id: money-one-line-fault; files: desk/rounds.py, desk/day.py, tests/unit/test_day.py, tests/unit/test_rounds.py,
       docs/DECISIONS.md; check: tests/unit/test_day.py::test_one_lines_fault_is_named_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its prices** (his Fri 4 Dec 15:4x, O250 (A): "we must not ever have this issue again where 1 ticker stops trading ... widen the
+      tests that simcity does overnight"; pattern 20). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: no bar this round; a price of 0, negative, or a tenfold jump; its currency's rate missing.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: its stop resting only on the other side (IDTL, 4 Dec); two stops resting for it; a fill for a line the book does not know.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-stops; files: desk/incidents/one_line_stops.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-orders; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its reference and store** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: a split overnight while held; leaving LINES while held; its history read timing out or its rows locked.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-store; files: desk/incidents/one_line_store.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-stops; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
       fill (3 Dec: SGLN 54.96 to 49.46, EQQQ 513.39 to 462.05, IITU 34.66 to 31.19), the daily rules' figure. Measure
@@ -1283,7 +1308,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       high is already summed, and the one pre-trade gate refuses every new desk entry while the fall is at or past it;
       stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
       Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
-      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Remains: gate refusal (`_within_fall` in orders_parts2.py: 1499 passes, 1500 refused, sales pass), re-pin the golden with its DECISIONS entry, retire PEAK_FALL. {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
+      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Remains: gate refusal (`_within_fall` in orders_parts2.py: 1499 passes, 1500 refused, sales pass), re-pin the golden with its DECISIONS entry, retire PEAK_FALL. #3130 stopped on tests/unit/test_simcity.py (a day's work needs 20 trips; the gate leaves 8: plant that run with its fall under the limit, the intent kept, never a lower count) and desk/day.py (passes settings to `_peak_fall`): both claimed (coordinator 569). {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
 - [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
@@ -1715,6 +1740,11 @@ his PC with the desk's own client id (222), never 4001.
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
+- [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
+      buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
+      agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
+      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
+
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
@@ -1890,7 +1920,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
 - [ ] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
       after costs to clear nothing (lab/rung_ci.py), so a rule that earns less than the bills earn for its days held
-      passes. Gate, written first: a rule whose trades each earn less than the bills rate (lab/bills.py's line from 1901)
+      passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
 - [ ] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
@@ -2381,7 +2411,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
       {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
 - [ ] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
-      his 11:5x ruling): with desk/command.py CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
+      his 11:5x ruling): with the desk's one CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
       that prices a share 999x to exceed 'the room of 2000 pounds' (a fifth of the old pot) fits a fifth of 234,000; the
       golden, known-answer, liquidity, basket, spec and verdict tests size on the pot. Each fixture derives its figure from
       the capital it is given, so it still tests what it tested (a dear share stays dearer than a fifth: intent kept, never
