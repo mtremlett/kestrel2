@@ -113,7 +113,7 @@ def test_a_line_the_sizing_refuses_is_a_row_answered_refused_naming_why() -> Non
     assert {r["refusal"] for r in data["rows"]} == {None, why}
 
 
-def test_a_reproduced_rules_transfer_verdict_is_judged_behind_its_reproductions_made_once(
+def test_a_reproduced_rule_is_judged_behind_its_reproductions_on_transfer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sentinel = (object(),)
