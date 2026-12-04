@@ -172,15 +172,15 @@ def trial(rule: str, line: Line) -> str:
     return f"{rule} {line.symbol} {line.venue} five-minute {code}"
 
 
-def _register(home: Path, todo: Sequence[str]) -> Path:
+def register(home: Path, tag: str, question: str, todo: Sequence[str]) -> Path:
     """The set's register, begun on its first run, with every trial of this run entered."""
-    register = home / ladder.FOLDER / f"{TAG}.trials.jsonl"
-    if not register.exists():
-        register.parent.mkdir(parents=True, exist_ok=True)
-        trials.start(register)
-        trials.ask(register, QUESTION)
-    trials.enter(register, QUESTION, todo)
-    return register
+    path = home / ladder.FOLDER / f"{tag}.trials.jsonl"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        trials.start(path)
+        trials.ask(path, question)
+    trials.enter(path, question, todo)
+    return path
 
 
 def _line_trades(
@@ -202,7 +202,7 @@ def judge_set(home: Path, rates: Rates) -> str:
     serve whole is a row that says why, never a guess."""
     held = lines(home)
     todo = [(rule, line) for rule in RULES for line in held]
-    register = _register(home, [trial(rule, line) for rule, line in todo])
+    entered = register(home, TAG, QUESTION, [trial(rule, line) for rule, line in todo])
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
     for rule, line in todo:
         try:
@@ -221,7 +221,7 @@ def judge_set(home: Path, rates: Rates) -> str:
         "",
     ]
     out += [QUESTION]
-    out += [f"Each is judged against {trials.count(register, QUESTION)} trials.", ""]
+    out += [f"Each is judged against {trials.count(entered, QUESTION)} trials.", ""]
     out += ["| rule | line | trades | answer |", "|---|---|---|---|"]
     out += [f"| {r} | {ln.symbol} ({ln.venue}) | {t} | {a} |" for r, ln, t, a in rows]
     table.write_text(chr(10).join(out) + chr(10), encoding="utf-8")

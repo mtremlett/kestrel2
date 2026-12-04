@@ -13,7 +13,7 @@ from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
-from lab import shiller, universe, universe_history, universe_parts
+from lab import bills, shiller, universe, universe_history, universe_parts
 
 END = date(2026, 11, 2)
 US, LSE = Line("AAPL", "US", "USD", 1), Line("ISF", "LSE", "GBP", 1)
@@ -75,6 +75,20 @@ def test_the_1901_line_enters_once_and_reads_back(tmp_path: Path) -> None:
     assert bars.sources(path, shiller.LINE, bars.DAILY) == {Source.SHILLER: 3}
 
 
+def test_the_short_rate_line_enters_from_1901_and_a_gap_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    rows = [f"1901-{m:02d}-01,3.5,commercial paper" for m in (1, 2, 3)]
+    table = "\n".join(["Date,Rate,Source", *rows])
+    assert universe_history.enter_bills(path, table) == 3
+    assert universe_history.enter_bills(path, table) == 0
+    held = bars.daily(path, bills.RATE_LINE)
+    assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
+    assert held[0].close == Decimal("3.5")
+    assert bars.sources(path, bills.RATE_LINE, bars.DAILY) == {Source.BILLS: 3}
+    with pytest.raises(ValueError, match="1901-04-01"):
+        universe_history.enter_bills(path, table.replace("1901-03-01", "1901-04-01"))
+
+
 def test_the_command_puts_the_line_from_january_1901_in_the_store(tmp_path: Path) -> None:
     given = tmp_path / "shiller.csv"
     rows = [f"{y}-{m:02d}-01,6.10,0.24" for y, m in ((1900, 12), (1901, 1), (1901, 2))]
@@ -86,3 +100,49 @@ def test_the_command_puts_the_line_from_january_1901_in_the_store(tmp_path: Path
     assert again == "SPXTR: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
     with pytest.raises(ValueError, match="shiller <table.csv>"):
         universe_history.main(["noon"], tmp_path)
+
+
+def test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store(
+    tmp_path: Path,
+) -> None:
+    given = tmp_path / "bills.csv"
+    rows = [f"1901-{m:02d}-01,3.5,commercial paper" for m in (1, 2)]
+    given.write_text(chr(10).join(["Date,Rate,Source", *rows]), encoding="utf-8")
+    said = universe_history.main(["bills", str(given)], tmp_path)
+    assert said == f"{bills.RATE_LINE.symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
+    again = universe_history.main(["bills", str(given)], tmp_path)
+    assert again == f"{bills.RATE_LINE.symbol}: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
+
+
+def test_the_index_command_puts_the_sp500_from_1983_in_the_store(tmp_path: Path) -> None:
+    days = [date(1983, 1, n) for n in range(3, 8)]
+    rows = [f"{d},{140 + n}.5" for n, d in enumerate(days)]
+    given = tmp_path / "index.csv"
+    given.write_text(chr(10).join(["Date,Close", *rows]), encoding="utf-8")
+    said = universe_history.main(["index", str(given)], tmp_path)
+    assert said == "SPX: 5 days added, 5 held, 1983-01-03 to 1983-01-07"
+    held = bars.daily(tmp_path / bars.LIVE, universe_history.SPX_LINE)
+    assert held[0].day == date(1983, 1, 3) and held[0].close == Decimal("140.5")
+    assert bars.sources(tmp_path / bars.LIVE, universe_history.SPX_LINE, bars.DAILY) == {
+        Source.ARCHIVE: 5
+    }
+    assert universe_history.main(["index", str(given)], tmp_path).startswith("SPX: 0 days")
+    given.write_text(chr(10).join(["Date,Close", *rows[:2], *rows[3:]]), encoding="utf-8")
+    with pytest.raises(ValueError, match=str(days[2])):
+        universe_history.main(["index", str(given)], tmp_path / "other")
+    for bad in ("1983-01-04,nan", "1983-01-04,0"):
+        given.write_text(chr(10).join(["Date,Close", rows[0], bad, *rows[2:]]), encoding="utf-8")
+        with pytest.raises(ValueError, match="1983-01-04 is"):
+            universe_history.main(["index", str(given)], tmp_path / "bad")
+    given.write_text(chr(10).join(["Date,Open,Close", *rows]), encoding="utf-8")
+    with pytest.raises(ValueError, match="header"):
+        universe_history.main(["index", str(given)], tmp_path / "bad")
+    for extra in ("1983-01-04,6", "1983-01-08,5"):
+        given.write_text(chr(10).join(["Date,Close", *rows, extra]), encoding="utf-8")
+        with pytest.raises(
+            ValueError, match="twice" if extra.endswith("6") else "differ on 1983-01-08"
+        ):
+            universe_history.main(["index", str(given)], tmp_path / "bad")
+    assert date(1985, 9, 27) not in universe_history._us_sessions(
+        date(1985, 9, 24), date(1985, 9, 30)
+    )

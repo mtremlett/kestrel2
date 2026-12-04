@@ -65,6 +65,21 @@ class Line:
     #: The first day whose bars the store keeps, where the archive's older ones are in another
     #: unit than its newer: earlier bars are dropped with one fault, never rescaled by a guess.
     starts: date | None = None
+    #: `stated`: an inverse or leveraged fund's signed factor (never 0 or beyond 5), and the factor
+    #: the broker's contract details or the issuer's page state (quoted in `source` with the date
+    #: read, never from the name): they must agree. `leverage` is its magnitude; it sizes and stops.
+    stated: int | None = None
+    cited: int | None = None
+
+    @property
+    def factor(self) -> int:
+        """The signed factor: as recorded, else the plain leverage."""
+        return self.leverage if self.stated is None else self.stated
+
+    @property
+    def inverse(self) -> bool:
+        """Whether the line moves against its market (a negative recorded factor)."""
+        return self.factor < 0
 
     def __post_init__(self) -> None:
         if self.venue not in venues.RULES:
@@ -86,7 +101,26 @@ class Line:
             )
         if self.isin is not None and not valid_isin(self.isin):
             raise ValueError(f"{self.symbol}: {self.isin!r} is not an ISIN with a good check digit")
+        self._factor()
         self._records()
+
+    def _factor(self) -> None:
+        if self.stated is None:
+            if self.cited is not None:
+                raise ValueError(f"{self.symbol}: source's factor {self.cited} is not stated")
+            return
+        if not 1 <= abs(self.stated) <= 5:
+            raise ValueError(f"{self.symbol}: factor {self.stated} is 0 or beyond 5 times")
+        if abs(self.stated) != self.leverage:
+            raise ValueError(
+                f"{self.symbol}: factor {self.stated} is not its magnitude {self.leverage}"
+            )
+        if self.cited != self.stated:
+            raise ValueError(
+                f"{self.symbol}: factor {self.stated} disagrees with its source's {self.cited}"
+            )
+        if not self.source:
+            raise ValueError(f"{self.symbol}: factor {self.stated} cites no source")
 
     def holes(self, days: Collection[date], first: date, last: date) -> list[date]:
         """THE ONE RULE OF A HOLE (R-RUNGS-40): each session of the line's venue from first to

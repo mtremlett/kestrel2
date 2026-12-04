@@ -3068,7 +3068,7 @@ before. A hole no one named, and any hole in a market line, still refuses the se
 named hole is left out whole, its unnamed holes with it). Lines are left out by their data, never
 their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
 keeps filling: a named day later filled is held, and the next run judges the line again.
-Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
+Check: `tests/unit/test_lab_ladder_sets.py::test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
 ## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
 After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
 stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
@@ -3237,6 +3237,7 @@ same way; it replaces nothing but the PC's missing system files. **Measured:** d
 a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
 test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
 `test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+Check: tests/guards/test_pinned_tools.py::test_the_check_runs_the_pinned_tools
 
 ## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
 He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
@@ -3345,6 +3346,7 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
+Check: tests/scenes/test_scenes.py::test_golden_run_replays_the_fourteen_months_to_the_penny
 
 ## 3 Dec - the fees measured at the paper account: the model's London fee is the plan's (MONEY lane, money-fees-measured)
 
@@ -3567,6 +3569,108 @@ loosened. **Remains:** the build (a per-rule level carried on the order and kept
 `desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
 smaller than a rule's edge; the zoo stays a machinery test (B6).
 
+## 2026-12-04 - MONEY: the zoo's per-rule stop, what stands in its way (money-zoo-stops, step 2)
+His "always go with recommended" (13 Nov), taken on the runner-ops order that zoo-own-side's gap needs `desk/broker.py`
+and PAPER's files. Read on main: the broker already moves and cancels one side's stop (`Restopping.restop(symbol, level,
+zoo=False)`), so that gap is met; what is not: `restop.move` never passes `zoo`, so for a zoo-held line it would move the
+desk's stop (or raise), and `book.levels` keys a level by order id alone. A per-rule level on the zoo's order therefore
+needs, in order: `restop.move` side-aware (by `orders.is_zoo`), then `Order` carrying the rule's level, then each rule in
+`desk/intraday.py` declaring one. Options: (a) all in one pull request; (b) land nothing, hold; (c) record the order of
+work and land each in its own card. **(c).** (a) breaks the ten-minute card and mixes a restructure with a behaviour
+change (A8); (b) leaves the next session to re-derive this. Nothing is loosened: 10% stays the floor, and step 1's
+measure (0 of 66 exits by a stop) still says the build waits on `money-fees-measured`.
+Remains: side-aware `restop.move` first (test: a zoo-held line's stop moves, the desk's on the same ticker untouched).
+Check: gate: money-zoo-stops
+
+## 2026-12-04 - EPON waits for every rungs box that judges it (RUNGS, chat 500)
+His words (3 Dec, repeated 4 Dec 08:3x): "i told you not to start epon until all cards were done." The ladder
+started EPON at 03:21 because `rungs-epon-first`'s `after:` named 19 boxes, not every open rungs box. Options:
+(a) every open rungs box in `after:`: deadlocks, since rungs-eponymous, rungs-promotion and rungs-feasibility
+need EPON's verdicts, and the trawl, gap, leveraged and holding sets judge other rows, not EPON's; (b) the open
+boxes that change or prove how an EPON cell is judged: rungs-faults-not-answers (6,788 market FAULTs), rungs-reproduce
+(the engine reproduces a published figure) and rungs-copied-bodies (the judge's own code). Chosen (b): the runner's
+gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a check, not a memory (Part C).
+Amended the same day (coordinator 539, 09:5x): (b) deadlocked on rungs-faults-not-answers, whose code is all built
+(#1865, #2551) and which ticks only on an EPON run under 1% FAULT, so a gate waiting for it never opens (pattern 20).
+Its input gaps are mended: EPON's pre-flight passes on the real store (0 unnamed gaps, 137 lines left out named), so
+R-RUNGS-40 is closed. The gate keeps rungs-reproduce and rungs-copied-bodies (ticked); rungs-faults-not-answers ticks
+on the first EPON table after them, and job-ladder.hold lifts on rungs-reproduce, so his rule stands: no EPON before
+the boxes that judge it.
+Check: gate: rungs-epon-first
+
+## 2026-12-04 - G10: a ruling names its check (coordinator builder)
+His agreement G10: every register row names the check that fails on its breach. 100 sections here cited his
+ruling and 99 named no check that exists. `test_every_new_ruling_names_its_check` judges each `## ` section
+alone: one citing his ruling must carry `Check: tests/<file>.py::test_<name>` (file and function must exist),
+`Check: gate: <box-id>` (a docs/PLAN.md box) or `Check: drive: <name>`; those on main without one may fall,
+never rise, and any Check naming what does not exist fails. Driven (A7): a planted section "the zoo trades on
+Sundays (his ruling)" with no Check failed "rulings with no named check: 99 on main, 96 now; new: [the plant]"; with
+`Check: tests/unit/test_day.py::test_the_zoo_trades_on_sundays` it failed "defines no
+test_the_zoo_trades_on_sundays"; with `Check: gate: zoo-sundays`, "is no box of docs/PLAN.md"; removed, green.
+Four rulings given their checks (EPON's wait, the pinned tools, the loss limits, the named hole): 95 owed.
+A blind review found a dated ruling matched only November and December: a planted "his 5 Jan" ruling with no
+Check passed. Every month now counts; the plant failed "new: ['## 2099-01-05 - plant']", removed, green. Debt:
+`Check: drive: <name>` is taken by name, the drives being outside the repository.
+Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
+
+## 2026-12-04 - a rule exists only as something that fails; one session takes a box to landed
+His words (4 Dec, 10:1x): "everything ends up being a test or a gate or a hook. can we add this to an md file as i
+think we will forget this", and on removing hand-offs: "yes...do this now". CANON Part C's first and fourth rules are
+rewritten in place (the rulebook is at its cap): a rule is a test, a runner gate or a denying hook, never a sentence;
+one lane session takes its box to landed and ticks it in its own PR, a box handed twice with no new green test is set
+aside, and READY is read from the plan's boxes with their files free. The runner's half (no carry or scribe sessions,
+the set-aside, READY from the plan, an approval carried across a merge of main by git) is ordered to the coordinator.
+Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
+
+## 4 Dec 2026: Double 7's is a catalogue row in RUNGS, not a desk file in MONEY (coordinator 541)
+money-connors7 waited on R-RUNGS-10, the request it itself answered, so it was never handed out for three weeks, and
+rungs-reproduce (EPON's gate) waited on it. Options: (a) one cross-lane session folding the rule into
+desk/eponymous_connors.py plus RUNGS' list (tried by the coordinator: every desk rule also needs a catalogue row with
+two new closes-only blocks, so it spans both lanes' hubs); (b) raise the desk/ file cap (a guard, his alone); (c) the
+rule as a catalogue row only, which the ladder already reads as a rule (lab.ladder_epon.eponymous) and which R-RUNGS-51
+names as the rules' one home. Chosen (c): all its files are RUNGS', no guard moves, and no desk twin is added only to
+be deleted. money-connors7 and R-MONEY-67 are dropped; rungs-reproduce is after: rungs-double-7.
+Check: gate: rungs-double-7
+
+## 2026-12-04 - MONEY: restop moves the zoo's stop on the zoo's side (money-zoo-stops, step 3)
+First of step 2's order of work. `restop.move` now sends `zoo=True` for a buy whose id is a zoo rule's (`orders.is_zoo`), so a
+zoo-held line's stop moves on the zoo side and the desk's stop on the same ticker is untouched (the broker already keeps the
+two apart). Options: (a) pass `zoo` always (breaks `test_rounds_restop`, outside this claim); (b) pass it only for the zoo.
+**(b)**, behaviour for desk lines unchanged. Still 10% under each fill: no stop is loosened.
+Remains: `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one; held for `money-fees-measured`.
+Check: gate: money-zoo-stops
+
+## 2026-12-04 - MONEY: the zoo's per-rule stop, step 4 stopped under A8 (money-zoo-stops)
+His "always go with recommended" (13 Nov). Read on main before editing: `Order.stop` is a level, but nothing carries the
+rule's distance past the send. `orders.stop_under(line, price)` is asked in ten places (`restop.move`, `day._stand_down`,
+`book` gap judging, `orders.size`, `simcity_night`, `simcity_checks`), each re-deriving 10% under a buy's price from its
+fill, so a per-rule fall carried only on `Order` is overwritten by restop and misjudged by every gap check. Options: (a) thread a
+`fall` through all ten (SimCity's files are outside this claim, A8 growth); (b) carry it on the order and keep it beside
+`book.levels` (a new stored figure, `desk/book.py` plus both gap judges); (c) hold. **(c)** for this card: no green step
+is useful alone (an `Order.fall` with no reader is dead code, A3), and step 1's measure (0 of 66 exits by a stop; the loss is
+the fee floor) still says tighter stops would only add stop sales. Nothing loosened: 10% stays the floor.
+Remains: one card whose claim names the ten callers, first making `stop_under` read the order's own fall from one stored
+place (`book.levels`), then each rule in `desk/intraday.py` declaring its level.
+Check: gate: money-zoo-stops
+
+## 2026-12-04 - A-GATE judged in percent on his pot of 234,000 pounds; a 15% fall from the high stops new entries (his ruling, O233)
+His words (4 Dec 11:5x, via chat 501): "measure each strategy by its percentage return, and set the paper capital to the
+money you actually plan to trade.... i agree." / "i have £234,000 in my pot right now." / "It should also be a percentage,
+such as at most 15% below the high....ok. i need to ensure we limit drawdown with excellent use of stops." Decided:
+AG-02 is an average net return over sixty paper days of at least 100 pounds a day on 234,000 (about 10.7% a year after
+every cost); AG-05 is never more than 15% below the high (35,100 pounds on 234,000), replacing the fixed 1,500 pounds.
+Paper capital becomes 234,000 (PAPER: desk/command.py is PAPER's, not MONEY's as O233 wrote; its box waits for a
+command.py slot, paper-preflight-names-all and paper-preflight-red-deep holding PAPER's two, G30); the
+fall from the high refuses every new desk entry instead of only being told (MONEY, money-drawdown-stop). Live capital
+stays his hard line. His fourth point, the zoo's losses kept apart from the desk's with a limit of its own, is met on
+main: the zoo is gated on its own standing (desk/day_zoo.py, orders.ZOO_DAY) and
+tests/unit/test_day_standing.py::test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines holds it.
+Not carded yet: lab/promotion.py's DEEPEST (1,500 pounds, the kill fall's ceiling) is RUNGS's and moves to 15% of the
+capital in a RUNGS box; DATA's R-RUNGS-21 (a Line states its leverage and inverse, the factor from the broker's record,
+ported from the predecessor's leverage list, O234) waits for a desk/lines.py slot: data-isa-twins, data-stamp-duty and
+data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops, and the A/B/C grade sizing, come after
+EPON's run.
+Check: gate: money-drawdown-stop
 ## 2026-12-04 - PAPER: conformance beside the zoo, route (c) by each side's stops: built, BLOCKED by blind review (paper-conformance-beside-zoo)
 
 **Options.** (c) as carded: read each side's shares live from its own resting stops (`reports.covered`), the run's door

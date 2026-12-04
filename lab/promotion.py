@@ -96,17 +96,28 @@ class Kill:
 
 
 @dataclass(frozen=True)
-class Candidate:
-    """A strategy allowed onto paper: the ladder's line passing it, and its kill condition first."""
+class _OnPaper:
+    """A rule put on paper: the ladder's row for its pooled basket, and its kill condition."""
 
-    ladder: Mapping[str, Any]  #: the ladder's row for the strategy's basket, its lines pooled
+    ladder: Mapping[str, Any]  #: the ladder's row for the rule's basket, its lines pooled
     declared: date  #: the day its kill condition was written; its paper trades come after
     kill: Kill
     register: int  #: the set's full trial count (`trials.count`); its line judged at no fewer
 
     @property
-    def strategy(self) -> str:
+    def rule(self) -> str:
+        """The rule the ladder judged, as its own line names it."""
         return str((self.ladder.get("cell") or [""])[0])
+
+
+@dataclass(frozen=True)
+class Candidate(_OnPaper):
+    """A strategy allowed onto paper: the ladder's line passing it, and its kill condition first."""
+
+    @property
+    def strategy(self) -> str:
+        """Its name on the book: the desk's rule itself."""
+        return self.rule
 
     def __post_init__(self) -> None:
         if self.strategy not in RULES:
@@ -156,19 +167,9 @@ def _graded(name: object) -> Answer | None:
 
 
 @dataclass(frozen=True)
-class Incubating:
+class Incubating(_OnPaper):
     """A rule on paper at incubation's small size: its pooled basket's line of the ladder saying
     INCUBATE, and its kill condition first. Never a candidate: the ladder did not pass it."""
-
-    ladder: Mapping[str, Any]  #: the ladder's line for the rule's pooled basket
-    declared: date  #: the day its kill condition was written; its paper trades come after
-    kill: Kill
-    register: int  #: the set's full trial count; its line judged at no fewer
-
-    @property
-    def rule(self) -> str:
-        """The rule the ladder judged, as its own line names it."""
-        return str((self.ladder.get("cell") or [""])[0])
 
     @property
     def strategy(self) -> str:

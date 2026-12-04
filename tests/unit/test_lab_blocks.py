@@ -3,6 +3,7 @@ definition fixes, and not before it has seen enough."""
 
 from __future__ import annotations
 
+import ast
 import random
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
@@ -83,6 +84,8 @@ FLAT = [(11, 9, 10)] * 3
             "00011",
         ),
         ("close_at_range_low", [*FLAT, (10, 8, 8)], False, {"n": 3}, "0000"),
+        ("close_lowest_of", [(1, 1, c) for c in (5, 4, 4, 6, 3)], False, {"n": 3}, "00101"),
+        ("close_highest_of", [(1, 1, c) for c in (5, 6, 6, 4, 7)], False, {"n": 3}, "00101"),
         ("close_at_midpoint", [*FLAT, (10, 10, 10), (9, 9, 9)], False, {"n": 3}, "00010"),
         (
             "close_under_close_ago",
@@ -173,3 +176,19 @@ def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
 def test_no_lab_module_imports_the_retiring_clenow_desk_module() -> None:
     for path in Path("lab").glob("*.py"):
         assert "desk.eponymous_clenow_momentum" not in path.read_text(encoding="utf-8"), path
+
+
+def test_no_two_rungs_functions_share_one_body() -> None:
+    """The copies merged once: the box blocks, hand choice, intraday, scalping and promotion
+    call or inherit the one body, the box's from the money lane's breakouts (ten syntax nodes
+    or more, docstring aside)."""
+    seen: dict[str, str] = {}
+    names = ("block_box", "hand_choice", "intraday", "scalping", "promotion")
+    for p in (Path("desk/eponymous_breakouts.py"), *(Path(f"lab/{n}.py") for n in names)):
+        for fn in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            body = fn.body[1:] if ast.get_docstring(fn) else fn.body
+            if sum(1 for s in body for _ in ast.walk(s)) >= 10:
+                key = "".join(ast.dump(s, annotate_fields=False) for s in body)
+                assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name

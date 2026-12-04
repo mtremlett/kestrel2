@@ -309,6 +309,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2997 money-incubation-side met: incubation is a third book side with its own loss standing, none of the desk's room, loss or profit. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3042 money-copied-bodies: 3 of 4 copies merged, gate written.
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
@@ -700,6 +701,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper ticked; no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3067 MONEY money-zoo-stops step 2: the build's order recorded (side-aware restop, level on the order, each rule's own), no behaviour change. |
 
 ### PAPER
 
@@ -1429,4 +1431,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2992 RUNGS his EMA_CROSS row in the spec book, 5 to 205 step 20, plateau centre 45/145 (box open: 5 rows wait on blocks).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3017 RUNGS set TRAWL built: trawl winners enter the ladder with their family's full trial count (rungs-trawl-ladder-set).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3051 RUNGS rungs-copied-bodies: four copied bodies merged into one each, gate test added, 7 lines fewer.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3053 DATA data-quality-broker-silence built; one silent gateway step no longer kills the nightly quality job. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3070 RUNGS rungs-hand-short: hand signals said in three short lines, bar moment always, never 'bought'. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3055 DATA data-bills-1901 step 2 of 2: enter_bills and Source.BILLS put the 1901 short-rate line through the one writer. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3059 DATA data-bills-1901: the bills command and its gate test landed; the real table is not yet entered. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3069 DATA data-index-1983: the S&P 500 index loader and its gate landed; the real 1983-2013 table is not yet entered. |

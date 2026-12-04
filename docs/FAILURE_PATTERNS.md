@@ -110,7 +110,7 @@ answers one shape at a time (#739, #2053, #2460 a decimal volume); `desk/listing
 lines, met the research list's 400 shares one answer at a time (#2264, #2492, 'RR.', 28 Nov).
 → *Caught by:* every run keeps its tape (the broker's own words); a step whose sides differ is
 a finding (#557); `desk/conformance_parts.py`; history reads each bar field once, refusing an unknown
-shape in IBKR's words; 'no unit' names each unlisted line. *Debt:* no table of IBKR's answers.
+shape in IBKR's words; 'no unit' names each unlisted line. *Debt:* no table of IBKR's answers. Twin: `desk/backfill.py` (#612, #630, #3039 a silent gateway ending the whole fill): each source's refusal met live; `test_backfill.py` pins each to the next source asked.
 
 **16. The request rebuilt in parallel.** One piece of work reaches several sessions through
 different doors and is built two to four times: on 16 November R-RUNNER-190 four times through

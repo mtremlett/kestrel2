@@ -49,7 +49,7 @@ def _hours(given: list[Bar]) -> list[Timed]:
 def _choose(home: Path, rules: dict[str, str | None]) -> None:
     """A choice file as `lab.hand_choice` writes it: each named line's rule, and its words."""
     rows = [
-        {"line": s, "rule": r, "words": f"{s}: {r}, out of sample +1%"} for s, r in rules.items()
+        {"line": s, "rule": r, "words": f"{s}: {r}", "corrected": 0.48} for s, r in rules.items()
     ]
     (home / hand_signals.CHOICE).write_text(json.dumps({"lines": rows}), encoding="utf-8")
 
@@ -76,11 +76,22 @@ def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
         Decimal("7.95"),
     )
     assert buy.levels.targets == (Decimal("16.05"), Decimal("20.10"), Decimal("24.15"))
-    words = buy.words
-    for said in ("BUY", "3LGO", "3x", RULE, "daily", "12.00", "7.95", "16.05", "20.10", "24.15"):
-        assert said in words, said
-    assert words.endswith("machinery, unjudged: not advice")
     assert buy.name == f"hand 3LGO {RULE} {SERIES[30].day} BUY"
+
+
+def test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment() -> None:
+    every = [*_signals(LINE, SERIES), *_signals(LINE, _hours(SERIES))]
+    assert {s.event for s in every} >= {Event.BUY, Event.TP1, Event.STOP}
+    for signal in every:
+        said = signal.words
+        assert len(said.splitlines()) <= 3 and "bought" not in said.lower(), said
+        assert hand_signals.moment(signal.day) in said.splitlines()[0], said
+    (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    assert buy.words == (
+        "🟡 3LGO (3x) buy signal £12.00 (daily bar Wed 4 Feb)\n"
+        "stop £7.9500 · targets 16.05 / 20.10 / 24.15\n"
+        "rule breakout 20/10 · NOT proven (every rule, none chosen) · paper test, don't trade"
+    )
 
 
 def test_a_rising_high_lifts_the_chandelier_and_a_fall_never_lowers_it() -> None:
@@ -134,8 +145,10 @@ def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -
     first = hand_signals.run(records, tmp_path, LATE, post)
     said = [call.args[0] for call in post.call_args_list]
     assert said and all(w.endswith(hand_signals.UNJUDGED) for w in said)
-    assert any(w.startswith("TP1 3LGO") for w in said)
-    assert any(w.startswith("TP1 3LGO") and "1h bar of 2026-03-03 07:00" in w for w in said)
+    assert any(w.startswith("🟢 3LGO (3x) TP1") for w in said)
+    assert any(
+        w.startswith("🟢 3LGO (3x) TP1") and "(1h bar Tue 3 Mar 07:00 UTC)" in w for w in said
+    )
     again = hand_signals.run(records, tmp_path, LATE + timedelta(hours=1), post)
     assert post.call_count == len(said)
     missing = len(universe.WATCHLIST) - 1
@@ -164,7 +177,7 @@ def test_a_crashed_line_whose_stop_is_under_nothing_is_named_and_the_rest_alert(
     post = Mock(side_effect=range(1, 100))
     words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
     said = [call.args[0] for call in post.call_args_list]
-    assert any(w.startswith(f"BUY {calm.symbol}") for w in said)
+    assert any(w.startswith(f"🟡 {calm.symbol}") for w in said)
     assert not any(LINE.symbol in w for w in said)
     assert f"2 lines read, {len(said)} events sent" in words
     assert f"{LINE.symbol} {RULE}" in words and "not under the entry" in words
@@ -197,7 +210,7 @@ def test_an_hours_signal_never_reads_a_later_bar() -> None:
     closed = hours[31].start  #: the hour of bar 30 is over, bar 31's is not
     (buy,) = [s for s in _newest(LINE, hours, closed) if s.rule == RULE]
     assert (buy.event, buy.day, buy.levels.stop) == (Event.BUY, hours[30].start, Decimal("7.95"))
-    assert "1h bar of 2026-03-03 06:00 UTC" in buy.words and " 1h 2026-03-03 06:00 " in buy.name
+    assert "(1h bar Tue 3 Mar 06:00 UTC)" in buy.words and " 1h 2026-03-03 06:00 " in buy.name
     assert not _mine(_newest(LINE, hours, closed - timedelta(minutes=1)))  #: bar 30 not shut
     #: B3: what is said up to an hour is the same with and without the bars after it
     assert _newest(LINE, hours, closed) == _newest(LINE, hours[:31], closed)
@@ -215,7 +228,24 @@ def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
     _choose(tmp_path, {LINE.symbol: RULE, other.symbol: None})
     post = Mock(side_effect=range(1, 100))
     words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
-    (said,) = [call.args[0] for call in post.call_args_list]  #: one rule, one line: one BUY
-    assert said.startswith(f"BUY {LINE.symbol}") and f"by {RULE}," in said
-    assert said.endswith(f"out of sample +1%\n{hand_signals.UNJUDGED}")
+    (said,) = [c.args[0] for c in post.call_args_list if " zoo " not in c.args[0]]  #: one BUY
+    assert said.startswith(f"🟡 {LINE.symbol} (3x) buy signal") and "rule breakout 20/10" in said
+    assert said.endswith(f"NOT proven (luck 0.48) · {hand_signals.UNJUDGED}")
     assert f"no chosen rule: {other.symbol} " in words
+
+
+def test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message(
+    tmp_path: Path,
+) -> None:
+    other = universe.WATCHLIST[1]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(other, SERIES[:31])
+        opened.timed(other, "1h", _hours(SERIES[:31]))
+    _choose(tmp_path, {other.symbol: None})
+    post = Mock(side_effect=range(1, 100))
+    hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
+    said = [call.args[0] for call in post.call_args_list]
+    (zoo,) = [w for w in said if "rule zoo breakout 20/10 " in w]  #: the zoo's, on the day only
+    assert zoo.startswith(f"🟡 {other.symbol} buy signal $12.00 (daily bar Wed 4 Feb)")
+    assert zoo.endswith(f"{hand_signals.ZOO_FIGURE} · {hand_signals.UNJUDGED}")
+    assert all("rule zoo " in w for w in said)  #: no chosen rule: the zoo's words alone

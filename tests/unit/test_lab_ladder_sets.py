@@ -360,7 +360,7 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(tmp_
     assert never.trades[-1].sold is None
     said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF], go=ladder.run)
     table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
-    assert "40 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
+    assert "42 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 

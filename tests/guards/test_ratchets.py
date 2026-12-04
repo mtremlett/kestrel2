@@ -27,6 +27,7 @@ import ast
 import functools
 import re
 import subprocess
+from collections import Counter
 from collections.abc import Callable, Sized
 from pathlib import Path
 
@@ -363,4 +364,73 @@ def test_files_with_windows_line_endings_never_rise() -> None:
         _with_carriage_returns(_base()),
         _with_carriage_returns("--cached"),
         "Commit with LF line endings: `git add --renormalize <path>` after setting the file to LF.",
+    )
+
+
+#: his name for himself in a ruling's text, assembled so this source is never read as one
+_HIS = "h" + "is"
+#: a section that quotes or cites his ruling: his ruling, words, yes or approval, his
+#: quoted words, or his ruling dated in any month (his 15 Nov, his Thu 3 Dec, his 5 Jan)
+RULING = re.compile(
+    rf"\b(?:{_HIS}|operator'?s) (?:ruling|words|yes\b|approval|[\"“]"
+    r"|(?:[a-z]{3} )?\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)",
+    re.IGNORECASE,
+)
+#: the line that names a ruling's check, and the three kinds of name it may hold
+CHECK_LINE = re.compile(r"^Check:(.*)$", re.MULTILINE)
+CHECK_REF = re.compile(r"(tests/[\w/]+\.py)::(test_\w+)|gate: ([a-z0-9-]+)|drive: (\w+)")
+
+
+def _check_faults(ref: re.Match[str], plan: str) -> str | None:
+    """Why one named check does not exist, or None: a test whose file or function is not in
+    the tree, or a gate whose box is not in docs/PLAN.md. A drive is outside the repository,
+    so its name is taken as written."""
+    path, test, gate = ref.group(1), ref.group(2), ref.group(3)
+    if gate is not None:
+        return None if f"{{id: {gate};" in plan else f"gate: {gate} is no box of docs/PLAN.md"
+    if path is None:
+        return None
+    file = ROOT / path
+    if not file.is_file():
+        return f"{path} does not exist"
+    tree = ast.parse(file.read_text(encoding="utf-8"))
+    defined = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    return None if test in defined else f"{path} defines no {test}"
+
+
+def _rulings(decisions: str, plan: str) -> tuple[list[str], list[str]]:
+    """The heading of each `## ` section of docs/DECISIONS.md that cites his ruling and names
+    no check that exists, judged one section at a time (failure pattern 1); and every
+    `Check:` line's name, in any section, that does not exist."""
+    unnamed: list[str] = []
+    missing: list[str] = []
+    for section in re.split(r"^(?=## )", decisions, flags=re.MULTILINE)[1:]:
+        heading = section.splitlines()[0]
+        refs = [m for line in CHECK_LINE.findall(section) for m in CHECK_REF.finditer(line)]
+        faults = [f for m in refs if (f := _check_faults(m, plan)) is not None]
+        missing += [f"{heading}: {f}" for f in faults]
+        if RULING.search(section) and len(refs) == len(faults):
+            unnamed.append(heading)
+    return unnamed, missing
+
+
+def test_every_new_ruling_names_its_check() -> None:
+    """MEMORY IS CODE (canon Part C; agreement G10): a ruling of his kept as prose dies with
+    the seat that wrote it. A section of docs/DECISIONS.md that cites his ruling names, on a
+    line `Check: <ref>`, what fails on its breach: a test `tests/<file>.py::test_<name>`, a
+    runner gate `gate: <box-id>` of docs/PLAN.md, or a runner `drive: <name>`. The rulings
+    on main with none may fall, never rise; a new one with none, or a check that does not
+    exist, fails."""
+    docs = ROOT / "docs"
+    before, _ = _rulings(*(_git("show", f"{_base()}:docs/{d}.md") for d in ("DECISIONS", "PLAN")))
+    now, missing = _rulings(
+        *((docs / f"{d}.md").read_text(encoding="utf-8") for d in ("DECISIONS", "PLAN"))
+    )
+    new = sorted((Counter(now) - Counter(before)).elements())
+    assert not missing, f"a Check: names what does not exist: {missing}"
+    assert not new and len(now) <= len(before), (
+        f"rulings with no named check: {len(before)} on main, {len(now)} now; new: "
+        f"{new}. Under the section's text add a line `Check: tests/<file>.py::test_<name>` "
+        "(a test that fails if the ruling is broken), `Check: gate: <box-id>` (a docs/PLAN.md "
+        "box the runner holds work behind) or `Check: drive: <name>` (a runner drive)."
     )
