@@ -44,7 +44,7 @@ def test_a_line_or_an_index_under_its_200_day_average_refuses_the_buy_and_says_w
         )
 
 
-def test_the_us_index_line_is_a_reference_and_is_read_without_being_in_lines() -> None:
+def test_the_us_index_line_is_read_from_the_references() -> None:
     """SPY is named by INDEX and held in REFERENCE, so it may leave LINES and still be read."""
     spy = next(line for line in REFERENCE if line.symbol == trend.INDEX["US"])
     us = Line("XYZ", "US", "USD", 1)
