@@ -403,13 +403,14 @@ class Paper:
     def stops(self) -> tuple[tuple[str, Decimal], ...]:
         """Every stop the broker is holding to sell for the desk, each side's (the desk's, then
         the zoo's), entry by entry, as the pretend broker lists them."""
+        return tuple(stop for side in self.sides() for stop in side)
+
+    def sides(self) -> tuple[tuple[tuple[str, Decimal], ...], ...]:
+        """The stops resting to sell, the desk's then the zoo's, from one read of the account."""
         account = paper.read(self._door)
         return tuple(
-            stop
+            reports.orders(account.orders, self._listings, self._side(zoo)[0]._door).stops
             for zoo in (False, True)
-            for stop in reports.orders(
-                account.orders, self._listings, self._side(zoo)[0]._door
-            ).stops
         )
 
     def cancel(self) -> tuple[str, ...]:
