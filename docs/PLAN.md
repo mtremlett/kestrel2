@@ -541,7 +541,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
       `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
-      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
+      (coordinator 549, Fri 4 Dec: set aside 5 endings holding desk/lines.py, one of its 3 slots, so R-RUNGS-21 could not be carded;
+      narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
+      ISA status is lines.py work and is carded again when a lines.py slot frees.)
+      {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
@@ -603,6 +606,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line from 1983-01-03, and a missing US session is refused by its date.
       Built (#3069): `python -m lab.universe_history index <table.csv>` enters the index as line SPX, source archive, on empty days only; a missing US session is refused by its date. Still to do outside the box: extend desk/venues.py SESSION_YEARS back to 1983 (incl. 1985-09-27) then delete `_us_sessions`; its own Source member; fetch and enter the real 1983-2013 table.
       {id: data-index-1983; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-bills-1901; check: tests/unit/test_lab_universe_history.py::test_the_index_command_puts_the_sp500_from_1983_in_the_store}
+- [ ] **A line states an inverse fund, its factor from the broker's record** (R-RUNGS-21; coordinator 549, Fri 4 Dec,
+      O233 (3), O234 (1); his ruling: leveraged ETFs for the £1,000/day phase): a `Line` may be inverse (a factor of
+      -1 to -3, sized and stopped by its magnitude, never by its sign), the factor and inverse recorded from the
+      broker's contract details or the issuer's page, quoted with the date read, never from the name. The old desk's
+      kestrel\data\leverage_declaration.json (9 levered of 126, from reqContractDetails) is a quarry only: its rows are
+      ported under this test, never trusted. Unblocks rungs-leveraged (set LEV's inverse half) and R-RUNGS-22.
+      Gate, written first: a planted inverse line states factor -3 and magnitude 3; a line whose recorded factor
+      disagrees with its cited source is refused by its symbol; a factor of 0 or beyond 5 is refused.
+      {id: data-inverse-lines; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_an_inverse_line_states_its_factor_and_is_sized_by_its_magnitude}
 - [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
@@ -1958,6 +1970,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (waits on R-RUNGS-7: its session said so in #1604)
       {id: rungs-promotion; files: lab/promotion.py, tests/unit/test_lab_promotion.py;
       waits: R-RUNGS-7; check: tests/unit/test_lab_promotion.py::test_a_candidate_declares_its_kill_numbers}
+- [ ] **The kill fall's ceiling is his AG-05, 15% of the paper capital** (coordinator 549, Fri 4 Dec; O233, his ruling
+      'at most 15% below the high'): lab/promotion.py's `DEEPEST` (1,500 pounds, the old AG-05 on 10,000) becomes the desk's AG-05
+      fraction (money-drawdown-stop's one home in desk/) times `desk.command.CAPITAL`, both read, never a second number, so a strategy's kill
+      fall may sit anywhere up to the desk-wide stop and follows the capital when PAPER's paper-capital box lands.
+      Gate, written first: a kill fall of 15% of CAPITAL is accepted and one pound more is refused, naming the ceiling.
+      {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_a_kill_fall_up_to_fifteen_percent_of_the_capital_is_accepted_and_no_more}
 - [ ] At least three ladder-passed strategies and a feasibility number before A-GATE paper
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)

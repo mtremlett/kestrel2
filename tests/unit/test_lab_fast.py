@@ -164,3 +164,10 @@ def test_a_close_exactly_on_a_keltner_band_is_not_beyond_it() -> None:
         assert not fast.Shared(bars).fires(block, {"n": n})[-1], (seed, cut)
         desk = blocks.BLOCKS[block].make(n)
         assert not [desk.see(bar, False) for bar in bars][-1], (seed, cut)
+
+
+def test_the_closing_low_and_high_of_n_closes_fire_as_the_desks_blocks() -> None:
+    bars = _walk(3, 1200)  # Double 7's two blocks, before their row stands (rungs-double-7)
+    for block in ("close_lowest_of", "close_highest_of"):
+        desk, found = blocks.BLOCKS[block].make(7), fast.Shared(bars).fires(block, {"n": 7})
+        assert found.tolist() == [desk.see(bar, False) for bar in bars] and found.sum() > 50

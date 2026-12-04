@@ -5,12 +5,12 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from desk import bars, keeper_live
+from desk import bars, keeper_live, venues
 from desk.bars import Five
 from desk.lines import YARDSTICK, Line
 from desk.spans import Timed
@@ -35,7 +35,8 @@ def locked(life: _Life, on: date) -> None:
     "database is locked"). The round must be refused by name (NoRound) with nothing of it landed,
     and the next run, the store free, must go through."""
     lines = sorted((x for x in life.market if x.venue == YARDSTICK.venue), key=lambda x: x.symbol)
-    opened = datetime.combine(on, time(9), UTC)  #: any day will do; the store ignores the calendar
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]  #: asks in session
+    opened = venues.hours(YARDSTICK.venue, first).open
     hot, now = life.desk / "locked-bars.db", opened + timedelta(hours=1)
     with bars.writing(hot) as round_:
         round_.five(YARDSTICK, [Five(opened, *(Decimal(1),) * 4, 1)])
