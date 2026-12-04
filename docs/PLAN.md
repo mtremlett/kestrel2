@@ -514,12 +514,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       that left it, or the bias measured and stated on every verdict (BT-09)
       Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
       {id: data-survivorship; files: lab/members.py, tests/unit/test_lab_members*.py; waits: 2026-12-04; check: tests/unit/test_lab_members.py::test_ftse350_past_members_are_recorded_and_the_bias_measured}
-- [ ] UK stamp duty and taxes confirmed line by line, in one table by instrument type
-      (NS-05): the table is built and the five London funds confirmed; still owed, the five
-      London products seen on a contract note, the research list's London shares name by
-      name, and Ireland's 1% (R-DATA-4). Re-scoped by coordinator 569: its run stopped because removing the
-      default touches callers in 65 files; the removal is the box below, after this one (R-DATA-5)
+- [x] UK stamp duty and taxes confirmed line by line, in one table by instrument type
+      (NS-05): the table is built, the five London funds confirmed, and every London line named a fund (exempt by
+      regulation) or a note (nil as the law reads), #3155; its check passes on main 0f1e6cd5. What the session left
+      waiting on him (contract notes, shares by name, Ireland's 1%) is the next box, outside EPON's gate (coordinator 579)
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
+- [ ] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
+      coordinator 579, #3155's own Remains): the twelve London notes seen at nil on a broker contract note, the research
+      list's London shares each named with its 0.5%, and Ireland's 1%. Gate, written first: a London share and an Irish
+      line with no named duty are refused by the table's test
+      {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; waits: operator; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
 - [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
       guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
       {id: data-stamp-duty-default; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
