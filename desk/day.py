@@ -194,9 +194,7 @@ def trade(
         _strangers(root, archive, broker, settings, day, tell, sent)
     held, holders = book.positions(root), _holders(root)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    due, faults = _priced(due, rates, day)
-    _unread(root, tuple(archive), due, day)
-    halt.note(root, day, (f.listed() for f in faults))  #: after _unread, which clears each line
+    due = _priced(root, tuple(archive), due, rates, day)
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
@@ -219,21 +217,26 @@ class Fault:
     symbol: str
     why: str
 
-    def listed(self) -> halt.Blocked:
-        """The fault as the morning's list keeps it: a line not read."""
-        return halt.Blocked(self.symbol, Blocker.UNREAD, 0, f"{self.symbol}: {self.why}")
-
 
 def _priced(
-    due: Mapping[str, Line], rates: Mapping[str, Decimal], day: date
-) -> tuple[dict[str, Line], tuple[Fault, ...]]:
-    """The lines due whose currency has a rate in pounds today; a Fault for each with none."""
+    root: Path,
+    lines: Sequence[Line],
+    due: Mapping[str, Line],
+    rates: Mapping[str, Decimal],
+    day: date,
+) -> dict[str, Line]:
+    """The lines due whose currency has a rate in pounds today. A line with none is a Fault, and
+    with the lines no rule could decide (_unread) is named once on the morning's list."""
     faults = tuple(
         Fault(symbol, f"no rate in pounds for {line.currency} on {day}, so nothing sent for it")
         for symbol, line in due.items()
         if line.currency not in rates
     )
-    return {s: ln for s, ln in due.items() if ln.currency in rates}, faults
+    priced = {s: ln for s, ln in due.items() if ln.currency in rates}
+    _unread(root, lines, priced, day)
+    listed = (halt.Blocked(f.symbol, Blocker.UNREAD, 0, f"{f.symbol}: {f.why}") for f in faults)
+    halt.note(root, day, listed)  #: after _unread, which clears each line
+    return priced
 
 
 def _desks(due: Mapping[str, Line]) -> dict[str, Line]:
