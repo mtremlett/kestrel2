@@ -139,22 +139,18 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
         return row(*a)
 
     monkeypatch.setattr(basket, "row", spy)
-    behind: list[Any] = []  #: each line's stress is judged behind its rule's reproductions
+    behind, made = [], type("Made", (tuple,), {})()  #: the rule's reproductions, one object
 
     def stress(*a: Any) -> Answer:
         behind.append(a[3])
         return next(said)
 
-    def made(*a: Any) -> Any:
-        behind.append(ladder_parts._made(*a))
-        return behind[-1]
-
     monkeypatch.setattr(verdict, "stress_answer", stress)
-    monkeypatch.setattr(ladder_table, "_made", made)
+    monkeypatch.setattr(ladder_table, "_made", lambda *_: made)
     todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
     ladder_table.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
     assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
-    assert behind[0::2] == behind[1::2] and len(behind) == 4  #: each line's made, then its stress
+    assert [one is made for one in behind] == [True, True]  #: each line's stress, behind them
 
 
 def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Path) -> None:
