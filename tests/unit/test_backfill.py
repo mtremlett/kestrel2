@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from desk import backfill, bars, history, keeper, paper, venues
+from desk import backfill, bars, history, keeper, paper, store, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND
+from desk.lines import LINES, POUND, Line
 from desk.store import Bar, Refused
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
@@ -119,6 +119,28 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     with pytest.raises(ConnectionRefusedError):
         ask(LINES[0], date(2026, 11, 13))
     assert doors == [paper.Door(history.CLIENT)]
+
+
+def test_a_silent_gateway_on_one_line_is_named_and_filled_from_the_archive_beside_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+
+    def start(_wire: object, _send: object, _door: paper.Door) -> int:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
+    monkeypatch.setattr(paper, "start", start)
+    silent = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    answer = silent(ISF, LOST)
+    assert isinstance(answer, Refused) and "ISF" in answer.reason and str(LOST) in answer.reason
+    heard: dict[Line, store.Answer] = {ISF: answer, SPY: [bar(FRIDAY, "601")]}
+    asks = backfill.ordered(lambda line, _d: heard[line], lambda *_: [bar(LOST, "10")])
+    wrote, named = backfill.fill(path, [(ISF, LOST), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {LOST}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"] and not named
 
 
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
