@@ -750,3 +750,6 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-04 - a gapped line is left out of a conformance plan (R-RUNNER-589, #2976)
 - Options: a scenario red on the 3 Dec code, or red with the handling removed. Taken the latter, as the request directs: main already refuses a line under the stop of its close, and the scenario is red with `orders._above_stop` removed.
+
+### 2026-12-04 - a monthly line is a lone bar a month, 20+ days apart (money-faber-month-end, #3040)
+- Options: read the line's declared cadence (the rule's interface lacks it), or recognise a monthly line point-in-time as a lone bar in its month with a gap of 20+ days from the previous bar. Taken the latter: no interface change. A daily series with a 20+ day hole after a one-bar month would be misread; judged negligible. Nit: a holed daily line's first bar back is judged tentatively as a month-end.

@@ -308,6 +308,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2987 money-zoo-costs-apart met: the mixed-day gate renamed to the box's check, no behaviour change. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2997 money-incubation-side met: incubation is a third book side with its own loss standing, none of the desk's room, loss or profit. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
@@ -1428,3 +1429,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2992 RUNGS his EMA_CROSS row in the spec book, 5 to 205 step 20, plateau centre 45/145 (box open: 5 rows wait on blocks).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3017 RUNGS set TRAWL built: trawl winners enter the ladder with their family's full trial count (rungs-trawl-ladder-set).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |

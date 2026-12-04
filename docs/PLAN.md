@@ -593,6 +593,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       every month says its source. Pure parsing beside the Shiller line; the store's one writer lets it in.
       Gate, written first: a planted monthly rate table reads into the store as a monthly line from January
       1901, each month naming its source, and a missing month is refused by its date
+      Remains (step 1 of 2, #3037: `lab/bills.py` parses the table): a new member of `Source` in desk/bars_schema.py, then `enter_bills` in lab/universe_history.py through the one writer and its gate.
       {id: data-bills-1901; files: lab/bills.py, tests/unit/test_lab_bills.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py, desk/bars_schema.py; check: tests/unit/test_lab_universe_history.py::test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store}
 - [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
