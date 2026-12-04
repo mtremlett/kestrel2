@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import astuple, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -10,8 +10,8 @@ from typing import ClassVar
 
 import pytest
 
-from desk import book, day, incubation, strategy
-from desk.broker import Pretend
+from desk import book, book_parts, day, day_send, incubation, strategy
+from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Refused, Settings, is_zoo, size
 from desk.store import Bar
@@ -93,3 +93,37 @@ def test_an_incubated_rules_fill_lands_on_its_own_book_line(
     assert [f.quantity for f in fills] == [bought.filled, -bought.filled]
     assert all(incubation.is_incubating(f.order_id) and not is_zoo(f.order_id) for f in fills)
     assert incubation.held(tmp_path) == book.positions(tmp_path) == {}
+
+
+def test_an_incubated_holding_takes_none_of_the_desks_room_and_yields_its_line(
+    tmp_path: Path,
+) -> None:
+    """Blind review of #2843: each side counts its own holdings; a desk buy's yield sells the inc
+    out, and that sale is no desk sale this morning (it would refuse the buy it made room for)."""
+    ids = ("d-rule-1", "d-inc_r-1", "d-zoo_a-1")
+    sides = [Fill(f"x{n}", ids[n % 3], s, 1, Decimal(5), MON) for n, s in enumerate("ABC")]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *(astuple(f) for f in sides)])
+    held = dict.fromkeys("ABC", 1)
+    assert [set(book.side(tmp_path, held, f"d-{n}-Z")) for n in ("rule", "inc_r", "zoo_a")] == [
+        {"A"},
+        {"B"},
+        {"C"},
+    ]
+    assert {book.kind(i) for i in ids} == {"desk", "inc", "zoo"}
+
+
+def test_a_desk_buy_on_a_line_an_incubated_rule_holds_sells_it_out_first(tmp_path: Path) -> None:
+    broker = Pretend({line: (BAR, replace(BAR, day=date(2025, 11, 11))) for line in LINES}, {})
+    broker.open(MON)
+    order = incubation.buy(tmp_path, _decision("r", "A"), LINES[0], Decimal(10), Decimal(1), None)
+    book.send(tmp_path, broker, order, incubation.SMALL)
+    broker.open(date(2025, 11, 11))
+    sold = list[book.Sent]()
+    tue = date(2025, 11, 11)
+    wanted = [replace(_decision("rsi", "A"), day=tue)]
+    day._yields(
+        tmp_path, broker, Settings(Decimal(10_000)), (MON, None), wanted, {LINES[0]: (BAR,)}, sold
+    )
+    assert [s.order_id for s in sold] == ["20251111-inc_r-A"] and book.positions(tmp_path) == {}
+    assert day_send._sold(tmp_path, tue, False) == set()
+    assert day_send._sold_any(tmp_path, tue) == {"A"}
