@@ -680,6 +680,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-13 | 4 of 7 | 1096 | 266 | 2042 | 12 of 12 proven | green | The ladder's batch service: many cells run in turn, each result written to disk as it finishes; a bad cell recorded and the rest carried on, a failed cell tried again next time, and a stopped batch taking up where it stopped. Four contract tests seen failing first; sixteen deliberate breaks driven, fifteen caught (the one left, forcing each line to disk, no test can see); a blind review, nothing blocking, its two findings fixed. |
 | 2026-11-13 | 4 of 7 | 1162 | 283 | 2125 | 14 of 14 proven | green | The ladder keeps a result by what made it, its code and every bar it read, and runs a cell again only when one has changed: a corrected bar re-runs only the windows that read it. One contract test seen failing first; nineteen deliberate breaks driven, thirteen caught, then a count of the rule's real runs added and the five it should catch all caught; a blind review, its one blocking finding (the same gap) fixed. |
 | 2026-11-13 | 4 of 7 | 1190 | 410 | 2264 | 14 of 14 proven | green | The ladder's first rung: a strategy passes a line when thirty or more trades, sized and filled as the desk would with its stop at the pretend broker, average two standard errors above nothing after the broker's costs. It passed a planted edge and failed no edge on every history tried, and fails an edge the costs eat. Five contract tests; thirty-five deliberate breaks over two rounds, all caught but two that cannot differ; a blind review, its two blocking findings fixed. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2932 DATA data-tiers ticked: its named check now exists and passes. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2934 DATA keeper no longer blocked by the greenkeeper's writes to the long database (O205). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2941 DATA +1 studied line (3ANT), polled and on the watchlist. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper ticked; no behaviour change. |
 
 ### PAPER
 
