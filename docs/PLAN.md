@@ -556,7 +556,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       proven (REG-01, REG-07, STR-20)
       Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_realised_volatility_is_recorded_each_day_before_it_acts}
-- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
+- [x] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
       desk/ stays on the standard library: lab/headstart_days.stooq_rows keeps the parquet read and hands a line's
       OK rows to desk/daily_local.py, which answers backfill's ask of one day (#2852; backfill.ordered's local
       source is #1356), pence scaled to pounds by the days held. manifest.toml is NOT widened. What remains: the
@@ -1894,7 +1894,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       LAD-09 stands (no trade at all is a FAULT, pinned in four tests): the fixture's lines move enough
       that every EPON rule trades in every fold, and the test fits the fast check (first draft: 168 s)
       {id: rungs-canary-faults; files: tests/unit/test_lab_ladder_sets.py, check.py, tests/unit/test_check.py; after: rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-market-first-day; check: tests/unit/test_lab_ladder_sets.py::test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes}
-- [ ] Easing 1 as registered (O193; his 16 Nov 19:20 yes; DECISIONS R-RUNNER-225): a cell's luck correction
+- [x] Easing 1 as registered (O193; his 16 Nov 19:20 yes; DECISIONS R-RUNNER-225): a cell's luck correction
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
@@ -1907,7 +1907,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
-- [ ] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
+- [x] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
       reproduction or stress over 20%; the other rungs graded and reported. Today deflated, folds and shuffle are
       hard gates and any scored FAIL fails the cell (PLAN L19 'decision c', never entered in DECISIONS as a counted
       trial). The code meets the registration, or the narrowing is entered in DECISIONS as a counted trial with
