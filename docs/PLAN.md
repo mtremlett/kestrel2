@@ -416,6 +416,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       minutes. A name moves between tiers as it gains or loses a signal or position (DAT-01,
       DAT-05)
       Built (#2267): `desk/tiers.py`: Tier A held, signalled, watched names at 1 minute from the broker up to the 100-line allowance (an over-allowance London name at 15 minutes), Tier B vendor not bought (NotImplementedError, never a fill), Tier C daily from the archive; each tier's source one Feed. Left for after the A-GATE: the keeper reading placements, the Tier B vendor feed.
+      Check named and passing (#2932). Remains, after the A-GATE: the keeper reading placements and the Tier B vendor feed.
       {id: data-tiers; files: desk/tiers.py, tests/unit/test_tiers.py; after: data-two-stores, money-epon-room; check: tests/unit/test_tiers.py::test_a_line_moves_tier_as_it_gains_or_loses_a_signal}
 - [x] The calendars carried past 2027, before 2027 ends
       {id: data-calendar-years; files: desk/venues.py, tests/unit/test_venues*.py}
