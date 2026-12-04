@@ -1782,7 +1782,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       with its known answer: 100..299 then 290, 295, 300, 301 buys on 200 and sells on 202; and its TESTED line says
       no test searched yet (the book is not on hand). Commit 35158bb6 holds the worked rule and known answer to reuse.
       Gate, written first: the named check below, red on main (no such row).
-      {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
+      {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
 - [ ] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
       (#120). Built: the first rung waits for a figure on file (#139); the Double 7's
       figure written down (#141); dry run on real SPY 2011-19 ran all five rules (#143).
