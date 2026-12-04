@@ -52,61 +52,8 @@ Settled entries folded by the scribe (git keeps every word): the old stores as a
 ### 2026-11-14 to 15 — folded: the ladder's registries, shuffle, Monte Carlo, pooled folds and refusals (#218-#252)
 Settled entries folded by the scribe (git keeps every word): wiring tests for the ladder's registries each driven against a planted break; the shuffle rung and the verdict's one home; Monte Carlo and its command; folds pooled over lines with a rule's hash in a trial's name; the verdict refusing a step of units or a short history. Each taken as the recommended option.
 
-### 2026-11-14 — a failed cell retried when its key changes (R-RUNNER-83, #252)
-- A cell that failed before its bars were read has no key and keeps the 30-minute wait; options, retry it every run (would hammer a parked line).
-
-### 2026-11-14 — set EPON and the ladder's eponymous files (R-RUNNER-81, -86, -87, #270, #279, #283)
-- A rule has "passed" when some line's one verdict is PASS and every rung run passed (options: any line, every line, a share of lines): any line, since a rule goes forward on the lines it earns on and luck already counts every line as a trial. The default command is EPON; the older set is `first`.
-- Eponymous files are found by `desk/eponymous_*.py` and hashed once into `CODE` (options: a hash per file in the keys: more churn, no gain); any eponymous edit re-judges all, the safe side. Zweig (needs breadth data) is left out of `eponymous()` rather than crashing (options: catch TypeError, change cell.py).
-
-### 2026-11-15 — a proxy line, kept rates, the published book (R-RUNNER-95, -101, -98, #304, #307, #306)
-- A line whose history starts later than its proxy's is judged on the proxy's bars, labelled `proxy: SPY for VUAG`; the market comparator is the proxy's venue market (options: keep ISF, which the rung refuses as a venue mismatch).
-- The rates are one kept table (`ladder/pound.jsonl`) with a keyword `home` on `ladder.rates` (options: the spec's signature and strict last-close-before rule, which moves a pinned test and breaks transfer); the carry rule (`desk/carry.py`) stays.
-- The twenty eponymous rules sit in their own book `EPONYMOUS_PUBLISHED`, not inside `PUBLISHED`, which the first set walks. Over the 300-line cap: split in two steps (15 rules, then 5) instead of thinning the notes of all twenty.
-
-### 2026-11-15 — measures that never gate, a refused cell, tests that bite (R-RUNNER-102, -106, -108, #309, #310, #311)
-- Each ladder row carries `drawdown` {median, p95} from 1,000 redraws of the net pounds, as parts of the 10,000 capital, no verdict reading it. `montecarlo` imports the ladder, so the small draw lives in `lab/verdict.py` (two homes, merge later).
-- Wiring tests (published book, yardsticks, sets) were each driven against a planted break; the evidence is in `docs/DECISIONS.md` R-RUNNER-106 (moved here below).
-- The ladder catches only `desk.orders.Refused`, at the cell; a refused row is a judged outcome kept under its key, never `error`, never retried until its key changes (as Monte Carlo).
-
-### 2026-11-15 — the folds pooled, the author's figure handed to them (R-RUNNER-99, -100, #313, #319)
-- His ruling "A" (15 Nov): the last five whole calendar years pooled by rule, the worst year judged, a fold is no trial. Pinned numbers re-derived by hand in `docs/DECISIONS.md` (trials 6 to 2, 9 to 3, 18 to 6; the trend rule's THIN became FAULT: no trade in 2022). Thresholds stay "more than 20".
-- A rule with an author's figure has its folds judged like any other (`NO_FOLDS` gone). Scale: set EPON pools 2,130 lines per rule (twelve first-rung runs a line); if too heavy the pool's universe is the question.
-
-### 2026-11-15 — the ladder on all cores (R-RUNNER-110, #318)
-- Work is grouped by consecutive cells of one rule, not by line (options, by line as asked): a rule's folds pool all its lines, so a per-line worker would rebuild every pool; rows stay in the serial order. The pooled run mirrors `ladder.run`'s setup via ladder's own helpers (fold the two paths into one later).
-
-### 2026-11-15 — one more trade at the rule's stop (R-RUNNER-103, #322)
-- Rare large losses: plant one loss at the rule's own stop in the first rung (the least any judged trade would have made had its stop sold it) vs a skew bar in the deflated rung vs leave it. Chose the first; 6 of 400 no-edge lines passed before, 0 after. Pins in `test_lab_rung` moved (seeds 1/16 to 12/40, 2.8 to 2.5), re-derived in `docs/DECISIONS.md`.
-
-### 2026-11-15 — the spec book's first blocks and slices (R-RUNNER-124, -125, #327, #348, #352, #358)
-- Sizing is left out of the blocks (a Rule says in or out, the engine sizes). A spec must pass its own known-answer cases at parse time, so a bad case is refused at the door. The unused-argument lint is silenced per line with a reason, not by config.
-- A time-based exit is a STOP block (`time_stop`) because it depends on the position (options: a new kind). Williams' edge test is exact in whole rational form. Clenow's gap condition is one block each in entry and exit (options: one composite filter). The parity test caught a misreading of Connors' exit (sells on a close OVER the 5-day average), showing it bites.
-
-### 2026-11-15 — the rung map (R-RUNNER-130, #333)
-- Each rung is named to the module that judges it today (options: a module for every rung): `lab/rung.py` holds rungs 1-3, `lab/market.py` holds 4 and 6; each rung has its own test file (the test enforces no two the same). A file marked (unbuilt) that has since been built does not fail the test (options: fail it, so the map never goes stale). Guard evidence: driven against 13 broken copies of the docstring, all caught (scratch `C:\tmp\rungs130\drive_map_breaks.py`).
-
-### 2026-11-15 — rungs 1, 2, 3, 4/6, 5 proven alone (R-RUNNER-131, -132, -133, -134, -123, -122, #344, #345, #343, #347, #346, #342)
-- The old audit of 20 October is not in this repository: LAD-09 is read as "a rung may not pass on too little evidence", LAD-03/LAD-08 as "the noise winner is not believed after correction at 5%"; each kept as a case that must fail (to be sharpened if the operator has the text).
-- Costs rung: passes only if the first rung passes AND the break-even (mean gross over mean cost, Novy-Marx and Velikov 2016) is at least 2 (options: repeat the first rung on net returns; a drag threshold). Interval rung uses two errors (the first rung's T_PASS), not Student's t, so the rungs agree. `rung_beta` imports `fit` from `lab/market.py` (no second copy) and answers three ways (PASS/DOUBT/FAIL).
-- Benchmark rung holds the benchmark free of costs (the rule must beat it at its dearest) and judges excess per trade. Regime rung cuts the window at its middle day into two halves, both must pass (options: weather-labelled regimes, which `lab/regime.py` does; either window).
-- Tape and ladder wiring of all of these is left (they declare no RUNG yet).
-
-### 2026-11-15 — rungs 8, 9, 11 built but held at the lab's ceiling (R-RUNNER-119, -120, -121, #351, #354, #350)
-- Block bootstrap: days, not trades, in blocks of 20 sessions, 5,000 draws, floor thirty blocks, pass at 1 in 40; no command of its own (the ladder is the one path that runs rungs). Honest about its rate: 2.4% on plain noise, 6% in twenty-day runs, 15% in sixty-day runs. The blind review found the proofs ran on a restatement of the pass rule; the decision now has one home.
-- Purged cross-validation: six stretches, two held out, pass only on fifteen of fifteen (exact rate 1 in 32 on symmetric noise); the purge is the same in every split. On lopsided gains it puts no ceiling alone; the first rung's planted loss covers it (options: plant it here too, which halves joint power). Key is `Key.rung`, like its siblings.
-- Block placebo: re-runs the rule on the window's ten-day blocks in a new order, nineteen placebos, what is ranked is the gain over the window's own rise before costs; the window alone is shuffled (the first blind review's blocking fault). Not judged, never failed: no trade, or under six blocks.
-- All three waited on the lab's ceiling: options, raise `lab_lines` (his yes followed: 8,000, then 12,000), delete the Monte Carlo rung, or leave. The ceiling is the operator's.
-
-### 2026-11-15 — the folds rung alone, the rung registry, variants (R-RUNNER-136, -154, -139, #361, #362, #364)
-- Walk-forward rung built as a new module on priced trades, as `lab/folds.py` was outside the claim (merged later, #560). The registry's judging function reads the first rung's Verdict (smallest input every module can be given); a declared rung adds to `every` and never changes the one rule's answer.
-- Variants take their ranges by argument as (place, parameter) -> values (options: add ranges to the catalogue row, needing other files); a variant does not re-run the row's known answers.
-
-### 2026-11-15 — the deflated Sharpe as a rung (R-RUNNER-135, #365)
-- The formula is read from `lab/deflated.py`, not copied (no second copy; moving it was outside the claim). The stated rate is one in ten for bell-shaped gains only; the rung is handed the gains with the first rung's planted loss (`Verdict.gains`): on lopsided noise, without the plant it passed nearly every pick, with it none. The two counts have no default (a default would let it run with nothing deflated, LAD-09).
-
-### 2026-11-15 — the pool's unit, a clean stop (R-RUNNER-166, -173, #368, #371)
-- Unit = fold year (in and out stretches together) over a single stretch, warming through tapes rather than restructuring `folds.pool`, so rows stay identical. A STOP file ends a pass after a rule's group is written, not each warm task (stopping mid-group leaves no rows to write).
+### 2026-11-14 to 15 — folded: failed-cell retry, set EPON, proxy lines, folds, the rung map, rungs 1-11 built (#252-#371)
+- Settled: a failed cell is retried when its key changes; EPON and its eponymous files; kept rates and the published book; measures that never gate; folds pooled with the author's figure handed in; the ladder on all cores; the stop's extra trade; the spec book's first blocks; the rung map and registry; rungs 1-5, 8, 9, 11 and the deflated Sharpe proven alone; the pool's unit and a clean stop. Git keeps every word.
 
 ### 2026-11-16 — one clustered set of trials (R-RUNNER-137, #379)
 - Grouping: the paper's own method called fifty unrelated strategies two groups, so a fixed level of likeness was chosen: 0.75, every pair in a group at or above it (options 0.5, 0.9); a rule run the other way round is another look; trials that left no returns count a look each, said aloud; the spread is the measured one with no floor.
@@ -793,3 +740,20 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 
 ### 2026-12-04 — total return in the one daily reader (#3132)
 - Where to switch to total return: (a) the one daily reader every ladder caller shares, or (b) each set and caller. Took (a): one door, one owner (A4). Holes and the pound stay as-traded: a hole is a missing session and the pound pays no dividend. Check: test_the_daily_reader_serves_total_return_bars.
+
+### 2026-12-04 — Double 7's warm line comes through the ladder's one door (#3147)
+- Where the warm line's bars come from. Options: (a) a second reader for the index; (b) the ladder's one bars door, as for the figure's own market. Took (b): one door for every price (B3). Check: tests/unit/test_lab_ladder_epon.py::test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_table.
+- Montecarlo and transfer were outside the claim and not on EPON's verdict path; left for a card claiming them (done for montecarlo in #3168). Check: none new.
+
+### 2026-12-04 — the ladder's tests hold at any pot (#3150)
+- Golden and known-answer worlds. Options: (a) re-pin every figure at 234,000; (b) pin their own pot of 10,000 (`calibrated_pot`). Took (b): their costs and trades were calibrated on that pot, and a re-pin would move dozens of figures with no change in what they test (B5). Measures that are a share of the pot derive from CAPITAL. Check: tests/unit/test_lab_ladder.py::test_a_share_dearer_than_a_fifth_of_his_pot_is_refused_by_the_desks_sizing.
+
+### 2026-12-04 — EPON's pre-flight reads its gate from the plan (#3152)
+- "The gate's open boxes". Options: (a) a hand list of ids in code (two homes, pattern 8, refused); (b) the `after:` ids of `rungs-epon-first`, an id open when its box is `- [ ]` via `progress.boxes`. Took (b); a plan with no such box is itself a refusal. Check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell.
+- A hole the greenkeeper named is not a refusal (the set leaves that line out, R-RUNNER-575); an unnamed one is. Speed: grouped by line window with an 8-line LRU of bars, not all lines in memory. Seconds still owed (R-RUNGS-64).
+
+### 2026-12-04 — Monte Carlo reads the figure's bars from the ladder's door (#3168)
+- Options: (a) the job's own store (`batch.stored`); (b) always the ladder's history door. Took (b): a reproduction is the author's market from the one door, and the warm line (SPX) is held only there. `lab/transfer.py` is GRID's, so requested (R-RUNGS-65). Check: tests/unit/test_lab_montecarlo.py::test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv.
+
+### 2026-12-04 — the kill fall's ceiling reads the desk's AG-05 (#3174)
+- Options: (a) build `Settings(CAPITAL)` and read `peak_fall`; (b) a new constant in desk/orders.py (outside the claim, a second home); (c) introspect the dataclass default. Took (a): the one home through its public type, in claim, loud if Settings refuses the capital. Check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite (extended, not a new test).
