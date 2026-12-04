@@ -309,6 +309,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2997 money-incubation-side met: incubation is a third book side with its own loss standing, none of the desk's room, loss or profit. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3042 money-copied-bodies: 3 of 4 copies merged, gate written.
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
