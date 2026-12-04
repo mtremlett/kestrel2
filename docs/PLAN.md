@@ -369,7 +369,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 557, Fri 4 Dec: its old check passed on main, so the runner never handed it out; re-cut to the next
       remaining step, DATA's own: the US 1h anchor decided by rule in DECISIONS with its Check:, then the two-store daily
       read; the 5-minute job and hourly table are the runner's)
-      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py; waits: 2026-11-29; check: tests/unit/test_spans.py::test_a_us_hour_bar_is_anchored_where_the_archive_starts_it}
+      (coordinator 581, Fri 4 Dec, re-cut after 4 endings without a tick, the last BLOCKED on lab/history_bars.py:
+      DECIDED, the US 1h anchor: the archive never writes a US hour (it starts one at :30, the store marks the UTC
+      hour; refused in its words, tests/unit/test_archive.py's intraday pull test); a US 1h cell is filled only by
+      rolling its twelve five-minute bars. The two-store daily read is MET on main: lab/history_bars.py reads
+      market_history.db alone through desk.bars.daily (#2853, #3132), so no lab/ step is left. What is left, DATA's
+      own: the ruling in DATA's part of docs/DECISIONS.md with its Check:, and the check below, written first: a
+      stale US 1h cell, the archive planted to answer, is filled from its five-minute bars and the archive is never
+      asked for it. Model: sonnet)
+      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
 - [x] Derived spans rolled, never fetched: 15m, 30m, 1h and 4h rolled from five-minute bars and 1wk from daily,
       into the history database as `rollup:<from>` on every keeper round, so they are as fresh as their base;
       a rolled bar that differs from a held one is a FAULT, never a silent overwrite (canon B3)
@@ -562,7 +570,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
       narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
       ISA status is lines.py work and is carded again when a lines.py slot frees.)
+      (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
+      and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
+      box's one step: its check, written first, pins that a polled round at its floor asks every line of
+      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
+- [ ] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
+      streamed live, 1-minute bars built from quotes, and the polled rates raised from their floors only as far as
+      a ramp measured against the paper port (4002) allows, every request counted with its error codes; a pacing
+      refusal halves the rate. Measured on a trading day, never guessed. Not on EPON's gate
+      {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: data-ibkr-capacity; waits: 2026-12-07; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
