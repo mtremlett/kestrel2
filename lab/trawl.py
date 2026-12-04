@@ -131,7 +131,10 @@ def main(argv: Sequence[str]) -> None:
         parser.add_argument(name, type=lambda folder: Path(folder).resolve())
     args = parser.parse_args(argv)
     register = args.data / "trawl.trials.jsonl"
+    journals = args.kept / args.preset
     if not register.exists():
+        if journals.exists() and any(journals.iterdir()):  # kept runs, no count: never begin again
+            raise RuntimeError(f"trawl: {register} is missing but {journals} holds earlier runs")
         trials.start(register)
     now = datetime.now(UTC)
     lines = tuple(dict.fromkeys((*SpecRule.declared.universe, *sweep.held(args.store))))
