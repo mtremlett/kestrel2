@@ -396,8 +396,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       answers a gateway that does not reply as that day's refusal, in words naming the line, the day and the
       wait, and the next source (local Stooq, then the archive) is asked; no retry, no longer wait. Gate,
       written first: a planted broker that times out on one line's day, beside a second line it answers,
-      leaves the first named and filled from the next source, and the second filled from the broker
-      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
+      leaves the first named and filled from the next source, and the second filled from the broker. The churn
+      guard holds a third fix to desk/backfill.py (#612, #630) until docs/FAILURE_PATTERNS.md names it: add it
+      to pattern 15's twins (the broker's answers met one live fault at a time: pence, then silence), one line
+      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py, docs/FAILURE_PATTERNS.md; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       (about 5,300 in the ladder); conversion stays in its one place
       Source (his ruling 22 Nov ~10:05, free data only): FRED's DEXUSUK daily series (US dollars to one pound),
@@ -584,6 +586,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
+- [ ] Cash that earns, from 1901 (R-RUNGS-57, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-56): a
+      monthly US short-rate line from January 1901 through the one writer, from a free source, so Faber's
+      reproduction earns on cash as his did (his 42.24% drawdown is met with cash earning, 47.53% at nothing).
+      Treasury bills began in 1929; before then the line is a named proxy (a free historical short rate), and
+      every month says its source. Pure parsing beside the Shiller line; the store's one writer lets it in.
+      Gate, written first: a planted monthly rate table reads into the store as a monthly line from January
+      1901, each month naming its source, and a missing month is refused by its date
+      {id: data-bills-1901; files: lab/bills.py, tests/unit/test_lab_bills.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_bills.py::test_a_monthly_rate_table_is_a_line_from_1901_naming_each_source}
 - [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
@@ -1199,11 +1209,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-unprotected-line-found; files: desk/book.py, desk/incidents/unreachable.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off}
 - [ ] Four copied bodies in the money lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
       desk/eponymous_bands.py's two equal __init__, and its step (= desk/strategy.py's); desk/eponymous_breakouts.py's
-      _raise_stop and _forming (= lab/block_box.py's, which RUNGS then imports from here); desk/incidents/locked.py's
+      _raise_stop and _forming (copied in the rungs lane, which then imports them from here); desk/incidents/locked.py's
       ask (= desk/incidents/unheld.py's); desk/intraday.py's reset (= desk/strategy.py's __init__). Each copy calls
       or inherits the one kept, behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_money_functions_share_one_body}
+- [ ] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
+      the tactical rule judges a month-end only when the next month's first bar arrives, so on a monthly line
+      (US:SPXTR, one bar a month) it acts a month late: 7.82% a year against Faber's printed 10.18%. A bar
+      that is its month's only bar is that month's end, judged at its own close; on daily bars every decision
+      is unchanged (its tests stay as they are). Point in time: no bar after the month is read. Gate, written
+      first: on monthly bars the rule buys at the close of the first month-end over the ten-month average,
+      not a month later
+      {id: money-faber-month-end; files: desk/eponymous_faber_tactical.py, tests/unit/test_eponymous_faber_tactical.py; check: tests/unit/test_eponymous_faber_tactical.py::test_a_monthly_bar_is_its_own_month_end}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -2144,7 +2162,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
       {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
 - [ ] Four copied bodies in the rungs lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
-      lab/block_box.py's _raise_stop and _forming imported from desk/eponymous_breakouts.py (kept there by
+      lab/block_box.py's _raise_stop and _forming imported from the money lane's breakout module (kept there by
       money-copied-bodies); lab/hand_choice.py's two equal mean; lab/intraday.py's _register (= lab/scalping.py's);
       lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
