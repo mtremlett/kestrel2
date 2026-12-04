@@ -53,6 +53,7 @@ PINNED: dict[str, str] = {
     "bll_range_break": "a12800c338d9dabb",
     "bollinger_squeeze": "17ee5331ac438f40",
     "clenow_momentum": "445d61ba0c4fa625",
+    "connors_double_7": "024d7ff4fd3d7a03",
     "connors_percent_b": "c0a6ebcfcd27e3f4",
     "connors_rsi2": "e49cc20b59ae9a43",
     "connors_three_day_high_low": "3355b32f1df9f7a3",

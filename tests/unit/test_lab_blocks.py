@@ -84,6 +84,8 @@ FLAT = [(11, 9, 10)] * 3
             "00011",
         ),
         ("close_at_range_low", [*FLAT, (10, 8, 8)], False, {"n": 3}, "0000"),
+        ("close_lowest_of", [(1, 1, c) for c in (5, 4, 4, 6, 3)], False, {"n": 3}, "00101"),
+        ("close_highest_of", [(1, 1, c) for c in (5, 6, 6, 4, 7)], False, {"n": 3}, "00101"),
         ("close_at_midpoint", [*FLAT, (10, 10, 10), (9, 9, 9)], False, {"n": 3}, "00010"),
         (
             "close_under_close_ago",

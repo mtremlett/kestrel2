@@ -49,6 +49,16 @@ def _lowest_low(p: Prices, params: Params) -> Bools:
     return _late(n, p.close[n:] < floor, len(p.close))
 
 
+def _lowest_close(p: Prices, params: Params) -> Bools:
+    n = int(params["n"])  #: the close the lowest of the n closes ending at it
+    return _late(n - 1, p.close[n - 1 :] <= _windows(p.close, n).min(axis=1), len(p.close))
+
+
+def _highest_close(p: Prices, params: Params) -> Bools:
+    n = int(params["n"])  #: the close the highest of the n closes ending at it
+    return _late(n - 1, p.close[n - 1 :] >= _windows(p.close, n).max(axis=1), len(p.close))
+
+
 def _against_average(p: Prices, n: int) -> Floats:
     """n times each close from bar n - 1 on, less the sum of the n closes ending there: its
     sign is the close's side of its average, this bar's close included."""
@@ -284,6 +294,8 @@ def _never(p: Prices, params: Params) -> Bools:  # noqa: ARG001 - the one interf
 FIRES: Mapping[str, Fire] = {
     "highest_high": _highest_high,
     "lowest_low": _lowest_low,
+    "close_lowest_of": _lowest_close,
+    "close_highest_of": _highest_close,
     "close_below_average": _below_average,
     "close_over_average": _above_average,
     "close_over_rising_average": _over_rising_average,
