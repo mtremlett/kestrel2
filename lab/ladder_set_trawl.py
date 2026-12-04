@@ -13,7 +13,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from desk.lines import Line
-
 from lab import ladder, ladder_preflight, market, members, trials
 from lab.cell import Cell
 from lab.ladder import Plan
@@ -26,7 +25,7 @@ TRAWL = Plan(
     "TRAWL", "set TRAWL: does a trawl winner earn on its line through every rung?", "TRAWL"
 )
 BOARD, TRIALS = "trawl-winners.json", "trawl.trials.jsonl"  #: the trawl's, in the data folder
-NEVER = "never a member inside the ladder's window: not judged"
+NO_MEMBER_DAY = "never a member inside the ladder's window: not judged"
 
 
 def winners(home: Path) -> tuple[Winner, ...]:
@@ -69,7 +68,7 @@ def cells(
     for won in board:
         made, said = survivors([won.rule], [named[won.line]], records)
         todo |= dict.fromkeys(made)
-        notes |= dict.fromkeys(said or [f"{won.line}: {won.rule} won the trawl, {NEVER}"])
+        notes |= dict.fromkeys(said or [f"{won.line}: {won.rule} won the trawl, {NO_MEMBER_DAY}"])
     return tuple(todo), tuple(notes)
 
 

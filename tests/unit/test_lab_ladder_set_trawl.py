@@ -61,9 +61,7 @@ def test_every_winner_is_a_cell_or_named_never_dropped() -> None:
     assert todo == (
         Cell("faber_tactical", old, ladder.START, ladder.END),
     )  #: once, however often won
-    assert (
-        notes[-1]
-        == f"{late.symbol}.{late.venue}: faber_tactical won the trawl, {ladder_set_trawl.NEVER}"
-    )
+    said = f"{late.symbol}.{late.venue}: faber_tactical won the trawl, "
+    assert notes[-1] == said + ladder_set_trawl.NO_MEMBER_DAY  #: named, never dropped
     with pytest.raises(ValueError, match="does not hold"):
         ladder_set_trawl.cells(board, (old,), records)
