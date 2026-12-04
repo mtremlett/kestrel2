@@ -203,6 +203,15 @@ def test_the_interest_on_idle_cash_is_told_once_a_fill_has_begun_it(tmp_path: Pa
     assert [n for n, _ in told] == ["interest 2025-11-11"] and "£2.18" in told[0][1]
 
 
+def test_a_desk_side_that_could_not_open_never_reads_as_no_loss(tmp_path: Path) -> None:
+    """A record with the whole loss but no desk side counts it less the zoo's, never 0."""
+    args = Charges(*[Decimal(0)] * 5), Decimal(0), (), Decimal(0), 0, (), 0, None
+    lost = day.Record(MON, Decimal(-200), *args, zoo=Decimal(-5))
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    assert day.standing(tmp_path, MON).day_loss == 195
+    assert day.standing(tmp_path, MON, zoo=True).day_loss == 5
+
+
 def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_read(
     tmp_path: Path,
 ) -> None:
@@ -604,9 +613,8 @@ def test_a_zoo_holding_sold_by_go_flat_leaves_the_zoos_part_whole(tmp_path: Path
 
 
 def test_the_zoos_sale_is_priced_as_the_books_own_round_trip(tmp_path: Path) -> None:
-    """Blind review of #2896: a go-flat sale of the zoo's one share, its minimum fee and all, makes
-    the zoo's side exactly the book's own round trip (one line has one holder: a buy of a line
-    another side holds is refused by day_send.refusal)."""
+    """A go-flat sale of the zoo's one share makes its side exactly the book's own round trip, its
+    minimum fee and all (a line has one holder: day_send.refusal refuses a buy of another's)."""
     fall = Bar(TUE, Decimal(50), Decimal(51), Decimal(40), Decimal(40), 10**7)
     bars = {YARDSTICK: (replace(BARS[A][0], day=MON - timedelta(days=3)), *BARS[A][:1], fall)}
     broker = Pretend(bars, {})
@@ -615,9 +623,8 @@ def test_the_zoos_sale_is_priced_as_the_books_own_round_trip(tmp_path: Path) -> 
     buy = Order("20251110-zoo_flip-VUAG-0800B", YARDSTICK, 1, *map(Decimal, (50, 1, 45)))
     book.send(tmp_path, broker, buy, ROOM)
     book.send(tmp_path, broker, Sale("20251110-goflat-VUAG", YARDSTICK, 1, session=MON), ROOM)
-    trips = book.round_trips(tmp_path, bars)
-    made = day_parts.side_profit(tmp_path, bars, MON, (), book.Side.ZOO)[0]
-    assert made == sum(t.profit for t in trips) and len(trips) == 1
+    (trip,) = book.round_trips(tmp_path, bars)
+    assert day_parts.side_profit(tmp_path, bars, MON, (), book.Side.ZOO)[0] == trip.profit
 
 
 def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:

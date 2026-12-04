@@ -241,12 +241,17 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
 def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     """One side's pounds of a record: its own column. A record made before the sides (neither kept)
     gives the zoo its closed trips' pounds (_zoo_made) and the desk the rest; a side the record
-    has no pounds for (a line of it owed its close) counts 0, its loss falling to the next."""
+    has no pounds for counts 0 for the zoo, its loss falling to the next; for the desk, the whole
+    profit less the zoo's: a desk side that could not open never reads as 0 beside a loss."""
     if r.own is None and r.zoo is None:
         theirs = made.get(r.day, Decimal(0))
         return Decimal(0) if r.profit is None else (theirs if zoo else r.profit - theirs)
-    part = r.zoo if zoo else r.own
-    return Decimal(0) if part is None else part
+    if zoo or r.own is not None:
+        part = r.zoo if zoo else r.own
+        return Decimal(0) if part is None else part
+    return (
+        Decimal(0) if r.profit is None else r.profit - (r.zoo or Decimal(0))
+    )  #: its opening failed
 
 
 def sides(
