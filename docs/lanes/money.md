@@ -761,3 +761,11 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-04 - the zoo's per-rule stop: record the order, land each step in its own card (money-zoo-stops, #3067)
 - Options: (a) all in one PR; (b) hold; (c) record the order and land each step in its own card. Taken (c), his "always go with recommended": (a) breaks the ten-minute card and mixes restructuring with behaviour.
 - Order: side-aware `restop.move` (the broker already moves one side's stop; `restop.move` never passes the side), then `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one. Still behind money-fees-measured.
+
+### 2026-12-04 - small calls from seven landed cards (#3076, #3080, #3079, #3093, #3095, #3096)
+- Deep line (#3076): a weekday Breaks line says "not due", since the box asks for breaks on a weekend only; always "not built" was rejected as misleading.
+- Unreconciled limit (#3080): 5% of lived days (options 1%, 5%, 10%); the planted 10% must be red and the measured 29% is far over. His "always go with recommended".
+- Restop (#3079): `zoo` is passed only for zoo buys; always passing it breaks test_rounds_restop outside the claim.
+- Fall from the high (#3093): the refusal is "at or past" 15% (his "at most 15% below the high"). For the golden: re-pin it with the reason (recommended, the plain effect of his ruling) or exempt the backtest (refused: B2 one engine). The old 1,500 pound PEAK_FALL stays as an early warning until step 2 retires it.
+- US index (#3095): trend.py left unchanged since it already has no LINES dependency; deriving INDEX from REFERENCE would add code and change nothing.
+- Zoo per-rule stop step 4 (#3096): held, option (c), over (a) threading a fall through all ten `stop_under` callers and (b) storing it beside book.levels. Next: one card naming the ten callers.
