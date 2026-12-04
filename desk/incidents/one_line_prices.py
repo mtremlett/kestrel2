@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from desk import halt, venues
+from desk import book, halt, venues
 from desk.lines import YARDSTICK, Line
 from desk.store_parts import upto
 
@@ -47,9 +47,21 @@ def _lived(life: _Life, on: date, promise: str, named: set[Line]) -> None:
     life.promise(promise, bool(named) and record.stopped == 0 and named_once)
 
 
-def one_line_prices(life: _Life, on: date) -> None:
-    """One night's fault in one line's prices, the nights taking turns by the date."""
-    (_no_bar, _no_rate)[on.toordinal() % 2](life, on)
+def one_line_prices(life: _Life, on: date) -> bool:
+    """One night's fault in one line's prices, the nights taking turns by the date. False when a
+    dollar line is held on a rateless night: the day's record cannot price the book (it stops
+    the day, by rule), so that night is lived plain and the fault still owed."""
+    if on.toordinal() % 2 == 0 or not _dollars_held(life):
+        (_no_bar, _no_rate)[on.toordinal() % 2](life, on)
+        return True
+    life.live(on)
+    return False
+
+
+def _dollars_held(life: _Life) -> bool:
+    """Whether the desk holds a dollar line, the day's record being unable to price it unrated."""
+    held = book.positions(life.desk)
+    return any(x.currency == "USD" and held.get(x.symbol) for x in life.market)
 
 
 def _no_bar(life: _Life, on: date) -> None:
