@@ -757,3 +757,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-04 - the Donchian rules derive from a non-book `_Channel` (money-copied-bodies, #3042)
 - Options: inherit the book rule `_Breakout`; composition; a private template. Taken the template: the first review showed inheriting the book rule made the fit rung skip breakout_20_10 and shrank the fade's tape key.
 - The eponymous_breakouts pair is the kept original; its copy is lab/block_box.py (RUNGS, R-MONEY-88). Tape keys of rules reaching desk/strategy.py change once, so held tapes recompute.
+
+### 2026-12-04 - the zoo's per-rule stop: record the order, land each step in its own card (money-zoo-stops, #3067)
+- Options: (a) all in one PR; (b) hold; (c) record the order and land each step in its own card. Taken (c), his "always go with recommended": (a) breaks the ten-minute card and mixes restructuring with behaviour.
+- Order: side-aware `restop.move` (the broker already moves one side's stop; `restop.move` never passes the side), then `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one. Still behind money-fees-measured.
