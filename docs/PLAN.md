@@ -1868,8 +1868,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       written down, none on file (#169, #186). BLOCKED (do not hand out): waits on SPY and
       sessions from 1993 (R-RUNGS-5, 9), the Double 7's rule (R-RUNGS-10), RSI-2 buying under 10
       (R-RUNGS-14), the index from 1983 (R-RUNGS-13), all five still open (#195). Remains also: `folds`/`regime`/`stress` passing reproductions on
+      O240 (coordinator 555, 4 Dec): the 12:42 session ended BLOCKED on tests/unit/test_lab_ladder_epon.py (it fails once
+      the figure is on file), now claimed; Double 7 on SPY 1993-2007 made 140 trades vs the book's 153 with every return
+      figure inside its margin: RUNGS decides by rule in DECISIONS (with its Check:) whether that reproduces, never by
+      loosening a margin
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
-      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py;
+      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py;
       waits: R-RUNGS-13; after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
@@ -2313,6 +2317,14 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       message. Read-only as before (it places nothing). Gate, written first: the named check, failing on a fourth
       line, on 'bought', and on a message with no bar moment
       {id: rungs-hand-short; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment}
+- [ ] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
+      3x"; supersedes rungs-hand-short's three-line form): each round sends ONE message, first line "🧪 Signals HH:MM"
+      (🧪 = not proven, a paper test), then one line per ticker, exactly "<ACTION> <TICKER> <price>", e.g. "BUY  3LGO £69.42",
+      "SELL 3AMD £1.73", "TP1  IUSU £8.54": no stop, no targets, no rule name, no 'zoo', no bar date, no leverage mark. A ticker
+      fired by several rules appears once; SELL wins over BUY. Read-only as before. Gate, written first: a round with three
+      rules firing on one ticker and a buy and a sell on another sends one message, one line each, matching the pattern,
+      with no 'stop', 'targets', 'zoo', 'bar' or 'Nx' token
+      {id: rungs-hand-one-message; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_round_sends_one_message_one_line_per_ticker_sell_winning}
 - [x] Four copied bodies in the rungs lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
       lab/block_box.py's _raise_stop and _forming imported from the money lane's breakout module (kept there by
       money-copied-bodies); lab/hand_choice.py's two equal mean; lab/intraday.py's _register (= lab/scalping.py's);
@@ -2321,9 +2333,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-copied-bodies; files: lab/block_box.py, lab/hand_choice.py, lab/intraday.py, lab/scalping.py, lab/promotion.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_promotion.py; after: money-copied-bodies; check: tests/unit/test_lab_blocks.py::test_no_two_rungs_functions_share_one_body}
 - [ ] **The zoo's rules tell him their signals by hand** (O232 (b), his 4 Dec 11:4x, "i need the list of zoo strategies to
       provide me with buy/sell signals that i can use manually"): each zoo rule's buy or sell on a WATCHLIST line is told in
-      the three-line form, labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
+      the one-line form (O239), labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
-      {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-short; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
+      {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
 - [ ] **The ladder's tests hold with SPY and QQQ out of LINES** (DATA's request 64 of 22 Nov in STATUS, #1634;
       coordinator 551): test_lab_ladder.py counts and picks from LINES (its PUBLISHED x LINES count, its named lines), as
       do the known-answer and EPON ladder tests; SPY and QQQ leave LINES for lines.REFERENCE, so each reads them from
