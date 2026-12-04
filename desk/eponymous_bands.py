@@ -43,25 +43,26 @@ from desk.strategy import Rule, _Channel
 WEEKS_4 = 20
 
 
-class DonchianChannelBreakout(_Channel):
-    """Buy a close over the highest high of the 20 sessions before; sell a close under the
-    lowest low of the 20 sessions before. Nothing is bought until 20 sessions are seen. No
-    holding period: Faith's rule ends a trade on the channel low alone, and a trend is held."""
+class _FourWeeks(_Channel):
+    """A channel of four weeks on both sides: the one start of the Donchian rules."""
 
     def __init__(self) -> None:
         super().__init__(WEEKS_4, WEEKS_4)
+
+
+class DonchianChannelBreakout(_FourWeeks):
+    """Buy a close over the highest high of the 20 sessions before; sell a close under the
+    lowest low of the 20 sessions before. Nothing is bought until 20 sessions are seen. No
+    holding period: Faith's rule ends a trade on the channel low alone, and a trend is held."""
 
 
 #: A channel is a range when its width is at most this share of its midpoint.
 RANGE_WIDTH = Decimal("0.10")
 
 
-class DonchianFadeChop(_Channel):
+class DonchianFadeChop(_FourWeeks):
     """In a 20-session range, buy a close at or under the channel's low, and sell a close at or
     over its midpoint. Nothing is bought until 20 sessions are seen."""
-
-    def __init__(self) -> None:
-        super().__init__(WEEKS_4, WEEKS_4)
 
     def step(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar after its close: whether to be in the market from here."""
