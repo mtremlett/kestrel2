@@ -56,6 +56,17 @@ def test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit(
     assert [b for b in night.broken if judged in b], "an unjudged gap was not caught"
 
 
+def test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        simcity, "EVENTS", (("every line opens at its low", simcity_night._gapped),)
+    )
+    night = busy(monkeypatch, tmp_path, (0, 1, 2))
+    assert night.census, "the gap day never ran"
+    assert not [b for b in night.broken if "gap" in b or "never happened" in b], night.broken
+
+
 def test_a_gap_is_judged_against_the_price_the_shares_were_bought_at_not_the_close_before() -> None:
     line, room = Line("P", "LSE", "GBP", 1), orders.Settings(Decimal(10_000))
     judged = simcity_night._past_the_limit  #: (line, bought at, shares, the gap's low, rate, room)
