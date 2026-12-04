@@ -95,6 +95,7 @@ MORNINGS = (
     (simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),
     (simcity_incidents.ONE_READ, simcity_incidents.one_read),
     (simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),
+    (simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),
 )
 
 

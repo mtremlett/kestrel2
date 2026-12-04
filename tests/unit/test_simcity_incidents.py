@@ -29,6 +29,7 @@ from desk import (
     incidents,
     keeper,
     keeper_live,
+    orders,
     paper,
     placing,
     simcity,
@@ -587,3 +588,18 @@ def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
         simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+
+
+def test_a_line_trading_under_its_stop_is_left_out_of_a_run_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """3 Dec, conformance-london: buys of a line under the stop of its close were refused."""
+    event = ((simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.GAPPED_LINE not in str(result.broken)
+    assert simcity_incidents.GAPPED_LINE in result.census["day.run"]
+    monkeypatch.setattr(orders, "_above_stop", lambda _order: None)  #: the emergency rule removed
+    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.GAPPED_LINE in str(result.broken)
