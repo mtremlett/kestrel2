@@ -20,6 +20,7 @@ from decimal import Decimal
 import numpy as np
 
 from desk.store import Bar
+from lab.block_daily import over_daily_ema
 from lab.fast_bands import Params
 from lab.fast_oscillators import OSCILLATOR_FIRES
 from lab.fast_parts import DATED, Fire, _top
@@ -115,6 +116,7 @@ def _highest_high_on_volume(p: Prices, volumes: Floats, days: Floats, params: Pa
 VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bools]] = {
     "highest_high_on_volume": _highest_high_on_volume,
     "under_vwap": under_vwap,
+    "over_daily_ema": over_daily_ema,
     "under_avwap_week": under_week_vwap,
     "under_avwap_low": under_low_vwap,
     "under_avwap_high": under_high_vwap,
