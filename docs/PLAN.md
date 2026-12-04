@@ -1217,7 +1217,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       or inherits the one kept, behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_strategy_modules_share_a_function_body}
-      MET (#3042, coordinator 535): the gate reads strategy, bands, breakouts, intraday and incidents; green on main
+      MET (#3042, coordinator 535): the gate reads strategy, bands, breakouts, intraday and incidents; green on main (3 of 4 copies merged; remains: the lab/block_box.py Darvas pair is RUNGS's, R-MONEY-88; the check's name is test_no_two_strategy_modules_share_a_function_body, runner ops to align; the gate's identity is path:name, same-named twins in one file slip by)
 - [x] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
       the tactical rule judges a month-end only when the next month's first bar arrives, so on a monthly line
       (US:SPXTR, one bar a month) it acts a month late: 7.82% a year against Faber's printed 10.18%. A bar
