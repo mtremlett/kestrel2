@@ -27,6 +27,7 @@ from desk import (
     day_money,
     day_parts,
     gateway,
+    halt,
     incidents,
     keeper,
     keeper_live,
@@ -51,6 +52,7 @@ from desk.incidents.halted import HALTED, halted
 from desk.incidents.hole import HOLE, PROMISE, hole
 from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
+from desk.incidents.one_line_prices import NO_BAR, NO_RATE, ONE_LINE, one_line_prices
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -647,3 +649,18 @@ def test_the_locked_store_promise_holds_in_world_13(tmp_path: Path) -> None:
     )
     locked(life, date(2025, 12, 25))  # type: ignore[arg-type]
     assert told == [(LOCKED, True)]
+
+
+def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: one line's fault stopped all trading. A line with no bar this round, and a currency
+    with no rate, are each named once on the morning's list; the rest trade, and without the
+    naming the promise is red."""
+    monkeypatch.setattr(simcity, "EVENTS", ((ONE_LINE, one_line_prices),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(w in broken for broken in run.broken for w in (ONE_LINE, NO_BAR, NO_RATE))
+    monkeypatch.setattr(halt, "note", lambda *_a, **_k: None)
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(ONE_LINE in broken for broken in red.broken)
