@@ -716,6 +716,27 @@ day's trading and reconciliation are built, and any broker can stand behind them
       record (a typed value, never a caught-and-ignored exception, never a symbol special case). Opus review (money path).
       {id: money-one-line-fault; files: desk/rounds.py, desk/day.py, tests/unit/test_day.py, tests/unit/test_rounds.py,
       docs/DECISIONS.md; check: tests/unit/test_day.py::test_one_lines_fault_is_named_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its prices** (his Fri 4 Dec 15:4x, O250 (A): "we must not ever have this issue again where 1 ticker stops trading ... widen the
+      tests that simcity does overnight"; pattern 20). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: no bar this round; a price of 0, negative, or a tenfold jump; its currency's rate missing.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: its stop resting only on the other side (IDTL, 4 Dec); two stops resting for it; a fill for a line the book does not know.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-stops; files: desk/incidents/one_line_stops.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-orders; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades}
+- [ ] **One line never stops the desk, proven nightly: a fault in its reference and store** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: a split overnight while held; leaving LINES while held; its history read timing out or its rows locked.
+      Each promises the faulty line is named once, paged, and every other line trades its round.
+      Gate, written first: each of the three nights names its line and every other line trades
+      {id: money-incident-one-line-store; files: desk/incidents/one_line_store.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-stops; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
       fill (3 Dec: SGLN 54.96 to 49.46, EQQQ 513.39 to 462.05, IITU 34.66 to 31.19), the daily rules' figure. Measure
@@ -1714,6 +1735,11 @@ his PC with the desk's own client id (222), never 4001.
       in PAPER's two slots already, G30): its share counts follow the desk's own sizing, never pinned on the 10,000 pot
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
+
+- [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
+      buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
+      agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
+      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
 
 ## Phase 4 — the ladder
 
