@@ -29,7 +29,7 @@ from desk import eponymous_momentum as momentum
 from desk import eponymous_raschke_swing as raschke
 from desk import eponymous_williams_r as williams
 from desk.grimes import GRIMES
-from desk.lines import TRADED, Line
+from desk.lines import STUDIED, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.strategy import STRATEGIES, WIRING, Action, Rule
@@ -422,11 +422,19 @@ ZOO_DAILY: Mapping[str, type[Rule]] = {
 
 
 def zoo_lines() -> tuple[Line, ...]:
-    """The zoo's fixed lines, of the master's traded ones (lines.TRADED) by its facts: every London
-    line, his leveraged ones too (his 29 Nov), and every US security, never a line the master
-    marks isa=no; the operator's ten US lines wait on a tenth in the master."""
-    return tuple(
+    """The zoo's fixed lines, by the master's facts: of the traded ones (lines.TRADED) every London
+    line, his leveraged ones too (his 29 Nov), and every US security, never a line marked isa=no;
+    and his ten London lines (his 30 Nov, "add the other ten into the zoo"), 3ANT too, of the
+    studied ones (lines.STUDIED) that the master marks ISA. Those not marked stay out
+    (zoo_left_out)."""
+    traded = (
         line
         for line in TRADED
         if line.isa is not False and (line.venue == "LSE" or (line.venue == "US" and line.isin))
     )
+    return (*traded, *(line for line in STUDIED if line.isa))
+
+
+def zoo_left_out() -> tuple[str, ...]:
+    """The studied lines the zoo does not trade, named: the master does not mark them ISA."""
+    return tuple(line.symbol for line in STUDIED if not line.isa)

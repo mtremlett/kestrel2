@@ -16,7 +16,7 @@ import pytest
 from desk import bars, intraday, venues
 from desk.grimes import GRIMES
 from desk.intraday import ZOO, Regime, Span
-from desk.lines import Line
+from desk.lines import STUDIED, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import Five
 from desk.strategy import STRATEGIES, Action
@@ -80,17 +80,25 @@ def test_the_zoo_is_thirty_three_machines_over_every_regime_and_none_a_candidate
     assert all(m.source for m in ZOO)
 
 
-def test_the_zoo_trades_twelve_london_lines_his_leveraged_three_too_and_seven_us_all_isa() -> None:
+def test_the_zoo_trades_the_traded_london_lines_his_leveraged_too_and_seven_us_all_isa() -> None:
     lines = intraday.zoo_lines()
     london = [line for line in lines if line.venue == "LSE"]
-    assert len(london) == 12 and all(line.isa for line in london)
-    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} == {
-        ("3LGO", 3),
-        ("2MU", 2),
-        ("5QQQ", 5),
-    }
+    assert all(line.isa for line in london)
+    leveraged = {ln.symbol for ln in london if ln.leverage > 1}
+    assert {"3LGO", "2MU", "5QQQ"} <= leveraged
+    assert len([ln for ln in london if ln in TRADED]) == 12
     us = [line for line in lines if line.venue == "US"]
     assert len(us) == 7 and all(line.isin for line in us)
+
+
+def test_the_zoo_takes_every_studied_line_the_master_marks_isa() -> None:
+    lines = intraday.zoo_lines()
+    marked = [line for line in STUDIED if line.isa]
+    assert marked and all(line in lines for line in marked)
+    assert not {line.symbol for line in lines} & set(intraday.zoo_left_out())
+    assert {line.symbol for line in STUDIED} == {m.symbol for m in marked} | set(
+        intraday.zoo_left_out()
+    )
 
 
 def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
@@ -99,6 +107,9 @@ def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
     plain = intraday.zoo_lines()[0]
     banned = dataclasses.replace(plain, symbol="NOISA", isa=False)
     monkeypatch.setattr(intraday, "TRADED", (plain, banned))
+    monkeypatch.setattr(
+        intraday, "STUDIED", (dataclasses.replace(banned, symbol="UNSAID", isa=None),)
+    )
     assert intraday.zoo_lines() == (plain,)
 
 
