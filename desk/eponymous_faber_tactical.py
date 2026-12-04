@@ -18,6 +18,8 @@ THE DESK'S READING: the template shows a rule one daily bar at a time, and the l
 month is known to be so only when the next month's first bar arrives. So the month-end close is
 judged on that first bar: the decision is made one session after the paper's, on the same
 information. Nothing between month-ends changes it.
+A monthly line (bars 25 or more days apart) has one bar a month: that bar is the month's end,
+judged at its own close, with no later bar read.
 Holding period: none. The sale is the month-end close under its 10-month average alone; the
 paper gives no day limit, so none is declared.
 
@@ -37,6 +39,8 @@ from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timefram
 NAME = "faber_tactical"
 #: the paper's months of average
 MONTHS = 10
+#: days between two bars that mark a monthly line (a daily line never leaves a gap this long)
+MONTHLY_GAP = 25
 
 
 class FaberTactical:
@@ -47,18 +51,29 @@ class FaberTactical:
     def __init__(self) -> None:
         self._ends = _Window(MONTHS)
         self._previous: Bar | None = None
+        self._counted: Bar | None = None
         self._wants = False
+
+    def _end(self, bar: Bar) -> None:
+        """Take this bar as a month-end: judge its close against the average of the ends."""
+        self._counted = bar
+        self._ends.add(bar.close)
+        self._wants = self._ends.full and bar.close > self._ends.mean()
 
     def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the template's signature; this rule ignores the position
         """Shown the next bar after its close: whether to be in the market from here."""
         previous = self._previous
         self._previous = bar
-        if previous is not None and (previous.day.year, previous.day.month) != (
-            bar.day.year,
-            bar.day.month,
-        ):
-            self._ends.add(previous.close)
-            self._wants = self._ends.full and previous.close > self._ends.mean()
+        if previous is None:
+            return self._wants
+        if (
+            bar.day - previous.day
+        ).days >= MONTHLY_GAP:  # a monthly line: each bar is its own month-end
+            if self._counted is not previous:
+                self._end(previous)
+            self._end(bar)
+        elif (previous.day.year, previous.day.month) != (bar.day.year, bar.day.month):
+            self._end(previous)
         return self._wants
 
 
