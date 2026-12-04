@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import csv
 import os
+import socket
 import sqlite3
 from collections.abc import Sequence
-from contextlib import closing
+from contextlib import AbstractContextManager, closing, nullcontext
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from desk import (
@@ -387,6 +389,64 @@ def audit_waits(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(AUDIT_WAIT, named)
+    life.live(on)
+
+
+ID_FREED = "a conversation ends when the gateway has closed its side: the next finds the id free"
+
+
+class _Gateway:
+    """A gateway that holds a client id until the desk has shut its side and read to the end:
+    one link, as the socket and its file, for each conversation."""
+
+    taken = False
+
+    def __enter__(self) -> _Gateway:
+        if _Gateway.taken:
+            raise ConnectionError(
+                "the gateway says 326: Unable to connect as the client id is in use"
+            )
+        _Gateway.taken = True
+        self.shut = False
+        return self
+
+    def __exit__(self, *_gone: object) -> None:
+        return None
+
+    def makefile(self, _mode: str) -> AbstractContextManager[None]:
+        return nullcontext()
+
+    def sendall(self, _data: bytes) -> None:
+        return None
+
+    def settimeout(self, _seconds: float) -> None:
+        return None
+
+    def shutdown(self, _how: int) -> None:
+        self.shut = True
+
+    def recv(self, _size: int) -> bytes:
+        if not self.shut:
+            raise TimeoutError("timed out")  #: the gateway waits for the desk to hang up
+        _Gateway.taken = False  #: its side is closed: the id is free
+        return b""
+
+
+def client_id_kept(life: _Life, on: date) -> None:
+    """1 December, desk-day: the gateway said 326, the client id already in use, at an order. Two
+    conversations back to back under the desk's one client id must both be answered."""
+    _Gateway.taken = False
+    real = vars(paper)["socket"]
+    vars(paper)["socket"] = SimpleNamespace(
+        create_connection=lambda *_a, **_k: _Gateway(), SHUT_WR=socket.SHUT_WR
+    )  # the paper port is a gateway of this world's
+    try:
+        answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
+    except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
+        answered = []
+    finally:
+        vars(paper)["socket"] = real
+    life.promise(ID_FREED, answered == ["answered"] * 2)
     life.live(on)
 
 
