@@ -13,9 +13,14 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import StringIO
 
+from desk.lines import Line
 from lab.shiller import JANUARY_1901
 
 MOST_PERCENT = Decimal(100)
+#: A reference series, never traded: each month's rate (percent a year) is the close of a bar.
+RATE_LINE = Line(
+    "USBILL", "US", "USD", 1, underlying="US short rate, percent a year", source="Bills"
+)
 
 
 @dataclass(frozen=True)
