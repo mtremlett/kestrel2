@@ -2571,7 +2571,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       switch's current state and streak, never an old fault's text as if current. Its drive fails first on a planted
       card of four sessions shown green, and a planted old fault shown as the switch
       {id: runner-card-hourly; files: runner:hourly.py, drives:drive_cardhourly.py; check: drives:drive_cardhourly.py}
-- [ ] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
+- [x] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
