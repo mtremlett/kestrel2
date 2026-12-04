@@ -1,7 +1,7 @@
 """block_oscillators - the spec book's blocks that read an oscillator against its levels:
 Lambert's CCI and the close's z-score, each compared on whole sums, never divided, so a
 value exactly on its level is not beyond it; Wilder's RSI over its level, and Chande and Kroll's
-Stoch RSI; and the family's one table for `lab.blocks`."""
+Stoch RSI; Quong and Soudack's money flow index; and the family's one table for `lab.blocks`."""
 
 from __future__ import annotations
 
@@ -148,6 +148,34 @@ class StochRsi(Block):
         return bool(spread) and (gap > 0 if self._over else gap < 0)
 
 
+class Mfi(Block):
+    """Quong and Soudack's Money Flow Index (1989) of the last `n` changes of the typical price
+    (high, low and close over three): 100 times the money (typical price times volume) of the
+    bars it rose on over that of the bars it rose or fell on; a bar it held on adds none. Fires
+    while it is over `pct` (`over`) or under it, compared as 100 rising against `pct` moved; a
+    window with no money moved has no MFI and does not fire."""
+
+    def __init__(self, n: int, pct: int, over: bool) -> None:
+        self._pct, self._over = pct, over
+        self._flows: deque[Decimal] = deque(maxlen=n)  #: + rose, - fell, 0 held
+        self._last: Decimal | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        typical = bar.high + bar.low + bar.close  #: three times it: the sums compare the same
+        last, self._last = self._last, typical
+        if last is None:
+            return False
+        flow = typical * bar.volume
+        self._flows.append(flow if typical > last else -flow if typical < last else ZERO)
+        if len(self._flows) < (self._flows.maxlen or 0):
+            return False
+        rose = sum((f for f in self._flows if f > 0), ZERO)
+        moved = sum((abs(f) for f in self._flows), ZERO)
+        gap = 100 * rose - self._pct * moved
+        return bool(moved) and (gap > 0 if self._over else gap < 0)
+
+
 _DAYS, _LEVEL, _Z = Param(int, 2, 400), Param(int, 0, 300), Param(Decimal, 0, 4)
 _UNDER, _OVER = Param(int, 1, 50), Param(int, 50, 99)
 #: The family's blocks by name, spread into `lab.blocks.BLOCKS` once.
@@ -159,4 +187,6 @@ OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
     "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": _DAYS, "pct": _OVER}),
     "stoch_rsi_under": Spot(Kind.ENTRY, partial(StochRsi, over=False), {"n": _DAYS, "pct": _UNDER}),
     "stoch_rsi_over": Spot(Kind.EXIT, partial(StochRsi, over=True), {"n": _DAYS, "pct": _OVER}),
+    "mfi_under": Spot(Kind.ENTRY, partial(Mfi, over=False), {"n": _DAYS, "pct": _UNDER}),
+    "mfi_over": Spot(Kind.EXIT, partial(Mfi, over=True), {"n": _DAYS, "pct": _OVER}),
 }
