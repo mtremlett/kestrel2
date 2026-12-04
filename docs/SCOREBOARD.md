@@ -1449,4 +1449,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3074 RUNGS rungs-double-7: Connors' Double 7's is the 21st EPON rule, blocks, fast twins and row on main.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3081 RUNGS rungs-family-own-trials: a pre-registered family of up to 10 rules is charged its own trials (gate: six beside 400 → six).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3089 RUNGS rungs-zoo-hand-signals: every zoo daily rule's buy/sell told by hand on each watched line, labelled not proven (13 on Thu 3 Dec's bars).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3113 RUNGS rungs-hand-one-message: hand signals arrive as one short message a round, one line a ticker. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3116 RUNGS rungs-reproduce (a step): the first published result reproduced on the real store, Double 7's on SPY 1993-2007, 153 trades of the book's 153, once its average is warmed by the index as Connors' was. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3090 DATA data-inverse-lines: a line states its signed factor and cited source; factor model + gate test (one test, 19 lines). |

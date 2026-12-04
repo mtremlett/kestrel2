@@ -776,3 +776,17 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - Events a zoo rule says. Options: BUY and SELL only; the hand rules' BUY, TP1-3, STOP and SELL. Took the full set: one engine and one form (A1.2), and a buy followed by hand needs its stop told.
 - Spans. Options: daily and 1h; daily only. Took daily only: the zoo's daily rules are written for daily bars.
 - A zoo rule equal to the chosen one. Options: say both; drop the zoo copy. Took dropping it: one signal said once.
+
+### 2026-12-04 — hand signals, one message a round (#3113, O239)
+- A stop hit reads SELL at the trail price. Options: a STOP action; SELL. SELL: the box forbids the word 'stop' and he acts on it as a sell.
+- A rule's own SELL is priced at its bar's close. Options: no price; the close. The close: the line form needs a price, and it is the bar the rule exits on.
+- Prices: to the penny at or over 1, four places under 1 (was four places under 10), matching his examples "£1.73", "£8.54".
+- One ticker, several actions in a round. The order SELL > TP3 > TP2 > TP1 > BUY decides its one line (the box says only SELL over BUY; an exit is the most urgent).
+- The first line's time is the UK clock (`venues.uk_time`), as he reads it.
+- Hidden lower actions (a BUY beside a SELL) are recorded as told and never shown later. Options: hold them for a later round; count them told. Told: a stale BUY re-sent later would mislead more than help. Blind review: non-blocking.
+- rungs-hand-short's old-named test stays, now pinning the one-line form; repointing that box's check to the new gate is R-RUNGS-62. Check: test_a_round_sends_one_message_one_line_per_ticker_sell_winning.
+
+### 2026-12-04 — Double 7's reproduces, warmed by the index (#3116, O240)
+- Does 140 trades against 153 (within 5), every return figure inside its margin, reproduce? Options: (a) yes, the returns agree; (b) no, by the module's one rule (one number outside its nearness and it is not reproduced, margins fixed 14 Nov, never moved after a run). Took (b) and found the mechanism: the desk's 200-day average woke in November 1993, Connors' was warm on SPY's first day. Warmed as the author's was, every number lands inside (153 trades, 80.39% winners, 0.84% a trade, 120.53 points). Check: tests/unit/test_lab_reproduce.py::test_a_figure_is_missed_by_a_hair_and_met_on_its_edge.
+- How to warm the average. Options: (a) let the filter pass in the first 200 days (special case, refused, A2); (b) splice the index into SPY's stored bars (a false history at the one writer, refused); (c) a figure names its warm line, read beside the market and scaled at the join, inside `reproduce` alone. Took (c): the market's bars untouched, loud when the warm bars are not handed. Check: test_the_authors_own_figure_is_reproduced_counted_as_the_author_counted.
+- Enter the figure before the ladder can hand its warm bars. Options: wait; enter it. Entered: both the rule and the market are held, and EPON must not judge Double 7's before it is reproduced (his rule). Until R-RUNGS-60 its cells wait with a named reason, never stopping a run. Check: tests/unit/test_lab_ladder_epon.py::test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_rung_answer.

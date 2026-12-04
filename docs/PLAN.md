@@ -1938,6 +1938,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the figure is on file), now claimed; Double 7 on SPY 1993-2007 made 140 trades vs the book's 153 with every return
       figure inside its margin: RUNGS decides by rule in DECISIONS (with its Check:) whether that reproduces, never by
       loosening a margin
+      (Built, #3116, 4 Dec, O240 decided: Double 7's reproduces on the real store, 153 trades of the book's 153, through a WARM line (`Figure.warm`, the S&P 500 index held from 1983). Remains: (1) `lab/ladder_parts.py` `_made` hands `bars(f.warm)` beside `bars(f.line)` (R-RUNGS-60); (2) `lab/stress.py`, `lab/regime.py`, `lab/montecarlo.py`, `lab/transfer.py` pass the rule's reproductions to `rung.judge` (R-RUNGS-61); (3) then the check `test_every_published_rule_reproduces_its_authors_figure` can be written. RSI-2 and the others have no figure on file. Review notes, non-blocking: the empty-bars refusal has no test; a too-short warm history is not refused)
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
       tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
@@ -2391,7 +2392,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       message. Read-only as before (it places nothing). Gate, written first: the named check, failing on a fourth
       line, on 'bought', and on a message with no bar moment
       {id: rungs-hand-short; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment}
-- [ ] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
+- [x] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
       3x"; supersedes rungs-hand-short's three-line form): each round sends ONE message, first line "🧪 Signals HH:MM"
       (🧪 = not proven, a paper test), then one line per ticker, exactly "<ACTION> <TICKER> <price>", e.g. "BUY  3LGO £69.42",
       "SELL 3AMD £1.73", "TP1  IUSU £8.54": no stop, no targets, no rule name, no 'zoo', no bar date, no leverage mark. A ticker

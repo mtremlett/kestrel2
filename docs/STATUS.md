@@ -290,7 +290,7 @@ The 2,810 failures were one cause (#2638): the clone's pre-#1210 code read the n
 - Flaky `tests/unit/test_bars.py` once under load (#171). Busy flag stale if a pass is killed outright.
 
 ## RUNGS
-Last updated: 1 December 2026.
+Last updated: 4 December 2026.
 ### Where it is
 Eleven rungs built, each proven alone (#342-#365, #412). The ladder judges by the first rung, luck, deflated Sharpe, folds (five whole years pooled by
 rule, #313), market, stress (20% of capital, #457), regime on the weather (#622) and the shuffle last; costs, ci and cpcv are declared (#438-#445), regimes too (#1165, cut at the calendar middle): "rungs built: 4 of 12" (the map in `lab/ladder.py` marks each row built or `no RUNG`, held by a test, #1625; rung 7 is `deflated`, rung_dsr merged into it, #2010; the retail rung, #927, is row 12, folded into the basket, #2151; no rung module is off the path, pinned empty; rung 1 holds the sample rule, #2140; the ci rung is held to the block bootstrap, a bootstrap FAIL on an interval PASS gives DOUBT, #2173).
@@ -304,7 +304,6 @@ Open: rungs-trustworthy remainder (wire the other eight rungs; rungs 7, 10, 11, 
 ### Requests to MONEY
 - [ ] R-RUNGS-51 (later, 27 Nov 23:50 UK): delete the 19 `desk/eponymous_*.py` twins now that every catalogue row trades as its twin and is pinned; first move any desk or lab caller of `lab.rulebook.eponymous` to the rows, so B4 (rungs-rows-as-rules) can tick. The eleven the zoo (`desk/intraday.py`) imports go only when it runs rows.
 - [ ] R-RUNGS-7 (later, 01:50): the day's run passes `promotion.killed(candidates, fills, trips)` (#1447, the set in `day.trade(killed=...)`'s shape; raises on a malformed ledger) so a killed candidate buys nothing.
-- [x] R-RUNGS-10 (RUNGS built Double 7's as the row of rungs-double-7, #3074) and R-RUNGS-14 (RSI-2 under 10, #508): both closed, coordinator 539-541, 4 Dec.
 - [ ] R-RUNGS-21 (later, 16 Nov 12:00): let a Line state an inverse fund (leverage -1 to -3), sized and stopped by its magnitude.
 - [ ] R-RUNGS-26 (later, 17 Nov): replace the deep run's "Calibration: NOT RUN" with the output of `python -m lab.calibration` (run by the runner, not imported by desk/).
 ### Requests to GRID
@@ -319,8 +318,6 @@ Open: rungs-trustworthy remainder (wire the other eight rungs; rungs 7, 10, 11, 
 - [ ] R-RUNGS-50 (later, opened 27 Nov 13:40 UK): `rulebook.specs()` carries each row's ranges (`chain.ranges`), so `chain.sweep` runs variants outside tests; GRID's half of R-GRID-9 (RUNGS's half landed in #2302).
 - [ ] R-RUNGS-53 (blocking, opened 28 Nov 20:30 UK): lab/cell.py: for a spec whose `holding` is `overnight` (#2513), one trade per close the rule buys, the rule flat at every close (sold next open), so row 101's buy-every-close control trades every night, not one long trade; blocks `holding-overnight-row101`.
 ### Requests to DATA
-- [x] R-RUNGS-5 (blocking): SPY and US sessions back to January 1993, saying if dividend-adjusted. Met by #594 and #544, verified #620, #887, #889; coordinator 539, 4 Dec: the store holds SPY from 1993-01-29 (8,507 bars).
-- [x] R-RUNGS-9 (blocking): SPY from 29 Jan 1993 kept as traded and adjusted, labelled. Met by #544 (`desk.lines.ADJUSTED`, the `-ADJUSTED` twin), verified #620, #887, #889.
 - [x] R-RUNGS-13 (later, 14 Nov): the S&P 500 index from 1983 to Feb 2013, daily closes, US sessions (met 4 Dec: 7,606 sessions held, coordinator 551).
 - [ ] R-RUNGS-20 (later, 16 Nov 01:45): 24 London lines refused for a day whose open and close both step by the pound's rate; HVPE (2015-09-09), NBPE (2017-05-02), VOF (2016-03-30) changed quote currency and want mending; the rest (AJB, BMY, CMCX, HAS, RMV, BPT, CWR, FOUR) look like real gaps and want naming in the line master. RE-CARDED by runner ops Sun 22 Nov 04:3x after DATA declined it (03:53, 'needs real store data'): a test never reads the store (canon A3). (a) Buildable now: each of the three quote-currency changes is a dated fact in the line master (reference data, B3, never inferred from the bars), and the step day is read through it; the contract test, written first, uses a tiny synthetic line whose quote currency changes on a date and finds that day kept, not refused. (b) Later: naming the eight gaps needs each line's evidence, one line at a time.
 - [ ] R-RUNGS-22 (later, 16 Nov 12:00): inverse ETFs (SQQQ, SPXU, SH, SDS) in the research list and store, once R-RUNGS-21 allows.
@@ -331,6 +328,9 @@ Open: rungs-trustworthy remainder (wire the other eight rungs; rungs 7, 10, 11, 
 - [ ] R-RUNGS-42 (later, 23 Nov 22:30 UK): never hand out a box whose after: link is unticked; rungs-eponymous was handed out twice on 23 Nov (#2132, #2141) while rungs-trustworthy is open, each session landing only a note.
 - [ ] R-RUNGS-55 (blocking, 29 Nov, repeated in #2717, #2723, #2741, #2752, #2754, #2757): rungs-grid-chain's card claim must add `lab/chain.py` and `tests/unit/test_lab_chain.py` (runner ops alone fix a card's files).
 ### Requests to RUNGS
+- [ ] R-RUNGS-60 (blocking, opened 4 Dec 14:40 UK, #3116): `lab/ladder_parts.py` `_made` hands `reproduce.reproduce(f, bars(f.line), bars(f.warm) if f.warm else ())`, its test in tests/unit/test_lab_ladder_epon.py, so Double 7's reproduction is made in EPON (the index line `universe_history.SPX_LINE`, read through the same door).
+- [ ] R-RUNGS-61 (blocking, opened 4 Dec 14:40 UK, #3116): `lab/stress.py`, `lab/regime.py`, `lab/montecarlo.py`, `lab/transfer.py` pass the rule's reproductions to `rung.judge` (O240), so a reproduced rule is judged past its first rung.
+- [ ] R-RUNGS-62 (later, opened 4 Dec 14:10 UK, #3113): repoint rungs-hand-short's check in docs/PLAN.md to `test_a_round_sends_one_message_one_line_per_ticker_sell_winning` (superseded by O239), so the old-named test can fold into the gate.
 - [ ] R-RUNGS-59 (later, opened 4 Dec 12:30 UK, #3089): manifest/rungs.toml's line for lab/hand_signals.py to say the chosen rule on daily and 1h bars and the zoo's daily rules, not "three trend rules, daily only".
 ### Found, not fixed
 - **Sets (29 Nov, the ladder_sets split):** `ladder.door` keeps its own list of the sets that keep a results file beside `ladder_sets.SETS` (two homes; one line in lab/ladder.py, left because any lab/ladder.py edit re-keys every cell); and its lazy import of `ladder_sets` puts every set module in the code version of each study reaching lab/ladder.py (`lab.montecarlo`), so a set edit re-runs its kept results.
