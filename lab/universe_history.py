@@ -23,7 +23,7 @@ from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
-from lab import shiller
+from lab import bills, shiller
 
 
 def fill(path: Path, line: Line, source: Source, given: Iterable[Bar]) -> int:
@@ -74,6 +74,17 @@ def enter_shiller(path: Path, table: str) -> int:
             Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume)
             for c in shiller.total_return(table)
         ),
+    )
+
+
+def enter_bills(path: Path, table: str) -> int:
+    """The US short-rate line from January 1901 (lab.bills) kept as a bar on the first day of
+    each month, its rate the close, source Bills; only months none is held for; how many."""
+    return fill(
+        path,
+        bills.RATE_LINE,
+        Source.BILLS,
+        (Bar(m.day, m.rate, m.rate, m.rate, m.rate, 0) for m in bills.monthly(table)),
     )
 
 
