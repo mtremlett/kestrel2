@@ -17,7 +17,8 @@ measures the rule itself, after costs, on the desk's own data. Secondary sources
 THE DESK'S READING: the template shows a rule one daily bar at a time, and the last bar of a
 month is known to be so only when the next month's first bar arrives. So the month-end close is
 judged on that first bar: the decision is made one session after the paper's, on the same
-information. Nothing between month-ends changes it.
+information. On a monthly line (a lone bar a month, a month apart) a bar is its month's end and
+is judged at its own close, no bar after it read. Nothing between month-ends changes it.
 Holding period: none. The sale is the month-end close under its 10-month average alone; the
 paper gives no day limit, so none is declared.
 
@@ -37,6 +38,8 @@ from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timefram
 NAME = "faber_tactical"
 #: the paper's months of average
 MONTHS = 10
+#: days between a month's only bar and the next that mark a monthly line, never a daily one
+MONTHLY_GAP = 20
 
 
 class FaberTactical:
@@ -47,18 +50,30 @@ class FaberTactical:
     def __init__(self) -> None:
         self._ends = _Window(MONTHS)
         self._previous: Bar | None = None
+        self._in_month = 0  # bars seen of the previous bar's month, itself included
+        self._counted = False  # the previous bar's close is already a month-end
         self._wants = False
 
     def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the template's signature; this rule ignores the position
         """Shown the next bar after its close: whether to be in the market from here."""
         previous = self._previous
         self._previous = bar
-        if previous is not None and (previous.day.year, previous.day.month) != (
+        if previous is None or (previous.day.year, previous.day.month) == (
             bar.day.year,
             bar.day.month,
         ):
+            self._in_month += 1
+            return self._wants
+        # a month ended; on a monthly line (a lone bar, a month or so on) this bar is the next end
+        alone = self._in_month == 1 and (bar.day - previous.day).days >= MONTHLY_GAP
+        if not self._counted:
             self._ends.add(previous.close)
-            self._wants = self._ends.full and previous.close > self._ends.mean()
+        self._in_month = 1
+        self._counted = alone
+        if alone:
+            self._ends.add(bar.close)
+        judged = bar if alone else previous
+        self._wants = self._ends.full and judged.close > self._ends.mean()
         return self._wants
 
 
