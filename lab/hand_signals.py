@@ -11,11 +11,15 @@ highest high is never lower than the entry. TP1-3 are said on the bar whose high
 reaches each, STOP on the bar whose low reaches the trail, SELL when the rule itself exits.
 A BUY whose stop would be at or under nothing (a 3x line after a crash) is refused, named in the
 round's words, and never stops the other lines or rules (pattern 20).
+Each line is told only its chosen rule's events (`lab.hand_choice`'s file, `CHOICE` in the data
+home, read once on entry), each naming what the rule's walk earned out of sample; a line with no
+rule, or none in the file, is told nothing and named in the round's words.
 It places nothing: it imports no broker, order, book or placing module. No rule here has passed
 the ladder, so every word ends by saying so (B6)."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Iterator, Sequence
@@ -40,6 +44,23 @@ TRAIL_ATRS, TRAIL_WINDOW = 3, 22  #: the chandelier: highest high less 3 x ATR(2
 READ_SPANS = (bars.DAILY, "1h")  #: the spans each line is read in: the day, and the hour
 Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
 UNJUDGED = "machinery, unjudged: not advice"
+CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
+
+
+@dataclass(frozen=True)
+class Chosen:
+    """The rules a line is told, and what their walk earned out of sample, as he reads it."""
+
+    rules: tuple[str, ...]
+    figure: str
+
+    def __post_init__(self) -> None:
+        if unknown := set(self.rules) - set(TREND_RULES):
+            raise ValueError(f"no hand rule named {sorted(unknown)}")
+
+
+ALL_RULES = Chosen(TREND_RULES, "every rule, none chosen")  #: no choice applied
+UNRULED = Chosen((), "")  #: a line the choice file gives no rule: told nothing
 
 
 class Event(Enum):
@@ -90,6 +111,7 @@ class Signal:
     day: date
     levels: Levels
     trail: Decimal  #: the stop in force after this bar
+    figure: str  #: what the rule's walk earned out of sample (`Chosen.figure`)
 
     @property
     def name(self) -> str:
@@ -108,7 +130,8 @@ class Signal:
             f"{self.event.value} {line.symbol} ({lever}{line.venue}, {line.currency}) by "
             f"{self.rule}, {self.span} bar of {_moment(self.day)}; bought {_moment(self.bought)}\n"
             f"entry {_price(self.levels.entry)}  stop {_price(self.levels.stop)}  "
-            f"trail {_price(self.trail)}\nTP1 {tp1}  TP2 {tp2}  TP3 {tp3}\n{UNJUDGED}"
+            f"trail {_price(self.trail)}\nTP1 {tp1}  TP2 {tp2}  TP3 {tp3}\n"
+            f"{self.figure}\n{UNJUDGED}"
         )
 
 
@@ -159,7 +182,7 @@ class _Tape(NamedTuple):
 
 
 def _trade(
-    line: Line, rule: str, tape: _Tape, start: int, actions: Sequence[Action]
+    line: Line, rule: str, tape: _Tape, start: int, actions: Sequence[Action], figure: str
 ) -> Iterator[Signal]:
     """One trade from its BUY at bar `start`: its events until its STOP or the rule's SELL.
     The bar's low is judged against the trail before the bar; the trail then takes its high."""
@@ -171,7 +194,7 @@ def _trade(
     )
     top, trail, reached = bought.close, levels.stop, 0
     day = whens[start]
-    yield Signal(line, rule, span, day, Event.BUY, day, levels, trail)
+    yield Signal(line, rule, span, day, Event.BUY, day, levels, trail, figure)
     for n in range(start + 1, len(series)):
         bar, held = series[n], trail
         stopped = bar.low <= held
@@ -180,11 +203,11 @@ def _trade(
             near = series[n - TRAIL_WINDOW : n + 1]
             trail = max(trail, top - TRAIL_ATRS * stop_rules.atr(near, TRAIL_WINDOW))
         while reached < len(TARGETS) and bar.high >= levels.targets[reached]:
-            yield Signal(line, rule, span, day, TARGETS[reached], whens[n], levels, trail)
+            yield Signal(line, rule, span, day, TARGETS[reached], whens[n], levels, trail, figure)
             reached += 1
         if stopped or actions[n] is Action.SELL:
             event = Event.STOP if stopped else Event.SELL
-            yield Signal(line, rule, span, day, event, whens[n], levels, trail)
+            yield Signal(line, rule, span, day, event, whens[n], levels, trail, figure)
             return
 
 
@@ -193,21 +216,21 @@ def _span(series: Sequence[Candle]) -> str:
     return series[0].span if series and isinstance(series[0], Timed) else bars.DAILY
 
 
-def signals(line: Line, series: Sequence[Candle]) -> Found:
-    """Every event of each rule's trades over a line's bars of one span, oldest first. A BUY before
-    the history holds an ATR(22) is no trade here: its trail could not be set. One whose stop
-    is not above nothing is refused, by rule and day; the rest go on."""
+def signals(line: Line, series: Sequence[Candle], chosen: Chosen = ALL_RULES) -> Found:
+    """Every event of each chosen rule's trades over a line's bars of one span, oldest first. A
+    BUY before the history holds an ATR(22) is no trade here: its trail could not be set. One
+    whose stop is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
         made = {**STRATEGIES, **WIRING}
         found: list[Signal] = []
         refused: list[Refused] = []
         tape = _Tape(_span(series), [_plain(b) for b in series], [_when(b) for b in series])
-        for rule in TREND_RULES:
+        for rule in chosen.rules:
             actions = [d.action for d in _run(rule, made[rule](), line.symbol, tape.series)]
             for start, action in enumerate(actions):
                 if action is Action.BUY and start >= TRAIL_WINDOW:
                     try:  #: Levels is made before the BUY is yielded: nothing half-said
-                        found.extend(_trade(line, rule, tape, start, actions))
+                        found.extend(_trade(line, rule, tape, start, actions, chosen.figure))
                     except Unlevelled as why:
                         refused.append(Refused(rule, tape.whens[start], str(why)))
         return Found(tuple(found), tuple(refused))
@@ -230,16 +253,25 @@ def _end(bar: Timed) -> datetime:
     return bar.start + timedelta(seconds=SPANS[bar.span].seconds)
 
 
-def newest(line: Line, series: Sequence[Candle], now: datetime) -> Found:
+def newest(
+    line: Line, series: Sequence[Candle], now: datetime, chosen: Chosen = ALL_RULES
+) -> Found:
     """The events and refusals of the newest bar closed by now, and of no older one."""
     shown = finished(line, series, now)
     if not shown:
         return Found((), ())
-    every, last = signals(line, shown), _when(shown[-1])
+    every, last = signals(line, shown, chosen), _when(shown[-1])
     return Found(
         tuple(s for s in every.signals if s.day == last),
         tuple(r for r in every.refused if r.day == last),
     )
+
+
+def choices(path: Path) -> dict[str, Chosen]:
+    """Each line's chosen rule from `lab.hand_choice`'s file, by symbol: a row with no rule (or
+    a refused row) is told no rule. A missing or malformed file raises: nothing is said unchosen."""
+    rows = json.loads(path.read_text(encoding="utf-8"))["lines"]  # bounded: a row a line
+    return {r["line"]: Chosen((r["rule"],), r["words"]) if r["rule"] else UNRULED for r in rows}
 
 
 def _read(path: Path, line: Line, span: str, now: datetime) -> Sequence[Candle]:
@@ -250,12 +282,15 @@ def _read(path: Path, line: Line, span: str, now: datetime) -> Sequence[Candle]:
 
 
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
-    """Each WATCHLIST line's newest events of each span through the one door, each once by its
-    name; a line or span the history database lacks, or a BUY refused for want of a stop, is
-    named in the words and never stops the rest (pattern 20). A message counts as sent when the
-    door itself took it. Lines read and missing count the daily bars."""
+    """Each WATCHLIST line's newest events of each span by its chosen rule alone (`CHOICE` in
+    `home`) through the one door, each once by its name; a line with no rule, a line or span
+    the history database lacks, or a BUY refused for want of a stop, is named in the words and
+    never stops the rest (pattern 20). A message counts as sent when the door itself took it.
+    Lines read and missing count the daily bars."""
     path, refused, sent = history_bars.database(home), list[str](), list[int]()
     lacked: dict[str, list[str]] = {span: [] for span in READ_SPANS}
+    chosen = choices(home / CHOICE)
+    unruled = [ln.symbol for ln in universe.WATCHLIST if not chosen.get(ln.symbol, UNRULED).rules]
 
     def counted(text: str) -> int:
         sent.append(post(text))
@@ -267,7 +302,8 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
         except LookupError:  #: the store's word for a line or span it never held: named below
             lacked[span].append(line.symbol)
             continue
-        found, said = newest(line, series, now), "" if span == bars.DAILY else f" {span}"
+        mine = chosen.get(line.symbol, UNRULED)
+        found, said = newest(line, series, now, mine), "" if span == bars.DAILY else f" {span}"
         refused += (f"{line.symbol} {r.rule}{said} ({r.why})" for r in found.refused)
         for signal in found.signals:
             messenger.send(records, now, signal.name, signal.words, counted)
@@ -277,6 +313,7 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
         f"hand signals: {read} lines read, {len(sent)} events sent, {len(missing)} lines missing"
         f"{': ' + ' '.join(missing) if missing else ''}"
         f"{f'; no {hour} bars: ' + ' '.join(lacked[hour]) if lacked[hour] else ''}"
+        f"{'; no chosen rule: ' + ' '.join(unruled) if unruled else ''}"
         f"{'; refused, no stop above nothing: ' + '; '.join(refused) if refused else ''}"
     )
 

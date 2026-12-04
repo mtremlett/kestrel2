@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 from dataclasses import astuple, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
@@ -43,6 +44,14 @@ SERIES = [_bar(n, "10", "11", "9", "10") for n in range(30)] + [
 def _hours(given: list[Bar]) -> list[Timed]:
     hour = datetime(2026, 3, 2, tzinfo=UTC)  #: a Monday's first hour, then one bar an hour
     return [Timed("1h", hour + timedelta(hours=n), *astuple(b)[1:]) for n, b in enumerate(given)]
+
+
+def _choose(home: Path, rules: dict[str, str | None]) -> None:
+    """A choice file as `lab.hand_choice` writes it: each named line's rule, and its words."""
+    rows = [
+        {"line": s, "rule": r, "words": f"{s}: {r}, out of sample +1%"} for s, r in rules.items()
+    ]
+    (home / hand_signals.CHOICE).write_text(json.dumps({"lines": rows}), encoding="utf-8")
 
 
 def _newest(*given: Any) -> tuple[hand_signals.Signal, ...]:
@@ -119,6 +128,7 @@ def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -
     with bars.writing(tmp_path / bars.LIVE) as opened:
         opened.days(LINE, SERIES[:32])
         opened.timed(LINE, "1h", _hours(SERIES[:32]))
+    _choose(tmp_path, {LINE.symbol: RULE})
     post = Mock(side_effect=range(1, 100))
     records = tmp_path / "records"
     first = hand_signals.run(records, tmp_path, LATE, post)
@@ -150,6 +160,7 @@ def test_a_crashed_line_whose_stop_is_under_nothing_is_named_and_the_rest_alert(
     with bars.writing(tmp_path / bars.LIVE) as opened:
         opened.days(LINE, crashed)
         opened.days(calm, SERIES[:31])
+    _choose(tmp_path, {LINE.symbol: RULE, calm.symbol: RULE})
     post = Mock(side_effect=range(1, 100))
     words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
     said = [call.args[0] for call in post.call_args_list]
@@ -192,3 +203,19 @@ def test_an_hours_signal_never_reads_a_later_bar() -> None:
     assert _newest(LINE, hours, closed) == _newest(LINE, hours[:31], closed)
     told = [s for s in _signals(LINE, hours) if s.day <= hours[30].start]
     assert told == list(_signals(LINE, hours[:31]))
+
+
+def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
+    other = universe.WATCHLIST[1]
+    told = {s.rule for s in _newest(LINE, SERIES[:31], LATE)}
+    assert RULE in told and len(told) > 1  #: unchosen, more than one rule buys on bar 30
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(LINE, SERIES[:31])
+        opened.days(other, SERIES[:31])
+    _choose(tmp_path, {LINE.symbol: RULE, other.symbol: None})
+    post = Mock(side_effect=range(1, 100))
+    words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
+    (said,) = [call.args[0] for call in post.call_args_list]  #: one rule, one line: one BUY
+    assert said.startswith(f"BUY {LINE.symbol}") and f"by {RULE}," in said
+    assert said.endswith(f"out of sample +1%\n{hand_signals.UNJUDGED}")
+    assert f"no chosen rule: {other.symbol} " in words
