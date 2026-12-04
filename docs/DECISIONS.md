@@ -3671,6 +3671,28 @@ ported from the predecessor's leverage list, O234) waits for a desk/lines.py slo
 data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops, and the A/B/C grade sizing, come after
 EPON's run.
 Check: gate: money-drawdown-stop
+## 2026-12-04 - PAPER: conformance beside the zoo, route (c) by each side's stops: built, BLOCKED by blind review (paper-conformance-beside-zoo)
+
+**Options.** (c) as carded: read each side's shares live from its own resting stops (`reports.covered`), the run's door
+taking the desk's and zoo's stop shares off each holding, `placing.on` taking the run's off for the desk's and zoo's
+doors, `Paper._before` ignoring the run's stop, `tape.share` as broker less the run's book, `_plain` barring only a
+working order that is no stop. Built green (f16c023a: fast check, mypy, the four #2912 findings as tests). (b) is
+closed (the zoo holds all seven US lines).
+**Decided: not landed** (his "always go with recommended"; blind review, Fable, of f16c023a: BLOCK). Why:
+1. A leftover whose stop sold on a line the desk or zoo holds fewer shares of than the run's book bars every later run:
+   the book is collected only after the overlap return, so it stays stale (`conformance.trade`, `tape.share`).
+2. `_raised` sizes its above-market stop from the account remainder, not the run's book: while the zoo's own sale has
+   its stop cancelled and its market order working (up to 120 s), the run reads the zoo's share as its own and rests a
+   stop over it, which sells it: the account goes short and the desk's agreement test halts buying.
+3. A side's stops are its shares only while it holds exactly one held stop: with the run's buy part-filled, two run
+   stops during a swap, or its stop cancelled for its sale, `placing.on` misreads the desk's shares (5 read as -13 or
+   23); `Paper.restop` then rests a desk stop over shares it does not hold until the desk's next send.
+The broker lists one holding per line, so two sides cannot be told apart from the account alone. The fix needs the run's
+shares from its own fills (collected before every read), no line a neighbour has an order on mid-run, and one place
+sizing stops from a book, not the account (pattern 20): `desk/book.py`, `desk/restop.py`, `desk/conformance_parts.py`
+and `desk/day.py` as well as this claim. **Next.** Re-card with those files claimed; until then a market whose every
+plain line the zoo holds is a failed run, as before.
+Check: gate: paper-conformance-beside-zoo
 
 ## 2026-12-04 - rungs-reproduce claims the EPON test its run needed; EPON stays behind every rungs box (his ruling)
 His words (4 Dec 13:4x, via chat 501): "fix the issue now and at source"; then (14:0x): "please ensure there are no more
