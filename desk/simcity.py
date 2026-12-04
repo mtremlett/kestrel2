@@ -96,6 +96,7 @@ MORNINGS = (
     (simcity_incidents.ONE_READ, simcity_incidents.one_read),
     (simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),
     (simcity_incidents.ID_FREED, simcity_incidents.client_id_kept),
+    (simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),
 )
 
 

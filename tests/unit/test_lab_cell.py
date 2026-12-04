@@ -21,7 +21,7 @@ from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
 from lab import cell, grid, rulebook
-from lab.cell import Cell, Trade
+from lab.cell import Cell, Trade, key
 
 START = date(2020, 1, 1)
 AAPL = next(line for line in LINES if line.symbol == "AAPL")
@@ -320,3 +320,12 @@ def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(
     got = cell.run(_cell(0, 205, "bll_moving_average"), bars).trades
     assert got == tuple(Trade(days[n], days[n + 1]) for n in range(200, 204))
     assert cell.run(_cell(0, 203, "bll_moving_average"), bars).trades[-1] == Trade(days[203], None)
+
+
+def test_a_cells_key_names_its_span() -> None:
+    daily, hourly = _cell(0, 24), replace(_cell(0, 24), span="1h")
+    assert (daily.span, hourly.span) == ("daily", "1h") and daily != hourly
+    assert key(daily, _bars(SHAPE)) != key(hourly, _bars(SHAPE))
+    assert key(daily, _bars(SHAPE)).cell.span != key(hourly, _bars(SHAPE)).cell.span
+    with pytest.raises(ValueError, match="no span the store holds"):
+        replace(daily, span="3h")

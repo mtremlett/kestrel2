@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from enum import Enum
 from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
@@ -146,14 +147,75 @@ Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, t
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
 
+class Side(Enum):
+    """WHOSE A FILL OR HOLDING IS, decided once, from the order id (his 22 Nov ruling): the zoo's
+    (orders.is_zoo), or the desk's, whose side an INCUBATE rule's fills also fall on."""
+
+    DESK = "desk"
+    ZOO = "zoo"
+
+
+def side_of(order_id: str) -> Side:
+    """The side an order, a fill or the stop it left falls on."""
+    return Side.ZOO if is_zoo(order_id) else Side.DESK
+
+
+_Held = tuple[dict[str, Side], Counter[str], list[tuple[Fill, Side]]]
+
+
+def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
+    """The holders' state carried on over fills: each line's side and shares, each fill's side."""
+    held, shares, out = state
+    for f in new:
+        if f.quantity > 0 and shares[f.symbol] <= 0:
+            held[f.symbol] = side_of(f.order_id)
+        shares[f.symbol] += f.quantity
+        out.append((f, held.setdefault(f.symbol, Side.DESK)))
+    return state
+
+
+def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
+    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
+    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
+    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
+    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's.
+    Carried on over the fills new since the last asking, never read again from the first."""
+
+    def fresh(ledger: tuple[Fill, ...]) -> _Held:
+        return _hold(({}, Counter[str](), []), ledger)
+
+    return _summed(("holders", root), fills(root), fresh, _hold)[2]
+
+
+def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
+    """The side of each line, by the last buy's among the fills dated by upto (the first counted
+    of them, if given)."""
+    seen = [(f, s) for f, s in holders(root) if f.day <= upto][:counted]
+    return {f.symbol: s for f, s in seen}
+
+
+INC = "inc_"  #: the front of every incubating rule's strategy name: its own side of the book
+
+
+def kind(order_id: str) -> str:
+    """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
+    the incubation's (its strategy part begins INC) or the desk's own."""
+    if is_zoo(order_id):
+        return "zoo"
+    return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
+
+
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
-    """THE ZOO STANDS APART (his 22 Nov ruling): of the lines held, those of the order's own side,
-    the zoo's (orders.is_zoo) or the desk's, by the side of each line's last buy (a line with no
-    buy of the desk's records is the desk's). The gate counts a buy's holdings and room by it; a
-    sale (its rule's, a stop's or go flat's) meets the whole book, so every share can be sold."""
-    owner = {f.symbol: is_zoo(f.order_id) for f in fills(root) if f.quantity > 0}
-    zoo = is_zoo(order_id)
-    return {symbol: shares for symbol, shares in held.items() if owner.get(symbol, False) == zoo}
+    """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; incubation): of the lines held, those of
+    the order's own side (kind). The gate counts a buy's holdings and room by it; a sale (its
+    rule's, a stop's or go flat's) meets the whole book, so every share can be sold. The zoo's
+    lines are the owners'; of the rest, the incubation's are those whose last buy was its rule's."""
+    owner: dict[str, str] = {}
+    for f, on in holders(root):
+        owner[f.symbol] = "zoo" if on is Side.ZOO else owner.get(f.symbol, "desk")
+        if f.quantity > 0 and on is Side.DESK:
+            owner[f.symbol] = "inc" if kind(f.order_id) == "inc" else "desk"
+    return {symbol: n for symbol, n in held.items() if owner.get(symbol, "desk") == kind(order_id)}
 
 
 def send(
@@ -387,28 +449,31 @@ def differences(
     )
 
 
-def positions(root: Path, upto: date = date.max) -> dict[str, int]:
-    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line."""
+def positions(root: Path, upto: date = date.max, *, counted: int | None = None) -> dict[str, int]:
+    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line;
+    given counted, only the first of those dated by the day (what a record then counted)."""
     held: dict[str, int] = {}
-    for fill in fills(root):
-        if fill.day <= upto:
-            held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
+    for fill in [f for f in fills(root) if f.day <= upto][:counted]:
+        held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
     if short := sorted(symbol for symbol, shares in held.items() if shares < 0):
         raise ValueError(f"the ledger sells more than it bought of {short}: the desk is long only")
     return {symbol: shares for symbol, shares in sorted(held.items()) if shares}
 
 
 def dealt(
-    root: Path, lines: Iterable[Line], day: date, last: date, counted: int
+    root: Path, lines: Iterable[Line], day: date, last: date, counted: int, only: Side | None = None
 ) -> tuple[Decimal, Charges]:
     """A DAY'S DEALING, in pounds: sales less buys and every cost of the fills its record is the
-    first to count: those dated after the last record's day, and any that came late."""
+    first to count: those dated after the last record's day, and any that came late; of one
+    side's fills alone if only names it."""
     pounds, ledger = _priced(root, lines), fills(root)
     old = [fill for fill in ledger if fill.day <= last]
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    return _moved(pounds, fresh, Decimal(0), Charges(*(Decimal(0),) * 5))
+    held = {f.execution_id: s for f, s in holders(root)}
+    mine = [f for f in fresh if only is None or held[f.execution_id] is only]
+    return _moved(pounds, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
 
 
 def _moved(

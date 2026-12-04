@@ -1,10 +1,10 @@
 """fast_oscillators - the fast engine's firing of the oscillator blocks (`lab.block_oscillators`),
 on whole arrays, each compared on the same sums as the block, sure of every comparison or
-refusing with TooClose; and the family's one table for `lab.fast`."""
+refusing with TooClose; and the family's two tables for `lab.fast`, by prices and by volume."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
 
@@ -94,6 +94,28 @@ def _stoch_rsi(p: Prices, params: Params, over: bool) -> Bools:
     beyond[~flat] = _sure(p, gap if over else -gap, np.full(len(gap), 200.0 * 100), np.inf) > 0
     return _late(2 * n - 1, beyond, len(p.close))
 
+
+def _mfi(p: Prices, volumes: Floats, days: Floats, params: Params, over: bool) -> Bools:  # noqa: ARG001 - the days unread
+    """Quong and Soudack's MFI over (under) `pct`: 100 rising - pct moved over (under) 0, with
+    three times the typical price, so the money is a whole number while the prices are, and
+    every sum under 100 moved is exact; a window with no money moved fires nothing."""
+    n, pct = int(params["n"]), int(params["pct"])
+    if not p.whole:
+        raise TooClose("typical prices the float cannot hold exactly")
+    typical = p.high + p.low + p.close
+    change, flow = np.diff(typical), typical[1:] * volumes[1:]
+    rose = _windows(np.where(change > 0, flow, 0.0), n).sum(axis=1)
+    moved = _windows(np.where(change != 0, flow, 0.0), n).sum(axis=1)
+    gap = 100 * rose - pct * moved
+    beyond = _sure(p, gap if over else -gap, 100 * moved, 100 * moved) > 0
+    return _late(n, (moved > 0) & beyond, len(p.close))
+
+
+#: The family's firings that read the bars' volumes too, spread into `lab.fast.VOLUMED` once.
+OSCILLATOR_VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bools]] = {
+    "mfi_under": partial(_mfi, over=False),
+    "mfi_over": partial(_mfi, over=True),
+}
 
 #: The family's firings by name, spread into `lab.fast.FIRES` once.
 OSCILLATOR_FIRES: Mapping[str, Fire] = {

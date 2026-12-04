@@ -62,6 +62,7 @@ PINNED: dict[str, str] = {
     "donchian_channel_breakout": "688d2e50ba73e28d",
     "donchian_fade_chop": "2a2ae783512a0be7",
     "dual_momentum": "2553c4ba7cffd393",
+    "ema_cross": "a55efe7b2b9a83b8",
     "faber_tactical": "e3e740cd7dc9a946",
     "kell_breakout": "6524f0498454f29a",
     "keltner_channel_trend": "740e0378cdb11415",
