@@ -142,9 +142,13 @@ def _rest(wire: BinaryIO, send: paper.Send, listed: Listing, stop: Stop, door: p
 
 def on(account: paper.Account, listed: Listing, door: paper.Door) -> tuple[Decimal, list[Resting]]:
     """A line in one reading of the account: the shares the account holds of it, and the
-    door's own stops to sell open on it, held by the broker or not yet."""
+    door's own stops to sell open on it, held by the broker or not yet. The desk's and the
+    zoo's doors read the shares of their own side: the conformance run's, which rest under
+    its stop (clearance.CONFORMANCE), are left out, so a stop is sized from its side alone."""
     name = paper.own(listed.line)
     held = sum((h.shares for h in account.holdings if h.name == name), Decimal(0))
+    if door.client in (paper.DESK, paper.ZOO_CLIENT):
+        held -= reports.covered(account.orders, listed.line.symbol, {clearance.CONFORMANCE})
     stops = [
         o
         for o in account.orders
@@ -277,6 +281,8 @@ class Paper:
         """A line before an order goes: the shares the account holds of it and the one stop of
         the desk's own it is under, or None. Refused: two stops open on it, or one the broker
         is not holding; and while another order is open at the broker ON THIS LINE, anyone's.
+        The conformance run's own stop, resting for its own shares of the line, never bars an
+        order of the desk's: a sale cancels the desk's side's stop alone.
         A SALE GOES ONLY WHEN NO STOP RESTS UNDER THE SAME SHARES (R-MONEY-17): the line's stop
         is cancelled first (not tied at the broker, both could sell); if it ended another way
         meanwhile, the stop is put back for the shares held, Refused; if it sold, Unprotected."""
@@ -297,6 +303,7 @@ class Paper:
             o
             for o in told.unsettled + told.others
             if o.state not in OVER and o.contract not in apart
+            if not (o.client == clearance.CONFORMANCE and reports.stop_to_sell(o))
         ]
         if idle := [f"{o.ref} ({o.state})" for o in shut]:
             raise Refused(

@@ -218,12 +218,13 @@ def _noted(
     return rows, differ, note
 
 
-NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
+NO_LINE_FREE = "every plain line of the market has an order of the desk's working on it"
 
 
-def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
-    """Said when a desk holding, as the run began, is not as it was: a FIRST-LIGHT FAULT."""
-    now = {h.name: h.shares for h in paper.whole(door).holdings}
+def _moved(door: paper.Door, held: Mapping[str, Decimal], own: Mapping[str, int]) -> str:
+    """Said when a desk holding, as the run began, is not as it was (the run's own shares, own,
+    left out): a FIRST-LIGHT FAULT."""
+    now = {h.name: h.shares - own.get(h.name, 0) for h in paper.whole(door).holdings}
     moved = [f"{n} {was} -> {now.get(n, 0)}" for n, was in held.items() if now.get(n, 0) != was]
     return f" FIRST-LIGHT FAULT: the desk's holdings changed: {'; '.join(moved)}." * bool(moved)
 
@@ -232,14 +233,14 @@ def _plain(
     listed: Mapping[Line, Listing],
     fits: tuple[str, int, bool],
     busy: set[str],
-    held: Mapping[str, Decimal],
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on."""
+    """The venue's plain lines open to retail that the desk has no order but a stop working on:
+    a line it holds is traded beside it, the run's shares apart from the desk's (tape.Share)."""
     return [
         line
         for line in listed
         if (line.venue, line.leverage, line.retail) == fits
-        if listed[line].contract not in busy and paper.own(line) not in held
+        if listed[line].contract not in busy
     ]
 
 
@@ -303,7 +304,7 @@ def trade(
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
-    door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
+    door = replace(door, apart=tape.Share(frozenset()))  #: the desk's side is not this run's
     broker = placing.Paper(listings, root, clock, door)
     try:
         settled = _settled(root, broker, door, account, now)
@@ -312,7 +313,7 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
+    if not (plain := _plain(listed, fits, busy)) and _plain(listed, fits, set()):
         return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     beside = pretend(run)
@@ -330,7 +331,7 @@ def trade(
     ]
     note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
     counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
-    fault = _moved(door, held)
+    fault = _moved(door, held, _own(root))
     return not (failed or fault), _told(counts, seed, failed, rows) + fault
 
 

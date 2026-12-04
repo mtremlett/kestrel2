@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -170,6 +170,21 @@ def ended(door: paper.Door) -> tuple[Ended, ...]:
 def stop_to_sell(order: Resting) -> bool:
     """Whether an order is a plain stop to sell: the one kind that protects a holding."""
     return (order.action, order.kind) == ("SELL", "STP")
+
+
+def covered(orders: Iterable[Resting], symbol: str, clients: Collection[str]) -> Decimal:
+    """The shares of a line that the stops to sell of the given clients are held for: a side's
+    share of a line two sides hold at once (the conformance run beside the desk and the zoo).
+    Each side keeps its shares under a stop of its own (no buy goes without one), so what the
+    stops rest for is what the side holds, read at the same moment as the account."""
+    return sum(
+        (
+            o.left
+            for o in orders
+            if o.symbol == symbol and o.client in clients and stop_to_sell(o) and o.state in HELD
+        ),
+        Decimal(0),
+    )
 
 
 def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = False) -> bool:
