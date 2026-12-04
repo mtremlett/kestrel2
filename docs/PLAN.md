@@ -1230,8 +1230,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       of 3-4 Dec ended SIMCITY RED, BROKEN: "a store another writer holds refuses the round by name, loses nothing,
       serves the next" in 1 world of 20 (world 13), the second red night running. Find why world 13 breaks it
       (desk/incidents/locked.py: the round must be refused by name with nothing landed, and the next run go
-      through) and fix it where the wrong value is made; if that is the store's one writer (desk/store.py,
-      DATA's), ask DATA by request and stop. Gate, written first: world 13's seed lives the locked night and the
+      through) and fix it where the wrong value is made; if that is the store's one writer (DATA's), ask
+      DATA by request and stop. Gate, written first: world 13's seed lives the locked night and the
       promise holds
       {id: money-locked-world-13; files: desk/incidents/locked.py, desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_locked_store_promise_holds_in_world_13}
 - [ ] **The deep line names every part of the night's run** (O227 (c), coordinator 543, 4 Dec; Phase 3's "one
