@@ -3703,3 +3703,16 @@ desk/book_parts2.py), a measurement only, while the figure EPON prices with is s
 which stays in the gate (failure pattern 21: a claim too narrow from the start).
 Check: gate: rungs-epon-first
 
+## 2026-12-04 - EPON's gate gains the five owed boxes; two new RUNGS boxes do not touch an EPON verdict (coordinator 557)
+His words (14:0x, via chat 501): "please ensure there are no more cards that need to be built and landed that will
+nullify any results from epon". Read as: no box that changes a ladder verdict may land after EPON's run; a box that
+changes no verdict is not such a card. So the five O242 found owed are carded and named in rungs-epon-first's after:
+money-fees-tiered (FEES still prices the fixed plan the account left on 4 Dec), money-london-dollar-minimum
+(R-MONEY-84), rungs-sharpe-risk-free (R-MONEY-65), rungs-total-return, and the lab's SPY readers. The fifth is not a
+new box: it is the same concern as rungs-reference-lines (SPY and QQQ out of LINES), so that box's claim widens to four
+lab readers (lab/ladder.py, a hub, is the coordinator's, G34) and data-isa-twins waits for it (options: a second box, rejected as two homes for one change,
+pattern 8). rungs-hand-one-message (the Telegram's wording, read-only) and rungs-agate-percent (how three passed
+rules are judged against the A-GATE, after the ladder) change no ladder verdict, so they stay carded and outside the
+gate. data-stamp-duty no longer waits for data-isa-twins: its check reads London lines only, and isa-twins moves two
+US references; the two share desk/lines.py, which the runner serialises without an after:.
+Check: gate: rungs-epon-first
