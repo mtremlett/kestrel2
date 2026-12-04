@@ -2,10 +2,11 @@
 each set by its word, its plan and its judge, each set in its own module, so a new set is a new
 file and one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1,
 `leveraged` set LEV, `intraday` set INTRADAY (five-minute rules), `scalping` set SCALP
-(one-minute rules), `variants` names set VAR's trials and `transfer` publishes set 2. Every
-table is PRE-REVIEW until the blind review (R-RUNNER-40) is clean. A set that ends with its
-`SET` line is told to his phone once (LAD-09), through the one door. A set refused by its
-pre-flight for gaps in its inputs exits `WAITS` (3) for the store's next fill.
+(one-minute rules), `variants` names set VAR's trials, `transfer` publishes set 2 and `trawl`
+judges the trawl's winners (set TRAWL). Every table is PRE-REVIEW until the blind review
+(R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone once (LAD-09),
+through the one door. A set refused by its pre-flight for gaps in its inputs exits `WAITS` (3)
+for the store's next fill.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from lab import (
     ladder_set_first,
     ladder_set_lev,
     ladder_set_transfer,
+    ladder_set_trawl,
     ladder_set_var,
     scalping,
 )
@@ -65,6 +67,7 @@ SETS = {
     ),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "transfer": Set(None, ladder_set_transfer.transferred),
+    "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),
 }
 
 
