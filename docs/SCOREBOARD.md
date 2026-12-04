@@ -701,6 +701,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper ticked; no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3067 MONEY money-zoo-stops step 2: the build's order recorded (side-aware restop, level on the order, each rule's own), no behaviour change. |
 
 ### PAPER
 
