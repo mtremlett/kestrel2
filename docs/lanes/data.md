@@ -746,3 +746,7 @@ Cause: `bars.writing` took BEGIN IMMEDIATE on both databases at entry, and a gre
 ### 2026-12-04 — 3ANT from the broker's words; ISA only where the issuer says so (DATA, #2941, #2958)
 
 3ANT's facts come from the paper broker's contract details (read 3 Dec: "LS 3X L ANTHROPIC ETP", XS3556798455, LSE, GBP, 3x); underlying recorded as "ANTHROPIC" (the broker names no index); the alternative was to wait for an issuer page. ISA is marked only where the issuer's own page says so (the seven Leverage Shares ETPs); AJ Bell and HL pages were declined as not the issuer. Retail stays unknown for all (the Leverage Shares EU page says professionals only); the four iShares funds' pages say nothing of an ISA, so unknown, named.
+
+### 2026-12-04 — the bills table names its source per month (DATA, #3037)
+
+The rate table is `Date,Rate,Source`, so the proxy before 1929 and bills after name themselves per month. Options: a separate proxy table (two homes, rejected); reuse `Source.FED_NOON` or `SHILLER` for the store (a false label, rejected; his "always go with recommended"). Remains: a new `Source` member in desk/bars_schema.py, outside this claim.
