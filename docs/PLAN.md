@@ -2465,10 +2465,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       file; a cell whose key is unchanged is never run again. Lands only when no EPON run is going. Gate: a planted
       verdict file is read once by key, and an unchanged cell is not re-run
       {id: rungs-epon-two-hours; files: lab/ladder_pool.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_pool.py; after: rungs-epon-first; check: tests/unit/test_lab_ladder_pool.py::test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells}
-- [ ] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
+- [x] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
       set would start on main now (the gate's open boxes, every input line held over its window, no hole, the pool
       importable), naming each refusal, without running a cell; the runner calls it at each landing. Gate: a planted
       gap and a planted open box are each named, and no cell runs
+      Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
 
 ## Phase 5 — the edge
