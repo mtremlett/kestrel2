@@ -59,7 +59,12 @@ class Refused:
 def judge(
     row: str, grid: Grid, tried: Mapping[Setting, Verdict], trials: int, walk: Walk, rerun: Rerun
 ) -> Winner | Refused:
-    """One line's winner for a row: its plateau's centre if every test holds, else why not."""
+    """One line's winner for a row: its plateau's centre if every test holds, else why not.
+
+    Every setting tried is a trial, so a family count below the settings in hand is refused.
+    """
+    if trials < len(tried):
+        raise ValueError(f"row {row}: {trials} trials for {len(tried)} settings tried")
     centre = plateau.choose(grid, tried)
     verdict = centre.verdict
     line = f"{verdict.key.cell.line.symbol}.{verdict.key.cell.line.venue}"
