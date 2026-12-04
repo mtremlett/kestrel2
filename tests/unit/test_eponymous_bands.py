@@ -4,8 +4,10 @@ rule on every line."""
 
 from __future__ import annotations
 
+import ast
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -58,3 +60,18 @@ def test_declares_a_daily_rule_on_every_line() -> None:
         assert (declared.bar, declared.universe) == (Timeframe.DAILY, LINES)
     assert DonchianChannelBreakout.declared.hold is None
     assert DonchianFadeChop.declared.hold is None
+
+
+def test_no_two_money_modules_share_one_function_body() -> None:
+    """The money lane's strategy modules hold each function body once (A1.3): a copy, down to
+    a two-line `__init__`, is called or inherited instead."""
+    seen: dict[str, str] = {}
+    for name in ("eponymous_bands", "eponymous_breakouts", "strategy", "intraday"):
+        path = Path(__file__).parents[2] / "desk" / f"{name}.py"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.FunctionDef):
+                body = node.body[1:] if ast.get_docstring(node) else node.body
+                key = "\n".join(ast.dump(s, annotate_fields=False) for s in body)
+                if len(key) > 120:
+                    assert key not in seen, f"{name}:{node.name} copies {seen[key]}"
+                    seen[key] = f"{name}:{node.name}"
