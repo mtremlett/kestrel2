@@ -766,3 +766,15 @@ A vanishing ATR: (a) loop the steps (hangs at 0), (b) count arithmetically on th
 
 ### 2026-12-03 — big rows held on a sample, GRID's presets not yet on main (#2925)
 `lab/presets.py` is not on main, so the quick spread (6 values a dimension, ends in) is written in the test as the plan defines it. Options: (a) wait for GRID's presets, (b) write the spread now, (c) edit lab/ outside the claim. Chose (b): the box waits on range-form only and grid-trawl-pass needs parity first. When presets lands, `_held` takes its quick values (one home). A row is sampled only when its variants pass 1,000, counted after its order rule.
+
+### 2026-12-03 — SuperTrend: the multiple's range and the first sell (#2923)
+The multiple is a Decimal parameter 1-6. Options: a fixed 3, an int range, a Decimal range. Chose Decimal, because the desk's own ranges are Decimal 2, 3, 4 and the oscillators already range a Decimal; 1-6 holds the desk's ranges with room either side. The down block fires only once its bands exist (the first `n` bars never), as the desk never sells before it has bands.
+
+### 2026-12-03 — a row's extra filters live in `params["filters"]` (#2929)
+How a row gives each extra filter its settings. Options: (a) `params["filters"]`, a list in the order of the names; (b) settings keyed by block name, which breaks when one block is used twice (a 50-day and a 200-day average); (c) a new place per filter (filter2, filter3), which changes every reader of PLACES. Chose (a): two copies of one block work and nothing outside the row changes. The limit is one to five names; extra filters are never ranged until a trawl needs it. Owed: `lab/fast.held` must AND every filter (R-RUNGS-58).
+
+### 2026-12-03 — Stoch RSI and RSI over: exact fractions, MFI split out (#2927)
+(1) Stoch RSI takes one n for the RSI and its window (Chande and Kroll's 14 and 14) rather than two. (2) MFI is split out: a block without a fast firing breaks the fast-engine block-list test, and a hand-widened claim is refused; landing the green part is the canon's rule. (3) Levels: under 1-50, over 50-99. (4) Exact RSI in fractions rather than the desk's Decimal `_Wilder`; options were Decimal with a tolerance (a default that masks, A2) or refusing ties in both engines; fractions are correct by construction, their cost recorded as found, not fixed. (5) The fast Stoch RSI refuses non-whole lines outright rather than sizing a float bound: it provably never guesses.
+
+### 2026-12-03 — bars of any span: the review line restored alone (#2853)
+The Blind review line was restored alone on its own line (the runner reads it exactly). Options were a fresh review or reformatting; the approval already names this head, so a second review would only repeat it.

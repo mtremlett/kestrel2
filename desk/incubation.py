@@ -12,16 +12,16 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 
 from desk import book, strategy, trend
+from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
-from desk.day_parts import standing
-from desk.day_send import _answer, _holders, _send, _sold, refusal
+from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
-from desk.lines import Line
+from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.risk import Standing
 from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
 
-INC = "inc_"  #: the front of every incubating rule's strategy name: its own line of the book
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
 MOST_OPEN = 2  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
@@ -38,14 +38,35 @@ class Incubated:
 
 def is_incubating(order_id: str) -> bool:
     """Whether the order, or the stop it left, is an incubating rule's."""
-    parts = order_id.split("-")
-    return len(parts) > 1 and parts[1].startswith(INC)
+    return book.kind(order_id) == "inc"
 
 
 def held(root: Path) -> dict[str, int]:
     """The lines held on the incubation line, by the side of each line's last buy."""
     owner = {f.symbol: is_incubating(f.order_id) for f in book.fills(root) if f.quantity > 0}
     return {s: n for s, n in book.positions(root).items() if owner.get(s, False)}
+
+
+def standing(root: Path, day: date) -> Standing:
+    """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
+    the pounds its closed round trips lost on the last day one closed this ISO week before today
+    (none if none did, as the desk's), and over that week, after every cost, so the gate's loss
+    limits stop it as they stop the desk; its new lines are those it first bought today."""
+    closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
+    this = day.isocalendar()[:2]
+    made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
+    for t in closed:
+        if t.sell.day in made:
+            made[t.sell.day] += t.profit
+    weekly = {d: m for d, m in made.items() if d.isocalendar()[:2] == this}
+    week = sum(weekly.values(), Decimal(0))
+    last = weekly[max(weekly)] if weekly else Decimal(0)
+    new = {
+        f.symbol
+        for f in book.fills(root)
+        if f.day == day and f.quantity > 0 and is_incubating(f.order_id)
+    }
+    return Standing(max(-last, Decimal(0)), max(-week, Decimal(0)), len(new))
 
 
 def buy(
@@ -110,11 +131,11 @@ def _bought(
 ) -> book.Sent:
     """An incubating rule's buy at the line's last close: refused as the desk's own buy is (a line
     held, parked, or sold this morning), sized by buy, and sent through the one gate at SMALL
-    under the desk's standing, so a loss or order-rate limit the desk has reached stops it too."""
+    under its own standing (none of the desk's loss, only its new lines)."""
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
     if no := refusal(root, name, line, book.positions(root)):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold(root, day, True) | _sold(root, day, False):
+    if d.symbol in _sold_any(root, day):
         return book.Sent(
             name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
         )

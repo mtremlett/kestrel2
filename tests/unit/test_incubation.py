@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import astuple, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -10,10 +10,11 @@ from typing import ClassVar
 
 import pytest
 
-from desk import book, day, incubation, strategy
-from desk.broker import Pretend
+from desk import book, book_parts, day, day_parts, day_send, incubation, strategy
+from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
-from desk.orders import Refused, Settings, is_zoo, size
+from desk.orders import Refused, Sale, Settings, is_zoo, size
+from desk.risk import Standing
 from desk.store import Bar
 from desk.strategy import CLOSES, Action, Decision, Declared, Timeframe
 
@@ -93,3 +94,63 @@ def test_an_incubated_rules_fill_lands_on_its_own_book_line(
     assert [f.quantity for f in fills] == [bought.filled, -bought.filled]
     assert all(incubation.is_incubating(f.order_id) and not is_zoo(f.order_id) for f in fills)
     assert incubation.held(tmp_path) == book.positions(tmp_path) == {}
+
+
+def test_an_incubated_holding_stands_apart_from_the_desks_room_loss_and_profit(
+    tmp_path: Path,
+) -> None:
+    """Blind review of #2843: each side counts its own holdings and fills; an incubated buy is on
+    no desk side (its profit is no desk side's) and spends none of the desk's loss standing."""
+    ids = ("d-rule-1", "d-inc_r-1", "d-zoo_a-1")
+    sides = [Fill(f"x{n}", ids[n % 3], s, 1, Decimal(5), MON) for n, s in enumerate("ABC")]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *(astuple(f) for f in sides)])
+    held = dict.fromkeys("ABC", 1)
+    assert [set(book.side(tmp_path, held, f"d-{n}-Z")) for n in ("rule", "inc_r", "zoo_a")] == [
+        {"A"},
+        {"B"},
+        {"C"},
+    ]
+    assert book.owners(tmp_path) == {"A": book.Side.DESK, "B": book.Side.INC, "C": book.Side.ZOO}
+    assert day_parts.standing(tmp_path, MON).new_lines == 1  # the desk's own buy alone
+
+
+def test_a_desk_buy_on_a_line_an_incubated_rule_holds_sells_it_out_first(tmp_path: Path) -> None:
+    broker = Pretend({line: (BAR, replace(BAR, day=date(2025, 11, 11))) for line in LINES}, {})
+    broker.open(MON)
+    order = incubation.buy(tmp_path, _decision("r", "A"), LINES[0], Decimal(10), Decimal(1), None)
+    book.send(tmp_path, broker, order, incubation.SMALL)
+    broker.open(date(2025, 11, 11))
+    sold = list[book.Sent]()
+    tue = date(2025, 11, 11)
+    wanted = [replace(_decision("rsi", "A"), day=tue)]
+    day._yields(
+        tmp_path, broker, Settings(Decimal(10_000)), (MON, None), wanted, {LINES[0]: (BAR,)}, sold
+    )
+    assert [s.order_id for s in sold] == ["20251111-inc_r-A"] and book.positions(tmp_path) == {}
+    assert day_send._sold(tmp_path, tue, False) == set()
+    assert day_send._sold_any(tmp_path, tue) == {"A"}
+
+
+def test_an_incubations_own_loss_is_judged_on_its_own_standing(tmp_path: Path) -> None:
+    """Blind review of #2843: the incubation's trips lost pounds the last day one closed: that, and
+    its new lines, is its standing, while the desk's loss standing stays its own."""
+    tue, wed = date(2025, 11, 11), date(2025, 11, 12)
+    bars = {
+        YARDSTICK: tuple(replace(BAR, day=d, open=Decimal(o)) for d, o in ((MON, 10), (tue, 5)))
+    }
+    broker = Pretend(bars, {})
+    for on in (MON, tue):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    broker.open(MON)
+    buy = incubation.buy(tmp_path, _decision("r", "VUAG"), YARDSTICK, Decimal(10), Decimal(1), None)
+    book.send(tmp_path, broker, buy, incubation.SMALL)
+    assert incubation.standing(tmp_path, tue) == Standing(Decimal(0), Decimal(0), 0)
+    broker.open(tue)
+    sale = Sale("20251111-inc_r-VUAG", YARDSTICK, buy.quantity)
+    book.send(tmp_path, broker, sale, incubation.SMALL)
+    lost = incubation.standing(tmp_path, wed)
+    assert lost.day_loss == lost.week_loss > 0 and lost.new_lines == 0
+    assert day_parts.standing(tmp_path, wed) == Standing(Decimal(0), Decimal(0), 0)
+    assert incubation.standing(tmp_path, date(2025, 11, 17)) == Standing(
+        Decimal(0), Decimal(0), 0
+    )  # a new week

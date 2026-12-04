@@ -1,6 +1,8 @@
 """hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
 (`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
-newest finished daily bar, each told him once by Telegram through `messenger.send`.
+newest finished bar of each span read, daily and 1h (so a day like 3ANT's +43% is seen inside
+the day), each told him once by Telegram through `messenger.send`. An hour is said only once
+it is over, from the bars closed by then (B3).
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
 TP2, TP3 at 1R, 2R and 3R. While the trade is open the stop is a chandelier trail: the highest
@@ -18,7 +20,7 @@ import os
 import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from enum import Enum
 from pathlib import Path
@@ -26,6 +28,7 @@ from typing import NamedTuple
 
 from desk import bars, messenger, venues
 from desk.lines import Line
+from desk.spans import EPOCH, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, _run
 from lab import history_bars, stop_rules, universe
@@ -34,7 +37,8 @@ from lab import history_bars, stop_rules, universe
 TREND_RULES = ("supertrend_10_3", "breakout_20_10", "trend_50_200", "ema_9_21")
 STOP_ATRS = 2  #: the first stop: entry less this many ATR(stop_rules.WINDOW)
 TRAIL_ATRS, TRAIL_WINDOW = 3, 22  #: the chandelier: highest high less 3 x ATR(22)
-TIMEFRAME = "daily"
+READ_SPANS = (bars.DAILY, "1h")  #: the spans each line is read in: the day, and the hour
+Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
 UNJUDGED = "machinery, unjudged: not advice"
 
 
@@ -80,6 +84,7 @@ class Signal:
 
     line: Line
     rule: str
+    span: str  #: one of READ_SPANS; an hour's bar is named by its start, a datetime
     bought: date  #: the trade's BUY bar
     event: Event
     day: date
@@ -89,7 +94,10 @@ class Signal:
     @property
     def name(self) -> str:
         """Its name on the delivery record: one message per line, rule, trade and event."""
-        return f"hand {self.line.symbol} {self.rule} {self.bought} {self.event.value}"
+        if self.span == bars.DAILY:  #: the daily names as they were first recorded
+            return f"hand {self.line.symbol} {self.rule} {self.bought} {self.event.value}"
+        bought = _moment(self.bought)
+        return f"hand {self.line.symbol} {self.rule} {self.span} {bought} {self.event.value}"
 
     @property
     def words(self) -> str:
@@ -98,7 +106,7 @@ class Signal:
         lever = f"{line.leverage}x leveraged, " if line.leverage > 1 else ""
         return (
             f"{self.event.value} {line.symbol} ({lever}{line.venue}, {line.currency}) by "
-            f"{self.rule}, {TIMEFRAME} bar of {self.day}; bought {self.bought}\n"
+            f"{self.rule}, {self.span} bar of {_moment(self.day)}; bought {_moment(self.bought)}\n"
             f"entry {_price(self.levels.entry)}  stop {_price(self.levels.stop)}  "
             f"trail {_price(self.trail)}\nTP1 {tp1}  TP2 {tp2}  TP3 {tp3}\n{UNJUDGED}"
         )
@@ -125,18 +133,45 @@ def _price(amount: Decimal) -> str:
     return str(amount.quantize(Decimal("0.01") if amount >= 10 else Decimal("0.0001")))
 
 
+def _moment(when: date) -> str:
+    """A day as it is, an hour's start to the minute in UTC."""
+    return f"{when:%Y-%m-%d %H:%M} UTC" if isinstance(when, datetime) else str(when)
+
+
+def _plain(bar: Candle) -> Bar:
+    """A bar as the rules and the ATR read it: an hour's dated by the day it starts in."""
+    if isinstance(bar, Bar):
+        return bar
+    return Bar(bar.start.date(), bar.open, bar.high, bar.low, bar.close, bar.volume)
+
+
+def _when(bar: Candle) -> date:
+    """A bar's name in time: its day, or an hour's start."""
+    return bar.day if isinstance(bar, Bar) else bar.start
+
+
+class _Tape(NamedTuple):
+    """A line's bars of one span as the rules read them, beside each one's name in time."""
+
+    span: str
+    series: list[Bar]
+    whens: list[date]
+
+
 def _trade(
-    line: Line, rule: str, series: Sequence[Bar], start: int, actions: Sequence[Action]
+    line: Line, rule: str, tape: _Tape, start: int, actions: Sequence[Action]
 ) -> Iterator[Signal]:
-    """One trade from its BUY at series[start]: its events until its STOP or the rule's SELL.
+    """One trade from its BUY at bar `start`: its events until its STOP or the rule's SELL.
     The bar's low is judged against the trail before the bar; the trail then takes its high."""
+    span, series, whens = tape
     bought = series[start]
     levels = Levels(
         bought.close,
         bought.close - STOP_ATRS * stop_rules.atr(series[start - stop_rules.WINDOW : start + 1]),
     )
     top, trail, reached = bought.close, levels.stop, 0
-    yield Signal(line, rule, bought.day, Event.BUY, bought.day, levels, trail)
+    day = whens[start]
+    yield Signal(line, rule, span, day, Event.BUY, day, levels, trail)
     for n in range(start + 1, len(series)):
         bar, held = series[n], trail
         stopped = bar.low <= held
@@ -145,78 +180,103 @@ def _trade(
             near = series[n - TRAIL_WINDOW : n + 1]
             trail = max(trail, top - TRAIL_ATRS * stop_rules.atr(near, TRAIL_WINDOW))
         while reached < len(TARGETS) and bar.high >= levels.targets[reached]:
-            yield Signal(line, rule, bought.day, TARGETS[reached], bar.day, levels, trail)
+            yield Signal(line, rule, span, day, TARGETS[reached], whens[n], levels, trail)
             reached += 1
         if stopped or actions[n] is Action.SELL:
             event = Event.STOP if stopped else Event.SELL
-            yield Signal(line, rule, bought.day, event, bar.day, levels, trail)
+            yield Signal(line, rule, span, day, event, whens[n], levels, trail)
             return
 
 
-def signals(line: Line, series: Sequence[Bar]) -> Found:
-    """Every event of each rule's trades over a line's daily bars, oldest first. A BUY before
+def _span(series: Sequence[Candle]) -> str:
+    """The span of a line's bars: daily, or the span its timed bars name."""
+    return series[0].span if series and isinstance(series[0], Timed) else bars.DAILY
+
+
+def signals(line: Line, series: Sequence[Candle]) -> Found:
+    """Every event of each rule's trades over a line's bars of one span, oldest first. A BUY before
     the history holds an ATR(22) is no trade here: its trail could not be set. One whose stop
     is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
         made = {**STRATEGIES, **WIRING}
         found: list[Signal] = []
         refused: list[Refused] = []
+        tape = _Tape(_span(series), [_plain(b) for b in series], [_when(b) for b in series])
         for rule in TREND_RULES:
-            actions = [d.action for d in _run(rule, made[rule](), line.symbol, series)]
+            actions = [d.action for d in _run(rule, made[rule](), line.symbol, tape.series)]
             for start, action in enumerate(actions):
                 if action is Action.BUY and start >= TRAIL_WINDOW:
                     try:  #: Levels is made before the BUY is yielded: nothing half-said
-                        found.extend(_trade(line, rule, series, start, actions))
+                        found.extend(_trade(line, rule, tape, start, actions))
                     except Unlevelled as why:
-                        refused.append(Refused(rule, series[start].day, str(why)))
+                        refused.append(Refused(rule, tape.whens[start], str(why)))
         return Found(tuple(found), tuple(refused))
 
 
-def finished(line: Line, series: Sequence[Bar], now: datetime) -> list[Bar]:
-    """The bars closed by now: a bar of today only once its venue's closing auction is over."""
+def finished(line: Line, series: Sequence[Candle], now: datetime) -> list[Candle]:
+    """The bars closed by now: an hour's once its hour is over, a bar of today only once its
+    venue's closing auction is over."""
+    if _span(series) != bars.DAILY:
+        return [b for b in series if isinstance(b, Timed) and _end(b) <= now]
     today = now.astimezone(UTC).date()
     shut = venues.sessions(line.venue, today, today) == (today,)
     done = shut and now >= venues.hours(line.venue, today).auction
-    return [bar for bar in series if bar.day < today or (bar.day == today and done)]
+    days = [bar for bar in series if isinstance(bar, Bar)]
+    return [bar for bar in days if bar.day < today or (bar.day == today and done)]
 
 
-def newest(line: Line, series: Sequence[Bar], now: datetime) -> Found:
+def _end(bar: Timed) -> datetime:
+    """The moment a timed bar is over."""
+    return bar.start + timedelta(seconds=SPANS[bar.span].seconds)
+
+
+def newest(line: Line, series: Sequence[Candle], now: datetime) -> Found:
     """The events and refusals of the newest bar closed by now, and of no older one."""
     shown = finished(line, series, now)
     if not shown:
         return Found((), ())
-    every, last = signals(line, shown), shown[-1].day
+    every, last = signals(line, shown), _when(shown[-1])
     return Found(
         tuple(s for s in every.signals if s.day == last),
         tuple(r for r in every.refused if r.day == last),
     )
 
 
+def _read(path: Path, line: Line, span: str, now: datetime) -> Sequence[Candle]:
+    """A line's bars of one span through the one door, the hours those started before now."""
+    if span == bars.DAILY:
+        return bars.daily(path, line)
+    return bars.timed(path, line, span, EPOCH, now)
+
+
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
-    """Each WATCHLIST line's newest events through the one door, each once by its name; a line
-    the history database lacks, or a BUY refused for want of a stop, is named in the words and
-    never stops the rest (pattern 20). A message counts as sent when the door itself took it."""
-    path, read, missing, refused = history_bars.database(home), 0, list[str](), list[str]()
-    sent = list[int]()
+    """Each WATCHLIST line's newest events of each span through the one door, each once by its
+    name; a line or span the history database lacks, or a BUY refused for want of a stop, is
+    named in the words and never stops the rest (pattern 20). A message counts as sent when the
+    door itself took it. Lines read and missing count the daily bars."""
+    path, refused, sent = history_bars.database(home), list[str](), list[int]()
+    lacked: dict[str, list[str]] = {span: [] for span in READ_SPANS}
 
     def counted(text: str) -> int:
         sent.append(post(text))
         return sent[-1]
 
-    for line in universe.WATCHLIST:
+    for line, span in ((line, span) for line in universe.WATCHLIST for span in lacked):
         try:
-            series = bars.daily(path, line)
-        except LookupError:  #: the store's word for a line it never held: named below
-            missing.append(line.symbol)
+            series = _read(path, line, span, now)
+        except LookupError:  #: the store's word for a line or span it never held: named below
+            lacked[span].append(line.symbol)
             continue
-        read += 1
-        found = newest(line, series, now)
-        refused += (f"{line.symbol} {r.rule} ({r.why})" for r in found.refused)
+        found, said = newest(line, series, now), "" if span == bars.DAILY else f" {span}"
+        refused += (f"{line.symbol} {r.rule}{said} ({r.why})" for r in found.refused)
         for signal in found.signals:
             messenger.send(records, now, signal.name, signal.words, counted)
+    missing, hour = lacked[bars.DAILY], READ_SPANS[1]
+    read = len(universe.WATCHLIST) - len(missing)
     return (
         f"hand signals: {read} lines read, {len(sent)} events sent, {len(missing)} lines missing"
         f"{': ' + ' '.join(missing) if missing else ''}"
+        f"{f'; no {hour} bars: ' + ' '.join(lacked[hour]) if lacked[hour] else ''}"
         f"{'; refused, no stop above nothing: ' + '; '.join(refused) if refused else ''}"
     )
 

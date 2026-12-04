@@ -13,6 +13,7 @@ from desk import (
     book,
     book_parts,
     day_money,
+    day_parts,
     halt,
     incubation,
     restop,
@@ -116,13 +117,12 @@ def publish(
     since, opened, counted = next(plain, (start, Decimal(0), 0))
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
-    differ = (*differ, *refused)  #: a line owed its close is named, the day's profit withheld
+    unlike, differ = bool(differ), (*differ, *refused)  #: a book unlike the broker's keeps no side
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    beside = day_money.beside(
-        root, archive, day, (settings.capital, RISK_FREE), (since, counted), bool(differ)
-    )
+    beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
+    sides = day_parts.sides(root, archive, day, kept, unlike)
     record = Record(
         day,
         profit,
@@ -133,6 +133,7 @@ def publish(
         sum(fill.day <= day for fill in book.fills(root)),
         *halts,
         *beside,
+        *sides,
     )
     if record.stopped is not None:  #: a day nobody sent for has no list (halt.morning)
         _bare(root, day, book_held, unsure, stops)
@@ -244,7 +245,7 @@ def _stand_down(
     """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
     (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
     from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker)  #: the stops the open sold
+    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
     lines, fills = {line.symbol: line for line in archive}, book.fills(root)
     buys, since = (
         {f.order_id: f for f in fills if f.quantity > 0},
