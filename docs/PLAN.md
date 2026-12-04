@@ -1240,6 +1240,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       deliberate breaks of the money path: each by its result, or "not built" when it is not, never left out.
       Gate, written first: a night's line missing any of the four names is refused by the test
       {id: money-deep-line-names-all; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_the_deep_line_names_stress_calibration_round_trip_and_breaks}
+- [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
+      charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
+      written first: the model's round-trip cost on the measured fills is at least what they cost
+      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
+- [ ] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
+      lived days ended with the book unlike the broker. Each such day is counted by cause and a world above the limit
+      is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
+      {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1596,6 +1604,11 @@ his PC with the desk's own client id (222), never 4001.
       pattern 20), a built one that fails does. Gate, written first: a morning line missing any of the five
       names is refused by the test
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
+- [ ] **The pre-flight is NO-GO while the last deep or quality record is red** (O231 (4), coordinator 545, 4 Dec): the
+      morning line said READY on 30 Nov-4 Dec with the deep run and the quality record red. A red last record names
+      itself and turns the line NO-GO; a missing one is named "not run". Gate, written first: a planted red deep record
+      turns a green morning NO-GO
+      {id: paper-preflight-red-deep; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-names-all; check: tests/unit/test_command.py::test_a_red_deep_or_quality_record_turns_the_preflight_no_go}
 
 ## Phase 4 — the ladder
 
@@ -2222,6 +2235,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: rungs-copied-bodies; files: lab/block_box.py, lab/hand_choice.py, lab/intraday.py, lab/scalping.py, lab/promotion.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_promotion.py; after: money-copied-bodies; check: tests/unit/test_lab_blocks.py::test_no_two_rungs_functions_share_one_body}
+- [ ] **A pre-registered family is charged only its own trials** (O231 (2), coordinator 545, 4 Dec; canon B6): a family
+      of at most ten rules registered before any run is corrected for luck by its own trial count, never the whole
+      register's. Gate, written first: a family of six beside a register of 400 is charged six
+      {id: rungs-family-own-trials; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_preregistered_family_counts_only_its_own_trials}
 
 ## Phase 5 — the edge
 
