@@ -310,6 +310,13 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3042 money-copied-bodies: 3 of 4 copies merged, gate written.
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3076 money-deep-line-names-all met: SimCity's deep line always names Stress, Calibration, Round trip and Breaks (4 names). |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3080 money-simcity-unreconciled-limit: limit (5% of lived days) and RED line built, tested; not yet wired into the night. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3084 money-locked-world-13: SimCity's locked-store promise no longer depends on the day's calendar. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3079 money-zoo-stops step 3: restop moves the zoo's stop on the zoo's side. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3093 money-drawdown-stop step 1: fall in Standing, 15% share in Settings; gate refusal waits on the golden re-pin. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3095 money-trend-reference met by test: the US index line is read from REFERENCE. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
