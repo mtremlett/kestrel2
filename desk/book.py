@@ -146,14 +146,25 @@ Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, t
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
 
+INC = "inc_"  #: the front of every incubating rule's strategy name: its own side of the book
+
+
+def kind(order_id: str) -> str:
+    """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
+    the incubation's (its strategy part begins INC) or the desk's own."""
+    if is_zoo(order_id):
+        return "zoo"
+    return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
+
+
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
-    """THE ZOO STANDS APART (his 22 Nov ruling): of the lines held, those of the order's own side,
-    the zoo's (orders.is_zoo) or the desk's, by the side of each line's last buy (a line with no
-    buy of the desk's records is the desk's). The gate counts a buy's holdings and room by it; a
-    sale (its rule's, a stop's or go flat's) meets the whole book, so every share can be sold."""
-    owner = {f.symbol: is_zoo(f.order_id) for f in fills(root) if f.quantity > 0}
-    zoo = is_zoo(order_id)
-    return {symbol: shares for symbol, shares in held.items() if owner.get(symbol, False) == zoo}
+    """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; blind review of #2843, incubation): of
+    the lines held, those of the order's own side (kind), by the side of each line's last buy (a
+    line with no buy of the records is the desk's). The gate counts a buy's holdings and room by
+    it; a sale (its rule's, a stop's or go flat's) meets the whole book: every share can be sold."""
+    owner = {f.symbol: kind(f.order_id) for f in fills(root) if f.quantity > 0}
+    mine = kind(order_id)
+    return {symbol: n for symbol, n in held.items() if owner.get(symbol, "desk") == mine}
 
 
 def send(

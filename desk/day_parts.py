@@ -225,7 +225,9 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     lost = -this[-1]
     week = sum(this, Decimal(0))
     bought = {
-        f.symbol for f in fills if f.day == day and f.quantity > 0 and is_zoo(f.order_id) == zoo
+        f.symbol
+        for f in fills
+        if f.day == day and f.quantity > 0 and book.kind(f.order_id) == ("zoo" if zoo else "desk")
     }
     return Standing(max(lost, Decimal(0)), max(-week, Decimal(0)), len(bought))
 
