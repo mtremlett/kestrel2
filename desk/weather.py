@@ -4,13 +4,15 @@ volatility, one reading a day, kept in a file beside the data and read by nothin
 A day's reading is the standard deviation of the last VOL_DAYS daily returns up to that day's
 close (the one `risk.volatility`), so it never reads a later bar (canon B3): cutting the bars
 after T changes no reading up to T. Fewer than VOL_DAYS returns give no reading, never a guess.
-Recording adds only days not yet written, so a second call changes nothing. Sizing by it waits
-for its own pass of the ladder; this module only records."""
+The index's trend (its close above the mean of its last TREND_DAYS closes) and the breadth (the
+share of lines so above) are read from the same bars alike. Recording adds only days not yet
+written, so a second call changes nothing. Acting on any of it waits for REG-07; this module only
+records."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +22,8 @@ from desk.store import Bar
 
 #: Daily returns in one reading: about a trading month.
 VOL_DAYS = 20
+#: Closes in the mean an index or line is judged above or below: about ten trading weeks.
+TREND_DAYS = 50
 
 
 def realised_volatility(bars: Sequence[Bar]) -> dict[date, Decimal]:
@@ -35,19 +39,57 @@ def realised_volatility(bars: Sequence[Bar]) -> dict[date, Decimal]:
     }
 
 
-def record(folder: Path, symbol: str, bars: Sequence[Bar]) -> int:
-    """Append the days of `symbol` not yet in its file `folder/<symbol>.jsonl`; the count added."""
-    path = folder / f"{symbol}.jsonl"
+def above_trend(bars: Sequence[Bar]) -> dict[date, bool]:
+    """Each day whether its close is above the mean of the TREND_DAYS closes ending on it."""
+    days = [bar.day for bar in bars]
+    if len(set(days)) != len(days) or days != sorted(days):
+        raise ValueError("bars must be one per day, oldest first, to be read in order")
+    closes = [bar.close for bar in bars]
+    return {
+        days[n]: closes[n] > sum(closes[n + 1 - TREND_DAYS : n + 1]) / TREND_DAYS
+        for n in range(TREND_DAYS - 1, len(closes))
+    }
+
+
+def breadth(lines: Mapping[str, Sequence[Bar]]) -> dict[date, Decimal]:
+    """Each day the share (four places) of the lines with a reading that stand above their trend."""
+    readings = [above_trend(bars) for bars in lines.values()]
+    days = sorted({day for reading in readings for day in reading})
+    return {
+        day: (
+            Decimal(sum(r[day] for r in readings if day in r)) / sum(day in r for r in readings)
+        ).quantize(Decimal("0.0001"))
+        for day in days
+    }
+
+
+def _append(path: Path, rows: Sequence[dict[str, str]]) -> int:
+    """Append the rows whose day the file does not hold yet; the count added."""
     held: set[str] = set()
     if path.exists():
         with path.open() as lines:
             held = {json.loads(line)["day"] for line in lines}
-    fresh = [
-        {"day": day.isoformat(), "volatility": str(vol)}
-        for day, vol in realised_volatility(bars).items()
-        if day.isoformat() not in held
-    ]
-    folder.mkdir(parents=True, exist_ok=True)
+    fresh = [row for row in rows if row["day"] not in held]
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as out:
         out.writelines(json.dumps(row) + "\n" for row in fresh)
     return len(fresh)
+
+
+def record(folder: Path, symbol: str, bars: Sequence[Bar]) -> int:
+    """Append the days of `symbol` not yet in its file `folder/<symbol>.jsonl`; the count added."""
+    rows = [
+        {"day": day.isoformat(), "volatility": str(vol)}
+        for day, vol in realised_volatility(bars).items()
+    ]
+    return _append(folder / f"{symbol}.jsonl", rows)
+
+
+def record_market(folder: Path, index: str, lines: Mapping[str, Sequence[Bar]]) -> int:
+    """Append each day's index trend and breadth to `folder/market.jsonl`; the count added."""
+    shares = breadth(lines)
+    rows = [
+        {"day": day.isoformat(), "index": index, "above": str(above), "breadth": str(shares[day])}
+        for day, above in above_trend(lines[index]).items()
+    ]
+    return _append(folder / "market.jsonl", rows)

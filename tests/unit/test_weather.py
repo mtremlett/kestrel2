@@ -43,3 +43,18 @@ def test_bars_out_of_order_are_refused() -> None:
     bars = _bars(CLOSES)
     with pytest.raises(ValueError, match="oldest first"):
         weather.realised_volatility(bars[::-1])
+
+
+def test_index_trend_and_breadth_are_recorded_and_read_no_later_bar(tmp_path: Path) -> None:
+    up = _bars([100 + n for n in range(80)])
+    down = _bars([200 - n for n in range(80)])
+    lines = {"INDEX": up, "DOWN": down}
+    shares = weather.breadth(lines)
+    assert set(shares) == set(weather.above_trend(up)) and set(shares.values()) == {Decimal("0.5")}
+    assert all(weather.above_trend(up).values()) and not any(weather.above_trend(down).values())
+    assert weather.record_market(tmp_path, "INDEX", lines) == len(shares)
+    assert weather.record_market(tmp_path, "INDEX", lines) == 0
+    cut = weather.above_trend(up[:60])
+    assert cut and all(weather.above_trend(up)[day] == above for day, above in cut.items())
+    with pytest.raises(ValueError, match="oldest first"):
+        weather.above_trend(up[::-1])
