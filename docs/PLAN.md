@@ -611,6 +611,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a table each id's trace to a box or a refusal, read by a test that fails on any untraced id; a privacy review
       of the copy first; no eleventh document
       {id: data-v2-trace; files: tests/guards/test_requirements_trace.py, tests/guards/requirements_v2.tsv; waits: 2026-12-03; check: tests/guards/test_requirements_trace.py::test_every_v2_requirement_is_traced}
+- [ ] **Every O231 build-speed item is acted on** (O232 (a), his 4 Dec 11:4x, "how can we make sure we act on all? can we
+      add them into code? a gate?"; tightening): a register lists items (a) to (i) of O231, each beside the PLAN box id
+      or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
+      items still to be carded by the coordinator as their runner files free are (a), (c), (e), (f), (h). Gate, written first:
+      a register row with no id is refused
+      {id: data-o231-register; files: tests/guards/test_o231_register.py, tests/guards/o231.tsv; after: runner-ready-from-plan, runner-approve-carried, runner-card-hourly; check: tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row}
 
 ## Phase 2 — the money path, in simulation
 
@@ -2222,6 +2228,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: rungs-copied-bodies; files: lab/block_box.py, lab/hand_choice.py, lab/intraday.py, lab/scalping.py, lab/promotion.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_promotion.py; after: money-copied-bodies; check: tests/unit/test_lab_blocks.py::test_no_two_rungs_functions_share_one_body}
+- [ ] **The zoo's rules tell him their signals by hand** (O232 (b), his 4 Dec 11:4x, "i need the list of zoo strategies to
+      provide me with buy/sell signals that i can use manually"): each zoo rule's buy or sell on a WATCHLIST line is told in
+      the three-line form, labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
+      it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
+      {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-short; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
 
 ## Phase 5 — the edge
 
