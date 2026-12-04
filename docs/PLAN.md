@@ -586,21 +586,22 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
-- [ ] Cash that earns, from 1901 (R-RUNGS-57, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-56): a
+- [x] Cash that earns, from 1901 (R-RUNGS-57, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-56): a
       monthly US short-rate line from January 1901 through the one writer, from a free source, so Faber's
       reproduction earns on cash as his did (his 42.24% drawdown is met with cash earning, 47.53% at nothing).
       Treasury bills began in 1929; before then the line is a named proxy (a free historical short rate), and
       every month says its source. Pure parsing beside the Shiller line; the store's one writer lets it in.
       Gate, written first: a planted monthly rate table reads into the store as a monthly line from January
       1901, each month naming its source, and a missing month is refused by its date
-      Remains (step 1 of 2, #3037: `lab/bills.py` parses the table): a new member of `Source` in desk/bars_schema.py, then `enter_bills` in lab/universe_history.py through the one writer and its gate.
+      Still to do outside the box: running `python -m lab.universe_history bills <table.csv>` once on the real store with a named free proxy table (a data run; #3055 enter_bills and Source.BILLS, #3059 the command).
       {id: data-bills-1901; files: lab/bills.py, tests/unit/test_lab_bills.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py, desk/bars_schema.py; check: tests/unit/test_lab_universe_history.py::test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store}
-- [ ] **The S&P 500 index's daily closes from 1983 held for research** (R-RUNGS-13; coordinator 539, Fri 4 Dec,
+- [x] **The S&P 500 index's daily closes from 1983 held for research** (R-RUNGS-13; coordinator 539, Fri 4 Dec,
       O223: rungs-reproduce waits on it, so EPON's judge does): the index itself (not SPY) from January 1983 to
       February 2013 at least, daily closes on US sessions, held for research as the Shiller line is (R-RUNGS-38),
       IBKR first and a free archive for what IBKR lacks, each day naming its source,
       in through the one writer. Gate, written first: a planted daily table reads into the store as the index
       line from 1983-01-03, and a missing US session is refused by its date.
+      Built (#3069): `python -m lab.universe_history index <table.csv>` enters the index as line SPX, source archive, on empty days only; a missing US session is refused by its date. Still to do outside the box: extend desk/venues.py SESSION_YEARS back to 1983 (incl. 1985-09-27) then delete `_us_sessions`; its own Source member; fetch and enter the real 1983-2013 table.
       {id: data-index-1983; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-bills-1901; check: tests/unit/test_lab_universe_history.py::test_the_index_command_puts_the_sp500_from_1983_in_the_store}
 - [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
