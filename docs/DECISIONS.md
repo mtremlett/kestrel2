@@ -3711,7 +3711,7 @@ past `Settings.peak_fall` of the capital (15%); sales and stops pass, the zoo ke
 (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved, re-pinned as canon B5 asks: fills 68 to 30, round trips 34 to 15,
 the run's profit 1204.66 to 294.30 pounds, its costs 368.55 to 168.08; the market yardstick 783.73 unchanged. Why: the fixture's
 book falls past 15% of its capital below its high and then takes no new entry, so half its trades are never made. The figure is the
-fixture's, never evidence of an edge. Open: the 1,500-pound told alert (`day_told.PEAK_FALL`) still stands until day.py can drop it.
+fixture's, never evidence of an edge. The 1,500-pound told alert (`day_told.PEAK_FALL`) is retired: he is told by the gate's own figure and limit, 'DRAWDOWN HALT'. Blind review found the gate has no release once the book is flat; options: a window on the high or a reset when flat (both rejected: each frees a book still falling by a slow bleed, the very thing his words forbid), or the halt stays until he lifts it (chosen: safe, and his words give no reset; a release he can give is the next box, never a guess). He is told the halt is permanent.
 Check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not
 
 ## 2026-12-04 - EPON's last verdict-changers carded; three met boxes ticked; stamp duty never waits on the ISA swap (his ruling)
