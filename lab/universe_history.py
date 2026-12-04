@@ -7,7 +7,8 @@ The bars were cleaned by the store when the CSV was written, so they are not jud
 days the database holds no bar for are written, so a second run adds nothing and a bar already
 in is never restated. A session with no bar is named, for quality-backfill, never invented.
 `python -m lab.universe history` names the research list's missing sessions;
-`python -m lab.universe_history shiller <table.csv>` lets in Shiller's 1901 line."""
+`python -m lab.universe_history shiller|bills|index <table.csv>` lets in Shiller's 1901 line, the
+short rate, or the S&P 500 index's daily closes from 1983."""
 
 from __future__ import annotations
 
@@ -88,18 +89,68 @@ def enter_bills(path: Path, table: str) -> int:
     )
 
 
+#: The S&P 500 index itself, never traded: its daily closes from 1983 sit as flat daily bars.
+SPX_LINE = Line("SPX", "US", "USD", 1, underlying="S&P 500 index", source="archive")
+
+
+#: The one closure before 1993 no holiday rule predicts (Hurricane Gloria); goes with this rule.
+GLORIA = date(1985, 9, 27)
+
+
+def _us_sessions(first: date, last: date) -> tuple[date, ...]:
+    """The US sessions first to last: the venue calendar's where it has one (from 1993), before
+    that the weekdays its holiday rule leaves open (the calendar's own years are the owner's)."""
+    start = date(venues.SESSION_YEARS.start, 1, 1)
+    old = (
+        first + timedelta(n)
+        for n in range(max((min(last, start - timedelta(1)) - first).days + 1, 0))
+    )
+    shut = venues.RULES["US"]
+    early = tuple(d for d in old if d.weekday() < 5 and d not in shut(d.year) and d != GLORIA)
+    return early + (venues.sessions("US", max(first, start), last) if last >= start else ())
+
+
+def enter_index(path: Path, table: str) -> int:
+    """The index's daily closes (a day a line `date,close`, a blank for a day with none) kept as
+    flat bars under the archive; a US session between the table's first and last day it lacks is
+    refused by its date; only days the database holds none for; how many."""
+    head, *body = table.splitlines()
+    if head.strip().lower() != "date,close":
+        raise ValueError(f"universe_history: the index table's header is {head!r}, not date,close")
+    rows = [line.split(",") for line in body if line.strip()]
+    days = [date.fromisoformat(day) for day, close in rows if close.strip()]
+    closes = [Decimal(close) for _, close in rows if close.strip()]
+    if not days or len(set(days)) != len(days):
+        raise ValueError("universe_history: the index table is empty or gives a day twice")
+    for day, close in zip(days, closes, strict=True):
+        if not close.is_finite() or close <= 0:
+            raise ValueError(f"universe_history: the index close on {day} is {close}")
+    for day in sorted(set(_us_sessions(min(days), max(days))) ^ set(days)):
+        raise ValueError(f"universe_history: the index and the US sessions differ on {day}")
+    given = dict(zip(days, closes, strict=True))
+    return fill(
+        path, SPX_LINE, Source.ARCHIVE, (Bar(d, c, c, c, c, 0) for d, c in sorted(given.items()))
+    )
+
+
 def main(args: Sequence[str], data: Path) -> str:
-    """`shiller <table.csv>` or `bills <table.csv>`: the table let into the store under data, then
-    read back from it; one line saying the months added and held, the first and the last."""
-    lines = {"shiller": (enter_shiller, shiller.LINE), "bills": (enter_bills, bills.RATE_LINE)}
+    """`shiller`, `bills` or `index <table.csv>`: the table let into the store under data, then
+    read back from it; one line saying the rows added and held, the first and the last."""
+    lines = {
+        "shiller": (enter_shiller, shiller.LINE, "months"),
+        "bills": (enter_bills, bills.RATE_LINE, "months"),
+        "index": (enter_index, SPX_LINE, "days"),
+    }
     if len(args) != 2 or args[0] not in lines:
-        raise ValueError("universe_history: shiller <table.csv> | bills <table.csv>")
-    enter, line = lines[args[0]]
+        raise ValueError(
+            "universe_history: shiller <table.csv> | bills <table.csv> | index <table.csv>"
+        )
+    enter, line, unit = lines[args[0]]
     path = data / bars.LIVE
-    table = Path(args[1]).read_text(encoding="utf-8")  # bounded: one row a month
+    table = Path(args[1]).read_text(encoding="utf-8")  # bounded: a table of rows
     added = enter(path, table)
     held = bars.daily(path, line)
-    return f"{line.symbol}: {added} months added, {len(held)} held, {held[0].day} to {held[-1].day}"
+    return f"{line.symbol}: {added} {unit} added, {len(held)} held, {held[0].day} to {held[-1].day}"
 
 
 def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:
