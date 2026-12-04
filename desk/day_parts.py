@@ -237,7 +237,19 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         for f in fills
         if f.day == day and f.quantity > 0 and book.kind(f.order_id) == ("zoo" if zoo else "desk")
     }
-    return Standing(max(lost, Decimal(0)), max(-week, Decimal(0)), len(bought))
+    return Standing(
+        max(lost, Decimal(0)), max(-week, Decimal(0)), len(bought), _fall(kept, zoo, made)
+    )
+
+
+def _fall(kept: Sequence[Record], zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
+    """The pounds the desk's records so far stand below their highest running total (AG-05); the
+    zoo's own standing is never charged it (0)."""
+    total = peak = Decimal(0)
+    for r in kept if not zoo else ():
+        total += _part(r, False, made)
+        peak = max(peak, total)
+    return peak - total
 
 
 def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
