@@ -255,12 +255,6 @@ class _Supertrend:
         return wants
 
 
-def _nine_twenty_one() -> tuple[_Exponential, _Exponential, bool | None]:
-    """The 9 and 21 exponential averages, new, and no side of the other yet seen: the start of
-    every 9/21 cross, daily or five-minute."""
-    return _Exponential(9), _Exponential(21), None
-
-
 class _EmaCross:
     """The 9/21-day exponential cross, a WIRING strategy: buy the day the 9-day exponential
     average closes above the 21-day; sell the day it closes below. Level is neither. As with
@@ -269,10 +263,15 @@ class _EmaCross:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
 
     def __init__(self) -> None:
-        self._fast, self._slow, self._above = _nine_twenty_one()
+        self._fast, self._slow = _Exponential(9), _Exponential(21)
+        self._above: bool | None = None
 
     def step(self, bar: Bar, holding: bool) -> bool:
-        fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)
+        return self.decide(bar.close, holding)
+
+    def decide(self, close: Decimal, holding: bool) -> bool:
+        """The cross on a close, whatever the bar it came from, daily or five-minute."""
+        fast, slow = self._fast.add(close), self._slow.add(close)
         if fast is None or slow is None:
             return False
         was, self._above = self._above, fast > slow

@@ -3692,3 +3692,81 @@ shares from its own fills (collected before every read), no line a neighbour has
 sizing stops from a book, not the account (pattern 20): `desk/book.py`, `desk/restop.py`, `desk/conformance_parts.py`
 and `desk/day.py` as well as this claim. **Next.** Re-card with those files claimed; until then a market whose every
 plain line the zoo holds is a failed run, as before.
+Check: gate: paper-conformance-beside-zoo
+
+## 2026-12-04 - rungs-reproduce claims the EPON test its run needed; EPON stays behind every rungs box (his ruling)
+His words (4 Dec 13:4x, via chat 501): "fix the issue now and at source"; then (14:0x): "please ensure there are no more
+cards that need to be built and landed that will nullify any results from epon and require epon to be re-run... rungs
+must be best in class and all ready before we start ladder testing with the epon set." Decided: rungs-reproduce claims
+tests/unit/test_lab_ladder_epon.py, on which its 12:42 run ended BLOCKED (failure pattern 21), and its met wait
+R-RUNGS-13 (#3069) is dropped; it stays in rungs-epon-first's after: list, so EPON waits for it as his 08:3x ruling
+says. Its finding, Connors' Double 7's at 140 trades on real SPY 1993-2007 against the book's 153 (margin 5) with every
+return figure inside its margin, is judged by that box, never by loosening a margin (a guard is his).
+EPON's gate (rungs-epon-first's after:) also names every open box an Opus review (chat 501, 14:1x, main d02b9898)
+found would change a verdict, because the ladder prices every trade through the desk's own sizing, stop and costs
+(lab/rung.py:227, :256 orders.size; :293 orders.charges): rungs-double-7, rungs-family-own-trials,
+paper-capital-234k, money-atr-stop-risk-size, money-drawdown-stop, money-slippage-at-the-fill,
+money-cost-not-below-measured, data-inverse-lines, data-stamp-duty, money-stop-ratchet and money-take-profit-thirds
+(the desk's stops and exits, so the ladder never judges a stop the desk no longer trades, canon B2). holding-same-day,
+an engine change, waits for EPON's run (after: rungs-epon-first). Unboxed and owed before EPON (to be carded and added
+here): Tiered fees (desk/orders_parts.py:33 says fixed pricing), R-MONEY-84 (a dollar-quoted London line charged the
+3-pound minimum as 3 of its own currency), the risk-free rate in the lab's Sharpe (R-MONEY-65), total return in the
+ladder (bars.total_return unused in lab), and the lab's SPY read from lines.REFERENCE before data-isa-twins moves it.
+Check: gate: rungs-epon-first
+
+## 2026-12-04 - EPON's stalled gate boxes claim the files their runs needed (his ruling)
+His words (4 Dec 13:4x, via chat 501): "what needs to happen to accelerate this?" and (14:0x) "rungs must be best in
+class and all ready before we start ladder testing with the epon set." Decided, from each box's last run (runs.jsonl):
+money-drawdown-stop claims tests/scenes/test_scenes.py and docs/DECISIONS.md, because its gate moves the pinned golden
+run (68 trades to 30) and a golden changes only with its plain-English reason (B5); money-cost-not-below-measured claims
+tests/unit/test_lab_slippage.py and docs/DECISIONS.md, whose test pins the old 0.05% figures in a DECISIONS quote.
+money-slippage-at-the-fill leaves EPON's gate: it needs each fill's time in the ledger (desk/broker.py,
+desk/book_parts2.py), a measurement only, while the figure EPON prices with is set by money-cost-not-below-measured,
+which stays in the gate (failure pattern 21: a claim too narrow from the start).
+Check: gate: rungs-epon-first
+
+
+## 2026-12-04 - A fall of 15% from the high refuses every new desk entry; the golden run re-pinned (his ruling)
+His words (4 Dec 11:5x, AG-05 as amended): "at most 15% below the high", "limit drawdown with excellent use of stops". The one
+pre-trade gate (`orders.gate`, `_within_standing`) refuses a buy while the book's pounds below its high (`Standing.fall`) are at or
+past `Settings.peak_fall` of the capital (15%); sales and stops pass, the zoo keeps its own standing. The golden run
+(`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved, re-pinned as canon B5 asks: fills 68 to 30, round trips 34 to 15,
+the run's profit 1204.66 to 294.30 pounds, its costs 368.55 to 168.08; the market yardstick 783.73 unchanged. Why: the fixture's
+book falls past 15% of its capital below its high and then takes no new entry, so half its trades are never made. The figure is the
+fixture's, never evidence of an edge. The 1,500-pound told alert (`day_told.PEAK_FALL`) is retired: he is told by the gate's own figure and limit, 'DRAWDOWN HALT'. Blind review found the gate has no release once the book is flat; options: a window on the high or a reset when flat (both rejected: each frees a book still falling by a slow bleed, the very thing his words forbid), or the halt stays until he lifts it (chosen: safe, and his words give no reset; a release he can give is the next box, never a guess). He is told the halt is permanent.
+Check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not
+
+## 2026-12-04 - EPON's last verdict-changers carded; three met boxes ticked; stamp duty never waits on the ISA swap (his ruling)
+His words (4 Dec 14:0x, via chat 501): "can write all cards we need for epon? can we tick all cards for epon?" and
+"remember this is a uk ISA." Decided: rungs-double-7, rungs-family-own-trials and data-inverse-lines are ticked, their
+checks passing on main 19c09f11. Carded and added to EPON's gate: money-fees-tiered (his 3 Dec Tiered switch and
+R-MONEY-84's dollar minimum), rungs-cash-hurdle (a trade clears the bills rate, R-MONEY-65) and rungs-total-return
+(the lab reads total-return bars). An ISA does not exempt a UK share from stamp duty (0.5%; funds and exchange-traded
+products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-isa-twins moves SPY out of LINES, which
+lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
+Check: gate: rungs-epon-first
+
+
+## 2026-12-04 - The runner lane runs three sessions at once (his ruling, a loosened guard)
+His words (4 Dec 17:3x, to chat 504, answering "how many runner sessions may run at once?"): "3 at once (Recommended)".
+BUDGET.json slots_per_lane runner 1 -> 3, so the speed-up boxes (runner-epon-watch, runner-train-no-wait,
+runner-stacked-no-carry, runner-review-seconds, runner-card-steps) are built beside EPON's gate tonight, not one at a time.
+Two sessions never hold one file: no file is named by more open runner boxes than the lane has slots (G30), and each
+RUNNER session lands on the runner's master only through its drives under the runner's git lock. The runner keeps its
+11,000-line ceiling (10,006 on 4 Dec), so each box still subtracts before it adds.
+Check: tests/guards/test_lanes.py::test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots
+## 2026-12-04 - No card waits between its steps (his ruling)
+His words (4 Dec 17:0x-17:3x, to chat 504): "chain them all. no prose....not waiting from now on. verify this when done" and "we have to remove the waiting and chain all the steps". Decided: the train merges back to back with no cool-down and a named PR next; a chained box starts on its predecessor's green branch; no carry or scribe session starts (O255-O261). Loaded at every session start as agreement G46.
+Check: gate: runner-train-no-wait
+
+## 2026-12-04 - A card is prepared so it is never reworked (his ruling)
+His words (4 Dec 17:3x, to chat 504): "can we prep the work ahead of time to ensure we never ever have to rework anything?". Decided: a box is READY only when its files hold every caller it changes (main's import graph, seconds, no model), leave room under the file cap, its check test is absent on main, and it names its model tier, haiku for docs, ticks and splits, sonnet for routine code, opus for the money path, the ladder and reviews ("be careful with tokens and models: haiku -> sonnet -> opus"); a session runs GitHub's own check on its changed tests and rebases on main before it pushes (O261; 4 Dec: 36 red, 9 conflicts, 43 closed unmerged). Agreement G47.
+Check: gate: runner-ready-from-plan
+
+## 2026-12-04 - Forty-five minutes a card, measured each hour (his ruling)
+His words (4 Dec 17:2x-17:3x, to chat 504): "make every step chained and each test take seconds, so the longest step is naturally the one where the model is writing new code" and "can we be more aggressive". 4 Dec, 72 boxes: READY to landed 3.5 h, the model writing 25 min. Target 45 min: a start inside one pass, read-in under a minute, the check under 3 min, a mechanical review in seconds (a model review only for the money path and the ladder, beside the check), a merge under 3 min, the tick in its own PR. Each step is timed from the runner's logs every hour and the slowest is carded first (O260, runner-card-steps). Agreement G48.
+Check: gate: runner-review-seconds
+
+## 2026-12-04 - The runner may grow to build the speed-ups (his ruling, a loosened ceiling)
+His words (4 Dec 17:4x, to chat 504): "if we need to relax this limit to add these extra features and functionality then yes please do it." The runner stood at 10,006 of RUNNER_BUDGET 11,000 with nine runner boxes to build (the train, the chain, the EPON watch, the step table, the callers check, the review, the seat scale). Decided: RUNNER_BUDGET 11,000 -> 12,500, the ruling line copied into the runner's tracked hooks/budget_rulings.txt as the ratchet requires; down again only by his word. Runner ops makes the change in kestrel2_runner_build, never the live runner.
+Check: gate: runner-stacked-no-carry

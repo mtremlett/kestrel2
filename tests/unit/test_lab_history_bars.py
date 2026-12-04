@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from desk import bars
-from desk.lines import POUND
+from desk.lines import ADJUSTED, POUND, REFERENCE
 from desk.spans import Five, Timed
 from desk.store import Bar
 from lab import history_bars, ladder, market, universe
@@ -50,6 +50,21 @@ def test_each_set_reads_lines_bars_and_pound_from_the_history_database_and_names
     assert rates[DAYS[6]] == Decimal("0.625") and rates[DAYS[5]] == Decimal("0.8")
     assert rates[ladder.END] == Decimal("0.8") and min(rates) > DAYS[0]
     assert max(rates) == ladder.END and isinstance(next(iter(rates)), date)
+
+
+def test_the_daily_reader_serves_total_return_bars(tmp_path: Path) -> None:
+    """The ladder judges on total return (UNI-07): a reference line's daily bars are its
+    dividend-adjusted twin, so the dividend day's close carries the payout; other lines as held."""
+    ref, twin, paid = REFERENCE[0], ADJUSTED[0], DAYS[5]
+    assert ref in universe.UNIVERSE
+    traded = [Bar(d, *(Decimal(100 if d < paid else 98),) * 4, 0) for d in DAYS]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(ref, traded)
+        opened.days(twin, _series("98"))  #: the archive scales the days before the payout
+        opened.days(ONE, _series("10"))
+    read = history_bars.reader(tmp_path)
+    assert [b.close for b in read(ref)] == [Decimal(98)] * 11
+    assert list(read(ONE)) == _series("10")[:11]
 
 
 def test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule(

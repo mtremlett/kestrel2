@@ -68,7 +68,7 @@ class Door:
     def __init__(self, inner: Pretend) -> None:
         self.report, self.place, self.fills = inner.report, inner.place, inner.fills
         self.holdings, self.stops, self.cancel = inner.holdings, inner.stops, inner.cancel
-        self.restop, self.cancel_stop = inner.restop, inner.cancel_stop
+        self.restop, self.cancel_stop, self.sides = inner.restop, inner.cancel_stop, inner.sides
 
 
 def test_a_buy_into_a_gap_down_open_is_refused_or_stopped_under_the_market(tmp_path: Path) -> None:
@@ -104,9 +104,6 @@ def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_s
     assert book.positions(tmp_path) == {} == dict(broker.holdings())
     trips = book.round_trips(tmp_path, tuple(ARCHIVE))
     assert sorted(t.buy.symbol for t in trips) == list("ABCDH")
-    broker.open(date(2025, 2, 6))
-    with pytest.raises(ValueError, match="GBP"):
-        day.trade(tmp_path, ARCHIVE, broker, Settings(Decimal(10_000)), date(2025, 2, 6), {})
 
     def shut(order: Order | Sale) -> Report:
         raise Refused(f"{order.order_id}: not sent, the account was not checked today")
@@ -120,6 +117,20 @@ def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_s
     book.send(tmp_path / "hand", hand, order, Settings(Decimal(10_000)))
     held = _trade(tmp_path / "hand", hand, DAYS[21])[0]  #: a line held is not bought: said so
     assert held.blocker is Blocker.HELD and "A is held already" in str(held.reason)
+
+
+def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) -> None:
+    """A line whose currency has no rate today is named once on the morning's list; the rest
+    of the round is made (4 Dec: one line failed every round and stopped all trading)."""
+    odd = Line("Z", "LSE", "USD", 1)
+    before = {line: tuple(b for b in bars if b.day < DAYS[21]) for line, bars in ARCHIVE.items()}
+    before[odd] = before[next(iter(ARCHIVE))]
+    broker = Pretend({**ARCHIVE, odd: before[odd]}, {})
+    broker.open(DAYS[21])
+    sent = day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "no rate in pounds for USD" in listed[0].reason
+    assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
 def test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value(tmp_path: Path) -> None:

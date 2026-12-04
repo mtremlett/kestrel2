@@ -59,6 +59,7 @@ from desk.orders import Settings
 from desk.store import Bar
 from lab import cell, folds, rung, trials
 from lab.cell import Cell
+from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
 from lab.rung_regimes import in_regimes
 
@@ -122,16 +123,18 @@ def judge(
     rates: Rates,
     weather: Weather,
     periods: int,
+    reproduced: Sequence[Reproduction] = (),
 ) -> Replayed:
     """The window replayed in so many periods and in each regime of its weather, every
-    replay judged by the first rung, each fill at its own day's rate of exchange."""
+    replay judged by the first rung after the rule's reproductions, each fill at its own day's
+    rate of exchange."""
     days = [bar.day for bar in cell.shown(window, bars) if bar.day >= window.start]
     if not LEAST <= periods <= len(days):
         raise ValueError(
             f"{window}: {len(days)} bars in {periods} periods replay nothing: two periods or "
             "more, each a bar or more"
         )
-    whole = rung.judge(cell.run(window, bars), bars, settings, rates)
+    whole = rung.judge(cell.run(window, bars), bars, settings, rates, reproduced)
     under: dict[str, list[date]] = {}
     for day in days:
         under.setdefault(_named(weather, day), []).append(day)
@@ -143,26 +146,36 @@ def judge(
     parts = (*first, *(outside for _, outside in rest))
     return Replayed(
         whole,
-        tuple(_period(part, bars, settings, rates) for part in parts),
-        _regimes(whole, under),
+        tuple(_period(part, bars, settings, rates, reproduced) for part in parts),
+        _regimes(whole, under, reproduced),
     )
 
 
-def _period(part: Cell, bars: Sequence[Bar], settings: Settings, rates: Rates) -> Replay:
+def _period(
+    part: Cell,
+    bars: Sequence[Bar],
+    settings: Settings,
+    rates: Rates,
+    reproduced: Sequence[Reproduction],
+) -> Replay:
     """One part of the window, run and judged as a cell of its own."""
     record = cell.run(part, bars)
     name = f"{part.start} to {part.end}"
-    return Replay(name, record.bars, rung.judge(record, bars, settings, rates))
+    return Replay(name, record.bars, rung.judge(record, bars, settings, rates, reproduced))
 
 
-def _regimes(whole: Verdict, under: dict[str, list[date]]) -> tuple[Replay, ...]:
+def _regimes(
+    whole: Verdict, under: dict[str, list[date]], reproduced: Sequence[Reproduction]
+) -> tuple[Replay, ...]:
     """The whole window's trades bought on each regime's days, judged alone. Each key is the
     whole's with the regime and its days told in, so each replay is a result of its own."""
     where = {day: name for name, days in under.items() for day in days}
 
     told = {name: "\n".join(day.isoformat() for day in days) for name, days in under.items()}
     names = sorted(under)
-    judged = in_regimes(whole.key, whole.trades, names, lambda day: where.get(day, ""), told)
+    judged = in_regimes(
+        whole.key, whole.trades, names, lambda day: where.get(day, ""), told, reproduced
+    )
     return tuple(Replay(name, len(under[name]), judged[name]) for name in names)
 
 

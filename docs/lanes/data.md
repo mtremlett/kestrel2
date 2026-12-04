@@ -760,3 +760,16 @@ The broker's ask for one line's day (`desk/backfill.py` `_broker`) now turns a `
 **Bills (#3055).** The store keeps one source per line, so each month's source text is validated non-empty at parsing and the bars carry `Source.BILLS`. Options: one Source per proxy era (rejected: more enum for no reader). Fetching the free table is not in the box.
 **Bills command (#3059).** One dispatch table serves `shiller` and `bills` rather than a second main (one path per job).
 **Index (#3069).** Before 1993 desk/venues.py has no calendar. Options: extend the venue calendar (outside the claim) or use the holiday rule in the loader; took the rule, recommended and in the claim. Source ARCHIVE rather than a new member (a member needs desk/bars_schema.py, outside the claim). Only empty days are written, so a day IBKR holds is never restated. The broker-silence note in the brief belongs to runner ops and the coordinator, left alone.
+
+### 2026-12-04 — a line states its signed factor (DATA, #3090)
+
+**Factor and cited as two fields.** A `Line` may state a signed factor (-5 to 5, never 0) with the source it cites; `leverage` stays the magnitude that sizes and stops it, `inverse` is the sign. Options: change `leverage`'s sign (rejected: every caller sized by magnitude would change). A factor that disagrees with its source, is 0 or beyond 5, differs from the magnitude, or has no source is refused by symbol; existing lines are unchanged. No inverse rows yet: the old desk's leverage_declaration.json is quarry only; rungs-leveraged adds LEV's rows from the broker's details.
+**Held-back backfill item.** data-quality-broker-silence ("always go with recommended") is outside this claim (docs/FAILURE_PATTERNS.md is the coordinator's), so not acted on.
+
+### 2026-12-04 — daily bars for every polled line (DATA, #3115)
+
+`keeper.keep` takes `every`; main passes POLLED_LINES, so daily bars refresh for traded, watched and studied lines. Options: widen only the daily loop (chosen: least change; the polled rounds already cover five-minute bars); widen the five-minute round too (rejected: more broker load for no reader). The data-quality-broker-silence item is runner ops' and the coordinator's, not acted on. Remains: the 90 streams and the port-4002 ramp; `stale()` still judges TRADED only.
+
+### 2026-12-04 — index trend and breadth: a 50-day window (DATA, #3126)
+
+`desk/weather.py` records the index trend (close above the mean of its last 50 closes) and the breadth (share of lines above their own 50-day mean) daily. Options: window 50 or 200 (chosen 50: a reading sooner, one constant the REG-07 pass can tune). Breadth counts only lines with a reading that day; a day's reading never reads a later bar; a second call adds nothing. Remains: VIX term structure, credit spreads, yield curve, news, the keeper's daily call; the broker-silence fix in desk/backfill.py is outside this claim.

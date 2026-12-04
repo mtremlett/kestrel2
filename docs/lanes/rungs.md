@@ -49,37 +49,8 @@ Settled entries folded by the scribe (git keeps every word): the old stores as a
 - Four fixes in a row to `lab/verdict.py`, `lab/ladder.py`, `lab/market.py` (#402, #405, #410, #419). Hypothesis from the four diffs: a verdict's reason text is chosen by position (the first rung that answered) rather than carried by the rung that answered, so each blind review finds one more place that names the wrong rung or day (#402 shuffle, #405 market, #419 market again). Evidence: #419 corrects the wording #405 introduced; both change the same reason-selection lines.
 - Wanted pattern for a session the operator starts: "14. A verdict's reason chosen by position" naming `lab/verdict.py`, `lab/ladder.py`, `lab/market.py`; mechanism: each rung returns its own typed answer with its reason, and the ladder only joins them; caught by one contract test per rung that its answer names its own reason.
 
-### 2026-11-15 — wiring tests for the ladder's registries, each driven against a planted break (R-RUNNER-106, #310)
-
-New tests: `tests/unit/test_lab_published_wiring.py` (every eponymous rule is in the published
-book and every publication has its desk file) and `tests/unit/test_lab_ladder_wiring.py` (every
-yardstick is a line of its venue in the research list; every set names only rules the rule book
-resolves). The eponymous publications live in `lab.published_epon.EPONYMOUS_PUBLISHED`, not in
-`PUBLISHED` (the desk's five); the test reads that book. Each was driven against a planted break,
-then the break was removed:
-
-- Entry `williams_r` renamed in the published book: "in a desk/eponymous_*.py but not in the
-  published book: ['williams_r']".
-- `MARKETS["LSE"]` pointed at "XXX": "yardstick(s) {'LSE': 'XXX'} (venue: symbol) not in the
-  research list".
-- A rule "ghost_rule" added to the EPON set: "set EPON names rules the rule book lacks:
-  ['ghost_rule']" (and the published-book test names it too).
-
-### 2026-11-14 — the shuffle rung, then the verdict's home (R-RUNNER-39, steps 1-2, #218, #221)
-- A trial with under two trades has no standard errors: options, raise or share 1. Chose 1 (it can never pass; the ladder gives it its other rungs' least answer anyway).
-- A trial that failed an earlier rung carries that least answer, with its reason, in the shuffle's place: options, a separate "not run" marker or the least answer. Chose the least, so the one verdict rule stays `min` over all seven names. (#402 later made the reason say "not run".)
-
-### 2026-11-14 — Monte Carlo and its command (R-RUNNER-47, -49, -85, #235, #244, #253)
-- Trades are given as returns on the equity they were taken with (options, pounds or fractions): fractions, so the spread is size-free. Cuts 5/50/95% by nearest rank.
-- `python -m lab.montecarlo` prices trades again from the bars with the rung's own pricer (neither store keeps per-trade returns); a held grid cell whose code or data no longer matches is not priced, counts as "could not be resampled" and is retried; lines outside the desk's twenty come from `sweep.held`.
-- A cell the desk's sizing refuses is kept with the refusal as its reason and not retried (same key, same refusal); options, retry each run (wasted work) or keep.
-
-### 2026-11-14 — folds pooled over lines, a rule's hash in a trial's name (R-RUNNER-50, -51, #242, #243)
-- A year passes when the mean day is above nothing (the spec's literal text) rather than 2 standard errors above; the other rungs carry the evidence bar. Took the first (his ruling: take recommended).
-- A trial's name carries the hash of the rule's syntax tree (class plus what it names), so formatting never re-counts a trial; options, raw source text (every edit a trial) or the module hash (any edit re-counts every rule).
-
-### 2026-11-14 — the verdict refuses a step of units and a short history (R-RUNNER-52, #241)
-- TOO YOUNG applies to any cell under 452 bars, not only a FAULT (options: only FAULT as before): a few trades from a short history say nothing of the rule, and it keeps THIN honest. The unit-step check lives in `lab/verdict.py`, at 3% of the pound's rate.
+### 2026-11-14 to 15 — folded: the ladder's registries, shuffle, Monte Carlo, pooled folds and refusals (#218-#252)
+Settled entries folded by the scribe (git keeps every word): wiring tests for the ladder's registries each driven against a planted break; the shuffle rung and the verdict's one home; Monte Carlo and its command; folds pooled over lines with a rule's hash in a trial's name; the verdict refusing a step of units or a short history. Each taken as the recommended option.
 
 ### 2026-11-14 — a failed cell retried when its key changes (R-RUNNER-83, #252)
 - A cell that failed before its bars were read has no key and keeps the 30-minute wait; options, retry it every run (would hammer a parked line).
@@ -791,3 +762,34 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - Times. Options: UK time; UTC, labelled. Took UTC: one convention across the desk (B3), and the label makes the age unambiguous.
 - Prices keep the existing rule (pennies at 10 and over, four places under 10), not a second rounding rule.
 - A SELL carries no price on line 1: the signal holds no exit price, and adding one would grow the trade model beyond this card. Not pinned by the test; targets lack a currency sign (blind review, non-blocking).
+
+### 2026-12-04 — Double 7's close-only blocks (#3074)
+- The 7-close window. Options: include today's close with ties counting (close <= the 7-close low buys; close >= the 7-close high sells); strict comparison; the 7 closes before today. Took the first: the hand-worked known answer (buys on 200, sells on 202) requires it; the others change that answer.
+- The EPON canary's 40 -> 42 cells is the new rule's two lines (21 rules x 2), not a loosening: FAULT 0, published, every rule in the table still stand.
+
+### 2026-12-04 — a family is charged its own trials (#3081)
+- How a family is carried. Options: a new file of families; a flag on a question; a family named when a question is opened. Took the last: the register already counts by question, so one line in the same file keeps one home for the count.
+- "Before any run". Options: no trial of the rules under the same question; none anywhere in the register. Took the whole register: a rule seen under another question has already shown a result. The check compares on the rule's row, so an untried variant of a tried rule is refused (the first blind review's blocking defect).
+- Easing 1's family count (`trials.family`, `deflated.judge_family`) is left unchanged: a different box.
+
+### 2026-12-04 — the zoo tells him its signals by hand (#3089)
+- Events a zoo rule says. Options: BUY and SELL only; the hand rules' BUY, TP1-3, STOP and SELL. Took the full set: one engine and one form (A1.2), and a buy followed by hand needs its stop told.
+- Spans. Options: daily and 1h; daily only. Took daily only: the zoo's daily rules are written for daily bars.
+- A zoo rule equal to the chosen one. Options: say both; drop the zoo copy. Took dropping it: one signal said once.
+
+### 2026-12-04 — hand signals, one message a round (#3113, O239)
+- A stop hit reads SELL at the trail price (options: a STOP action, or SELL). SELL: the box forbids the word 'stop' and he acts on it as a sell.
+- A rule's own SELL is priced at its bar's close (options: no price, the close). The close: the line form needs a price and it is the bar the rule exits on.
+- Prices to the penny at or over 1, four places under 1 (was four under 10), matching his examples.
+- One ticker, several actions: SELL > TP3 > TP2 > TP1 > BUY decides its one line (an exit is the most urgent).
+- The first line's time is the UK clock, as he reads it.
+- Hidden lower actions (a BUY beside a SELL) are recorded as told, never shown later (options: hold back for a later round, or count told). Told: a stale BUY re-sent later would mislead. Review: non-blocking.
+- rungs-hand-short's test keeps its name, now pinning the one-line form; repointing its check is R-RUNGS-60.
+
+### 2026-12-04 — Double 7's reproduces, warmed by the index (#3116)
+- Does 140 trades against 153 reproduce? Options: (a) yes, returns agree; (b) no, by the module's rule (margins fixed 14 Nov, never moved after a run). Took (b) and found the mechanism: warmed as the author's was, every number lands inside. Check: test_a_figure_is_missed_by_a_hair_and_met_on_its_edge.
+- How to warm the average. Options: (a) pass the filter in the first 200 days (special case, refused); (b) splice the index into SPY's bars (a false second history, refused); (c) a figure names its warm line, scaled at the join inside `reproduce`. Took (c). Check: test_the_authors_own_figure_is_reproduced_counted_as_the_author_counted.
+- Enter the figure now though the ladder cannot yet hand its warm bars. Took entering: EPON must not judge Double 7's before its result is reproduced. Check: test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_rung_answer.
+
+### 2026-12-04 — total return in the one daily reader (#3132)
+- Where to switch to total return: (a) the one daily reader every ladder caller shares, or (b) each set and caller. Took (a): one door, one owner (A4). Holes and the pound stay as-traded: a hole is a missing session and the pound pays no dividend. Check: test_the_daily_reader_serves_total_return_bars.

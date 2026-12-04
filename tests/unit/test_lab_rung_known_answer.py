@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 import pytest
 import test_lab_ladder_known_answer as crowds
 import test_lab_spec_blind as blind
-from test_lab_ladder import SPY, _door
+from test_lab_ladder import SPY, _door, calibrated_pot  # noqa: F401 - used by name
 from test_lab_rung import _bars, _walk
 
 from desk.lines import LINES, Line
@@ -34,6 +34,8 @@ from lab.published_case import FIRST, Published, known
 from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.verdict_parts import goes
 
+#: its worlds' figures were calibrated and pinned on POT, so it sizes on that, whatever the desk's
+pytestmark = pytest.mark.usefixtures("calibrated_pot")
 NAMES = "3LGO 2MU SMGB IITU VHYG 5QQQ ISF VUSA SGLN VUAG EQQQ IB1T AAPL TSLA NVDA AMD".split()
 SIXTEEN = [next(line for line in LINES if line.symbol == name) for name in NAMES]
 US = SIXTEEN[-4:]  #: the churner's lines, beside SPY
