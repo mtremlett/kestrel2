@@ -78,13 +78,38 @@ def close_off_ema(p: Prices, params: Params) -> Bools:
     return _late(n - 1, _sure(p, left - right, left + right, np.inf) > 0, len(p.close))
 
 
-def rsi_cross_over(p: Prices, params: Params) -> Bools:
-    """Whether Wilder's `n`-bar RSI crossed over `pct`, bar by bar: over it, from at or under
-    it on the bar before (`fast_oscillators`' own RSI over, sure of each side)."""
-    n, over = int(params["n"]), _rsi_over(p, params)
+def close_reclaims_ema(p: Prices, params: Params) -> Bools:
+    """Whether the close came back over its `fast`-bar exponential average, at or under it the
+    bar before, while over its `n`-bar one, bar by bar."""
+    fast = int(params["fast"])
+    over = close_over_ema(p, {"n": fast})
     fired = np.zeros(len(p.close), dtype=np.bool_)
-    fired[n + 1 :] = over[n + 1 :] & ~over[n:-1]
+    fired[fast:] = over[fast:] & ~over[fast - 1 : -1]
+    return fired & close_over_ema(p, {"n": params["n"]})
+
+
+def _rsi_cross(p: Prices, params: Params, over: bool) -> Bools:
+    """Whether Wilder's `n`-bar RSI crossed over `pct` (over: from at or under it the bar before)
+    or back, bar by bar (`fast_oscillators`' own RSI over, sure of each side)."""
+    n, above = int(params["n"]), _rsi_over(p, params)
+    fired = np.zeros(len(p.close), dtype=np.bool_)
+    fired[n + 1 :] = (above[n + 1 :] == over) & (above[n:-1] != over)
     return fired
+
+
+def rsi_cross_over(p: Prices, params: Params) -> Bools:
+    """Whether Wilder's `n`-bar RSI crossed over `pct`, from at or under it, bar by bar."""
+    return _rsi_cross(p, params, over=True)
+
+
+def rsi_cross_under(p: Prices, params: Params) -> Bools:
+    """Whether Wilder's `n`-bar RSI fell to or under `pct`, from over it, bar by bar."""
+    return _rsi_cross(p, params, over=False)
+
+
+def rsi_at_or_under(p: Prices, params: Params) -> Bools:
+    """Whether Wilder's `n`-bar RSI is seen and at or under `pct`, bar by bar."""
+    return _late(int(params["n"]), ~_rsi_over(p, params)[int(params["n"]) :], len(p.close))
 
 
 def adx_over(p: Prices, params: Params) -> Bools:
@@ -138,7 +163,10 @@ TABLE: Mapping[str, Fire] = {
     "close_over_ema": close_over_ema,
     "close_off_ema": close_off_ema,
     "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
+    "close_reclaims_ema": close_reclaims_ema,
     "rsi_cross_over": rsi_cross_over,
+    "rsi_cross_under": rsi_cross_under,
+    "rsi_at_or_under": rsi_at_or_under,
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,
     "adx_over": adx_over,
