@@ -56,3 +56,11 @@ def test_a_built_cell_keeps_its_promises_and_a_planted_resend_or_kill_turns_it_r
     assert _run(cell, tmp_path / "ok") == []
     assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
     assert faults.PROMISES[3] in _run(cell, tmp_path / "kill", "kill")[0]
+
+
+def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
+    clean = [""] * 95 + ["stop sold"] * 5
+    assert faults.unreconciled(clean) is None and faults.unreconciled([]) is None
+    tenth = [""] * 9 + ["share gap"]
+    red = faults.unreconciled(tenth * 10)
+    assert red and red.startswith("RED unreconciled days: 10 of 100") and "share gap 10" in red
