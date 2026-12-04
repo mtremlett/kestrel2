@@ -114,7 +114,10 @@ def enter_index(path: Path, table: str) -> int:
     """The index's daily closes (a day a line `date,close`, a blank for a day with none) kept as
     flat bars under the archive; a US session between the table's first and last day it lacks is
     refused by its date; only days the database holds none for; how many."""
-    rows = [line.split(",")[:2] for line in table.splitlines()[1:] if line.strip()]
+    head, *body = table.splitlines()
+    if head.strip().lower() != "date,close":
+        raise ValueError(f"universe_history: the index table's header is {head!r}, not date,close")
+    rows = [line.split(",") for line in body if line.strip()]
     days = [date.fromisoformat(day) for day, close in rows if close.strip()]
     closes = [Decimal(close) for _, close in rows if close.strip()]
     if not days or len(set(days)) != len(days):
@@ -132,7 +135,7 @@ def enter_index(path: Path, table: str) -> int:
 
 def main(args: Sequence[str], data: Path) -> str:
     """`shiller`, `bills` or `index <table.csv>`: the table let into the store under data, then
-    read back from it; one line saying the months added and held, the first and the last."""
+    read back from it; one line saying the rows added and held, the first and the last."""
     lines = {
         "shiller": (enter_shiller, shiller.LINE, "months"),
         "bills": (enter_bills, bills.RATE_LINE, "months"),
@@ -144,7 +147,7 @@ def main(args: Sequence[str], data: Path) -> str:
         )
     enter, line, unit = lines[args[0]]
     path = data / bars.LIVE
-    table = Path(args[1]).read_text(encoding="utf-8")  # bounded: one row a month
+    table = Path(args[1]).read_text(encoding="utf-8")  # bounded: a table of rows
     added = enter(path, table)
     held = bars.daily(path, line)
     return f"{line.symbol}: {added} {unit} added, {len(held)} held, {held[0].day} to {held[-1].day}"

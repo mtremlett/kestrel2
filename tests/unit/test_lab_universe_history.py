@@ -134,9 +134,14 @@ def test_the_index_command_puts_the_sp500_from_1983_in_the_store(tmp_path: Path)
         given.write_text(chr(10).join(["Date,Close", rows[0], bad, *rows[2:]]), encoding="utf-8")
         with pytest.raises(ValueError, match="1983-01-04 is"):
             universe_history.main(["index", str(given)], tmp_path / "bad")
+    given.write_text(chr(10).join(["Date,Open,Close", *rows]), encoding="utf-8")
+    with pytest.raises(ValueError, match="header"):
+        universe_history.main(["index", str(given)], tmp_path / "bad")
     for extra in ("1983-01-04,6", "1983-01-08,5"):
         given.write_text(chr(10).join(["Date,Close", *rows, extra]), encoding="utf-8")
-        with pytest.raises(ValueError, match="twice|differ on 1983-01-08"):
+        with pytest.raises(
+            ValueError, match="twice" if extra.endswith("6") else "differ on 1983-01-08"
+        ):
             universe_history.main(["index", str(given)], tmp_path / "bad")
     assert date(1985, 9, 27) not in universe_history._us_sessions(
         date(1985, 9, 24), date(1985, 9, 30)
