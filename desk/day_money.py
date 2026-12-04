@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, store_parts, venues
-from desk.lines import Line
+from desk.lines import YARDSTICK, Line
 from desk.orders import pennies
 from desk.store import Bar
 
@@ -55,6 +55,26 @@ def worth(
         except CloseOwed:
             refused.append(s + NO_CLOSE_OWED)
     return sum(priced, Decimal(0)), tuple(refused)
+
+
+def market(
+    archive: Mapping[Line, Sequence[Bar]], capital: Decimal, since: date, day: date
+) -> Decimal:
+    """What the capital would have earned simply holding the yardstick from since to day."""
+    return pennies(
+        capital * (close(archive, YARDSTICK, day) / close(archive, YARDSTICK, since) - 1)
+    )
+
+
+def beside(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, capital: tuple[Decimal, Decimal]
+) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+    """WHAT A RECORD KEEPS BESIDE ITS PROFIT, each to the penny: the heat, the currency's gain
+    (BIC-04) and the idle interest (BIC-03: capital and the yearly rate)."""
+    split = fx_split(root, archive, day)
+    earned = idle_interest(root, archive, day, *capital)
+    fx = None if split is None else pennies(split[0] + split[2])
+    return heat(root, archive, day), fx, None if earned is None else pennies(earned)
 
 
 def heat(root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date) -> Decimal | None:

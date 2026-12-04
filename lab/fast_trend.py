@@ -10,7 +10,7 @@ import numpy as np
 
 from lab.fast_bands import Params
 from lab.fast_parts import Fire, _ema
-from lab.grid import Bools, Floats, Prices, _late, _sure, _wilder
+from lab.grid import Bools, Floats, Prices, _carried, _late, _sure, _wilder
 
 
 def _gap(p: Prices, n: int, slow: int) -> Floats:
@@ -71,6 +71,35 @@ def adx_over(p: Prices, params: Params) -> Bools:
     return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
 
 
+def _supertrend(p: Prices, params: Params) -> tuple[Floats, Floats]:
+    """Each close from bar `n` against the day before's upper and lower bands of Seban's
+    Supertrend at `n` days and `mult` average true ranges, carried as the desk carries them
+    (`lab.grid`'s rule at 10 and 3), each sign sure: over the upper, and over the lower."""
+    n, mult = int(params["n"]), float(params["mult"])
+    high, low, close = p.high, p.low, p.close
+    spread = high - low
+    gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
+    spread[1:] = np.maximum(spread[1:], gap)
+    width, middle = _wilder(spread, n), (high[n - 1 :] + low[n - 1 :]) / 2
+    upper = _carried(middle + mult * width, close[n - 1 :])
+    lower = -_carried(mult * width - middle, -close[n - 1 :])
+    for band in (upper, lower):  #: whether each was carried, a close against its own day's
+        _sure(p, close[n - 1 : -1] - band[:-1], p.largest[n - 1 : -1], np.inf)
+    after, largest = close[n:], p.largest[n:]
+    over = _sure(p, after - upper[:-1], largest, np.inf)
+    return over, _sure(p, after - lower[:-1], largest, np.inf)
+
+
+def supertrend_up(p: Prices, params: Params) -> Bools:
+    """Whether the close is over the day before's upper Supertrend band, bar by bar."""
+    return _late(int(params["n"]), _supertrend(p, params)[0] > 0, len(p.close))
+
+
+def supertrend_down(p: Prices, params: Params) -> Bools:
+    """Whether the close is under the day before's lower Supertrend band, bar by bar."""
+    return _late(int(params["n"]), _supertrend(p, params)[1] < 0, len(p.close))
+
+
 #: The family's firings by name, spread into `lab.fast.FIRES`.
 TABLE: Mapping[str, Fire] = {
     "ema_cross_over": ema_cross_over,
@@ -80,4 +109,6 @@ TABLE: Mapping[str, Fire] = {
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,
     "adx_over": adx_over,
+    "supertrend_up": supertrend_up,
+    "supertrend_down": supertrend_down,
 }

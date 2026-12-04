@@ -527,7 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT needs a contract-details read on paper port 4002 before it joins STUDIED and WATCHLIST.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
@@ -649,10 +649,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
-- [ ] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
+- [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
+      Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
 - [ ] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
@@ -665,7 +666,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
-- [ ] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
+- [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
       least 3 pounds, a US one at least 1 dollar), so a one-share zoo trade of IITU (34.66) pays 6 pounds a round trip,
       17% of it. Measured once from outside the repository (A3: scaffolding's output is the evidence): a day's
@@ -677,6 +678,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       comment, exchange and clearing fees included) and the measure uses Friday's fills; the golden figures it moves
       are re-pinned with their reason in DECISIONS (B5)
       {id: money-fees-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_fee_schedule_is_the_plan_the_paper_account_charges}
+      (#2829: 47 London fills all charged 3.00 GBP, FEES["LSE"] exact, unchanged; found, not fixed: a London line quoted in dollars (IDTL) is charged 3 of its currency, a quarter short, R-MONEY-84 in desk/orders.py)
 - [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
       last three frames of one thread, and the runner's own dump of every thread (15 s before its 6 h limit) never
@@ -703,12 +705,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       has no zoo rule. Gate, written first: a fill by a rule today() does not decide is a named mismatch in the
       replay's verdict, never a crash. Check: the next fills-replay says done
       {id: money-fills-replay-unknown-rule; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py}
-- [ ] Room in desk/ first (coordinator 165, 21:5x, his 21:3x "Keep cap, auto room-keeper"): the seven
+- [x] Room in desk/ first (coordinator 165, 21:5x, his 21:3x "Keep cap, auto room-keeper"): the seven
       eponymous rule files no desk or lab module imports leave desk/ with their tests and manifest rows,
       about 550 lines, so the 08:00 data fix and the zoo's own-side card fit under the 18,000 ceiling
       (main 17,951, room -26 with riding PRs). The eleven the zoo imports stay. Gate: the whole check green and
       the desk/ line count on main falls by the deleted lines; a rule the ladder still needs has its catalogue row
-      (if one has none, keep that file and say so under Remains:).
+      (if one has none, keep that file and say so).
       Two things the deletion meets (read on main by runner ops 168): the ladder's eponymous list reads a
       catalogue row whose Python rule file is gone through the rulebook's spec maker (met on main by #2295,
       R-RUNNER-485, so nothing of it is left to this box); and the swing test file also holds the check that
@@ -716,7 +718,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Written first (chat 167, 22:0x: today the seven gone raise KeyError weekly_reversal_jegadeesh): the EPON rule
       list is unchanged without the seven files, and each served row gives the same decisions as its Python twin on
       a fixture (the donchian twin test's way), so EPON's book does not change.
-      Remains (#2368, blocked 27 Nov): the ladder's eponymous test (RUNGS's, R-MONEY-77) must accept spec-only catalogue rows (box rungs-epon-spec-only, after which this box starts), then delete the seven files, their tests and manifest/money.toml rows; the claim needs both files.
+      Done in #2830: the seven files, their tests and manifest rows deleted (about 560 lines); the EPON list is unchanged.
       Re-carded (coordinator 475, 1 Dec): R-MONEY-82 met on main (test_lab_ladder_epon.py:163 floor 12); #2710's blocker, test_lab_published_wiring.py:13 reading `rulebook.eponymous()` where spec-only rows need `rulebook.specs()`, is RUNGS's box rungs-published-specs, which this box is after.
       {id: money-epon-room; after: rungs-epon-spec-only, rungs-published-specs; files: tests/unit/test_eponymous_connors.py, desk/eponymous_dan_zanger.py, desk/eponymous_demark_sequential.py, desk/eponymous_kell_breakout.py, desk/eponymous_mansfield_rs_momentum.py, desk/eponymous_minervini_breakout.py, desk/eponymous_swing.py, desk/eponymous_weinstein_stage.py, tests/unit/test_eponymous_dan_zanger.py, tests/unit/test_eponymous_demark_sequential.py, tests/unit/test_eponymous_kell_breakout.py, tests/unit/test_eponymous_mansfield_rs_momentum.py, tests/unit/test_eponymous_minervini_breakout.py, tests/unit/test_eponymous_swing.py, tests/unit/test_eponymous_weinstein_stage.py, docs/lanes/money.md; check: tests/unit/test_eponymous_connors.py::test_every_eponymous_module_declares_unique_runnable_rules}
 - [x] The desk's stop and the zoo's stop on one ticker rest apart (coordinator 284, 28 Nov; for zoo-own-side):
@@ -897,7 +899,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-time-gaps; waits: 2026-11-29; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
       desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller}
-- [ ] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
+- [x] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
       his ruling Sat 21 Nov 21:33; moves golden days (his yes recorded, R-MONEY-62), B5; eight more rules declared none
       in #2224, #2276, #2288; the Grimes rules' hold limits move what they need into its parts file (runner ops 168, below)
       {id: money-hold-limits; waits: 2026-11-29; after: money-epon-room; files: desk/strategy.py, tests/unit/test_strategy.py, tests/unit/test_strategy_hold.py,
@@ -1630,7 +1632,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
       (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
       {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
-- [ ] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
+- [x] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
       below-normal priority, so the desk's rounds keep the processor. Load shrinks the workers, never stops
       them (his 29 Nov ruling "do not stop progression"; his ask "capped at 95%"). Gate: the ceiling reads
       95% and a fully busy PC still runs one worker
@@ -1869,6 +1871,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] A market short of its window refuses the set: the pre-flight counts a market's holes from the cell's
       start, not from the market's own first bar (EPON canary premortem, 29 Nov: ISF begins 2009-01-02,
       253 of EPON's 346 London lines are older, 29 of 1,040 sampled cells FAULT at market). Built #2741 (a guard behind rungs-market-start)
+      (waits: operator. The churn guard (tests/guards/test_churn.py) refuses a third fix to lab/market.py until docs/FAILURE_PATTERNS.md names it, and only a session the operator or coordinator starts may write that line; #2741 is built and waits only on it.)
       {id: rungs-market-preflight; waits: operator; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
 - [x] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own
       (`ladder_parts._resolve`): no day is judged without its market (DECISIONS 29 Nov, options and reason).
@@ -1895,12 +1898,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
+      (#2832 built `trials.family` and `deflated.judge_family`; golden unchanged; verdict wiring owed, see DECISIONS 3 Dec)
       {id: rungs-family-register; files: lab/trials.py, lab/deflated.py, lab/verdict.py, lab/ladder_parts.py, lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_deflated.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder*.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_deflated.py::test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included}
 - [ ] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
       decides promotion, with its retail rung (easing 4); a line alone promotes nothing. Today the basket is
       published but cells decide (lab/basket.py UNRUN). Golden re-pinned with the reason (B5)
       {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
-- [ ] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
+- [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
 - [ ] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
@@ -1961,7 +1965,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       signature (STR-17, LAD-11, MIG-07)
       Ruled by the desk (23 Nov, his 22 Nov 'nothing parks on him but hard lines'; DECISIONS): held by its after: links only; paper is the desk's; real money stays his alone (a hard line)
       Held again 23 Nov (#2141, second hand-out; R-RUNGS-42): 0 PASS in 804,450 EPON lines; its after: link rungs-trustworthy is open
-      (waits on R-RUNGS-40: graduation needs a ladder-passed strategy; 0 PASS in the last EPON run, and EPON cannot rerun while its pre-flight finds 26,268 bar holes on 347 lines (DATA's, open); its 2026-11-29 date wait was a placeholder)
+      (waits on R-RUNGS-40: graduation needs a ladder-passed strategy; 0 PASS in the last EPON run, and EPON cannot rerun while its pre-flight finds 26,268 bar holes on 347 lines (R-RUNGS-40, DATA's, open); its 2026-11-29 date wait was a placeholder; it frees rungs-named-holes and rungs-quarry-rows, which carry no after: link)
       {id: rungs-eponymous; files: *; waits: R-RUNGS-40; check: tests/unit/test_lab_promotion.py::test_a_graduate_is_named_in_the_plan_with_its_kill_condition}
 - [ ] His paramount case: long and inverse leveraged-ETP trend strategies through the ladder
       (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Remains: inverse
@@ -2001,21 +2005,21 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         about 60 days), point in time, an unheld span refused by name (B3, LAD-13). Gate: a fixture line's
         1h and 1wk bars read back as written, and a span the store lacks is named
         {id: rungs-trawl-bars-span; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; after: data-trawl-2h; waits: 2026-12-03; check: tests/unit/test_lab_history_bars.py::test_a_reader_serves_each_span_and_names_one_it_lacks}
-  - [ ] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
+  - [x] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
         on entry, with an order rule (fast < slow) a row may declare. A bad step or an empty range is refused by
         `Spec.parse` (LAD-13). Gate: EMA_CROSS's 5-201 with fast < slow gives 19,306 pairs
         {id: rungs-trawl-range-form; files: lab/spec.py, lab/variants.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_variants.py; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_from_to_step_range_with_an_order_rule_expands_once}
-  - [ ] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
+  - [x] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
         series at its range's corners, its published setting and every setting its quick preset gives, in the
         20 s the test has. Rows on main keep every variant held (B2). Gate: a planted row of 20,000 variants is
         held on its corners and quick sample, and a planted corner mismatch fails
         {id: rungs-trawl-parity-sample; files: tests/unit/test_lab_variants.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_big_row_is_held_on_its_corners_and_quick_sample}
-  - [ ] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
+  - [x] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
         close's distance from its EMA, in per cent), in `lab/block_trend.py`, fired in `lab/fast_trend.py`; the family's own tables are
         spread into `BLOCKS` and `FIRES` once, here, so later trend blocks touch only the family's files.
         Gate: each block's known answer on a hand-derived series, and fast and slow agree on the golden data
         {id: rungs-trawl-block-ema; files: lab/block_trend.py, lab/fast_trend.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_trend.py; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_ema_cross_and_stack_known_answers}
-  - [ ] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
+  - [x] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
         held to a published worked table where a free one exists (StockCharts' ChartSchool), else a hand-derived
         case recorded. Gate: both blocks' known answers
         {id: rungs-trawl-block-macd; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_macd_and_adx_known_answers}
@@ -2023,20 +2027,21 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         script already holds, so SUPER_TREND ranges in the spec book. Gate: the block matches the desk's
         `supertrend_10_3` decisions on the golden data
         {id: rungs-trawl-block-supertrend; files: lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-macd; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_the_supertrend_block_matches_the_desk_rule}
-  - [ ] TRAWL, CCI and Z-score: `cci_over` and `cci_under` (Lambert), and `zscore_under` and `zscore_over` (the close against
+  - [x] TRAWL, CCI and Z-score: `cci_over` and `cci_under` (Lambert), and `zscore_under` and `zscore_over` (the close against
         its n-bar mean, in standard deviations), in `lab/block_oscillators.py`, fired in
         `lab/fast_oscillators.py`, the family's tables spread into `BLOCKS` and `FIRES` once, here. Gate: known answers
         {id: rungs-trawl-block-cci-z; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_cci_and_zscore_known_answers}
   - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
         `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
         {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
-  - [ ] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
+  - [x] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
         the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
         dates (paid data after profit). Gate: known answers, and an anchor never reads a bar after its own
         {id: rungs-trawl-block-vwap; files: lab/block_vwap.py, lab/fast_vwap.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_vwap.py; waits: 2026-12-03; check: tests/unit/test_lab_block_vwap.py::test_vwap_and_avwap_anchor_known_answers}
   - [ ] TRAWL, his three stops as blocks: `fixed_stop` (pct, his 3%), `support_trail` (n-bar low less pct, his 5 and
         0.5%) and `atr_ratchet` (ATR n, k times, stepping up by step times ATR, his 14, 2 and 1), walked with
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
+        (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
         {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, tests/unit/test_lab_block_stops.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
   - [ ] TRAWL, his trend rows: EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
@@ -2312,14 +2317,14 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the runner's and the drives' repositories, the box offered again with that branch named; its drive fails first
       on a planted leftover RUNNER folder with a commit, which a start must neither push nor lose
       {id: runner-leftover-kept; files: runner:procs.py, runner:runnerlane.py, drives:drive_runnerleftover.py; check: drives:drive_runnerleftover.py}
-- [ ] A start tidies only the folders the runner made (O213, chat 498 16:4x Thu 3 Dec): `procs.leftovers` takes every
+- [x] A start tidies only the folders the runner made (O213, chat 498 16:4x Thu 3 Dec): `procs.leftovers` takes every
       `kestrel2_lanes/*-*` folder no adopted session holds, so the 16:25 restart removed two of chat 498's builders'
       worktrees mid-run (fix-2819 'Permission denied', fix-2836b 'Directory not empty': their work cut). A folder is
       the runner's when its own making says so (`fresh_worktree`, `runnerlane.cycle`), never by a name pattern
       (pattern 18); any other folder is named once and left. Its drive fails first on a planted worktree made beside
       the runner with a commit and a dirty file, which a start must neither remove nor push
       {id: runner-own-folders; files: runner:procs.py, runner:runner.py, drives:drive_ownfolders.py; check: drives:drive_ownfolders.py}
-- [ ] A go-live sweep is never starved (coordinator 505, Thu 3 Dec): the fix for the dead hourly Telegram (runner
+- [x] A go-live sweep is never starved (coordinator 505, Thu 3 Dec): the fix for the dead hourly Telegram (runner
       6a395d1, no hourly report since 13:01) failed its go-live sweep twice on load alone, 276/278 at 16:32 (drivegate's
       60 s) and 274/278 at 17:07 (knownanswer, livecheckout, ratchet each TIMED OUT at 900 s; each green alone), with
       the PC's memory at 95-98%: the trawl's workers fill memory to 95% by design (#2814) beside eight lanes, so a

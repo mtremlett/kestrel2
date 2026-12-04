@@ -26,6 +26,7 @@ MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "cou
 PARTS = ("own", "zoo", "own_worth", "zoo_worth")  #: by side (book.Side): profit, then worth
 HEADER = (*MONEY, *PARTS, "halted", "stopped", "differ")
 BEFORE_PARTS = [*MONEY, *HEADER[len(MONEY) + len(PARTS) :]]  #: before the sides were kept
+ONE_ZOO = [*MONEY, "zoo", *BEFORE_PARTS[len(MONEY) :]]  #: when the record kept the zoo's part alone
 BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_PARTS[len(MONEY) :]]  #: by place: Charges has a currency
 BEFORE_HEAT = [name for name in BEFORE_FX if name != "heat"]  #: and until the heat
 
@@ -110,6 +111,8 @@ def records(root: Path) -> tuple[Record, ...]:
 
 
 def _made(rows: list[list[str]]) -> tuple[Record, ...]:
+    if rows[:1] == [ONE_ZOO]:  #: records made with the zoo's part alone: its sides are unknown
+        rows = [BEFORE_PARTS, *(row[:13] + row[14:] for row in rows[1:])]
     if rows[:1] == [BEFORE_HEAT]:  #: records made before the heat have none
         rows = [BEFORE_FX, *(row[:10] + [""] + row[10:] for row in rows[1:])]
     if rows[:1] == [BEFORE_FX]:  #: records made before currency and interest have none
@@ -214,8 +217,9 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     (canon B1, risk.loss_limit): the day's loss is the pounds the week's last record lost
     (0 when it gained or was withheld), the week's the net pounds lost over the records of
     day's own ISO week, and the new lines the lines first bought today. THE ZOO STANDS APART
-    (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out its round trips' pounds
-    and its lines, and the zoo's own (zoo) counts them alone, so neither spends the other's."""
+    (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out the zoo's part of each
+    record (Record.zoo: its costs and open trades too) and its lines, and the zoo's own (zoo)
+    counts them alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
     old = any(r.own is None and r.zoo is None for r in kept)  #: only these need the trips

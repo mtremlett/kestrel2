@@ -49,7 +49,7 @@ from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
 from desk.day_zoo import _zoo_full as _zoo_full
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED, YARDSTICK, Line
+from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     Order,
     Refused,
@@ -115,41 +115,31 @@ def publish(
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
     since, opened, counted = next(plain, (start, Decimal(0), 0))
-    ledger = [fill.day for fill in book.fills(root) if fill.day <= day]
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
     unlike, differ = bool(differ), (*differ, *refused)  #: a book unlike the broker's keeps no side
-    market = (
-        day_money.close(archive, YARDSTICK, day) / day_money.close(archive, YARDSTICK, since) - 1
-    )
     profit = None if differ else pennies(worth - opened + cash - costs.total)
-    held = pennies(settings.capital * market)
-    beside = _beside(root, archive, day, settings)
+    held = day_money.market(archive, settings.capital, since, day)
+    halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
+    beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
     sides = day_parts.sides(root, archive, day, kept, unlike)
     record = Record(
-        day, profit, costs.published(), held, differ, worth, len(ledger), *beside, *sides
+        day,
+        profit,
+        costs.published(),
+        held,
+        differ,
+        worth,
+        sum(fill.day <= day for fill in book.fills(root)),
+        *halts,
+        *beside,
+        *sides,
     )
     if record.stopped is not None:  #: a day nobody sent for has no list (halt.morning)
         _bare(root, day, book_held, unsure, stops)
     if not book_parts.add(root / RECORDS, HEADER, [_row(record)]):  #: kept before the heat or FX
         book._write(root / RECORDS, [HEADER, *(_row(r) for r in (*kept, record))])
     return record
-
-
-def _beside(
-    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, settings: Settings
-) -> tuple[tuple[datetime, ...], int | None, Decimal | None, Decimal | None, Decimal | None]:
-    """What the record keeps beside the profit: the halts in force and the signals they stopped,
-    the heat, the currency's pounds and the interest."""
-    split = day_money.fx_split(root, archive, day)
-    earned = day_money.idle_interest(root, archive, day, settings.capital, RISK_FREE)
-    return (
-        tuple(h.at for h in halt.on(root, day)),
-        halt.stopped(root, day),
-        day_money.heat(root, archive, day),
-        None if split is None else pennies(split[0] + split[2]),
-        None if earned is None else pennies(earned),
-    )
 
 
 def _kept(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> tuple[Record, ...]:
