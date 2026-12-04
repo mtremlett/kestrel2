@@ -38,7 +38,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
     sizes = [len(part) for part in parts]
     assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 200, 399, 601]
-    american = universe.SP500 + universe.NASDAQ100 + universe.ETFS + mid + small
+    american = universe.SP500 + universe.NASDAQ100 + universe.ETFS + mid + small + universe.RUSSELL
     assert {(line.venue, line.currency) for line in american} == {("US", "USD")}
     assert {line.venue for line in universe.FTSE350} == {"LSE"}
     #: a London share pays stamp duty on a purchase; no US ticker, share or fund, pays UK tax
@@ -47,7 +47,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     dollars = {line.symbol for line in universe.FTSE350 if line.currency == "USD"}
     assert dollars == {"BPCR", "CPG", "MNTN", "RTW"}
     named = [(line.symbol, line.venue) for line in universe.UNIVERSE]
-    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 2060
+    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 3541
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
     assert all(re.fullmatch("[A-Z0-9]+(-[A-Z])?", symbol) for symbol, _ in named)
@@ -322,3 +322,15 @@ def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
     us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
     assert us == {"IBIT", "SPCX", "NVDA", "MU", "AMD", "PLTR"}
     assert not set(STUDIED) & set(universe.UNIVERSE), "being watched widens no study"
+
+
+def test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list() -> None:
+    """iShares' IWB and IWM holdings of 3 Dec 2026, less what the S&P lists already name."""
+    others = set(universe.SP500 + universe.NASDAQ100 + universe.MIDCAP400 + universe.SMALLCAP600)
+    russell = universe.RUSSELL
+    assert len(russell) == len(set(russell)) == 1481 and not set(russell) & others
+    assert universe.LISTS["russell"] == russell and set(russell) <= set(universe.UNIVERSE)
+    assert {(ln.venue, ln.currency, ln.leverage, ln.uk_tax) for ln in russell} == {
+        ("US", "USD", 1, NO_TAX)
+    }
+    assert not {ln.symbol for ln in russell} & set(universe.RETIRED)
