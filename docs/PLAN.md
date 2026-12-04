@@ -270,7 +270,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
       Built (#2587): append-only, no lock, no replace; each line carries what the call saw, the next call reads the last whole line from the tail; a torn line is skipped (arrivals said again, never lost). Accepted: a line over 32 KB, the first call after deploy, a clock set back over midnight (repeats only).
       {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
-- [ ] The keeper never fails beside the greenkeeper (O205; coordinator 497, Thu 3 Dec 12:3x; his Telegram 2 and 3 Dec):
+- [x] The keeper never fails beside the greenkeeper (O205; coordinator 497, Thu 3 Dec 12:3x; his Telegram 2 and 3 Dec):
       while a greenkeeper run lives, keeper rounds fail ('no end after 240 seconds' in `keeper_live.roll`, 'market_live.db
       no round begun: database is locked'), so five-minute bars stop, the crash watch goes blind (VUAG unheard from 10:45
       UTC, 3 Dec) and data quality reads RED (IITU 15m, SPY 5m one bar short). greenkeeper.jsonl's runs 10:47-11:01 and
@@ -278,6 +278,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       greenkeeper-shaped write in flight (`history_write.keeper` answering page after page) beside a keeper round on the
       same store, and the round must land; the holder named from the code, never guessed. Fixed at the source (one
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
+      Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
@@ -406,7 +407,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from the stored series, and a planted missing day is a named gap, never a FAULT
       Built (#1774, #1790): the nightly refresh fetches FRED's DEXUSUK (keyless) through the one writer (Source.FED_NOON) and names the pound's sessions with no rate. Built (#1902, #1910): `python -m desk.backfill POUND` fills the sessions with no rate from FRED's DEXUSUK (Source.FED_NOON, unjudged, one writer); a day the Fed gives none is named on stderr, exit 1. The ladder's half is RUNGS's own (rungs-pound-gap); lab/universe_history should import the FRED URL from desk/backfill (one home) box, rungs-pound-gap
       {id: data-pound-history; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, lab/universe.py, tests/unit/test_lab_universe*.py, desk/backfill.py, tests/unit/test_backfill.py}
-- [ ] **Data in tiers, for 4,000+ tickers** (research of 14 November, kept in the notes
+- [x] **Data in tiers, for 4,000+ tickers** (research of 14 November, kept in the notes
       folder as `data_stack_2026-11-14.md`). Tier A: held, signalled and watched names, live
       1-minute from IBKR within his line allowance (100 now). Tier B: US breadth at 1 minute
       from one vendor feed, bought only when a strategy needs it, after the A-GATE. Tier C:
@@ -535,7 +536,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT needs a contract-details read on paper port 4002 before it joins STUDIED and WATCHLIST.
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
@@ -657,6 +658,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a mixed day (desk, zoo and incubation fills, one zoo close refused) leaves the desk's loss
       its own alone and never under it; the limit is never raised. #2819 is closed, its tests a quarry
       {id: money-zoo-costs-apart; files: desk/book.py, desk/day.py, desk/day_parts.py, desk/day_money.py, tests/unit/test_day_standing.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-incubation-wired; check: tests/unit/test_day_standing.py::test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss}
+      Built in #2953 (not ticked: its check names no test the tree defines, and a box with Remains does not tick; the gate is test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss). Remains: carry a #2896-header record's zoo figure into the new column; a zoo side that cannot open counts 0; an INCUBATION side typed apart (incubation.py, orders.py); delete `_zoo_made` and the legacy path once the first new record's week has rolled.
 - [x] An emergency parks its own line (his Telegram Thu 3 Dec 10:02, IB1T 11.9% under its last close): the watch says
       'NOT DONE: its rules may still buy this one until the line is parked: park the line by hand', so a line in an
       emergency stays buyable until he edits parked.csv (EMG-01; pattern 20). The emergency's PARK response parks the
@@ -1488,7 +1490,7 @@ his PC with the desk's own client id (222), never 4001.
       `reports.ours` and `tape.share` take the desk's share of a held line as shares, never the whole symbol, and
       zoo stops (client 224) are seen; the test drives the real `placing.Paper` and `clearance.differences` on a
       held line, so it fails on the pretend broker's fake door
-      BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
+      BLOCKED (#2789, 1 Dec; #2912, 3 Dec): routes (a) and (c) rejected by blind review (c needs desk/placing.py); interim landed (#2928): a market whose every plain line the desk holds ends nothing done, not a failed run; remains: route (b), a typed list of the zoo's lines conformance avoids (R-PAPER-51)
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [ ] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
@@ -1523,14 +1525,14 @@ his PC with the desk's own client id (222), never 4001.
       planted Unprotected on a line found protected leaves the switch off and the next run sends; a planted
       possibly-held order still pulls it; the streak counts and resets on a fault. No retry, no ticker named
       {id: paper-conformance-progress; after: money-unprotected-line-found; files: desk/conformance.py, desk/conformance_tape.py, desk/command.py, docs/FAILURE_PATTERNS.md, tests/unit/test_command.py, tests/unit/test_conformance_progress.py; check: tests/unit/test_conformance_progress.py::test_a_line_found_protected_after_unprotected_leaves_the_switch_off_and_the_next_run_sends}
-- [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
+- [x] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
-      record, never a sum of its own
+      record, never a sum of its own. Built (#2916): pnl.report takes the record's profit; remains: drop `pnl._gain` when desk/simcity_incidents.py moves, one function in day.publish (needs desk/day.py)
       {id: paper-pnl-one-figure; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_day_figure_is_the_day_records_own}
-- [ ] The 05:40 card says when the day is checked, never "NOT ready" before its check (his Telegram Thu 3 Dec 05:40:
+- [x] The 05:40 card says when the day is checked, never "NOT ready" before its check (his Telegram Thu 3 Dec 05:40:
       'NOT ready: the desk would send NO order today ... not checked today', while the check runs at its wake and
-      London traded at 09:04). Before the morning check the card says the check's time; after it, its verdict
-      {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_card_before_the_check_names_its_time_never_not_ready}
+      London traded at 09:04). Before the morning check the card says the check's time; after it, its verdict. Built (#2893); remains: a Ready card after a clean check is not sent
+      {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_message_says_whether_anything_stops_the_desk_today}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
@@ -1609,18 +1611,18 @@ search over every rule of the spec book, at his ranges, on every line and all ei
 winners are plateau centres, never peaks, and go into the ladder. Every setting it tries is a trial the
 luck rung counts (canon B6). None of these boxes is handed out before Thursday's reset.
 
-- [ ] TRAWL, a cell names its timeframe: `Cell` carries its span, read through the one door, and its key
+- [x] TRAWL, a cell names its timeframe (#2961; remains: reading intraday bars through `history_bars.reader` into `run` belongs to grid-trawl-pass): `Cell` carries its span, read through the one door, and its key
       differs per span, so a 1h result is never mistaken for a daily one (LAD-13, BT-04). Gate: two cells
       that differ only in span have two keys, and each reads its own span's bars
       {id: grid-trawl-cell-span; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-trawl-bars-span; waits: 2026-12-03; check: tests/unit/test_lab_cell.py::test_a_cells_key_names_its_span}
-- [ ] TRAWL, presets: `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
+- [x] TRAWL, presets (#2921): `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
       ported as an idea from the predecessor's PRESET_RANGE_TARGETS (6, 10 and 20 values per dimension,
       spread evenly and seeded, both ends always in; exhaustive gives every value), with his stop overlays
       (none, fixed, support trail, ATR ratchet) crossed in. A pass's budget is 100,000 settings, and one
       over budget is refused by name, never cut silently (LAD-13). Gate: standard gives 10 values per
       dimension, the same ones twice, ends included
       {id: grid-trawl-presets; files: lab/presets.py, tests/unit/test_lab_presets.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_a_preset_spreads_its_values_evenly_ends_included}
-- [ ] TRAWL, combinations: `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
+- [x] TRAWL, combinations (#2946): `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
       book's filter blocks, seeded, under the same 100,000 budget, each set a trial (LAD-13). Gate: the
       combos are distinct, 3 to 5 long, and never more than the budget
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}

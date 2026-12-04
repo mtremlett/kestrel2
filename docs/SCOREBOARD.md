@@ -298,6 +298,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2830 money-epon-room built: seven eponymous files left desk/, about 560 lines of room. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2897 restored the deep SimCity one-read timeout carry. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2931 money-hold-limits closed by one gate test. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2896 O209 zoo costs and open trades kept out of the desk's day loss. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2942 R-RUNNER-585 met: SimCity scenario for the conformance-us "no plain line" stop. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2953 money-zoo-costs-apart met: the zoo no longer spends the desk's 200-pound day-loss limit. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2971 no box ticked: `day._stand_down` passes lines to `book.collect`; one of three callers now judges gaps. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
@@ -891,6 +895,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2814 GRID grid-trawl-tune95 ticked: workers' ceiling 95% of memory, load never stops the pass. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2921 grid-trawl-presets built: presets for the trawl, budget refused by name. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2946 grid-trawl-combos built; combos distinct, 3-5 long, within budget. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2961 grid-trawl-cell-span done; cells carry their timeframe. |
 
 ### RUNGS
 
@@ -1386,3 +1393,15 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2929 RUNGS rungs-trawl-combo-spec: a row of 3 to 5 filters, all of which must hold, parses and trades through the desk's engine.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2927 RUNGS rungs-trawl-block-stoch-mfi: Stoch RSI and RSI over land in both engines, exact and blind-reviewed; MFI remains (needs lab/fast.py).
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2932 DATA data-tiers: its named check test_a_line_moves_tier_as_it_gains_or_loses_a_signal now exists and passes; box ticked.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2934 DATA data-keeper-beside-greenkeeper: keeper no longer blocked by greenkeeper's writes to the long database (O205).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2941 DATA data-ibkr-capacity: +1 studied line (3ANT), polled and on the watchlist.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed for the seven Leverage Shares ETPs.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper: ticked; the check named, no behaviour change.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2893 PAPER paper-morning-card-honest ticked: before the day's check the morning card says it is not checked yet, never NOT ready.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2912 PAPER paper-conformance-beside-zoo BLOCKED: route (c) rejected by blind review again; route (b) named (R-PAPER-51).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2916 PAPER paper-pnl-one-figure built: the hourly Day figure is the day record's own.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2928 PAPER paper-conformance-beside-zoo interim: a fully held market is nothing done, not a failed run; route (c) still BLOCKED.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2951 PAPER desk/t212.py deleted: desk/ -172 lines, tests -102.

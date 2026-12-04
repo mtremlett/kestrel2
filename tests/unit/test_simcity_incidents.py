@@ -22,6 +22,7 @@ from desk import (
     command,
     conformance,
     conformance_parts,
+    conformance_tape,
     day,
     day_money,
     day_parts,
@@ -603,3 +604,18 @@ def test_a_line_trading_under_its_stop_is_left_out_of_a_run_and_without_that_is_
     monkeypatch.setattr(orders, "_above_stop", lambda _order: None)  #: the emergency rule removed
     result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.GAPPED_LINE in str(result.broken)
+
+
+def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """1 December: conformance-us died on ValueError, no plain line; the ledger names it."""
+    event = ((simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.NO_LINE not in str(result.broken)
+    assert simcity_incidents.NO_LINE in result.census["day.run"]
+    monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row never written
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
