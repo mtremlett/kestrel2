@@ -14,7 +14,7 @@ from pathlib import Path
 from desk import book, day_money, halt, venues
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of
 from desk.risk import Standing
 from desk.store import Bar
@@ -23,8 +23,9 @@ from desk.strategy import Action, Decision
 RECORDS = "records.csv"
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
-HEADER = (*MONEY, "halted", "stopped", "differ")
-BEFORE_FX = [*MONEY[: -len(FX)], *HEADER[len(MONEY) :]]  #: by place: Charges has a currency
+BEFORE_ZOO = (*MONEY, "halted", "stopped", "differ")  #: before the zoo's part
+HEADER = (*MONEY, "zoo", *BEFORE_ZOO[len(MONEY) :])
+BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_ZOO[len(MONEY) :]]  #: by place: Charges has a currency
 BEFORE_HEAT = [name for name in BEFORE_FX if name != "heat"]  #: and until the heat
 
 
@@ -59,6 +60,9 @@ class Record:
     #: as the day ended. None: not recorded (a record before them, or a fill's day's rate unkept)
     currency: Decimal | None = None
     interest: Decimal | None = None
+    #: THE ZOO'S PART OF THE PROFIT (his 22 Nov ruling, day_money.zoo_day): its holdings' change in
+    #: worth, its cash and costs, as the day ended. None: not recorded, or the profit withheld
+    zoo: Decimal | None = None
     counts: bool = field(init=False)  #: the verdict
 
     def __post_init__(self) -> None:
@@ -83,6 +87,7 @@ def _row(r: Record) -> tuple[object, ...]:
         r.heat,
         r.currency,
         r.interest,
+        r.zoo,
     )
     return (*money, " ".join(h.isoformat() for h in r.halted), r.stopped, *r.mismatches)
 
@@ -100,7 +105,9 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
     if rows[:1] == [BEFORE_HEAT]:  #: records made before the heat have none
         rows = [BEFORE_FX, *(row[:10] + [""] + row[10:] for row in rows[1:])]
     if rows[:1] == [BEFORE_FX]:  #: records made before currency and interest have none
-        rows = [list(HEADER), *(row[:11] + ["", ""] + row[11:] for row in rows[1:])]
+        rows = [list(BEFORE_ZOO), *(row[:11] + ["", ""] + row[11:] for row in rows[1:])]
+    if rows[:1] == [list(BEFORE_ZOO)]:  #: records made before the zoo's part have none
+        rows = [list(HEADER), *(row[:13] + [""] + row[13:] for row in rows[1:])]
     if rows[:1] != [list(HEADER)]:
         raise ValueError("not the desk's records")
     return tuple(map(_one, rows[1:]))
@@ -108,18 +115,18 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
 
 def _one(row: list[str]) -> Record:
     """A record from its row, the halts' two places blank in a row that ends at its money."""
-    row = row + [""] * (15 - len(row))
+    row = row + [""] * (16 - len(row))
     return Record(
         date.fromisoformat(row[0]),
         Decimal(row[1]) if row[1] else None,
         Charges(*map(Decimal, row[2:7])),
         Decimal(row[7]),
-        tuple(row[15:]),
+        tuple(row[16:]),
         Decimal(row[8]),
         int(row[9]),
-        tuple(map(datetime.fromisoformat, row[13].split())),
-        int(row[14]) if row[14] else None,
-        *(Decimal(row[i]) if row[i] else None for i in (10, 11, 12)),
+        tuple(map(datetime.fromisoformat, row[14].split())),
+        int(row[15]) if row[15] else None,
+        *(Decimal(row[i]) if row[i] else None for i in (10, 11, 12, 13)),
     )
 
 
@@ -199,15 +206,19 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     (canon B1, risk.loss_limit): the day's loss is the pounds the week's last record lost
     (0 when it gained or was withheld), the week's the net pounds lost over the records of
     day's own ISO week, and the new lines the lines first bought today. THE ZOO STANDS APART
-    (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out its round trips' pounds
-    and its lines, and the zoo's own (zoo) counts them alone, so neither spends the other's."""
+    (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out the zoo's part of each
+    record (Record.zoo: its costs and open trades too) and its lines, and the zoo's own (zoo)
+    counts them alone, so neither spends the other's."""
     fills = book.fills(root)
-    made = _zoo_made(root) if any(is_zoo(f.order_id) for f in fills) else {}
+    kept = records(root)
+    old = any(r.zoo is None for r in kept) and any(is_zoo(f.order_id) for f in fills)
+    made = _zoo_made(root) if old else {}  #: records made before the zoo's part carry none
     iso, this = day.isocalendar()[:2], list[Decimal]()
-    for r in reversed(records(root)):  #: in day order: the week's are read back from the last
+    for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
             break
-        theirs = made.get(r.day, Decimal(0))  #: a withheld record (no profit) counts 0 for both
+        theirs = r.zoo if r.zoo is not None else made.get(r.day, Decimal(0))
+        theirs = Decimal(0) if r.profit is None else theirs  #: a withheld day counts nothing
         ours = Decimal(0) if r.profit is None else r.profit - theirs
         this += [theirs if zoo else ours] if on == iso else []
     this = this[::-1] or [Decimal(0)]
@@ -222,7 +233,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
 def _zoo_made(root: Path) -> dict[date, Decimal]:
     """The zoo's pounds after every cost by the day each of its round trips closed."""
     made = dict[date, Decimal]()
-    for trip in book.round_trips(root, LINES):
+    for trip in book.round_trips(root, TRADED):
         if is_zoo(trip.buy.order_id):
             made[trip.sell.day] = made.get(trip.sell.day, Decimal(0)) + trip.profit
     return made

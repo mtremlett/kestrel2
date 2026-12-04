@@ -24,6 +24,7 @@ def test_a_run_is_sized_from_the_stores_bar_and_never_asks_the_archive(
     held: dict[Line, tuple[Bar, ...]] = {VUAG: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
     monkeypatch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
     monkeypatch.setattr(keeper, "saved", lambda _home, _day, _lines: (held, frozenset()))
+    monkeypatch.setattr(hot_bars, "five", lambda *_: (Five(MON, *(Decimal(110),) * 4, 1),))
     run = conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
     assert run.first.price == Decimal(110)
     held[VUAG] = ()  # the store lacks it too: refused, named

@@ -140,10 +140,10 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
         "AI3": "XS2779861751", "3SMH": "XS2399367502", "SOX4": "XS2779861082",
         "MUSK": "XS3388189477", "3NVD": "XS2820604770", "3AMD": "XS2337090422",
         "ICDU": "IE00B4MCHD36", "IUSU": "IE00B4KBBD01", "ICSU": "IE00B40B8R38",
-        "IESU": "IE00B42NKQ00",
+        "IESU": "IE00B42NKQ00", "3ANT": "XS3556798455",
     }  # fmt: skip
     leverage = {ln.symbol: ln.leverage for ln in STUDIED if ln.leverage != 1}
-    assert leverage == {"AI3": 3, "3SMH": 3, "SOX4": 4, "MUSK": 3, "3NVD": 3, "3AMD": 3}
+    assert leverage == {"AI3": 3, "3SMH": 3, "SOX4": 4, "MUSK": 3, "3NVD": 3, "3AMD": 3, "3ANT": 3}
     assert {(ln.venue, ln.currency, ln.uk_tax) for ln in STUDIED} == {("LSE", "GBP", NO_TAX)}
     assert all(ln.underlying and ln.source for ln in STUDIED)
     assert {ln.symbol for ln in STUDIED}.isdisjoint(ln.symbol for ln in LINES), "never traded"
@@ -152,4 +152,7 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
     every = (*LINES, *STUDIED, *POLLED_LINES)
     assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
-    assert not set(STUDIED) & set(POLLED_LINES), "no polled round asks them"
+    assert set(STUDIED) <= set(POLLED_LINES), "the polled rounds keep their bars hot"
+    assert {(ln.isa, ln.retail) for ln in STUDIED} == {
+        (None, None)
+    }, "unknown, named, never guessed"

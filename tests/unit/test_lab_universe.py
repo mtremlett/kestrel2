@@ -314,7 +314,9 @@ def test_a_line_the_broker_cannot_name_is_corrected_or_retired_with_its_reason()
 def test_his_twenty_two_lines_are_one_list_each_the_masters_own_line() -> None:
     """His 12:4x, 29 Nov: the 22 lines he named, one list the greenkeeper keeps whole."""
     his = "3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG"
-    assert [ln.symbol for ln in universe.WATCHLIST] == (his + " ICDU IUSU ICSU IESU PLTR").split()
+    assert [ln.symbol for ln in universe.WATCHLIST] == (
+        his + " ICDU IUSU ICSU IESU PLTR 3ANT"
+    ).split()
     master = {ln.symbol: ln for ln in (*LINES, *STUDIED)}
     assert all(master.get(ln.symbol, ln) is ln for ln in universe.WATCHLIST), "one home of facts"
     us = {ln.symbol for ln in universe.WATCHLIST if ln.venue == "US"}
