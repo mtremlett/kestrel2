@@ -73,7 +73,7 @@ def test_the_deep_line_names_stress_calibration_round_trip_and_breaks(
     breaks are told as not built, never left out."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     for now, breaks in ((NOW, simcitycmd.OFF_DAY), (NOW.replace(day=22), simcitycmd.NO_BREAKS)):
-        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda now=now: now)
+        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: now)  # noqa: B023 - run before the next turn
         lines = capsys.readouterr().out.splitlines()
         for name in simcitycmd.DEEP:
             assert sum(x.startswith(name) for x in lines) == 1, name
