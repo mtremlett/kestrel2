@@ -1,4 +1,4 @@
-"""The eponymous rules' publications: each of the twenty-one the ladder can judge is held to its
+"""The eponymous rules' publications: each of the twenty the ladder can judge is held to its
 known answers by `proven`, and code that does not give them, or a rule not on file, is refused."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def _fresh() -> None:
 
 def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None:
     names = ladder_epon.eponymous()
-    assert len(names) == 21 and set(EPONYMOUS_PUBLISHED) == set(names)
+    assert len(names) == 20 and set(EPONYMOUS_PUBLISHED) == set(names)
     for name in EPONYMOUS_PUBLISHED:
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
@@ -36,13 +36,6 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         Printed(Search.NONE, " ")
     with pytest.raises(ValueError, match="no address, market, period or numbers"):
         Printed(Search.SECOND, "https://x", "SPY")  #: no period, no numbers
-
-
-def test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high() -> None:
-    """Connors' Double 7's is a catalogue row of two close-only blocks, proven on its known
-    answer: 100..299 then 290 (bought on 200), 295, then 300 (sold on 202), 301."""
-    rule = published.proven("connors_double_7")
-    assert rule.cases[0].trades == ((200, 202),) and TESTED["connors_double_7"].found is Search.NONE
 
 
 def test_a_rule_off_file_or_with_other_trades_or_other_code_is_refused_by_name(
