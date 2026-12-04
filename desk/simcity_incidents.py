@@ -395,13 +395,14 @@ GAPPED_LINE = (
 )
 
 
-def gapped_line(life: _Life, on: date) -> None:
+def gapped_line(life: _Life, on: date) -> bool:
     """3 December, conformance-london: IB1T traded at 4.06 under the 4.11 stop sized from its close,
     and its buys were refused by the emergency rule. Of two lines the dearer traded opens 15% under
-    its close; the plan must draw the other, whose buy then stands over its stop."""
+    its close; the plan must draw the other, whose buy then stands over its stop. False on a day
+    London is shut: still owed."""
     if venues.sessions(YARDSTICK.venue, on, on) != (on,):
-        life.live(on)  #: London is shut: no run is planned
-        return
+        life.live(on)  #: London is shut: no run is planned, still owed
+        return False
     both = [x for x in LINES if x.retail and x.leverage == 1 and x.venue == YARDSTICK.venue][:2]
     before = venues.sessions(YARDSTICK.venue, on - 9 * timedelta(days=1), on)[-2]
     home = life.desk / f"gapped-{on}"
@@ -419,6 +420,8 @@ def gapped_line(life: _Life, on: date) -> None:
     refused = next(x for x in LINES if x.retail is False)
     run = conformance_parts.plan(both, refused, on, fx, "0000", home)
     life.promise(GAPPED_LINE, run.first.line == both[1] and run.first.stop < both[1].leverage * 10)
+    life.live(on)
+    return True
 
 
 NO_LINE = "a market the broker lists no plain line of ends its run in a named row of the ledger"
