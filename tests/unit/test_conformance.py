@@ -5,6 +5,7 @@ the archive, the Gateway and the paper broker played at their own doors."""
 from __future__ import annotations
 
 import csv
+import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -51,6 +52,18 @@ HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
+
+
+@pytest.fixture(autouse=True)
+def _reference_lines_outside_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """SPY and QQQ are planted out of LINES, as they will leave it: every run below must read
+    them from REFERENCE (the refusal step, the listings, the put-back)."""
+    kept = tuple(x for x in LINES if x not in REFERENCE)
+    for module in list(sys.modules.values()):
+        if str(getattr(module, "__name__", "")).startswith("desk") and (
+            getattr(module, "LINES", None) is LINES
+        ):
+            monkeypatch.setattr(module, "LINES", kept)
 
 
 def _pretend(shares: int) -> dict[str, str]:
