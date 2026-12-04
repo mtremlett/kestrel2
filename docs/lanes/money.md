@@ -769,3 +769,21 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - Fall from the high (#3093): the refusal is "at or past" 15% (his "at most 15% below the high"). For the golden: re-pin it with the reason (recommended, the plain effect of his ruling) or exempt the backtest (refused: B2 one engine). The old 1,500 pound PEAK_FALL stays as an early warning until step 2 retires it.
 - US index (#3095): trend.py left unchanged since it already has no LINES dependency; deriving INDEX from REFERENCE would add code and change nothing.
 - Zoo per-rule stop step 4 (#3096): held, option (c), over (a) threading a fall through all ten `stop_under` callers and (b) storing it beside book.levels. Next: one card naming the ten callers.
+
+### 2026-12-04 - orders.size takes a zoo rule's stop level, never loosening (money-zoo-stops step 3, #3106)
+- Options: refuse a level looser than the 10% floor; ignore it; or let it win. Taken: ignore it, so the stop rests at the tighter of the level and the floor (B6: no stop is loosened). A level at or below 0, or at or above the price, raises ValueError (a first review found both; the emergency now judges the stop carried).
+- The ruling on the zoo's own side was taken as no code needed: side-aware restop.move is already on main (#3079), so the claim gap in desk/broker.py and paper.py is met. His standing "always go with recommended".
+- Open: whether a bad level should be a per-line refusal rather than ValueError is decided when a caller passes one.
+
+### 2026-12-04 - an unpriced line is a named Fault under UNREAD, not a new blocker (money-one-line-fault, #3136)
+- Options: a new Blocker (needs desk/halt.py, outside the claim); list it as Blocker.UNREAD, "a line not read" (no new file). Taken: UNREAD. The fault is a typed `day.Fault(symbol, why)`, named once on the morning's list, and every other line trades.
+- Not blind-reviewed (desk/day.py is outside the review list); the box asks for an Opus review, left for the next step.
+
+### 2026-12-04 - the 15% halt has no release but his own (money-drawdown-stop, #3130)
+- The gate sits in orders.py `_within_standing`, the one pre-trade gate. The alert reads the gate's limit; the fixed 1,500 pounds is retired.
+- A first blind review found no release once the book is flat. Options: a window on the high (tried; a slow bleed of 24 pounds a record still bought at 60% down); a reset when flat (frees a book still falling); the halt stays until he lifts it (chosen: safe, his words give no reset). The alert says so.
+- Golden re-pinned with its reason in docs/DECISIONS.md: fills 68 to 30, trips 34 to 15, profit 1204.66 to 294.30, costs 368.55 to 168.08. test_simcity's flat-work run uses peak_fall=1 so it still measures work per day.
+
+### 2026-12-04 - one-line prices incident lands unregistered (money-incident-one-line-prices, #3159)
+- Options: (A) land the module and test unregistered, the largest green step (taken); (B) register it and lower EVENTFUL in desk/simcity.py or change a seed (refused: outside the claim, a relabel is forbidden).
+- Why: registering with the 13 drawn leaves four scenarios "never happened" in the 14-month world (seed 7, one in EVENTFUL=8 mornings). Asked as R-MONEY-89.

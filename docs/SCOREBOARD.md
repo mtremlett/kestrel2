@@ -318,6 +318,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3095 money-trend-reference met by test: the US index line is read from REFERENCE. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3101 money-trend-reference ticked: its test renamed to the plan check's name, no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3048 money-copied-bodies: 3 of 4 copies merged, gate written; box open. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3106 money-zoo-stops step 3: Order stop can carry a rule's level; floor kept. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3136 money-one-line-fault: unpriced-line fault landed, box stays open. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3130 money-drawdown-stop: 15% fall gate and its alert on one figure, golden re-pinned, PEAK_FALL retired. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3159 money-incident-one-line-prices: two of three nights built and green, unregistered; box open. |
+
 ### DATA
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
