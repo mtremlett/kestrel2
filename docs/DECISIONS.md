@@ -3671,3 +3671,14 @@ ported from the predecessor's leverage list, O234) waits for a desk/lines.py slo
 data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops, and the A/B/C grade sizing, come after
 EPON's run.
 Check: gate: money-drawdown-stop
+
+## 2026-12-04 - EPON resumes from 14:00; rungs-reproduce leaves its gate and judges beside the run (his ruling)
+His words (4 Dec 13:4x, via chat 501): "this is not acceptable. fix the issue now and at source and resume epon from 2pm."
+Decided: rungs-reproduce leaves rungs-epon-first's after: list, so the ladder's gate (the runner's GATE on
+rungs-epon-first) opens once its other boxes are ticked, as they are; the hold on the ladder lifts on 4 Dec. This
+replaces, for rungs-reproduce alone, his 08:3x ruling that EPON waits for every box that judges it. rungs-reproduce
+still lands, now claiming tests/unit/test_lab_ladder_epon.py, the file its 12:42 run needed (failure pattern 21); its
+finding, Connors' Double 7's at 140 trades on real SPY 1993-2007 against the book's 153 (margin 5) with every return
+figure inside its margin, is judged by that box, never by loosening a margin (a guard is his).
+Check: gate: rungs-epon-first
+
