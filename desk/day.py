@@ -4,6 +4,7 @@ and publish one record. The same days run again from the same saved data give th
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -193,9 +194,9 @@ def trade(
         _strangers(root, archive, broker, settings, day, tell, sent)
     held, holders = book.positions(root), _holders(root)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    if unpriced := sorted({line.currency for line in due.values()} - set(rates)):
-        raise ValueError(f"{day}: no rate in pounds for {unpriced}; nothing sent")
+    due, faults = _priced(due, rates, day)
     _unread(root, tuple(archive), due, day)
+    halt.note(root, day, (f.listed() for f in faults))  #: after _unread, which clears each line
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
@@ -208,6 +209,31 @@ def trade(
         _unreached(root, day, decided, sent, dead)
         raise
     return tuple(sent[first:])
+
+
+@dataclass(frozen=True)
+class Fault:
+    """One line's step this round that could not be done, and why: named once on the morning's
+    list (halt.note), while every other line trades."""
+
+    symbol: str
+    why: str
+
+    def listed(self) -> halt.Blocked:
+        """The fault as the morning's list keeps it: a line not read."""
+        return halt.Blocked(self.symbol, Blocker.UNREAD, 0, f"{self.symbol}: {self.why}")
+
+
+def _priced(
+    due: Mapping[str, Line], rates: Mapping[str, Decimal], day: date
+) -> tuple[dict[str, Line], tuple[Fault, ...]]:
+    """The lines due whose currency has a rate in pounds today; a Fault for each with none."""
+    faults = tuple(
+        Fault(symbol, f"no rate in pounds for {line.currency} on {day}, so nothing sent for it")
+        for symbol, line in due.items()
+        if line.currency not in rates
+    )
+    return {s: ln for s, ln in due.items() if ln.currency in rates}, faults
 
 
 def _desks(due: Mapping[str, Line]) -> dict[str, Line]:
