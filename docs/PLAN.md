@@ -1216,14 +1216,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       or inherits the one kept, behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_money_functions_share_one_body}
-- [ ] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
+- [x] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
       the tactical rule judges a month-end only when the next month's first bar arrives, so on a monthly line
       (US:SPXTR, one bar a month) it acts a month late: 7.82% a year against Faber's printed 10.18%. A bar
       that is its month's only bar is that month's end, judged at its own close; on daily bars every decision
       is unchanged (its tests stay as they are). Point in time: no bar after the month is read. Gate, written
       first: on monthly bars the rule buys at the close of the first month-end over the ten-month average,
       not a month later
-      {id: money-faber-month-end; files: desk/eponymous_faber_tactical.py, tests/unit/test_eponymous_faber_tactical.py; check: tests/unit/test_eponymous_faber_tactical.py::test_a_monthly_bar_is_its_own_month_end}
+      {id: money-faber-month-end; files: desk/eponymous_faber_tactical.py, tests/unit/test_eponymous_faber_tactical.py; check: tests/unit/test_eponymous_faber_tactical.py::test_a_monthly_line_buys_at_the_first_month_end_over_the_average}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
