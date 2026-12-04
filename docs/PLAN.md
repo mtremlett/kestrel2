@@ -1310,7 +1310,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       desk/trend.py names SPY as the US index line (INDEX); SPY and QQQ leave LINES and stay only in lines.REFERENCE, so
       the trend rule reads its index line from REFERENCE, never LINES. Gate, written first: with SPY absent from LINES
       and present in REFERENCE, the US index line is still found and read through the one price door
-      {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_a_reference_and_is_read_without_being_in_lines}
+      {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
 - [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
       lived days ended with the book unlike the broker. Each such day is counted by cause and a world above the limit
       is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
