@@ -15,7 +15,8 @@ from desk import bars
 from desk.bars import Source
 from desk.lines import POUND
 from desk.store import Bar
-from lab import cell, ladder, montecarlo, universe
+from lab import cell, ladder, montecarlo, reproduce, universe
+from lab.reproduce import Figure, Fill, Hand, Measure, Stated
 
 D = Decimal
 
@@ -142,7 +143,7 @@ def test_a_held_error_row_is_passed_over_counted_and_the_good_rows_measured(tmp_
 
 
 def test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path, one = tmp_path / bars.LIVE, Decimal("1.3")
     _keep(tmp_path / "grid" / "store", BOEING, path=path)  # the CSV holds one bar more
@@ -156,6 +157,22 @@ def test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv(
     assert priced(job) == priced(replace(job, trades=None)), "its trades were made on these bars"
     with pytest.raises(ladder.FAILED, match="NONE on US"):  # counted as one failure, never a stop
         priced(replace(job, cell=replace(todo, line=replace(BOEING, symbol="NONE"))))
+    #: a rule with an author's figure on file is judged behind its reproduction, made once from
+    #: the same door (O240); one not reproduced is the cell's named fault, never a verdict
+    rule = "supertrend_10_3"  #: two trades on the wave, both sold
+    traded = montecarlo.Job("ladder", replace(todo, strategy=rule), "made", None)
+    gains = priced(traded)
+    for count, said in ((2, None), (3, "not reproduced")):
+        numbers = (Stated(Measure.TRADES, D(count), D(0)),)
+        on_file = (rule, "a planted author", BOEING, START, DAY - timedelta(2))
+        monkeypatch.setattr(
+            reproduce, "FIGURES", (Figure(*on_file, Fill.CLOSE, numbers, Hand.AUTHOR),)
+        )
+        if said is None:
+            assert len(gains) == 2 and montecarlo.priced(tmp_path)(traded) == gains
+        else:
+            with pytest.raises(ladder.FAILED, match=said):
+                montecarlo.priced(tmp_path)(traded)
 
 
 def test_a_line_missing_from_history_is_a_named_fault_never_a_stop(tmp_path: Path) -> None:
