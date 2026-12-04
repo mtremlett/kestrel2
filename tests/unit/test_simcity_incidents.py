@@ -587,3 +587,18 @@ def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
         simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+
+
+def test_a_client_id_the_gateway_still_holds_is_never_met_and_without_the_close_wait_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """1 December: the gateway said 326 at an order; a conversation ends on the gateway's close."""
+    event = ((simcity_incidents.ID_FREED, simcity_incidents.client_id_kept),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.ID_FREED not in str(result.broken)
+    assert simcity_incidents.ID_FREED in result.census["day.run"]
+    monkeypatch.setattr(paper, "_drain", lambda _link: None)  #: the desk hangs up and walks away
+    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.ID_FREED in broken for broken in result.broken)
