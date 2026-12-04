@@ -167,10 +167,12 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_set_epon.EPON)
     rows = [json.loads(x) for x in (tmp_path / "ladder" / "EPON.jsonl").read_text().splitlines()]
     assert [r["cell"][0] for r in rows] == list(found)
-    #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step
-    off = {r["cell"][0] for r in rows if "error" in r}
-    assert off == set(found) - set(EPONYMOUS_PUBLISHED)
-    assert all("no published rule on file" in r["error"] for r in rows if "error" in r)
+    #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step, and a
+    #: rule with an author's figure on file for its reproduction: the author's market, unheld here
+    figured = {f.strategy: f"{f.line.symbol}: no bars are held" for f in reproduce.FIGURES}
+    why = {r["cell"][0]: r["error"] for r in rows if "error" in r}
+    assert set(why) == set(found) - set(EPONYMOUS_PUBLISHED) | set(figured)
+    assert all(figured.get(rule, "no published rule on file") in e for rule, e in why.items())
 
 
 def test_a_catalogue_row_with_no_python_file_is_listed_through_its_spec_not_refused(

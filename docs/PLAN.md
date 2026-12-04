@@ -720,7 +720,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Step 2 (#3067): order recorded, no code. Remains: side-aware restop.move (a zoo-held line's stop moves, the desk's untouched), then Order carrying the rule's level, then each rule in desk/intraday.py declaring one; behind money-fees-measured.
-      {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
+      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096): one card naming the ten `stop_under` callers first. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
       least 3 pounds, a US one at least 1 dollar), so a one-share zoo trade of IITU (34.66) pays 6 pounds a round trip,
@@ -1250,7 +1250,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       first: on monthly bars the rule buys at the close of the first month-end over the ten-month average,
       not a month later
       {id: money-faber-month-end; files: desk/eponymous_faber_tactical.py, tests/unit/test_eponymous_faber_tactical.py; check: tests/unit/test_eponymous_faber_tactical.py::test_a_monthly_line_buys_at_the_first_month_end_over_the_average}
-- [ ] **The deep run's locked-store promise holds in every world** (O227 (a), coordinator 543, 4 Dec): the night
+- [x] **The deep run's locked-store promise holds in every world** (O227 (a), coordinator 543, 4 Dec): the night
       of 3-4 Dec ended SIMCITY RED, BROKEN: "a store another writer holds refuses the round by name, loses nothing,
       serves the next" in 1 world of 20 (world 13), the second red night running. Find why world 13 breaks it
       (desk/incidents/locked.py: the round must be refused by name with nothing landed, and the next run go
@@ -1258,7 +1258,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       DATA by request and stop. Gate, written first: world 13's seed lives the locked night and the
       promise holds
       {id: money-locked-world-13; files: desk/incidents/locked.py, desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_locked_store_promise_holds_in_world_13}
-- [ ] **The deep line names every part of the night's run** (O227 (c), coordinator 543, 4 Dec; Phase 3's "one
+- [x] **The deep line names every part of the night's run** (O227 (c), coordinator 543, 4 Dec; Phase 3's "one
       deep run each night"): the line SimCity's command prints names the stress scenarios, the rungs' null and
       power calibration, the round trip of every order type through the pretend broker and, on a weekend, the
       deliberate breaks of the money path: each by its result, or "not built" when it is not, never left out.
@@ -1272,7 +1272,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       high is already summed, and the one pre-trade gate refuses every new desk entry while the fall is at or past it;
       stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
       Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
-      {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
+      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Remains: gate refusal (`_within_fall` in orders_parts2.py: 1499 passes, 1500 refused, sales pass), re-pin the golden with its DECISIONS entry, retire PEAK_FALL. {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
 - [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
@@ -1310,13 +1310,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
       {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
-- [ ] **The Mansfield rule's US index is read from the references** (DATA's request 65 of 22 Nov in STATUS, #1634;
+- [x] **The Mansfield rule's US index is read from the references** (DATA's request 65 of 22 Nov in STATUS, #1634;
       coordinator 551: held 12 days in no lane's book, so data-isa-twins, stamp duty and lifecycle could not finish):
       desk/trend.py names SPY as the US index line (INDEX); SPY and QQQ leave LINES and stay only in lines.REFERENCE, so
       the trend rule reads its index line from REFERENCE, never LINES. Gate, written first: with SPY absent from LINES
       and present in REFERENCE, the US index line is still found and read through the one price door
       {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
-- [ ] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
+- [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
       lived days ended with the book unlike the broker. Each such day is counted by cause and a world above the limit
       is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
