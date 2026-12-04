@@ -736,3 +736,17 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-04 - `_stand_down` stays until every collecting path judges gaps (#2971)
 - Options for `book._compare`: (a) make lines and settings required on `collect` and thread them through `reconcile` and its callers (files outside the claim); (b) keep `_stand_down`'s loop. Taken (b) for now: deleting it before every path judges would leave a gapped sale unjudged. Owed: the named check, and PAPER's `conformance_parts` passing lines, settings and tell (R-MONEY-86).
+
+### 2026-12-04 - incubation is its own side of the book (money-incubation-side, #2978, #2997)
+- Options for where INC lives: `desk/book.py`, re-exported from `desk/incubation.py` (taken: the book cannot import incubation without a cycle), or `orders.py` (outside the claim).
+- Options for incubation's loss limit: zero standing (rejected by blind review: a gate that cannot fail); the desk's standing (spends the desk's loss); its own closed trips' loss on the last closing day this week and the week's (taken). Open marks are not counted: exposure is bounded by two 250-pound positions under stops. #2978 first kept the desk's loss standing, the stricter option, until the record carried an inc part; #2997 gave inc its own standing.
+- The record's columns stay own and zoo: incubation pounds sit in the day record's whole-book profit only (B6, never evidence). The inc profit part in `day_money` waits (R-MONEY-87).
+
+### 2026-12-04 - the zoo-side's third column not built (money-zoo-costs-apart, #2987)
+- Options: a third typed side with its own record column, or incubation on the desk's side. Taken the desk's then, the fail-safe (the limit counts it in the desk's loss, never lowering it), on his 13 Nov "always go with recommended"; #2997 later made incubation its own side, so this is settled.
+
+### 2026-12-04 - the zoo's stops: measure, then hold the build (money-zoo-stops, #2999)
+- Options: build ATR and chandelier stops now (a), or land the measure and hold (b). Taken (b), his "always go with recommended"; the evidence is in DECISIONS (66 exits by the rule's own sale, 0 by a stop). The zoo-own-side box (desk/broker.py, paper.py) is unchanged.
+
+### 2026-12-04 - a gapped line is left out of a conformance plan (R-RUNNER-589, #2976)
+- Options: a scenario red on the 3 Dec code, or red with the handling removed. Taken the latter, as the request directs: main already refuses a line under the stop of its close, and the scenario is red with `orders._above_stop` removed.
