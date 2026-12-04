@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -90,15 +91,40 @@ def opened(register: Path, question: str) -> None:
         trials.ask(register, question)
 
 
+def hours_left(done: int, total: int, seconds: float) -> float | None:
+    """The hours the cells not yet done will take at the rate so far; None before any is done."""
+    return (total - done) * seconds / done / 3600 if done and seconds > 0 else None
+
+
+def tick(progress: Path, cells: int, now: float, total: int) -> str:
+    """Add the cells a worker has finished to the pass's progress file (one row of time and
+    cells, the first row its start) and say the pass's cells done, rate and hours left (A4)."""
+    with progress.open("a", encoding="utf-8") as rows:
+        rows.write(f"{now} {cells}\n")
+    with progress.open(encoding="utf-8") as rows:  # a line at a time: one row a ticker
+        first, *rest = (row.split() for row in rows)
+    done, seconds = sum(int(row[1]) for row in rest), now - float(first[0])
+    left = hours_left(done, total, seconds)
+    rate = f"{done / seconds:.2f} cells/s, {left:.1f} h left" if left is not None else "no rate yet"
+    return f"trawl {progress.stem}: {done}/{total} cells, {rate}"
+
+
 def work(
-    path: Path, kept: Path, cells: Mapping[Line, tuple[Cell, ...]], lines: Sequence[Line]
+    path: Path,
+    kept: Path,
+    cells: Mapping[Line, tuple[Cell, ...]],
+    progress: Path,
+    lines: Sequence[Line],
 ) -> None:
     """A worker's work: each ticker's bars read once from the history database at path, its
-    cells run on them, each outcome kept in the ticker's journal as it finishes."""
+    cells run on them, each outcome kept in the ticker's journal as it finishes, and the
+    pass's progress said after each ticker."""
     read = sweep.reader(path)
+    total = sum(len(made) for made in cells.values())
     for line in lines:
         sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
         batch.run(cells[line], read, sweep.journal(kept, line))
+        sys.stderr.write(tick(progress, len(cells[line]), time.time(), total) + "\n")
 
 
 def home(kept: Path, preset: presets.Preset) -> Path:
@@ -124,8 +150,10 @@ def run(
         trials.enter(register, question, names)
     mine = home(kept, preset)
     mine.mkdir(parents=True, exist_ok=True)
+    progress = mine.with_suffix(".progress")
+    progress.write_text(f"{time.time()} 0\n", encoding="utf-8")
     with sweep.alone(mine):
-        return go(list(made.cells), partial(work, path, mine, made.cells))
+        return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
 def main(argv: Sequence[str]) -> None:

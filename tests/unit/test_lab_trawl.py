@@ -42,3 +42,15 @@ def test_a_lost_register_beside_kept_runs_is_never_begun_again(tmp_path: Path) -
     folders = [str(tmp_path / n) for n in ("store", "kept", "data")]
     with pytest.raises(RuntimeError, match="earlier runs"):
         trawl.main(["quick", *folders])
+
+
+def test_a_pass_reports_cells_per_second_and_its_eta(tmp_path: Path) -> None:
+    progress = tmp_path / "quick.progress"
+    progress.write_text("1000.0 0\n", encoding="utf-8")
+    first = trawl.tick(progress, 10, 1010.0, 100)  # 10 cells in 10 s: 1 a second, 90 s left
+    second = trawl.tick(progress, 40, 1030.0, 100)  # 50 in 30 s: 60 cells left at 1.67 a second
+    assert first == "trawl quick: 10/100 cells, 1.00 cells/s, 0.0 h left"
+    assert second == "trawl quick: 50/100 cells, 1.67 cells/s, 0.0 h left"
+    assert trawl.hours_left(10, 100, 10.0) == 90 / 3600
+    assert trawl.hours_left(50, 100, 30.0) == 30 / 3600
+    assert trawl.hours_left(0, 100, 5.0) is None
