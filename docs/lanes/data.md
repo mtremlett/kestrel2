@@ -87,6 +87,15 @@ Options: add a report line, or stay silent. Silent keeps the output the runner a
 
 Decided: the receipt is append-only, with no second file: each line carries what the call saw, one append says both, and the next call reads the last whole line from the file's tail (yesterday's file at midnight). A line torn by a kill is skipped, so arrivals are said again, never lost. Options: a lock file, a retry, an in-place write, or no second file; chose none (pattern 19, A2 less code, no lock, no retry). The in-place write was tried first and could still be refused, and readers lose atomicity (coordinator's blind review, CHANGES e4b59eb2). Accepted, repeats only and never a loss: a line over 32 KB, the first call after deploy (old lines carry no held), a clock set back across midnight.
 
+### 2026-12-04 — the roll searches hot bars by key (DATA, #3146, #3156)
+
+The keeper's roll hung because SQLite's planner scanned all 12.5 million hot bars for every roll (65 s cold; 17 rounds ended at 240 s). Options: a second-writer hold (not the cause: the long database's write is already bounded by WAIT); a smaller roll window (kept as the next step if 14 s under load is too slow); `CROSS JOIN` in `keeper_live.NEW` to fix the join order, held lines first, each searched by primary key and `at` (chosen: 14 s on the same real data, same 100 rows; a test reads the query plan and fails on the old query). #3156 adds the box's named check, a second writer holding the hot lock does not hold the roll. Pattern 13's third fix to this file: the coordinator writes the FAILURE_PATTERNS line.
+
+### 2026-12-04 — London lines' kinds beside the stamp duty table (DATA, #3155)
+
+Each of the 24 London lines is a fund (12, exempt by regulation) or an exchange-traded note (12, nil as the law reads). Options: a new `Line` field (rejected: it would touch every constructor); two sets beside `STAMP_DUTY` (chosen). The held-back data-quality-broker-silence box is runner ops', not touched. His standing words: "always go with recommended".
+
+
 ## LADDER (until 13 November; since then GRID and RUNGS)
 
 ### 2026-11-13 — the ladder's unit of work: days only, the whole history, keyed by what it read

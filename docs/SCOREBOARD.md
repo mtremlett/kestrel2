@@ -693,6 +693,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed for the seven Leverage Shares ETPs.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper: ticked; the check named, no behaviour change.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2986 DATA scribe: folded six landed PRs (#2932 to #2959); documents only, no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the roll's plan fixed (hot bars searched by key, 65 s to 14 s) and pinned. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty partial: kinds for all 24 London lines pinned. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3156 DATA data-keeper-roll-hang ticked: a roll beside a second hot writer ends inside its budget. |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2587 DATA keeper receipt: append-only, no replace, readers never refuse the keeper. |

@@ -280,7 +280,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
-- [ ] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
+- [x] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
       rounds ended 'no end after 240 seconds' in `keeper_live.roll` today (08:06 .. 16:48), at minutes with no greenkeeper
       run (it ran 13:23 and 14:33 only), so the ticked box above did not find this holder. Reproduce first (A2): a test
       plants a second writer on the ATTACHed hot db, or a hot table grown past a day (NEW scanning it, pattern 26), and
@@ -515,7 +515,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
       {id: data-survivorship; files: lab/members.py, tests/unit/test_lab_members*.py; waits: 2026-12-04; check: tests/unit/test_lab_members.py::test_ftse350_past_members_are_recorded_and_the_bias_measured}
 - [ ] UK stamp duty and taxes confirmed line by line, in one table by instrument type
-      (NS-05): the table is built and the five London funds confirmed; still owed, the five
+      (NS-05): the table is built and the five London funds confirmed; #3155 pinned a kind (fund or note, nil) for all 24 London lines; still owed, the five
       London products seen on a contract note, the research list's London shares name by
       name, and Ireland's 1% (R-DATA-4). Re-scoped by coordinator 569: its run stopped because removing the
       default touches callers in 65 files; the removal is the box below, after this one (R-DATA-5)
