@@ -3703,3 +3703,13 @@ desk/book_parts2.py), a measurement only, while the figure EPON prices with is s
 which stays in the gate (failure pattern 21: a claim too narrow from the start).
 Check: gate: rungs-epon-first
 
+
+## 2026-12-04 - A fall of 15% from the high refuses every new desk entry; the golden run re-pinned (his ruling)
+His words (4 Dec 11:5x, AG-05 as amended): "at most 15% below the high", "limit drawdown with excellent use of stops". The one
+pre-trade gate (`orders.gate`, `_within_standing`) refuses a buy while the book's pounds below its high (`Standing.fall`) are at or
+past `Settings.peak_fall` of the capital (15%); sales and stops pass, the zoo keeps its own standing. The golden run
+(`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved, re-pinned as canon B5 asks: fills 68 to 30, round trips 34 to 15,
+the run's profit 1204.66 to 294.30 pounds, its costs 368.55 to 168.08; the market yardstick 783.73 unchanged. Why: the fixture's
+book falls past 15% of its capital below its high and then takes no new entry, so half its trades are never made. The figure is the
+fixture's, never evidence of an edge. Open: the 1,500-pound told alert (`day_told.PEAK_FALL`) still stands until day.py can drop it.
+Check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not

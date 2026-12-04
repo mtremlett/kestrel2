@@ -12,7 +12,7 @@ import pytest
 
 from desk import halt, orders
 from desk.lines import Line
-from desk.orders import Order, Refused, Settings
+from desk.orders import Order, Refused, Sale, Settings
 from desk.risk import Standing, fall_limit
 
 TEN_K = Settings(capital=Decimal(10_000))
@@ -34,6 +34,10 @@ def test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound
 ):
     assert fall_limit(_standing(fall=1499), TEN_K.capital, TEN_K.peak_fall) is None
     assert "fall limit" in str(fall_limit(_standing(fall=1500), TEN_K.capital, TEN_K.peak_fall))
+    orders.gate(_buy("A"), TEN_K, {}, _standing(fall=1499))
+    with pytest.raises(Refused, match="fall limit"):
+        orders.gate(_buy("A"), TEN_K, {}, _standing(fall=1500))
+    orders.gate(Sale("s-A", Line("A", "LSE", "GBP", 1), 5), TEN_K, {"A": 5}, _standing(fall=9_000))
 
 
 def test_the_gate_refuses_past_a_loss_limit_or_a_fifth_new_line_and_buys_under_all_three() -> None:

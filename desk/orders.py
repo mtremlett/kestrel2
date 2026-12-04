@@ -33,7 +33,7 @@ from desk.orders_parts import (
 )
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
-from desk.risk import Standing
+from desk.risk import Standing, fall_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -343,6 +343,16 @@ def cost(order: Order) -> Decimal:
     return value + paid.commission + paid.currency + paid.uk_taxes
 
 
+def _within_standing(
+    order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
+) -> None:
+    """Refuses a buy past a loss limit, the day's new lines, or the fall from the book's high."""
+    _within_limits(order, settings, held, standing)
+    fallen = fall_limit(standing, settings.capital, settings.peak_fall)
+    if fallen is not None:
+        raise Refused(f"{order.order_id}: no buy past {fallen}")
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -374,7 +384,7 @@ def gate(
         return
     _above_stop(order)
     if standing is not None:
-        _within_limits(order, settings, held, standing)
+        _within_standing(order, settings, held, standing)
     if exposure is not None:
         _within_underlying(order, settings, exposure)
     if moves is not None:
