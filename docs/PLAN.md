@@ -2174,7 +2174,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
       average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
       {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
-- [ ] Four copied bodies in the rungs lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
+- [x] Four copied bodies in the rungs lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
       lab/block_box.py's _raise_stop and _forming imported from the money lane's breakout module (kept there by
       money-copied-bodies); lab/hand_choice.py's two equal mean; lab/intraday.py's _register (= lab/scalping.py's);
       lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a

@@ -1430,4 +1430,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2992 RUNGS his EMA_CROSS row in the spec book, 5 to 205 step 20, plateau centre 45/145 (box open: 5 rows wait on blocks).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3017 RUNGS set TRAWL built: trawl winners enter the ladder with their family's full trial count (rungs-trawl-ladder-set).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3051 RUNGS rungs-copied-bodies: four copied bodies merged into one each, gate test added, 7 lines fewer.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
