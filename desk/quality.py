@@ -265,6 +265,16 @@ Pull = Callable[
 Pulls = Sequence[tuple[Source, Pull]]  #: the sources in the order they are tried
 
 
+def _pulled(line: Line, span: str) -> bool:
+    """Whether a pull may fill the span: not daily (`gaps`), not a span the venue never supplies,
+    not a US hour (the archive's starts at :30; `rolled` builds it from five-minute bars)."""
+    return (
+        span != "daily"
+        and span not in OFFERED.get(line.symbol, ())
+        and (line.venue, span) != ("US", "1h")
+    )
+
+
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
     pulls in order, the broker first and the free archives behind it, the first answer written
@@ -273,7 +283,7 @@ def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
-            if span == "daily" or span in OFFERED.get(line.symbol, ()):
+            if not _pulled(line, span):
                 continue
             why = cell(path, line, span, now)
             if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
