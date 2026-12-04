@@ -1,8 +1,9 @@
 """hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
 (`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
 newest finished bar of each span read, daily and 1h (so a day like 3ANT's +43% is seen inside
-the day), each told him once by Telegram through `messenger.send`. An hour is said only once
-it is over, from the bars closed by then (B3).
+the day). Each round's new events go to him by Telegram in ONE message through `messenger.send`
+(O239, his 4 Dec "option c."): a line per ticker, its action, symbol and price alone, each event
+told once. An hour is said only once it is over, from the bars closed by then (B3).
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
 TP2, TP3 at 1R, 2R and 3R. While the trade is open the stop is a chandelier trail: the highest
@@ -15,16 +16,15 @@ Each line is told only its chosen rule's events (`lab.hand_choice`'s file, `CHOI
 home, read once on entry), each naming its luck-corrected chance (its walk kept in the file); a line
 with no rule, or none in the file, is named in the round's words. Every line is also told the zoo's
 daily rules on its daily bars (`intraday.ZOO_DAILY`, his 4 Dec: "the list of zoo strategies to
-provide me with buy/sell signals that i can use manually"), each labelled zoo and not proven; a zoo
+provide me with buy/sell signals that i can use manually"), each not proven; a zoo
 copy of a line's chosen rule is not said twice.
 It places nothing: it imports no broker, order, book or placing module. No rule here has passed
-the ladder, so every word ends by saying so (B6)."""
+the ladder, so every message opens by saying so (🧪, B6)."""
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -47,7 +47,7 @@ STOP_ATRS = 2  #: the first stop: entry less this many ATR(stop_rules.WINDOW)
 TRAIL_ATRS, TRAIL_WINDOW = 3, 22  #: the chandelier: highest high less 3 x ATR(22)
 READ_SPANS = (bars.DAILY, "1h")  #: the spans each line is read in: the day, and the hour
 Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
-UNJUDGED = "paper test, don't trade"  #: no rule here has passed the ladder (B6)
+UNJUDGED = "🧪 Signals"  #: a round's first line: no rule here has passed the ladder (B6)
 CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
 ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
 
@@ -85,7 +85,7 @@ class Event(Enum):
 
 
 TARGETS = (Event.TP1, Event.TP2, Event.TP3)
-MARKS = {Event.BUY: "🟡", Event.STOP: "🔴", Event.SELL: "🔴"}  #: a target reached: 🟢
+ACTIONS = ("BUY", "TP1", "TP2", "TP3", "SELL")  #: what he reads; a ticker's line: the last fired
 SIGNS = {"GBP": "£", "USD": "$"}
 
 
@@ -124,6 +124,7 @@ class Signal:
     levels: Levels
     trail: Decimal  #: the stop in force after this bar
     figure: str  #: what the rule's walk earned out of sample (`Chosen.figure`)
+    price: Decimal  #: the entry, a target, the trail hit, or a SELL's close
 
     @property
     def name(self) -> str:
@@ -134,22 +135,15 @@ class Signal:
         return f"hand {self.line.symbol} {self.rule} {self.span} {bought} {self.event.name}"
 
     @property
-    def words(self) -> str:
-        """What he reads in three short lines (his 4 Dec, O222): the event, its price, the bar
-        and so its age; the stop and targets; the rule, its proof, and that it is unproven."""
-        line, sign = self.line, SIGNS[self.line.currency]
-        lever = f" ({line.leverage}x)" if line.leverage > 1 else ""
-        prices = {Event.BUY: self.levels.entry, Event.STOP: self.trail}
-        price = (prices | dict(zip(TARGETS, self.levels.targets, strict=True))).get(self.event)
-        at = f" {sign}{_price(price)}" if price is not None else ""  #: a SELL: the rule's exit
-        targets = " / ".join(map(_price, self.levels.targets))
-        rule = re.sub(r"(?<=\d)_(?=\d)", "/", self.rule).replace("_", " ")  #: 20/10, zoo x
-        return (
-            f"{MARKS.get(self.event, '🟢')} {line.symbol}{lever} {self.event.value}{at} "
-            f"({self.span} bar {moment(self.day)})\n"
-            f"stop {sign}{_price(self.trail)} · targets {targets}\n"
-            f"rule {rule} · {self.figure} · {UNJUDGED}"
-        )
+    def action(self) -> str:
+        """What he does: BUY, TP1-3, or SELL (the trail hit, or the rule's own exit)."""
+        return "SELL" if self.event is Event.STOP else self.event.name
+
+    @property
+    def said(self) -> str:
+        """His one line for it (O239): the action, the ticker and the price, nothing else."""
+        sign = SIGNS[self.line.currency]
+        return f"{self.action:<4} {self.line.symbol} {sign}{_price(self.price)}"
 
 
 @dataclass(frozen=True)
@@ -169,14 +163,8 @@ class Found(NamedTuple):
 
 
 def _price(amount: Decimal) -> str:
-    """A level as he would type it: to the penny, or to four places under 10."""
-    return str(amount.quantize(Decimal("0.01") if amount >= 10 else Decimal("0.0001")))
-
-
-def moment(when: date) -> str:
-    """A bar's moment as he reads it: its weekday and day, an hour's start to the minute in UTC."""
-    day = f"{when:%a} {when.day} {when:%b}"
-    return f"{day} {when:%H:%M} UTC" if isinstance(when, datetime) else day
+    """A price as he would type it: to the penny, or to four places under 1."""
+    return str(amount.quantize(Decimal("0.01") if amount >= 1 else Decimal("0.0001")))
 
 
 def _plain(bar: Candle) -> Bar:
@@ -212,7 +200,7 @@ def _trade(
     )
     top, trail, reached = bought.close, levels.stop, 0
     day = whens[start]
-    yield Signal(line, rule, span, day, Event.BUY, day, levels, trail, figure)
+    yield Signal(line, rule, span, day, Event.BUY, day, levels, trail, figure, levels.entry)
     for n in range(start + 1, len(series)):
         bar, held = series[n], trail
         stopped = bar.low <= held
@@ -221,11 +209,13 @@ def _trade(
             near = series[n - TRAIL_WINDOW : n + 1]
             trail = max(trail, top - TRAIL_ATRS * stop_rules.atr(near, TRAIL_WINDOW))
         while reached < len(TARGETS) and bar.high >= levels.targets[reached]:
-            yield Signal(line, rule, span, day, TARGETS[reached], whens[n], levels, trail, figure)
+            hit = TARGETS[reached]
+            at = levels.targets[reached]
+            yield Signal(line, rule, span, day, hit, whens[n], levels, trail, figure, at)
             reached += 1
         if stopped or actions[n] is Action.SELL:
-            event = Event.STOP if stopped else Event.SELL
-            yield Signal(line, rule, span, day, event, whens[n], levels, trail, figure)
+            event, at = (Event.STOP, held) if stopped else (Event.SELL, bar.close)
+            yield Signal(line, rule, span, day, event, whens[n], levels, trail, figure, at)
             return
 
 
@@ -305,20 +295,35 @@ def _read(path: Path, line: Line, span: str, now: datetime) -> Sequence[Candle]:
     return bars.timed(path, line, span, EPOCH, now)
 
 
+def tell(records: Path, now: datetime, fired: Sequence[Signal], post: messenger.Post) -> int:
+    """A round's events not told before, in ONE message (O239) under their names together: first
+    `UNJUDGED` and the UK minute, then a line a ticker, the last of `ACTIONS` fired on it winning
+    (SELL over BUY). How many events it told; with none new, nothing is sent."""
+    told = {n for d in messenger.deliveries(records) for n in d.name.splitlines()}
+    fresh = [s for s in fired if s.name not in told]
+    if not fresh:
+        return 0
+    lines: dict[str, Signal] = {}
+    for signal in fresh:
+        held = lines.setdefault(signal.line.symbol, signal)
+        if ACTIONS.index(signal.action) > ACTIONS.index(held.action):
+            lines[signal.line.symbol] = signal
+    said = [f"{UNJUDGED} {venues.uk_time(now):%H:%M}", *(s.said for s in lines.values())]
+    names = list(dict.fromkeys(s.name for s in fresh))
+    messenger.send(records, now, "\n".join(names), "\n".join(said), post)
+    return len(names)
+
+
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
     """Each WATCHLIST line's newest events of each span by its chosen rule (`CHOICE` in
     `home`), and its daily bars by the zoo's (`zoo`), each once by its name; a line with no rule,
     a line or span the history database lacks, or a BUY refused for want of a stop, is named in
-    the words and never stops the rest (pattern 20). A message counts as sent when the door
-    itself took it. Lines read and missing count the daily bars."""
-    path, refused, sent = history_bars.database(home), list[str](), list[int]()
+    the words and never stops the rest (pattern 20). All go in one message (`tell`). Lines read
+    and missing count the daily bars."""
+    path, refused, fired = history_bars.database(home), list[str](), list[Signal]()
     lacked: dict[str, list[str]] = {span: [] for span in READ_SPANS}
     chosen = choices(home / CHOICE)
     unruled = [ln.symbol for ln in universe.WATCHLIST if not chosen.get(ln.symbol, UNRULED).rules]
-
-    def counted(text: str) -> int:
-        sent.append(post(text))
-        return sent[-1]
 
     for line, span in ((line, span) for line in universe.WATCHLIST for span in lacked):
         try:
@@ -331,12 +336,12 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
         for told in (mine, zoo(mine)) if span == bars.DAILY else (mine,):
             found = newest(line, series, now, told)
             refused += (f"{line.symbol} {r.rule}{said} ({r.why})" for r in found.refused)
-            for signal in found.signals:
-                messenger.send(records, now, signal.name, signal.words, counted)
+            fired += found.signals
+    sent = tell(records, now, fired, post)
     missing, hour = lacked[bars.DAILY], READ_SPANS[1]
     read = len(universe.WATCHLIST) - len(missing)
     return (
-        f"hand signals: {read} lines read, {len(sent)} events sent, {len(missing)} lines missing"
+        f"hand signals: {read} lines read, {sent} events sent, {len(missing)} lines missing"
         f"{': ' + ' '.join(missing) if missing else ''}"
         f"{f'; no {hour} bars: ' + ' '.join(lacked[hour]) if lacked[hour] else ''}"
         f"{'; no chosen rule: ' + ' '.join(unruled) if unruled else ''}"
