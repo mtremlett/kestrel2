@@ -17,12 +17,18 @@ from desk import book, day, keeper, paper, venues
 from desk.broker import Broker, Pretend
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
-from desk.lines import LINES, Line
+from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
 from desk.placing_parts import OVER, cancel
 from desk.running_notes import DAY
 from desk.store import Bar
 from desk.strategy import Action, Decision
+
+
+def known() -> tuple[Line, ...]:
+    """Every line a run may name: the desk's own and the reference ones it may never buy."""
+    return (*LINES, *(x for x in REFERENCE if x not in LINES))
+
 
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
@@ -70,7 +76,7 @@ def settle(
     own check then bars the run, naming it); an order the broker will not end is raised, named:
     the run then sends nothing."""
     done, held = list[str](), book.positions(root)
-    for line in (x for x in LINES if x.symbol in held):
+    for line in (x for x in known() if x.symbol in held):
         name = _named(line, today, f"conf8{line.venue.lower()}{stamp}")
         order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
         try:
@@ -201,7 +207,7 @@ def _send(side: Side, order: Order | Sale) -> str:
 def _gate(side: Side, run: Plan) -> str:
     """THE REFUSAL: a buy of a line no retail customer may buy goes to the desk's own gate
     (day._buy), which must refuse it, in its own words, before anything leaves; else an error."""
-    line = next(x for x in LINES if x.symbol == run.refusal.symbol)
+    line = next(x for x in known() if x.symbol == run.refusal.symbol)
     sent = day._buy(side.root, side.broker, run.refusal, line, NOT_SIZED, ROOM, run.today, None)
     if sent.blocker is not Blocker.GATE or sent.filled:
         raise ValueError(f"{sent.order_id}: the gate did not refuse it: {sent.reason}")
@@ -213,7 +219,7 @@ def _leave(side: Side, run: Plan) -> str:
     did = [f"cancelled {name}" for name in side.broker.cancel()]
     book.collect(side.root, side.broker)
     for symbol, shares in book.positions(side.root).items():
-        line = next(line for line in LINES if line.symbol == symbol)
+        line = next(line for line in known() if line.symbol == symbol)
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
     found, held = side.check(), book.positions(side.root)
