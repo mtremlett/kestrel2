@@ -370,10 +370,10 @@ def test_files_with_windows_line_endings_never_rise() -> None:
 #: his name for himself in a ruling's text, assembled so this source is never read as one
 _HIS = "h" + "is"
 #: a section that quotes or cites his ruling: his ruling, words, yes or approval, his
-#: quoted words, or his ruling dated (his 15 Nov, his Thu 3 Dec)
+#: quoted words, or his ruling dated in any month (his 15 Nov, his Thu 3 Dec, his 5 Jan)
 RULING = re.compile(
     rf"\b(?:{_HIS}|operator'?s) (?:ruling|words|yes\b|approval|[\"“]"
-    r"|(?:[a-z]{3} )?\d{1,2} (?:nov|dec)\b)",
+    r"|(?:[a-z]{3} )?\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)",
     re.IGNORECASE,
 )
 #: the line that names a ruling's check, and the three kinds of name it may hold

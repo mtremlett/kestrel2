@@ -3595,4 +3595,7 @@ Sundays (his ruling)" with no Check failed "rulings with no named check: 99 on m
 `Check: tests/unit/test_day.py::test_the_zoo_trades_on_sundays` it failed "defines no
 test_the_zoo_trades_on_sundays"; with `Check: gate: zoo-sundays`, "is no box of docs/PLAN.md"; removed, green.
 Four rulings given their checks (EPON's wait, the pinned tools, the loss limits, the named hole): 95 owed.
+A blind review found a dated ruling matched only November and December: a planted "his 5 Jan" ruling with no
+Check passed. Every month now counts; the plant failed "new: ['## 2099-01-05 - plant']", removed, green. Debt:
+`Check: drive: <name>` is taken by name, the drives being outside the repository.
 Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
