@@ -35,6 +35,7 @@ from decimal import localcontext
 from pathlib import Path
 
 from desk.lines import Line
+from desk.spans import DAILY, SPANS
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, _run
 from lab import grid, rulebook
@@ -50,21 +51,33 @@ class Cell:
     line: Line  #: the ticker on its venue, with its facts
     start: date  #: the first day whose buys belong to the cell
     end: date  #: the last bar the rule is shown
+    span: str  #: the bars' timeframe, one the store holds: a 1h result is never a daily one
 
-    def __init__(self, strategy: str, line: Line, start: date, end: date) -> None:
+    def __init__(
+        self, strategy: str, line: Line, start: date, end: date, *, span: str = DAILY
+    ) -> None:
         if not isinstance(line, Line):
             raise TypeError(f"a cell names a Line, not {type(line).__name__} {line!r}")
         if strategy not in STRATEGIES:
             rulebook.rule(strategy)  #: refuses a name the rule book does not know
+        if span not in SPANS:
+            raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
         if end < start:
             raise ValueError(f"{line.symbol} on {line.venue}: a window that ends before it starts")
-        made = (("strategy", strategy), ("line", line), ("start", start), ("end", end))
+        made = (
+            ("strategy", strategy),
+            ("line", line),
+            ("start", start),
+            ("end", end),
+            ("span", span),
+        )
         for field, value in made:
             object.__setattr__(self, field, value)
 
     def __str__(self) -> str:
         on = f"{self.line.symbol} on {self.line.venue}"
-        return f"{self.strategy} on {on}, {self.start} to {self.end}"
+        text = f"{self.strategy} on {on}, {self.start} to {self.end}"
+        return text if self.span == DAILY else f"{text} ({self.span} bars)"
 
 
 @dataclass(frozen=True)
@@ -197,13 +210,13 @@ def _data_version(bars: Sequence[Bar]) -> str:
 
 #: Each (line, end) hashed once: the bars object it was hashed from, its length, the digest.
 #: Another bars object for the same line (a placebo's) is not the same bars: it is hashed again.
-_HASHED: dict[tuple[Line, date], tuple[Sequence[Bar], int, str]] = {}
+_HASHED: dict[tuple[Line, date, str], tuple[Sequence[Bar], int, str]] = {}
 
 
 def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     """The data version of `read`, the bars shown up to the cell's end, hashed once per
     (line, end) while the same bars are asked about; the digest is the same as hashing anew."""
-    at = (cell.line, cell.end)
+    at = (cell.line, cell.end, cell.span)
     memo = _HASHED.get(at)
     if memo is not None and memo[0] is bars and memo[1] == len(bars):
         return memo[2]
