@@ -3068,7 +3068,7 @@ before. A hole no one named, and any hole in a market line, still refuses the se
 named hole is left out whole, its unnamed holes with it). Lines are left out by their data, never
 their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
 keeps filling: a named day later filled is held, and the next run judges the line again.
-Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
+Check: `tests/unit/test_lab_ladder_sets.py::test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
 ## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
 After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
 stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
@@ -3237,6 +3237,7 @@ same way; it replaces nothing but the PC's missing system files. **Measured:** d
 a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
 test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
 `test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+Check: tests/guards/test_pinned_tools.py::test_the_check_runs_the_pinned_tools
 
 ## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
 He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
@@ -3345,6 +3346,7 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
+Check: tests/scenes/test_scenes.py::test_golden_run_replays_the_fourteen_months_to_the_penny
 
 ## 3 Dec - the fees measured at the paper account: the model's London fee is the plan's (MONEY lane, money-fees-measured)
 
@@ -3575,4 +3577,25 @@ need EPON's verdicts, and the trawl, gap, leveraged and holding sets judge other
 boxes that change or prove how an EPON cell is judged: rungs-faults-not-answers (6,788 market FAULTs), rungs-reproduce
 (the engine reproduces a published figure) and rungs-copied-bodies (the judge's own code). Chosen (b): the runner's
 gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a check, not a memory (Part C).
+Amended the same day (coordinator 539, 09:5x): (b) deadlocked on rungs-faults-not-answers, whose code is all built
+(#1865, #2551) and which ticks only on an EPON run under 1% FAULT, so a gate waiting for it never opens (pattern 20).
+Its input gaps are mended: EPON's pre-flight passes on the real store (0 unnamed gaps, 137 lines left out named), so
+R-RUNGS-40 is closed. The gate keeps rungs-reproduce and rungs-copied-bodies (ticked); rungs-faults-not-answers ticks
+on the first EPON table after them, and job-ladder.hold lifts on rungs-reproduce, so his rule stands: no EPON before
+the boxes that judge it.
+Check: gate: rungs-epon-first
 
+## 2026-12-04 - G10: a ruling names its check (coordinator builder)
+His agreement G10: every register row names the check that fails on its breach. 100 sections here cited his
+ruling and 99 named no check that exists. `test_every_new_ruling_names_its_check` judges each `## ` section
+alone: one citing his ruling must carry `Check: tests/<file>.py::test_<name>` (file and function must exist),
+`Check: gate: <box-id>` (a docs/PLAN.md box) or `Check: drive: <name>`; those on main without one may fall,
+never rise, and any Check naming what does not exist fails. Driven (A7): a planted section "the zoo trades on
+Sundays (his ruling)" with no Check failed "rulings with no named check: 99 on main, 96 now; new: [the plant]"; with
+`Check: tests/unit/test_day.py::test_the_zoo_trades_on_sundays` it failed "defines no
+test_the_zoo_trades_on_sundays"; with `Check: gate: zoo-sundays`, "is no box of docs/PLAN.md"; removed, green.
+Four rulings given their checks (EPON's wait, the pinned tools, the loss limits, the named hole): 95 owed.
+A blind review found a dated ruling matched only November and December: a planted "his 5 Jan" ruling with no
+Check passed. Every month now counts; the plant failed "new: ['## 2099-01-05 - plant']", removed, green. Debt:
+`Check: drive: <name>` is taken by name, the drives being outside the repository.
+Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check
