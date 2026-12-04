@@ -37,8 +37,8 @@ def test_a_pass_enters_every_setting_as_a_trial_before_it_runs(tmp_path: Path) -
 
 
 def test_a_lost_register_beside_kept_runs_is_never_begun_again(tmp_path: Path) -> None:
-    (tmp_path / "kept" / "quick").mkdir(parents=True)
-    (tmp_path / "kept" / "quick" / "AAA.jsonl").write_text("{}\n")
+    (tmp_path / "kept" / "standard").mkdir(parents=True)
+    (tmp_path / "kept" / "standard" / "AAA.jsonl").write_text("{}\n")
     folders = [str(tmp_path / n) for n in ("store", "kept", "data")]
     with pytest.raises(RuntimeError, match="earlier runs"):
         trawl.main(["quick", *folders])

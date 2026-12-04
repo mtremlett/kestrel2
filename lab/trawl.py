@@ -101,6 +101,11 @@ def work(
         batch.run(cells[line], read, sweep.journal(kept, line))
 
 
+def home(kept: Path, preset: presets.Preset) -> Path:
+    """The folder of one preset's journals; the one register serves every preset."""
+    return kept / preset.name.lower()
+
+
 def run(
     book: Mapping[str, Spec],
     preset: presets.Preset,
@@ -117,10 +122,10 @@ def run(
     for question, names in made.trials.items():
         opened(register, question)
         trials.enter(register, question, names)
-    home = kept / preset.name.lower()
-    home.mkdir(parents=True, exist_ok=True)
-    with sweep.alone(home):
-        return go(list(made.cells), partial(work, path, home, made.cells))
+    mine = home(kept, preset)
+    mine.mkdir(parents=True, exist_ok=True)
+    with sweep.alone(mine):
+        return go(list(made.cells), partial(work, path, mine, made.cells))
 
 
 def main(argv: Sequence[str]) -> None:
@@ -131,10 +136,11 @@ def main(argv: Sequence[str]) -> None:
         parser.add_argument(name, type=lambda folder: Path(folder).resolve())
     args = parser.parse_args(argv)
     register = args.data / "trawl.trials.jsonl"
-    journals = args.kept / args.preset
     if not register.exists():
-        if journals.exists() and any(journals.iterdir()):  # kept runs, no count: never begin again
-            raise RuntimeError(f"trawl: {register} is missing but {journals} holds earlier runs")
+        if held := [
+            h for p in presets.Preset if (h := home(args.kept, p)).exists() and any(h.iterdir())
+        ]:
+            raise RuntimeError(f"trawl: {register} is missing but {held[0]} holds earlier runs")
         trials.start(register)
     now = datetime.now(UTC)
     lines = tuple(dict.fromkeys((*SpecRule.declared.universe, *sweep.held(args.store))))
