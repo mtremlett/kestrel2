@@ -11,3 +11,4 @@
 "lab/transfer.py" = "the grid's transfer study: a rule's settings fitted on one line at the centre of a plateau, never a lone peak, and scored on every other line the store holds; the result labelled PRE-REVIEW"
 "lab/presets.py" = "the trawl's presets: how many values of a row's ranges a pass tries (quick, standard, thorough, exhaustive), spread evenly and seeded, crossed with his stop overlays, refused by name over 100,000 settings"
 "lab/trawl.py" = "the trawl's pass: every row of the spec book at a preset's settings on its declared lines and the store's, each setting entered as a trial before its cell runs, through the auto-tune"
+"lab/trawl_board.py" = "the trawl's board: of a row's settings on one line, the plateau's centre judged after costs (deflated Sharpe, yearly flag, worst fold, the desk's engine run again) or the reason there is none, written to trawl-winners.json for the ladder"
