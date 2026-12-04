@@ -3542,3 +3542,27 @@ So the desk's shares and stops cannot be kept untouched from inside `conformance
 **Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
 typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
 the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+
+## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
+
+His Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper money". Measured first (A2) from
+`ledger.csv` since 30 Nov, read-only: 148 zoo fills over four days (37, 40, 50, 21), five rules, 66 round trips, 11 buys
+still open.
+- **Exits by kind: its rule's sale 66, its stop 0** (no `-stop` fill in the ledger for any order since 30 Nov). The 10%
+  stop never fired, so the stop's level is not what lost the money.
+- **Prices, one share a trade, in each line's own currency before costs:** vwap_reversion_5m +45.36 (23 trips, 7 losers),
+  opening_range_15m +11.26 (25, 13), rsi2_scalp_5m +9.27 (1), micro_pullback_5m -4.20 (13, 8 losers), ema_cross_5m -0.52
+  (4, 4 losers): about +61 in all.
+- **Costs, from `records.csv`:** commission 73.36, 138.65, 106.01 and 33.66 on 30 Nov, 1, 2 and 3 Dec (351.68 in all, the
+  desk's own orders in it) beside the zoo's prices of about +61. The loss is the fee floor on one-share trades (a
+  London leg at least 3 pounds, `orders_parts.FEES`), not the stops: a 5-minute rule's round trip of a 35-pound share
+  pays 6 pounds for a move of pence.
+
+**Decided** (his "always go with recommended"): options (a) build per-rule ATR(14) stops, chandelier trails and session
+flats now; (b) land the measure and hold the build. **(b).** An ATR stop sits closer than 10%, so on this evidence it
+would only fire more often, each stop sale paying a fee floor and stop slippage (`STOP_SLIPS`) on one-share trades, and
+no loss it would have saved is in the ledger. The stop is also set where this claim cannot reach: `orders.stop_under`
+(sizing), `restop.move` (re-derives 10% under each fill, so a per-order level is overwritten) and `book`. No stop is
+loosened. **Remains:** the build (a per-rule level carried on the order and kept by `restop`, claim `desk/orders.py`,
+`desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
+smaller than a rule's edge; the zoo stays a machinery test (B6).
