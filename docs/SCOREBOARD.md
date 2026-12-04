@@ -943,6 +943,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2994 grid-trawl-board built, 2 tests, one new module. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3001 grid-trawl-eta built: a pass reports its rate and hours left. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3013 grid-trawl-generic built, generic board beside ticker winners, labelled. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3194 grid-transfer-reproductions done; a reproduced rule can now pass the transfer rung. |
 
 ### RUNGS
 
