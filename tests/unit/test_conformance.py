@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,7 +34,6 @@ from desk.spans import Five
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
-D5 = Decimal(5)
 MON, FRI = datetime(2026, 11, 16, 10, 5, tzinfo=UTC), date(2026, 11, 13)
 ISF, VUAG, SPY = (next(x for x in LINES if x.symbol == s) for s in ("ISF", "VUAG", "SPY"))
 FX = {"GBP": Decimal(1), "USD": Decimal("0.8")}
@@ -238,19 +236,14 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
 
 
 def _desk(
-    shares: int = 5,
-    *,
-    moves: bool = False,
-    stops: bool = True,
-    holds: bool = True,
-    kind: str = "STP",
+    shares: int = 5, *, moves: bool = False, stops: bool = True, holds: bool = True
 ) -> Callable[[paper.Door], paper.Account]:
     """The account as the gateway gives it: the desk holds VUAG, and its
     stop rests; read again after the run, a holding of the desk's has moved, or not."""
     held = [paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares))][: int(holds)]
     left, at = Decimal(shares), Decimal(100)
     stop = paper.Resting(
-        "1", "9", "222", "DU1", "VUAG", "SELL", left, kind, "3", "d", "P", left, at
+        "1", "9", "222", "DU1", "VUAG", "SELL", left, "STP", "3", "d", "P", left, at
     )
     reads = iter(
         [
@@ -425,12 +418,12 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
     assert len(list(root.glob("trades-london-*"))) == 2
 
 
-def test_beside_a_desk_holding_it_trades_its_line_ends_flat_and_names_a_holding_moved(
+def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_holding_moved(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # the desk has a working order on VUAG, the line that traded most: the run is on ISF
+    # the desk has an order on VUAG, the line that traded most, then holds it: the run is on ISF
     broker = _world(monkeypatch)
-    monkeypatch.setattr(paper, "whole", _desk(holds=False, kind="LMT"))
+    monkeypatch.setattr(paper, "whole", _desk(holds=False))  # an order working, nothing held
     assert _run(tmp_path, MON, "london") == 0
     assert "on ISF" in capsys.readouterr().out
     assert {i[9:] for i in broker.submitted()} == {
@@ -439,32 +432,22 @@ def test_beside_a_desk_holding_it_trades_its_line_ends_flat_and_names_a_holding_
         "conf3lse1005-ISF",
     }
     assert (broker.holdings(), book.positions(tmp_path / "conformance")) == ((), {})
-    # held under its stop, VUAG is traded beside the desk; a holding moved at the end is named
-    monkeypatch.setattr(paper, "whole", _desk(moves=True))
+    monkeypatch.setattr(paper, "whole", _desk(moves=True, stops=False))  # held; moved at the end
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
-    assert "on VUAG" in (said := capsys.readouterr().out)
+    assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
 
 
-def test_a_market_whose_every_plain_line_the_desk_holds_is_traded_beside_it_never_barred(
+def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     broker = _world(monkeypatch)
     both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
-    stops = tuple(
-        paper.Resting("1", "9", "222", "DU1", x.symbol, "SELL", D5, "STP", c, "d", "P", D5, D5)
-        for x, c in ((ISF, "2"), (VUAG, "3"))
-    )
-    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, stops))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
     assert _run_soak(tmp_path, MON, "london") == 0
-    assert "6 of 6 steps done on" in capsys.readouterr().out
-    assert broker.submitted()
-    # a working order that is no stop, on each plain line, is the one thing that bars it
-    working = tuple(replace(o, kind="LMT") for o in stops)
-    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, working))
-    assert _run_soak(tmp_path, MON + timedelta(minutes=30), "london") == 0
     said = capsys.readouterr().out
-    assert "nothing done, every plain line of the market has an order of the desk's" in said
+    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
+    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
     assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
 
 
@@ -500,10 +483,7 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
         return {"VUAG": 5} if root == tmp_path / "conformance" else real(root, *upto)
 
     monkeypatch.setattr(book, "positions", positions)  # an earlier run's buy, in its own book
-    for shares, said in (
-        (5, "an earlier run's own 5 still held"),
-        (3, "fewer than this run's own book 5"),
-    ):
+    for shares, said in ((5, "an earlier run's own 5 still held"), (7, "the run's own meet")):
         held = paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ())
         monkeypatch.setattr(paper, "whole", lambda _door=None, held=held: held)
         assert _run(tmp_path, MON, "london") == 1
@@ -565,65 +545,4 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "6 of 6 steps done on" in capsys.readouterr().out
-
-
-def _beside(desk: int, run: int) -> paper.Account:
-    """VUAG held by the desk (desk shares) and the run (run shares), each under its own stop."""
-    held = paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(desk + run))
-    stops = tuple(
-        paper.Resting(
-            c,
-            c,
-            c,
-            "DU1",
-            "VUAG",
-            "SELL",
-            Decimal(n),
-            "STP",
-            "3",
-            f"r{c}",
-            "PreSubmitted",
-            Decimal(n),
-            D5,
-        )
-        for c, n in (("222", desk), ("223", run))
-        if n
-    )
-    return paper.Account((held,), stops)
-
-
-def test_a_line_held_by_both_sides_is_read_by_each_from_its_own_stops_never_the_whole_account(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    listed, share, run = LISTED["VUAG"], conformance_tape.Share(frozenset()), paper.Door(223)
-    assert isinstance(listed, Listing)
-    both = _beside(5, 18)
-    mine = share.without(both)  # the run's door: its 18 and its stop, not the desk's stop
-    assert placing.on(mine, listed, run)[0] == 18
-    assert [o.client for o in mine.orders] == ["223"]
-    assert placing.on(both, listed, paper.Door(paper.DESK))[0] == 5  # a desk stop of 5, not 23
-    after = share.without(_beside(0, 18))  # the desk's stop fired mid-run: the run still has 18
-    assert placing.on(after, listed, run)[0] == 18
-    held = {"VUAG STK GBP": Decimal(5)}  # an earlier run's 18 on a held line: the desk's 5 remain
-    assert conformance_tape.share(both, {"VUAG STK GBP": 18})[0] == held | {}
-    assert clearance.differences(mine, LISTED, {}, LINES, run, {"VUAG": 18}) == ()
-    # the run's stop is no bar to the desk's sale; the desk's own working order still is
-    monkeypatch.setattr(paper, "read", lambda _door: both)
-    sale = Sale("s", VUAG, 5, session=FRI)
-    broker = placing.Paper(LISTED, HOME, lambda: MON, paper.Door(paper.DESK))
-    cancelled = list[dict[str, str]]()  # what the desk's sale cancels: its own side's stop only
-
-    def cancel(_self: placing.Paper, ids: dict[str, str]) -> dict[str, str]:
-        cancelled.append(ids)
-        return dict.fromkeys(ids, "Cancelled")
-
-    monkeypatch.setattr(placing.Paper, "_cancelled", cancel)
-    assert broker._before(listed, sale)[0] == 5
-    assert cancelled == [{"222": "r222"}]
-    idle = replace(both.orders[0], client="222", kind="LMT")
-    monkeypatch.setattr(
-        paper, "read", lambda _door: paper.Account(both.holdings, (idle, both.orders[1]))
-    )
-    with pytest.raises(Refused, match="open at the broker on VUAG"):
-        broker._before(listed, sale)
+    assert "6 of 6 steps done on VUAG" in capsys.readouterr().out

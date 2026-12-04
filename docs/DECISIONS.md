@@ -3566,23 +3566,3 @@ no loss it would have saved is in the ledger. The stop is also set where this cl
 loosened. **Remains:** the build (a per-rule level carried on the order and kept by `restop`, claim `desk/orders.py`,
 `desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
 smaller than a rule's edge; the zoo stays a machinery test (B6).
-
-## 2026-12-04 - PAPER: conformance beside the zoo, route (c) in `placing` (paper-conformance-beside-zoo)
-
-**Options.** (a) subtract a desk share read once at the run's start (rejected by #2789's blind review);
-(b) a line the zoo never takes (cannot serve US: the zoo holds all seven); (c) each side's shares read from its own
-stops, live, at every account read. **Decided (c)** (his "always go with recommended"; coordinator 535).
-Every buy goes with its stop and a line is left under one stop of its side's shares, so the shares a side's stops
-rest for (`reports.covered`) are that side's holding, read in the same snapshot as the account:
-- the run's door (`conformance_tape.Share`) takes the desk's and the zoo's stop shares off each holding and drops their
-  orders; a desk stop firing mid-run leaves the run's 18 read as 18 (no stale share);
-- the desk's and the zoo's door (`placing.on`) take the run's stop shares off, so a desk stop is sized 5, not 23;
-- `placing.Paper._before` ignores the run's stop (client 223, a stop to sell) so the desk's sale goes, cancelling only
-  its own stop; a desk order that is no stop still bars the line;
-- `tape.share` takes the desk's share as the broker's holding less the run's own book, so a failed run's leftover on a
-  held line never bars the next (overlap only when the broker holds fewer than the book); `_plain` bars a line only
-  for a working order of the desk's or zoo's that is no stop; `_moved` leaves the run's own shares out.
-**Risk named.** Between the run's stop being cancelled for its sale and the sale filling, the run's shares are under no
-stop, so a desk read in that moment counts them as the desk's; the window is inside one run step, and the desk's
-stop sizing is re-read at its own next send. Tests: the four #2912 findings in `test_conformance.py`
-(`test_a_line_held_by_both_sides...`, `test_a_market_whose_every_plain_line_the_desk_holds...`).

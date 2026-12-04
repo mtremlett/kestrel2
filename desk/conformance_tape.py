@@ -10,14 +10,14 @@ from __future__ import annotations
 import csv
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from datetime import time as hour
 from decimal import Decimal
 from itertools import islice
 from pathlib import Path
 
-from desk import paper, reports, venues
+from desk import paper, venues
 
 RUNS_HOME = "conformance"  #: its records' folder, beside the desk's (command.ROOT)
 MARKETS = {"london": "LSE", "us": "US"}  #: the command's word for each venue
@@ -41,48 +41,21 @@ def round_at(now: datetime, lead: int) -> bool:
     return any(start <= ahead < end or start <= at < end for start, end in ROUNDS)
 
 
-NEIGHBOURS = frozenset(
-    {str(paper.DESK), str(paper.ZOO_CLIENT)}
-)  #: the clients the run trades beside
-
-
-@dataclass(frozen=True)
-class Share(paper.Apart):
-    """THE RUN'S SHARE of an account it trades beside the desk and the zoo (a Door's apart): the
-    shares the desk's and the zoo's stops rest for are theirs, taken off each holding at every
-    read, and their orders are not seen. What is left of a line is the run's own, whoever sells
-    or buys on the other side meanwhile. Nothing is kept: it is read from the account each time."""
-
-    def without(self, account: paper.Account) -> paper.Account:
-        """The account less the desk's and the zoo's side of it."""
-        held = [
-            replace(
-                h, shares=h.shares - reports.covered(account.orders, h.name.split()[0], NEIGHBOURS)
-            )
-            for h in account.holdings
-        ]
-        orders = tuple(o for o in account.orders if o.client not in NEIGHBOURS)
-        return paper.Account(tuple(h for h in held if h.shares), orders)
-
-
 def share(
     raw: paper.Account, mine: Mapping[str, int]
 ) -> tuple[dict[str, Decimal], set[str], tuple[str, ...]]:
     """The desk's share of the account, read whole before the run: what it holds, by the
-    broker's name for each (what the broker holds less the run's own book, mine, by the
-    broker's name: an earlier run's leftover on a held line is its own, never the desk's), and
-    the lines (contracts) the desk's or the zoo's clients have an order working on that is no
-    stop to sell. A line the broker holds fewer shares of than the run's own book is named."""
-    held = {h.name: h.shares - mine.get(h.name, 0) for h in raw.holdings}
+    broker's name for each, and the lines (contracts) its own client has an order working on.
+    mine is the run's own book by the broker's name (an earlier run's holding is its own, not the
+    desk's, so it is no part of the share); a name both hold, in different shares, is named."""
+    held = {h.name: h.shares for h in raw.holdings if h.shares and h.name not in mine}
     overlap = tuple(
-        f"{n}: the broker holds {raw_held}, fewer than this run's own book {mine[n]}"
-        for n, raw_held in ((h.name, h.shares) for h in raw.holdings)
-        if n in mine and raw_held < mine[n]
+        f"{h.name}: the broker holds {h.shares}, this run's own book {mine[h.name]}; the desk's "
+        "share and the run's own meet on one line"
+        for h in raw.holdings
+        if h.name in mine and h.shares != mine[h.name]
     )
-    busy = {
-        o.contract for o in raw.orders if o.client in NEIGHBOURS and not reports.stop_to_sell(o)
-    }
-    return {n: s for n, s in held.items() if s}, busy, overlap
+    return held, {o.contract for o in raw.orders if o.client == str(paper.DESK)}, overlap
 
 
 def moved(held: Mapping[str, Decimal]) -> str:
