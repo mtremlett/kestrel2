@@ -370,3 +370,12 @@ Options: sample down to the budget, or refuse. **Decided** refuse, as `settings`
 ### 2026-12-04 — a cell's span defaults to daily, keyword-only (#2961)
 
 Options: a required argument (rejected: touches files outside the claim, 141 existing callers) or a daily default. **Decided** the default, keyword-only so positional unpackings stay typed. The span is part of the cell's key and of the data-hash memo.
+
+### 2026-12-04 — the trawl's pass and boards (#2981, #2994, #3001, #3013)
+
+Options and choices, each with his "always go with recommended":
+- Trial register: one question per row, `trawl <row>`, opened once and added to by later passes (options: one per pass, restarting each count; one for the whole trawl, over-correcting a row by other rows). Chosen per row. Each stop overlay is its own trial, since the engine has no overlay run yet and counting more only errs towards caution; a row with no ranges is one trial (#2981).
+- Progress: one empty marker file per ticker under the pass's lock (options: per-worker files, parent-reported); one writer a name, no content to corrupt (#3001).
+- Board: the winner's trial count is passed in as the whole family's (`trials.family`), not recomputed; the refusal when it is below the settings tried lives in the shared judge step, so ticker and generic boards refuse alike (#2994, #3013).
+- "Generic" needs at least 2 lines winning alone (options: a majority, or 2); took 2, the gate's "one line only". The pooled line is labelled ALL (#3013).
+- Restarting the grid week job and re-dating grid-week's wait is runner ops' alone, outside every claim here; left to them.

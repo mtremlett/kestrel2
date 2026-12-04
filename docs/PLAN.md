@@ -1628,26 +1628,26 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       book's filter blocks, seeded, under the same 100,000 budget, each set a trial (LAD-13). Gate: the
       combos are distinct, 3 to 5 long, and never more than the budget
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
-- [ ] TRAWL, the pass: `python -m lab.trawl <preset>` runs every row of the spec book at its preset's
+- [x] TRAWL, the pass: `python -m lab.trawl <preset>` runs every row of the spec book at its preset's (#2981; remains: stop overlays have no run of their own, non-daily spans wait on the cell reading Timed bars)
       settings, on its declared lines and on every line the store holds, at every span the row may trade.
       It goes through the fast engine under the auto-tune, a cell to a worker, each kept by code and data
       version so only what changed is re-run. Every setting is entered with `trials.enter` BEFORE the run
       (LAD-12, BT-08, BT-04). Gate: a two-row, two-line fixture pass enters every setting as a trial before
       the first cell runs
       {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_enters_every_setting_as_a_trial_before_it_runs}
-- [ ] TRAWL, progress and ETA: each pass logs cells done, cells per second, and the hours left for each
+- [x] TRAWL, progress and ETA: (#3001; remains: runner ops restart the grid week job, outside the claim) each pass logs cells done, cells per second, and the hours left for each
       preset at that rate. This is the measured number A4 needs before any GPU card: a GPU path is carded
       only if exhaustive needs more than a weekend on the CPU (LAD-10). Gate: a fixture pass
       reports its rate and an ETA that shrinks as cells finish
       {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_reports_cells_per_second_and_its_eta}
-- [ ] TRAWL, the board, ticker by ticker: `lab/trawl_board.py` reads a pass's cells. Each is judged after
+- [x] TRAWL, the board, ticker by ticker: (#2994; remains: callers feeding a pass's journals into surfaces, folds and the engine re-run) `lab/trawl_board.py` reads a pass's cells. Each is judged after
       costs, in-sample and out-of-sample side by side, on its worst fold (read from `lab.folds`), with a deflated
       Sharpe from its family's trial count. A winner is the plateau's centre (read from `lab.plateau`), never a lone
       peak. A daily Sharpe over 2 is flagged red and is never a winner. A winner is re-run on the desk's
       engine and must match. The board writes `trawl-winners.json` for the ladder (BT-10, LAD-04, LAD-08,
       BT-08, B2). Gate: a planted lone peak is refused, its plateau's centre wins
       {id: grid-trawl-board; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is}
-- [ ] TRAWL, the board, generic: one setting per rule and span judged on all its lines pooled, one Sharpe
+- [x] TRAWL, the board, generic: (#3013; remains: a caller must pass a walk, the engine re-run on the pooled surface and the whole family count) one setting per rule and span judged on all its lines pooled, one Sharpe
       for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
       (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
       {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
