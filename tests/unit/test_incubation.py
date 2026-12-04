@@ -151,3 +151,6 @@ def test_an_incubations_own_loss_is_judged_on_its_own_standing(tmp_path: Path) -
     lost = incubation.standing(tmp_path, wed)
     assert lost.day_loss == lost.week_loss > 0 and lost.new_lines == 0
     assert day_parts.standing(tmp_path, wed) == Standing(Decimal(0), Decimal(0), 0)
+    assert incubation.standing(tmp_path, date(2025, 11, 17)) == Standing(
+        Decimal(0), Decimal(0), 0
+    )  # a new week

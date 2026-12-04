@@ -49,18 +49,18 @@ def held(root: Path) -> dict[str, int]:
 
 def standing(root: Path, day: date) -> Standing:
     """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
-    the pounds its closed round trips lost on the last day one closed before today, and in today's
-    ISO week, after every cost, so the gate's loss limits stop it as they stop the desk; its new
-    lines are those it first bought today."""
+    the pounds its closed round trips lost on the last day one closed this ISO week before today
+    (none if none did, as the desk's), and over that week, after every cost, so the gate's loss
+    limits stop it as they stop the desk; its new lines are those it first bought today."""
     closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
+    this = day.isocalendar()[:2]
     made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
     for t in closed:
         if t.sell.day in made:
             made[t.sell.day] += t.profit
-    week = sum(
-        (m for d, m in made.items() if d.isocalendar()[:2] == day.isocalendar()[:2]), Decimal(0)
-    )
-    last = made[max(made)] if made else Decimal(0)
+    weekly = {d: m for d, m in made.items() if d.isocalendar()[:2] == this}
+    week = sum(weekly.values(), Decimal(0))
+    last = weekly[max(weekly)] if weekly else Decimal(0)
     new = {
         f.symbol
         for f in book.fills(root)
