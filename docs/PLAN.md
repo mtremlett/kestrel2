@@ -280,6 +280,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
+- [ ] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
+      rounds ended 'no end after 240 seconds' in `keeper_live.roll` today (08:06 .. 16:48), at minutes with no greenkeeper
+      run (it ran 13:23 and 14:33 only), so the ticked box above did not find this holder. Reproduce first (A2): a test
+      plants a second writer on the ATTACHed hot db, or a hot table grown past a day (NEW scanning it, pattern 26), and
+      the roll ends inside its budget or names the holder; the holder found from the code, never a longer timeout, a retry
+      or a sleep. A third fix on `keeper_live.roll` (G13): the session records the mechanism in FAILURE_PATTERNS 13
+      {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
@@ -1933,7 +1940,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
-- [ ] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
+- [x] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
       no lab module, so verdicts and the market beside them are price-only. Gate, written first: the lab's daily reader
       serves a line's total-return bars, a dividend day's close carrying the payout
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
@@ -1948,8 +1955,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the figure is on file), now claimed; Double 7 on SPY 1993-2007 made 140 trades vs the book's 153 with every return
       figure inside its margin: RUNGS decides by rule in DECISIONS (with its Check:) whether that reproduces, never by
       loosening a margin
-      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
-      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py;
+      Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
+      lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
+      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py,
+      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
