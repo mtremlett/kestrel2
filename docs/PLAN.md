@@ -280,6 +280,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
+- [ ] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
+      rounds ended 'no end after 240 seconds' in `keeper_live.roll` today (08:06 .. 16:48), at minutes with no greenkeeper
+      run (it ran 13:23 and 14:33 only), so the ticked box above did not find this holder. Reproduce first (A2): a test
+      plants a second writer on the ATTACHed hot db, or a hot table grown past a day (NEW scanning it, pattern 26), and
+      the roll ends inside its budget or names the holder; the holder found from the code, never a longer timeout, a retry
+      or a sleep. A third fix on `keeper_live.roll` (G13): the session records the mechanism in FAILURE_PATTERNS 13
+      {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
@@ -638,7 +645,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
       items still to be carded by the coordinator as their runner files free are (a), (c), (e), (f), (h). Gate, written first:
       a register row with no id is refused
-      {id: data-o231-register; files: tests/guards/test_o231_register.py, tests/guards/o231.tsv; after: runner-ready-from-plan, runner-approve-carried, runner-card-hourly; check: tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row}
+      {id: data-o231-register; files: tests/guards/test_o231_register.py, tests/guards/o231.tsv; after: runner-ready-from-plan, runner-train-no-wait, runner-card-hourly; check: tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1362,6 +1369,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       lived days ended with the book unlike the broker. Each such day is counted by cause and a world above the limit
       is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
+- [ ] **desk/orders.py split by concept: sizing, costs, stop levels** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
+      chain queues one box at a time. After EPON's gate, so tonight's chain keeps its files. Pure restructuring:
+      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: every caller
+      imports sizing, costs and stop levels from the concept's own module
+      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; after: rungs-epon-first; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
+- [ ] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
+      the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
+      orders split. Gate: the book's fills live in their own module
+      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1923,7 +1940,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
-- [ ] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
+- [x] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
       no lab module, so verdicts and the market beside them are price-only. Gate, written first: the lab's daily reader
       serves a line's total-return bars, a dividend day's close carrying the payout
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
@@ -1939,8 +1956,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       figure inside its margin: RUNGS decides by rule in DECISIONS (with its Check:) whether that reproduces, never by
       loosening a margin
       (Built, #3116, 4 Dec, O240 decided: Double 7's reproduces on the real store, 153 trades of the book's 153, through a WARM line (`Figure.warm`, the S&P 500 index held from 1983). Remains: (1) `lab/ladder_parts.py` `_made` hands `bars(f.warm)` beside `bars(f.line)` (R-RUNGS-60); (2) `lab/stress.py`, `lab/regime.py`, `lab/montecarlo.py`, `lab/transfer.py` pass the rule's reproductions to `rung.judge` (R-RUNGS-61); (3) then the check `test_every_published_rule_reproduces_its_authors_figure` can be written. RSI-2 and the others have no figure on file. Review notes, non-blocking: the empty-bars refusal has no test; a too-short warm history is not refused)
-      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
-      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py;
+      Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
+      lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
+      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py,
+      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
@@ -2429,6 +2448,19 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       register's. Gate, written first: a family of six beside a register of 400 is charged six
       {id: rungs-family-own-trials; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_preregistered_family_counts_only_its_own_trials}
 
+- [ ] **EPON runs in two hours, not five** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "do this as a top priority. can the ladder test run in parallel at all?". The pool already runs workers in parallel
+      (cores less two, fewer when free memory is short), so the 03:05-07:59 run of 4 Dec was bound elsewhere. Measure
+      first from that run (cells, seconds a cell, workers used, memory, the 1.2 GB EPON.jsonl re-read whole, pattern
+      26), then fix the largest cause at its source: a run reads its earlier verdicts once, by key, never the whole
+      file; a cell whose key is unchanged is never run again. Lands only when no EPON run is going. Gate: a planted
+      verdict file is read once by key, and an unchanged cell is not re-run
+      {id: rungs-epon-two-hours; files: lab/ladder_pool.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_pool.py; after: rungs-epon-first; check: tests/unit/test_lab_ladder_pool.py::test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells}
+- [ ] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
+      set would start on main now (the gate's open boxes, every input line held over its window, no hole, the pool
+      importable), naming each refusal, without running a cell; the runner calls it at each landing. Gate: a planted
+      gap and a planted open box are each named, and no cell runs
+      {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
+
 ## Phase 5 — the edge
 
 - [ ] Candidates through the ladder, leveraged index lines included
@@ -2647,15 +2679,13 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       red 8/9 then green 9/9; 9a0cdfd: the lane stop hook refuses an end while its own PR is red or checking unless it
       names its block, kestrel2_notes/hooks/drive_hooks.py red 28/29 then green 29/29; O235 (1), coordinator 551)
       {id: runner-one-session-landed; files: runner:runner.py, runner:slots.py, runner:runnerlane.py, drives:drive_fastcheck.py; check: drives:drive_fastcheck.py}
-- [ ] A blind APPROVE survives a merge of main (his 4 Dec): the train carries the approval to the new head when every
-      later commit is a merge of main and the PR's own files diff identically; anything else still needs a review; and it refuses a box PR whose
-      body has no Ticks: line naming its box. Its drive fails first on a planted merge-only head passed over, a planted
-      real change carried, and a planted box PR with Ticks: none
-      {id: runner-approve-carried; files: runner:train.py, drives:drive_approvecarried.py; check: drives:drive_approvecarried.py}
 - [ ] READY comes from the plan (his 4 Dec): an open box naming its files and check, its waits met and its files free of
       every open box's claim, is READY with no card written; a slot idle while such a box exists is recorded as a
-      fault (runner-card-hourly shows it). Its drive fails first on a planted lane with a startable box and 0 READY
-      {id: runner-ready-from-plan; files: runner:ready.py, drives:drive_readyplan.py; after: runner-one-session-landed; check: drives:drive_readyplan.py}
+      fault (runner-card-hourly shows it); a box whose change has a caller outside its files (main's import
+      graph, in code, in seconds, no model; data-stamp-duty met 65 callers only after its run; his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks") is
+      not READY, naming each. Its drive fails first on a planted lane with a startable box and 0 READY, and on a
+      planted box with two callers outside its files
+      {id: runner-ready-from-plan; files: runner:ready.py, drives:drive_readyplan.py, drives:drive_readycallers.py; after: runner-one-session-landed; check: drives:drive_readyplan.py}
 - [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
@@ -2667,6 +2697,32 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [x] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
+
+- [ ] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
+      clock; a named PR (the coordinator's line in one state file) goes next; a blind APPROVE survives a merge of main
+      and a commit touching only docs/PLAN.md (the patch-id of desk/ and lab/ paths alone; a planted .py change after
+      the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
+      Drive: three green PRs land in consecutive passes, none waits on a clock
+      {id: runner-train-no-wait; files: runner:train.py, drives:drive_approvecarried.py, drives:drive_trainnowait.py; check: drives:drive_trainnowait.py}
+- [ ] **A chained box starts on its predecessor's green branch, and no carry ever starts** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
+      runner-one-session-landed is ticked, yet on 4 Dec 155 runs ended handed, 3 landed, and carries still start
+      (MONEY-s1 carry money-zoo-stops 16:18): the session that opened a PR stays to landed; slots.take never starts a
+      carry. Drive: a planted chain of two has its second session within one pass of the first PR going green; a
+      handed PR gets no carry
+      {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
+- [ ] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
+      time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
+      30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
+      refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
+      started on, never ended by a later landing (jobrun "its code behind main"; B5). Drive: one idle box gives
+      exactly one STALL line, a moving box none, a landing mid-run leaves the run going
+      {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
+- [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
+      for code the mechanical review runs in seconds (the check's invariants, golden, guards and types, plus the diff
+      naming only claimed files); a model review runs only for a money-path or ladder diff (canon A6.6), started when
+      the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
+      of opening, a planted docs PR none
+      {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 ## The requirements
 

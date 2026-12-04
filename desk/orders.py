@@ -230,6 +230,19 @@ def _most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
     return fits
 
 
+def _stop_of(
+    line: Line, price: Decimal, market: Decimal | None, level: Decimal | None, name: str
+) -> Decimal:
+    """The stop a buy rests at: the 10% one under the lower of the prices, or a rule's level when
+    that is tighter; a level not between 0 and the price is refused."""
+    stop = stop_under(line, min(price, market or price))
+    if level is None:
+        return stop
+    if not 0 < level < price:
+        raise ValueError(f"{name}: a stop level of {level} is not between 0 and the price {price}")
+    return max(stop, level)
+
+
 def size(
     decision: Decision,
     line: Line,
@@ -239,23 +252,26 @@ def size(
     held: Mapping[str, int],
     market: Decimal | None = None,
     traded: Decimal | None = None,
+    level: Decimal | None = None,
 ) -> Order:
     """The most whole shares whose cost, with the shares of the line already held, fits the
     line's room, and the stop, for a buy; fx is pounds per unit of the line's currency, and
     held is the book (book.positions). Given the live price (market), the stop rests 10% under
     it, never above the signal's, and a buy is refused that the signal's stop would sell at once.
     Given the pounds the line traded over its last TRADED_DAYS sessions (traded_value), the shares
-    held and ordered are held to LIQUIDITY of them; None caps nothing."""
+    held and ordered are held to LIQUIDITY of them; None caps nothing. Given the level its rule
+    declares (the line's currency), the stop rests there when that is under the price and over the
+    10% one, which stays the floor: a level looser than it is never rested (B6)."""
     if decision.action is not Action.BUY or decision.symbol != line.symbol:
         raise ValueError(f"{line.symbol}: only a buy for this line is sized, not {decision}")
     order_id = order_id_of(decision)
-    stop = stop_under(line, min(price, market or price))
+    stop = _stop_of(line, price, market, level, order_id)
 
     def order(quantity: int) -> Order:
         return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
 
     if market is not None:
-        _above_stop(replace(order(1), stop=stop_under(line, price)))
+        _above_stop(replace(order(1), stop=max(stop_under(line, price), stop)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
