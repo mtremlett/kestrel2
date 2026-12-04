@@ -106,6 +106,8 @@ class Line:
 
     def _factor(self) -> None:
         if self.stated is None:
+            if self.cited is not None:
+                raise ValueError(f"{self.symbol}: source's factor {self.cited} is not stated")
             return
         if not 1 <= abs(self.stated) <= 5:
             raise ValueError(f"{self.symbol}: factor {self.stated} is 0 or beyond 5 times")

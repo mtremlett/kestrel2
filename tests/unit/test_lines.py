@@ -159,7 +159,7 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     assert {ln.isa for ln in STUDIED if ln.symbol[0] == "I"} == {None}, "iShares pages are silent"
 
 
-def test_an_inverse_line_states_its_factor_from_the_brokers_record_sized_by_magnitude() -> None:
+def test_an_inverse_line_states_its_factor_and_is_sized_by_its_magnitude() -> None:
     read = "IBKR contract details, read 4 Dec 2026: LS 3X S EXAMPLE ETP"
     plain = Line("INV", "LSE", "GBP", 3, stated=-3, cited=-3, source=read, underlying="EXAMPLE")
     assert plain.factor == -3 and plain.leverage == 3 and plain.inverse
@@ -172,6 +172,8 @@ def test_an_inverse_line_states_its_factor_from_the_brokers_record_sized_by_magn
     ):
         with pytest.raises(ValueError, match="INV: " + why):
             Line("INV", "LSE", "GBP", abs(bad) or 1, stated=bad, cited=cited, source=read)
+    with pytest.raises(ValueError, match="INV: source's factor -3 is not stated"):
+        Line("INV", "LSE", "GBP", 3, cited=-3, source=read)
     with pytest.raises(ValueError, match="INV: factor -3 .* magnitude 2"):
         Line("INV", "LSE", "GBP", 2, stated=-3, cited=-3, source=read)
     with pytest.raises(ValueError, match="INV: factor -3 cites no source"):
