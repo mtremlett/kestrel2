@@ -65,16 +65,21 @@ class Line:
     #: The first day whose bars the store keeps, where the archive's older ones are in another
     #: unit than its newer: earlier bars are dropped with one fault, never rescaled by a guess.
     starts: date | None = None
-    #: An inverse or leveraged fund's signed factor (-3 to 3x, never 0 or beyond 5), and the factor
+    #: `stated`: an inverse or leveraged fund's signed factor (never 0 or beyond 5), and the factor
     #: the broker's contract details or the issuer's page state (quoted in `source` with the date
     #: read, never from the name): they must agree. `leverage` is its magnitude; it sizes and stops.
-    factor: int | None = None
+    stated: int | None = None
     cited: int | None = None
+
+    @property
+    def factor(self) -> int:
+        """The signed factor: as recorded, else the plain leverage."""
+        return self.leverage if self.stated is None else self.stated
 
     @property
     def inverse(self) -> bool:
         """Whether the line moves against its market (a negative recorded factor)."""
-        return self.factor is not None and self.factor < 0
+        return self.factor < 0
 
     def __post_init__(self) -> None:
         if self.venue not in venues.RULES:
@@ -100,22 +105,20 @@ class Line:
         self._records()
 
     def _factor(self) -> None:
-        if self.factor is None:
-            object.__setattr__(self, "factor", self.leverage)
-            object.__setattr__(self, "cited", self.leverage)
+        if self.stated is None:
             return
-        if not 1 <= abs(self.factor) <= 5:
-            raise ValueError(f"{self.symbol}: factor {self.factor} is 0 or beyond 5 times")
-        if abs(self.factor) != self.leverage:
+        if not 1 <= abs(self.stated) <= 5:
+            raise ValueError(f"{self.symbol}: factor {self.stated} is 0 or beyond 5 times")
+        if abs(self.stated) != self.leverage:
             raise ValueError(
-                f"{self.symbol}: factor {self.factor} is not its magnitude {self.leverage}"
+                f"{self.symbol}: factor {self.stated} is not its magnitude {self.leverage}"
             )
-        if self.cited != self.factor:
+        if self.cited != self.stated:
             raise ValueError(
-                f"{self.symbol}: factor {self.factor} disagrees with its source's {self.cited}"
+                f"{self.symbol}: factor {self.stated} disagrees with its source's {self.cited}"
             )
         if not self.source:
-            raise ValueError(f"{self.symbol}: factor {self.factor} cites no source")
+            raise ValueError(f"{self.symbol}: factor {self.stated} cites no source")
 
     def holes(self, days: Collection[date], first: date, last: date) -> list[date]:
         """THE ONE RULE OF A HOLE (R-RUNGS-40): each session of the line's venue from first to

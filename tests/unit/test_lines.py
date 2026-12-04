@@ -161,7 +161,7 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
 
 def test_an_inverse_line_states_its_factor_from_the_brokers_record_sized_by_magnitude() -> None:
     read = "IBKR contract details, read 4 Dec 2026: LS 3X S EXAMPLE ETP"
-    plain = Line("INV", "LSE", "GBP", 3, factor=-3, cited=-3, source=read, underlying="EXAMPLE")
+    plain = Line("INV", "LSE", "GBP", 3, stated=-3, cited=-3, source=read, underlying="EXAMPLE")
     assert plain.factor == -3 and plain.leverage == 3 and plain.inverse
     assert not LINES[0].inverse and LINES[0].factor == LINES[0].leverage
     for bad, cited, why in (
@@ -171,8 +171,8 @@ def test_an_inverse_line_states_its_factor_from_the_brokers_record_sized_by_magn
         (-6, -6, "factor -6 is 0"),
     ):
         with pytest.raises(ValueError, match="INV: " + why):
-            Line("INV", "LSE", "GBP", abs(bad) or 1, factor=bad, cited=cited, source=read)
+            Line("INV", "LSE", "GBP", abs(bad) or 1, stated=bad, cited=cited, source=read)
     with pytest.raises(ValueError, match="INV: factor -3 .* magnitude 2"):
-        Line("INV", "LSE", "GBP", 2, factor=-3, cited=-3, source=read)
+        Line("INV", "LSE", "GBP", 2, stated=-3, cited=-3, source=read)
     with pytest.raises(ValueError, match="INV: factor -3 cites no source"):
-        Line("INV", "LSE", "GBP", 3, factor=-3, cited=-3)
+        Line("INV", "LSE", "GBP", 3, stated=-3, cited=-3)
