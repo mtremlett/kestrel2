@@ -1432,3 +1432,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3051 RUNGS rungs-copied-bodies: four copied bodies merged into one each, gate test added, 7 lines fewer.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3053 DATA data-quality-broker-silence built; one silent gateway step no longer kills the nightly quality job. |
