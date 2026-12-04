@@ -45,46 +45,9 @@ The store became two databases, long and short (#442); the free collector writes
 
 Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `desk/backfill.py` fills a missing daily bar for any named line and day; the calendar's sessions reach back to 1993. Git keeps the options.
 
-### 2026-11-17 — history pull plan, pacing and resume (R-RUNNER-216, step) (#605)
+### 2026-11-17 — pull, keeper and history steps, folded (#605-#629)
 
-- pacing stays one ask per 11 s (54 per ten minutes, under IBKR's 60); options were a sliding-
-  window counter (more code) or the fixed gap (chosen, no extra state).
-
-### 2026-11-17 — desk.keeper --live, one run of one-minute bars for the lines due (R-RUNNER-12, step) (#606)
-
-- due-line rule = lines[(minute*2 + k) mod 20], k=0,1 (options: per-line timers kept on disk,
-  or a stateless rota; chose the rota, as it needs no state and matches 2 lines a minute).
-  Stale = newest bar ended over two minutes before the run.
-
-### 2026-11-17 — history.run, the paced pull over one conversation (R-RUNNER-216, step) (#621)
-
-- intraday bars fail loudly rather than being stored by day (options: collapse to day / fail
-  loudly / widen Bar now; chose fail loudly, as A5 and A2 say, since Bar is outside this
-  claim).
-
-### 2026-11-17 — the pound's daily rate back to 1993 (R-RUNGS-3) (#614)
-
-- pre-Dec-2003 pound = FRED DEXUSUK (public, keyless) vs. leaving 1993-2003 SPY days unpriced
-  in pounds; chose FRED, kept under its own source label because it is the noon buying rate,
-  not a close (a few pips different). Only days before the archive's first pound are filled,
-  so the two conventions never mix inside the archive's era. Band widened rather than special-
-  casing 2007.
-
-### 2026-11-17 — desk.keeper --roll (R-RUNNER-12, step) (#616)
-
-- roll uses replace-on-key (the live copy is the truth being rolled; options: ignore-if-held,
-  which would leave a restated bar stale in history). Chosen: replace, recommended by the one-
-  store rule.
-
-### 2026-11-17 — history reads intraday candles (R-RUNNER-216, step) (#627)
-
-- epoch seconds (formatDate 2) chosen over the gateway's local-time text: options were text in
-  an unstated zone, or epoch; epoch is unambiguous.
-
-### 2026-11-17 — --live one-minute question from IBKR, pacing counted (R-RUNNER-12, step) (#629)
-
-- bars to ask = since last held (spec), floor 2 minutes, first run one hour; pacing counted by
-  the word "pacing" in a refusal's reason.
+Settled: history pulls pace one ask per 11 s (a fixed gap, no counter); `--live` rotates two of twenty lines a minute (a stateless rota), stale after two minutes, asking since the last held bar (floor 2 minutes, first run an hour), pacing counted by the word in a refusal; intraday candles read as epoch seconds; intraday bars fail loudly, never stored by day; the pound before December 2003 comes from FRED DEXUSUK under its own source label; `--roll` replaces on key (the live copy is the truth). Git keeps every word.
 
 ### 2026-11-17 — keeper, archive, research home and unit rules, folded (#638-#752, the oldest settled entries)
 Settled: the keeper names lines parked live; pulled broker bars are written to the history database; calendars reach 2030; the archive is spared (slow, backing off, cached, obeys Retry-After) and its pace is a courtesy, not a probed limit; the keeper shows the source's delay and writes receipts with a stale-line alert; the history pull knows what the database holds; the research store has a home, a nightly refresh and a clear-out; 5QQQ starts 22 August 2024 (its jump a unit change), SGLN's garbled 2011 is handled by a start date, 3LGO's history is recorded; the keeper's command asks the broker first and each timeframe pulls as far back as IBKR gives in one ask. Git keeps each entry's detail.
