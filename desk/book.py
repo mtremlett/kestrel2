@@ -147,17 +147,29 @@ Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, t
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
 
+INC = "inc_"  #: the front of every incubating rule's strategy name: its own side of the book
+
+
+def kind(order_id: str) -> str:
+    """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
+    the incubation's (its strategy part begins INC) or the desk's own."""
+    if is_zoo(order_id):
+        return "zoo"
+    return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
+
+
 class Side(Enum):
     """WHOSE A FILL OR HOLDING IS, decided once, from the order id (his 22 Nov ruling): the zoo's
-    (orders.is_zoo), or the desk's, whose side an INCUBATE rule's fills also fall on."""
+    (orders.is_zoo), an INCUBATE rule's (kind), or the desk's own."""
 
     DESK = "desk"
     ZOO = "zoo"
+    INC = "inc"
 
 
 def side_of(order_id: str) -> Side:
     """The side an order, a fill or the stop it left falls on."""
-    return Side.ZOO if is_zoo(order_id) else Side.DESK
+    return Side(kind(order_id))
 
 
 _Held = tuple[dict[str, Side], Counter[str], list[tuple[Fill, Side]]]
@@ -194,27 +206,12 @@ def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dic
     return {f.symbol: s for f, s in seen}
 
 
-INC = "inc_"  #: the front of every incubating rule's strategy name: its own side of the book
-
-
-def kind(order_id: str) -> str:
-    """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
-    the incubation's (its strategy part begins INC) or the desk's own."""
-    if is_zoo(order_id):
-        return "zoo"
-    return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
-
-
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
     """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; incubation): of the lines held, those of
     the order's own side (kind). The gate counts a buy's holdings and room by it; a sale (its
     rule's, a stop's or go flat's) meets the whole book, so every share can be sold. The zoo's
-    lines are the owners'; of the rest, the incubation's are those whose last buy was its rule's."""
-    owner: dict[str, str] = {}
-    for f, on in holders(root):
-        owner[f.symbol] = "zoo" if on is Side.ZOO else owner.get(f.symbol, "desk")
-        if f.quantity > 0 and on is Side.DESK:
-            owner[f.symbol] = "inc" if kind(f.order_id) == "inc" else "desk"
+    lines are the holders' (holders): each line's side is its opening buy's."""
+    owner = {f.symbol: on.value for f, on in holders(root)}
     return {symbol: n for symbol, n in held.items() if owner.get(symbol, "desk") == kind(order_id)}
 
 

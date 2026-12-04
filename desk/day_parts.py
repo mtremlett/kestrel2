@@ -265,7 +265,10 @@ def sides(
 ) -> tuple[Decimal | None, ...]:
     """The day's profit and worth of the desk's own side and of the zoo's (side_profit), in PARTS'
     order; none when the book is not the broker's (unlike): that day's sides are not known."""
-    made = [(None, None) if unlike else side_profit(root, archive, day, kept, s) for s in book.Side]
+    made = [
+        (None, None) if unlike else side_profit(root, archive, day, kept, s)
+        for s in (book.Side.DESK, book.Side.ZOO)
+    ]
     return *(m[0] for m in made), *(m[1] for m in made)
 
 
