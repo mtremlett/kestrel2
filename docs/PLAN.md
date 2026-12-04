@@ -1922,7 +1922,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
       decides promotion, with its retail rung (easing 4); a line alone promotes nothing. Today the basket is
       published but cells decide (lab/basket.py UNRUN). Golden re-pinned with the reason (B5)
-      {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
+      {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, lab/verdict.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
 - [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
