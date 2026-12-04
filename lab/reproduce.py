@@ -28,7 +28,8 @@ both its fills fall on bars the rule was shown: one still held at the end is not
 whose averages were warm on his market's first day had history before it: the figure names that
 WARM line (the index a fund follows), whose bars before that day, scaled to the market's close
 on it, warm the rule; the calendar is held to the market's own bars, the warm line's to its own
-entry. Double 7's on SPY so make Connors' 153 trades; unwarmed, 140 (4 Dec).
+entry; a trade the warm bars open is the market's from its first day. Double 7's on SPY so
+make Connors' 153 trades; unwarmed, 140 (4 Dec).
 
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
@@ -209,7 +210,7 @@ def reproduce(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = ()) -> 
     read = cell.shown(c, whole)
     first = min(figure.start, bars[0].day)
     traded = set(venues.sessions(figure.line.venue, first, figure.end))
-    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= first})
+    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= bars[0].day})  #: its own bars
     if odd:
         raise ValueError(
             f"{figure.source}: {len(odd)} days of {figure.line.symbol} from {first} are a "
@@ -252,6 +253,8 @@ _Legs = tuple[int, Decimal, int, Decimal]  #: bought and sold: the bar each fill
 def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequence[Bar]:
     """The author's market with its warm line's bars before its first day, each scaled by the two
     closes of that day: the rule's averages as warm on the first day as the author's were."""
+    if not bars:
+        raise ValueError(f"{figure.source}: no bars of {figure.line.symbol}, the author's market")
     if (figure.warm is None) != (not warm):
         named = "no warm line" if figure.warm is None else f"warm line {figure.warm.symbol}"
         raise ValueError(f"{figure.source}: {named}, and {len(warm)} warm bars handed")

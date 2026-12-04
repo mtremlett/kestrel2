@@ -91,11 +91,15 @@ def test_the_authors_own_figure_is_reproduced_counted_as_the_author_counted() ->
     two = [
         replace(b, open=2 * b.open, high=2 * b.high, low=2 * b.low, close=2 * b.close) for b in bars
     ]
-    warmed = replace(_figure(Fill.CLOSE, *AT_CLOSE), warm=AAPL)
+    warmed = replace(_figure(Fill.CLOSE, *AT_CLOSE), start=DAYS[20], warm=AAPL)
     assert reproduce.reproduce(warmed, bars[20:], two).reproduced
+    with pytest.raises(ValueError, match="no trade"):  #: unwarmed, no 20 days to break out of
+        reproduce.reproduce(replace(warmed, warm=None), bars[20:])
     for wrong, warm in ((warmed, ()), (replace(warmed, warm=None), two), (warmed, two[21:])):
         with pytest.raises(ValueError, match="warm"):
             reproduce.reproduce(wrong, bars[20:], warm)
+    with pytest.raises(ValueError, match="5 days of VUSA"):  #: warm bars never stand in for it
+        reproduce.reproduce(warmed, bars[25:], two)
 
 
 def test_a_figure_is_missed_by_a_hair_and_met_on_its_edge() -> None:
