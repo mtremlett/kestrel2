@@ -778,3 +778,18 @@ How a row gives each extra filter its settings. Options: (a) `params["filters"]`
 
 ### 2026-12-03 — bars of any span: the review line restored alone (#2853)
 The Blind review line was restored alone on its own line (the runner reads it exactly). Options were a fresh review or reformatting; the approval already names this head, so a second review would only repeat it.
+
+### 2026-12-04 — the daily EMA filter for an hourly row (#2957)
+- Where the daily close comes from. Options: (a) a second feed of daily bars; (b) each session's last hourly close. Chose (b): a block sees one stream of bars (`Block.see`), and two feeds could disagree (pattern 8). Cost: the last hourly close can differ from the exchange's closing auction print; weigh it when the row is judged.
+- What it compares. Options: (a) the hour's close against yesterday's daily EMA; (b) yesterday's daily close against its EMA. Chose (a), "price over the daily EMA", as his spec reads. Both are blind to the day's own close.
+- The catalogue row is not written here: every row needs a pin in `tests/unit/test_lab_catalogue.py` (outside the claim) and is 1h-only, so it waits on rungs-trawl-bars-span.
+
+### 2026-12-04 — the hand signals on 1h bars (#2960)
+- How an hour meets rules that read daily `Bar`s. Options: (a) teach `desk/strategy.py` a timed bar (a money-path file, outside the claim); (b) hand the rules each hour as a `Bar` dated by its day, the hour's start kept for words and names. Took (b): the rules read only open, high, low and close, so the result is the same and the desk is untouched.
+- When an hour counts as finished. Options: the venue's session close, or the hour's own end. Took the hour's end: one rule for every venue, never earlier than the bar is complete.
+- Lines read and missing in the round's words still count daily bars, so the job's report means what it meant; missing hours are a separate clause.
+
+### 2026-12-04 — MFI: flat bars, empty windows, exact ties (#2977)
+- A bar whose typical price is unchanged adds no money to either side (Quong and Soudack; option: count it as rising). A window with no money moved has no MFI and fires neither side (options: 100 as RSI with no loss, or 50), so a frozen or empty window never trades, as the CCI and Stoch RSI flat-window rule.
+- The fast engine calls an exact tie exactly (money sums are whole numbers under 2**53) and refuses lines whose prices are not whole; the option of refusing every tie as `rsi_over` does was unneeded.
+- Ranges as the RSI family: n 2-400, under pct 1-50, over pct 50-99.
