@@ -754,7 +754,7 @@ def _kept_two_days(root: Path, zoo_close: int | None) -> None:
 
 
 @pytest.mark.parametrize("zoo_close", [10, None])
-def test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss(
+def test_a_mixed_day_with_a_refused_zoo_close_never_lowers_the_desks_own_loss(
     tmp_path: Path, zoo_close: int | None
 ) -> None:
     """Pins money-zoo-costs-apart: a mixed day (desk, INCUBATE and zoo fills, the zoo's close
