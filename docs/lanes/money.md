@@ -761,3 +761,23 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-04 - the zoo's per-rule stop: record the order, land each step in its own card (money-zoo-stops, #3067)
 - Options: (a) all in one PR; (b) hold; (c) record the order and land each step in its own card. Taken (c), his "always go with recommended": (a) breaks the ten-minute card and mixes restructuring with behaviour.
 - Order: side-aware `restop.move` (the broker already moves one side's stop; `restop.move` never passes the side), then `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one. Still behind money-fees-measured.
+
+### 2026-12-04 - the deep line's Breaks reads "not due" on a weekday (money-deep-line-names-all, #3076)
+- Options: always "not built" (rejected, misleading); "not due" on weekdays, since the box asks for breaks on a weekend only. Taken the latter. Round trip and Breaks still say "not built" at weekends.
+
+### 2026-12-04 - the unreconciled-days limit is 5% (money-simcity-unreconciled-limit, #3080)
+- Options: 1%, 5%, 10%. Taken 5%, his "always go with recommended": the planted one in ten must be red, the measured 29% is far over. The zoo-own-side gap note needs files outside the claim; nothing done there.
+
+### 2026-12-04 - restop passes `zoo` only for zoo buys (money-zoo-stops step 3, #3079)
+- Options: pass `zoo` always (breaks test_rounds_restop outside the claim); only for zoo buys. Taken the latter. Zoo-own-side's broker gap was already met on main.
+
+### 2026-12-04 - the book's fall refuses at or past 15% of capital (money-drawdown-stop step 1, #3093)
+- Options: at or past 15% (his "at most 15% below the high"; a pound less passes). Golden run: re-pin with a plain-English reason (recommended, his ruling's plain effect), or exempt the backtest (refused: B2 one engine). The old 1,500-pound PEAK_FALL alert stays as an early warning on the desk-only figure until desk/day.py can retire it.
+- Review notes for step 2: a record with own missing can double count in the never-resetting fall; PEAK_FALL and the 15% share have two homes until retired; Standing.fall should become required; tests for zoo=0, new-high reset and Settings.peak_fall validation are owed.
+
+### 2026-12-04 - the US index test pins, product code unchanged (money-trend-reference, #3095)
+- Options: derive INDEX from REFERENCE (adds code, changes nothing); pin by test. Taken the test: trend.py never reads LINES.
+
+### 2026-12-04 - the zoo's per-rule stop, step 4 held under A8 (money-zoo-stops, #3096)
+- Options: (a) thread a fall through all ten `stop_under` callers; (b) store it beside book.levels; (c) hold. Taken (c), his "always go with recommended": a level on `Order` alone is overwritten or misjudged; SimCity's files lie outside the claim. Next: one card naming the ten callers.
+
