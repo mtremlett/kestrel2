@@ -2400,6 +2400,30 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       assume (the trawl's ceiling and new lane starts give way while it runs), never by longer timeouts; its drive
       fails first on a planted sweep beside a planted full-memory trawl
       {id: runner-sweep-room; files: runner:vigil.py, runner:governor.py, drives:drive_sweeproom.py; check: drives:drive_sweeproom.py}
+- [ ] One session takes its box to landed (his 4 Dec 10:1x, "yes...do this now"; CANON Part C): a lane session waits for
+      GitHub's check on its own PR, fixes its own red and ticks its own box in that PR; no carry or scribe session is
+      started for a box. Its drive fails first on a planted box whose session ends at an open PR and a carry is started
+      {id: runner-one-session-landed; files: runner:runnerlane.py, runner:rounds.py, drives:drive_onesession.py; check: drives:drive_onesession.py}
+- [ ] A blind APPROVE survives a merge of main (his 4 Dec): the train carries the approval to the new head when every
+      later commit is a merge of main and the PR's own files diff identically; anything else still needs a review; and it refuses a box PR whose
+      body has no Ticks: line naming its box. Its drive fails first on a planted merge-only head passed over, a planted
+      real change carried, and a planted box PR with Ticks: none
+      {id: runner-approve-carried; files: runner:train.py, drives:drive_approvecarried.py; check: drives:drive_approvecarried.py}
+- [ ] READY comes from the plan (his 4 Dec): an open box naming its files and check, its waits met and its files free of
+      every open box's claim, is READY with no card written; a slot idle while such a box exists is a fault in the
+      hourly. Its drive fails first on a planted lane with a startable box and 0 READY
+      {id: runner-ready-from-plan; files: runner:ready.py, runner:slots.py, drives:drive_readyplan.py; check: drives:drive_readyplan.py}
+- [ ] A box handed twice with no new green test is set aside (CANON Part C): named in the hourly, never offered again until
+      its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
+      {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
+- [ ] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
+      with its sessions, hours since first start, cost and ending, red past 3 sessions or 2 hours; conformance shows the
+      switch's current state and streak, never an old fault's text as if current. Its drive fails first on a planted
+      card of four sessions shown green, and a planted old fault shown as the switch
+      {id: runner-card-hourly; files: runner:hourly.py, drives:drive_cardhourly.py; check: drives:drive_cardhourly.py}
+- [ ] No stale worktree is left: a session's %TEMP% worktree is removed at its end and the hourly counts what is left (153
+      on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
+      {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
 ## The requirements
 
