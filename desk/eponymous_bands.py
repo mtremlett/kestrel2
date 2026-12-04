@@ -56,9 +56,12 @@ class DonchianChannelBreakout(_Channel):
 RANGE_WIDTH = Decimal("0.10")
 
 
-class DonchianFadeChop(DonchianChannelBreakout):
+class DonchianFadeChop(_Channel):
     """In a 20-session range, buy a close at or under the channel's low, and sell a close at or
     over its midpoint. Nothing is bought until 20 sessions are seen."""
+
+    def __init__(self) -> None:
+        super().__init__(WEEKS_4, WEEKS_4)
 
     def step(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar after its close: whether to be in the market from here."""
