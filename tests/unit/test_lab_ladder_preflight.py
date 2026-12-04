@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 from test_lab_rung import AAPL, SHAPE, _bars
 
@@ -39,3 +41,8 @@ def test_the_epon_preflight_names_each_refusal_without_running_a_cell(
     assert ladder_preflight.refusals("", todo, lambda _: week, {}) == (
         "the plan holds no gate box rungs-epon-first",
     )
+    monkeypatch.setitem(sys.modules, "lab.ladder_pool", None)  #: the pool cannot be imported
+    renamed = ticked.replace("{id: rungs-b;", "{id: rungs-c;")
+    *gate, pool = ladder_preflight.refusals(renamed, todo, lambda _: week, {})
+    assert gate == ["the gate's box rungs-b is missing"] and pool.startswith("the pool cannot")
+    assert ladder_preflight.main({}) == 1, "the runner's call names the pool before its imports"

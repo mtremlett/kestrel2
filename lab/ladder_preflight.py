@@ -119,31 +119,42 @@ GATE = "rungs-epon-first"
 
 
 def refusals(plan: str, todo: Sequence[Cell], bars: Bars, known: Named) -> tuple[str, ...]:
-    """Why set EPON would not start on main now, each named, in seconds and no cell run: each
-    open box of its gate, each gap in the lines it reads (a hole the greenkeeper named is left
-    out, as the set leaves it, `holed`), the pool not importable. Empty: it would start."""
+    """Why set EPON would not start on main now, each named, without running a cell: each open
+    (or missing) box of its gate, each gap in the lines it reads (a hole the greenkeeper named
+    is left out, as the set leaves it, `holed`), the pool not importable. Empty: it would start."""
     note = re.search(rf"\{{id:\s*{GATE};[^}}]*?after:([^;}}]+)", plan)
     if note is None:
         return (f"the plan holds no gate box {GATE}",)
-    shut = {box.key for box in progress.boxes(plan) if not box.ticked}
-    after = (one.strip() for one in note[1].split(","))
-    said = [f"the gate's box {one} is open" for one in after if f"id:{one}" in shut]
+    ticked = {box.key: box.ticked for box in progress.boxes(plan)}
+    said = [
+        f"the gate's box {one} is {'missing' if ticked.get(key) is None else 'open'}"
+        for one in (one.strip() for one in note[1].split(","))
+        if not ticked.get(key := f"id:{one}")
+    ]
     read, lines = lru_cache(maxsize=8)(bars), dict[tuple[Line, date, date], list[Cell]]()
     for one in todo:  #: a line's window at a time, its bars (and its market's) read once
         lines.setdefault((one.line, one.start, one.end), []).append(one)
     for cells in lines.values():
         left = holed(cells, read, known)
         said += folds.gaps(inputs([one for one in cells if one not in left], read))
+    return tuple(dict.fromkeys([*said, *_pool()]))  #: a market beside many lines, said once
+
+
+def _pool() -> list[str]:
+    """The pool not importable, named, never passed over: the set could not start it."""
     try:
         importlib.import_module("lab.ladder_pool")
-    except ImportError as why:  #: named, never passed over: the set could not start its pool
-        said.append(f"the pool cannot be imported: {why}")
-    return tuple(dict.fromkeys(said))  #: a market beside many lines, its gap said once
+    except ImportError as why:
+        return [f"the pool cannot be imported: {why}"]
+    return []
 
 
 def main(env: Mapping[str, str], plan: Path = Path(progress.PLAN)) -> int:
     """The runner's call at each landing: EPON's cells on the store's lines (`ladder_set_epon`),
     their `refusals` one a line, or that it would start; 1 when it would not."""
+    if pool := _pool():  #: the set's own modules import the pool: named before they are
+        sys.stdout.write(pool[0] + chr(10))
+        return 1
     from lab import ladder_set_epon, members  # it imports this module
     from lab.ladder_epon import eponymous
     from lab.ladder_survivors import survivors
