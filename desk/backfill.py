@@ -110,7 +110,12 @@ def _broker(home: Path, now: datetime) -> Ask:
 
     def ask(line: Line, day: date) -> store.Answer:
         got = history.gather((line,), day + timedelta(1), day, now)
-        return history.priced(home, now, got, door)[line]
+        try:
+            return history.priced(home, now, got, door)[line]
+        except (
+            TimeoutError
+        ) as silent:  # the gateway did not reply: this day's refusal, not the job's
+            return Refused(f"the broker gave no answer for {line.symbol} {day}: {silent}")
 
     return ask
 

@@ -136,6 +136,32 @@ def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
     assert wrote == [f"ISF {LOST}: old desk: stooq_store daily rows"] and not named
 
 
+def test_a_silent_gateway_is_that_days_refusal_and_the_next_line_is_still_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def priced(_home: object, _now: object, got: dict[object, object], _door: object) -> object:
+        (line,) = got
+        if line == ISF:
+            raise TimeoutError("history waited 30 s at each step: timed out")
+        return {line: [bar(FRIDAY, "601")]}
+
+    monkeypatch.setattr(history, "gather", lambda lines, *_: {lines[0]: []})
+    monkeypatch.setattr(history, "priced", priced)
+    ask = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    silent = ask(ISF, FRIDAY)
+    assert isinstance(silent, Refused)
+    assert "ISF" in silent.reason and str(FRIDAY) in silent.reason and "30 s" in silent.reason
+    assert ask(SPY, FRIDAY) == [bar(FRIDAY, "601")]
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(ISF, [bar(date(2026, 11, 12), "10")])
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+    asks = backfill.ordered(ask, lambda *_: [bar(FRIDAY, "10")])
+    wrote, named = backfill.fill(path, [(ISF, FRIDAY), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {FRIDAY}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"]
+    assert not named
+
+
 def test_the_pound_command_fills_from_the_fed_and_exits_1_on_a_named_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
