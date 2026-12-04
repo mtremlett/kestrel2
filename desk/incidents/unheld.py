@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import bars, keeper_live, venues
@@ -19,6 +21,15 @@ UNHELD = (
 )
 
 
+def asking(hot: Path) -> Callable[[Line, datetime], tuple[Timed, ...]]:
+    """The keeper's one-minute question, put to the store at `hot`: the hour before `at`."""
+
+    def ask(line: Line, at: datetime) -> tuple[Timed, ...]:
+        return bars.timed(hot, line, keeper_live.MINUTES, at - timedelta(hours=1), at)
+
+    return ask
+
+
 def unheld(life: _Life, on: date) -> None:
     """The live keeper's store holds five-minute bars but never a one-minute bar of any line, and
     a venue is in session. The run must finish, never die on the store's LookupError, and name
@@ -32,11 +43,8 @@ def unheld(life: _Life, on: date) -> None:
     with bars.writing(hot) as round_:
         round_.five(YARDSTICK, [Five(session.open, *(Decimal(1),) * 4, 1)])
 
-    def ask(line: Line, at: datetime) -> tuple[Timed, ...]:
-        return bars.timed(hot, line, keeper_live.MINUTES, at - timedelta(hours=1), at)
-
     try:
-        _, stale_ = keeper_live.minute_round(hot, lines, now, ask)
+        _, stale_ = keeper_live.minute_round(hot, lines, now, asking(hot))
     except LookupError:  #: the store's own word that it never held the span
         life.promise(UNHELD, False)
     else:

@@ -32,7 +32,7 @@ from desk.grimes import GRIMES
 from desk.lines import TRADED, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
-from desk.strategy import STRATEGIES, WIRING, Action, Rule
+from desk.strategy import STRATEGIES, WIRING, Action, Rule, _Crossing
 from desk.strategy_parts import ZERO, _Exponential, _Wilder, rsi
 
 
@@ -311,16 +311,11 @@ class _EmaCross(_Day):
     down."""
 
     def reset(self) -> None:
-        self._fast, self._slow = _Exponential(9), _Exponential(21)
-        self._above: bool | None = None
+        self._cross = _Crossing()
 
     def step(self, bar: Candle, holding: bool) -> bool:
         self.see(bar)
-        fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)
-        if fast is None or slow is None:
-            return False
-        was, self._above = self._above, fast > slow
-        return fast >= slow if holding else fast > slow and was is False
+        return self._cross.wants(bar.close, holding)
 
 
 @dataclass(frozen=True)

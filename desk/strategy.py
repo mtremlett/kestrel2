@@ -242,6 +242,24 @@ class _Supertrend:
         return wants
 
 
+class _Crossing:
+    """The 9/21 exponential cross's memory, on closes of any span: shown each close, whether
+    the fast average is over the slow, or at it while held. A cross before both averages
+    existed is not one it saw. The daily rule and the five-minute rule share this one."""
+
+    def __init__(self) -> None:
+        self._fast, self._slow = _Exponential(9), _Exponential(21)
+        self._above: bool | None = None
+
+    def wants(self, close: Decimal, holding: bool) -> bool:
+        """Whether to be in the market after this close."""
+        fast, slow = self._fast.add(close), self._slow.add(close)
+        if fast is None or slow is None:
+            return False
+        was, self._above = self._above, fast > slow
+        return fast >= slow if holding else fast > slow and was is False
+
+
 class _EmaCross:
     """The 9/21-day exponential cross, a WIRING strategy: buy the day the 9-day exponential
     average closes above the 21-day; sell the day it closes below. Level is neither. As with
@@ -250,15 +268,10 @@ class _EmaCross:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
 
     def __init__(self) -> None:
-        self._fast, self._slow = _Exponential(9), _Exponential(21)
-        self._above: bool | None = None
+        self._cross = _Crossing()
 
     def step(self, bar: Bar, holding: bool) -> bool:
-        fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)
-        if fast is None or slow is None:
-            return False
-        was, self._above = self._above, fast > slow
-        return fast >= slow if holding else fast > slow and was is False
+        return self._cross.wants(bar.close, holding)
 
 
 #: The five, by name, each with its declaration. A call makes a fresh rule that has seen nothing.

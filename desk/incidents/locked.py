@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 
 from desk import bars, keeper_live
 from desk.bars import Five
-from desk.lines import YARDSTICK, Line
-from desk.spans import Timed
+from desk.incidents.unheld import asking
+from desk.lines import YARDSTICK
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -29,9 +29,7 @@ def locked(life: _Life, on: date) -> None:
     with bars.writing(hot) as round_:
         round_.five(YARDSTICK, [Five(opened, *(Decimal(1),) * 4, 1)])
 
-    def ask(line: Line, at: datetime) -> tuple[Timed, ...]:
-        return bars.timed(hot, line, keeper_live.MINUTES, at - timedelta(hours=1), at)
-
+    ask = asking(hot)
     refused, wait = False, bars.WAIT
     bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
     try:

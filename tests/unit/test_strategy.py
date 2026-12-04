@@ -415,3 +415,26 @@ def test_the_five_run_at_other_settings_and_refuse_what_they_do_not_have() -> No
         strategy.decide({"A": bars}, {"trend_50_200": {"slow": 0}})
     with pytest.raises(TypeError):
         strategy.decide({"A": bars}, {"trend_50_200": {"quick": 5}})
+
+
+def test_no_two_of_the_strategy_modules_share_a_function_body() -> None:
+    """DRY: the channel, the cross and the incident's question each have one body."""
+    import ast
+    from pathlib import Path
+
+    seen: dict[str, str] = {}
+    for name in (
+        "eponymous_bands",
+        "eponymous_breakouts",
+        "strategy",
+        "intraday",
+        "incidents/locked",
+        "incidents/unheld",
+    ):
+        for node in ast.walk(ast.parse(Path(f"desk/{name}.py").read_text(encoding="utf-8"))):
+            if isinstance(node, ast.FunctionDef):
+                body = node.body[1:] if ast.get_docstring(node) else node.body
+                key = "".join(ast.dump(s, annotate_fields=False) for s in body)
+                if len(key) > 150:
+                    assert key not in seen, f"{name}:{node.name} copies {seen[key]}"
+                    seen[key] = f"{name}:{node.name}"
