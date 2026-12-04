@@ -1271,12 +1271,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
-      line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail
-      lab/hand_signals.py already tells him; one home for the ATR, never a second copy), sent only when higher than the
+      line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail the hand signals already tell
+      him; the ATR read from the desk's one home that money-atr-stop-risk-size builds, never a second copy; desk/ may
+      not import lab/, coordinator 553), sent only when higher than the
       stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops). Sizing from the stop's distance is
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
       chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
-      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
+      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops, money-atr-stop-risk-size; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
 - [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
       stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
@@ -1293,10 +1294,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py; after: money-atr-stop-risk-size; check: tests/unit/test_risk.py::test_a_new_entry_past_three_percent_open_risk_is_refused}
 - [ ] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
       take-profits", DECLINED 29 Nov "needs risk-based sizing first" and never re-carded; coordinator 553): no code in
-      desk/ takes a profit; the levels live only as messages in lab/hand_signals.py. With R the buy price less its
+      desk/ takes a profit; the levels live only as messages to him (the hand signals). With R the buy price less its
       first stop (money-atr-stop-risk-size), TP1 sells a third at +1R and moves the rest's stop to the buy price, TP2
-      sells a third at +2R, the last third leaves by its rule or its stop; the levels come from one home (the hand
-      signals' TARGETS, never a second copy), the book stays the sum of fills, the stop never moves down. Gate, written
+      sells a third at +2R, the last third leaves by its rule or its stop; R from the stop the desk rested (one
+      home, never a second copy), the book stays the sum of fills, the stop never moves down. Gate, written
       first: one holding walked through +1R (a third sold, stop at the buy price), +2R (a third sold) and the rule's
       exit, its shares and stop matching at each step
       {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-stop-risk-size, money-stop-ratchet; check: tests/unit/test_restop.py::test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy}
