@@ -14,7 +14,7 @@ from test_lab_sweep import BAE, _keep
 
 from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
-from lab import batch, history_bars, sweep, transfer
+from lab import batch, history_bars, ladder_parts, rung, sweep, transfer
 from lab.rung import Answer, Verdict
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
@@ -111,3 +111,31 @@ def test_a_line_the_sizing_refuses_is_a_row_answered_refused_naming_why() -> Non
     page, data = transfer.report(done, 2)
     assert f"REFUSED: {why}" in page and "REFUSED 5" in transfer.counts(done, 2)
     assert {r["refusal"] for r in data["rows"]} == {None, why}
+
+
+def test_a_reproduced_rules_transfer_verdict_is_judged_behind_its_reproductions_made_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sentinel = (object(),)
+    made: list[str] = []
+    seen: list[object] = []
+
+    def figures(
+        rule: str, behind: dict[str, tuple[object, ...]], _door: object
+    ) -> tuple[object, ...]:
+        if rule not in behind:
+            made.append(rule)
+            behind[rule] = sentinel
+        return behind[rule]
+
+    def judge(*args: object) -> Verdict:
+        seen.append(args[4])
+        return _verdict("1")
+
+    monkeypatch.setattr(ladder_parts, "_made", figures)
+    monkeypatch.setattr(rung, "judge", judge)
+    _keep(tmp_path / "store", BAE)
+    score = transfer.scorer(tmp_path / bars.LIVE, tmp_path / "kept", {}, lambda _line: ())
+    name = next(iter(strategy.STRATEGIES))
+    assert score(name, BAE) is not None and score(name, BAE) is not None
+    assert seen == [sentinel, sentinel] and made == [name]
