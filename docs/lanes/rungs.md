@@ -757,3 +757,15 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 
 ### 2026-12-04 — the kill fall's ceiling reads the desk's AG-05 (#3174)
 - Options: (a) build `Settings(CAPITAL)` and read `peak_fall`; (b) a new constant in desk/orders.py (outside the claim, a second home); (c) introspect the dataclass default. Took (a): the one home through its public type, in claim, loud if Settings refuses the capital. Check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite (extended, not a new test).
+
+### 2026-12-04 — rungs-reproduce ticks while transfer is GRID's (#3186)
+- Is the box done while `lab/transfer.py` (GRID's) still scores Double 7 without its reproduction? Options: (a) tick: the box's check passes and every door in its files judges behind the reproduction, transfer's part carried by its own request (R-RUNGS-65); (b) hold the box on GRID. Took (a): holding it would hand it out again for work no RUNGS session can do (failure pattern 12). Check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure.
+- The check is the rung's waiting test renamed and extended to the stress door, not a new test: unit-test lines sit at their guard's margin; coverage kept, nothing loosened.
+
+### 2026-12-04 — his stack and price-vs-EMA rows buy without invented numbers (#3188)
+- TRIPLE_EMA_STACK. Options: (a) buy on every close the stack holds, out when it breaks; (b) buy only on the bar it forms. Took (a): the same buy as (b) out of the market, no third block; his spec gives ranges only (29 Nov).
+- PRICE_VS_EMA_VS_TIME. Options: (a) in while the close is over its EMA, out on a close under it; (b) add a time stop. Took (a): he names no holding time, a time stop would be an invented parameter; "vs time" is the close against its average through time.
+- Published settings are the ranges' plateau centres (25/85/145 and 105), as the plateau test demands. Check: tests/unit/test_lab_catalogue.py (fingerprints pinned) and tests/unit/test_lab_block_trend.py (known answers, golden parity).
+
+### 2026-12-04 — the ladder warms Double 7's reproduction from the ladder's one bars door (#3147)
+- Options: (a) a second reader for the index; (b) the ladder's one bars door, as for the figure's own market. Took (b): one door for every price (B3). Montecarlo and transfer were left to cards that claim them (done for montecarlo, #3168). Check: tests/unit/test_lab_ladder_epon.py::test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_table.

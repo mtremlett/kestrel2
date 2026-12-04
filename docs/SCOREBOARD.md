@@ -1471,3 +1471,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3152 RUNGS rungs-epon-preflight-seconds step 1: EPON's refusals named in one call, no cell run (gate test green); seconds owed. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3168 RUNGS: Monte Carlo judges Double 7 behind its reproduction (R-RUNGS-62 part). |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3174 RUNGS rungs-kill-fall-ag05: the kill-fall ceiling reads the desk's AG-05 share of the capital (2 files, +15 -8). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3186 RUNGS rungs-reproduce: Double 7 judged behind its reproduction at every rung of the ladder; the box's check written and green. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3188 RUNGS his trend rows 3 of 6 (TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME added), two blocks in both engines. |
