@@ -131,3 +131,28 @@ def test_29_priced_trades_and_the_planted_stop_loss_are_thin_never_judged_as_30(
     assert len(first.gains) == MIN_TRADES and first.answer is Answer.THIN  #: one planted
     answer, why = rung_ci.RUNG.read(first)
     assert answer is Answer.THIN and why.startswith(f"{MIN_TRADES - 1} trades"), why
+
+
+def test_a_trade_must_clear_the_bills_rate_for_its_days_held() -> None:
+    """R-MONEY-65: sixty trades each held a year, earning 3% to 5% after costs, are clear of nothing
+    but each short of the bills' 6% a year: never PASS; at 1% a year the same trades pass. A
+    month the bills line lacks is refused by name, never taken as nothing earned."""
+    buy, sale = date(2001, 1, 1), date(2002, 1, 1)
+
+    def trade(n: int, stop: Decimal | None) -> Priced:
+        got = Decimal(103 + n % 3)
+        return Priced(Trade(buy, sale), 1, Decimal(100), got, FREE, (buy, sale), stop)
+
+    priced = tuple(trade(n, Decimal("-0.02") if n == 0 else None) for n in range(60))
+    first = rung.verdict(Key(Cell("breakout_20_10", AAPL, buy, sale), "code", "AAPL"), priced)
+    assert rung_ci.RUNG.read(first)[0] is Answer.PASS  #: clear of nothing
+    months = {date(2001, m, 1): Decimal(6) for m in range(1, 13)}
+    assert rung_ci.bills((buy, sale), months) == Decimal("0.06")
+    edge = {date(2001, 1, 1): Decimal(365), date(2001, 2, 1): Decimal(730)}  #: 1% and 2% a day
+    assert rung_ci.bills((date(2001, 1, 30), date(2001, 2, 2)), edge) == Decimal("0.04")
+    answer, why = rung_ci.cleared(first, months)
+    assert answer is Answer.FAIL and "beyond the bills" in why, why
+    low = {month: Decimal(1) for month in months}
+    assert rung_ci.cleared(first, low)[0] is Answer.PASS
+    with pytest.raises(ValueError, match="no rate for December 2001"):
+        rung_ci.cleared(first, {m: r for m, r in low.items() if m.month != 12})
