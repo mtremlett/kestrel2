@@ -178,17 +178,17 @@ escape hatch is not a guard** (failure pattern 1).
 
 # Part C — seats, cards and memory (his rulings, 22 Nov)
 Every rule names its check. A lesson is done only when its gate exists; owed gates block new work (check: item 0).
-- **Memory is code.** Seats change hourly and prose dies with them: an order lives only as a
-  line of the open-orders list, never only in a message; an agreement is done only when a test,
-  guard, drive or runner gate fails on its breach, and the register names it (OWED: a test).
+- **A rule exists only as something that fails** (his 4 Dec): a test or guard in the check, a runner
+  gate, or a hook that denies. A sentence in a message, handover, note or memory is not a rule until
+  it is one of the three. Check: a ruling in DECISIONS names its check (`test_every_new_ruling_names_its_check`).
 - **Rules arrive by load.** The start-up hook ticks CLAUDE.md and CANON.md against main and
   prints the agreements; a hard line is a hook that denies, never a word. Check: the hook,
   driven stale and current; the deny hook, `hooks/guard.py` in the notes (built 22 Nov).
 - **One outcome number** (`CLAUDE.md`), read from one function by the Telegram, STATUS and
   SCOREBOARD. Check: the runner's hourly table; the shared function is OWED.
-- **A box is the only unit of work:** pre-flight proves it can land; a session ends MET,
-  BLOCKED or BUILT; two endings without a tick set it aside. Check: every open box names its
-  `check:` (`test_lanes.py`); the runner's pre-flight and endings drives, OWED.
+- **One session takes one box to landed** (his 4 Dec): it waits for GitHub's check, fixes its own red,
+  ticks its own box in its PR; no carry, no scribe; a box handed twice with no new green test is set
+  aside; READY comes from the plan's boxes, files free. Check: `test_lanes.py`; the runner's drives, OWED.
 - **Subtract first.** The runner, notes, drives and seats only shrink unless he rules; a
   review ends in deletions and failing checks, never in new cards. Check: RUNNER_BUDGET
   only down; the notes OWED.
