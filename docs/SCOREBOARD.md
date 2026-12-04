@@ -1452,3 +1452,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3090 DATA data-inverse-lines: a line states its signed factor and cited source; factor model + gate test (one test, 19 lines). |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3115 DATA data-keeper: daily bars now kept for every polled ticker. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3126 DATA data-weather step 2 of 5: index trend and breadth recorded, still acting on nothing. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3113 RUNGS rungs-hand-one-message: hand signals arrive as one short message a round, one line a ticker. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3116 RUNGS rungs-reproduce (a step): the first published result reproduced on the real store, Double 7's on SPY 1993-2007, 153 trades of the book's 153, once its average is warmed by the index. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3132 RUNGS rungs-total-return: the ladder's daily bars are total return, one line of product, one gate. |
