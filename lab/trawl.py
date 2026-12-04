@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -96,14 +97,16 @@ def hours_left(done: int, total: int, seconds: float) -> float | None:
     return (total - done) * seconds / done / 3600 if done and seconds > 0 else None
 
 
-def tick(progress: Path, cells: int, now: float, total: int) -> str:
-    """Add the cells a worker has finished to the pass's progress file (one row of time and
-    cells, the first row its start) and say the pass's cells done, rate and hours left (A4)."""
-    with progress.open("a", encoding="utf-8") as rows:
-        rows.write(f"{now} {cells}\n")
-    with progress.open(encoding="utf-8") as rows:  # a line at a time: one row a ticker
-        first, *rest = (row.split() for row in rows)
-    done, seconds = sum(int(row[1]) for row in rest), now - float(first[0])
+def tick(progress: Path, line: Line, cells: int, now: float, total: int) -> str:
+    """Mark a ticker finished in the pass's progress folder (an empty file named for its venue,
+    symbol and cells: one writer a name, so workers never share a write, and a ticker run
+    twice is one mark) and say the pass's cells done, rate and hours left (A4). The start
+    is the folder's own `start` file."""
+    (progress / f"{line.venue}.{line.symbol}.{cells}").touch()
+    marks = [
+        int(mark.name.rsplit(".", 1)[1]) for mark in progress.iterdir() if mark.name != "start"
+    ]  # bounded: one mark a ticker, the folder made anew each pass
+    done, seconds = sum(marks), now - (progress / "start").stat().st_mtime
     left = hours_left(done, total, seconds)
     rate = f"{done / seconds:.2f} cells/s, {left:.1f} h left" if left is not None else "no rate yet"
     return f"trawl {progress.stem}: {done}/{total} cells, {rate}"
@@ -124,7 +127,7 @@ def work(
     for line in lines:
         sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
         batch.run(cells[line], read, sweep.journal(kept, line))
-        sys.stderr.write(tick(progress, len(cells[line]), time.time(), total) + "\n")
+        sys.stderr.write(tick(progress, line, len(cells[line]), time.time(), total) + "\n")
 
 
 def home(kept: Path, preset: presets.Preset) -> Path:
@@ -151,8 +154,11 @@ def run(
     mine = home(kept, preset)
     mine.mkdir(parents=True, exist_ok=True)
     progress = mine.with_suffix(".progress")
-    progress.write_text(f"{time.time()} 0\n", encoding="utf-8")
     with sweep.alone(mine):
+        if progress.exists():
+            shutil.rmtree(progress)  # an earlier pass's marks, cleared under the lock
+        progress.mkdir()
+        (progress / "start").touch()
         return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 

@@ -1,5 +1,6 @@
 """The trawl's pass: every setting is counted as a trial before the first cell is run."""
 
+import os
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -46,11 +47,13 @@ def test_a_lost_register_beside_kept_runs_is_never_begun_again(tmp_path: Path) -
 
 def test_a_pass_reports_cells_per_second_and_its_eta(tmp_path: Path) -> None:
     progress = tmp_path / "quick.progress"
-    progress.write_text("1000.0 0\n", encoding="utf-8")
-    first = trawl.tick(progress, 10, 1010.0, 100)  # 10 cells in 10 s: 1 a second, 90 s left
-    second = trawl.tick(progress, 40, 1030.0, 100)  # 50 in 30 s: 60 cells left at 1.67 a second
-    assert first == "trawl quick: 10/100 cells, 1.00 cells/s, 0.0 h left"
-    assert second == "trawl quick: 50/100 cells, 1.67 cells/s, 0.0 h left"
-    assert trawl.hours_left(10, 100, 10.0) == 90 / 3600
-    assert trawl.hours_left(50, 100, 30.0) == 30 / 3600
+    progress.mkdir()
+    (progress / "start").touch()
+    os.utime(progress / "start", (1000.0, 1000.0))
+    one, two = Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)
+    first = trawl.tick(progress, one, 10, 1010.0, 36000)  # 10 cells in 10 s: 1 a second
+    again = trawl.tick(progress, one, 10, 1010.0, 36000)  # a re-run ticker counts once
+    second = trawl.tick(progress, two, 40, 1050.0, 36000)  # 50 in 50 s: 35950 left, 9.99 h
+    assert first == again == "trawl quick: 10/36000 cells, 1.00 cells/s, 10.0 h left"
+    assert second == "trawl quick: 50/36000 cells, 1.00 cells/s, 10.0 h left"
     assert trawl.hours_left(0, 100, 5.0) is None
