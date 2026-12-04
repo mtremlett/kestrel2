@@ -785,3 +785,9 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - Gate threshold: ten syntax nodes. Options: the ratchet's 25, which misses three of the four copies; zero, which flags every one-line `raise NotImplementedError`; ten, which catches exactly the four named copies and nothing else. Took ten: it catches what the card names without busy work on trivial stubs.
 - How to share the box's methods. Options: assign the breakouts' functions as class attributes (mypy refuses on the self type); inherit `_Darvas`. Took inheriting: the lab's formation is a subclass of the breakouts' so its `n` stays a parameter.
 - intraday's `register` takes the tag and question as arguments, no defaults (canon A2: no defaults that mask a missing value).
+
+### 2026-12-04 — hand signals said short (#3070)
+- The proof phrase. Options: the choice file's full walk sentence (his complaint); nothing; "NOT proven (luck x.xx)" from the row's corrected chance. Took the last, as his example asks; always "NOT proven", since no rule here has passed the ladder (B6).
+- Times. Options: UK time; UTC, labelled. Took UTC: one convention across the desk (B3), and the label makes the age unambiguous.
+- Prices keep the existing rule (pennies at 10 and over, four places under 10), not a second rounding rule.
+- A SELL carries no price on line 1: the signal holds no exit price, and adding one would grow the trade model beyond this card. Not pinned by the test; targets lack a currency sign (blind review, non-blocking).

@@ -3639,3 +3639,22 @@ two apart). Options: (a) pass `zoo` always (breaks `test_rounds_restop`, outside
 **(b)**, behaviour for desk lines unchanged. Still 10% under each fill: no stop is loosened.
 Remains: `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one; held for `money-fees-measured`.
 Check: gate: money-zoo-stops
+
+## 2026-12-04 - A-GATE judged in percent on his pot of 234,000 pounds; a 15% fall from the high stops new entries (his ruling, O233)
+His words (4 Dec 11:5x, via chat 501): "measure each strategy by its percentage return, and set the paper capital to the
+money you actually plan to trade.... i agree." / "i have £234,000 in my pot right now." / "It should also be a percentage,
+such as at most 15% below the high....ok. i need to ensure we limit drawdown with excellent use of stops." Decided:
+AG-02 is an average net return over sixty paper days of at least 100 pounds a day on 234,000 (about 10.7% a year after
+every cost); AG-05 is never more than 15% below the high (35,100 pounds on 234,000), replacing the fixed 1,500 pounds.
+Paper capital becomes 234,000 (PAPER: desk/command.py is PAPER's, not MONEY's as O233 wrote; its box waits for a
+command.py slot, paper-preflight-names-all and paper-preflight-red-deep holding PAPER's two, G30); the
+fall from the high refuses every new desk entry instead of only being told (MONEY, money-drawdown-stop). Live capital
+stays his hard line. His fourth point, the zoo's losses kept apart from the desk's with a limit of its own, is met on
+main: the zoo is gated on its own standing (desk/day_zoo.py, orders.ZOO_DAY) and
+tests/unit/test_day_standing.py::test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines holds it.
+Not carded yet: lab/promotion.py's DEEPEST (1,500 pounds, the kill fall's ceiling) is RUNGS's and moves to 15% of the
+capital in a RUNGS box; DATA's R-RUNGS-21 (a Line states its leverage and inverse, the factor from the broker's record,
+ported from the predecessor's leverage list, O234) waits for a desk/lines.py slot: data-isa-twins, data-stamp-duty and
+data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops, and the A/B/C grade sizing, come after
+EPON's run.
+Check: gate: money-drawdown-stop

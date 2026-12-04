@@ -701,6 +701,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper ticked; no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3067 MONEY money-zoo-stops step 2: the build's order recorded (side-aware restop, level on the order, each rule's own), no behaviour change. |
 
 ### PAPER
 
@@ -1433,3 +1434,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3051 RUNGS rungs-copied-bodies: four copied bodies merged into one each, gate test added, 7 lines fewer.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3053 DATA data-quality-broker-silence built; one silent gateway step no longer kills the nightly quality job. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3070 RUNGS rungs-hand-short: hand signals said in three short lines, bar moment always, never 'bought'. |

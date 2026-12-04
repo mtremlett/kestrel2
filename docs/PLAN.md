@@ -611,6 +611,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a table each id's trace to a box or a refusal, read by a test that fails on any untraced id; a privacy review
       of the copy first; no eleventh document
       {id: data-v2-trace; files: tests/guards/test_requirements_trace.py, tests/guards/requirements_v2.tsv; waits: 2026-12-03; check: tests/guards/test_requirements_trace.py::test_every_v2_requirement_is_traced}
+- [ ] **Every O231 build-speed item is acted on** (O232 (a), his 4 Dec 11:4x, "how can we make sure we act on all? can we
+      add them into code? a gate?"; tightening): a register lists items (a) to (i) of O231, each beside the PLAN box id
+      or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
+      items still to be carded by the coordinator as their runner files free are (a), (c), (e), (f), (h). Gate, written first:
+      a register row with no id is refused
+      {id: data-o231-register; files: tests/guards/test_o231_register.py, tests/guards/o231.tsv; after: runner-ready-from-plan, runner-approve-carried, runner-card-hourly; check: tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row}
 
 ## Phase 2 — the money path, in simulation
 
@@ -695,7 +701,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       of its own bar span under its fill, a trend rule trails a chandelier (highest high since entry less 3 ATR(22)), an
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
-      Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Remains: the per-rule level carried on the order and kept by restop (claim desk/orders.py, desk/restop.py, desk/book.py).
+      Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Step 2 (#3067): order recorded, no code. Remains: side-aware restop.move (a zoo-held line's stop moves, the desk's untouched), then Order carrying the rule's level, then each rule in desk/intraday.py declaring one; behind money-fees-measured.
       {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
@@ -1230,8 +1236,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       of 3-4 Dec ended SIMCITY RED, BROKEN: "a store another writer holds refuses the round by name, loses nothing,
       serves the next" in 1 world of 20 (world 13), the second red night running. Find why world 13 breaks it
       (desk/incidents/locked.py: the round must be refused by name with nothing landed, and the next run go
-      through) and fix it where the wrong value is made; if that is the store's one writer (desk/store.py,
-      DATA's), ask DATA by request and stop. Gate, written first: world 13's seed lives the locked night and the
+      through) and fix it where the wrong value is made; if that is the store's one writer (DATA's), ask
+      DATA by request and stop. Gate, written first: world 13's seed lives the locked night and the
       promise holds
       {id: money-locked-world-13; files: desk/incidents/locked.py, desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_locked_store_promise_holds_in_world_13}
 - [ ] **The deep line names every part of the night's run** (O227 (c), coordinator 543, 4 Dec; Phase 3's "one
@@ -1240,6 +1246,23 @@ day's trading and reconciliation are built, and any broker can stand behind them
       deliberate breaks of the money path: each by its result, or "not built" when it is not, never left out.
       Gate, written first: a night's line missing any of the four names is refused by the test
       {id: money-deep-line-names-all; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_the_deep_line_names_stress_calibration_round_trip_and_breaks}
+- [ ] **A fall of 15% from the high refuses every new entry** (O233 (2), his ruling 4 Dec 11:5x, coordinator 547; AG-05
+      as amended: "at most 15% below the high", "limit drawdown with excellent use of stops"): on paper a fall from the
+      book's highest point is told to him only (desk/day_told.py PEAK_FALL, a fixed 1,500 pounds) and never stops a buy
+      (test_risk.py's drawdown test). The fall becomes a share of the one capital in orders.Settings (15%, 35,100 pounds
+      on his 234,000), the pounds below the high are part of the book's Standing, read once from the records where the
+      high is already summed, and the one pre-trade gate refuses every new desk entry while the fall is at or past it;
+      stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
+      Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
+      {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
+- [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
+      charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
+      written first: the model's round-trip cost on the measured fills is at least what they cost
+      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
+- [ ] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
+      lived days ended with the book unlike the broker. Each such day is counted by cause and a world above the limit
+      is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
+      {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1596,6 +1619,11 @@ his PC with the desk's own client id (222), never 4001.
       pattern 20), a built one that fails does. Gate, written first: a morning line missing any of the five
       names is refused by the test
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
+- [ ] **The pre-flight is NO-GO while the last deep or quality record is red** (O231 (4), coordinator 545, 4 Dec): the
+      morning line said READY on 30 Nov-4 Dec with the deep run and the quality record red. A red last record names
+      itself and turns the line NO-GO; a missing one is named "not run". Gate, written first: a planted red deep record
+      turns a green morning NO-GO
+      {id: paper-preflight-red-deep; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-names-all; check: tests/unit/test_command.py::test_a_red_deep_or_quality_record_turns_the_preflight_no_go}
 
 ## Phase 4 — the ladder
 
@@ -2208,7 +2236,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
       average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
       {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
-- [ ] **HAND SIGNALS, said short** (his Fri 4 Dec 09:0x, O222: the hand-signal Telegram "needs to be compact and less
+- [x] **HAND SIGNALS, said short** (his Fri 4 Dec 09:0x, O222: the hand-signal Telegram "needs to be compact and less
       wordy"; he read 'bought' as an order placed). Each event is at most three short lines, e.g.
       "🟡 VUAG buy signal £110.60 (Thu 16:00 1h bar)" / "stop £109.89 · targets 111.31 / 112.02 / 112.74" /
       "rule breakout 20/10 · NOT proven (luck 0.48) · paper test, don't trade". The word 'bought' never appears; the
@@ -2222,6 +2250,15 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
       {id: rungs-copied-bodies; files: lab/block_box.py, lab/hand_choice.py, lab/intraday.py, lab/scalping.py, lab/promotion.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_promotion.py; after: money-copied-bodies; check: tests/unit/test_lab_blocks.py::test_no_two_rungs_functions_share_one_body}
+- [ ] **The zoo's rules tell him their signals by hand** (O232 (b), his 4 Dec 11:4x, "i need the list of zoo strategies to
+      provide me with buy/sell signals that i can use manually"): each zoo rule's buy or sell on a WATCHLIST line is told in
+      the three-line form, labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
+      it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
+      {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-short; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
+- [ ] **A pre-registered family is charged only its own trials** (O231 (2), coordinator 545, 4 Dec; canon B6): a family
+      of at most ten rules registered before any run is corrected for luck by its own trial count, never the whole
+      register's. Gate, written first: a family of six beside a register of 400 is charged six
+      {id: rungs-family-own-trials; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_preregistered_family_counts_only_its_own_trials}
 
 ## Phase 5 — the edge
 
