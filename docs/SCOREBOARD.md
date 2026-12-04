@@ -302,6 +302,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2942 R-RUNNER-585 met: SimCity scenario for the conformance-us "no plain line" stop. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2953 money-zoo-costs-apart met: the zoo no longer spends the desk's 200-pound day-loss limit. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2971 no box ticked: `day._stand_down` passes lines to `book.collect`; one of three callers now judges gaps. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2956 R-RUNNER-586 built: SimCity scenario for the 1 Dec gateway 326 client id still held, red without the close wait. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2976 R-RUNNER-589 built: SimCity scenario, a gapped line is left out of a conformance plan, red without the emergency rule. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2978 money-incubation-side: side, yield and sold-today step landed; the profit part remains. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2987 money-zoo-costs-apart met: the mixed-day gate renamed to the box's check, no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2997 money-incubation-side met: incubation is a third book side with its own loss standing, none of the desk's room, loss or profit. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
