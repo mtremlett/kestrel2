@@ -280,6 +280,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
       Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
+- [ ] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
+      rounds ended 'no end after 240 seconds' in `keeper_live.roll` today (08:06 .. 16:48), at minutes with no greenkeeper
+      run (it ran 13:23 and 14:33 only), so the ticked box above did not find this holder. Reproduce first (A2): a test
+      plants a second writer on the ATTACHed hot db, or a hot table grown past a day (NEW scanning it, pattern 26), and
+      the roll ends inside its budget or names the holder; the holder found from the code, never a longer timeout, a retry
+      or a sleep. A third fix on `keeper_live.roll` (G13): the session records the mechanism in FAILURE_PATTERNS 13
+      {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
