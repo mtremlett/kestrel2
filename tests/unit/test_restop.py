@@ -89,5 +89,5 @@ def test_a_zoo_held_lines_stop_is_moved_on_the_zoo_side_and_a_desks_on_the_desks
     broker.stops.return_value = [("A", 5), ("B", 5)]
     lines = [LINE, Line("B", "LSE", "GBP", 1)]
     assert restop.move(tmp_path, broker, lines) == {"A": Decimal(9), "B": Decimal(9)}
-    sides = {c.args[0]: c.kwargs for c in broker.restop.call_args_list}
-    assert sides == {"A": {"zoo": True}, "B": {}}
+    sides = {c.args[0]: c.args[2:] for c in broker.restop.call_args_list}
+    assert sides == {"A": (True,), "B": ()}

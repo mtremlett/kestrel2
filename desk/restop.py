@@ -43,7 +43,7 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     moved: dict[str, Decimal] = {}
     for symbol, (name, level) in due.items():
         if symbol in resting:
-            broker.restop(symbol, level, **({"zoo": True} if is_zoo(name) else {}))
+            broker.restop(symbol, level, *(True,) * is_zoo(name))
             kept[name] = level
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])
             moved[symbol] = level
