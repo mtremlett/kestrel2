@@ -165,7 +165,9 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
         "(kept before); halts: "
-        "none in force.\n"
+        "none in force; the last deep run: not run; the quality record: not run; "
+        + "; ".join(f"{name}: not built" for name in command.UNBUILT)
+        + ".\n"
     )
     assert clearance.checks(desk)[-1].found == () and not running_notes.notes(desk)
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")  # the pound is kept
@@ -199,6 +201,20 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     assert _run(tmp_path, tue, "--preflight", **KEYS) == 1
     assert "the pound: ValueError: none" in capsys.readouterr().out
     assert str(tue.date()) not in (desk / book.RATES).read_text(encoding="utf-8")
+
+
+def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
+    line = capsys.readouterr().out
+    assert all(f"{name}: not built" in line for name in command.UNBUILT) and "READY." in line
+    (tmp_path / "desk" / "deep.record").write_text("RED: BROKEN", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1  # a green morning, a red deep run
+    line = capsys.readouterr().out
+    assert "NO-GO. the last deep run: ValueError: RED: BROKEN" in line
+    assert "the quality record: not run" in line
 
 
 def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_market_trading(
