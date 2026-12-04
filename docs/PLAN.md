@@ -1983,7 +1983,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       no lab module, so verdicts and the market beside them are price-only. Gate, written first: the lab's daily reader
       serves a line's total-return bars, a dividend day's close carrying the payout
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
-- [ ] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
+- [x] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
       (#120). Built: the first rung waits for a figure on file (#139); the Double 7's
       figure written down (#141); dry run on real SPY 2011-19 ran all five rules (#143).
       A replication may stand in for an author's figure, labelled second hand; best free figures
