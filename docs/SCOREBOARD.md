@@ -1381,3 +1381,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2915 DATA data-keeper-beside-greenkeeper: the keeper's roll no longer rewrites the week under the long database's lock.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2917 DATA data-close-split: closing split named once, tests/unit/test_history_write.py.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2920 DATA keeper: the ten studied lines polled, floors computed from the list (37 lines).
+
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2923 RUNGS rungs-trawl-block-supertrend: SuperTrend up and down blocks held to the desk's supertrend_10_3 on the golden data.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2929 RUNGS rungs-trawl-combo-spec: a row of 3 to 5 filters, all of which must hold, parses and trades through the desk's engine.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2927 RUNGS rungs-trawl-block-stoch-mfi: Stoch RSI and RSI over land in both engines, exact and blind-reviewed; MFI remains (needs lab/fast.py).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
