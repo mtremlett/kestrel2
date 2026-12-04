@@ -2086,6 +2086,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, his trend rows: EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
+        (#2992: EMA_CROSS landed, 5-205 step 20, centre 45/145; remains: the other five need blocks outside the claim: a stack-broken exit, close-reclaims-EMA entry, RSI cross over/under 50 entry and exit, a close-under-EMA stop, a single-EMA filter, an RSI-at-or-under filter; proposed card `rungs-trawl-block-trend2` on lab/block_trend.py, lab/fast_trend.py, lab/blocks.py, lab/fast.py)
         {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
@@ -2111,9 +2112,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         `filter = "over_daily_ema"`, n in [9, 21, 50], against 1h `close_under_ema` n in [21, 50] and `rsi_over` n 14); a card claiming
         lab/catalogue.toml and tests/unit/test_lab_catalogue.py, after rungs-trawl-bars-span; his 42 does not divide into 3 x 3, take the RSI sell levels from the ranges sheet)
         {id: rungs-trawl-mtf; files: lab/block_daily.py, lab/blocks.py, lab/fast.py, lab/catalogue.toml, tests/unit/test_lab_block_daily.py; after: rungs-trawl-bars-span, rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_daily.py::test_an_hour_never_reads_its_own_days_close}
-  - [ ] TRAWL into the ladder: a ladder set TRAWL reads `trawl-winners.json`. Each winner goes through every rung with
+  - [x] TRAWL into the ladder: a ladder set TRAWL reads `trawl-winners.json`. Each winner goes through every rung with
         its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
-        fixture winner enters the set with its family's full trial count
+        fixture winner enters the set with its family's full trial count (#3017; remains: the trawl's pass must write `trawl-winners.json`, a GRID card on `lab/trawl.py`)
         {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_ladder_set_trawl.py::test_a_trawl_winner_enters_the_ladder_with_its_trial_count}
 - [x] **HAND SIGNALS, the levels** (his Thu 3 Dec: "manual buy/sell/tp1/tp2/tp3 telegram signals"; Phase 6's
       first box; B6): `lab/hand_signals.py`, pure, READ-ONLY (it imports no broker, order, book or placing module).
@@ -2148,9 +2149,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       in-sample with its out-of-sample figure, the other no rule; and the choice made at T is the same with and
       without bars after T
       {id: rungs-hand-choice; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_choice.py::test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none}
-- [ ] **HAND SIGNALS, said by the chosen rule only**: `lab/hand_signals.py` reads the choice file, so each line's
+- [x] **HAND SIGNALS, said by the chosen rule only**: `lab/hand_signals.py` reads the choice file, so each line's
       events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
       unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
+      (#3015; remains: runner ops run `python -m lab.hand_choice` weekly before the hourly job; an exit under a rule no longer chosen; no freshness check on the file)
       {id: rungs-hand-choice-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-choice, rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_a_line_is_told_only_its_chosen_rules_events}
 - [x] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
