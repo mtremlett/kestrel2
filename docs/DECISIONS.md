@@ -3638,7 +3638,8 @@ money you actually plan to trade.... i agree." / "i have £234,000 in my pot rig
 such as at most 15% below the high....ok. i need to ensure we limit drawdown with excellent use of stops." Decided:
 AG-02 is an average net return over sixty paper days of at least 100 pounds a day on 234,000 (about 10.7% a year after
 every cost); AG-05 is never more than 15% below the high (35,100 pounds on 234,000), replacing the fixed 1,500 pounds.
-Paper capital becomes 234,000 (PAPER, paper-capital-234k: desk/command.py is PAPER's, not MONEY's as O233 wrote); the
+Paper capital becomes 234,000 (PAPER: desk/command.py is PAPER's, not MONEY's as O233 wrote; its box waits for a
+command.py slot, paper-preflight-names-all and paper-preflight-red-deep holding PAPER's two, G30); the
 fall from the high refuses every new desk entry instead of only being told (MONEY, money-drawdown-stop). Live capital
 stays his hard line. His fourth point, the zoo's losses kept apart from the desk's with a limit of its own, is met on
 main: the zoo is gated on its own standing (desk/day_zoo.py, orders.ZOO_DAY) and
