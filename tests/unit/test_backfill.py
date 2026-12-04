@@ -11,8 +11,8 @@ import pytest
 
 from desk import backfill, bars, history, keeper, paper, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND
-from desk.store import Bar, Refused
+from desk.lines import LINES, POUND, Line
+from desk.store import Answer, Bar, Refused
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
 ISF = next(line for line in LINES if line.symbol == "ISF")
@@ -119,6 +119,30 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     with pytest.raises(ConnectionRefusedError):
         ask(LINES[0], date(2026, 11, 13))
     assert doors == [paper.Door(history.CLIENT)]
+
+
+def test_a_silent_gateway_on_one_line_is_named_and_filled_from_the_next_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
+
+    def start(_wire: object, _send: object, _door: paper.Door) -> int:
+        raise TimeoutError("no reply in 30 s")
+
+    monkeypatch.setattr(paper, "start", start)
+    silent = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+
+    def broker(line: Line, day: date) -> Answer:
+        return silent(line, day) if line == ISF else [bar(FRIDAY, "601")]
+
+    asks = backfill.ordered(broker, lambda *_: [bar(LOST, "10")])
+    wrote, named = backfill.fill(path, [(ISF, LOST), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {LOST}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"] and not named
+    assert f"ISF {LOST}" in str(silent(ISF, LOST)) and "no reply in 30 s" in str(silent(ISF, LOST))
 
 
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
