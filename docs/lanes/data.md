@@ -754,3 +754,9 @@ The rate table is `Date,Rate,Source`, so the proxy before 1929 and bills after n
 ### 2026-12-04 — a silent gateway is one day's refusal, not the job's death (DATA, #3053)
 
 The broker's ask for one line's day (`desk/backfill.py` `_broker`) now turns a `TimeoutError` into that day's refusal naming the line, the day and the wait, so `fill` asks the next source. Options: (A) answer the silence as a refusal and move on (chosen; failure pattern 20, one line never stops the job); (B) retry or wait longer (banned: hides timing); (C) let it stop the job (what happened on 3 Dec). Scope, by the coordinator's order ("always go with recommended"): backfill.py and its test only; the pattern-15 twin line (pence, then silence) in docs/FAILURE_PATTERNS.md is the coordinator's, and is on main.
+
+### 2026-12-04 — bills and index lines (#3055, #3059, #3069)
+
+**Bills (#3055).** The store keeps one source per line, so each month's source text is validated non-empty at parsing and the bars carry `Source.BILLS`. Options: one Source per proxy era (rejected: more enum for no reader). Fetching the free table is not in the box.
+**Bills command (#3059).** One dispatch table serves `shiller` and `bills` rather than a second main (one path per job).
+**Index (#3069).** Before 1993 desk/venues.py has no calendar. Options: extend the venue calendar (outside the claim) or use the holiday rule in the loader; took the rule, recommended and in the claim. Source ARCHIVE rather than a new member (a member needs desk/bars_schema.py, outside the claim). Only empty days are written, so a day IBKR holds is never restated. The broker-silence note in the brief belongs to runner ops and the coordinator, left alone.

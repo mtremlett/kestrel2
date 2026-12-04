@@ -1435,3 +1435,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3053 DATA data-quality-broker-silence built; one silent gateway step no longer kills the nightly quality job. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3070 RUNGS rungs-hand-short: hand signals said in three short lines, bar moment always, never 'bought'. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3055 DATA data-bills-1901 step 2 of 2: enter_bills and Source.BILLS put the 1901 short-rate line through the one writer. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3059 DATA data-bills-1901: the bills command and its gate test landed; the real table is not yet entered. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3069 DATA data-index-1983: the S&P 500 index loader and its gate landed; the real 1983-2013 table is not yet entered. |
