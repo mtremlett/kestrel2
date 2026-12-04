@@ -773,3 +773,12 @@ The broker's ask for one line's day (`desk/backfill.py` `_broker`) now turns a `
 ### 2026-12-04 — index trend and breadth: a 50-day window (DATA, #3126)
 
 `desk/weather.py` records the index trend (close above the mean of its last 50 closes) and the breadth (share of lines above their own 50-day mean) daily. Options: window 50 or 200 (chosen 50: a reading sooner, one constant the REG-07 pass can tune). Breadth counts only lines with a reading that day; a day's reading never reads a later bar; a second call adds nothing. Remains: VIX term structure, credit spreads, yield curve, news, the keeper's daily call; the broker-silence fix in desk/backfill.py is outside this claim.
+
+### 2026-12-04 — the roll's join order, kinds as sets, the Russell source (DATA, #3146, #3155, #3158)
+
+Roll hang (#3146, #3156): SQLite scanned all 12.5 million hot bars for every roll. Options: a longer timeout (no, hides it), a second-writer fix (not the cause: the long database's write is already bounded by WAIT), fix the join order with `CROSS JOIN` in `keeper_live.NEW` (chosen: 14 s on the same data). Pinned by a test reading the query plan.
+
+Stamp duty kinds (#3155): the 24 London lines are kept as two sets (fund, exchange-traded note) beside STAMP_DUTY, not a new `Line` field, which would touch every constructor. Chosen by the standing rule "always go with recommended".
+
+Russell lists (#3158): source iShares IWB/IWM holdings CSV (options: Russell's own constituent file, needs a login; Wikipedia, partial). Taken as the free, complete, dated one. Class shares 'BF B' become BF-B.
+
