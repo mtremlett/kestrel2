@@ -210,15 +210,12 @@ def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
     the order's own side (kind). The gate counts a buy's holdings and room by it; a sale (its
     rule's, a stop's or go flat's) meets the whole book, so every share can be sold. The zoo's
     lines are the owners'; of the rest, the incubation's are those whose last buy was its rule's."""
-    owner = owners(root)
-    inc = {f.symbol: kind(f.order_id) == "inc" for f, _ in holders(root) if f.quantity > 0}
-
-    def of(symbol: str) -> str:
-        if owner.get(symbol, Side.DESK) is Side.ZOO:
-            return "zoo"
-        return "inc" if inc.get(symbol) else "desk"
-
-    return {symbol: n for symbol, n in held.items() if of(symbol) == kind(order_id)}
+    owner: dict[str, str] = {}
+    for f, on in holders(root):
+        owner[f.symbol] = "zoo" if on is Side.ZOO else owner.get(f.symbol, "desk")
+        if f.quantity > 0 and on is Side.DESK:
+            owner[f.symbol] = "inc" if kind(f.order_id) == "inc" else "desk"
+    return {symbol: n for symbol, n in held.items() if owner.get(symbol, "desk") == kind(order_id)}
 
 
 def send(
