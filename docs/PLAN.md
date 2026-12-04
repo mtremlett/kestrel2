@@ -370,10 +370,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 557, Fri 4 Dec: its old check passed on main, so the runner never handed it out; re-cut to the next
       remaining step, DATA's own: the US 1h anchor decided by rule in DECISIONS with its Check:, then the two-store daily
       read; the 5-minute job and hourly table are the runner's)
-      (coordinator 581, Fri 4 Dec, re-cut after 4 endings without a tick, the last BLOCKED on lab/history_bars.py:
+      (coordinator 581, Fri 4 Dec, re-cut after 4 endings without a tick, the last BLOCKED on the ladder's daily read:
       DECIDED, the US 1h anchor: the archive never writes a US hour (it starts one at :30, the store marks the UTC
       hour; refused in its words, tests/unit/test_archive.py's intraday pull test); a US 1h cell is filled only by
-      rolling its twelve five-minute bars. The two-store daily read is MET on main: lab/history_bars.py reads
+      rolling its twelve five-minute bars. The two-store daily read is MET on main: the ladder's daily read (its lab module) reads
       market_history.db alone through desk.bars.daily (#2853, #3132), so no lab/ step is left. What is left, DATA's
       own: the ruling in DATA's part of docs/DECISIONS.md with its Check:, and the check below, written first: a
       stale US 1h cell, the archive planted to answer, is filled from its five-minute bars and the archive is never
