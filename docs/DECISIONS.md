@@ -3640,6 +3640,19 @@ two apart). Options: (a) pass `zoo` always (breaks `test_rounds_restop`, outside
 Remains: `Order` carrying the rule's level, then each rule in `desk/intraday.py` declaring one; held for `money-fees-measured`.
 Check: gate: money-zoo-stops
 
+## 2026-12-04 - MONEY: the zoo's per-rule stop, step 4 stopped under A8 (money-zoo-stops)
+His "always go with recommended" (13 Nov). Read on main before editing: `Order.stop` is a level, but nothing carries the
+rule's distance past the send. `orders.stop_under(line, price)` is asked in ten places (`restop.move`, `day._stand_down`,
+`book` gap judging, `orders.size`, `simcity_night`, `simcity_checks`), each re-deriving 10% under a buy's price from its
+fill, so a per-rule fall carried only on `Order` is overwritten by restop and misjudged by every gap check. Options: (a) thread a
+`fall` through all ten (SimCity's files are outside this claim, A8 growth); (b) carry it on the order and keep it beside
+`book.levels` (a new stored figure, `desk/book.py` plus both gap judges); (c) hold. **(c)** for this card: no green step
+is useful alone (an `Order.fall` with no reader is dead code, A3), and step 1's measure (0 of 66 exits by a stop; the loss is
+the fee floor) still says tighter stops would only add stop sales. Nothing loosened: 10% stays the floor.
+Remains: one card whose claim names the ten callers, first making `stop_under` read the order's own fall from one stored
+place (`book.levels`), then each rule in `desk/intraday.py` declaring its level.
+Check: gate: money-zoo-stops
+
 ## 2026-12-04 - A-GATE judged in percent on his pot of 234,000 pounds; a 15% fall from the high stops new entries (his ruling, O233)
 His words (4 Dec 11:5x, via chat 501): "measure each strategy by its percentage return, and set the paper capital to the
 money you actually plan to trade.... i agree." / "i have £234,000 in my pot right now." / "It should also be a percentage,
