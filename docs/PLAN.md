@@ -2050,9 +2050,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         its n-bar mean, in standard deviations), in `lab/block_oscillators.py`, fired in
         `lab/fast_oscillators.py`, the family's tables spread into `BLOCKS` and `FIRES` once, here. Gate: known answers
         {id: rungs-trawl-block-cci-z; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_cci_and_zscore_known_answers}
-  - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
+  - [x] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
         `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
-        (built #2927: `rsi_over`, `stoch_rsi_under`, `stoch_rsi_over` in both engines. Remains: `mfi_under` and `mfi_over`; the card claims lab/fast.py to spread a volumed table beside VOLUMED)
+        (built #2927: `rsi_over`, `stoch_rsi_under`, `stoch_rsi_over` in both engines; #2977: `mfi_under` and `mfi_over` in both, the volumed table spread beside VOLUMED)
         {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
   - [x] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
         the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
@@ -2087,6 +2087,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, MTF_BUYSELL_COMBO: a 1h row may filter on the daily EMA (9, 21 or 50) of the last daily bar closed
         before the hour, never the day's own. Its 42 combinations are daily buy against 1h sell (EMA21, EMA50,
         RSI14) (B3). Gate: a future-blind test, the hour's decision the same with and without that day's close
+        (#2957 built `over_daily_ema`, the filter and its future-blind gate, in both engines. Remains: the MTF_BUYSELL_COMBO row (rows with
+        `filter = "over_daily_ema"`, n in [9, 21, 50], against 1h `close_under_ema` n in [21, 50] and `rsi_over` n 14); a card claiming
+        lab/catalogue.toml and tests/unit/test_lab_catalogue.py, after rungs-trawl-bars-span; his 42 does not divide into 3 x 3, take the RSI sell levels from the ranges sheet)
         {id: rungs-trawl-mtf; files: lab/block_daily.py, lab/blocks.py, lab/fast.py, lab/catalogue.toml, tests/unit/test_lab_block_daily.py; after: rungs-trawl-bars-span, rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_daily.py::test_an_hour_never_reads_its_own_days_close}
   - [ ] TRAWL into the ladder: a ladder set TRAWL reads `trawl-winners.json`. Each winner goes through every rung with
         its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
@@ -2129,7 +2132,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
       unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
       {id: rungs-hand-choice-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-choice, rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_a_line_is_told_only_its_chosen_rules_events}
-- [ ] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
+- [x] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
       bars closed by that hour (B3, future-blind)
       {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
