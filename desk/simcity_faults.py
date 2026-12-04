@@ -5,8 +5,10 @@ printed; an unbuilt cell raises NotImplementedError and never passes."""
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 from desk import book
@@ -30,6 +32,9 @@ PROMISES = (
     "trading resumes without the operator",
     "the kill switch only for a true unknown",
 )
+UNRECONCILED_LIMIT = Decimal(
+    "0.05"
+)  #: of a world's lived days, the share that may end unlike the broker
 Cell = tuple[str, str]
 CELLS: tuple[Cell, ...] = tuple((c, m) for c in CLASSES for m in MOMENTS)
 #: the built cells, and how the pretend broker plays each (the one send path runs them all):
@@ -59,6 +64,17 @@ def summary() -> str:
     """The matrix counted: how many cells are built and how many are not yet."""
     unbuilt = len(CELLS) - len(BUILT)
     return f"fault matrix: {len(BUILT)} of {len(CELLS)} cells built, {unbuilt} not yet built"
+
+
+def unreconciled(causes: Sequence[str]) -> str | None:
+    """A world's lived days, each the cause its book ended unlike the broker's ("" when alike):
+    None within the limit, else the RED line naming the days counted and each cause's share."""
+    odd = Counter(c for c in causes if c)
+    if not causes or Decimal(odd.total()) / len(causes) <= UNRECONCILED_LIMIT:
+        return None
+    by = ", ".join(f"{cause} {n}" for cause, n in sorted(odd.items()))
+    head = f"RED unreconciled days: {odd.total()} of {len(causes)}"
+    return f"{head} past {UNRECONCILED_LIMIT:.0%} ({by})"
 
 
 def _steps(root: Path, broker: Pretend, order: Order, settings: Settings) -> tuple[bool, bool]:
