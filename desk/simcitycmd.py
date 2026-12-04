@@ -11,11 +11,13 @@ day, and adds the night's one record to the desk's folder. Its answer is the nig
 words, one message, and the code is 0 for a green night, 1 for a red
 one: the night is kept either way.
 
-THE DEEP RUN (--full, --soak) ends in three named lines more. STRESS: the saved history lived
+THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`).
+STRESS: the saved history lived
 once in its true order through the money path, and the yardstick's worst days told, each with
 the book the broker's and no order left working. CALIBRATION: the rungs' pass rate on the
 night's noise worlds, which is lab/ work the desk may not import: the line says it was not run.
-LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red."""
+LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red.
+ROUND TRIP and BREAKS (the money path's deliberate breaks, due on a weekend) say "not built"."""
 
 from __future__ import annotations
 
@@ -51,6 +53,10 @@ NO_CALIBRATION = (
     "Calibration: NOT RUN - the rungs' pass rate on noise worlds is lab/ work and the desk "
     "may not import lab/; the rungs lane owes it."
 )
+NO_ROUND_TRIP = "Round trip: not built - each order type through the pretend broker is owed."
+NO_BREAKS = "Breaks: not built - the money path's deliberate breaks are owed."
+OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
+DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
 
 
 @dataclass(frozen=True)
@@ -196,6 +202,7 @@ def main(
     if argv == []:
         return int(not night.green)
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates))
-    lines = (deep, NO_CALIBRATION, census.words())
+    breaks = NO_BREAKS if now.weekday() >= 5 else OFF_DAY
+    lines = (deep, NO_CALIBRATION, NO_ROUND_TRIP, breaks, census.words())
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
     return int(not night.green or "BROKEN" in deep or census.stuck > 0)
