@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from datetime import date
 
-from desk.lines import LINES, Line
+from desk.lines import LINES, REFERENCE, Line
 from desk.store import Bar
 from lab import folds, market, rung
 from lab.batch import Bars
@@ -29,7 +29,7 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
         asked.add((one.line, one.start, one.end))
         try:
             c, own, _ = _resolve(one, bars)
-            beside = next(line for line in LINES if line.symbol == MARKETS[c.line.venue])
+            beside = next(x for x in (*LINES, *REFERENCE) if x.symbol == MARKETS[c.line.venue])
             held = bars(beside)
         except FAILED:
             continue

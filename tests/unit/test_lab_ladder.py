@@ -29,6 +29,7 @@ from lab import (
     ladder,
     ladder_kept,
     ladder_parts,
+    ladder_preflight,
     ladder_sets,
     market,
     published,
@@ -435,6 +436,14 @@ def test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_
     trials.enter(old, question, ["breakout_20_10[entry.n=50]"])
     assert "2 judged now, 0 kept" in ladder.run(tmp_path, book, {}, todo)
     assert "times 5 trials of the breakout_20_10 family" in _rows(tmp_path)[2]["rungs"]["luck"][1]
+
+
+def test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    #: SPY and QQQ leave LINES for lines.REFERENCE (DATA's 64): these tests take SPY from REFERENCE,
+    #: count LINES as it stands, and the pre-flight still reads SPY beside a US line
+    monkeypatch.setattr(ladder_preflight, "LINES", tuple(x for x in LINES if x not in REFERENCE))
+    read = ladder_preflight.inputs(_set(AAPL), _door({AAPL: EDGE, SPY: NOISE}))
+    assert [c.line.symbol for c, _ in read] == ["AAPL", "SPY"]
 
 
 def test_the_set_is_every_published_rule_on_every_line_and_its_doors_are_the_desks() -> None:
