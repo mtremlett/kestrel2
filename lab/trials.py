@@ -23,6 +23,12 @@ refused: a new one is started on purpose, once, with `start`. A question is open
 purpose, once, with `ask`, and a trial or a verdict under any other wording is refused, so
 a question spelled anew cannot begin again at nothing.
 
+A PRE-REGISTERED FAMILY (O231 (2); canon B6) is a question opened with its rules named, one to
+ten, before any of them was run: no trial of any of them is in the register yet. Its trials are
+its rules' alone, and its winner is charged its own count, never the whole register's: the
+family was fixed before a result could choose it, so the other questions' trials are no looks
+at it. A rule named after it was tried is no family, but one more look at a question asked.
+
 The register holds one JSON line per question and per trial, appended and forced to disk
 before `enter` returns. A line a stop cut short is an entry that never finished: it is cut
 off, and its batch never ran. A whole line that is not a question or a trial is damage, and
@@ -140,22 +146,33 @@ def start(register: Path) -> None:
         out.write(HEAD)
 
 
-def ask(register: Path, question: str) -> None:
-    """The question opened, with no trial yet; refused if it has been asked before."""
-    entered, text = _read(register)
+def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
+    """The question opened, with no trial yet; refused if it has been asked before. Given a
+    family, its trials are those rules' alone, each never tried before in the register."""
+    entered, _, text = _read(register)
     if not question or question != question.strip() or question in entered:
         raise ValueError(f"{question!r}: asked already, or not a plain question")
-    _append(register, text, [{"question": question}])
+    if isinstance(family, str) or (
+        family and not (0 < len(set(family)) == len(family) <= 10 and all(map(_plain, family)))
+    ):
+        raise ValueError(f"{question!r}: a family is 1 to 10 plain rules, each once: {family}")
+    #: a variant is tried before when its row is, as `family` counts it
+    if tried := sorted({r for t in _all(entered) for r in family if _of(t, r.partition("[")[0])}):
+        raise ValueError(f"{question!r}: {tried} tried before: a family is registered first")
+    _append(register, text, [{"question": question} | ({"family": [*family]} if family else {})])
 
 
 def enter(register: Path, question: str, trials: Iterable[str]) -> int:
     """These trials counted under the question, each once however often it is entered; the
     question's count after them."""
-    entered, text = _read(register)
+    entered, families, text = _read(register)
     known = _asked(entered, question)
     names = tuple(trials)
     if isinstance(trials, str) or not all(trial.strip() for trial in names):
         raise ValueError(f"{question!r}: a trial without a name cannot be counted")
+    own = families.get(question)
+    if own and (strangers := [t for t in names if not any(_of(t, r) for r in own)]):
+        raise ValueError(f"{question!r}: {strangers} not of the family {list(own)}")
     new = [trial for trial in dict.fromkeys(names) if trial not in known]
     _append(register, text, [{"question": question, "trial": trial} for trial in new])
     return len(known) + len(new)
@@ -175,14 +192,7 @@ def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
     if not registers or not rule.strip():
         raise ValueError(f"{rule!r} in {len(registers)} registers: no family to count")
     rule = rule.partition("[")[0]
-    kin = {
-        trial
-        for register in registers
-        for entered in _read(register)[0].values()
-        for trial in entered
-        if trial == rule or trial.startswith((f"{rule} ", f"{rule}["))
-    }
-    return frozenset(kin)
+    return frozenset(t for r in registers for t in _all(_read(r)[0]) if _of(t, rule))
 
 
 def correct(register: Path, question: str, verdicts: Sequence[Verdict]) -> tuple[Corrected, ...]:
@@ -314,6 +324,19 @@ def _rest(register: Path, question: str, names: Iterable[str]) -> int:
     return len(known) - len(judged)
 
 
+def _of(trial: str, rule: str) -> bool:
+    """Whether the trial, by its name, is one of the rule's: the rule at any code, or a variant."""
+    return trial == rule or trial.startswith((f"{rule} ", f"{rule}["))
+
+
+def _plain(text: object) -> bool:
+    return isinstance(text, str) and bool(text) and text == text.strip()
+
+
+def _all(entered: dict[str, set[str]]) -> set[str]:
+    return set().union(*entered.values())
+
+
 def _asked(entered: dict[str, set[str]], question: str) -> set[str]:
     if question not in entered:
         raise ValueError(
@@ -323,8 +346,8 @@ def _asked(entered: dict[str, set[str]], question: str) -> set[str]:
     return entered[question]
 
 
-def _read(register: Path) -> tuple[dict[str, set[str]], bytes]:
-    """Each question's trials, and the register as read."""
+def _read(register: Path) -> tuple[dict[str, set[str]], dict[str, tuple[str, ...]], bytes]:
+    """Each question's trials, each pre-registered family's rules, and the register as read."""
     if not register.exists():
         raise FileNotFoundError(
             f"no register of trials at {register}: a count is never begun again without a "
@@ -335,6 +358,7 @@ def _read(register: Path) -> tuple[dict[str, set[str]], bytes]:
     if lines[:1] != [HEAD]:
         raise ValueError(f"{register}: not a register of trials; it is damaged or was emptied")
     book: dict[str, set[str]] = {}
+    families: dict[str, tuple[str, ...]] = {}
     for n, line in enumerate(lines[1:], 2):
         try:
             row = json.loads(line)
@@ -345,12 +369,16 @@ def _read(register: Path) -> tuple[dict[str, set[str]], bytes]:
                 book[q].add(t)
             case {"question": str(q)} if len(row) == 1 and q.strip() and q not in book:
                 book[q] = set()
+            case {"question": str(q), "family": list(rules)} if (
+                len(row) == 2 and q.strip() and q not in book and rules and all(map(_plain, rules))
+            ):
+                book[q], families[q] = set(), tuple(map(str, rules))
             case _:
                 raise ValueError(f"{register}, line {n}: not a trial; the register is damaged")
-    return book, text
+    return book, families, text
 
 
-def _append(register: Path, text: bytes, rows: Sequence[dict[str, str]]) -> None:
+def _append(register: Path, text: bytes, rows: Sequence[Mapping[str, object]]) -> None:
     """The rows written after the last whole line of the register as it was read."""
     with register.open("r+b") as out:
         if out.read() != text:
