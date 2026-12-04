@@ -2221,7 +2221,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
       average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
       {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
-- [ ] **HAND SIGNALS, said short** (his Fri 4 Dec 09:0x, O222: the hand-signal Telegram "needs to be compact and less
+- [x] **HAND SIGNALS, said short** (his Fri 4 Dec 09:0x, O222: the hand-signal Telegram "needs to be compact and less
       wordy"; he read 'bought' as an order placed). Each event is at most three short lines, e.g.
       "🟡 VUAG buy signal £110.60 (Thu 16:00 1h bar)" / "stop £109.89 · targets 111.31 / 112.02 / 112.74" /
       "rule breakout 20/10 · NOT proven (luck 0.48) · paper test, don't trade". The word 'bought' never appears; the
