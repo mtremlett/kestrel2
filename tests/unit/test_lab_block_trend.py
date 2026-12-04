@@ -16,13 +16,16 @@ from lab.fast_bands import Params
 #: name, settings, closes, the bars it fires on. Worked by hand: the 2-bar EMA weighs a close
 #: 2/3 and starts on the 2nd bar, the 3-bar 1/2 on the 3rd, the 4-bar 2/5 on the 4th.
 #: Crosses: EMA2 10.5, 9.5, 11.83, 8.61 against EMA3 -, 10, 11.5, 9.25 (under, over, under).
-#: Stack: EMA2 12.5 > EMA3 12 > EMA4 11.5 on the 4th bar, then EMA2 10.83 < EMA3 11.
+#: Stack: EMA2 12.5 > EMA3 12 > EMA4 11.5 on the 4th bar, then EMA2 10.83 < EMA3 11 (broken).
+#: Over: EMA3 11 under 12, 10 over 9, 11.5 under 13.
 #: Off: EMA3 10, then 7.5 for a close of 5 (a third under); 8 for a close of 6 (25%: not more).
 KNOWN: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     ("ema_cross_over", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [3]),
     ("ema_cross_under", {"n": 2, "slow": 3}, [10, 11, 9, 13, 7], [4]),
     ("ema_cross_under", {"n": 2, "slow": 3}, [10, 11, 13, 9, 7], [3]),
     ("ema_stack", {"a": 2, "b": 3, "c": 4}, [10, 11, 12, 13, 10], [3]),
+    ("ema_stack_broken", {"a": 2, "b": 3, "c": 4}, [10, 11, 12, 13, 10], [4]),
+    ("close_over_ema", {"n": 3}, [10, 11, 12, 9, 13], [2, 4]),
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 5, 13], [3]),
     ("close_off_ema", {"n": 3, "pct": 25}, [10, 10, 10, 6], []),  #: exactly 25%: not more
 )
@@ -45,6 +48,8 @@ GOLDEN: tuple[tuple[str, Params], ...] = (
     ("ema_cross_over", {"n": 9, "slow": 21}),
     ("ema_cross_under", {"n": 5, "slow": 20}),
     ("ema_stack", {"a": 5, "b": 10, "c": 20}),
+    ("ema_stack_broken", {"a": 5, "b": 10, "c": 20}),
+    ("close_over_ema", {"n": 20}),
     ("close_off_ema", {"n": 20, "pct": 3}),
     ("adx_over", {"n": 14, "pct": 25}),
 )
