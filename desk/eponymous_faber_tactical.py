@@ -27,13 +27,15 @@ The old desk is a quarry for the reading only; none of its code is copied.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Mapping, Sequence
-from decimal import localcontext
+from decimal import Decimal, localcontext
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timeframe, _run, _Window
+from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timeframe, _run
+from desk.strategy_parts import ZERO
 
 NAME = "faber_tactical"
 #: the paper's months of average
@@ -48,10 +50,9 @@ class FaberTactical:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
 
     def __init__(self) -> None:
-        self._ends = _Window(MONTHS)
+        self._ends: deque[Decimal] = deque(maxlen=MONTHS)  # closes of months known to have ended
         self._previous: Bar | None = None
         self._in_month = 0  # bars seen of the previous bar's month, itself included
-        self._counted = False  # the previous bar's close is already a month-end
         self._wants = False
 
     def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the template's signature; this rule ignores the position
@@ -66,14 +67,13 @@ class FaberTactical:
             return self._wants
         # a month ended; on a monthly line (a lone bar, a month or so on) this bar is the next end
         alone = self._in_month == 1 and (bar.day - previous.day).days >= MONTHLY_GAP
-        if not self._counted:
-            self._ends.add(previous.close)
+        self._ends.append(previous.close)
         self._in_month = 1
-        self._counted = alone
-        if alone:
-            self._ends.add(bar.close)
-        judged = bar if alone else previous
-        self._wants = self._ends.full and judged.close > self._ends.mean()
+        # a lone bar is judged at its own close, kept only once its month is seen to end
+        window = [*list(self._ends)[1 - MONTHS :], bar.close] if alone else list(self._ends)
+        self._wants = len(window) == MONTHS and (bar.close if alone else previous.close) > (
+            sum(window, ZERO) / MONTHS
+        )
         return self._wants
 
 
