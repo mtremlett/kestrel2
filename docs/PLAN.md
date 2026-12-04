@@ -399,7 +399,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       leaves the first named and filled from the next source, and the second filled from the broker. The churn
       guard holds a third fix to desk/backfill.py (#612, #630) until docs/FAILURE_PATTERNS.md names it: add it
       to pattern 15's twins (the broker's answers met one live fault at a time: pence, then silence), one line
-      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py, docs/FAILURE_PATTERNS.md; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
+      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       (about 5,300 in the ladder); conversion stays in its one place
       Source (his ruling 22 Nov ~10:05, free data only): FRED's DEXUSUK daily series (US dollars to one pound),
