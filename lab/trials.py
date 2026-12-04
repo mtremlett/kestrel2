@@ -152,9 +152,12 @@ def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
     entered, _, text = _read(register)
     if not question or question != question.strip() or question in entered:
         raise ValueError(f"{question!r}: asked already, or not a plain question")
-    if family and not (0 < len(set(family)) == len(family) <= 10 and all(map(_plain, family))):
+    if isinstance(family, str) or (
+        family and not (0 < len(set(family)) == len(family) <= 10 and all(map(_plain, family)))
+    ):
         raise ValueError(f"{question!r}: a family is 1 to 10 plain rules, each once: {family}")
-    if tried := sorted({r for t in _all(entered) for r in family if _of(t, r)}):
+    #: a variant is tried before when its row is, as `family` counts it
+    if tried := sorted({r for t in _all(entered) for r in family if _of(t, r.partition("[")[0])}):
         raise ValueError(f"{question!r}: {tried} tried before: a family is registered first")
     _append(register, text, [{"question": question} | ({"family": [*family]} if family else {})])
 

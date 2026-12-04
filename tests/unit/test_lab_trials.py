@@ -201,6 +201,6 @@ def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> No
     with pytest.raises(ValueError, match="not of the family"):
         trials.enter(register, LONDON, [NAMES[0]])
     eleven = [f"r{n}" for n in range(11)]
-    for late, why in ((["rule 3", "new"], "tried before"), (eleven, "1 to 10")):
+    for late, why in ((["new", "rule 3[n=9]"], "tried before"), (eleven, "1 to"), ("xyz", "1 to")):
         with pytest.raises(ValueError, match=why):
             trials.ask(register, "a family registered after its run", family=late)
