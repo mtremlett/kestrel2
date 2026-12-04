@@ -725,3 +725,14 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-03 - one gate over every rule's hold limit (money-hold-limits, STP-11, #2931)
 - Options: (A) one gate over the whole registry, taken; (B) per-file tests again (more lines, unit tests are at the balance cap). Zweig's 230 sessions is the lone limit; all others sell on signal or stop (his 21 Nov ruling); no behaviour change, no golden day moves. The Donchian fade's 20-session hold waits on its catalogue spec (R-MONEY-62).
+
+### 2026-12-04 - the day's record keeps the desk's and the zoo's profit apart (money-zoo-costs-apart, O209, #2896, #2953)
+- #2896: the record carried one zoo column; blind reviews found a go-flat sale leaving a phantom zoo holding (a sale now answers to the owner of the shares it closes, FIFO), a shared sale charging the zoo a whole minimum fee (now priced by shares), and a withheld day counting zoo trips twice (now counts nothing for the zoo).
+- #2953 options: (1) a third INCUBATION side, or two sides (desk incl. INCUBATE, zoo). Taken two: incubation.py and orders.py are outside the claim, and counting incubation on the desk is the conservative side for the limit (his "always go with recommended"). (2) Record only the zoo's part and derive the desk's as whole minus zoo, or record both. Taken both (columns own, zoo, own_worth, zoo_worth), so a zoo-only refused close cannot withhold the desk's loss (the BLOCK of #2819). (3) A side whose opening cannot be priced is None, withheld and carried by its next record, rather than stopping the day.
+- The side is typed (`book.Side`) and decided once in `book.holders`: a buy that opens a line sets it; sales and adopted shares follow the holder. The 200-pound limit is not raised. Old record files migrate by blank columns; `_zoo_made` serves them until the week rolls.
+
+### 2026-12-04 - SimCity pins conformance-us's "no plain line" stop (R-RUNNER-585, #2942)
+- Options: (a) change conformance to say "nothing done" when no line is plain; (b) pin the existing handling, a named row in the soak's ledger. Taken (b): (a) is a behaviour change in desk/conformance*.py, outside the claim, and the fault staying visible in the streak is right when the whole market has no line. The scenario NO_LINE is red with the ledger write removed, green with it.
+
+### 2026-12-04 - `_stand_down` stays until every collecting path judges gaps (#2971)
+- Options for `book._compare`: (a) make lines and settings required on `collect` and thread them through `reconcile` and its callers (files outside the claim); (b) keep `_stand_down`'s loop. Taken (b) for now: deleting it before every path judges would leave a gapped sale unjudged. Owed: the named check, and PAPER's `conformance_parts` passing lines, settings and tell (R-MONEY-86).
