@@ -57,13 +57,27 @@ def test_the_command_lives_the_saved_store_in_a_night_and_its_code_is_zero_only_
         code = simcitycmd.main(argv, {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
         printed = capsys.readouterr().out
         assert f"lived {worlds} seeded worlds" in printed
-        deep = [x for x in ("Stress:", "Calibration:", "Lifecycle:") if x in printed]
-        assert deep == ([] if not argv else ["Stress:", "Calibration:", "Lifecycle:"])
+        deep = [x for x in (*simcitycmd.DEEP, "Lifecycle:") if x in printed]
+        assert deep == ([] if not argv else [*simcitycmd.DEEP, "Lifecycle:"])
         assert code == int("SIMCITY RED" in printed or "BROKEN" in printed.split("Stress:")[-1])
     with (tmp_path / command.ROOT / simcity.NIGHTS).open(encoding="utf-8") as kept:
         assert len(kept.readlines()) == 3
     with pytest.raises(SystemExit):
         simcitycmd.main(["--fast"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+
+
+def test_the_deep_line_names_stress_calibration_round_trip_and_breaks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A night's deep line missing any of the four names is refused; on a weekend the
+    breaks are told as not built, never left out."""
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    for now, breaks in ((NOW, simcitycmd.OFF_DAY), (NOW.replace(day=22), simcitycmd.NO_BREAKS)):
+        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: now)  # noqa: B023 - run before the next turn
+        lines = capsys.readouterr().out.splitlines()
+        for name in simcitycmd.DEEP:
+            assert sum(x.startswith(name) for x in lines) == 1, name
+        assert breaks in lines
 
 
 def test_a_soak_lives_the_next_unused_block_of_fresh_seeds_and_logs_each_block(
