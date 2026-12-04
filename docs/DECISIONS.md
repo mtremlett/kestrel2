@@ -3680,4 +3680,14 @@ tests/unit/test_lab_ladder_epon.py, on which its 12:42 run ended BLOCKED (failur
 R-RUNGS-13 (#3069) is dropped; it stays in rungs-epon-first's after: list, so EPON waits for it as his 08:3x ruling
 says. Its finding, Connors' Double 7's at 140 trades on real SPY 1993-2007 against the book's 153 (margin 5) with every
 return figure inside its margin, is judged by that box, never by loosening a margin (a guard is his).
+EPON's gate (rungs-epon-first's after:) also names every open box an Opus review (chat 501, 14:1x, main d02b9898)
+found would change a verdict, because the ladder prices every trade through the desk's own sizing, stop and costs
+(lab/rung.py:227, :256 orders.size; :293 orders.charges): rungs-double-7, rungs-family-own-trials,
+paper-capital-234k, money-atr-stop-risk-size, money-drawdown-stop, money-slippage-at-the-fill,
+money-cost-not-below-measured, data-inverse-lines, data-stamp-duty, money-stop-ratchet and money-take-profit-thirds
+(the desk's stops and exits, so the ladder never judges a stop the desk no longer trades, canon B2). holding-same-day,
+an engine change, waits for EPON's run (after: rungs-epon-first). Unboxed and owed before EPON (to be carded and added
+here): Tiered fees (desk/orders_parts.py:33 says fixed pricing), R-MONEY-84 (a dollar-quoted London line charged the
+3-pound minimum as 3 of its own currency), the risk-free rate in the lab's Sharpe (R-MONEY-65), total return in the
+ladder (bars.total_return unused in lab), and the lab's SPY read from lines.REFERENCE before data-isa-twins moves it.
 Check: gate: rungs-epon-first
