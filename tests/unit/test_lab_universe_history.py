@@ -13,7 +13,7 @@ from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.store import Bar
-from lab import shiller, universe, universe_history, universe_parts
+from lab import bills, shiller, universe, universe_history, universe_parts
 
 END = date(2026, 11, 2)
 US, LSE = Line("AAPL", "US", "USD", 1), Line("ISF", "LSE", "GBP", 1)
@@ -73,6 +73,20 @@ def test_the_1901_line_enters_once_and_reads_back(tmp_path: Path) -> None:
     assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
     assert held[0].close == Decimal("6.1000") and held[1].close == Decimal("6.1200")
     assert bars.sources(path, shiller.LINE, bars.DAILY) == {Source.SHILLER: 3}
+
+
+def test_the_short_rate_line_enters_from_1901_and_a_gap_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    rows = [f"1901-{m:02d}-01,3.5,commercial paper" for m in (1, 2, 3)]
+    table = "\n".join(["Date,Rate,Source", *rows])
+    assert universe_history.enter_bills(path, table) == 3
+    assert universe_history.enter_bills(path, table) == 0
+    held = bars.daily(path, bills.RATE_LINE)
+    assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
+    assert held[0].close == Decimal("3.5")
+    assert bars.sources(path, bills.RATE_LINE, bars.DAILY) == {Source.BILLS: 3}
+    with pytest.raises(ValueError, match="1901-04-01"):
+        universe_history.enter_bills(path, table.replace("1901-03-01", "1901-04-01"))
 
 
 def test_the_command_puts_the_line_from_january_1901_in_the_store(tmp_path: Path) -> None:

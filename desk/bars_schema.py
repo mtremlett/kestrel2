@@ -30,6 +30,7 @@ class Source(Enum):
     SHILLER = (
         "Shiller's monthly table"  #: the S&P 500 total return from 1901, months as first-day bars
     )
+    BILLS = "US short-rate monthly table"  #: the cash rate from 1901, months as first-day bars
     MATRIX_INTRADAY = "old desk: Stooq matrices 15m, 30m, 1h rows"  #: its arrays of those spans
     ROLLUP_1M = "rollup:1m"  #: 2m and 10m bars built here from held one-minute bars
     ROLLUP_5M = "rollup:5m"  #: 15m and 30m bars built here from held five-minute bars
