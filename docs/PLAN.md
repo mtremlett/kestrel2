@@ -2325,7 +2325,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       (pattern 18); any other folder is named once and left. Its drive fails first on a planted worktree made beside
       the runner with a commit and a dirty file, which a start must neither remove nor push
       {id: runner-own-folders; files: runner:procs.py, runner:runner.py, drives:drive_ownfolders.py; check: drives:drive_ownfolders.py}
-- [ ] A go-live sweep is never starved (coordinator 505, Thu 3 Dec): the fix for the dead hourly Telegram (runner
+- [x] A go-live sweep is never starved (coordinator 505, Thu 3 Dec): the fix for the dead hourly Telegram (runner
       6a395d1, no hourly report since 13:01) failed its go-live sweep twice on load alone, 276/278 at 16:32 (drivegate's
       60 s) and 274/278 at 17:07 (knownanswer, livecheckout, ratchet each TIMED OUT at 900 s; each green alone), with
       the PC's memory at 95-98%: the trawl's workers fill memory to 95% by design (#2814) beside eight lanes, so a
