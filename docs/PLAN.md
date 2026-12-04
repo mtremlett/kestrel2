@@ -1810,7 +1810,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
-- [ ] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
+- [x] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
       `lab/transfer.py` asks `rung.judge` without the rule's reproductions (line 134), so a reproduced rule never passes
       the transfer rung; stress, regime and Monte Carlo already pass them (#3147, #3168). Gate, written first: a reproduced
       rule's transfer verdict is judged behind its reproductions, made once from the ladder's door
