@@ -3722,3 +3722,18 @@ Two sessions never hold one file: no file is named by more open runner boxes tha
 RUNNER session lands on the runner's master only through its drives under the runner's git lock. The runner keeps its
 11,000-line ceiling (10,006 on 4 Dec), so each box still subtracts before it adds.
 Check: tests/guards/test_lanes.py::test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots
+## 2026-12-04 - No card waits between its steps (his ruling)
+His words (4 Dec 17:0x-17:3x, to chat 504): "chain them all. no prose....not waiting from now on. verify this when done" and "we have to remove the waiting and chain all the steps". Decided: the train merges back to back with no cool-down and a named PR next; a chained box starts on its predecessor's green branch; no carry or scribe session starts (O255-O261). Loaded at every session start as agreement G46.
+Check: gate: runner-train-no-wait
+
+## 2026-12-04 - A card is prepared so it is never reworked (his ruling)
+His words (4 Dec 17:3x, to chat 504): "can we prep the work ahead of time to ensure we never ever have to rework anything?". Decided: a box is READY only when its files hold every caller it changes (main's import graph, seconds, no model), leave room under the file cap, its check test is absent on main, and it names its model tier, haiku for docs, ticks and splits, sonnet for routine code, opus for the money path, the ladder and reviews ("be careful with tokens and models: haiku -> sonnet -> opus"); a session runs GitHub's own check on its changed tests and rebases on main before it pushes (O261; 4 Dec: 36 red, 9 conflicts, 43 closed unmerged). Agreement G47.
+Check: gate: runner-ready-from-plan
+
+## 2026-12-04 - Forty-five minutes a card, measured each hour (his ruling)
+His words (4 Dec 17:2x-17:3x, to chat 504): "make every step chained and each test take seconds, so the longest step is naturally the one where the model is writing new code" and "can we be more aggressive". 4 Dec, 72 boxes: READY to landed 3.5 h, the model writing 25 min. Target 45 min: a start inside one pass, read-in under a minute, the check under 3 min, a mechanical review in seconds (a model review only for the money path and the ladder, beside the check), a merge under 3 min, the tick in its own PR. Each step is timed from the runner's logs every hour and the slowest is carded first (O260, runner-card-steps). Agreement G48.
+Check: gate: runner-review-seconds
+
+## 2026-12-04 - The runner may grow to build the speed-ups (his ruling, a loosened ceiling)
+His words (4 Dec 17:4x, to chat 504): "if we need to relax this limit to add these extra features and functionality then yes please do it." The runner stood at 10,006 of RUNNER_BUDGET 11,000 with nine runner boxes to build (the train, the chain, the EPON watch, the step table, the callers check, the review, the seat scale). Decided: RUNNER_BUDGET 11,000 -> 12,500, the ruling line copied into the runner's tracked hooks/budget_rulings.txt as the ratchet requires; down again only by his word. Runner ops makes the change in kestrel2_runner_build, never the live runner.
+Check: gate: runner-stacked-no-carry
