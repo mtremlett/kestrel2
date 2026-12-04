@@ -720,7 +720,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       line through the one parking door (`desk/handpark.py`) for that day; the stops and the rules' sales stand as ever
       Done in #2836: the park comes off once a later session of the line's own ends clear (an unread end keeps it).
       {id: money-emergency-parks; files: desk/watch.py, desk/handpark.py, tests/unit/test_watch.py, tests/unit/test_emergency.py; check: tests/unit/test_watch.py::test_an_emergency_parks_its_line_with_no_hand}
-- [ ] One line's fault never stops the round (his Fri 4 Dec 15:2x, "this must never happen again ... fix at root once
+- [x] One line's fault never stops the round (his Fri 4 Dec 15:2x, "this must never happen again ... fix at root once
       and for all"; pattern 20; O247): on 4 Dec one line, IDTL, failed desk-day's every round from 14:40 and stopped ALL
       paper trading. Each per-line step of a round (`desk/rounds.py`, `desk/day.py`) gives a typed per-line Fault for the
       line it could not do; the round finishes with every other line traded, and the fault is named once in the day's
