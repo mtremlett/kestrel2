@@ -121,6 +121,31 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     assert doors == [paper.Door(history.CLIENT)]
 
 
+def test_a_silent_broker_step_is_that_days_refusal_and_the_next_line_is_still_filled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+
+    def priced(*args: tuple[object, ...]) -> dict[object, object]:
+        got = args[2]
+        if SPY in got:
+            raise TimeoutError("no answer in 30 s")
+        return {ISF: [bar(LOST, "10")]}
+
+    monkeypatch.setattr(history, "gather", lambda lines, *_: tuple(lines))
+    monkeypatch.setattr(history, "priced", priced)
+    monkeypatch.setattr(paper, "Door", lambda client: client)
+    broker = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    asks = backfill.ordered(broker, lambda *_: [], lambda _line, day: [bar(day, "601")])
+    wrote, named = backfill.fill(path, [(SPY, FRIDAY), (ISF, LOST)], asks, TODAY)
+    assert wrote == [f"SPY {FRIDAY}: old desk: stooq_store daily rows", f"ISF {LOST}: IBKR paper"]
+    assert not named
+    assert "no answer for SPY" in str(broker(SPY, FRIDAY))
+
+
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
     tmp_path: Path,
 ) -> None:
