@@ -110,7 +110,12 @@ def _broker(home: Path, now: datetime) -> Ask:
 
     def ask(line: Line, day: date) -> store.Answer:
         got = history.gather((line,), day + timedelta(1), day, now)
-        return history.priced(home, now, got, door)[line]
+        try:
+            return history.priced(home, now, got, door)[line]
+        except (
+            TimeoutError
+        ) as silent:  # reason: a silent gateway is this day's refusal (pattern 20)
+            return Refused(f"the broker gave {line.symbol} {day} no answer: {silent}")
 
     return ask
 
