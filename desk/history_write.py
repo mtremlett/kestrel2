@@ -20,6 +20,7 @@ from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import Bar
 
 Keep = Callable[[Line, str, Got], int]
+BATCH = 2000  #: bars of one frame a round of a roll holds the write lock for (O205)
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
 
 
@@ -131,11 +132,16 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
-            landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
-        landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                                     for c in made["5m"]))  # fmt: skip
+        for f in frames:
+            for at in range(0, max(len(made[f]), 1), BATCH):  # a batch a round, never the history
+                with bars.writing(path, source) as round_:
+                    landed += round_.timed(
+                        line, f, (_timed(f, c) for c in made[f][at : at + BATCH])
+                    )
+    for at in range(0, max(len(made["5m"]), 1), BATCH):
+        with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
+            landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+                                         for c in made["5m"][at : at + BATCH]))  # fmt: skip
     return landed
 
 
