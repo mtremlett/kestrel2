@@ -64,7 +64,7 @@ def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_pa
     lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
     standing = day.standing(tmp_path, TUE)
-    assert standing == Standing(Decimal(500), Decimal(500), 0)
+    assert standing == Standing(Decimal(500), Decimal(500), 0, Decimal(500))
     broker, order = Pretend(BARS, {}), Order("o-1", A, 1, *map(Decimal, (50, 1, 45)))
     broker.open(TUE)
     try:
@@ -486,10 +486,10 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     free, fri = Charges(*[Decimal(0)] * 5), MON - timedelta(days=3)
     lost = day.Record(fri, Decimal("-386.17"), free, Decimal(0), (), Decimal(0), 0)
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
-    assert day.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 0)
+    assert day.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 0, Decimal("386.17"))
     today = replace(lost, day=MON, profit=Decimal(-300))
     book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost), day._row(today)])
-    assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0)
+    assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0, Decimal("686.17"))
 
 
 def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(

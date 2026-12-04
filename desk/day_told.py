@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day_money
-from desk.day_parts import records
+from desk.day_parts import standing
 from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
@@ -24,15 +24,9 @@ def _peak_fall(root: Path, day: date, tell: book.Tell | None) -> None:
     profits of the records so far, summed, against their highest running total. Alert only."""
     if tell is None:
         return  #: nobody to tell: the records are not summed
-    total = peak = Decimal(0)
-    for record in records(root):
-        total += record.profit or Decimal(0)
-        peak = max(peak, total)
-    if peak - total > PEAK_FALL:
-        tell(
-            f"peak fall {day}",
-            f"DRAWDOWN ALERT: £{peak - total} below its highest; paper, trading on.",
-        )
+    fall = standing(root, day).fall  #: the gate's own figure (AG-05 refuses at 15%)
+    if fall > PEAK_FALL:
+        tell(f"peak fall {day}", f"DRAWDOWN ALERT: £{fall} below its highest; paper, trading on.")
 
 
 def _currency(
