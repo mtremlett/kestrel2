@@ -389,6 +389,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       holiday; a line's audit lists no unnamed gap
       wire: HOVER's filler; gate: SPY's 2022-09-28 planted missing is filled, and a named holiday stays empty
       {id: data-no-missing-day; files: desk/backfill.py, desk/venues.py, tests/unit/test_backfill.py, tests/unit/test_venues*.py; after: data-monitor; check: tests/unit/test_backfill.py::test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty}
+- [ ] One silent broker step never stops the quality job (coordinator 523, 4 Dec; failure pattern 20): on 3 Dec
+      23:18 the nightly job died after 18 minutes on one gateway step that gave no answer in 30 s
+      (`TimeoutError`), so no gap was filled and no audit was written. The broker's ask for one line's day
+      answers a gateway that does not reply as that day's refusal, in words naming the line, the day and the
+      wait, and the next source (local Stooq, then the archive) is asked; no retry, no longer wait. Gate,
+      written first: a planted broker that times out on one line's day, beside a second line it answers,
+      leaves the first named and filled from the next source, and the second filled from the broker
+      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       (about 5,300 in the ladder); conversion stays in its one place
       Source (his ruling 22 Nov ~10:05, free data only): FRED's DEXUSUK daily series (US dollars to one pound),
@@ -1185,6 +1193,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the switch is pulled as before. The desk's own path (tell given: buying halted, he is told) is unchanged.
       Money path: A6 blind review
       {id: money-unprotected-line-found; files: desk/book.py, desk/incidents/unreachable.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off}
+- [ ] Four copied bodies in the money lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
+      desk/eponymous_bands.py's two equal __init__, and its step (= desk/strategy.py's); desk/eponymous_breakouts.py's
+      _raise_stop and _forming (= lab/block_box.py's, which RUNGS then imports from here); desk/incidents/locked.py's
+      ask (= desk/incidents/unheld.py's); desk/intraday.py's reset (= desk/strategy.py's __init__). Each copy calls
+      or inherits the one kept, behaviour unchanged, the contract tests already covering it. Gate, written first: a
+      test that no two of these modules share one function body (the ratchet then holds the lower count)
+      {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_money_functions_share_one_body}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -2121,6 +2136,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
       average crosses its 21-day on a known bar gives BUY on that bar's close and none a bar earlier
       {id: rungs-hand-ema; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_the_9_21_cross_buys_on_the_close_it_crosses_and_not_before}
+- [ ] Four copied bodies in the rungs lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
+      lab/block_box.py's _raise_stop and _forming imported from desk/eponymous_breakouts.py (kept there by
+      money-copied-bodies); lab/hand_choice.py's two equal mean; lab/intraday.py's _register (= lab/scalping.py's);
+      lab/promotion.py's rule and strategy. Behaviour unchanged, the contract tests already covering it. Gate, written first: a
+      test that no two of these modules share one function body (the ratchet then holds the lower count)
+      {id: rungs-copied-bodies; files: lab/block_box.py, lab/hand_choice.py, lab/intraday.py, lab/scalping.py, lab/promotion.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_promotion.py; after: money-copied-bodies; check: tests/unit/test_lab_blocks.py::test_no_two_rungs_functions_share_one_body}
 
 ## Phase 5 — the edge
 
