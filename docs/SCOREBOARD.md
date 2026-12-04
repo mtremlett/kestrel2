@@ -1411,3 +1411,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2916 PAPER paper-pnl-one-figure built: the hourly Day figure is the day record's own.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2928 PAPER paper-conformance-beside-zoo interim: a fully held market is nothing done, not a failed run; route (c) still BLOCKED.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2951 PAPER desk/t212.py deleted: desk/ -172 lines, tests -102.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2957 RUNGS rungs-trawl-mtf step 1: the daily EMA filter for 1h rows, blind to its own day, in both engines (+104 lines); the row remains.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2960 RUNGS rungs-hand-hour ticked: hand signals on 1h bars, future-blind gate green (test_an_hours_signal_never_reads_a_later_bar).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2977 RUNGS mfi_under/mfi_over in both engines; rungs-trawl-block-stoch-mfi complete.
