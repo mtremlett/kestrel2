@@ -43,3 +43,18 @@ def test_bars_out_of_order_are_refused() -> None:
     bars = _bars(CLOSES)
     with pytest.raises(ValueError, match="oldest first"):
         weather.realised_volatility(bars[::-1])
+
+
+def test_trend_and_breadth_are_recorded_daily_from_the_desks_bars(tmp_path: Path) -> None:
+    rising = _bars([100 + n for n in range(80)])
+    falling = _bars([200 - n for n in range(80)])
+    assert set(weather.above_trend(rising).values()) == {True}
+    assert set(weather.above_trend(falling).values()) == {False}
+    assert len(weather.above_trend(rising)) == 80 - weather.TREND_DAYS + 1
+    assert set(weather.breadth({"UP": rising, "DOWN": falling}).values()) == {Decimal("0.5")}
+    lines = {"UP": rising, "DOWN": falling}
+    assert weather.record_trend(tmp_path, lines) == 3 * (80 - weather.TREND_DAYS + 1)
+    assert weather.record_trend(tmp_path, lines) == 0  # a second call adds nothing
+    assert (tmp_path / "breadth.jsonl").exists()
+    cut = weather.above_trend(rising[:60])  # a reading never reads a later bar
+    assert all(weather.above_trend(rising)[day] == above for day, above in cut.items())
