@@ -358,3 +358,15 @@ Options: carry the chain's ranges in `rulebook.specs()` (adds every row's varian
 ### 2026-12-03 — the trawl's memory ceiling is 95% (#2814)
 
 Options: keep `lab/tune.py` CEILING at 0.60, or raise it to 0.95. **Decided** 0.95: his ask, DECISIONS 29 Nov TRAWL item 5. Workers already run below normal priority and load only steps them down to a minimum of one, so a PC with no memory free and every core busy still finishes the pass. The runner-ops follow-up (restart the grid week job on current main, re-date grid-week's wait) is outside the lane's claim: left to runner ops, not done here.
+
+### 2026-12-04 — trawl presets: a seeded draw per equal slice, overlays crossed in (#2921)
+
+Options for the seed's meaning: jitter, or none. **Decided** a seeded draw from each equal slice, so values are spread and repeatable (same seed, same values). Overlays (none, fixed, support trail, ATR ratchet) are a separate crossing dimension, not a stop block. A row over 100,000 settings is refused by name. The first blind review blocked (second value never drawn, count 2 crashed); fixed, re-reviewed, approved at 4a64f869.
+
+### 2026-12-04 — combos: over budget is refused, not sampled (#2946)
+
+Options: sample down to the budget, or refuse. **Decided** refuse, as `settings` does: a silent cut hides trials from the luck correction. Sets are counted with the 4 overlays against the same 100,000 budget.
+
+### 2026-12-04 — a cell's span defaults to daily, keyword-only (#2961)
+
+Options: a required argument (rejected: touches files outside the claim, 141 existing callers) or a daily default. **Decided** the default, keyword-only so positional unpackings stay typed. The span is part of the cell's key and of the data-hash memo.

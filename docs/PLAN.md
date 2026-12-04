@@ -1610,18 +1610,18 @@ search over every rule of the spec book, at his ranges, on every line and all ei
 winners are plateau centres, never peaks, and go into the ladder. Every setting it tries is a trial the
 luck rung counts (canon B6). None of these boxes is handed out before Thursday's reset.
 
-- [ ] TRAWL, a cell names its timeframe: `Cell` carries its span, read through the one door, and its key
+- [x] TRAWL, a cell names its timeframe (#2961; remains: reading intraday bars through `history_bars.reader` into `run` belongs to grid-trawl-pass): `Cell` carries its span, read through the one door, and its key
       differs per span, so a 1h result is never mistaken for a daily one (LAD-13, BT-04). Gate: two cells
       that differ only in span have two keys, and each reads its own span's bars
       {id: grid-trawl-cell-span; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-trawl-bars-span; waits: 2026-12-03; check: tests/unit/test_lab_cell.py::test_a_cells_key_names_its_span}
-- [ ] TRAWL, presets: `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
+- [x] TRAWL, presets (#2921): `lab/presets.py` gives a row's settings for quick, standard, thorough and exhaustive,
       ported as an idea from the predecessor's PRESET_RANGE_TARGETS (6, 10 and 20 values per dimension,
       spread evenly and seeded, both ends always in; exhaustive gives every value), with his stop overlays
       (none, fixed, support trail, ATR ratchet) crossed in. A pass's budget is 100,000 settings, and one
       over budget is refused by name, never cut silently (LAD-13). Gate: standard gives 10 values per
       dimension, the same ones twice, ends included
       {id: grid-trawl-presets; files: lab/presets.py, tests/unit/test_lab_presets.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_a_preset_spreads_its_values_evenly_ends_included}
-- [ ] TRAWL, combinations: `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
+- [x] TRAWL, combinations (#2946): `presets.combos` makes INDICATOR_COMBO's sets of 3 to 5 filters from the spec
       book's filter blocks, seeded, under the same 100,000 budget, each set a trial (LAD-13). Gate: the
       combos are distinct, 3 to 5 long, and never more than the budget
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
