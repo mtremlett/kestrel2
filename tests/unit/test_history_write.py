@@ -41,7 +41,7 @@ def test_a_pulled_answer_lands_under_the_brokers_source_and_a_refusal_adds_nothi
         keep(LINE, "4h", (candle,))
 
 
-def test_a_keeper_round_lands_beside_a_pull_writing_the_long_database(tmp_path: Path) -> None:
+def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(tmp_path: Path) -> None:
     live, start = tmp_path / bars.LIVE, datetime(2026, 11, 12, 9, 30, tzinfo=UTC)
     five = bars.Five(start, PRICE, PRICE, PRICE, PRICE, 3)
     day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)

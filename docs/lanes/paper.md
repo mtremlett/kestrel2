@@ -686,3 +686,12 @@ Options: skip the symbol check for an ISIN line, or match the answer's ISIN to t
 
 ### 2026-12-03 — the zoo's client is the desk's own only when asked (#2831)
 Options: widen `reports.ours/fills/orders` always (a blind review BLOCKED it: four placing tests broke, placing needs exact-client reads) or opt-in `zoo=True` (chosen; `clearance.differences` passes it, default unchanged). The check also sums the desk's and the zoo's stop of one line into one entry; two stops of one client stay a fault.
+
+### 2026-12-03 — conformance beside the zoo: route (c) blocked again, the interim word landed, route (b) next (#2912, #2928)
+Route (c) (a `Share` door reading the desk's holding as shares) was built and BLOCKED by a blind review: a failed run on a held line bars every later run; a desk or zoo stop firing mid-run makes the door under-read the run's shares; the run's own stop blocks the desk's sale of that line (`placing._before`); a desk or zoo stop is sized from the whole account. The last two need `desk/placing.py`, outside the claim, so the code was reverted (#2912). Options for #2928: retry (c) in this claim (fails review again) or the interim word, a market whose every plain line the desk holds ends "nothing done" with its reason, exit 0, neither streak nor fault (chosen, his "always go with recommended"). The first review showed the guard also hid a broker listing no plain line; it now fires only when plain lines exist and all are taken. The hourly stall alarm stays the backstop. Remains: route (b), the zoo's lines as one typed list, R-PAPER-51.
+
+### 2026-12-03 — the hourly Day figure takes the record's basis as an argument (#2916)
+Options: A, `pnl.report` takes the record's profit as an optional argument and keeps the old sum when absent, so SimCity's caller stands (chosen, his "always go with recommended"); B, extract the record's formula from `day.publish` into one function both call (outside the claim). Remains: drop `pnl._gain` once `desk/simcity_incidents.py` moves, and do B with `desk/day.py` in a claim.
+
+### 2026-12-03 — delete the unused Trading 212 client for room (#2951)
+Options: delete `desk/t212.py` (172 lines, no caller, rebuildable from git for the open Trading 212 box) or `records_kept.py` (94 lines, runner wiring pending). Took t212.py, the only dead module of 100+ lines. R-MONEY-85 declined: it edits MONEY's `desk/broker.py` and `desk/book_parts2.py`.

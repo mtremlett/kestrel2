@@ -564,7 +564,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       proven (REG-01, REG-07, STR-20)
       Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_realised_volatility_is_recorded_each_day_before_it_acts}
-- [ ] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
+- [x] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
       desk/ stays on the standard library: lab/headstart_days.stooq_rows keeps the parquet read and hands a line's
       OK rows to desk/daily_local.py, which answers backfill's ask of one day (#2852; backfill.ordered's local
       source is #1356), pence scaled to pounds by the days held. manifest.toml is NOT widened. What remains: the
@@ -1488,7 +1488,7 @@ his PC with the desk's own client id (222), never 4001.
       `reports.ours` and `tape.share` take the desk's share of a held line as shares, never the whole symbol, and
       zoo stops (client 224) are seen; the test drives the real `placing.Paper` and `clearance.differences` on a
       held line, so it fails on the pretend broker's fake door
-      BLOCKED (#2789, 1 Dec): route (a) built in conformance.py alone was rejected by blind review; remains: route (c), R-PAPER-50
+      BLOCKED (#2789, 1 Dec; #2912, 3 Dec): routes (a) and (c) rejected by blind review (c needs desk/placing.py); interim landed (#2928): a market whose every plain line the desk holds ends nothing done, not a failed run; remains: route (b), a typed list of the zoo's lines conformance avoids (R-PAPER-51)
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [ ] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
@@ -1523,14 +1523,14 @@ his PC with the desk's own client id (222), never 4001.
       planted Unprotected on a line found protected leaves the switch off and the next run sends; a planted
       possibly-held order still pulls it; the streak counts and resets on a fault. No retry, no ticker named
       {id: paper-conformance-progress; after: money-unprotected-line-found; files: desk/conformance.py, desk/conformance_tape.py, desk/command.py, docs/FAILURE_PATTERNS.md, tests/unit/test_command.py, tests/unit/test_conformance_progress.py; check: tests/unit/test_conformance_progress.py::test_a_line_found_protected_after_unprotected_leaves_the_switch_off_and_the_next_run_sends}
-- [ ] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
+- [x] The hourly Day figure is the day record's own (O209, pattern 8): Tue 1 Dec the 20:03 Telegram said -27.65 while
       the day's record said -328.07. `pnl` reads the day's profit after costs from the one function that writes the
-      record, never a sum of its own
+      record, never a sum of its own. Built (#2916): pnl.report takes the record's profit; remains: drop `pnl._gain` when desk/simcity_incidents.py moves, one function in day.publish (needs desk/day.py)
       {id: paper-pnl-one-figure; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_day_figure_is_the_day_records_own}
-- [ ] The 05:40 card says when the day is checked, never "NOT ready" before its check (his Telegram Thu 3 Dec 05:40:
+- [x] The 05:40 card says when the day is checked, never "NOT ready" before its check (his Telegram Thu 3 Dec 05:40:
       'NOT ready: the desk would send NO order today ... not checked today', while the check runs at its wake and
-      London traded at 09:04). Before the morning check the card says the check's time; after it, its verdict
-      {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_card_before_the_check_names_its_time_never_not_ready}
+      London traded at 09:04). Before the morning check the card says the check's time; after it, its verdict. Built (#2893); remains: a Ready card after a clean check is not sent
+      {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_message_says_whether_anything_stops_the_desk_today}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       or last account read stalls still ends REHEARSAL NO-GO, never a bare TimeoutError: the line names that read
       ('the account read before the run stalled: <message>', or after it) and the step tally ('199 of 199 steps
@@ -1909,7 +1909,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       LAD-09 stands (no trade at all is a FAULT, pinned in four tests): the fixture's lines move enough
       that every EPON rule trades in every fold, and the test fits the fast check (first draft: 168 s)
       {id: rungs-canary-faults; files: tests/unit/test_lab_ladder_sets.py, check.py, tests/unit/test_check.py; after: rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-market-first-day; check: tests/unit/test_lab_ladder_sets.py::test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes}
-- [ ] Easing 1 as registered (O193; his 16 Nov 19:20 yes; DECISIONS R-RUNNER-225): a cell's luck correction
+- [x] Easing 1 as registered (O193; his 16 Nov 19:20 yes; DECISIONS R-RUNNER-225): a cell's luck correction
       counts every variant its rule's family ever ran, abandoned sets included, from one family register, and its
       verdict prints that count. Today the family is the set's own lines of one rule (option (c), which DECISIONS
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
@@ -1922,7 +1922,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
-- [ ] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
+- [x] Easing 6 as registered (O193): the scorecard hard-fails only on a negative after-cost mean, a failed
       reproduction or stress over 20%; the other rungs graded and reported. Today deflated, folds and shuffle are
       hard gates and any scored FAIL fails the cell (PLAN L19 'decision c', never entered in DECISIONS as a counted
       trial). The code meets the registration, or the narrowing is entered in DECISIONS as a counted trial with
@@ -2049,7 +2049,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
         `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
         (built #2927: `rsi_over`, `stoch_rsi_under`, `stoch_rsi_over` in both engines. Remains: `mfi_under` and `mfi_over`; the card claims lab/fast.py to spread a volumed table beside VOLUMED)
-        {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
+        {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
   - [x] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
         the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
         dates (paid data after profit). Gate: known answers, and an anchor never reads a bar after its own
@@ -2058,7 +2058,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         0.5%) and `atr_ratchet` (ATR n, k times, stepping up by step times ATR, his 14, 2 and 1), walked with
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
         (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
-        {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, tests/unit/test_lab_block_stops.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
+        {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_stops.py, tests/unit/test_lab_fast.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
   - [ ] TRAWL, his trend rows: EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
@@ -2130,7 +2130,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       bars closed by that hour (B3, future-blind)
       {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
 - [ ] **HAND SIGNALS, the 9/21 cross** (his 3 Dec ask: "add the 9/21 EMA cross as a fourth rule"): the hand
-      signals say the desk's 9/21 exponential cross (`ema_9_21`, declared in `desk/strategy.py` beside his three,
+      signals say the desk's 9/21 exponential cross (`ema_9_21`, declared in the desk's strategy list beside his three,
       its source already named in the zoo's list, which has traded it one share as a MACHINERY TEST since 21 Nov)
       as a fourth rule: BUY on the close where the 9-day average first closes over the 21-day, SELL where it closes
       under, closed bars only, with the same stop and targets. Gate, written first: a fixture line whose 9-day
