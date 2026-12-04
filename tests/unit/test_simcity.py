@@ -216,7 +216,8 @@ def test_a_days_work_does_not_grow_with_the_days_the_desk_has_lived(
     monkeypatch.setattr(simcity._Life, "live", counted)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: the same plain days, nothing done to them
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
-    night = simcity.run(tmp_path, market, ROOM, {"GBP": Decimal(1)}, NOW, (7,))
+    room = Settings(Decimal(10_000), peak_fall=Decimal(1))  #: the 15% fall gate would idle the book
+    night = simcity.run(tmp_path, market, room, {"GBP": Decimal(1)}, NOW, (7,))
     assert night.trips >= 20 and len(calls) >= 320, f"{night.trips} trips in {len(calls)} days"
     then, now = (sum(calls[at : at + 40]) / 40 for at in (200, 280))
     assert now <= then * 1.1, f"a day's calls grew from {then:.0f} to {now:.0f}"
