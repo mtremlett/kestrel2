@@ -30,6 +30,7 @@ from lab.block_bands import (
 from lab.block_base import Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
+from lab.block_daily import OverDailyEma
 from lab.block_months import (
     MonthEndNotOverAgo,
     MonthEndNotOverAverage,
@@ -392,6 +393,7 @@ BLOCKS: Mapping[str, Spot] = {
     "no_exit": Spot(Kind.EXIT, Never, {}),
     "no_stop": Spot(Kind.STOP, Never, {}),
     "close_above_average": Spot(Kind.FILTER, CloseAboveAverage, {"n": _DAYS}),
+    "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": _DAYS}),  #: an hourly row's day
     "close_over_emas": Spot(Kind.FILTER, CloseOverEmas, {"n": _DAYS, "slow": _DAYS}),
     "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": _DAYS}),
     "turtle_soup": Spot(Kind.ENTRY, TurtleSoup, {"n": _DAYS, "gap": _AGO}),
