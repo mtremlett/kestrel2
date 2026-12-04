@@ -160,18 +160,31 @@ def side_of(order_id: str) -> Side:
     return Side.ZOO if is_zoo(order_id) else Side.DESK
 
 
-def holders(root: Path) -> list[tuple[Fill, Side]]:
-    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
-    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
-    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
-    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's."""
-    held, shares, out = dict[str, Side](), Counter[str](), list[tuple[Fill, Side]]()
-    for f in fills(root):
+_Held = tuple[dict[str, Side], Counter[str], list[tuple[Fill, Side]]]
+
+
+def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
+    """The holders' state carried on over fills: each line's side and shares, each fill's side."""
+    held, shares, out = state
+    for f in new:
         if f.quantity > 0 and shares[f.symbol] <= 0:
             held[f.symbol] = side_of(f.order_id)
         shares[f.symbol] += f.quantity
         out.append((f, held.setdefault(f.symbol, Side.DESK)))
-    return out
+    return state
+
+
+def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
+    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
+    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
+    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
+    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's.
+    Carried on over the fills new since the last asking, never read again from the first."""
+
+    def fresh(ledger: tuple[Fill, ...]) -> _Held:
+        return _hold(({}, Counter[str](), []), ledger)
+
+    return _summed(("holders", root), fills(root), fresh, _hold)[2]
 
 
 def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
