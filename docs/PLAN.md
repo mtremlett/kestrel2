@@ -1355,9 +1355,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
-      gains `atr(bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
-      short of window + 1 bars refused by name. Gate, written first: planted bars whose true ranges are each 2 give ATR 2
-      over 14 and over 22, a gap day's range taken from the prior close, and 14 bars refused
+      gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
+      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied lab/stop_rules.py's
+      `atr` whole and the duplicate-bodies ratchet refused it: never a copy, never a relabel; the lab study's copy folds
+      onto this one in rungs-stop-rules-desk-atr, after this box, coordinator 605). Gate, written first: planted bars whose
+      true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
+      refused with the line's name
       {id: money-atr-home; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_desks_atr_is_the_mean_true_range_of_its_window}
 - [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
@@ -1926,6 +1929,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
+      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in desk/orders.py.
+      The study calls `orders.atr` (it imports desk.orders already) and its own copy is deleted; its verdicts unchanged.
+      Gate, written first: the study has no `atr` of its own and its ATR on planted bars equals the desk's
+      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
 - [ ] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
