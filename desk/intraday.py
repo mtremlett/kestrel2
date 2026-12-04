@@ -32,7 +32,7 @@ from desk.grimes import GRIMES
 from desk.lines import TRADED, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
-from desk.strategy import STRATEGIES, WIRING, Action, Rule, nine_twenty_one
+from desk.strategy import STRATEGIES, WIRING, Action, Rule, _nine_twenty_one
 from desk.strategy_parts import ZERO, _Exponential, _Wilder, rsi
 
 
@@ -311,7 +311,7 @@ class _EmaCross(_Day):
     down."""
 
     def reset(self) -> None:
-        self._fast, self._slow, self._above = nine_twenty_one()
+        self._fast, self._slow, self._above = _nine_twenty_one()
 
     def step(self, bar: Candle, holding: bool) -> bool:
         self.see(bar)

@@ -242,7 +242,7 @@ class _Supertrend:
         return wants
 
 
-def nine_twenty_one() -> tuple[_Exponential, _Exponential, bool | None]:
+def _nine_twenty_one() -> tuple[_Exponential, _Exponential, bool | None]:
     """The 9 and 21 exponential averages, new, and no side of the other yet seen: the start of
     every 9/21 cross, daily or five-minute."""
     return _Exponential(9), _Exponential(21), None
@@ -256,7 +256,7 @@ class _EmaCross:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
 
     def __init__(self) -> None:
-        self._fast, self._slow, self._above = nine_twenty_one()
+        self._fast, self._slow, self._above = _nine_twenty_one()
 
     def step(self, bar: Bar, holding: bool) -> bool:
         fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)
