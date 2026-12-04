@@ -96,6 +96,27 @@ def test_the_stop_sits_where_the_market_under_the_line_has_fallen_ten_percent() 
         orders.size(_buy(PLAIN), replace(PLAIN, leverage=10), Decimal(10), Decimal(1), TEN_K, {})
     assert orders.STOP_FALL / orders.HOLDINGS < orders.GAP_LOSS, "a gap may cost more than a stop"
     assert plain.order_id == "20251114-rule-P", "the same decision must make the same order"
+    rested = [
+        orders.size(_buy(PLAIN), PLAIN, Decimal("50.25"), Decimal(1), TEN_K, {}, level=Decimal(x))
+        for x in ("48", "40")
+    ]  #: a rule's tighter level rests; one looser than the 10% floor never does
+    assert [o.stop for o in rested] == [Decimal(48), Decimal("45.225")]
+    for bad in ("0", "-1", "50.25"):  #: no level, a negative one, one at the price: refused loudly
+        with pytest.raises(ValueError, match="stop level"):
+            orders.size(
+                _buy(PLAIN), PLAIN, Decimal("50.25"), Decimal(1), TEN_K, {}, level=Decimal(bad)
+            )
+    with pytest.raises(orders.Refused, match="emergency"):  #: a gapped market under the level
+        orders.size(
+            _buy(PLAIN),
+            PLAIN,
+            Decimal("50.25"),
+            Decimal(1),
+            TEN_K,
+            {},
+            Decimal("47"),
+            level=Decimal(48),
+        )
 
 
 def test_a_gap_that_jumps_the_stop_is_held_against_the_loss_limit() -> None:
