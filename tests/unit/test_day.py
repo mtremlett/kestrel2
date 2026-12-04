@@ -133,6 +133,26 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
+@pytest.mark.parametrize("bad", [Decimal(0), Decimal(-1), Decimal(10), Decimal("0.01")])
+def test_one_lines_bad_price_is_named_and_every_other_line_trades(
+    tmp_path: Path, bad: Decimal
+) -> None:
+    """A line whose live price is 0, below 0 or ten times its close is named once on the morning's
+    list and refused; the other lines trade (4 Dec, R-MONEY-89: today it kills the day)."""
+    before = {line: tuple(b for b in bars if b.day < DAYS[21]) for line, bars in ARCHIVE.items()}
+    broker = Pretend(ARCHIVE, {})
+    broker.open(DAYS[21])
+    odd = list(before)[1]
+    live = {odd.symbol: bad * before[odd][-1].close if bad >= 10 or bad == Decimal("0.01") else bad}
+    sent = day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)}, live=live)
+    listed = [
+        b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == odd.symbol
+    ]
+    assert len(listed) == 1 and "price" in listed[0].reason
+    assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+    assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]], "nothing sent for it"
+
+
 def test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value(tmp_path: Path) -> None:
     """SIZ-10: the day feeds each line's own bars to the size, so a thin line buys fewer shares
     than the same line trading 10**7 a day, and never over 1% of the pounds it traded."""
@@ -534,3 +554,22 @@ def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_p
     assert day.publish(
         tmp_path / "d2", MARKET, stray, Settings(Decimal(10_000)), DAYS[21]
     ).mismatches == ("Y",)
+
+
+@pytest.mark.parametrize("close", [Decimal(0), Decimal(-1)])
+def test_one_lines_bad_close_is_named_and_every_other_line_trades(
+    tmp_path: Path, close: Decimal
+) -> None:
+    """A line whose last close is 0 or below is refused like a bad live price (R-MONEY-89)."""
+    before = {line: tuple(b for b in bars if b.day < DAYS[21]) for line, bars in ARCHIVE.items()}
+    odd = list(before)[1]
+    before[odd] = (*before[odd][:-1], replace(before[odd][-1], close=close))
+    broker = Pretend(ARCHIVE, {})
+    broker.open(DAYS[21])
+    sent = day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [
+        b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == odd.symbol
+    ]
+    assert len(listed) == 1 and "price" in listed[0].reason
+    assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
+    assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
