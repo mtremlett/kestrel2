@@ -101,7 +101,8 @@ def tick(progress: Path, line: Line, cells: int, now: float, total: int) -> str:
     """Mark a ticker finished in the pass's progress folder (an empty file named for its venue,
     symbol and cells: one writer a name, so workers never share a write, and a ticker run
     twice is one mark) and say the pass's cells done, rate and hours left (A4). The start
-    is the folder's own `start` file."""
+    is the folder's own `start` file. Cells kept by an earlier pass finish fast and count,
+    so a resumed pass reads hopeful."""
     (progress / f"{line.venue}.{line.symbol}.{cells}").touch()
     marks = [
         int(mark.name.rsplit(".", 1)[1]) for mark in progress.iterdir() if mark.name != "start"
