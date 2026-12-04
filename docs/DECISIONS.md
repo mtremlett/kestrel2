@@ -3713,3 +3713,14 @@ the run's profit 1204.66 to 294.30 pounds, its costs 368.55 to 168.08; the marke
 book falls past 15% of its capital below its high and then takes no new entry, so half its trades are never made. The figure is the
 fixture's, never evidence of an edge. Open: the 1,500-pound told alert (`day_told.PEAK_FALL`) still stands until day.py can drop it.
 Check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not
+
+## 2026-12-04 - EPON's last verdict-changers carded; three met boxes ticked; stamp duty never waits on the ISA swap (his ruling)
+His words (4 Dec 14:0x, via chat 501): "can write all cards we need for epon? can we tick all cards for epon?" and
+"remember this is a uk ISA." Decided: rungs-double-7, rungs-family-own-trials and data-inverse-lines are ticked, their
+checks passing on main 19c09f11. Carded and added to EPON's gate: money-fees-tiered (his 3 Dec Tiered switch and
+R-MONEY-84's dollar minimum), rungs-cash-hurdle (a trade clears the bills rate, R-MONEY-65) and rungs-total-return
+(the lab reads total-return bars). An ISA does not exempt a UK share from stamp duty (0.5%; funds and exchange-traded
+products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-isa-twins moves SPY out of LINES, which
+lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
+Check: gate: rungs-epon-first
+
