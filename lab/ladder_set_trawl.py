@@ -9,9 +9,13 @@ counts more trials than the trawl's register holds is refused, never trusted.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from desk.lines import Line
+
 from lab import ladder, ladder_preflight, market, members, trials
+from lab.cell import Cell
 from lab.ladder import Plan
 from lab.ladder_set_epon import pooled, store
 from lab.ladder_survivors import survivors
@@ -22,6 +26,7 @@ TRAWL = Plan(
     "TRAWL", "set TRAWL: does a trawl winner earn on its line through every rung?", "TRAWL"
 )
 BOARD, TRIALS = "trawl-winners.json", "trawl.trials.jsonl"  #: the trawl's, in the data folder
+NEVER = "never a member inside the ladder's window: not judged"
 
 
 def winners(home: Path) -> tuple[Winner, ...]:
@@ -50,20 +55,35 @@ def entered(home: Path, board: tuple[Winner, ...]) -> int:
     return trials.enter(register, TRAWL.question, sorted(kin))
 
 
-def judge(home: Path) -> str:
-    """Set TRAWL: each winner's rule on its line, over its member days, on the pool."""
-    board = winners(home)
-    make, pounds, held = store(home)
+def cells(
+    board: tuple[Winner, ...], held: Sequence[Line], records: Mapping[str, members.Record]
+) -> tuple[tuple[Cell, ...], tuple[str, ...]]:
+    """Each winner's rule on its line, over its member days, and the survivorship notes; a
+    winner with no member day in the ladder's window is named in them, never dropped. A winner
+    on a line the store does not hold: refused."""
     named = {f"{line.symbol}.{line.venue}": line for line in held}
     if missing := sorted({won.line for won in board} - set(named)):
-        raise ValueError(f"set TRAWL: winners on lines the store holds not: {missing}")
+        raise ValueError(f"set TRAWL: winners on lines the store does not hold: {missing}")
+    todo: dict[Cell, None] = {}
+    notes: dict[str, None] = {}
+    for won in board:
+        made, said = survivors([won.rule], [named[won.line]], records)
+        todo |= dict.fromkeys(made)
+        notes |= dict.fromkeys(said or [f"{won.line}: {won.rule} won the trawl, {NEVER}"])
+    return tuple(todo), tuple(notes)
+
+
+def judge(home: Path) -> str:
+    """Set TRAWL: each winner's cell judged on the pool against the set's count, its table."""
+    board = winners(home)
+    make, pounds, held = store(home)
+    todo, notes = cells(board, held, members.RECORDS)
     entered(home, board)
-    made = [survivors([won.rule], [named[won.line]], members.RECORDS) for won in board]
-    todo = tuple(dict.fromkeys(cell for cells, _ in made for cell in cells))
-    notes = tuple(dict.fromkeys(note for _, said in made for note in said))
     bars = make()
     left = ladder_preflight.holed(todo, bars, market.named(home))
-    todo, notes = tuple(c for c in todo if c not in left), notes + tuple(left.values())
+    todo = tuple(c for c in todo if c not in left)
+    notes += tuple(dict.fromkeys(left.values()))
     counts = pooled(make)(home, bars, pounds, todo, plan=TRAWL)
     rules = tuple(dict.fromkeys(won.rule for won in board))
-    return publish(home, bars, pounds, (todo, rules, notes), counts, TRAWL, len(named))
+    lines = len({won.line for won in board})
+    return publish(home, bars, pounds, (todo, rules, notes), counts, TRAWL, lines)
