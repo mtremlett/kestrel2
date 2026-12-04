@@ -62,7 +62,6 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     FAILED as FAILED,
 )
-from desk.conformance_parts import KNOWN
 from desk.conformance_parts import (
     ROOM as ROOM,
 )
@@ -90,6 +89,7 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     _send as _send,
 )
+from desk.conformance_parts import known
 from desk.conformance_parts import (
     live as live,
 )
@@ -258,7 +258,7 @@ def _told(
 def _own(root: Path) -> dict[str, int]:
     """What this run's own book holds, by the broker's name for each line."""
     held = book.positions(root)
-    return {paper.own(x): held[x.symbol] for x in KNOWN if x.symbol in held}
+    return {paper.own(x): held[x.symbol] for x in known() if x.symbol in held}
 
 
 def _left(root: Path) -> tuple[str, ...]:
@@ -292,14 +292,14 @@ def trade(
 ) -> tuple[bool, str]:
     """THE COMMAND: whether all is well, and its one line (when, the module's words say). A soak's
     run is SEEDED: its line drawn by its moment in whole seconds, said, so it can be run again."""
-    now, refused = clock(), REFERENCE[0]
+    now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
     seed, home = (int(now.timestamp()) if seeded else None), root.parent
     door = paper.Door(CLIENT)  #: this run's own client; its apart set once the desk's share is read
     if barred := _barred(root, market, now, door):
         return barred
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
-    listings = listing.read(KNOWN, door)
+    listings = listing.read(known(), door)
     account = paper.whole(door)
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:

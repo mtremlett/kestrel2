@@ -5,7 +5,6 @@ the archive, the Gateway and the paper broker played at their own doors."""
 from __future__ import annotations
 
 import csv
-import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -27,6 +26,7 @@ from desk import (
     paper,
     placing,
 )
+from desk import conformance_parts as parts
 from desk.broker import Fill, Pretend
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
@@ -58,12 +58,7 @@ NONE = "fills: none; held: none; stops: none"
 def _reference_lines_outside_lines(monkeypatch: pytest.MonkeyPatch) -> None:
     """SPY and QQQ are planted out of LINES, as they will leave it: every run below must read
     them from REFERENCE (the refusal step, the listings, the put-back)."""
-    kept = tuple(x for x in LINES if x not in REFERENCE)
-    for module in list(sys.modules.values()):
-        if str(getattr(module, "__name__", "")).startswith("desk") and (
-            getattr(module, "LINES", None) is LINES
-        ):
-            monkeypatch.setattr(module, "LINES", kept)
+    monkeypatch.setattr(parts, "LINES", tuple(x for x in LINES if x not in REFERENCE))
 
 
 def _pretend(shares: int) -> dict[str, str]:
