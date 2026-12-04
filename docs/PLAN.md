@@ -757,7 +757,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
       Two of three nights done (#3159: no bar this round, USD with no rate; desk/incidents/one_line_prices.py, unregistered). Remains: a price of 0, below 0 or tenfold needs a desk/day.py per-line Fault first then its third night; register in incidents.DRAWN with EVENTFUL lowered in desk/simcity.py (both R-MONEY-89).
-      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades}
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
 - [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
@@ -2756,7 +2756,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
-- [ ] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
+- [x] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
       clock; a named PR (the coordinator's line in one state file) goes next; a blind APPROVE survives a merge of main
       and a commit touching only docs/PLAN.md (the patch-id of desk/ and lab/ paths alone; a planted .py change after
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
