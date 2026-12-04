@@ -19,7 +19,7 @@ because a limit chosen while the losses are being watched is always a little fur
 candidate without the pass or without the condition cannot be made at all. The condition is two
 measured things, either one enough: its paper profit after every cost fallen so many pounds beneath
 its highest point (nothing made, until it has been ahead), or so many trades lost in a row. A fall
-deeper than the A-GATE's own (AG-05) is no condition, and is refused.
+deeper than the desk-wide stop's (AG-05) is no condition, and is refused.
 
 ON PAPER. The facts are the desk's own ledger's: its fills (`book.fills`) and the round
 trips made of them (`book.round_trips`), in pounds after every cost of both legs; nothing is
@@ -64,8 +64,9 @@ from typing import Any
 
 from desk.book import RoundTrip
 from desk.broker import Fill
+from desk.command import CAPITAL
 from desk.incubation import INC
-from desk.orders import pennies, strategy_of
+from desk.orders import Settings, pennies, strategy_of
 from desk.strategy import STRATEGIES
 from lab import basket
 from lab.rulebook import eponymous
@@ -75,8 +76,9 @@ from lab.verdict import HARD, INCUBATE, SCORED, SHARPE_STOP, one_answer
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 
-#: The A-GATE's own fall (AG-05, pounds): no candidate's kill condition may sit beneath it.
-DEEPEST = Decimal(1500)
+#: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
+#: here; no candidate's kill condition may sit beneath it.
+DEEPEST = Settings(CAPITAL).peak_fall * CAPITAL
 #: The rungs the one verdict rule reads off the basket's row; its yearly rung is the yearly stop.
 READ = (*HARD, *SCORED, "yearly")
 
@@ -90,7 +92,9 @@ class Kill:
 
     def __post_init__(self) -> None:
         if not (self.fall.is_finite() and 0 < self.fall <= DEEPEST):
-            raise ValueError(f"a fall of {self.fall} pounds: one above nothing, to {DEEPEST}")
+            raise ValueError(
+                f"a fall of {self.fall} pounds: one above nothing, to {DEEPEST}, the desk's AG-05"
+            )
         if self.losers < 1:
             raise ValueError(f"{self.losers} losing trades in a row is no condition")
 
