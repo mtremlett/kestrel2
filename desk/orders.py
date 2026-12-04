@@ -43,6 +43,7 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 #: the capital counted at what the line controls, and a stop where its market has fallen 10%.
 HOLDINGS = 5
 STOP_FALL = Decimal("0.10")
+ZOO_ATRS, ZOO_WINDOW = 2, 14  #: the zoo's stop: this many ATRs of this many bars under the price
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
 #: lose when a gap jumps its stop; the stop alone risks STOP_FALL / HOLDINGS of it (2%).
 GAP_LOSS = Decimal("0.05")
@@ -218,6 +219,21 @@ def stop_under(line: Line, price: Decimal) -> Decimal:
     if STOP_FALL * line.leverage >= 1:
         raise ValueError(f"{line.symbol}: at {line.leverage} times, a 10% fall empties the line")
     return price * (1 - STOP_FALL * line.leverage)
+
+
+def zoo_level(line: Line, price: Decimal, bars: Sequence[Bar]) -> Decimal:
+    """THE ZOO RULE'S STOP (money-zoo-stops, his 3 Dec): a rule declaring none rests 2 ATR(14) of
+    its bars under the price, never under the 10% stop_under floor; a line short of 15 bars, or
+    whose ATR puts the level at the price or above, keeps it. The zoo's path alone calls it."""
+    floor = stop_under(line, price)
+    if len(bars) <= ZOO_WINDOW:
+        return floor
+    last = bars[-ZOO_WINDOW - 1 :]
+    ranges = (
+        max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
+    )
+    level = price - ZOO_ATRS * sum(ranges, Decimal(0)) / ZOO_WINDOW
+    return level if floor < level < price else floor
 
 
 def _most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:

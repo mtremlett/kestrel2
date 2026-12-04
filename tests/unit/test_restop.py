@@ -3,6 +3,7 @@ its stop there, and the next step moves it to 10% under the fill's own price, on
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import astuple
 from datetime import date
 from decimal import Decimal
@@ -110,3 +111,15 @@ def test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves
     lines = [LINE, Line("B", "LSE", "GBP", 1)]
     assert restop.move(tmp_path, broker, lines) == {"B": Decimal(9)}
     assert [c.args for c in broker.restop.call_args_list] == [("B", Decimal(9))]
+
+
+def test_a_zoo_rules_tighter_stop_under_its_fill_is_kept_and_a_gap_under_it_is_moved() -> None:
+    """money-zoo-stops: restop never loosens the zoo rule's level to the 10% floor."""
+    fills = [Fill("x-1", "d-zoo_a-1", "A", 1, Decimal(10), DAYS[0])]
+    for kept, due in ((Decimal("9.6"), None), (Decimal("10.5"), Decimal(9))):
+        folder = Path(tempfile.mkdtemp())
+        book_parts.keep(folder / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+        book_parts.keep(folder / book.STOPS, [book.LEVELS, ("d-zoo_a-1-stop", kept)])
+        broker = Mock()
+        broker.sides.return_value = [[], [("A", 1)]]
+        assert restop.move(folder, broker, [LINE]) == ({} if due is None else {"A": due})

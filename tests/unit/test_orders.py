@@ -273,3 +273,23 @@ def test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th() -> None:
 def test_the_expected_gain_is_the_mean_daily_move_on_the_orders_shares() -> None:
     bars = [Bar(date(2026, 1, 1 + i), *(Decimal(10 + i % 2),) * 4, 10) for i in range(5)]
     assert orders.expected_gain(bars, _order(PLAIN, 100, "10")) == 100
+
+
+def test_a_zoo_rules_stop_is_two_atrs_under_the_price_and_never_under_the_ten_percent_floor() -> (
+    None
+):
+    def calm(range_: str) -> list[Bar]:
+        return [
+            Bar(ON, Decimal(100), Decimal(100 + int(range_)), Decimal(100), Decimal(100), 9)
+        ] * 15
+
+    price = Decimal(100)
+    assert orders.zoo_level(PLAIN, price, calm("2")) == Decimal(96), "2 x ATR(14) of 2 under"
+    assert orders.zoo_level(PLAIN, price, calm("8")) == Decimal(
+        90
+    ), "a wider one stops at the floor"
+    assert orders.zoo_level(PLAIN, price, calm("0")) == Decimal(90), "no range keeps the floor"
+    assert orders.zoo_level(PLAIN, price, calm("2")[:14]) == Decimal(90), "short of 15 bars"
+    assert (
+        orders.size(_buy(PLAIN), PLAIN, price, Decimal(1), TEN_K, {}, level=Decimal(96)).stop == 96
+    )
