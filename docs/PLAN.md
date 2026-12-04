@@ -2734,7 +2734,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       red 8/9 then green 9/9; 9a0cdfd: the lane stop hook refuses an end while its own PR is red or checking unless it
       names its block, kestrel2_notes/hooks/drive_hooks.py red 28/29 then green 29/29; O235 (1), coordinator 551)
       {id: runner-one-session-landed; files: runner:runner.py, runner:slots.py, runner:runnerlane.py, drives:drive_fastcheck.py; check: drives:drive_fastcheck.py}
-- [ ] READY comes from the plan (his 4 Dec): an open box naming its files and check, its waits met and its files free of
+- [x] READY comes from the plan (his 4 Dec): an open box naming its files and check, its waits met and its files free of
       every open box's claim, is READY with no card written; a slot idle while such a box exists is recorded as a
       fault (runner-card-hourly shows it); a box whose change has a caller outside its files (main's import
       graph, in code, in seconds, no model; data-stamp-duty met 65 callers only after its run; his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks") is
