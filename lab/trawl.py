@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -82,6 +83,16 @@ def plan(
     )
 
 
+def size(
+    book: Mapping[str, Spec],
+    preset: presets.Preset,
+    lines: Sequence[Line],
+    window: tuple[date, date],
+) -> int:
+    """The cells a pass at the preset would run."""
+    return sum(len(c) for c in plan(book, preset, lines, *window).cells.values())
+
+
 def opened(register: Path, question: str) -> None:
     """The question asked of the register once: a second pass finds it open and adds to it."""
     try:
@@ -90,15 +101,35 @@ def opened(register: Path, question: str) -> None:
         trials.ask(register, question)
 
 
+def pace(done: int, seconds: float, total: Mapping[str, int], workers: int) -> str:
+    """One progress line: the cells done, the cells a second and the hours each preset has left
+    at that rate. A worker's own count stands for the pass's (`workers` alike): done x workers."""
+    rate = done / seconds if seconds > 0 else 0.0
+    left = {p: max(n - done * workers, 0) for p, n in total.items()}
+    hours = {
+        p: (n / (rate * workers) / 3600 if rate > 0 else float("inf")) for p, n in left.items()
+    }
+    eta = ", ".join(f"{p} {h:.4f}h" for p, h in hours.items())
+    return f"trawl: {done * workers} cells done, {rate * workers:.2f} cells/s, hours left: {eta}"
+
+
 def work(
-    path: Path, kept: Path, cells: Mapping[Line, tuple[Cell, ...]], lines: Sequence[Line]
+    path: Path,
+    kept: Path,
+    cells: Mapping[Line, tuple[Cell, ...]],
+    total: Mapping[str, int],
+    workers: int,
+    lines: Sequence[Line],
 ) -> None:
     """A worker's work: each ticker's bars read once from the history database at path, its
-    cells run on them, each outcome kept in the ticker's journal as it finishes."""
+    cells run on them, each outcome kept in the ticker's journal as it finishes, and the pace
+    (`pace`) written to stderr after each ticker."""
     read = sweep.reader(path)
+    began, done = time.monotonic(), 0
     for line in lines:
         sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
-        batch.run(cells[line], read, sweep.journal(kept, line))
+        done += len(batch.run(cells[line], read, sweep.journal(kept, line)))
+        sys.stderr.write(pace(done, time.monotonic() - began, total, workers) + "\n")
 
 
 def home(kept: Path, preset: presets.Preset) -> Path:
@@ -115,6 +146,7 @@ def run(
     path: Path,
     kept: Path,
     go: Go,
+    workers: int = 1,
 ) -> tune.Report[Line]:
     """One pass: the trials of every setting entered, then every cell run through `go` (the
     auto-tune), in journals under kept for this preset; a second pass on them is refused."""
@@ -124,8 +156,9 @@ def run(
         trials.enter(register, question, names)
     mine = home(kept, preset)
     mine.mkdir(parents=True, exist_ok=True)
+    total = {p.name.lower(): size(book, p, lines, window) for p in presets.Preset}
     with sweep.alone(mine):
-        return go(list(made.cells), partial(work, path, mine, made.cells))
+        return go(list(made.cells), partial(work, path, mine, made.cells, total, workers))
 
 
 def main(argv: Sequence[str]) -> None:
@@ -158,6 +191,7 @@ def main(argv: Sequence[str]) -> None:
         args.data / bars.LIVE,
         args.kept,
         go,
+        threads,
     )
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     sys.stdout.write(json.dumps({"preset": args.preset, "died": died}) + "\n")
