@@ -30,6 +30,7 @@ from lab.block_bands import (
 from lab.block_base import Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
+from lab.block_daily import OverDailyEma
 from lab.block_months import (
     MonthEndNotOverAgo,
     MonthEndNotOverAverage,
@@ -404,6 +405,7 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": _DAYS}),  #: a sub-daily row's day
     "under_vwap": Spot(Kind.ENTRY, UnderVwap, {}),
     "under_avwap_week": Spot(Kind.ENTRY, UnderWeekVwap, {}),
     "under_avwap_low": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=False), {"n": _DAYS}),

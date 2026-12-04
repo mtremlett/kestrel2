@@ -20,6 +20,7 @@ from decimal import Decimal
 import numpy as np
 
 from desk.store import Bar
+from lab.block_daily import over_daily_ema
 from lab.fast_bands import Params
 from lab.fast_oscillators import OSCILLATOR_FIRES
 from lab.fast_parts import DATED, Fire, _top
@@ -118,6 +119,7 @@ VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bools]] = {
     "under_avwap_week": under_week_vwap,
     "under_avwap_low": under_low_vwap,
     "under_avwap_high": under_high_vwap,
+    "over_daily_ema": over_daily_ema,  #: the days, to know when one has closed
 }
 
 
