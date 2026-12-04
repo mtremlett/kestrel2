@@ -782,13 +782,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Blocked (#2379, blind review, reverted): per-side counts need per-side stops and holders first (one broker stop per line under the newest buy's id; day._holders is 'last buyer'; zoo counts can go negative); the intraday round's refusal, PAPER's when this was written (R-MONEY-76), is MONEY's own since the hub split of 28 Nov, in the intraday rounds' module. Waits: operator
       (hub-split 3, 29 Nov, O79: the day's module split, which only re-exports these now; the zoo's round is desk/day_zoo.py, 'held already' and the last buyer desk/day_send.py)
       {id: zoo-own-side; after: money-side-protocol; files: desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/book.py, tests/unit/test_orders*.py, tests/unit/test_day*.py, tests/unit/test_book*.py; check: tests/unit/test_day.py::test_the_evenings_36_zoo_refusals_replayed_each_send_one_share}
-- [ ] Connors' Double 7's as a desk rule (R-RUNGS-10): `desk/eponymous_connors_double_7.py` is a
-      MONEY file, but the ladder finds every eponymous desk module, and RUNGS' published list
-      must name it and its test count 21, so neither lane's pull request is green
-      alone. Needs one session claiming both lanes' files (the runner's to grant; coordinator 54, 22 Nov: not his)
-      {id: money-connors7; waits: R-RUNGS-10; files: desk/eponymous_connors.py, tests/unit/test_eponymous_connors.py, desk/eponymous_connors_double_7.py, tests/unit/test_eponymous_connors_double_7.py; check: tests/unit/test_eponymous_connors.py::test_double_sevens_decisions_match_the_published_rule}
-      (desk/ holds 100 of its 100 allowed files and the box adds a new desk file; RUNGS' published list and its test are RUNGS files that the lane-ownership guard refuses on a MONEY branch. Re-card it in the RUNGS book with Double 7's folded into desk/eponymous_connors.py (131 lines, already holds %B and RSI-2), reusing commit 35158bb6, and drop R-MONEY-67 rather than raise the ceiling.) (Its files span MONEY (desk/eponymous_connors_double_7.py) and RUNGS (its published list and that list's test); the lane-ownership guard refuses that on a MONEY branch. It needs the coordinator to move the box to the RUNGS lane's book, with the rule file registered under RUNGS in manifest.toml. That loosens no guard. PR 588's branch holds working code to reuse.)
-      (Coordinator 121, 23 Nov 08:0x: ConnorsRsi2 in desk/eponymous_connors.py is the zoo's _Rsi2 at below=10, line for line. Keep the name connors_rsi2 for the zoo and the ladder but drop its body: build it from _Rsi2 with below=10. A tests/unit/test_eponymous_connors.py case pins identical decisions on the fixture before and after; blind review, trading path.)
 - [x] The pretend broker: fills at the day's prices, rejects, partial fills, disconnection,
       a crash, resting stops, positions, and a position injected behind the desk's back
 - [x] The send path: every order through the one gate, sent once however often the desk
@@ -1744,6 +1737,17 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the book's pounds and profit; the market rung named among those the verdict rule reads;
       real daily rates R-RUNGS-3; the operator's ruling on concentration in the A-GATE)
       {id: rungs-beta; files: lab/beta.py, tests/unit/test_lab_beta.py, manifest.toml}
+- [ ] Connors' Double 7's as a catalogue row (R-RUNGS-10; re-carded from MONEY's money-connors7 by coordinator 541,
+      4 Dec: a row, never a desk file, as R-RUNGS-51 retires the desk twins and desk/ is at its file cap). The book's
+      rule, long only: buy at the close that is the lowest close of the last 7 days while the close is over its
+      200-day average; sell at the close that is the highest close of the last 7. Two blocks, closes only (the range
+      blocks read highs and lows): an entry "close_lowest_of" {n} and an exit "close_highest_of" {n}, each with its
+      fast-engine twin in FIRES; the row's filter is close_above_average {n = 200}, its ranges n in [5, 7, 10] (the
+      secondary sources' 5 to 10), its cases and pin as every row's. lab/published_epon.py lists it (twenty-one rules)
+      with its known answer: 100..299 then 290, 295, 300, 301 buys on 200 and sells on 202; and its TESTED line says
+      no test searched yet (the book is not on hand). Commit 35158bb6 holds the worked rule and known answer to reuse.
+      Gate, written first: the named check below, red on main (no such row).
+      {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
 - [ ] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
       (#120). Built: the first rung waits for a figure on file (#139); the Double 7's
       figure written down (#141); dry run on real SPY 2011-19 ran all five rules (#143).
@@ -1753,7 +1757,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (R-RUNGS-14), the index from 1983 (R-RUNGS-13), all five still open (#195). Remains also: `folds`/`regime`/`stress` passing reproductions on
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
       tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py;
-      waits: R-RUNGS-10, R-RUNGS-13; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
+      waits: R-RUNGS-13; after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
       judged by the loss limit when MONEY sets it (R-RUNGS-11); first run on real bars
