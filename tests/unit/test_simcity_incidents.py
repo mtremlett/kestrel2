@@ -634,3 +634,16 @@ def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that
     monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row never written
     result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
+
+
+def test_the_locked_store_promise_holds_in_world_13(tmp_path: Path) -> None:
+    """A world whose night falls on a day London keeps shut still has its round refused."""
+    told: list[tuple[str, bool]] = []
+    life = SimpleNamespace(
+        market={YARDSTICK: []},
+        desk=tmp_path,
+        promise=lambda words, kept: told.append((words, kept)),
+        live=lambda _on: None,
+    )
+    locked(life, date(2025, 12, 25))  # type: ignore[arg-type]
+    assert told == [(LOCKED, True)]
