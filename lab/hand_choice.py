@@ -46,8 +46,22 @@ SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
 FEW_TRADES = 5  #: under this many out-of-sample trades, a line's words say thin
 
 
+class _Gains:
+    """Out-of-sample trade returns after every cost, and their mean."""
+
+    @property
+    def gains(self) -> tuple[Decimal, ...]:
+        """Each out-of-sample trade's return after every cost."""
+        raise NotImplementedError
+
+    @property
+    def mean(self) -> Decimal:
+        """The mean out-of-sample return a trade after costs; nothing without a trade."""
+        return _mean(self.gains) if self.gains else Decimal(0)
+
+
 @dataclass(frozen=True)
-class Walk:
+class Walk(_Gains):
     """One fold: the rule chosen on the history before it (None: none stood above nothing),
     its in-sample standard errors, and its out-of-sample verdict on the fold alone."""
 
@@ -60,14 +74,9 @@ class Walk:
         """Each out-of-sample trade's return after every cost; none where no rule was chosen."""
         return tuple(p.gain for p in self.outside.trades) if self.outside else ()
 
-    @property
-    def mean(self) -> Decimal:
-        """The mean of `gains`; nothing without a trade."""
-        return _mean(self.gains) if self.gains else Decimal(0)
-
 
 @dataclass(frozen=True)
-class Choice:
+class Choice(_Gains):
     """A line's rule, and the walk that measured it."""
 
     line: Line
@@ -88,11 +97,6 @@ class Choice:
     def trades(self) -> int:
         """How many out-of-sample trades the walk made."""
         return len(self.gains)
-
-    @property
-    def mean(self) -> Decimal:
-        """The mean out-of-sample return a trade after costs; nothing without a trade."""
-        return _mean(self.gains) if self.gains else Decimal(0)
 
     @property
     def worst(self) -> Walk | None:
