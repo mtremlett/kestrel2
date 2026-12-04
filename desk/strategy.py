@@ -184,10 +184,14 @@ class _Channel:
 class _Breakout(_Channel):
     """The Turtles' system 1 (Faith, Way of the Turtle, 2007), on the close: buy a close over
     the highest high of the 20 days before; sell a close under the lowest low of the 10
-    days before. Settings: the two lengths."""
+    days before. Settings: the two lengths. Its parts are its own entries, not inherited, so a
+    copy of its dictionary (the ladder's known-answer clone) is a whole rule."""
+
+    declared: ClassVar[Declared] = _Channel.declared
+    step = _Channel.step
 
     def __init__(self, entry: int = 20, exit_length: int = 10) -> None:
-        super().__init__(entry, exit_length)
+        _Channel.__init__(self, entry, exit_length)
 
 
 class _Trend:
