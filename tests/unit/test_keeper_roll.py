@@ -128,3 +128,18 @@ def test_a_roll_writes_only_what_the_long_database_lacks_and_waits_for_no_writer
         kept.five(line, (Five(now, price, price, price, price, 2),))
     assert keeper_live.roll(hot).startswith("roll: 1 bars")
     assert bars.five(long, line, now, now + timedelta(1))[0].volume == 2
+
+
+def test_a_roll_reaches_the_hot_week_by_its_key_never_scanning_the_whole_hot_table(
+    tmp_path: Path,
+) -> None:
+    """17 rounds ended 'no end after 240 seconds' on 4 Dec: the planner scanned all 12.5 million
+    hot bars for each roll, whatever its `since` (65 s cold); each held line is searched by key."""
+    hot = tmp_path / keeper.HOT
+    with bars.writing(hot, Source.IBKR):
+        pass
+    with closing(sqlite3.connect(bars.files(hot)[bars.DAILY])) as dst:
+        dst.executescript(";".join(bars.SCHEMA))
+        dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
+        plan = [row[3] for row in dst.execute("EXPLAIN QUERY PLAN " + keeper_live.NEW, (0,))]
+    assert not [step for step in plan if step.startswith("SCAN b")], plan
