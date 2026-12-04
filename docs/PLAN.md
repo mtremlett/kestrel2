@@ -389,6 +389,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       holiday; a line's audit lists no unnamed gap
       wire: HOVER's filler; gate: SPY's 2022-09-28 planted missing is filled, and a named holiday stays empty
       {id: data-no-missing-day; files: desk/backfill.py, desk/venues.py, tests/unit/test_backfill.py, tests/unit/test_venues*.py; after: data-monitor; check: tests/unit/test_backfill.py::test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty}
+- [ ] One silent broker step never stops the quality job (coordinator 523, 4 Dec; failure pattern 20): on 3 Dec
+      23:18 the nightly job died after 18 minutes on one gateway step that gave no answer in 30 s
+      (`TimeoutError`), so no gap was filled and no audit was written. The broker's ask for one line's day
+      answers a gateway that does not reply as that day's refusal, in words naming the line, the day and the
+      wait, and the next source (local Stooq, then the archive) is asked; no retry, no longer wait. Gate,
+      written first: a planted broker that times out on one line's day, beside a second line it answers,
+      leaves the first named and filled from the next source, and the second filled from the broker
+      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       (about 5,300 in the ladder); conversion stays in its one place
       Source (his ruling 22 Nov ~10:05, free data only): FRED's DEXUSUK daily series (US dollars to one pound),
