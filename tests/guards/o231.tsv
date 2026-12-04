@@ -1,0 +1,10 @@
+item	carried_by	note
+a	runner-ready-from-plan	churn rule before hand-out; owed: coordinator cards it as its own box
+b	runner-one-session-landed	the builder ticks its own box, no scribe
+c	runner-train-no-wait	train batches every green PR
+d	runner-ready-from-plan	slots are disjoint READY claims
+e	data-o231-register	document byte caps; owed: coordinator cards it, this row carries it until then
+f	runner-ready-from-plan	a box already met on main is refused; owed: coordinator cards it as its own box
+g	runner-set-aside	second BLOCK sets a box aside
+h	runner-card-hourly	one counted news line; owed: coordinator cards it as its own box
+i	runner-worktree-clean	stale worktrees removed and counted
