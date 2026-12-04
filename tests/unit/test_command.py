@@ -44,6 +44,7 @@ from desk import (
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
+from desk.orders import Settings
 from desk.store import Answer, Bar, Refused
 
 MON = datetime(2026, 11, 16, 7, 15, tzinfo=UTC)
@@ -103,6 +104,11 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
 
 def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
     return command.main(argv, {"KESTREL2_DATA": str(root)} | env, lambda: now)
+
+
+def test_the_paper_desk_trades_his_pot_and_stops_at_four_percent_of_it() -> None:
+    assert Decimal(234_000) == command.CAPITAL
+    assert Settings(command.CAPITAL).day_loss * command.CAPITAL == Decimal(9360)
 
 
 def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_without_his_key(
