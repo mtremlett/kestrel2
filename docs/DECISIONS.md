@@ -3566,3 +3566,13 @@ no loss it would have saved is in the ledger. The stop is also set where this cl
 loosened. **Remains:** the build (a per-rule level carried on the order and kept by `restop`, claim `desk/orders.py`,
 `desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
 smaller than a rule's edge; the zoo stays a machinery test (B6).
+
+## 2026-12-04 - EPON waits for every rungs box that judges it (RUNGS, chat 500)
+His words (3 Dec, repeated 4 Dec 08:3x): "i told you not to start epon until all cards were done." The ladder
+started EPON at 03:21 because `rungs-epon-first`'s `after:` named 19 boxes, not every open rungs box. Options:
+(a) every open rungs box in `after:`: deadlocks, since rungs-eponymous, rungs-promotion and rungs-feasibility
+need EPON's verdicts, and the trawl, gap, leveraged and holding sets judge other rows, not EPON's; (b) the open
+boxes that change or prove how an EPON cell is judged: rungs-faults-not-answers (6,788 market FAULTs), rungs-reproduce
+(the engine reproduces a published figure) and rungs-copied-bodies (the judge's own code). Chosen (b): the runner's
+gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a check, not a memory (Part C).
+
