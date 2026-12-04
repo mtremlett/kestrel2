@@ -3672,13 +3672,12 @@ data-ibkr-capacity hold DATA's three (G30). The leveraged set's decay and stops,
 EPON's run.
 Check: gate: money-drawdown-stop
 
-## 2026-12-04 - EPON resumes from 14:00; rungs-reproduce leaves its gate and judges beside the run (his ruling)
-His words (4 Dec 13:4x, via chat 501): "this is not acceptable. fix the issue now and at source and resume epon from 2pm."
-Decided: rungs-reproduce leaves rungs-epon-first's after: list, so the ladder's gate (the runner's GATE on
-rungs-epon-first) opens once its other boxes are ticked, as they are; the hold on the ladder lifts on 4 Dec. This
-replaces, for rungs-reproduce alone, his 08:3x ruling that EPON waits for every box that judges it. rungs-reproduce
-still lands, now claiming tests/unit/test_lab_ladder_epon.py, the file its 12:42 run needed (failure pattern 21); its
-finding, Connors' Double 7's at 140 trades on real SPY 1993-2007 against the book's 153 (margin 5) with every return
-figure inside its margin, is judged by that box, never by loosening a margin (a guard is his).
+## 2026-12-04 - rungs-reproduce claims the EPON test its run needed; EPON stays behind every rungs box (his ruling)
+His words (4 Dec 13:4x, via chat 501): "fix the issue now and at source"; then (14:0x): "please ensure there are no more
+cards that need to be built and landed that will nullify any results from epon and require epon to be re-run... rungs
+must be best in class and all ready before we start ladder testing with the epon set." Decided: rungs-reproduce claims
+tests/unit/test_lab_ladder_epon.py, on which its 12:42 run ended BLOCKED (failure pattern 21), and its met wait
+R-RUNGS-13 (#3069) is dropped; it stays in rungs-epon-first's after: list, so EPON waits for it as his 08:3x ruling
+says. Its finding, Connors' Double 7's at 140 trades on real SPY 1993-2007 against the book's 153 (margin 5) with every
+return figure inside its margin, is judged by that box, never by loosening a margin (a guard is his).
 Check: gate: rungs-epon-first
-
