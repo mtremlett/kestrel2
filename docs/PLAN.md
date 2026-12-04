@@ -611,7 +611,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line from 1983-01-03, and a missing US session is refused by its date.
       Built (#3069): `python -m lab.universe_history index <table.csv>` enters the index as line SPX, source archive, on empty days only; a missing US session is refused by its date. Still to do outside the box: extend desk/venues.py SESSION_YEARS back to 1983 (incl. 1985-09-27) then delete `_us_sessions`; its own Source member; fetch and enter the real 1983-2013 table.
       {id: data-index-1983; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-bills-1901; check: tests/unit/test_lab_universe_history.py::test_the_index_command_puts_the_sp500_from_1983_in_the_store}
-- [ ] **A line states an inverse fund, its factor from the broker's record** (R-RUNGS-21; coordinator 549, Fri 4 Dec,
+- [x] **A line states an inverse fund, its factor from the broker's record** (R-RUNGS-21; coordinator 549, Fri 4 Dec,
       O233 (3), O234 (1); his ruling: leveraged ETFs for the £1,000/day phase): a `Line` may be inverse (a factor of
       -1 to -3, sized and stopped by its magnitude, never by its sign), the factor and inverse recorded from the
       broker's contract details or the issuer's page, quoted with the date read, never from the name. The old desk's
