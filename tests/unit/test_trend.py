@@ -14,7 +14,7 @@ import pytest
 from desk import book, day, day_zoo, intraday, trend, venues
 from desk.broker import Pretend
 from desk.halt import Blocker
-from desk.lines import LINES, Line
+from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import CLOSES, Declared, Timeframe
@@ -42,6 +42,16 @@ def test_a_line_or_an_index_under_its_200_day_average_refuses_the_buy_and_says_w
         assert (no and no[1], no and str(why) in no[0]) == (
             (Blocker.GATE, True) if why else (None, None)
         )
+
+
+def test_the_us_index_line_is_a_reference_and_is_read_without_being_in_lines() -> None:
+    """SPY is named by INDEX and held in REFERENCE, so it may leave LINES and still be read."""
+    spy = next(line for line in REFERENCE if line.symbol == trend.INDEX["US"])
+    us = Line("XYZ", "US", "USD", 1)
+    seen = {spy.symbol: _bars(DOWN)}
+    assert spy.venue == "US" and spy.retail is False
+    assert trend.INDEX["LSE"] in {line.symbol for line in LINES}
+    assert "SPY, the US index line" in str(trend.refusal("o-1", us, _bars(UP), seen))
 
 
 def test_the_day_refuses_a_filtered_buy_on_the_morning_list_and_sends_an_unfiltered_one(
