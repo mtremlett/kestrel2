@@ -99,10 +99,13 @@ def _count(tally: Counter[str], row: verdict.Row, was: verdict.Row | None) -> No
 def _made(
     rule: str, behind: dict[str, tuple[Reproduction, ...]], bars: Bars
 ) -> tuple[Reproduction, ...]:
-    """The rule's reproductions of its authors' figures, made once for all its cells."""
+    """The rule's reproductions of its authors' figures, made once for all its cells, each
+    warmed, where its figure names a warm line, by that line's bars from the same door."""
     if rule not in behind:
         owed = [figure for figure in reproduce.FIGURES if figure.strategy == rule]
-        behind[rule] = tuple(reproduce.reproduce(f, bars(f.line)) for f in owed)
+        behind[rule] = tuple(
+            reproduce.reproduce(f, bars(f.line), bars(f.warm) if f.warm else ()) for f in owed
+        )
     return behind[rule]
 
 

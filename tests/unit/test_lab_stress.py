@@ -10,14 +10,17 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_lab_reproduce import AT_CLOSE, _figure
+from test_lab_reproduce import _bars as _author
 from test_lab_rung import AAPL, POUND, SHAPE, TEN_K, _bars, _walk, line_of
 
 from desk import orders
 from desk.lines import LINES
 from desk.orders import Leg
 from desk.store import Bar
-from lab import market, rung, stress
+from lab import market, reproduce, rung, stress
 from lab.cell import Cell
+from lab.reproduce import Fill
 from lab.rung import Answer
 from lab.stress import Gap, Stressed
 
@@ -186,3 +189,17 @@ def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_wors
             sold = orders.charges(AAPL, Leg.STOP, p.shares, opened, rate).total
             takes.append(p.shares * (walk[n].close * rates[walk[n].day] - opened * rate) + sold)
     assert found.gap is not None and found.gap.lost == max(takes) > 0
+
+
+def test_a_rule_with_its_authors_figure_on_file_is_stressed_once_handed_its_reproduction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stress rung prices by the first rung, so a rule whose figure is on file waits for its
+    reproduction there too (O240), and is stressed like any other once handed it."""
+    figure = _figure(Fill.CLOSE, *AT_CLOSE)
+    monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+    bars, made = _flash(), reproduce.reproduce(figure, _author())
+    window = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
+    with pytest.raises(ValueError, match="no verdict before its published result"):
+        stress.judge(window, bars, TEN_K, POUND)
+    assert stress.judge(window, bars, TEN_K, POUND, (made,)).verdict.reproduced == (made,)

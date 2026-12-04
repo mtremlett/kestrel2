@@ -4,6 +4,7 @@ answer kept with its reason and its count of trials; a run stopped anywhere take
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -17,7 +18,7 @@ from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
 from test_lab_rung import _walk
 
-from desk import keeper
+from desk import command, keeper
 from desk.command import CAPITAL, POUND
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Settings
@@ -72,6 +73,28 @@ ISF_START = NOISE[0].day
 def eased_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """The off assertions of these tests: the ladder's easing switch is set off, not assumed."""
     monkeypatch.setattr(verdict, "EASED", False)
+
+
+#: the pot the fixture worlds' figures were calibrated and pinned on (B5), whatever the desk's
+POT, HIS_POT = Decimal(10_000), Decimal(234_000)
+
+
+def at_capital(monkeypatch: pytest.MonkeyPatch, pounds: Decimal) -> None:
+    """Every desk and lab module bound to the desk's one CAPITAL sizes on `pounds` instead."""
+    bound = [
+        module
+        for name, module in list(sys.modules.items())
+        if name.split(".")[0] in ("desk", "lab")
+        and getattr(module, "CAPITAL", None) is command.CAPITAL
+    ]
+    for module in bound:
+        monkeypatch.setattr(module, "CAPITAL", pounds)
+
+
+@pytest.fixture
+def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A world whose pinned figures were calibrated on POT is sized on it, not on the desk's."""
+    at_capital(monkeypatch, POT)
 
 
 def _set(*lines: Line) -> list[Cell]:
@@ -264,13 +287,18 @@ def test_a_run_skips_what_is_kept_and_judges_again_only_what_has_changed(
     assert "3 judged now, 0 kept" in run(tmp_path, _door(book), pounds, more)
 
 
-def test_a_line_the_desks_sizing_refuses_is_a_judged_outcome_and_the_set_carries_on(
-    tmp_path: Path,
+def test_a_share_dearer_than_a_fifth_of_his_pot_is_refused_by_the_desks_sizing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A refused line is a judged outcome and the set carries on, at his pot as at any."""
+    at_capital(monkeypatch, HIS_POT)
+    times = 2 * HIS_POT / ROOM.holdings / min(b.low for b in EDGE)  #: a share over a line's room
     dear = [
-        replace(b, open=b.open * 999, high=b.high * 999, low=b.low * 999, close=b.close * 999)
+        replace(
+            b, open=b.open * times, high=b.high * times, low=b.low * times, close=b.close * times
+        )
         for b in EDGE
-    ]  #: one share costs more than the room of 2000 pounds
+    ]
     book = {ISF: NOISE, VUSA: dear, AAPL: EDGE, SPY: NOISE}
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
     said = ladder.run(tmp_path, _door(book), pounds, _set(VUSA, ISF))
@@ -278,6 +306,7 @@ def test_a_line_the_desks_sizing_refuses_is_a_judged_outcome_and_the_set_carries
     assert (
         refused["refused"].startswith("refused by the desk's sizing: ") and "error" not in refused
     )
+    assert f"the room of {HIS_POT / ROOM.holdings / VUSA.leverage} pounds" in refused["refused"]
     assert "answer" not in refused and fine["answer"] in ("THIN", "FAIL") and "refused" not in fine
     assert "1 judged now, 0 kept from before, 0 could not be judged and are tried" in said
     assert "again next run, 1 refused by the desk's sizing;" in said

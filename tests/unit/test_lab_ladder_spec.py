@@ -10,7 +10,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from statistics import fmean
 
-from desk.command import CAPITAL
+from test_lab_ladder import POT
+
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
@@ -51,7 +52,7 @@ def _bars(seed: int) -> tuple[Bar, ...]:
 
 
 def test_small_wins_and_a_rare_loss_at_the_stop_never_pass_on_few_trades() -> None:
-    room, verdicts = Settings(CAPITAL), []
+    room, verdicts = Settings(POT), []  #: the world's costs were calibrated on POT
     for seed in range(400):
         bars = _bars(seed)
         window = Cell("breakout_20_10", EIGHT[seed % 8], bars[0].day, ladder.END)
