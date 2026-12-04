@@ -250,8 +250,9 @@ def _priced(
 
 
 def _sane(close: Decimal, live: Decimal | None) -> bool:
-    """A close above 0, and a live price (if any) above 0 and under ten times it."""
-    return close > 0 and (live is None or 0 < live < 10 * close)
+    """A close above 0, and a live price (if any) between a tenth and ten times it, either way a
+    pence-for-pounds slip."""
+    return close > 0 and (live is None or close / 10 < live < 10 * close)
 
 
 def _desks(due: Mapping[str, Line]) -> dict[str, Line]:

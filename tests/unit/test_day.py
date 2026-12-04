@@ -133,7 +133,7 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
-@pytest.mark.parametrize("bad", [Decimal(0), Decimal(-1), Decimal(10_000)])
+@pytest.mark.parametrize("bad", [Decimal(0), Decimal(-1), Decimal(10), Decimal("0.01")])
 def test_one_lines_bad_price_is_named_and_every_other_line_trades(
     tmp_path: Path, bad: Decimal
 ) -> None:
@@ -143,13 +143,14 @@ def test_one_lines_bad_price_is_named_and_every_other_line_trades(
     broker = Pretend(ARCHIVE, {})
     broker.open(DAYS[21])
     odd = list(before)[1]
-    live = {odd.symbol: bad}
+    live = {odd.symbol: bad * before[odd][-1].close if bad >= 10 or bad == Decimal("0.01") else bad}
     sent = day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)}, live=live)
     listed = [
         b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == odd.symbol
     ]
     assert len(listed) == 1 and "price" in listed[0].reason
     assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+    assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]], "nothing sent for it"
 
 
 def test_a_buy_is_cut_to_one_percent_of_the_lines_twenty_day_traded_value(tmp_path: Path) -> None:
