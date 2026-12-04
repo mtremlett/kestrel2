@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -37,6 +39,19 @@ def test_a_pulled_answer_lands_under_the_brokers_source_and_a_refusal_adds_nothi
     assert bars.timed(live, LINE, "30m", start, datetime(2026, 11, 13, tzinfo=UTC))[0].volume == 3
     with pytest.raises(ValueError, match="mark"):
         keep(LINE, "4h", (candle,))
+
+
+def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(tmp_path: Path) -> None:
+    live, start = tmp_path / bars.LIVE, datetime(2026, 11, 12, 9, 30, tzinfo=UTC)
+    five = bars.Five(start, PRICE, PRICE, PRICE, PRICE, 3)
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    bars.keep(live, {LINE: [five]}, bars.Source.IBKR)  # the store is made
+    with bars.writing(live, bars.Source.IBKR) as pull:  # the greenkeeper's write, still in flight
+        pull.days(LINE, [day])
+        later = bars.Five(start + timedelta(minutes=5), PRICE, PRICE, PRICE, PRICE, 4)
+        assert bars.keep(live, {LINE: [later]}, bars.Source.IBKR) == {LINE: ()}
+    assert [b.volume for b in bars.five(live, LINE, start, start + timedelta(hours=1))] == [3, 4]
+    assert bars.daily(live, LINE) == (day,)
 
 
 def test_what_the_database_holds_from_the_broker_is_done_and_the_command_stops_in_a_round(
@@ -193,3 +208,48 @@ def test_a_weekly_follows_its_restated_days_but_a_pulled_weekly_stays(tmp_path: 
     keep(LINE, "1d", (days[4],))
     roll(live, LINE, at + timedelta(days=4))
     assert bars.sources(live, LINE, "1wk")[bars.Source.IBKR] == 1
+
+
+def test_a_split_in_the_sessions_closing_price_is_one_finding_and_the_brokers_bar_stands(
+    tmp_path: Path,
+) -> None:
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    last = datetime(2026, 11, 12, 16, 25, tzinfo=UTC)  # the London session closes at 16:30
+    ones = tuple(Candle(last + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+                 for n in range(5))  # fmt: skip
+    keep(LINE, "1m", ones)
+    keep(LINE, "5m", (Candle(last, PRICE, PRICE, PRICE, PRICE + Decimal("0.01"), 5, "ibkr"),))
+    at = last + timedelta(hours=1)
+    assert clashes(live, LINE, at) == [
+        "VUAG 5m 2026-11-12 16:25: closing price split, the broker's bar stands"
+    ]
+    assert roll(live, LINE, at) >= 0 and bars.five(live, LINE, last, at)[
+        0
+    ].close == PRICE + Decimal("0.01")
+    keep(LINE, "5m", (Candle(last, PRICE, PRICE + 1, PRICE, PRICE, 5, "ibkr"),))
+    assert clashes(live, LINE, at) == ["VUAG 5m 2026-11-12 16:25: rolled and held differ"]
+
+
+def test_a_roll_holds_the_write_lock_for_one_batch_never_for_the_whole_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The greenkeeper rolls a line's whole history (O205): one round for all of it held the short
+    database for minutes, so every keeper round beside it failed. Each round holds a batch."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    keep(LINE, "1m", tuple(
+        Candle(open_ + timedelta(minutes=n), PRICE, PRICE, PRICE, PRICE, 1, "ibkr")
+        for n in range(30)))  # fmt: skip
+    monkeypatch.setattr("desk.history_write.BATCH", 2)
+    sizes: list[int] = []
+    write = bars.Round._write
+
+    def spy(self: bars.Round, put: str, line: Line, span: str, given: Iterable[Any]) -> int:
+        batch = list(given)
+        sizes.append(len(batch))
+        return write(self, put, line, span, batch)
+
+    monkeypatch.setattr(bars.Round, "_write", spy)
+    assert roll(live, LINE, open_ + timedelta(days=1)) > 6
+    assert max(sizes) <= 2
+    assert len(bars.five(live, LINE, open_, open_ + timedelta(hours=1))) == 6

@@ -3086,7 +3086,7 @@ before. A hole no one named, and any hole in a market line, still refuses the se
 named hole is left out whole, its unnamed holes with it). Lines are left out by their data, never
 their results, so no luck is chosen, and each note says which lines and why. The greenkeeper
 keeps filling: a named day later filled is held, and the next run judges the line again.
-Check: `test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
+Check: `tests/unit/test_lab_ladder_sets.py::test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does`.
 ## 28 Nov - a London line is asked under the broker's own spelling (greenkeeper builder 4, O75)
 After #2492 the greenkeeper's holes fell from 26,470 to 2,520 and stopped; twelve research lines
 stayed "no unit": the broker said it had no security definition for RR, BA, NG, AV, UU, TW, QQ, JD,
@@ -3255,6 +3255,7 @@ same way; it replaces nothing but the PC's missing system files. **Measured:** d
 a row on one commit, whole check 192, 230 and 164 s wall (263 s on eight shares alone, 486 s this morning). No
 test is skipped, retried or made serial; the two tests that leaned on run order are fixed at their root (above).
 `test_the_check_runs_the_pinned_tools` holds the PC's .venv to these pins.
+Check: tests/guards/test_pinned_tools.py::test_the_check_runs_the_pinned_tools
 
 ## 29 Nov - TRAWL: his backtest suite carded onto the machinery we have (backtest architect 1, his 18:3x ask)
 He asked for "a full suite backtesting environment" and "a backtesting lane that can run 24x7 alongside the
@@ -3363,6 +3364,23 @@ The run drops every plain line the desk holds (`_plain`), so a zoo holding all s
 
 ## 2 Dec - the loss limits loosened to 4% a day and 10% a week, paper only (his ruling, a loosening)
 His words in chat, Wed 2 Dec 18:3x: "remember we are paper trading and using the zoo strategies just to soak test the desk. loosen the limit to allow trading tomorrow." and "should we increase the limit to 400 to allow trading to take place?" Seen: the desk's own TSLA buys (breakout_20_10, supertrend_10_3) refused 14:31 'no buy past the day-loss limit: 296.29 pounds lost in the last session, the limit 2% of 10,000 (200.00)', the zoo's one-share soak trades counted in that loss (money-zoo-costs-apart, still open after its blind review's BLOCK). Options: (a) the day limit to 4% (£400) alone; (b) 4% a day and the week raised too; (c) exempt the zoo by hand (rejected: a second path past the one gate, B1). Chosen: (b). `Settings.day_loss` 0.02 to 0.04 and `week_loss` 0.05 to 0.10, because the week limit must stay at or above the day's (`Settings.__post_init__`) and the week already stood near £500 (Tue -£328, Wed about -£100). Every order still passes the one gate; the zoo's own loss stays apart as money-zoo-costs-apart will make it. Tests now read the limits from `Settings` where they named the old pounds, and plant losses past the new ones; no test removed or weakened. Owed after the Thursday reset (his words): a full review of the zoo strategies and their stops, why they lose so much with stops in place. The golden run (`test_golden_run_replays_the_fourteen_months_to_the_penny`) moved with it, re-pinned here as canon B5 asks: fills 64 to 68, round trips 32 to 34, the run's profit -154.51 to 1204.66 pounds, its costs 351.96 to 368.55; the market yardstick 783.73 unchanged. Why: two buys the 2% day limit refused in the fourteen months now pass under 4% and ride a later rise. The figure is the fixture's, never evidence of an edge.
+Check: tests/scenes/test_scenes.py::test_golden_run_replays_the_fourteen_months_to_the_penny
+
+## 3 Dec - the fees measured at the paper account: the model's London fee is the plan's (MONEY lane, money-fees-measured)
+
+His 3 Dec: "question the fee/charges logic, as it seems to be very high". Measured once from outside the repository
+(read-only questions at 4002 as client 222: the day's executions and IBKR's commission report for each).
+48 fills on 3 Dec, 10:03 to 13:08. **47 London fills in pounds were each charged exactly 3.00 GBP**, from 1 share
+(IITU 34.91 pounds) to 437 (IB1T), values 4 to 1,990 pounds: `orders_parts.FEES["LSE"]` (0.05% of value, at least 3
+pounds) prices every one exactly, so the account is on IBKR UK's FIXED plan and the model is right. The fee is high
+because the plan's minimum is: a one-share zoo trade pays 6 pounds a round trip. No quiet change: FEES stays.
+**Not measured:** a US fill (none today), and the 0.05% above 6,000 pounds (no fill that large).
+**Found, not fixed:** the one London line quoted in dollars (IDTL, 1 share at 3.0235) was charged 4.00 USD, the
+3-pound minimum in dollars (about 0.75 pounds a dollar); `orders.charges` takes the minimum as 3 of the line's currency,
+so it prices that leg at about 2.25 pounds, a quarter short. The fix is in desk/orders.py, outside this claim.
+Options for the lowness of cost: (a) keep the fixed plan (recommended: it is what the account is on; the zoo is a
+machinery test, B6); (b) ask IBKR for the tiered plan, which is spending and his alone, so default no.
+Test: `test_the_fee_schedule_is_the_plan_the_paper_account_charges`.
 
 ## 3 Dec - easing 1's family counted from the registers, wiring owed (RUNGS lane, rungs-family-register)
 R-RUNNER-225 easing 1 (his 16 Nov 19:20 yes): a cell's luck and deflation count every variant of its rule's
@@ -3375,6 +3393,31 @@ Options where only one look has returns: (a) refuse, as `Clustered.spread` does 
 Golden unchanged: `judge_lines` is `judge_family` over the set's own lines (option (c)) until `verdict.Pool` hands
 the family (its box: `lab/verdict.py`, `lab/ladder.py`), and then the golden is re-pinned with that reason (B5).
 Seen red first: `test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included`.
+## 3 Dec - easing 1 wired: the family reaches the verdict (operator's session; lab/ladder.py is a hub, G34)
+R-RUNNER-225 easing 1, the half #2832 left owed. `ladder_parts.Shared` now carries the folder of registers, named
+by each run (`home/ladder` in `ladder.run`, and in `ladder_pool`'s task for each worker; never guessed, pattern
+27); `_pool` reads the rule's family from every `*.trials.jsonl` there (`trials.family`) and hands it to
+`verdict.Pool`, whose `among` charges it (`deflated.judge_family`). The verdict's luck reason prints it ("times N
+trials of the <rule> family"), and the cell's key carries the family's count, so a kept row is judged again when
+its family grows. `judge_lines` (option (c), rejected) is deleted. Decided, with the options:
+- One trial, two names. A line is entered as asked (from the set's start) and judged from its first bar or on its
+  proxy. (a) add the judged name to the family: one trial counted twice; (b) the pool holds each line's entered
+  name and swaps it for the judged one (chosen: the count is the register's own); a line never entered is refused.
+- A line the sizing refuses, or that cannot be read, was entered, so it is a look of the family (before: left out).
+- A proxy's second line (VUAG judged on SPY) stays a trial of its own: towards more looks, never fewer. The swap
+  is made only when the judged name is new to the family; one already a trial (the proxy's own line, a set that
+  asked the line from its first bar) leaves the asked name in. Blind review BLOCKED the first cut, which
+  swapped always: VUAG before SPY printed 1 trial of 2, SPY before VUAG 2. Pinned in both orders by
+  `test_a_proxied_line_and_its_proxy_are_two_trials_of_the_family_in_either_order` (red on 84dcd97a).
+- A variant's family is its row's (`trials.family` reads the name before `[`).
+- The baskets (`ladder_table.baskets`) judge no family, so they build no `Shared`: they keep the reproductions alone.
+Golden (B5): NO FIGURE MOVED. The fixture's register holds its two lines and nothing else, so its family is those
+two: `tests/unit/test_lab_rung_golden.py` still reads "its chance of 1.8e-06, times 2 trials of the breakout_20_10
+family, is 3.6e-06" and a deflated Sharpe of 1.00, and the basket's "times 1 trials"; nothing was re-pinned. On the
+real registers every EPON verdict will move, by design: each rule charged its own family, not the set's lines.
+Seen red first: the card's check (`Pool` charged 2 trials where the registers held 5; a variant's family was not its
+row's) and `tests/unit/test_lab_ladder.py::test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows`
+('times 2 trials' where an abandoned set's two variants made 4); the pooled worker's task refused a folder.
 ## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
 
 His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
@@ -3385,3 +3428,192 @@ the book as on main passes. No open box names it today. G30 (no file claimed by 
 slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+
+## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
+
+His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
+reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
+30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
+short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
+registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
+overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
+Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
+read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
+and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
+only the full card (every gate passed, no graded FAIL, at most two WEAK); a basket short of it with no hard fail,
+its after-cost mean at least one standard error above nothing and its stress within the limit (easing 3's own bar,
+unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung say. Still said as they are: a
+negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
+(FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
+(easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
+record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
+('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
+planted among the stops the same test fails.
+
+## 3 Dec - easing 2 as registered: the basket's row decides, asked every rung a line is asked (RUNGS lane, rungs-basket-judged)
+
+Registered 16 Nov (R-RUNNER-225, easing 2, his yes): "the pooled basket is what is judged". Audited (O193): the
+basket was published, but its row said one word unrun ("ladder"), and promotion took any line's row. Easing 2 changes
+WHAT is judged, never WHICH rungs. #2854 tried this three times and was stopped (A8): its basket was asked a list of
+rungs kept by hand (pattern 18), which missed the plateau rung and the seven rung modules' (`ladder_parts._declared`).
+Options: (a) a list of the basket's rungs kept in `lab/basket.py`; (b) the ladder hands the basket each rung it ran
+and the basket asks whatever it is given; (c) the basket is asked what a line is asked, read from where each rung is
+declared, and lists unrun each it is not handed. Chosen (c): (a) is #2854's fault; under (b) a rung not handed is
+passed in silence. `basket.asked()` reads `deflated.OWN`, `verdict.HARD`, `SCORED` (the retail rung among them),
+`HARD_FAILS`, the plateau (named as `verdict.judge` names it) and `rung.found`; a test pins it to a judged line's
+rungs, plus retail, so a rung added to the ladder is asked of the basket or the check is red. The basket reads its
+own (first, luck, deflated, yearly) from its pooled trades and retail from its market; the rest (`basket.handed()`)
+the ladder hands as a frozen `basket.LadderRungs`, which refuses any other name and a name twice. A hard fail is the
+one rule's (`verdict.stops`, then `verdict.answered(stop=True)`, as a line's `_stopped`). `promotion.Candidate` takes
+only a basket's row, every rung of `basket.asked()` said, none unrun. Consequence, said plainly (pattern 20):
+`lab/ladder_table.baskets` hands no rung yet (O215, its own box), so every basket lists the ladder's rungs unrun and
+none is promoted: stricter than before, never looser. No threshold moved; the golden basket's answer and rungs are
+unchanged (only its unrun list grew, which no golden pins). Seen red first:
+`tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing`
+(`module 'lab.basket' has no attribute 'asked'`). Driven (A7): the plateau dropped from `asked` turns it and
+`test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung` red; the hard-fail stop removed, a basket
+whose reproduction failed read PASS and the check went red.
+
+## 3 Dec - the paper ledger's slippage set beside the cost model (MONEY lane, money-costs-calibrated)
+Easing 8 (O193). The model, ASSUMED in `desk/orders_parts.py`: HALF_SPREAD 0.05% and SLIPPAGE 0.05% of each leg's value, both times the line's leverage, a stop's slippage times STOP_SLIPS (3). `lab.slippage` was run on the paper ledger (`kestrel2_data/desk/ledger.csv`, 159 fills, 16 Nov to 3 Dec) from outside the tree on 3 Dec 16:12, the store opened read-only. Its last two lines, quoted:
+`slippage: 150 fills on 20 lines, 9 waiting` and `all lines: measured 0.2721% model 0.1340% gap +0.1381%`.
+Beside it, from the same run (scaffolding, per fill): the gap's spread 1.9455%, its standard error 0.1588%, its median -0.0675%. The lines that cost most over the model: MSTR +0.95% (16 fills), 2MU +0.91% (7), IB1T +0.88% (2), IITU +0.67% (4), SPCX +0.64% (11), 3LGO +4.33% (1); under it: 5QQQ -0.73% (9), AMD -0.67% (7), MU -0.31% (9).
+Read: the all-lines figure is a mean over fills, each line weighed by its count of fills, not by value. The mean fill cost 0.14% of value more than the model charges, about one standard error, and the median fill cost less than the model. The measure is each fill against its session's close, so a day's move after the fill (spread near 2%) swamps the tenth of one per cent being measured: the ledger keeps a fill's day, not its moment. Options: (a) raise the charges to the measured 0.27% now; (b) leave the charges and measure each fill against the price at its own moment; (c) leave both. Chosen (b): the gap is over the model, so it is named, never a quiet change to the charges (the card's rule), and a change of the charges waits on a measure that can see 0.1%. Named MONEY box: `money-slippage-at-the-fill` - each fill set against the market's price at its moment (its five-minute bar, or the order's own reference price), the ledger keeping the moment; then the charges kept or changed by that figure, with a golden re-pin if they move. The charges are unchanged here. Seen red first: `tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model` (the report had no 'all lines' figure).
+
+## 3 Dec - local Stooq reaches the desk with desk/ on the standard library (DATA lane, stooq-into-desk)
+The box as first written (his Sat 21 Nov 08:2x "Yes, allow it") moved `stooq_rows` into a new `desk/daily_local.py`
+and let desk/ import the pinned parquet library. #2852 built it another way, and its blind reviewer found the box
+as written unmet. Options: (a) the box as written: pyarrow into desk/, `manifest.toml` widened by his 21 Nov
+ruling; (b) the parquet read stays in `lab/headstart_days.py`, which hands a line's OK rows, scaled from pence to
+pounds by the days held, to a stdlib `desk/daily_local.py` that answers backfill's ask of one day. Chosen (b): it
+does the same job with no guard loosened (desk/ keeps its standard-library wall, so the ruling's allowance stays
+unused, never spent), one reader of the parquet stays where it already lives, and the pence rule `_unit` keeps one
+home. What (a) gave that (b) must still give, carded in the box: the source used every night, by
+`python -m lab.headstart_days gaps`, the quality monitor's gap fill with the local source, its output line and
+exit code the quality job's, so runner ops repoint that job and a day the broker lacks comes from Stooq before Yahoo.
+
+## 3 Dec - the gap's spread and standard error computed by lab.slippage (MONEY lane, money-slippage-at-the-fill, part)
+The 3 Dec figures (spread 1.9455%, standard error 0.1588%) came from scaffolding; `lab.slippage` now says them itself: its report gains `gap spread X% standard error Y% over N fills` (sample deviation of each fill's slip less its own charge; none under two fills), seen red first in `test_the_ledgers_measured_slippage_is_set_beside_the_cost_model`. Not done: setting each fill against the price at its moment. The ledger (`desk/book_parts2.py`) keeps a fill's day only, so no moment exists to read; options: (a) guess a bar from the day (no, it is the close's flaw again); (b) the ledger keeps the fill's time, then a five-minute bar is read through `bars.five` (needs `desk/broker.py`, `desk/book_parts2.py` outside this claim). Taken (b), left as the remainder. Charges unchanged: the gap is one standard error, and a change waits on a measure that sees 0.1%.
+
+## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
+
+His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
+reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
+30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
+short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
+registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
+overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
+Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
+read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
+and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
+only the full card (every gate passed, no graded FAIL, at most two WEAK); a basket short of it with no hard fail,
+its after-cost mean at least one standard error above nothing and its stress within the limit (easing 3's own bar,
+unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung say. Still said as they are: a
+negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
+(FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
+(easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
+record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
+('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
+planted among the stops the same test fails.
+
+## 3 Dec - with no one to tell, a disagreement pulls the switch only when its line may not be as found (MONEY/PAPER, money-unprotected-line-found, paper-conformance-progress)
+His Thu 3 Dec: "how can we mechanically ensure conformance trades always progress and proceed". At 15:25 conformance's
+1-share MSTR buy filled and its stop sold at once (71.79); the account read 0 -> 0, `placing.Paper.place` raised
+Unprotected, and `book._disagreed`, given no `tell`, pulled conformance's kill switch (switch.csv 15:25:41); its last
+step then found the account as found ("nothing to put back; held: none; stops: none"), yet every UK and US run since
+was NOT BEGUN. Options: (a) conformance passes a `tell` - the send path then halts its buying until he lifts it, the
+same stop by another name; (b) a flag on `book.send` for conformance - its one caller is `conformance_parts._send`,
+claimed by paper-conformance-stale-stop today; (c) the send path reads the line once more before it pulls the switch.
+Chosen (c): with no one to tell, a line the book is the broker's on, every share under its stop or none held, raises
+the Unprotected for its caller to name (conformance: the run's FAULT, in the broker's words, then the account put back
+and checked by its last step); a line not so, or any other failed place (an order the broker may hold, pattern 23),
+pulls the switch as before. The desk's own path (tell given: buying halted, he is told) is unchanged; `goflat` (no
+tell) now meets the raised Unprotected on a protected line, where it met the switch's Alarm. The goal as a number: each
+market's clean runs in a row, read from the soak ledger by `conformance_tape.streaks`, said in his hourly with the last
+fault; a market open two rounds (the runner's every=900) with no run begun is said as a FAULT line. Seen red first:
+`test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off` (Alarm, the switch on). The
+switch pulled at 15:25 stays on until released; the code never releases it for itself.
+
+---
+
+## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
+
+**Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
+desk's shares and drops the desk's and zoo's orders), a held line is traded beside it, a desk or zoo order that is
+no stop bars only its own line. Built and green (the run traded VUAG beside a desk holding it; a contract test through
+`placing.on`, `paper.read` and `clearance.differences` saw only the run's 18 of 23 shares). (b) a line the zoo never takes,
+carded to its owner.
+
+**Decided: (c) is not landed; (b) is the route** (his "always go with recommended"; blind review, Fable, of 0e4b5e0e, BLOCK):
+1. A run that fails on a held line leaves the broker at desk + run shares against the run's own book: `tape.share` names
+   an overlap and bars every later run in both markets, the leftover never sold (the old rule was safe only because an
+   unheld line's 18 matched the book's 18).
+2. The desk's share is read once; a desk or zoo stop firing mid-run makes the door under-read the run's shares
+   (18 reads as 13), so the run's stop rests for the wrong shares and its last sale is refused.
+3. The run's own stop is an open order on the line: `placing.Paper._before` (the desk's door) refuses any desk or zoo
+   sale of that line while it rests, exactly where exits happen. That needs a change in `desk/placing.py`, outside this claim.
+4. A desk or zoo buy or stop move mid-run sizes its stop from the whole account (23, not 5): a stop over shares the desk
+   does not hold, which, fired, takes the account short and stops the day (pattern 20). `desk/placing.py` and
+   `desk/placing_parts.py` again.
+So the desk's shares and stops cannot be kept untouched from inside `conformance.py`, `conformance_tape.py` and
+`reports.py`: both sides of one line share one account, one stop sizing and one open-order rule that live in
+`placing`. Nothing landed.
+
+**Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
+typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
+the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+
+## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
+
+His Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper money". Measured first (A2) from
+`ledger.csv` since 30 Nov, read-only: 148 zoo fills over four days (37, 40, 50, 21), five rules, 66 round trips, 11 buys
+still open.
+- **Exits by kind: its rule's sale 66, its stop 0** (no `-stop` fill in the ledger for any order since 30 Nov). The 10%
+  stop never fired, so the stop's level is not what lost the money.
+- **Prices, one share a trade, in each line's own currency before costs:** vwap_reversion_5m +45.36 (23 trips, 7 losers),
+  opening_range_15m +11.26 (25, 13), rsi2_scalp_5m +9.27 (1), micro_pullback_5m -4.20 (13, 8 losers), ema_cross_5m -0.52
+  (4, 4 losers): about +61 in all.
+- **Costs, from `records.csv`:** commission 73.36, 138.65, 106.01 and 33.66 on 30 Nov, 1, 2 and 3 Dec (351.68 in all, the
+  desk's own orders in it) beside the zoo's prices of about +61. The loss is the fee floor on one-share trades (a
+  London leg at least 3 pounds, `orders_parts.FEES`), not the stops: a 5-minute rule's round trip of a 35-pound share
+  pays 6 pounds for a move of pence.
+
+**Decided** (his "always go with recommended"): options (a) build per-rule ATR(14) stops, chandelier trails and session
+flats now; (b) land the measure and hold the build. **(b).** An ATR stop sits closer than 10%, so on this evidence it
+would only fire more often, each stop sale paying a fee floor and stop slippage (`STOP_SLIPS`) on one-share trades, and
+no loss it would have saved is in the ledger. The stop is also set where this claim cannot reach: `orders.stop_under`
+(sizing), `restop.move` (re-derives 10% under each fill, so a per-order level is overwritten) and `book`. No stop is
+loosened. **Remains:** the build (a per-rule level carried on the order and kept by `restop`, claim `desk/orders.py`,
+`desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
+smaller than a rule's edge; the zoo stays a machinery test (B6).
+
+## 2026-12-04 - EPON waits for every rungs box that judges it (RUNGS, chat 500)
+His words (3 Dec, repeated 4 Dec 08:3x): "i told you not to start epon until all cards were done." The ladder
+started EPON at 03:21 because `rungs-epon-first`'s `after:` named 19 boxes, not every open rungs box. Options:
+(a) every open rungs box in `after:`: deadlocks, since rungs-eponymous, rungs-promotion and rungs-feasibility
+need EPON's verdicts, and the trawl, gap, leveraged and holding sets judge other rows, not EPON's; (b) the open
+boxes that change or prove how an EPON cell is judged: rungs-faults-not-answers (6,788 market FAULTs), rungs-reproduce
+(the engine reproduces a published figure) and rungs-copied-bodies (the judge's own code). Chosen (b): the runner's
+gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a check, not a memory (Part C).
+Amended the same day (coordinator 539, 09:5x): (b) deadlocked on rungs-faults-not-answers, whose code is all built
+(#1865, #2551) and which ticks only on an EPON run under 1% FAULT, so a gate waiting for it never opens (pattern 20).
+Its input gaps are mended: EPON's pre-flight passes on the real store (0 unnamed gaps, 137 lines left out named), so
+R-RUNGS-40 is closed. The gate keeps rungs-reproduce and rungs-copied-bodies (ticked); rungs-faults-not-answers ticks
+on the first EPON table after them, and job-ladder.hold lifts on rungs-reproduce, so his rule stands: no EPON before
+the boxes that judge it.
+Check: gate: rungs-epon-first
+
+## 2026-12-04 - G10: a ruling names its check (coordinator builder)
+His agreement G10: every register row names the check that fails on its breach. 100 sections here cited his
+ruling and 99 named no check that exists. `test_every_new_ruling_names_its_check` judges each `## ` section
+alone: one citing his ruling must carry `Check: tests/<file>.py::test_<name>` (file and function must exist),
+`Check: gate: <box-id>` (a docs/PLAN.md box) or `Check: drive: <name>`; those on main without one may fall,
+never rise, and any Check naming what does not exist fails. Driven (A7): a planted section "the zoo trades on
+Sundays (his ruling)" with no Check failed "rulings with no named check: 99 on main, 96 now; new: [the plant]"; with
+`Check: tests/unit/test_day.py::test_the_zoo_trades_on_sundays` it failed "defines no
+test_the_zoo_trades_on_sundays"; with `Check: gate: zoo-sundays`, "is no box of docs/PLAN.md"; removed, green.
+Four rulings given their checks (EPON's wait, the pinned tools, the loss limits, the named hole): 95 owed.
+A blind review found a dated ruling matched only November and December: a planted "his 5 Jan" ruling with no
+Check passed. Every month now counts; the plant failed "new: ['## 2099-01-05 - plant']", removed, green. Debt:
+`Check: drive: <name>` is taken by name, the drives being outside the repository.
+Check: tests/guards/test_ratchets.py::test_every_new_ruling_names_its_check

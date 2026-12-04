@@ -94,8 +94,32 @@ class Round:
     """One round of a writer, open: what it is given lands when the round ends, each bar
     kept with the round's one source."""
 
-    def __init__(self, held: Mapping[str, sqlite3.Connection], source: Source) -> None:
-        self._held, self._source = held, source
+    def __init__(self, held: Mapping[str, sqlite3.Connection], source: Source, path: Path) -> None:
+        self._held, self._source, self._path = held, source, path
+        self._begun: set[str] = set()
+
+    def _db(self, home: str) -> sqlite3.Connection:
+        """The database of a home, its write lock taken at the round's first use of it: a round
+        that never touches one never holds it, so a long write to the one database cannot stop
+        a keeper's round on the other (O205)."""
+        one = self._held[home]
+        if home not in self._begun:
+            try:
+                one.execute("PRAGMA journal_mode = WAL")
+                one.execute("PRAGMA synchronous = FULL")
+                one.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as refusal:
+                raise NoRound(f"{self._path}: no round begun: {refusal}") from refusal
+            for table in SCHEMA:
+                one.execute(table)
+            if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
+                one.execute(SOURCED)
+            self._begun.add(home)
+        return one
+
+    def dropped(self) -> bool:
+        """Whether SQLite itself ended the transaction of a database this round began."""
+        return not all(self._held[home].in_transaction for home in self._begun)
 
     def _put(self) -> str:
         """How this round's source writes a bar for a moment already held."""
@@ -115,8 +139,8 @@ class Round:
         itself has dropped (a full disk) takes no more, and nothing of it lands. It says how
         many bars landed. A daily bar a fresh source changes leaves its old value in `correction`.
         """
-        held = self._held[SPANS[span].home]
-        if not all(one.in_transaction for one in self._held.values()):
+        held = self._db(SPANS[span].home)
+        if self.dropped():
             raise NoRound(f"SQLite dropped this round: nothing of it lands, {line.symbol} too")
         key = (line.venue, line.symbol, span)
         prices = [(at, entered(b)) for at, b in bars]
@@ -153,7 +177,7 @@ class Round:
         if len({at for at, _ in given}) < len(given):
             what = f"{line.symbol} on {line.venue}: its history gives a day twice; none kept"
             raise ValueError(what)
-        key, held = (line.venue, line.symbol, DAILY), self._held[DAILY]
+        key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
         refused = barred(held, self._source.value, key, [at for at, _ in given])
         self._write(PUT, line, DAILY, given)
         held.execute("SAVEPOINT marks")
@@ -191,7 +215,7 @@ class Round:
         desk.compare): agreeing, the adjusted form of the raw, or a real disagreement."""
         given = {_seconds(bar.start): bar for bar in bars}
         key = (line.venue, line.symbol, FIVE, self._source.value, min(given, default=0))
-        rows = self._held[FIVE].execute(OTHERS, (*key, max(given, default=0)))
+        rows = self._db(FIVE).execute(OTHERS, (*key, max(given, default=0)))
         return judge(
             line, [(given[at], [Decimal(p) for p in held]) for at, *held in rows if at in given]
         )
@@ -205,7 +229,7 @@ class Round:
     def closes(self, line: Line, since: datetime) -> list[Decimal]:
         """The closes of the line's five-minute bars held from since on, this round's too."""
         key = (line.venue, line.symbol, FIVE, _seconds(since))
-        return [Decimal(close) for (close,) in self._held[FIVE].execute(CLOSES, key)]
+        return [Decimal(close) for (close,) in self._db(FIVE).execute(CLOSES, key)]
 
 
 def _open(file: Path) -> sqlite3.Connection:
@@ -232,23 +256,15 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
         held = {
             span: stack.enter_context(closing(_open(file))) for span, file in files(path).items()
         }
-        try:
-            for one in held.values():
-                one.execute("PRAGMA journal_mode = WAL")
-                one.execute("PRAGMA synchronous = FULL")
-                one.execute("BEGIN IMMEDIATE")
-        except sqlite3.OperationalError as refusal:
-            raise NoRound(f"{path}: no round begun: {refusal}") from refusal
         with held[DAILY], held[FIVE]:
-            for one in held.values():
-                for table in SCHEMA:
-                    one.execute(table)
-                if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
-                    one.execute(SOURCED)
-            yield Round(held, source)
-            if not all(one.in_transaction for one in held.values()):
-                for one in held.values():  # SQLite dropped one database's round: none lands
-                    one.rollback()
+            round_ = Round(held, source, path)
+            for home, one in held.items():
+                if one.execute(MADE).fetchone() is None:  # a first round makes the database
+                    round_._db(home)
+            yield round_
+            if round_.dropped():
+                for home in round_._begun:  # SQLite dropped one database's round: none lands
+                    held[home].rollback()
 
 
 def _read(

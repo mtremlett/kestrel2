@@ -30,14 +30,18 @@ from lab.block_bands import (
 from lab.block_base import Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
+from lab.block_daily import OverDailyEma
 from lab.block_months import (
     MonthEndNotOverAgo,
     MonthEndNotOverAverage,
     MonthEndOverAgo,
     MonthEndOverAverage,
 )
+from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
+from lab.block_trend import table as _trend
+from lab.block_vwap import UnderSwingVwap, UnderVwap, UnderWeekVwap
 from lab.blocks_parts import BigMove, RisingScore
 from lab.blocks_parts import (
     LogSlope as LogSlope,  # noqa: PLC0414 - re-exported: callers import it from here
@@ -389,6 +393,7 @@ BLOCKS: Mapping[str, Spot] = {
     "no_exit": Spot(Kind.EXIT, Never, {}),
     "no_stop": Spot(Kind.STOP, Never, {}),
     "close_above_average": Spot(Kind.FILTER, CloseAboveAverage, {"n": _DAYS}),
+    "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": _DAYS}),  #: an hourly row's day
     "close_over_emas": Spot(Kind.FILTER, CloseOverEmas, {"n": _DAYS, "slow": _DAYS}),
     "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": _DAYS}),
     "turtle_soup": Spot(Kind.ENTRY, TurtleSoup, {"n": _DAYS, "gap": _AGO}),
@@ -401,6 +406,12 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    "under_vwap": Spot(Kind.ENTRY, UnderVwap, {}),
+    "under_avwap_week": Spot(Kind.ENTRY, UnderWeekVwap, {}),
+    "under_avwap_low": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=False), {"n": _DAYS}),
+    "under_avwap_high": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=True), {"n": _DAYS}),
+    **OSCILLATOR_BLOCKS,
+    **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
 #: firing for the fast engine to match (`lab.fast`) and no place among the four that decide.

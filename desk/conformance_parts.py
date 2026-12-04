@@ -123,15 +123,27 @@ def _last(line: Line, today: date, home: Path) -> Bar:
     return bars[-1]
 
 
-def _live(line: Line, today: date, home: Path) -> Decimal | None:
+def _live(line: Line, today: date, home: Path) -> Decimal:
     """The latest price the store holds of today's session (its last five-minute bar), the live
-    price orders.size takes as its market; none while no bar of today is held."""
+    price orders.size takes as its market; none held, the line is refused: a stop sized from an
+    older close alone may sit over the market (MSTR, 3 Dec: sold at once, the switch pulled)."""
     found = venues.hours(line.venue, today)
     try:
         today_bars = hot_bars.five(home / keeper.HOT, line, found.open, found.close)
-    except (LookupError, FileNotFoundError):  # the store holds no bar of today: none is live
-        return None
-    return today_bars[-1].close if today_bars else None
+    except (LookupError, FileNotFoundError):  # the store holds no bar of today: refused below
+        today_bars = ()
+    if not today_bars:
+        raise Refused(f"{line.symbol}: the store holds no price of today, {today}, to size it at")
+    return today_bars[-1].close
+
+
+def _drawable(line: Line, today: date, fx: Decimal, home: Path) -> tuple[Bar, Decimal]:
+    """A line's bar of the session before and its live price, once the desk's own sizer has
+    sized a buy of it: a line with no price of today, or trading at or under the stop sized from
+    its last close (or whose share outgrows its room), is refused here, never drawn."""
+    bar, live = _last(line, today, home), _live(line, today, home)
+    size(_named(line, today, "conf"), line, bar.close, fx, ROOM, {}, live)
+    return bar, live
 
 
 def plan(
@@ -145,30 +157,30 @@ def plan(
 ) -> Plan:
     """The run's orders: on the line given that traded the most money in its last session (or,
     given a seed, the line that seed draws of them, the same line for the same seed and lines),
-    sized at its close by the desk's own sizer (a line with no bar of the session before is left
-    out); and one share of the line to be refused. Every order id carries the stamp:
-    book.send answers an id the broker already knows from the broker's word of it,
-    so a second run of a day on the first's ids would send nothing."""
+    sized at its close by the desk's own sizer (a line with no bar of the session before, or one
+    with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
+    the first refusal is raised); and one share of the line to be refused. Every order id
+    carries the stamp: book.send answers an id the broker already knows from the broker's word
+    of it, so a second run of a day on the first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
-    bars, gaps = dict[Line, Bar](), list[Barless]()
-    for each in lines:  #: one bar-less line is left out, the plan made of the rest
+    found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
+    for each in lines:  #: a line left out is the plan made of the rest
         try:
-            bars[each] = _last(each, today, home)
-        except Barless as e:
+            found[each] = _drawable(each, today, fx[each.currency], home)
+        except (Barless, Refused) as e:
             gaps.append(e)
-    if not bars:
+    if not found:
         raise gaps[0]
+    bars = {line: bar for line, (bar, _) in found.items()}
     line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
     if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
         line = random.Random(seed).choice(sorted(bars, key=lambda line: line.symbol))  # noqa: S311 - a drawn line, no secret
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
-    live = _live(line, today, home)
-
     def sized(name: str) -> Order:
         decision = _named(line, today, name + its)
-        return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, live)
+        return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, found[line][1])
 
     first = replace(sized("conf1"), quantity=1)
     named = _named(line, today, f"conf2{its}")

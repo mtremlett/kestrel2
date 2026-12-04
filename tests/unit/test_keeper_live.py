@@ -42,7 +42,9 @@ def test_a_polled_round_counts_its_requests_and_a_pacing_refusal_halves_the_rate
 
     words, requests, refusals = keeper_live.polled_round(hot, lines, now, ask, 5, 27)
     assert (requests, refusals, len(asked)) == (27, 1, 27) and "1 pacing refusals" in words
-    assert keeper.pace(5, 27, refusals) == 27 and keeper.pace(5, 100, refusals) == 50
+    assert (
+        keeper.pace(5, 27, refusals) == keeper.POLLED[5][0] and keeper.pace(5, 100, refusals) == 50
+    )
 
 
 def test_a_line_the_broker_has_no_definition_for_is_untradeable_not_a_miss(tmp_path: Path) -> None:

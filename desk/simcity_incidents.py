@@ -8,15 +8,25 @@ held one, the hourly P&L on mixed bases."""
 from __future__ import annotations
 
 import csv
+import os
+import socket
+import sqlite3
+from collections.abc import Sequence
+from contextlib import AbstractContextManager, closing, nullcontext
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from desk import (
     bars,
+    book,
+    book_parts,
     command,
     conformance,
     conformance_parts,
+    conformance_tape,
     day_parts,
     history_write,
     keeper,
@@ -33,8 +43,9 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.orders import Refused
 from desk.rollup import Candle
-from desk.spans import Timed
+from desk.spans import Five, Timed
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -46,6 +57,13 @@ OLD = "records kept before currency and interest are read, never refused, and th
 UNDEFINED = "a line the broker cannot define is untradeable, never a miss, beside one with no bar"
 _NAMES = "day,profit,commission,spread,slippage,currency,uk_taxes,market,worth,counted,heat"
 _FIRST = "2026-11-16,-35.95,3.76,1.85,1.85,0.55,0.00,-36.26,3675.63,2,163.15,,0"
+
+
+def opening(line: Line, world: Sequence[Bar], on: date) -> list[Five]:
+    """A line's price of today as the live keeper holds it: the world's open of the day, as the
+    session's first five-minute bar (a conformance plan refuses a line with none)."""
+    now = next(bar.open for bar in world if bar.day == on)
+    return [Five(venues.hours(line.venue, on).open, *(now,) * 4, 1)]
 
 
 def old_records(life: _Life, on: date) -> None:
@@ -141,13 +159,14 @@ def slow_reason(life: _Life, on: date) -> bool:
     home = life.desk / f"slow-reason-{on}"
     with bars.writing(home / keeper.HOT) as round_:
         round_.daily(line, [b for b in life.market[line] if b.day < on])
+        round_.five(line, opening(line, life.market[line], on))  #: its price of today
     kept = Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset())
     record(home / keeper.DAILY / line.venue, kept)
     refused = next(x for x in LINES if x.retail is False)
     try:
         run = conformance_parts.plan([line], refused, on, {line.currency: Decimal(1)}, "0000", home)
-    except conformance_parts.Barless:
-        life.live(on)  #: the line has no bar of the session before: still owed
+    except (conformance_parts.Barless, Refused):  #: no bar before, or opened under its stop
+        life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
     def slow(_door: object) -> dict[str, str]:
@@ -315,4 +334,176 @@ def slow_step(life: _Life, on: date) -> None:
         vars(running)["step"] = real
     named = len(failed) == 1 and "TimeoutError" in failed[0]
     life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
+    life.live(on)
+
+
+ONE_READ = "the pound's rates, asked for a thousand times with the file unchanged, are read once"
+ASKS = 1000  #: more than a deep world's days and trips: each asked the rates file afresh
+
+
+def one_read(life: _Life, on: date) -> None:
+    """22 November, deep SimCity: no end in 7200 s, in the currency gain's loop over the trips,
+    each reading the rates file whole. The file unchanged, any number of asks must read it once."""
+    foreign = next(x for x in LINES if x.currency != "GBP")
+    home, parsed = life.desk / "one-read", list[Path]()
+    home.mkdir(exist_ok=True)
+    real, name = vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"]
+
+    def counted(path: Path) -> object:
+        parsed.append(path)
+        return real(path)
+
+    vars(book_parts)["RATES"] = "one-read-rates.csv"  # the world's own rates file is left alone
+    vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
+    try:
+        book.record_rates(home, on, {foreign.currency: Decimal(1)})
+        for _ in range(ASKS):
+            book.rate(home, foreign.currency, on)
+    finally:
+        vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"] = real, name
+    life.promise(ONE_READ, len(parsed) <= 1)
+    life.live(on)
+
+
+AUDIT_WAIT = "a reader behind a held write is refused by name after its limit, never a bare lock"
+
+
+def audit_waits(life: _Life, on: date) -> None:
+    """27 November, the store audit: its reader waited 5 s on a store another process held
+    ("database is locked"). The reader must end inside its limit in the named StoreWait, saying
+    its pid and the database, never in SQLite's bare word."""
+    hot = life.desk / "audit-bars.db"
+    with bars.writing(hot) as round_:
+        round_.daily(YARDSTICK, [Bar(on, *(Decimal(1),) * 4, 1)])
+    with closing(sqlite3.connect(hot.with_name(bars.HISTORY))) as old:
+        old.execute("DROP TABLE withdrawn")  #: the reader must now write the table: it waits
+    named, wait = False, bars.WAIT
+    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(hot.with_name(bars.HISTORY), isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            try:
+                bars.daily(hot, YARDSTICK)
+            except bars.StoreWait as busy:  #: the store's own word, its waiter and its database
+                named = f"pid {os.getpid()}" in str(busy) and bars.HISTORY in str(busy)
+    finally:
+        bars.WAIT = wait
+    life.promise(AUDIT_WAIT, named)
+    life.live(on)
+
+
+ID_FREED = "a conversation ends when the gateway has closed its side: the next finds the id free"
+
+
+class _Gateway:
+    """A gateway that holds a client id until the desk has shut its side and read to the end:
+    one link, as the socket and its file, for each conversation."""
+
+    taken = False
+
+    def __enter__(self) -> _Gateway:
+        if _Gateway.taken:
+            raise ConnectionError(
+                "the gateway says 326: Unable to connect as the client id is in use"
+            )
+        _Gateway.taken = True
+        self.shut = False
+        return self
+
+    def __exit__(self, *_gone: object) -> None:
+        return None
+
+    def makefile(self, _mode: str) -> AbstractContextManager[None]:
+        return nullcontext()
+
+    def sendall(self, _data: bytes) -> None:
+        return None
+
+    def settimeout(self, _seconds: float) -> None:
+        return None
+
+    def shutdown(self, _how: int) -> None:
+        self.shut = True
+
+    def recv(self, _size: int) -> bytes:
+        if not self.shut:
+            raise TimeoutError("timed out")  #: the gateway waits for the desk to hang up
+        _Gateway.taken = False  #: its side is closed: the id is free
+        return b""
+
+
+def client_id_kept(life: _Life, on: date) -> None:
+    """1 December, desk-day: the gateway said 326, the client id already in use, at an order. Two
+    conversations back to back under the desk's one client id must both be answered."""
+    _Gateway.taken = False
+    real = vars(paper)["socket"]
+    vars(paper)["socket"] = SimpleNamespace(
+        create_connection=lambda *_a, **_k: _Gateway(), SHUT_WR=socket.SHUT_WR
+    )  # the paper port is a gateway of this world's
+    try:
+        answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
+    except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
+        answered = []
+    finally:
+        vars(paper)["socket"] = real
+    life.promise(ID_FREED, answered == ["answered"] * 2)
+    life.live(on)
+
+
+GAPPED_LINE = (
+    "a line trading under the stop of its last close is left out of a conformance run's plan"
+)
+
+
+def gapped_line(life: _Life, on: date) -> bool:
+    """3 December, conformance-london: IB1T traded at 4.06 under the 4.11 stop sized from its close,
+    and its buys were refused by the emergency rule. Of two lines the dearer traded opens 15% under
+    its close; the plan must draw the other, whose buy then stands over its stop. False on a day
+    London is shut: still owed."""
+    if venues.sessions(YARDSTICK.venue, on, on) != (on,):
+        life.live(on)  #: London is shut: no run is planned, still owed
+        return False
+    both = [x for x in LINES if x.retail and x.leverage == 1 and x.venue == YARDSTICK.venue][:2]
+    before = venues.sessions(YARDSTICK.venue, on - 9 * timedelta(days=1), on)[-2]
+    home = life.desk / f"gapped-{on}"
+    with bars.writing(home / keeper.HOT) as round_:
+        for line, gap, volume in zip(both, (Decimal("0.85"), Decimal(1)), (9, 1), strict=True):
+            one = Decimal(10)
+            round_.daily(line, [Bar(before, one, one, one, one, volume * 1000)])
+            now = venues.hours(line.venue, on).open
+            round_.five(line, [Five(now, *(one * gap,) * 4, 1)])
+    record(
+        home / keeper.DAILY / YARDSTICK.venue,
+        Kept(on, datetime.combine(on, time(), UTC), 1, {}, frozenset()),
+    )
+    fx = {both[0].currency: Decimal(1), both[1].currency: Decimal(1)}
+    refused = next(x for x in LINES if x.retail is False)
+    run = conformance_parts.plan(both, refused, on, fx, "0000", home)
+    life.promise(GAPPED_LINE, run.first.line == both[1] and run.first.stop < both[1].leverage * 10)
+    life.live(on)
+    return True
+
+
+NO_LINE = "a market the broker lists no plain line of ends its run in a named row of the ledger"
+
+
+def no_plain_line(life: _Life, on: date) -> None:
+    """1 December, conformance-us died on ValueError: the broker lists no plain line of the market
+    for the run to trade. The run is no clean one and no silence: the soak's ledger keeps the row
+    naming the error as its newest fault, the error stands, and nothing is sent."""
+    root, sent = life.desk / "no-plain-line", len(life.pretend.submitted())
+    now, refused = datetime.combine(on, time(), UTC), next(x for x in LINES if x.retail is False)
+
+    def trade(_root: Path, _market: str, _clock: Callable[[], datetime]) -> tuple[bool, str]:
+        conformance_parts.plan([], refused, on, {}, "0000", root)
+        return True, "unreachable"
+
+    try:
+        conformance_tape.soak(root, "us", lambda: now, trade)
+        raised = False
+    except ValueError:  #: the run's own refusal: the row is judged, not the raise
+        raised = True
+    fault = conformance_tape.streaks(root)["us"].fault
+    kept = fault is not None and "ValueError: the broker lists no plain line" in fault[1]
+    life.promise(NO_LINE, raised and kept and len(life.pretend.submitted()) == sent)
     life.live(on)

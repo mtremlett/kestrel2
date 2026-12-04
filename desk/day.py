@@ -13,7 +13,9 @@ from desk import (
     book,
     book_parts,
     day_money,
+    day_parts,
     halt,
+    incubation,
     restop,
     strategy,
     trend,
@@ -47,7 +49,7 @@ from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
 from desk.day_zoo import _zoo_full as _zoo_full
 from desk.halt import Blocker
-from desk.lines import YARDSTICK, Line
+from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     Order,
     Refused,
@@ -113,23 +115,25 @@ def publish(
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
     since, opened, counted = next(plain, (start, Decimal(0), 0))
-    ledger = [fill.day for fill in book.fills(root) if fill.day <= day]
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
-    differ = (*differ, *refused)  #: a line owed its close is named, the day's profit withheld
-    market = (
-        day_money.close(archive, YARDSTICK, day) / day_money.close(archive, YARDSTICK, since) - 1
-    )
+    unlike, differ = bool(differ), (*differ, *refused)  #: a book unlike the broker's keeps no side
     profit = None if differ else pennies(worth - opened + cash - costs.total)
-    held = pennies(settings.capital * market)
+    held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    heat = day_money.heat(root, archive, day)
-    split = day_money.fx_split(root, archive, day)
-    earned = day_money.idle_interest(root, archive, day, settings.capital, RISK_FREE)
-    fx = None if split is None else pennies(split[0] + split[2])
-    interest = None if earned is None else pennies(earned)
+    beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
+    sides = day_parts.sides(root, archive, day, kept, unlike)
     record = Record(
-        day, profit, costs.published(), held, differ, worth, len(ledger), *halts, heat, fx, interest
+        day,
+        profit,
+        costs.published(),
+        held,
+        differ,
+        worth,
+        sum(fill.day <= day for fill in book.fills(root)),
+        *halts,
+        *beside,
+        *sides,
     )
     if record.stopped is not None:  #: a day nobody sent for has no list (halt.morning)
         _bare(root, day, book_held, unsure, stops)
@@ -167,6 +171,7 @@ def trade(
     zoo: bool = False,
     live: Mapping[str, Decimal] | None = None,
     step: list[book.Sent] | None = None,
+    incubating: Sequence[incubation.Incubated] = (),
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
@@ -175,8 +180,8 @@ def trade(
     the day's pounds per unit of each currency. Nothing is sent for a day that is over. Every signal
     has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
     the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set.
-    A strategy in killed buys nothing. The zoo trades after (_zoo). live: prices. step: the desk
-    step's one round list (R-RUNNER-576): each send counts against paper.MAX_ORDERS."""
+    A strategy in killed buys nothing. The zoo trades after (_zoo), then the INCUBATE rules handed
+    (incubating; none: off). live: prices. step: the round's (R-RUNNER-576, paper.MAX_ORDERS)."""
     _stand_down(root, archive, broker, settings, tell)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
@@ -192,18 +197,42 @@ def trade(
         raise ValueError(f"{day}: no rate in pounds for {unpriced}; nothing sent")
     _unread(root, tuple(archive), due, day)
     decided = strategy.today(
-        {symbol: archive[line] for symbol, line in due.items()},
+        {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
         opened={f.symbol: f.day for f in book.fills(root) if f.quantity > 0},
     )
     try:
         _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
-        if zoo:
-            _zoo(root, broker, day, tell, due, archive, rates, sent)
+        _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
     return tuple(sent[first:])
+
+
+def _desks(due: Mapping[str, Line]) -> dict[str, Line]:
+    """The lines due today the desk's own rules decide on: all but those the master trades beyond
+    the desk's own lines (lines.TRADED), which the zoo's rules alone trade (_zoo)."""
+    zoos = {x.symbol for x in TRADED} - {x.symbol for x in LINES}
+    return {symbol: line for symbol, line in due.items() if symbol not in zoos}
+
+
+def _apart(
+    zoo: bool,
+    incubating: Sequence[incubation.Incubated],
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    due: Mapping[str, Line],
+    archive: Mapping[Line, Sequence[Bar]],
+    rates: Mapping[str, Decimal],
+    sent: list[book.Sent],
+) -> None:
+    """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
+    is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade)."""
+    if zoo:
+        _zoo(root, broker, *told, due, archive, rates, sent)
+    incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
 
 
 def _stand_down(
@@ -216,7 +245,7 @@ def _stand_down(
     """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
     (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
     from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker)  #: the stops the open sold
+    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
     lines, fills = {line.symbol: line for line in archive}, book.fills(root)
     buys, since = (
         {f.order_id: f for f in fills if f.quantity > 0},

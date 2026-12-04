@@ -9,10 +9,11 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 from test_lab_rung import FREE, POUND, _bars
 
 from desk.lines import LINES, YARDSTICK
-from lab import basket, rung, verdict
+from lab import basket, ladder, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict
@@ -56,7 +57,8 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert row["trials"] == 50
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]
-    assert row["unrun"] == basket.UNRUN  #: a basket's pass is no pass of the whole ladder
+    #: handed no market and no rung of the ladder's: each is listed unrun, and it goes nowhere
+    assert set(row["unrun"]) == {*basket.handed(), "retail"}
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, stale)
@@ -69,14 +71,14 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
     monkeypatch.setattr(verdict, "EASED", True)
     calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
     market = Against(LINES[0], (), {})  #: the retail rung's answer is planted below
-    for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "FAIL", False)):
+    for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "INCUBATE", False)):
         monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
         row = basket.row(7, RULE, calm, 50, Answer.PASS, market)
         assert (row["answer"], row["every"]) == (answer, every), retail
     assert basket.row(7, RULE, calm, 50, Answer.FAIL)["answer"] == "FAIL"  #: stress, soft, failed
     doubted = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
-    row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89, a HARD gate
-    assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "DOUBT"
+    row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89: graded
+    assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "INCUBATE"  #: easing 6
 
 
 def test_a_failing_basket_over_one_standard_error_is_incubate_listed_apart_and_never_goes(
@@ -105,6 +107,18 @@ def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_mar
     assert "retail" not in basket.row(7, "breakout_20_10", lines, 50, Answer.PASS)["rungs"]
     row = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, against)
     assert row["rungs"]["retail"][0] == "FAULT"  #: no trade to set beside the market: inherited
+
+
+def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
+    tmp_path: Path,
+) -> None:
+    """Pattern 18: the rungs asked of a basket are those a line's row says, read from where each
+    is declared (`basket.asked`), never a list kept beside the ladder; and its own retail rung."""
+    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, _set(VUSA, ISF))
+    won = _rows(tmp_path)[0]  #: the planted edge: every rung run, none unrun
+    assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
+    own = set(basket.asked()) - set(basket.handed())
+    assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
 
 
 @pytest.fixture

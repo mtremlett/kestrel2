@@ -29,10 +29,10 @@ from desk import eponymous_momentum as momentum
 from desk import eponymous_raschke_swing as raschke
 from desk import eponymous_williams_r as williams
 from desk.grimes import GRIMES
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.rollup import Candle
 from desk.spans import Five, Timed
-from desk.strategy import STRATEGIES, WIRING, Action, Rule
+from desk.strategy import STRATEGIES, WIRING, Action, Rule, _nine_twenty_one
 from desk.strategy_parts import ZERO, _Exponential, _Wilder, rsi
 
 
@@ -311,8 +311,7 @@ class _EmaCross(_Day):
     down."""
 
     def reset(self) -> None:
-        self._fast, self._slow = _Exponential(9), _Exponential(21)
-        self._above: bool | None = None
+        self._fast, self._slow, self._above = _nine_twenty_one()
 
     def step(self, bar: Candle, holding: bool) -> bool:
         self.see(bar)
@@ -422,11 +421,11 @@ ZOO_DAILY: Mapping[str, type[Rule]] = {
 
 
 def zoo_lines() -> tuple[Line, ...]:
-    """The zoo's fixed lines, by the master's facts: every London line, his leveraged ones too
-    (his 29 Nov), and every US security, never a line the master marks isa=no; the operator's ten
-    US lines wait on a tenth in the master."""
+    """The zoo's fixed lines, of the master's traded ones (lines.TRADED) by its facts: every London
+    line, his leveraged ones too (his 29 Nov), and every US security, never a line the master
+    marks isa=no; the operator's ten US lines wait on a tenth in the master."""
     return tuple(
         line
-        for line in LINES
+        for line in TRADED
         if line.isa is not False and (line.venue == "LSE" or (line.venue == "US" and line.isin))
     )

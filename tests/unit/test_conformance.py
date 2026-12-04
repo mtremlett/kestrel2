@@ -13,11 +13,24 @@ from pathlib import Path
 import pytest
 from test_reports import CENT
 
-from desk import archive, book, clearance, command, conformance, keeper, listing, paper, placing
+from desk import (
+    archive,
+    bars,
+    book,
+    clearance,
+    command,
+    conformance,
+    conformance_tape,
+    keeper,
+    listing,
+    paper,
+    placing,
+)
 from desk.broker import Fill, Pretend
 from desk.lines import LINES, Line
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Sale
+from desk.orders import Order, Refused, Sale
+from desk.spans import Five
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -58,8 +71,14 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
     return (Bar(FRI, *(Decimal(close),) * 4, traded),) if before > FRI else ()
 
 
+def _today(line: Line) -> tuple[Five, ...]:
+    """The line's price of today in the store's five-minute bars: Friday's close, unmoved."""
+    return (Five(MON, *(Decimal(LAST.get(line.symbol, (50, 1))[0]),) * 4, 1),)
+
+
 def _store(patch: pytest.MonkeyPatch, fetch: Callable[[Line, date], tuple[Bar, ...]]) -> None:
-    """The desk's store holds what fetch says; the archive is never asked."""
+    """The desk's store holds what fetch says, and a price of today; the archive is never asked."""
+    patch.setattr(bars, "five", lambda _path, line, *_: _today(line))
     patch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
     patch.setattr(
         keeper, "saved", lambda _h, day, lines: ({x: fetch(x, day) for x in lines}, set())
@@ -105,6 +124,18 @@ def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.Monk
     run = _plan(monkeypatch)
     _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
     assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
+
+
+def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MSTR, 3 Dec 15:24: the store held no bar of today, so its stop was sized at 75.573 from
+    the 83.97 close while it traded 71.85, and the buy's stop sold at once. A line whose price
+    today is unknown is never drawn: the plan draws another, with none left one refusal."""
+    run = _plan(monkeypatch)  #: VUAG traded the most money
+    monkeypatch.setattr(bars, "five", lambda _p, line, *_: _today(line) if line == ISF else ())
+    assert run.second.line == VUAG
+    assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second.line == ISF
+    with pytest.raises(Refused, match="VUAG: the store holds no price of today"):
+        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
 
 
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -405,6 +436,34 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
     assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
+
+
+def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broker = _world(monkeypatch)
+    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
+    assert _run_soak(tmp_path, MON, "london") == 0
+    said = capsys.readouterr().out
+    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
+    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
+    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
+
+
+def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+    gone = {
+        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
+    }
+    monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
+    with pytest.raises(ValueError, match="no plain line"):
+        _run_soak(tmp_path, MON, "london")
+    assert "FAULT, the run stopped" in "".join(
+        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
+    )
 
 
 def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(

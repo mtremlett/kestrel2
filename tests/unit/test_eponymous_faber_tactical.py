@@ -1,6 +1,6 @@
 """Known answer: the published 10-month rule fixes the entry and exit days of a made-up series."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from desk import eponymous_faber_tactical
@@ -30,6 +30,29 @@ def test_buys_over_the_ten_month_average_and_sells_under_it() -> None:
 def test_waits_for_ten_months_of_month_ends() -> None:
     assert _trades([*range(100, 109), 120]) == {}  # nine month-ends only
     assert _trades([*range(100, 110), 120]) == {20: Action.BUY}  # the tenth arrives: in
+
+
+def test_a_monthly_line_buys_at_the_first_month_end_over_the_average() -> None:
+    bars = [
+        Bar(date(2020 + m // 12, m % 12 + 1, 1), *(Decimal(c),) * 4, 1)
+        for m, c in enumerate([*[100] * 10, 110, 90])
+    ]
+    got = decide({"X": bars})
+    assert {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD} == {
+        10: Action.BUY,
+        11: Action.SELL,
+    }
+
+
+def test_a_daily_line_with_a_hole_keeps_its_true_month_end() -> None:
+    days = [date(2020, 3, 1) + timedelta(d) for d in range(31)]  # March, daily
+    days += [date(2020, 4, 1)] + [date(2020, 5, 5) + timedelta(d) for d in range(28)]
+    closes = [100] * 32 + [200 + n for n in range(28)]
+    bars = [Bar(d, *(Decimal(c),) * 4, 1) for d, c in zip(days, closes, strict=True)]
+    rule = eponymous_faber_tactical.FaberTactical()
+    for bar in bars:
+        rule.step(bar, False)
+    assert list(rule._ends)[-1] == Decimal(226)  # noqa: SLF001 - May's last close, not its 5th
 
 
 def test_declares_no_holding_period_and_says_why() -> None:

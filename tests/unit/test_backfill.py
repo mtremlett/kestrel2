@@ -11,8 +11,8 @@ import pytest
 
 from desk import backfill, bars, history, keeper, paper, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND
-from desk.store import Bar, Refused
+from desk.lines import LINES, POUND, Line
+from desk.store import Answer, Bar, Refused
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
 ISF = next(line for line in LINES if line.symbol == "ISF")
@@ -119,6 +119,32 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     with pytest.raises(ConnectionRefusedError):
         ask(LINES[0], date(2026, 11, 13))
     assert doors == [paper.Door(history.CLIENT)]
+
+
+def test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def start(_wire: object, _send: object, _door: paper.Door) -> int:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
+    monkeypatch.setattr(paper, "start", start)
+    silent = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    first, second = LINES[0], LINES[1]
+
+    def broker(line: Line, day: date) -> Answer:
+        return [bar(LOST, "10")] if line == second else silent(line, day)
+
+    asks = backfill.ordered(broker, lambda *_: [bar(LOST, "10")])
+    wrote, named = backfill.fill(tmp_path / bars.LIVE, [(first, LOST), (second, LOST)], asks, TODAY)
+    assert wrote == [
+        f"{first.symbol} {LOST}: {Source.BACKFILL.value}",
+        f"{second.symbol} {LOST}: {Source.IBKR.value}",
+    ]
+    assert not named
+    refusal = silent(first, LOST)
+    assert isinstance(refusal, Refused)
+    assert first.symbol in refusal.reason and str(LOST) in refusal.reason
 
 
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(

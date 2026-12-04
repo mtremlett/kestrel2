@@ -1,35 +1,72 @@
 """EASING 3, THE DESK'S HALF (R-RUNNER-232): a rule the ladder calls INCUBATE trades on paper only,
 at one fixed small size and on its own book line (its strategy name begins INC), apart from the
-desk's rules. It is promoted only on its live paper record and his yes, never by the ladder. This
-module only reads the book; the send path's gate and stops are the desk's own."""
+desk's rules. It is promoted only on its live paper record and his yes, never by the ladder. The
+day trades the rules it is handed (trade); the send path's gate and stops are the desk's own."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-from decimal import Decimal
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from decimal import Decimal, localcontext
 from pathlib import Path
 
-from desk import book
-from desk.lines import Line
-from desk.orders import Order, Refused, Settings, size
-from desk.strategy import Decision
+from desk import book, strategy, trend
+from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
+from desk.broker import Broker
+from desk.day_send import _answer, _holders, _send, _sold_any, refusal
+from desk.halt import Blocker
+from desk.lines import TRADED, Line
+from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.risk import Standing
+from desk.store import Bar
+from desk.strategy import Action, Decision, Rule
 
-INC = "inc_"  #: the front of every incubating rule's strategy name: its own line of the book
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
 MOST_OPEN = 2  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
 
 
+@dataclass(frozen=True)
+class Incubated:
+    """A rule the ladder calls INCUBATE, as the day is handed it; none handed is the switch off."""
+
+    name: str  #: as the ladder's verdict names it; its book line is INC and this
+    rule: type[Rule]
+    symbols: frozenset[str]  #: the lines of its basket
+
+
 def is_incubating(order_id: str) -> bool:
     """Whether the order, or the stop it left, is an incubating rule's."""
-    parts = order_id.split("-")
-    return len(parts) > 1 and parts[1].startswith(INC)
+    return book.kind(order_id) == "inc"
 
 
 def held(root: Path) -> dict[str, int]:
     """The lines held on the incubation line, by the side of each line's last buy."""
     owner = {f.symbol: is_incubating(f.order_id) for f in book.fills(root) if f.quantity > 0}
     return {s: n for s, n in book.positions(root).items() if owner.get(s, False)}
+
+
+def standing(root: Path, day: date) -> Standing:
+    """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
+    the pounds its closed round trips lost on the last day one closed this ISO week before today
+    (none if none did, as the desk's), and over that week, after every cost, so the gate's loss
+    limits stop it as they stop the desk; its new lines are those it first bought today."""
+    closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
+    this = day.isocalendar()[:2]
+    made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
+    for t in closed:
+        if t.sell.day in made:
+            made[t.sell.day] += t.profit
+    weekly = {d: m for d, m in made.items() if d.isocalendar()[:2] == this}
+    week = sum(weekly.values(), Decimal(0))
+    last = weekly[max(weekly)] if weekly else Decimal(0)
+    new = {
+        f.symbol
+        for f in book.fills(root)
+        if f.day == day and f.quantity > 0 and is_incubating(f.order_id)
+    }
+    return Standing(max(-last, Decimal(0)), max(-week, Decimal(0)), len(new))
 
 
 def buy(
@@ -42,3 +79,68 @@ def buy(
         raise Refused(f"{decision.strategy}-{line.symbol}: {len(mine)} open, at most {MOST_OPEN}")
     named = replace(decision, strategy=INC + decision.strategy)
     return size(named, line, price, fx, SMALL, mine, market)
+
+
+def trade(
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    due: Mapping[str, Line],
+    archive: Mapping[Line, Sequence[Bar]],
+    rates: Mapping[str, Decimal],
+    sent: list[book.Sent],
+    rules: Sequence[Incubated],
+) -> None:
+    """THE INCUBATION ROUND, PAPER ONLY, NEVER EVIDENCE OF AN EDGE (B6): after the desk's and the
+    zoo's orders each rule handed decides on each of its lines due today, holding what it bought
+    on the incubation line: a sale sells it, a buy is refused as the desk's are (_bought). Each
+    answer is intended, chained and added to the round's (sent), under the round's one cap."""
+    by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
+    for mine in rules:
+        for symbol in sorted(mine.symbols & due.keys()):
+            line, held = due[symbol], book.positions(root)
+            last = symbol in held and _holders(root).get(symbol) == INC + mine.name
+            opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}.get(symbol)
+            with localcontext(strategy.ARITHMETIC):
+                *_, d = strategy._run(mine.name, mine.rule(), symbol, archive[line], last, opened)
+            if d.action is Action.HOLD:
+                continue
+            own = replace(d, strategy=INC + d.strategy)
+            name = order_id_of(own)
+            made = book.intend(root, name, (own.strategy, symbol, d.day), archive[line][-1])
+            if d.action is Action.SELL:
+                sale = Sale(name, line, held[symbol], session=d.day)
+                answer = _send(root, broker, sale, SMALL, told[1], None, round_=sent)
+            elif no := trend.refusal(name, line, archive[line], by_symbol):
+                answer = book.Sent(name, 0, *no)  #: his 26 Nov trend and market filters
+            else:
+                price = archive[line][-1].close, rates[line.currency]
+                answer = _bought(root, broker, told, d, line, price, sent)
+            book.chain(root, made, answer)
+            sent.append(_answer(root, told[0], answer))
+
+
+def _bought(
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    d: Decision,
+    line: Line,
+    price: tuple[Decimal, Decimal],
+    round_: Sequence[book.Sent],
+) -> book.Sent:
+    """An incubating rule's buy at the line's last close: refused as the desk's own buy is (a line
+    held, parked, or sold this morning), sized by buy, and sent through the one gate at SMALL
+    under its own standing (none of the desk's loss, only its new lines)."""
+    (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
+    if no := refusal(root, name, line, book.positions(root)):
+        return book.Sent(name, 0, *no)
+    if d.symbol in _sold_any(root, day):
+        return book.Sent(
+            name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
+        )
+    try:
+        order = buy(root, d, line, *price, None)
+    except Refused as refused:
+        return book.Sent(name, 0, str(refused), Blocker.GATE)
+    return _send(root, broker, order, SMALL, tell, standing(root, day), round_=round_)

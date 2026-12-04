@@ -354,3 +354,28 @@ Options: include the desk VARIANTS in `held_cells` (they cannot be named by `tri
 ### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
 
 Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.
+
+### 2026-12-03 — the trawl's memory ceiling is 95% (#2814)
+
+Options: keep `lab/tune.py` CEILING at 0.60, or raise it to 0.95. **Decided** 0.95: his ask, DECISIONS 29 Nov TRAWL item 5. Workers already run below normal priority and load only steps them down to a minimum of one, so a PC with no memory free and every core busy still finishes the pass. The runner-ops follow-up (restart the grid week job on current main, re-date grid-week's wait) is outside the lane's claim: left to runner ops, not done here.
+
+### 2026-12-04 — trawl presets: a seeded draw per equal slice, overlays crossed in (#2921)
+
+Options for the seed's meaning: jitter, or none. **Decided** a seeded draw from each equal slice, so values are spread and repeatable (same seed, same values). Overlays (none, fixed, support trail, ATR ratchet) are a separate crossing dimension, not a stop block. A row over 100,000 settings is refused by name. The first blind review blocked (second value never drawn, count 2 crashed); fixed, re-reviewed, approved at 4a64f869.
+
+### 2026-12-04 — combos: over budget is refused, not sampled (#2946)
+
+Options: sample down to the budget, or refuse. **Decided** refuse, as `settings` does: a silent cut hides trials from the luck correction. Sets are counted with the 4 overlays against the same 100,000 budget.
+
+### 2026-12-04 — a cell's span defaults to daily, keyword-only (#2961)
+
+Options: a required argument (rejected: touches files outside the claim, 141 existing callers) or a daily default. **Decided** the default, keyword-only so positional unpackings stay typed. The span is part of the cell's key and of the data-hash memo.
+
+### 2026-12-04 — the trawl's pass and boards (#2981, #2994, #3001, #3013)
+
+Options and choices, each with his "always go with recommended":
+- Trial register: one question per row, `trawl <row>`, opened once and added to by later passes (options: one per pass, restarting each count; one for the whole trawl, over-correcting a row by other rows). Chosen per row. Each stop overlay is its own trial, since the engine has no overlay run yet and counting more only errs towards caution; a row with no ranges is one trial (#2981).
+- Progress: one empty marker file per ticker under the pass's lock (options: per-worker files, parent-reported); one writer a name, no content to corrupt (#3001).
+- Board: the winner's trial count is passed in as the whole family's (`trials.family`), not recomputed; the refusal when it is below the settings tried lives in the shared judge step, so ticker and generic boards refuse alike (#2994, #3013).
+- "Generic" needs at least 2 lines winning alone (options: a majority, or 2); took 2, the gate's "one line only". The pooled line is labelled ALL (#3013).
+- Restarting the grid week job and re-dating grid-week's wait is runner ops' alone, outside every claim here; left to them.

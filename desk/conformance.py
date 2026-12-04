@@ -101,20 +101,19 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     settle as settle,
 )
+from desk.conformance_tape import BARRED, MARKETS, NOTHING
 from desk.ended import action, reasons
 from desk.lines import LINES, Line
 from desk.listing import Listing
 from desk.orders import Order
 from desk.running_notes import VENUES
 
-MARKETS = {"london": "LSE", "us": "US"}  #: the command's word for each venue
 CLIENT = 223  #: the conformance desk's own client id at the gateway: the desk's is paper.DESK
-ROOT, HEAD = "conformance", ("at", "step", "real", "pretend", "it said")
+ROOT, HEAD = tape.RUNS_HOME, ("at", "step", "real", "pretend", "it said")
 WHOLE = "the run"
 LEFT_OVER = "an earlier run's order settled"  #: its row: what it left at the broker, cancelled
 ABOVE, WAITS = Decimal("1.05"), 30  #: a stop this far above the price paid; its seconds to sell
 Wait = Callable[[float], None]  #: what lets a second pass
-NOTHING, BARRED = "CONFORMANCE {}: nothing done, {}.", "CONFORMANCE {} NOT BEGUN, nothing sent: "
 DONE = "CONFORMANCE {}: {} of {} steps done on {}, each recorded beside the pretend broker's in {}."
 GIVEN = "the broker gave no reason"  #: an order it cancelled is never recorded with none
 ROUNDS = tape.ROUNDS  #: a desk round's hours, where history.py reads them
@@ -123,7 +122,7 @@ ROUNDS = tape.ROUNDS  #: a desk round's hours, where history.py reads them
 RESTED = "it rested PreSubmitted"
 STILL = "{}: put above the market " + RESTED + ", not sold in {} seconds"
 SEEDED = " Its line drawn by seed {}."  #: a soak's round: the seed that drew its line
-AMISS = " FAILED: {}. A later day tries again; {}."
+AMISS = " FAILED: {}. A later day tries again; {}." + tape.FAULT_MARKS[0] + "{}."
 AS_FOUND, NOT_AS_FOUND = (
     "the account left as found",
     "the last step named, THE ACCOUNT IS NOT AS FOUND",
@@ -192,10 +191,12 @@ def _noted(
     beside: dict[str, str],
     clock: Callable[[], datetime],
     door: paper.Door,
+    settled: Sequence[str] = (),
 ) -> tuple[list[tuple[str, ...]], list[str], Callable[[str, str], None]]:
     """The record's rows, the steps whose two sides did different things (the run's fault), and
     the note that writes a step's row: the pretend side priced at the real stop's fill."""
     rows, differ = list[tuple[str, ...]]([HEAD]), list[str]()
+    rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
 
     def note(step: str, real: str) -> None:
         try:
@@ -215,6 +216,9 @@ def _noted(
             differ.append(step)
 
     return rows, differ, note
+
+
+NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
 
 
 def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
@@ -242,10 +246,12 @@ def _plain(
 def _told(
     counts: tuple[object, ...], seed: int | None, failed: list[str], rows: Sequence[Sequence[str]]
 ) -> str:
-    """The run's one line: steps done, its soak's seed, what failed and the account's state."""
+    """The run's one line: steps done, its soak's seed, what failed, the account's state and the
+    first fault in its own words (the broker's, where it spoke)."""
     state = NOT_AS_FOUND if rows[-2][2].startswith(FAILED) else AS_FOUND  #: the last step's row
     said = DONE.format(*counts) + SEEDED.format(seed) * (seed is not None)
-    return said + AMISS.format("; ".join(failed), state) * bool(failed)
+    first = next((row[2] for row in rows[1:] for f in failed[:1] if f.startswith(row[1])), "")
+    return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
 
 
 def _own(root: Path) -> dict[str, int]:
@@ -306,14 +312,14 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    plain = _plain(listed, fits, busy, held)
+    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
+        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
     run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     beside = pretend(run)
     fall = _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
-    rows, differ, note = _noted(root, record, run, beside, clock, door)
-    rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
+    rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
     try:
         failed = live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back

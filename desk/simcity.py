@@ -93,6 +93,11 @@ MORNINGS = (
     (simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),
     (simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),
     (simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),
+    (simcity_incidents.ONE_READ, simcity_incidents.one_read),
+    (simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),
+    (simcity_incidents.ID_FREED, simcity_incidents.client_id_kept),
+    (simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),
+    (simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),
 )
 
 

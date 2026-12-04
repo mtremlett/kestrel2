@@ -14,12 +14,13 @@ from pathlib import Path
 
 from desk import bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 from desk.rollup import Candle
-from desk.spans import EPOCH, SPANS, Five, Timed
+from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import Bar
 
 Keep = Callable[[Line, str, Got], int]
+BATCH = 2000  #: bars of one frame a round of a roll holds the write lock for (O205)
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
 
 
@@ -131,11 +132,16 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
         (bars.Source.ROLLUP_30M, HOURLY),
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
-        with bars.writing(path, source) as round_:
-            landed += sum(round_.timed(line, f, (_timed(f, c) for c in made[f])) for f in frames)
-    with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
-        landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
-                                     for c in made["5m"]))  # fmt: skip
+        for f in frames:
+            for at in range(0, max(len(made[f]), 1), BATCH):  # a batch a round, never the history
+                with bars.writing(path, source) as round_:
+                    landed += round_.timed(
+                        line, f, (_timed(f, c) for c in made[f][at : at + BATCH])
+                    )
+    for at in range(0, max(len(made["5m"]), 1), BATCH):
+        with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
+            landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+                                         for c in made["5m"][at : at + BATCH]))  # fmt: skip
     return landed
 
 
@@ -153,10 +159,24 @@ def clashes(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> l
         for c in candles:
             one = have.get(c.start)
             if one and (one.open, one.high, one.low, one.close) != (c.open, c.high, c.low, c.close):
-                faults.append(
-                    f"{line.symbol} {frame} {c.start:%Y-%m-%d %H:%M}: rolled and held differ"
-                )
+                why = "closing price split, the broker's bar stands" if _closing_split(
+                    line, frame, c, one) else "rolled and held differ"  # fmt: skip
+                faults.append(f"{line.symbol} {frame} {c.start:%Y-%m-%d %H:%M}: {why}")
     return faults
+
+
+def _closing_split(line: Line, frame: str, built_: Candle, held_: Timed | Five) -> bool:
+    """The session's last bar of a frame, split from its minutes by the closing price alone: the
+    broker's bar carries the venue's official close, the minutes' last trade."""
+    day = built_.start.date()
+    if frame == "1wk" or not venues.sessions(line.venue, day, day):
+        return False
+    end = built_.start + timedelta(seconds=SPANS[FIVE if frame == "5m" else frame].seconds)
+    return end == venues.hours(line.venue, day).close and (held_.open, held_.high, held_.low) == (
+        built_.open,
+        built_.high,
+        built_.low,
+    )
 
 
 def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
@@ -180,9 +200,9 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
-        listed = listing.kept(home, now, LINES, paper.Door(history.CLIENT))
+        listed = listing.kept(home, now, TRADED, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
-        lines = [line for line in LINES if line.symbol in units]  # else its unit is unknown
+        lines = [line for line in TRADED if line.symbol in units]  # else its unit is unknown
         asks = history.plan(lines, held(path, lines))
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit)
         faults = [f for line in lines for f in clashes(path, line, now)]

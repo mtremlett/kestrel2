@@ -22,85 +22,8 @@ settled entries into one short summary entry; git keeps every word.
 ### 2026-11-14 — summary: the three emergencies in numbers; the day's record (folded 1 December; git keeps every word)
 The emergencies (#108) are set on the series the desk reads (one line down 10% in a day, a crash 4% a day or 12% below the month's high, a black swan 10% or 30%), unread is never calm. The day's record (#114, #124) names a mismatch and withholds its profit, else shows profit after every cost beside the market's; no order for a day whose record is made.
 
-### 2026-11-14 — the rest of the money book noted (money-notes, #130)
-
-- *The crash watch has its own module, `desk/watch.py`, and waits for the halts.* Options: (a) a new module that reads the bars and the emergency thresholds and raises a halt; (b) inside `desk/emergency.py`. Chosen (a): emergency is pure definitions and measurement, the watch runs every five minutes and acts, and "halts all buying" needs the typed halt first. It does not wait for the data lane (the five-minute bar type is in the store); his alert is the paper lane's messenger, the watch gives the words.
-- *The golden run (money-golden) holds all the lane's files and runs alone, after the fills, limits and halts.* Options: (a) commit it now; (b) once what a fill costs and what the gate refuses have stopped moving. Chosen (b): each golden change needs his approval (canon B5), so committing early spends his attention on planned changes. Its numbers live in a file the lane owns (a unit test beside the day's).
-- *Fills realistic waits for the money invariants,* so the change to what a fill is lands under the property tests.
-- *Honest money and the whole story wait for the fills,* which move the profit lines they report. Neither waits for the golden run; if honest money lands after it, its interest moves the golden numbers once, with the explanation B5 asks for.
-- *Boxes that share files but do not depend on each other* (small trades, time and gaps, the stranger) carry no `after`: the runner already keeps two sessions off the same files.
-
-### 2026-11-14 — the money invariants (money-invariants, TST-04, #132)
-
-- *Seeded with the standard library's random numbers, not a property-testing library.* Options: (a) `hypothesis` (a new dependency: his approval, and `requirements.txt` is outside the claim); (b) worlds from `random.Random(seed)`, as the lab's tests do. Chosen (b): no dependency, the same world for the same seed everywhere, a failing seed is its own reproduction.
-- *"Equity is cash plus market value" is tested through the day's published record.* Options: (a) at the book alone, valuing holdings in the test: the first blind review proved the value cancels and the check cannot fail; (b) drive `day.publish` in every world and set its worth and profit against the broker's holdings at the test's own closes and rates; (c) leave it to a box that owns the day's tests. Chosen (b): the record is the only place the desk states its equity. The file is named for the book because the claim names it so.
-- *The late-fill path is kept beside the record.* The record brings the ledger up to date first, so it never meets a late fill against the pretend broker; the test also counts each day's dealing on the ledger as it stood (`book.dealt`) and holds each fill counted once.
-- *Costs shared between round trips are compared to 1e-27 of a pound, everything else exactly.* Sharing a split fill's costs by division is the one inexact step; the largest difference measured was 2.1e-27.
-- *The guard proved (canon A7): 37 deliberate breaks, 36 caught,* two by no other money-path test (a sale closing the newest buy; a part-sold buy sent to the back of the queue). Not caught: a book-and-broker comparison that finds nothing, which breaks no invariant where the two always agree; the reconciliation tests catch it. Two blind reviews found three blocking issues, all mended: the market-value term cancelled, a cancelled order that later filled was invisible, a first send reaching the broker twice went unseen.
-- Found, not fixed (product files outside the claim): no fault can reach a sale; the pretend broker never fills in two executions; an order's state is read from words, not typed.
-- All of this is paper. His standing ruling of 13 November: "please always go with recommended to avoid waiting for me to attend".
-
-### 2026-11-14 — SimCity, small (money-simcity, #134)
-
-Decided by the MONEY lane as the desk's mentor, no one watching.
-
-- *What a "part of the money path" is.* Options: a hand-kept list; every function; everything the six modules offer by name plus the broker's five faults. Chosen: the last. A hand list rots; private helpers are their callers' business. A rule's own arithmetic is not a part; "rules that never held a line" is reported beside the census.
-- *Measured, not claimed.* Options: scenarios declare their cover; the profiler records what ran. Chosen: the profiler (about 17 seconds a night).
-- *Which modules.* Six: strategy, orders, broker, book, day, kill. Not `emergency.py` until the crash watch is built.
-- *One life, not several.* A fault on every line; each thing done to the desk waits for a plain day. Several lives cost about a minute each.
-- *"One command" is a function,* run by the check on every change; a command-line entry would reach into `tests/`. The nightly run on his PC is the runner's.
-- *The night's test sits with the unit tests,* so the scenes stay his seven.
-- *Land RED and pin it.* Options: leave the limit of five untried; try it, say RED, pin the test to that one broken promise; mend the send path here (outside the box's files). Chosen: the second. The pin fails if any other promise breaks, or the moment the fault is mended.
-- *A red night is kept; a night that cannot be lived is an error.* Nothing written when data is missing or the time is not UTC.
-- *No exact money figures pinned,* so another lane's rightful change cannot turn this test red beyond its claim.
-- Evidence: two blind reviews, each with a blocking finding mended; 27 deliberate breaks, 24 caught, 1 closed by a test, 1 dead name removed, 1 rightly green.
-- Found, not fixed: six lines held when a working order fills late (box money-working); a cancelled stop never put back (money-restop).
-- All of this is paper. His standing ruling of 13 November: "please always go with recommended to avoid waiting for me to attend".
-
-### 2026-11-14 — a hundred seeded worlds (money-worlds, #150)
-- What a world is. Options: (a) made-up random markets; (b) the saved data as it stands, only faults seeded; (c) the saved lines on their own days, each line's months dealt again by the world's number. Chosen (c): calendars, gaps and each day's shape stay real, and a real archive needs no new code.
-- Each line's months in an order of its own (b), not one order for the world (a): the rehearsal lines all follow one shape, so (a) would put every line's buy on one morning. The cost: days when everything falls together are not rehearsed.
-- Every world seeded; the saved data as it stands is no longer lived whole by SimCity (a special case for one input; the scenes live it).
-- Faults drawn at the broker's door for each order, one in four (not one per line per life): a sale can now meet one.
-- Things done to the desk take turns in an order each world deals, on one fit morning in eight (not a fixed order, nor a free draw that left one world in eight without one of the three).
-- A stop cancelled by hand is put back the next morning seven times in eight. Never put back froze the desks 30% to 67% of days; always put back never tries the long freeze. 14% of days withheld.
-- A world in which the desk refuses to go on is a RED night naming world, day and words (its ValueErrors only), not a dead night. This changes #134's ruling in one case: data the desk cannot price is now a RED record.
-- The check lives world 0 of the fourteen months; the hundred are the nightly command's (a hundred would take two hours).
-- The fourteen-month test allows the known six-lines fault and does not ask for it (SIX_HELD): three worlds in four break it, so any rightful change by another session would turn their check red. The limit is proved another way; a green night is held to green. The box that mends it removes the allowance.
-- Prices are rounded to the penny by the desk's one rounding; simcity.csv gained "worlds" (none existed); tests grew 146 lines against 99, the guard has room.
-- Ticks: money-worlds. Evidence: 53 deliberate breaks, 52 caught, one rightly not a promise.
-
-### 2026-11-14 — halts (money-halts, #148)
-- Where enforced. Options: (a) in the day's trading; (b) at the send path, the one door. Chosen (b): "no halt bypassed" (A-GATE); read again at the last moment, as the kill switch is.
-- A halt stops buys only (his emergencies ruling, #108). It never expires (FIL-08: the old desk's halts were set and forgotten); only lift, with a reason, ends it.
-- A halt cancels nothing at the broker; the kill switch does. Options: (a) cancel every working order (would cancel a rule's sale too); (b) a buys-only cancel (right, needs broker files); (c) state the limit now. Chosen (c) now, (b) with the crash watch.
-- No well-made halt is refused (a safety act is not refused over a clock); a halt is known by its moment and reason, the same twice is kept once, lifting names the very halt.
-- A halt marks every UTC day from called to lifted, both included, whatever the hour: errs toward not counting. A halted day keeps its profit figure (the money is real) and does not count.
-- The verdict also reads what the send path did (a mis-dated lift could let a day count with six buys refused); the kill switch counts against the day too; a day whose orders were never sent does not count.
-- The morning's list holds everything day.trade answered that did not fill whole, sales included, and the lines with no bar for the session before, named apart (a stale morning reading "0 blocked" is the old silent stop).
-- Refusals at the paper account's door are filed under "the broker, or the desk's door to it".
-- desk/halt.py borrows the price store's file writer (the send path reads halts, so the halt sits below the book); one public writer owed (R-PAPER-7, R-MONEY-11).
-- Record.counts is stored when the record is made (SimCity's census would turn red for a new public function).
-- Records built without the two new facts, and a row of ten columns kept by hand (#152), read as nothing known sent and cannot count. Options: (a) strict reader, close this change until PAPER mends; (b) read such rows as the record's own not-known state; (c) convert old-name files (none exist). Chosen (b) as a bridge, asked of PAPER (R-MONEY-20, 21); the reader's allowance and the defaults go together.
-- records.csv changes shape with no conversion (no day's record exists outside a test). Who called a halt, who may lift it and a halt on one line are not recorded yet (crash watch).
-- Ticks: money-halts. Evidence: 128 deliberate breaks, 125 caught, 3 closed.
-
-### 2026-11-14 — a dead desk's working orders cancelled, not counted (money-working, #163)
-- What to do with an order a dead desk left working. Options: (a) as the box worded it: every broker gains a question and the limit counts the answer; (b) the desk notes each order as it goes, and after a death has the broker cancel whatever is working before it sends; (c) land nothing and ask the paper lane first. Chosen (b): (a) cannot be green from this box's files (the paper adapter is the paper lane's, and added questions change conversations its tests hold byte for byte); (c) leaves the limit broken and R-MONEY-15 open for rounds. (b) asks nothing new of any broker and is the 13 November broker ruling (what is not filled is cancelled). Cost: that trade is given up for the day; its rule asks again tomorrow. After a crash the desk prefers flat and certain.
-- The box is ticked though its second clause (a broker says which orders are working) is not built as worded: nothing is left working to list.
-- Which endings leave the note. Options: (a) only a death; (b) every ending but the broker's last answer or its door's word that nothing went. Chosen (b): not knowing is treated as a death.
-- The cancel comes at the start of every send (not only before a new order), so the leftover order's answer never reads "working" a moment before it is cancelled. While the kill switch is on the note waits: the pull has cancelled, and a refusal made with the switch on asks the broker nothing.
-- SimCity's eleventh promise: no order is left working at a day's end. The check's one lived world moved from 0 to 1, the first that came to six lines, so the test fails without the mend. The sending-twice test was tightened, not loosened (a working order's answer changes to cancelled, no fill added).
-- Evidence: hundred worlds GREEN (31,000 days, 1,195 deaths, 583 orders left working); 24 deliberate breaks, 20 caught at once, 4 survivors closed. Ticks: money-working.
-
-### 2026-11-14 — the crash watch (money-watch, #172)
-- His lift of a watch's halt. Options: (a) it stands until the market ends a day clear; (b) for that day only; (c) no memory: while the market still raises the halt, the watch calls it again and tells him. Built (a), narrowed three times; four reviews each found it buying into a fall or halting against his word. Chosen (c): errs toward the halt; he has no lift command yet. His recorded word against the market is owed.
-- Any bar of the session raises a halt, not only the newest: a look can be missed or bars land together. A day's end is read at its last five-minute bar once the auction is over; if missing it lifts nothing and he is told once.
-- A crash and a black swan are two halts, each on its own; the black swan's is his alone to lift. The watch lifts its own crash halt as of the day's end.
-- Twenty minutes unheard means unread (options 10, 15, 20: three missed rounds and a fourth late); change once the keeper's delay is measured. A thin line is read at its last trade while its venue is heard.
-- Blind (market unreadable) calls no halt: a stopped feed is far commoner than a crash, and a halted day does not count; he is told once an hour. One line's emergency parks nothing yet (the send path asks only for whole-desk halts; one ticker must not stop all trading).
-- The watch runs inside the desk's step, so the halts' record keeps one writer. A halt called with no caller named is the operator's own (outside tests call it so).
-- Evidence: five blind reviews (four failed, eleven findings closed); 82 of 89 breaks caught; twelve real sessions, 628 looks, no crash. Ticks: money-watch.
+### 2026-11-14 — summary: the first money book's decisions (folded 3 December; git keeps every word)
+Invariants are seeded with the standard library's random numbers, not a new dependency, and equity is tested through the day's published record (37 breaks, 36 caught, #132). SimCity measures coverage by the profiler over six modules, lives one life, lands RED and pins it rather than mend outside its claim (#134); a hundred seeded worlds deal each line's months in an order of its own, faults drawn at the broker's door (#150). Halts are enforced at the send path, stop buys only, never expire, and err toward not counting the day (#148). A dead desk's working order is cancelled at the start of every send, not counted (#163). The crash watch runs in the desk's step, one halt per emergency, blind calls none and tells him once an hour (#172). The golden run waits until fills and limits stop moving (#130).
 
 ### 2026-11-14 — notes for the runner (money-notes, #176)
 - The unnoted standing rule (a box adding a public function needs SimCity's files). Options: (a) leave it unnoted, so the runner treats it as whole-lane work; (b) note it as waiting on the operator, untrue; (c) put its files into each box it speaks of and give it a note placing it last. Chosen (c): true, and it frees the runner. It is now money-census, ticked when every other box is.
@@ -787,3 +710,50 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - #2790: "an order cancelled unfilled is named that day" broke in worlds 5, 9, 16, 19, 22, 23 on the fixture: the desk named each order, but under the gate's blocker and, for a re-send, under `-r1`. Options: list a gate-refused retry under the broker's blocker (desk change), or fix the incident to read every blocker and both ids. Chose the incident: the promise is "named that day", and his standing ruling is "always go with recommended".
 - #2788: no decision beyond the plan; SimCity's gap scenario now promises a stop sold past the loss limit halts buying and the same sale inside it does not.
 - #2710: money-epon-room stopped, not worked around: editing RUNGS's `test_lab_published_wiring.py` is outside the claim (pattern 21). The blocker was cleared by RUNGS in #2798.
+
+### 2026-12-03 - SimCity's rehearsal-timeout scenario raises a plain TimeoutError (R-RUNNER-443, #2825)
+- Options: a fake socket for `paper.dial` (rejected: heavier, no network in tests); a plain `TimeoutError` raised at step one of the real `command._live` loop (chosen). Why: the promise is that the rehearsal names the failed step and runs the next, which the plain error proves.
+
+### 2026-12-03 - when the watch's park comes off (money-emergency-parks, #2836)
+- Options: (a) the next UTC day (first built); (b) once the line is read to have ended a day of its own clear of an emergency, as `emergency.Response.PARK` tells him; (c) an expiry column read by `desk/day_send.py`, outside the claim. Took (b). Under (a) a line closing 30% down was buyable at the next open, and nothing parked it again because the next fall is measured from that low close. An unread end keeps the park (unread is never calm); a thin line with no bar in its last five minutes stays parked, the safe side, and his own row can still be deleted by hand.
+
+### 2026-12-03 - the fixed plan kept, the London fee proved (money-fees-measured, #2829)
+- Options: keep IBKR's fixed plan, which the 47 London fills of 3 Dec prove FEES["LSE"] prices exactly (3.00 GBP each; recommended; the zoo is a machinery test); or ask IBKR for the tiered plan (spending, his alone, default no). Kept. FEES unchanged, its comment names the measurement, a test pins five measured fills. Not measured: a US fill, the 0.05% above 6,000 pounds. Full record in docs/DECISIONS.md. Found, not fixed: a London line quoted in dollars is charged the minimum as 3 of its currency (R-MONEY-84).
+
+### 2026-12-03 - the ledger must keep the fill's time (money-slippage-at-the-fill, part, #2898)
+- Options: (a) guess the moment from the day; (b) the ledger keeps each fill's time and lab.slippage reads the five-minute bar at it. Chosen (b); charges unchanged until that figure is read (R-MONEY-85 to PAPER). Full record in docs/DECISIONS.md.
+
+### 2026-12-03 - one gate over every rule's hold limit (money-hold-limits, STP-11, #2931)
+- Options: (A) one gate over the whole registry, taken; (B) per-file tests again (more lines, unit tests are at the balance cap). Zweig's 230 sessions is the lone limit; all others sell on signal or stop (his 21 Nov ruling); no behaviour change, no golden day moves. The Donchian fade's 20-session hold waits on its catalogue spec (R-MONEY-62).
+
+### 2026-12-04 - the day's record keeps the desk's and the zoo's profit apart (money-zoo-costs-apart, O209, #2896, #2953)
+- #2896: the record carried one zoo column; blind reviews found a go-flat sale leaving a phantom zoo holding (a sale now answers to the owner of the shares it closes, FIFO), a shared sale charging the zoo a whole minimum fee (now priced by shares), and a withheld day counting zoo trips twice (now counts nothing for the zoo).
+- #2953 options: (1) a third INCUBATION side, or two sides (desk incl. INCUBATE, zoo). Taken two: incubation.py and orders.py are outside the claim, and counting incubation on the desk is the conservative side for the limit (his "always go with recommended"). (2) Record only the zoo's part and derive the desk's as whole minus zoo, or record both. Taken both (columns own, zoo, own_worth, zoo_worth), so a zoo-only refused close cannot withhold the desk's loss (the BLOCK of #2819). (3) A side whose opening cannot be priced is None, withheld and carried by its next record, rather than stopping the day.
+- The side is typed (`book.Side`) and decided once in `book.holders`: a buy that opens a line sets it; sales and adopted shares follow the holder. The 200-pound limit is not raised. Old record files migrate by blank columns; `_zoo_made` serves them until the week rolls.
+
+### 2026-12-04 - SimCity pins conformance-us's "no plain line" stop (R-RUNNER-585, #2942)
+- Options: (a) change conformance to say "nothing done" when no line is plain; (b) pin the existing handling, a named row in the soak's ledger. Taken (b): (a) is a behaviour change in desk/conformance*.py, outside the claim, and the fault staying visible in the streak is right when the whole market has no line. The scenario NO_LINE is red with the ledger write removed, green with it.
+
+### 2026-12-04 - `_stand_down` stays until every collecting path judges gaps (#2971)
+- Options for `book._compare`: (a) make lines and settings required on `collect` and thread them through `reconcile` and its callers (files outside the claim); (b) keep `_stand_down`'s loop. Taken (b) for now: deleting it before every path judges would leave a gapped sale unjudged. Owed: the named check, and PAPER's `conformance_parts` passing lines, settings and tell (R-MONEY-86).
+
+### 2026-12-04 - incubation is its own side of the book (money-incubation-side, #2978, #2997)
+- Options for where INC lives: `desk/book.py`, re-exported from `desk/incubation.py` (taken: the book cannot import incubation without a cycle), or `orders.py` (outside the claim).
+- Options for incubation's loss limit: zero standing (rejected by blind review: a gate that cannot fail); the desk's standing (spends the desk's loss); its own closed trips' loss on the last closing day this week and the week's (taken). Open marks are not counted: exposure is bounded by two 250-pound positions under stops. #2978 first kept the desk's loss standing, the stricter option, until the record carried an inc part; #2997 gave inc its own standing.
+- The record's columns stay own and zoo: incubation pounds sit in the day record's whole-book profit only (B6, never evidence). The inc profit part in `day_money` waits (R-MONEY-87).
+
+### 2026-12-04 - the zoo-side's third column not built (money-zoo-costs-apart, #2987)
+- Options: a third typed side with its own record column, or incubation on the desk's side. Taken the desk's then, the fail-safe (the limit counts it in the desk's loss, never lowering it), on his 13 Nov "always go with recommended"; #2997 later made incubation its own side, so this is settled.
+
+### 2026-12-04 - the zoo's stops: measure, then hold the build (money-zoo-stops, #2999)
+- Options: build ATR and chandelier stops now (a), or land the measure and hold (b). Taken (b), his "always go with recommended"; the evidence is in DECISIONS (66 exits by the rule's own sale, 0 by a stop). The zoo-own-side box (desk/broker.py, paper.py) is unchanged.
+
+### 2026-12-04 - a gapped line is left out of a conformance plan (R-RUNNER-589, #2976)
+- Options: a scenario red on the 3 Dec code, or red with the handling removed. Taken the latter, as the request directs: main already refuses a line under the stop of its close, and the scenario is red with `orders._above_stop` removed.
+
+### 2026-12-04 - a monthly line is a lone bar a month, 20+ days apart (money-faber-month-end, #3040)
+- Options: read the line's declared cadence (the rule's interface lacks it), or recognise a monthly line point-in-time as a lone bar in its month with a gap of 20+ days from the previous bar. Taken the latter: no interface change. A daily series with a 20+ day hole after a one-bar month would be misread; judged negligible. Nit: a holed daily line's first bar back is judged tentatively as a month-end.
+
+### 2026-12-04 - the Donchian rules derive from a non-book `_Channel` (money-copied-bodies, #3042)
+- Options: inherit the book rule `_Breakout`; composition; a private template. Taken the template: the first review showed inheriting the book rule made the fit rung skip breakout_20_10 and shrank the fade's tape key.
+- The eponymous_breakouts pair is the kept original; its copy is lab/block_box.py (RUNGS, R-MONEY-88). Tape keys of rules reaching desk/strategy.py change once, so held tapes recompute.

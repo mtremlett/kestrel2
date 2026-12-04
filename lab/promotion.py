@@ -2,11 +2,13 @@
 pass and a kill condition written first, and comes off it promoted only on thirty effective
 paper trades, net positive (STR-17, LAD-11).
 
-BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own line for it
-(`lab/ladder.py`), never a bare word: every rung the one verdict rule reads (`verdict.one_answer`:
-hard gates, soft rungs, the yearly stop) answered on it, the rule read again a pass, and the line
-saying the same, so one WEAK soft rung passes and one failed hard gate never does; and no rung of
-the ladder listed unrun on it, reproduction among them: a rule no author's test binds is judged on
+BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own row for its BASKET
+(`lab/basket.py`: its lines pooled, set beside their market; easing 2, R-RUNNER-225, O193), never
+a bare word and never a line's row: a line alone promotes nothing. Every rung asked of a basket
+(`basket.asked`, every rung asked of a line and its retail rung) said on it; the one verdict rule
+(`verdict.one_answer`: hard gates, scored rungs, the yearly stop) read again a pass, and the row
+saying the same, so one WEAK scored rung passes and one failed hard gate never does; and no rung
+listed unrun on it, reproduction among them: a rule no author's test binds is judged on
 determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
 (`verdict.NO_FIGURE`) is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
 rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill condition: the
@@ -45,6 +47,11 @@ is read on whole trades in the order the ledger sold their last shares, a trade 
 nothing ending the row. Both read only what cannot change afterwards, so a later sale never
 unmakes a kill. Only sales are read: what a held share has lost is the stop's to bound, and is
 seen here when it sells.
+
+INCUBATION (easing 3, R-RUNNER-225). A rule whose pooled basket the ladder calls INCUBATE is no
+candidate and no pass. It trades small on its own line of the book (`desk/incubation.py`), and is
+promoted only on that line's paper record, read as any standing is, and his yes: his own words,
+for that rule, given once the record he said them to stood at PASS; and never once killed.
 """
 
 from __future__ import annotations
@@ -57,19 +64,21 @@ from typing import Any
 
 from desk.book import RoundTrip
 from desk.broker import Fill
+from desk.incubation import INC
 from desk.orders import pennies, strategy_of
 from desk.strategy import STRATEGIES
+from lab import basket
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
-from lab.verdict import HARD, SHARPE_STOP, SOFT, one_answer
+from lab.verdict import HARD, INCUBATE, SCORED, SHARPE_STOP, one_answer
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 
 #: The A-GATE's own fall (AG-05, pounds): no candidate's kill condition may sit beneath it.
 DEEPEST = Decimal(1500)
-#: The rungs the one verdict rule reads off the ladder's line; its yearly rung is the yearly stop.
-READ = (*HARD, *SOFT, "yearly")
+#: The rungs the one verdict rule reads off the basket's row; its yearly rung is the yearly stop.
+READ = (*HARD, *SCORED, "yearly")
 
 
 @dataclass(frozen=True)
@@ -87,21 +96,33 @@ class Kill:
 
 
 @dataclass(frozen=True)
-class Candidate:
-    """A strategy allowed onto paper: the ladder's line passing it, and its kill condition first."""
+class _OnPaper:
+    """A rule put on paper: the ladder's row for its pooled basket, and its kill condition."""
 
-    ladder: Mapping[str, Any]  #: the ladder's line for the strategy on one of the desk's lines
+    ladder: Mapping[str, Any]  #: the ladder's row for the rule's basket, its lines pooled
     declared: date  #: the day its kill condition was written; its paper trades come after
     kill: Kill
     register: int  #: the set's full trial count (`trials.count`); its line judged at no fewer
 
     @property
-    def strategy(self) -> str:
+    def rule(self) -> str:
+        """The rule the ladder judged, as its own line names it."""
         return str((self.ladder.get("cell") or [""])[0])
+
+
+@dataclass(frozen=True)
+class Candidate(_OnPaper):
+    """A strategy allowed onto paper: the ladder's line passing it, and its kill condition first."""
+
+    @property
+    def strategy(self) -> str:
+        """Its name on the book: the desk's rule itself."""
+        return self.rule
 
     def __post_init__(self) -> None:
         if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
+        _basket(self.strategy, self.ladder)
         unrun = self.ladder.get("unrun")
         if not isinstance(unrun, Mapping):
             raise ValueError(f"{self.strategy} has not passed the ladder: no rungs unrun said")
@@ -127,10 +148,64 @@ class Candidate:
             )
 
 
+def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
+    """Refused unless the row is a basket's (a line alone promotes nothing) saying every rung
+    asked of it (`basket.asked`)."""
+    if tuple((ladder.get("cell") or [""])[1:]) != basket.NAME:
+        raise ValueError(
+            f"{strategy} has not passed the ladder: {ladder.get('cell')} is no basket's row, "
+            f"and a line alone promotes nothing"
+        )
+    if missing := [name for name in basket.asked() if name not in ladder.get("rungs", {})]:
+        raise ValueError(f"{strategy} has not passed the ladder: {missing} not said")
+
+
 def _graded(name: object) -> Answer | None:
     """A rung's answer as the ladder's line writes it: its grade WEAK (`verdict.reported`) is a
     DOUBT, weak to the scorecard alike; a name that is no answer is None."""
     return Answer.DOUBT if name == "WEAK" else Answer.__members__.get(str(name))
+
+
+@dataclass(frozen=True)
+class Incubating(_OnPaper):
+    """A rule on paper at incubation's small size: its pooled basket's line of the ladder saying
+    INCUBATE, and its kill condition first. Never a candidate: the ladder did not pass it."""
+
+    @property
+    def strategy(self) -> str:
+        """Its name on the book: its own line, apart from the desk's rules."""
+        return INC + self.rule
+
+    def __post_init__(self) -> None:
+        if self.rule not in RULES:
+            raise ValueError(f"{self.rule}: no strategy of the desk's to incubate")
+        cell, said = list(self.ladder.get("cell") or []), self.ladder.get("answer")
+        if said != INCUBATE or cell[1:] != list(basket.NAME):
+            raise ValueError(
+                f"{self.rule}: {said} on {cell[1:]} is not the ladder's {INCUBATE} on its "
+                "pooled basket"
+            )
+        judged = self.ladder.get("trials")
+        if not isinstance(judged, int) or self.register < 1 or judged < self.register:
+            raise ValueError(
+                f"{self.rule} was judged against {judged} trials, its set's register "
+                f"{self.register}: its luck test is owed at the full count"
+            )
+
+
+@dataclass(frozen=True)
+class Yes:
+    """His yes to promote one incubating rule: his own words, and the day he gave them."""
+
+    rule: str
+    said: date
+    words: str
+
+    def __post_init__(self) -> None:
+        if not self.words.strip():
+            raise ValueError(
+                f"a yes for {self.rule} on {self.said} quotes his own words, or is none"
+            )
 
 
 @dataclass(frozen=True)
@@ -143,7 +218,7 @@ class Trade:
 
 @dataclass(frozen=True)
 class Standing:
-    candidate: Candidate
+    candidate: Candidate | Incubating
     trades: int  #: its paper trades wholly sold, an order filled in parts once
     effective: int  #: the most of them no two of which were held on one day
     profit: Decimal  #: pounds, after every cost, of every sale so far
@@ -151,7 +226,9 @@ class Standing:
     answer: Answer
 
 
-def standing(candidate: Candidate, fills: Iterable[Fill], trips: Iterable[RoundTrip]) -> Standing:
+def standing(
+    candidate: Candidate | Incubating, fills: Iterable[Fill], trips: Iterable[RoundTrip]
+) -> Standing:
     """Where a candidate stands on its paper trades so far, from the desk's own ledger: its
     fills, and the round trips made of them."""
     bought = _bought(candidate, fills)
@@ -169,6 +246,17 @@ def standing(candidate: Candidate, fills: Iterable[Fill], trips: Iterable[RoundT
     else:
         answer = Answer.PASS if pennies(profit) > 0 else Answer.DOUBT
     return Standing(candidate, len(trades), bets, profit, killed, answer)
+
+
+def promoted(
+    rule: Incubating, fills: Sequence[Fill], trips: Sequence[RoundTrip], yes: Yes | None
+) -> bool:
+    """Whether an incubating rule is promoted: its own book line's paper record at PASS when he
+    said yes, his yes for this rule, and the record at PASS still (a kill since is final)."""
+    if yes is None or yes.rule != rule.rule:
+        return False
+    then = [trip for trip in trips if trip.sell.day <= yes.said]
+    return all(standing(rule, fills, record).answer is Answer.PASS for record in (then, trips))
 
 
 def killed(
@@ -189,7 +277,9 @@ def effective(trades: Sequence[Trade]) -> int:
     return count
 
 
-def _bought(candidate: Candidate, fills: Iterable[Fill]) -> dict[str, tuple[int, date]]:
+def _bought(
+    candidate: Candidate | Incubating, fills: Iterable[Fill]
+) -> dict[str, tuple[int, date]]:
     """The shares each of the candidate's orders bought and the last day it bought on, every
     one after the declaration."""
     bought: dict[str, tuple[int, date]] = {}

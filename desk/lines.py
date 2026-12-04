@@ -243,12 +243,22 @@ WATCHED = tuple(
         ("AVGO", "Broadcom Inc.", "US11135F1012"),
     )
 )
-#: Ten London lines he named (his 12:4x, 29 Nov), studied and never traded (not in LINES): each
+#: Ten London lines he named (his 12:4x, 29 Nov) and 3ANT (his 3 Dec),
+#: studied and never traded (not in LINES): each
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
 #: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
-#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail unrecorded.
+#: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail
+#: UNKNOWN (None) where no page or contract detail read shows it, never guessed. ISA, read 4 Dec
+#: 2026 on leverageshares.com, each product's page: "is SIPP and ISA eligible, subject to
+#: availability on your SIPP or ISA platform" and "ISA: Eligible" (ISA_CITED, the seven ETPs).
+#: The four iShares pages say nothing of an ISA, so theirs stays unknown; retail is stated on
+#: no issuer page, so it stays unknown for all.
+ISA_CITED = frozenset("AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT".split())
 STUDIED = tuple(
-    Line(symbol, "LSE", "GBP", leverage, NO_TAX, underlying=what, source=name, isin=isin)
+    Line(
+        symbol, "LSE", "GBP", leverage, NO_TAX, True if symbol in ISA_CITED else None,
+        underlying=what, source=name, isin=isin,
+    )
     for symbol, leverage, what, name, isin in (
         ("AI3", 3, "SOLACTIVE US ARTIFICIAL INTELLIGENCE", "Leverage Shares 3x Long AI ETP page",
          "XS2779861751"),
@@ -267,10 +277,19 @@ STUDIED = tuple(
          "iShares S&P 500 Consumer Staples Sector UCITS ETF page", "IE00B40B8R38"),
         ("IESU", 1, "S&P 500 CAPPED 35/20 ENERGY", "iShares S&P 500 Energy Sector UCITS ETF page",
          "IE00B42NKQ00"),
+        ("3ANT", 3, "ANTHROPIC", "IBKR contract details, read 3 Dec 2026: LS 3X L ANTHROPIC ETP",
+         "XS3556798455"),
     )
 )  # fmt: skip
-#: Every line the keeper's polled rounds ask: the traded lines, the references, the watched.
-POLLED_LINES = (*LINES, *WATCHED)
+#: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
+#: references among them, sent only to be refused) and each line the zoo alone trades, every one
+#: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only
+#: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
+#: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
+TRADED: tuple[Line, ...] = LINES
+#: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
+#: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
+POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band

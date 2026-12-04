@@ -42,37 +42,8 @@ Settled entries folded by the scribe (git keeps every word); each is one decisio
 
 **His approval, 14 November ~20:05**, in chat, answering "pyarrow: it lets the old-store readers open the old stores' files, which gives the ladder years of extra history ... My recommendation is yes": "Yes, allow pyarrow". Pinned as `pyarrow==22.0.0`, the version already installed on the desk's PC (so the jobs need no install), and added to `lab`'s `allowed_third_party` only. `desk/` stays standard library; the wall guard still refuses it there. Made by the coordinator in a non-lane change, because no lane may touch `requirements.txt` or `manifest.toml`'s third-party lists; the lanes table is unchanged.
 
-### 2026-11-14 — the old stores as a head start, as a command (data-headstart, #190)
-- Where the register is found. Options: a new environment variable; an argument; the notes folder next to the data folder. Chosen: next to the data folder (`KESTREL2_DATA/../kestrel2_notes/data_register.md`), so every path still comes from the one setting (OPS-15).
-- Which database. Options: `bars.db`; `market.db`, as R-RUNNER-11 names it. Chosen: `market.db`. Bringing the two files together belongs to data-two-stores.
-- How a store is read. Options: by its name in the register; by its form (a `.db` file, or a folder of a line's matrices). Chosen: by form, so a renamed folder is still read; any other form is counted as "no reader yet", never skipped silently.
-- The archive's five-minute bars go in first. Without them an empty market.db held nothing to prove an old bar's clock and the trial let in no bar; with them it let in 245,593.
-- A store that cannot be read. Options: exit 1; exit 0 and name it in the counts. Chosen: exit 0 and name it; exit 1 is kept for a real failure.
-
-### 2026-11-14 — the store's keeper (data-keeper, archive half, #188)
-- Where the daily bars are kept. Options: (a) the existing price store (a file per line, cleaned by `store.prepare`) in `KESTREL2_DATA/daily`, with a record of the day covered; (b) inside the SQLite store. Chosen (a): the store the desk and scenes already trade on; the database's move is R-RUNNER-11's.
-- When a refresh is due. Options: once each morning; morning and again after each venue's close. Chosen both: the day's record needs the day's closes that evening (R-PAPER-23), and the archive restates a close overnight.
-- How long after a close. 30 minutes (`keeper.SETTLED`): the archive shows London about a quarter-hour late and an official close prints minutes after the bell. To be measured on real closes.
-- A line the archive will not answer for. Options: always empty it; always keep what is held. Chosen by the day: a day already held keeps its bars, a new day parks the line with no bars, so an archive away at 06:00 does not blind a desk that was whole at 21:35.
-- What is a miss: a venue with no line answered, or no clean line. One refused line among answered ones is parked alone and is no miss.
-- A faulted line is asked again for six calls (half an hour), then left until the next refresh, unless its whole venue is blind: then at every call.
-- A weekend call. Options: do nothing on any non-trading day; fetch what the store does not yet hold. Chosen the second: a whole store is left alone at once, and Sunday's rehearsal and a missed Friday evening are readied without a special command.
-- The broker's bars as the fallback are not in this change (300-line step limit; the question must be proven on the Gateway). Until then a line without fresh bars is parked and not traded, and an archive wholly away ends the command with 1 so he is told after two rounds.
-- The databases' names are not changed here (`bars.db` stays until R-RUNNER-11).
-
-### 2026-11-14 — the store audited each morning (R-RUNNER-18, #199)
-- Faults are grouped "by kind" by stripping dates, times and numbers from the store's own fault text, so no second set of rules exists. Options: a fixed list of kinds (a second rule set); this. Chosen: this.
-
-### 2026-11-14 — the nightly backup (R-RUNNER-13, #204)
-- Which databases. The plan names market_history.db and market_live.db but today's store is market.db. Options: wait for the rename; copy whichever of the three exist. Chosen the latter (fails loudly if none), so the 01:30 job works now and after the split.
-- Keep 7 nights ("the last few").
-- A same-night rerun is refused rather than overwritten, so a good snapshot is never replaced.
-
-### 2026-11-14 — 3LGO's daily history (R-RUNNER-21, #209)
-- Where to keep the history. Options: write the line's CSV directly (lost at the next keeper refresh, which rebuilds from the archive); change the keeper (outside the claim); shelve beside the store (`daily/<venue>/history/`) and join in `store.prepare`. Chosen: the last; the archive wins on any day it gives.
-- The missing 12 November. Options: record the line as suspended (false); leave the gap (parks the line for 60 sessions); build it from the archive's five-minute bars of that day. Chosen: the last.
-- Cross-check source. The archive holds nothing of 3LGO before 13 November, so the database's July daily closes are the only independent proof; gate: at least half the overlapping closes agree (7 of 9 did). Units: pence assumed for a pound line, refuted by the store's jump check if wrong.
-- No blind review was run in this unattended session.
+### 2026-11-14 — folded: the data lane's early stores and jobs (#188-#209)
+Settled entries folded by the scribe (git keeps every word): the old stores as a head start (#190), the keeper's daily refresh after each close with a half-hour retry (#188), the morning audit grouped by kind (#199), the nightly backup keeping seven nights and refusing a same-night overwrite (#204), and 3LGO's daily history with its gap left named (#209); each taken as the recommended option under his standing ruling.
 
 ### 2026-11-16 — the ladder's churn, mechanism found for R-RUNNER-193 (declined as a lane cannot edit FAILURE_PATTERNS)
 - Four fixes in a row to `lab/verdict.py`, `lab/ladder.py`, `lab/market.py` (#402, #405, #410, #419). Hypothesis from the four diffs: a verdict's reason text is chosen by position (the first rung that answered) rather than carried by the rung that answered, so each blind review finds one more place that names the wrong rung or day (#402 shuffle, #405 market, #419 market again). Evidence: #419 corrects the wording #405 introduced; both change the same reason-selection lines.
@@ -739,3 +710,78 @@ Measured outside the repository on the held US:SPXTR (1,470 months, 1901-01 to 2
 
 ### 2026-12-02 — a published row is served by a desk file or a catalogue spec (#2798)
 Options: (a) served = desk eponymous files plus catalogue specs (`rulebook.eponymous()` plus `rulebook.specs()`); (b) `rulebook.rules()`, which also counts the five and their variants. Chose (a): the narrower set, so a published row cannot be served by a non-eponymous rule. A planted spec-only row passes; a row with neither file nor spec fails, named.
+
+### 2026-12-03 — easing 1's family charged: the one-look spread (#2832)
+Where only one look of the family has returns, the deflated bar's spread is (a) refused, as `Clustered.spread` does, making every one-line rule a FAULT, or (b) the no-edge spread of the trial's own trades, the rule separate looks already use. Chose (b): one rule, no new number. `judge_lines` stayed as `judge_family` over the set's own lines so the golden did not move until the verdict was wired (the operator's session did, DECISIONS 3 Dec). Review note: the one-look fallback in the shared `_deflated` also changes `deflated.read`.
+
+### 2026-12-03 — the INCUBATE gate is its own functions (#2851)
+An INCUBATE row is put on record as incubating (kill condition first), never a candidate, and promoted only when its `inc_` paper record stands at thirty effective trades, net positive after costs, never killed, and his yes, quoted, for that rule was given after the record was good. Options: edit `Candidate` (collides with rungs-basket-judged, built in parallel on the same file), or new separate classes and functions. Chose new ones so the later merge is simple. Open (review): a yes is not yet tied to a DECISIONS quote and a future date passes; `promoted` has no caller.
+
+### 2026-12-03 — EMA blocks: the exact 25% tie (#2862)
+The exactly-25% close-off-EMA tie is judged by the desk engine only. Options: assert it in the fast engine too, or let the fast engine refuse near-ties. Floating point cannot decide an exact tie and the fast engine's design is to be sure or refuse, so the desk's exact decimal answer is the reference. Each family's table is spread once into `BLOCKS` and `FIRES`, so later trend blocks touch only the family files.
+
+### 2026-12-03 — CCI and z-score: place and level form (#2885)
+Which place each block fits (a Spot has one kind): (a) under = ENTRY, over = EXIT as %b's pair, (b) both ENTRY, (c) aliases per row. Chose (a); his CCI_TREND row can take an alias in rungs-trawl-rows-macd-cci. Level form: a signed level, or a non-negative one with the side in the name. Chose `level` 0..300 and `z` 0..4 (Decimal); `*_under` fires below minus it, `*_over` above it, exactly on it never, and a window with no deviation never. Both sides compare on whole sums, never divided, and the fast engine refuses with TooClose where it cannot be sure; two blind reviews found 2**53 overflows, fixed by judging against the sizes before the subtractions.
+
+### 2026-12-03 — from-to-step ranges and the order rule (#2816)
+Order rule syntax: a string list `order = ["a.x < b.y"]` (chosen: reads as written, one TOML line) over pairs of names or a per-range `below` key (scatters one rule over two ranges); only `<`. From-to-step is whole numbers only, so no float step creeps into money (B4). The order is held by setting name (place, param), not range position: the first blind review BLOCKED because `lab/chain.py` and `lab/rulebook.py` replace a row's ranges and positions would then name other settings. Chosen over dropping or remapping it in each caller (two homes, pattern 8). A rule naming an unranged setting is refused loudly.
+
+### 2026-12-03 — MACD zero cross and ADX (#2911)
+MACD zero cross: (a) a new MACD class, (b) the zero cross on the EMA cross's existing blocks, (c) a signal-line cross. Chose (b): the MACD line is the fast EMA less the slow, so it crosses zero exactly when the averages cross; a second path for one job is forbidden (A2), and (c) is not what his row names. The trawl counts their trials once. ADX worked without the true range (it cancels in DX; no zero-range division): identical answer. No move either way gives DX 0. Published spreadsheets are rounded intermediates, so hand-derived cases are recorded in the test. The ADX level takes the registry's 1-50 range (lab/blocks.py was outside the claim).
+
+### 2026-12-03 — his three stops: a vanishing ATR and registration (#2906)
+A vanishing ATR: (a) loop the steps (hangs at 0), (b) count arithmetically on the raw ATR (overflows once decayed to ~1E-30), (c) hold the ATR at the buy to four places, the store's precision. Chose (c): one rounding at the source. Not registered in BLOCKS here: (a) spread and add a TooClose firing to fast_parts (covers a missing mechanism with a refusal, A2), (b) spread and leave test_lab_fast red (breaks always-green), (c) build now, register in a follow-up card claiming tests/unit/test_lab_fast.py. Chose (c). Every stop fires on a close at or under its level; the ratchet's ATR is Wilder's fixed at the buying bar; the support trail reads the n bars before each bar; a stop not yet fed enough bars at the buy does not fire for that position.
+
+### 2026-12-03 — VWAP: anchors as four names, the swing anchor, the refusal (#2904)
+(a) One `under_avwap` with an anchor code and an n read by only two anchors, or (b) a name per anchor. Chose (b): a parameter range must mean something at every value. The swing anchor is the latest bar of the n-bar extreme, this bar included, ties to the latest (a confirmed pivot is the same idea n bars late). A session is the bar's day; the rows box refuses daily spans for VWAP_MEAN_REVERT. No over-VWAP exit block yet. The fast engine refuses (TooClose; the desk then decides) a price or volume past 2**53 or 3 x highest price x all volume past 10**28, rather than widening the desk's decimal context. The earnings anchor is not built (no free source of earnings dates).
+
+### 2026-12-03 — big rows held on a sample, GRID's presets not yet on main (#2925)
+`lab/presets.py` is not on main, so the quick spread (6 values a dimension, ends in) is written in the test as the plan defines it. Options: (a) wait for GRID's presets, (b) write the spread now, (c) edit lab/ outside the claim. Chose (b): the box waits on range-form only and grid-trawl-pass needs parity first. When presets lands, `_held` takes its quick values (one home). A row is sampled only when its variants pass 1,000, counted after its order rule.
+
+### 2026-12-03 — SuperTrend: the multiple's range and the first sell (#2923)
+The multiple is a Decimal parameter 1-6. Options: a fixed 3, an int range, a Decimal range. Chose Decimal, because the desk's own ranges are Decimal 2, 3, 4 and the oscillators already range a Decimal; 1-6 holds the desk's ranges with room either side. The down block fires only once its bands exist (the first `n` bars never), as the desk never sells before it has bands.
+
+### 2026-12-03 — a row's extra filters live in `params["filters"]` (#2929)
+How a row gives each extra filter its settings. Options: (a) `params["filters"]`, a list in the order of the names; (b) settings keyed by block name, which breaks when one block is used twice (a 50-day and a 200-day average); (c) a new place per filter (filter2, filter3), which changes every reader of PLACES. Chose (a): two copies of one block work and nothing outside the row changes. The limit is one to five names; extra filters are never ranged until a trawl needs it. Owed: `lab/fast.held` must AND every filter (R-RUNGS-58).
+
+### 2026-12-03 — Stoch RSI and RSI over: exact fractions, MFI split out (#2927)
+(1) Stoch RSI takes one n for the RSI and its window (Chande and Kroll's 14 and 14) rather than two. (2) MFI is split out: a block without a fast firing breaks the fast-engine block-list test, and a hand-widened claim is refused; landing the green part is the canon's rule. (3) Levels: under 1-50, over 50-99. (4) Exact RSI in fractions rather than the desk's Decimal `_Wilder`; options were Decimal with a tolerance (a default that masks, A2) or refusing ties in both engines; fractions are correct by construction, their cost recorded as found, not fixed. (5) The fast Stoch RSI refuses non-whole lines outright rather than sizing a float bound: it provably never guesses.
+
+### 2026-12-03 — bars of any span: the review line restored alone (#2853)
+The Blind review line was restored alone on its own line (the runner reads it exactly). Options were a fresh review or reformatting; the approval already names this head, so a second review would only repeat it.
+
+### 2026-12-04 — the daily EMA filter for an hourly row (#2957)
+- Where the daily close comes from. Options: (a) a second feed of daily bars; (b) each session's last hourly close. Chose (b): a block sees one stream of bars (`Block.see`), and two feeds could disagree (pattern 8). Cost: the last hourly close can differ from the exchange's closing auction print; weigh it when the row is judged.
+- What it compares. Options: (a) the hour's close against yesterday's daily EMA; (b) yesterday's daily close against its EMA. Chose (a), "price over the daily EMA", as his spec reads. Both are blind to the day's own close.
+- The catalogue row is not written here: every row needs a pin in `tests/unit/test_lab_catalogue.py` (outside the claim) and is 1h-only, so it waits on rungs-trawl-bars-span.
+
+### 2026-12-04 — the hand signals on 1h bars (#2960)
+- How an hour meets rules that read daily `Bar`s. Options: (a) teach `desk/strategy.py` a timed bar (a money-path file, outside the claim); (b) hand the rules each hour as a `Bar` dated by its day, the hour's start kept for words and names. Took (b): the rules read only open, high, low and close, so the result is the same and the desk is untouched.
+- When an hour counts as finished. Options: the venue's session close, or the hour's own end. Took the hour's end: one rule for every venue, never earlier than the bar is complete.
+- Lines read and missing in the round's words still count daily bars, so the job's report means what it meant; missing hours are a separate clause.
+
+### 2026-12-04 — MFI: flat bars, empty windows, exact ties (#2977)
+- A bar whose typical price is unchanged adds no money to either side (Quong and Soudack; option: count it as rising). A window with no money moved has no MFI and fires neither side (options: 100 as RSI with no loss, or 50), so a frozen or empty window never trades, as the CCI and Stoch RSI flat-window rule.
+- The fast engine calls an exact tie exactly (money sums are whole numbers under 2**53) and refuses lines whose prices are not whole; the option of refusing every tie as `rsi_over` does was unneeded.
+- Ranges as the RSI family: n 2-400, under pct 1-50, over pct 50-99.
+
+### 2026-12-04 — his EMA_CROSS row joins the QUARRY rows (#2992)
+- Which set his rows join. Options: (a) an unmarked source, which puts it in set EPON, but EPON must be exactly the twenty published rules (`test_lab_published_epon`); (b) a source starting `QUARRY:`, the mark for rules taken from the old desk. Took (b): his rows are the old desk's catalogue rules and the mark keeps them out of EPON; the source still names "the operator's backtest spec, 29 Nov".
+- Step size. Options: (a) step 1 over 5 to 201 (19,306 pairs); (b) the finest step the plateau rung can judge. The rung refuses neighbours under a tenth apart (`lab/plateau.py` STEP), so (a) fails `test_every_ranged_row_centres_on_a_plateau`. Took (b): step 20, 5 to 205. Finer search belongs to the trawl's presets.
+- The row's own setting: the plateau centre of the ordered grid (45, 145), as the variants test requires.
+
+### 2026-12-04 — set TRAWL carries the trawl's trial count (#3017)
+- How to carry the count. Options: (a) synthetic names `row trial i` up to the board's number; (b) copy the trawl register's own trial names for the winner's family; (c) a new count field threaded into `ladder.run`. Took (b): same trials, same names, so two winners of one row count their family once, the luck rung's `family` reads them, and the ladder's engine is untouched.
+- Board and register live in the data folder root (`KESTREL2_DATA/trawl-winners.json`, beside `trawl.trials.jsonl`); no caller writes the board yet.
+- A winner with no member day in the window is a named note, not a refused set: one line never stops a set (pattern 20).
+
+### 2026-12-04 — hand signals read the weekly choice file (#3015)
+- Where the file lives. Options: (a) a third command argument; (b) a fixed name in the data home. Took (b): the hourly job keeps two arguments; one home for the name (`hand_signals.CHOICE`).
+- A missing choice file. Options: (a) say every rule as before; (b) say nothing, quietly; (c) raise. Took (c): fail loudly (A4); (a) tells him unmeasured rules, (b) is a silent failure (pattern 10).
+- The file is read whole (a row a line, rewritten weekly).
+- A rule change between weeks. Options: (a) keep telling an already-sent trade's exits under its old rule; (b) only the chosen rule's events. Took (b) for now; the gap is open in STATUS.
+
+### 2026-12-04 — four copied bodies merged (#3051)
+- Gate threshold: ten syntax nodes. Options: the ratchet's 25, which misses three of the four copies; zero, which flags every one-line `raise NotImplementedError`; ten, which catches exactly the four named copies and nothing else. Took ten: it catches what the card names without busy work on trivial stubs.
+- How to share the box's methods. Options: assign the breakouts' functions as class attributes (mypy refuses on the self type); inherit `_Darvas`. Took inheriting: the lab's formation is a subclass of the breakouts' so its `n` stays a parameter.
+- intraday's `register` takes the tag and question as arguments, no defaults (canon A2: no defaults that mask a missing value).

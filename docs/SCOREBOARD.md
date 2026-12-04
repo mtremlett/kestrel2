@@ -292,7 +292,28 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2735 R-MONEY-74 step 1 done: live price passed in rounds; no net behaviour change for lines without bars. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2733 R-RUNNER-442 SimCity lives the shut-market rehearsal wait. |
 | 2026-12-01 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2767 money-day-beside ticked: day record no longer names conformance's holdings. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2829 money-fees-measured ticked: London fee proven against 47 real commission reports. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2898 money-slippage-at-the-fill part: gap spread and standard error in lab.slippage. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2910 R-RUNNER-573 built: SimCity audit lock wait scenario, one scenario, one test. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2830 money-epon-room built: seven eponymous files left desk/, about 560 lines of room. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2897 restored the deep SimCity one-read timeout carry. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2931 money-hold-limits closed by one gate test. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2896 O209 zoo costs and open trades kept out of the desk's day loss. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2942 R-RUNNER-585 met: SimCity scenario for the conformance-us "no plain line" stop. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2953 money-zoo-costs-apart met: the zoo no longer spends the desk's 200-pound day-loss limit. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2971 no box ticked: `day._stand_down` passes lines to `book.collect`; one of three callers now judges gaps. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2956 R-RUNNER-586 built: SimCity scenario for the 1 Dec gateway 326 client id still held, red without the close wait. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2976 R-RUNNER-589 built: SimCity scenario, a gapped line is left out of a conformance plan, red without the emergency rule. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2978 money-incubation-side: side, yield and sold-today step landed; the profit part remains. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2987 money-zoo-costs-apart met: the mixed-day gate renamed to the box's check, no behaviour change. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2997 money-incubation-side met: incubation is a third book side with its own loss standing, none of the desk's room, loss or profit. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3042 money-copied-bodies: 3 of 4 copies merged, gate written.
 ### DATA
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2842 money-costs-calibrated ticked: 150 paper fills cost 0.2721% against the model's 0.1340%; gap named money-slippage-at-the-fill. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2788 money-gapped-collect ticked: SimCity's gap scenario holds the loss limit at collect. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2790 money-simcity-cancelled met: the cancelled-order promise now judged by every blocker and both ids. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2710 money-epon-room blocked by a second RUNGS test; nothing deleted. |
@@ -657,6 +678,13 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2585 data-monitor: stale intraday spans are now filled by the 5-minute monitor. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2605 data-unlisted-lines done: IHG corrected to London's pound line, IAD and JMGI retired; no line stays out of the sets by our own mistake. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | data-shiller-line done: the S&P 500 total return held from January 1901 (1,470 months), read through the one door. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2932 DATA data-tiers: its named check test_a_line_moves_tier_as_it_gains_or_loses_a_signal now exists and passes; box ticked.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2934 DATA data-keeper-beside-greenkeeper: keeper no longer blocked by greenkeeper's writes to the long database (O205).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2941 DATA data-ibkr-capacity: +1 studied line (3ANT), polled and on the watchlist.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed for the seven Leverage Shares ETPs.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper: ticked; the check named, no behaviour change.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2986 DATA scribe: folded six landed PRs (#2932 to #2959); documents only, no behaviour change. |
 
 ### LADDER (until 13 November; since then GRID and RUNGS)
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2587 DATA keeper receipt: append-only, no replace, readers never refuse the keeper. |
@@ -667,6 +695,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-13 | 4 of 7 | 1096 | 266 | 2042 | 12 of 12 proven | green | The ladder's batch service: many cells run in turn, each result written to disk as it finishes; a bad cell recorded and the rest carried on, a failed cell tried again next time, and a stopped batch taking up where it stopped. Four contract tests seen failing first; sixteen deliberate breaks driven, fifteen caught (the one left, forcing each line to disk, no test can see); a blind review, nothing blocking, its two findings fixed. |
 | 2026-11-13 | 4 of 7 | 1162 | 283 | 2125 | 14 of 14 proven | green | The ladder keeps a result by what made it, its code and every bar it read, and runs a cell again only when one has changed: a corrected bar re-runs only the windows that read it. One contract test seen failing first; nineteen deliberate breaks driven, thirteen caught, then a count of the rule's real runs added and the five it should catch all caught; a blind review, its one blocking finding (the same gap) fixed. |
 | 2026-11-13 | 4 of 7 | 1190 | 410 | 2264 | 14 of 14 proven | green | The ladder's first rung: a strategy passes a line when thirty or more trades, sized and filled as the desk would with its stop at the pretend broker, average two standard errors above nothing after the broker's costs. It passed a planted edge and failed no edge on every history tried, and fails an edge the costs eat. Five contract tests; thirty-five deliberate breaks over two rounds, all caught but two that cannot differ; a blind review, its two blocking findings fixed. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2932 DATA data-tiers ticked: its named check now exists and passes. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2934 DATA keeper no longer blocked by the greenkeeper's writes to the long database (O205). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2941 DATA +1 studied line (3ANT), polled and on the watchlist. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper ticked; no behaviour change. |
 
 ### PAPER
 
@@ -881,6 +915,14 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2702 grid-his-22 not yet ticked: `rulebook.held_cells` gives his 22 lines by the 28 nameable daily rules; variants remain. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2814 GRID grid-trawl-tune95 ticked: workers' ceiling 95% of memory, load never stops the pass. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2921 grid-trawl-presets built: presets for the trawl, budget refused by name. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2946 grid-trawl-combos built; combos distinct, 3-5 long, within budget. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2961 grid-trawl-cell-span done; cells carry their timeframe. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2981 grid-trawl-pass built: a preset pass counts every setting as a trial before it runs. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2994 grid-trawl-board built, 2 tests, one new module. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3001 grid-trawl-eta built: a pass reports its rate and hours left. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3013 grid-trawl-generic built, generic board beside ticker winners, labelled. |
 
 ### RUNGS
 
@@ -1354,3 +1396,39 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2798 RUNGS rungs-published-specs: spec-only published rows count as wired; #2710 unblocked.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2802 PAPER paper-door-free ticked: the second order of a step no longer meets client id in use.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2783 DATA data-clash-said-once met: QQQ 27 Nov 17:55 no longer raised every five minutes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2810 PAPER R-RUNNER-454 contract half built: an ISIN line resolves under any symbol the broker lists it by.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2831 PAPER paper-zoo-readers built: reports and clearance read the zoo client as the desk's own.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2832 RUNGS rungs-family-register: easing 1's family register and its charging door built; wiring then done by the operator's session (golden unchanged).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2851 RUNGS rungs-incubation-promoted: an INCUBATE row is promoted only on its paper record and his yes.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2862 RUNGS rungs-trawl-block-ema: EMA cross, stack and close-off-EMA blocks in both engines, known answers and golden parity.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2885 RUNGS rungs-trawl-block-cci-z: CCI and z-score blocks in the spec book and the fast engine, known answers on both.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2816 RUNGS rungs-trawl-range-form: from-to-step ranges and order rules in the spec book; EMA 5-201 fast<slow = 19,306 pairs.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2911 RUNGS rungs-trawl-block-macd: MACD zero crosses and ADX filter in both engines, known answers held.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2906 RUNGS rungs-trawl-block-stops: his three stops built as walked blocks with hand-derived exits; not yet in BLOCKS (the fast test is outside the claim).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2904 RUNGS rungs-trawl-block-vwap: VWAP and anchored VWAP (session, week, swing high/low) as blocks, desk and fast engine matched.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2925 RUNGS rungs-trawl-parity-sample: big rows held to the desk on corners, published setting and quick sample in 4.6 s.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2820 DATA data-trawl-2h met: a 2h span rolls from the hour on the venue's session.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2841 DATA data-trawl-2h test: two London hours roll to one 2h bar, none crosses the close.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2852 DATA local Stooq source for the gap filler landed; nightly use pending.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2915 DATA data-keeper-beside-greenkeeper: the keeper's roll no longer rewrites the week under the long database's lock.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2917 DATA data-close-split: closing split named once, tests/unit/test_history_write.py.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2920 DATA keeper: the ten studied lines polled, floors computed from the list (37 lines).
+
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2923 RUNGS rungs-trawl-block-supertrend: SuperTrend up and down blocks held to the desk's supertrend_10_3 on the golden data.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2929 RUNGS rungs-trawl-combo-spec: a row of 3 to 5 filters, all of which must hold, parses and trades through the desk's engine.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2927 RUNGS rungs-trawl-block-stoch-mfi: Stoch RSI and RSI over land in both engines, exact and blind-reviewed; MFI remains (needs lab/fast.py).
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2893 PAPER paper-morning-card-honest ticked: before the day's check the morning card says it is not checked yet, never NOT ready.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2912 PAPER paper-conformance-beside-zoo BLOCKED: route (c) rejected by blind review again; route (b) named (R-PAPER-51).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2916 PAPER paper-pnl-one-figure built: the hourly Day figure is the day record's own.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2928 PAPER paper-conformance-beside-zoo interim: a fully held market is nothing done, not a failed run; route (c) still BLOCKED.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2951 PAPER desk/t212.py deleted: desk/ -172 lines, tests -102.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2957 RUNGS rungs-trawl-mtf step 1: the daily EMA filter for 1h rows, blind to its own day, in both engines (+104 lines); the row remains.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2960 RUNGS rungs-hand-hour ticked: hand signals on 1h bars, future-blind gate green (test_an_hours_signal_never_reads_a_later_bar).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2977 RUNGS mfi_under/mfi_over in both engines; rungs-trawl-block-stoch-mfi complete.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2992 RUNGS his EMA_CROSS row in the spec book, 5 to 205 step 20, plateau centre 45/145 (box open: 5 rows wait on blocks).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3017 RUNGS set TRAWL built: trawl winners enter the ladder with their family's full trial count (rungs-trawl-ladder-set).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3051 RUNGS rungs-copied-bodies: four copied bodies merged into one each, gate test added, 7 lines fewer.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3037 DATA data-bills-1901 step 1 of 2: the monthly short-rate parser landed, the store entry remains. |
