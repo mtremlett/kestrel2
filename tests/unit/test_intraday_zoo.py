@@ -16,7 +16,7 @@ import pytest
 from desk import bars, intraday, venues
 from desk.grimes import GRIMES
 from desk.intraday import ZOO, Regime, Span
-from desk.lines import Line
+from desk.lines import STUDIED, Line
 from desk.rollup import Candle
 from desk.spans import Five
 from desk.strategy import STRATEGIES, Action
@@ -80,11 +80,14 @@ def test_the_zoo_is_thirty_three_machines_over_every_regime_and_none_a_candidate
     assert all(m.source for m in ZOO)
 
 
-def test_the_zoo_trades_twelve_london_lines_his_leveraged_three_too_and_seven_us_all_isa() -> None:
+def test_the_zoo_names_every_studied_line_the_master_marks_isa_none_other() -> None:
     lines = intraday.zoo_lines()
+    studied = {ln.symbol for ln in STUDIED if ln.isa is True}
+    assert studied and {ln.symbol for ln in lines} >= studied
+    assert not {ln.symbol for ln in STUDIED if ln.isa is not True} & {ln.symbol for ln in lines}
     london = [line for line in lines if line.venue == "LSE"]
-    assert len(london) == 12 and all(line.isa for line in london)
-    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} == {
+    assert all(line.isa is not False for line in london)
+    assert {(ln.symbol, ln.leverage) for ln in london if ln.leverage > 1} >= {
         ("3LGO", 3),
         ("2MU", 2),
         ("5QQQ", 5),
@@ -99,6 +102,7 @@ def test_a_line_the_master_marks_not_isa_never_reaches_the_zoo(
     plain = intraday.zoo_lines()[0]
     banned = dataclasses.replace(plain, symbol="NOISA", isa=False)
     monkeypatch.setattr(intraday, "TRADED", (plain, banned))
+    monkeypatch.setattr(intraday, "STUDIED", ())
     assert intraday.zoo_lines() == (plain,)
 
 
