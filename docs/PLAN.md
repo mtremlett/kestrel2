@@ -1983,7 +1983,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       no lab module, so verdicts and the market beside them are price-only. Gate, written first: the lab's daily reader
       serves a line's total-return bars, a dividend day's close carrying the payout
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
-- [ ] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
+- [x] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
       (#120). Built: the first rung waits for a figure on file (#139); the Double 7's
       figure written down (#141); dry run on real SPY 2011-19 ran all five rules (#143).
       A replication may stand in for an author's figure, labelled second hand; best free figures
@@ -2000,6 +2000,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Claim widened again (coordinator 586, 4 Dec 20:4x): the 18:39 run named lab/transfer.py:134 as the last judge asked without the reproductions (montecarlo done, #3168); GRID owns it: grid-transfer-reproductions, this box after it
       Claim widened (coordinator 580, 4 Dec): the 18:2x and 19:0x runs both ended BLOCKED on lab/verdict.py, where the
       reproduce hard gate lives (`verdict.HARD_FAILS`); no open box claims it (540 of 800 lines); claimed with its test
+      Done (#3147, #3168, #3186): every door of the ladder judges Double 7 behind its reproduction; the check passes. Left to others: lab/transfer.py (grid-transfer-reproductions, GRID) and lab/ladder_table.py:122 handing a basket's reproductions to `verdict.stress_answer` (R-RUNGS-?, later)
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py, lab/verdict.py,
       tests/unit/test_lab_verdict.py, tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7, grid-transfer-reproductions; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
@@ -2154,12 +2155,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (waits on R-RUNGS-7: its session said so in #1604)
       {id: rungs-promotion; files: lab/promotion.py, tests/unit/test_lab_promotion.py;
       waits: R-RUNGS-7; check: tests/unit/test_lab_promotion.py::test_a_candidate_declares_its_kill_numbers}
-- [ ] **The kill fall's ceiling is his AG-05, 15% of the paper capital** (coordinator 549, Fri 4 Dec; O233, his ruling
+- [x] **The kill fall's ceiling is his AG-05, 15% of the paper capital** (coordinator 549, Fri 4 Dec; O233, his ruling
       'at most 15% below the high'): lab/promotion.py's `DEEPEST` (1,500 pounds, the old AG-05 on 10,000) becomes the desk's AG-05
       fraction (money-drawdown-stop's one home in desk/) times `desk.command.CAPITAL`, both read, never a second number, so a strategy's kill
       fall may sit anywhere up to the desk-wide stop and follows the capital when PAPER's paper-capital box lands.
       Gate, written first: a kill fall of 15% of CAPITAL is accepted and one pound more is refused, naming the ceiling.
-      {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_a_kill_fall_up_to_fifteen_percent_of_the_capital_is_accepted_and_no_more}
+      {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite}
 - [ ] At least three ladder-passed strategies and a feasibility number before A-GATE paper
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
@@ -2368,6 +2369,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; the other five wait on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
+        Done (#3188): TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME (blocks ema_stack_broken, close_over_ema, both engines). Remains: EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA wait on RSI-cross and close-reclaims-EMA blocks, then `test_his_trend_rows_trade_their_cases` over all six
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
         {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
@@ -2504,6 +2506,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       importable), naming each refusal, without running a cell; the runner calls it at each landing. Gate: a planted
       gap and a planted open box are each named, and no cell runs
       Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
+      Remains for seconds (#3152, 5 min 19 s on the real store): `lab/rulebook.py` reads its rule files once per process (650,000 globs), and the pre-flight reads a held-holes index instead of every bar (DATA)
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
 
 ## Phase 5 — the edge

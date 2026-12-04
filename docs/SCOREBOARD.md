@@ -1460,3 +1460,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3113 RUNGS rungs-hand-one-message: hand signals arrive as one short message a round, one line a ticker. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3116 RUNGS rungs-reproduce (a step): the first published result reproduced on the real store, Double 7's on SPY 1993-2007, 153 trades of the book's 153, once its average is warmed by the index. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3132 RUNGS rungs-total-return: the ladder's daily bars are total return, one line of product, one gate. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3147 RUNGS rungs-reproduce (a step): the ladder warms Double 7's reproduction from the index; stress and regime take a rule's reproductions. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3150 RUNGS rungs-capital-any: the ladder's eight test files pass at his 234,000 pot as at 10,000; a share dearer than a fifth of it is refused. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3152 RUNGS rungs-epon-preflight-seconds step 1: EPON's refusals named in one call, no cell run; seconds owed (5 min 19 s on the real store). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3168 RUNGS rungs-reproduce (a step): Monte Carlo judges Double 7 behind its reproduction; transfer is GRID's. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3174 RUNGS rungs-kill-fall-ag05: the kill-fall ceiling reads the desk's AG-05 share (15%) of the capital. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3186 RUNGS rungs-reproduce: Double 7 judged behind its reproduction at every rung of the ladder; the box's check written and green. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3188 RUNGS his trend rows 3 of 6 (TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME added), two blocks in both engines. |
