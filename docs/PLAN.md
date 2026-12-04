@@ -759,7 +759,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Step 2 (#3067): order recorded, no code. Remains: side-aware restop.move (a zoo-held line's stop moves, the desk's untouched), then Order carrying the rule's level, then each rule in desk/intraday.py declaring one; behind money-fees-measured.
-      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096): one card naming the ten `stop_under` callers first. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
+      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096) and twice more on the same wall (doctor: real loop, 18:57 4 Dec). Ruled (coordinator 579): `orders.stop_under(line, price)` stays as it is, the 10% floor every caller keeps; the zoo's rule level is a new function in desk/orders.py whose floor is stop_under, called only on the zoo's path, so the RUNGS stop study is never touched; SimCity's promises and the emergencies that pin a zoo buy's stop at 10% are claimed here. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, desk/simcity_checks.py, desk/simcity_night.py, desk/simcity_fills.py, desk/emergency.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, tests/unit/test_simcity_gaps.py, tests/unit/test_emergency.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
       least 3 pounds, a US one at least 1 dollar), so a one-share zoo trade of IITU (34.66) pays 6 pounds a round trip,
@@ -1307,7 +1307,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       deliberate breaks of the money path: each by its result, or "not built" when it is not, never left out.
       Gate, written first: a night's line missing any of the four names is refused by the test
       {id: money-deep-line-names-all; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_the_deep_line_names_stress_calibration_round_trip_and_breaks}
-- [ ] **A fall of 15% from the high refuses every new entry** (O233 (2), his ruling 4 Dec 11:5x, coordinator 547; AG-05
+- [x] **A fall of 15% from the high refuses every new entry** (O233 (2), his ruling 4 Dec 11:5x, coordinator 547; AG-05
       as amended: "at most 15% below the high", "limit drawdown with excellent use of stops"): on paper a fall from the
       book's highest point is told to him only (desk/day_told.py PEAK_FALL, a fixed 1,500 pounds) and never stops a buy
       (test_risk.py's drawdown test). The fall becomes a share of the one capital in orders.Settings (15%, 35,100 pounds
@@ -1315,7 +1315,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       high is already summed, and the one pre-trade gate refuses every new desk entry while the fall is at or past it;
       stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
       Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
-      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Remains: gate refusal (`_within_fall` in orders_parts2.py: 1499 passes, 1500 refused, sales pass), re-pin the golden with its DECISIONS entry, retire PEAK_FALL. #3130 stopped on tests/unit/test_simcity.py (a day's work needs 20 trips; the gate leaves 8: plant that run with its fall under the limit, the intent kept, never a lower count) and desk/day.py (passes settings to `_peak_fall`): both claimed (coordinator 569). {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
+      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Step 2 done (#3130: `_within_standing` in orders.py refuses a buy at 1500, 1499 passes, sales pass; golden re-pinned with its DECISIONS entry; PEAK_FALL retired; test_simcity planted under the limit). {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not}
 - [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
@@ -1957,6 +1957,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       loosening a margin
       Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
       lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
+      Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; remains: R-RUNGS-61 (ladder hands the warm bars), R-RUNGS-62 (stress/regime/montecarlo/transfer pass reproductions), then the check
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py,
       tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
@@ -2410,7 +2411,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       message. Read-only as before (it places nothing). Gate, written first: the named check, failing on a fourth
       line, on 'bought', and on a message with no bar moment
       {id: rungs-hand-short; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment}
-- [ ] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
+- [x] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
       3x"; supersedes rungs-hand-short's three-line form): each round sends ONE message, first line "🧪 Signals HH:MM"
       (🧪 = not proven, a paper test), then one line per ticker, exactly "<ACTION> <TICKER> <price>", e.g. "BUY  3LGO £69.42",
       "SELL 3AMD £1.73", "TP1  IUSU £8.54": no stop, no targets, no rule name, no 'zoo', no bar date, no leverage mark. A ticker
@@ -2429,7 +2430,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the one-line form (O239), labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
       {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
-- [ ] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
+- [x] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
       his 11:5x ruling): with the desk's one CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
       that prices a share 999x to exceed 'the room of 2000 pounds' (a fifth of the old pot) fits a fifth of 234,000; the
       golden, known-answer, liquidity, basket, spec and verdict tests size on the pot. Each fixture derives its figure from

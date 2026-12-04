@@ -1,10 +1,14 @@
 """keeper_live: a line with no one-minute history yet is started from IBKR, not a failure."""
 
-from datetime import datetime, timedelta
+import sqlite3
+import time
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, keeper, keeper_live, live
+from desk.bars import Five, Source
 from desk.lines import Line
 from desk.spans import Timed
 
@@ -56,3 +60,19 @@ def test_a_line_the_broker_has_no_definition_for_is_untradeable_not_a_miss(tmp_p
 
     words, stale = keeper_live.minute_round(hot, (line,) * 2, now, ask)
     assert stale == [] and "untradeable: IDTL" in words
+
+
+def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder(
+    tmp_path: Path,
+) -> None:
+    """A writer holding the hot database's lock never holds the roll: it reads the hot week as
+    its WAL snapshot and ends at once with the bars copied (17 rounds hung on 4 Dec)."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(Line("BBB", "LSE", "GBP", 1), (Five(now, price, price, price, price, 1),))
+    with closing(sqlite3.connect(hot, timeout=0)) as second:
+        second.execute("BEGIN IMMEDIATE")  # a second writer in flight on the hot database
+        began = time.monotonic()
+        assert keeper_live.roll(hot).startswith("roll: 1 bars")
+        assert time.monotonic() - began < bars.WAIT
+        second.rollback()

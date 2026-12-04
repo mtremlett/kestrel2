@@ -776,3 +776,20 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - Events a zoo rule says. Options: BUY and SELL only; the hand rules' BUY, TP1-3, STOP and SELL. Took the full set: one engine and one form (A1.2), and a buy followed by hand needs its stop told.
 - Spans. Options: daily and 1h; daily only. Took daily only: the zoo's daily rules are written for daily bars.
 - A zoo rule equal to the chosen one. Options: say both; drop the zoo copy. Took dropping it: one signal said once.
+
+### 2026-12-04 — hand signals, one message a round (#3113, O239)
+- A stop hit reads SELL at the trail price (options: a STOP action, or SELL). SELL: the box forbids the word 'stop' and he acts on it as a sell.
+- A rule's own SELL is priced at its bar's close (options: no price, the close). The close: the line form needs a price and it is the bar the rule exits on.
+- Prices to the penny at or over 1, four places under 1 (was four under 10), matching his examples.
+- One ticker, several actions: SELL > TP3 > TP2 > TP1 > BUY decides its one line (an exit is the most urgent).
+- The first line's time is the UK clock, as he reads it.
+- Hidden lower actions (a BUY beside a SELL) are recorded as told, never shown later (options: hold back for a later round, or count told). Told: a stale BUY re-sent later would mislead. Review: non-blocking.
+- rungs-hand-short's test keeps its name, now pinning the one-line form; repointing its check is R-RUNGS-60.
+
+### 2026-12-04 — Double 7's reproduces, warmed by the index (#3116)
+- Does 140 trades against 153 reproduce? Options: (a) yes, returns agree; (b) no, by the module's rule (margins fixed 14 Nov, never moved after a run). Took (b) and found the mechanism: warmed as the author's was, every number lands inside. Check: test_a_figure_is_missed_by_a_hair_and_met_on_its_edge.
+- How to warm the average. Options: (a) pass the filter in the first 200 days (special case, refused); (b) splice the index into SPY's bars (a false second history, refused); (c) a figure names its warm line, scaled at the join inside `reproduce`. Took (c). Check: test_the_authors_own_figure_is_reproduced_counted_as_the_author_counted.
+- Enter the figure now though the ladder cannot yet hand its warm bars. Took entering: EPON must not judge Double 7's before its result is reproduced. Check: test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_rung_answer.
+
+### 2026-12-04 — total return in the one daily reader (#3132)
+- Where to switch to total return: (a) the one daily reader every ladder caller shares, or (b) each set and caller. Took (a): one door, one owner (A4). Holes and the pound stay as-traded: a hole is a missing session and the pound pays no dividend. Check: test_the_daily_reader_serves_total_return_bars.
