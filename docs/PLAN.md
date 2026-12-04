@@ -369,7 +369,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 557, Fri 4 Dec: its old check passed on main, so the runner never handed it out; re-cut to the next
       remaining step, DATA's own: the US 1h anchor decided by rule in DECISIONS with its Check:, then the two-store daily
       read; the 5-minute job and hourly table are the runner's)
-      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py; waits: 2026-11-29; check: tests/unit/test_spans.py::test_a_us_hour_bar_is_anchored_where_the_archive_starts_it}
+      (coordinator 581, Fri 4 Dec, re-cut after 4 endings without a tick, the last BLOCKED on lab/history_bars.py:
+      DECIDED, the US 1h anchor: the archive never writes a US hour (it starts one at :30, the store marks the UTC
+      hour; refused in its words, tests/unit/test_archive.py's intraday pull test); a US 1h cell is filled only by
+      rolling its twelve five-minute bars. The two-store daily read is MET on main: lab/history_bars.py reads
+      market_history.db alone through desk.bars.daily (#2853, #3132), so no lab/ step is left. What is left, DATA's
+      own: the ruling in DATA's part of docs/DECISIONS.md with its Check:, and the check below, written first: a
+      stale US 1h cell, the archive planted to answer, is filled from its five-minute bars and the archive is never
+      asked for it. Model: sonnet)
+      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
 - [x] Derived spans rolled, never fetched: 15m, 30m, 1h and 4h rolled from five-minute bars and 1wk from daily,
       into the history database as `rollup:<from>` on every keeper round, so they are as fresh as their base;
       a rolled bar that differs from a held one is a FAULT, never a silent overwrite (canon B3)
