@@ -147,8 +147,9 @@ def polled_round(
     return words, len(mine), refusals
 
 
-NEW = (  #: every span the short database holds, its bars from a moment on that the long one lacks
-    "SELECT b.* FROM hot.held h JOIN hot.bar b ON b.venue = h.venue AND b.symbol = h.symbol"
+NEW = (  #: every span the short database holds, its bars from a moment on that the long one lacks;
+    # CROSS JOIN fixes the order: held lines first, each searched by key (unfixed, it scanned all)
+    "SELECT b.* FROM hot.held h CROSS JOIN hot.bar b ON b.venue = h.venue AND b.symbol = h.symbol"
     " AND b.span = h.span AND b.at >= ? WHERE NOT EXISTS (SELECT 1 FROM main.bar d WHERE"
     " d.venue = b.venue AND d.symbol = b.symbol AND d.span = b.span AND d.at = b.at AND"
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
