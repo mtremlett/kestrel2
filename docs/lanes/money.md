@@ -753,3 +753,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-04 - a monthly line is a lone bar a month, 20+ days apart (money-faber-month-end, #3040)
 - Options: read the line's declared cadence (the rule's interface lacks it), or recognise a monthly line point-in-time as a lone bar in its month with a gap of 20+ days from the previous bar. Taken the latter: no interface change. A daily series with a 20+ day hole after a one-bar month would be misread; judged negligible. Nit: a holed daily line's first bar back is judged tentatively as a month-end.
+
+### 2026-12-04 - the Donchian rules derive from a non-book `_Channel` (money-copied-bodies, #3042)
+- Options: inherit the book rule `_Breakout`; composition; a private template. Taken the template: the first review showed inheriting the book rule made the fit rung skip breakout_20_10 and shrank the fade's tape key.
+- The eponymous_breakouts pair is the kept original; its copy is lab/block_box.py (RUNGS, R-MONEY-88). Tape keys of rules reaching desk/strategy.py change once, so held tapes recompute.
