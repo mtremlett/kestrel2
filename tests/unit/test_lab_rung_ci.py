@@ -148,6 +148,8 @@ def test_a_trade_must_clear_the_bills_rate_for_its_days_held() -> None:
     assert rung_ci.RUNG.read(first)[0] is Answer.PASS  #: clear of nothing
     months = {date(2001, m, 1): Decimal(6) for m in range(1, 13)}
     assert rung_ci.bills((buy, sale), months) == Decimal("0.06")
+    edge = {date(2001, 1, 1): Decimal(365), date(2001, 2, 1): Decimal(730)}  #: 1% and 2% a day
+    assert rung_ci.bills((date(2001, 1, 30), date(2001, 2, 2)), edge) == Decimal("0.04")
     answer, why = rung_ci.cleared(first, months)
     assert answer is Answer.FAIL and "beyond the bills" in why, why
     low = {month: Decimal(1) for month in months}

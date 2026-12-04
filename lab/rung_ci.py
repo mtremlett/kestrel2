@@ -102,8 +102,8 @@ def bills(held: tuple[date, date], months: Rates) -> Decimal:
 
 def cleared(first: rung.Verdict, months: Rates) -> tuple[Answer, str]:
     """THE CASH HURDLE (R-MONEY-65): the interval read on what each trade made BEYOND the bills
-    over its own days held, so a rule earning less than cash is never PASS. The loss planted at a
-    stop (G2) is taken beyond the bills of the trade that planted it."""
+    over its own days held, so a rule earning less than cash is never PASS. The one loss planted
+    (G2) is the lowest of the stops' losses, each beyond the bills over its own trade's days."""
     if first.answer in (Answer.FAULT, Answer.THIN):
         return _judged(first)
     beyond = [p.gain - bills(p.held, months) for p in first.trades]
