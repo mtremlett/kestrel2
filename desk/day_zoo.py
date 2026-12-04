@@ -39,9 +39,9 @@ ZOO_ATRS, ATR_DAYS = (
 def zoo_level(bars: Sequence[Bar]) -> Decimal | None:
     """THE ZOO RULE'S OWN STOP (his 3 Dec: ATR, not a blind 10%): 2 ATR(14) of the line's bars
     under the last close, the ATR the mean true range of the last 14; None while the bars are
-    too few or the level would not be above zero. Only the zoo's path asks (SimCity's money path
-    never runs the zoo); `size` keeps the 10% (orders.stop_under) as the
-    floor, so it only tightens."""
+    too few or the level not between zero and the close (a flat line has no ATR).
+    Only the zoo's path asks (SimCity's money path never runs it); `size` keeps the 10%
+    (orders.stop_under) as the floor, so it only tightens."""
     if len(bars) <= ATR_DAYS:
         return None
     ranges = [
@@ -49,7 +49,7 @@ def zoo_level(bars: Sequence[Bar]) -> Decimal | None:
         for a, b in zip(bars[-ATR_DAYS - 1 : -1], bars[-ATR_DAYS:], strict=True)
     ]
     level = bars[-1].close - ZOO_ATRS * sum(ranges, Decimal(0)) / ATR_DAYS
-    return level if level > 0 else None
+    return level if 0 < level < bars[-1].close else None
 
 
 def _yields(

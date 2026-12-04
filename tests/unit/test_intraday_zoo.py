@@ -242,6 +242,8 @@ def test_a_zoo_buy_rests_the_stop_its_own_rule_declares(tmp_path: Path) -> None:
     assert day_zoo.zoo_level(bars_) == Decimal(96), "ATR 2, so two of them under the 100 close"
     assert day_zoo.zoo_level(bars_[:14]) is None, "fifteen bars make the first ATR(14)"
     assert day_zoo.zoo_level([dataclasses.replace(b, high=Decimal(300)) for b in bars_]) is None
+    flat = [dataclasses.replace(b, high=b.close, low=b.close) for b in bars_]
+    assert day_zoo.zoo_level(flat) is None, "a flat line has no ATR: no level, never the close"
     line = Line("A", "LSE", "GBP", 1)
     buy = Decision("zoo_a", "A", days[-1], Action.BUY)
     sized = orders.size(buy, line, Decimal(100), Decimal(1), orders.ZOO_DAY, {}, level=Decimal(96))
