@@ -891,6 +891,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2707 R-RUNNER-582 fixed: the week's clone is fast-forwarded to main before each pass; week itself not yet restarted. |
 | 2026-11-29 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2718 R-RUNGS-54 met: chain variants resolve through the book. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2814 GRID grid-trawl-tune95 ticked: workers' ceiling 95% of memory, load never stops the pass. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2921 grid-trawl-presets built: presets for the trawl, budget refused by name. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2946 grid-trawl-combos built; combos distinct, 3-5 long, within budget. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2961 grid-trawl-cell-span done; cells carry their timeframe. |
 
 ### RUNGS
 
