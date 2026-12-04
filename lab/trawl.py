@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -90,15 +92,43 @@ def opened(register: Path, question: str) -> None:
         trials.ask(register, question)
 
 
+def hours_left(done: int, total: int, seconds: float) -> float | None:
+    """The hours the cells not yet done will take at the rate so far; None before any is done."""
+    return (total - done) * seconds / done / 3600 if done and seconds > 0 else None
+
+
+def tick(progress: Path, line: Line, cells: int, now: float, total: int) -> str:
+    """Mark a ticker finished in the pass's progress folder (an empty file named for its venue,
+    symbol and cells: one writer a name, so workers never share a write, and a ticker run
+    twice is one mark) and say the pass's cells done, rate and hours left (A4). The start
+    is the folder's own `start` file. Cells kept by an earlier pass finish fast and count,
+    so a resumed pass reads hopeful."""
+    (progress / f"{line.venue}.{line.symbol}.{cells}").touch()
+    marks = [
+        int(mark.name.rsplit(".", 1)[1]) for mark in progress.iterdir() if mark.name != "start"
+    ]  # bounded: one mark a ticker, the folder made anew each pass
+    done, seconds = sum(marks), now - (progress / "start").stat().st_mtime
+    left = hours_left(done, total, seconds)
+    rate = f"{done / seconds:.2f} cells/s, {left:.1f} h left" if left is not None else "no rate yet"
+    return f"trawl {progress.stem}: {done}/{total} cells, {rate}"
+
+
 def work(
-    path: Path, kept: Path, cells: Mapping[Line, tuple[Cell, ...]], lines: Sequence[Line]
+    path: Path,
+    kept: Path,
+    cells: Mapping[Line, tuple[Cell, ...]],
+    progress: Path,
+    lines: Sequence[Line],
 ) -> None:
     """A worker's work: each ticker's bars read once from the history database at path, its
-    cells run on them, each outcome kept in the ticker's journal as it finishes."""
+    cells run on them, each outcome kept in the ticker's journal as it finishes, and the
+    pass's progress said after each ticker."""
     read = sweep.reader(path)
+    total = sum(len(made) for made in cells.values())
     for line in lines:
         sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
         batch.run(cells[line], read, sweep.journal(kept, line))
+        sys.stderr.write(tick(progress, line, len(cells[line]), time.time(), total) + "\n")
 
 
 def home(kept: Path, preset: presets.Preset) -> Path:
@@ -124,8 +154,13 @@ def run(
         trials.enter(register, question, names)
     mine = home(kept, preset)
     mine.mkdir(parents=True, exist_ok=True)
+    progress = mine.with_suffix(".progress")
     with sweep.alone(mine):
-        return go(list(made.cells), partial(work, path, mine, made.cells))
+        if progress.exists():
+            shutil.rmtree(progress)  # an earlier pass's marks, cleared under the lock
+        progress.mkdir()
+        (progress / "start").touch()
+        return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
 def main(argv: Sequence[str]) -> None:

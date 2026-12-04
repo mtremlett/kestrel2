@@ -1494,7 +1494,7 @@ his PC with the desk's own client id (222), never 4001.
       held line, so it fails on the pretend broker's fake door
       BLOCKED (#2789, 1 Dec; #2912, 3 Dec): routes (a) and (c) rejected by blind review (c needs desk/placing.py); interim landed (#2928): a market whose every plain line the desk holds ends nothing done, not a failed run; remains: route (b), a typed list of the zoo's lines conformance avoids (R-PAPER-51)
       {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
-- [ ] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
+- [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
       desk's gate rightly refuses and the round names a fault that is the market, never the broker (pattern 20).
@@ -1504,7 +1504,7 @@ his PC with the desk's own client id (222), never 4001.
       close while MSTR traded 71.85, so the 1-share buy filled and its stop sold at once (71.79); the account read
       0 -> 0 and conformance's kill switch went on (Unprotected): every conformance run stops until this lands
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
-- [ ] Conformance never draws a line with no price of today (coordinator 504, Thu 3 Dec): at 15:24 the store held
+- [x] Conformance never draws a line with no price of today (coordinator 504, Thu 3 Dec): at 15:24 the store held
       no MSTR bar of today (the keeper's 15:00 US round kept 0 of 9 lines), so `plan` had no live price and sized
       the stop at 75.573 from the 83.97 close; the 1-share buy filled at 71.85, its stop sold at once (71.79), the
       place failed Unprotected and conformance's kill switch went on (trades-us-20261203-1524.csv). A line whose
@@ -1513,7 +1513,7 @@ his PC with the desk's own client id (222), never 4001.
       path as a line under its stop (#2865); the fixtures of test_conformance*.py that plan a run are given a
       price of today, never loosened (SimCity's are money-simcity-price-of-today's)
       {id: paper-conformance-no-price; after: paper-conformance-stale-stop, money-simcity-price-of-today; files: desk/conformance_parts.py, tests/unit/test_conformance.py, tests/unit/test_conformance_soak.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance.py::test_a_line_with_no_price_of_today_is_never_drawn}
-- [ ] Conformance always progresses: one line's fault never stops every run (his Thu 3 Dec: "you must goal and
+- [x] Conformance always progresses: one line's fault never stops every run (his Thu 3 Dec: "you must goal and
       loop on conformance trades across uk and us until we have a consistent run of green trades with no issues ...
       how can we mechanically ensure conformance trades always progress and proceed"). At 15:25 Thu 3 Dec MSTR's
       1-share buy filled and its stop sold at once; the broker's account read 0 -> 0, the send path called it
@@ -1919,10 +1919,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       rejected). Root fix in the register, never a threshold; golden re-pinned with the reason (B5)
       (#2832 built `trials.family` and `deflated.judge_family`; golden unchanged; verdict wiring owed, see DECISIONS 3 Dec)
       {id: rungs-family-register; files: lab/trials.py, lab/deflated.py, lab/verdict.py, lab/ladder_parts.py, lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_deflated.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder*.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_deflated.py::test_a_cells_luck_counts_every_variant_its_family_ever_ran_abandoned_sets_included}
-- [ ] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
+- [x] Easing 2 as registered (O193; DECISIONS R-RUNNER-225 "the pooled basket is what is judged"): the basket row
       decides promotion, with its retail rung (easing 4); a line alone promotes nothing. Today the basket is
       published but cells decide (lab/basket.py UNRUN). Golden re-pinned with the reason (B5)
-      {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
+      {id: rungs-basket-judged; files: lab/basket.py, lab/promotion.py, lab/verdict.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-family-register; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing}
 - [x] Easing 3's ladder side (O193): an INCUBATE row is promoted only on its live paper record and his yes;
       promotion reads INCUBATE today nowhere
       {id: rungs-incubation-promoted; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: rungs-basket-judged; waits: 2026-12-03; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes}
@@ -2050,15 +2050,15 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         its n-bar mean, in standard deviations), in `lab/block_oscillators.py`, fired in
         `lab/fast_oscillators.py`, the family's tables spread into `BLOCKS` and `FIRES` once, here. Gate: known answers
         {id: rungs-trawl-block-cci-z; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_cci_and_zscore_known_answers}
-  - [ ] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
+  - [x] TRAWL, Stoch RSI, MFI and RSI over: `stoch_rsi_under` and `stoch_rsi_over` (Chande and Kroll), `mfi_under` and
         `mfi_over` (Quong and Soudack; uses volume), and `rsi_over` beside `rsi_under`. Gate: known answers
-        (built #2927: `rsi_over`, `stoch_rsi_under`, `stoch_rsi_over` in both engines. Remains: `mfi_under` and `mfi_over`; the card claims lab/fast.py to spread a volumed table beside VOLUMED)
+        (built #2927: `rsi_over`, `stoch_rsi_under`, `stoch_rsi_over` in both engines; #2977: `mfi_under` and `mfi_over` in both, the volumed table spread beside VOLUMED)
         {id: rungs-trawl-block-stoch-mfi; files: lab/block_oscillators.py, lab/fast_oscillators.py, lab/fast.py, tests/unit/test_lab_block_oscillators.py; after: rungs-trawl-block-cci-z; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_mfi_and_rsi_over_known_answers}
   - [x] TRAWL, VWAP and anchored VWAP: `under_vwap` (session) and `under_avwap` anchored to the session, the week, or
         the last swing high or low (lookback n). The earnings anchor is not built: no free source of earnings
         dates (paid data after profit). Gate: known answers, and an anchor never reads a bar after its own
         {id: rungs-trawl-block-vwap; files: lab/block_vwap.py, lab/fast_vwap.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_vwap.py; waits: 2026-12-03; check: tests/unit/test_lab_block_vwap.py::test_vwap_and_avwap_anchor_known_answers}
-  - [ ] TRAWL, his three stops as blocks: `fixed_stop` (pct, his 3%), `support_trail` (n-bar low less pct, his 5 and
+  - [x] TRAWL, his three stops as blocks: `fixed_stop` (pct, his 3%), `support_trail` (n-bar low less pct, his 5 and
         0.5%) and `atr_ratchet` (ATR n, k times, stepping up by step times ATR, his 14, 2 and 1), walked with
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
         (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
@@ -2084,9 +2084,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
         is a row like any other. A single `filter` reads as before. Gate: a three-filter row buys only when all three hold
         {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
-  - [ ] TRAWL, MTF_BUYSELL_COMBO: a 1h row may filter on the daily EMA (9, 21 or 50) of the last daily bar closed
+  - [x] TRAWL, MTF_BUYSELL_COMBO: a 1h row may filter on the daily EMA (9, 21 or 50) of the last daily bar closed
         before the hour, never the day's own. Its 42 combinations are daily buy against 1h sell (EMA21, EMA50,
         RSI14) (B3). Gate: a future-blind test, the hour's decision the same with and without that day's close
+        (#2957 built `over_daily_ema`, the filter and its future-blind gate, in both engines. Remains: the MTF_BUYSELL_COMBO row (rows with
+        `filter = "over_daily_ema"`, n in [9, 21, 50], against 1h `close_under_ema` n in [21, 50] and `rsi_over` n 14); a card claiming
+        lab/catalogue.toml and tests/unit/test_lab_catalogue.py, after rungs-trawl-bars-span; his 42 does not divide into 3 x 3, take the RSI sell levels from the ranges sheet)
         {id: rungs-trawl-mtf; files: lab/block_daily.py, lab/blocks.py, lab/fast.py, lab/catalogue.toml, tests/unit/test_lab_block_daily.py; after: rungs-trawl-bars-span, rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_daily.py::test_an_hour_never_reads_its_own_days_close}
   - [ ] TRAWL into the ladder: a ladder set TRAWL reads `trawl-winners.json`. Each winner goes through every rung with
         its trial count carried from the trawl, so its luck bar is the trawl's, never one (B6, LAD-12). Gate: a
@@ -2113,7 +2116,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       3600 s 08:00-22:00 with the session environment's Telegram keys; the record makes the hourly reruns silent.
       Gate: a fixture database of two lines, one lacking, sends the one line's events once over two runs
       {id: rungs-hand-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-levels; check: tests/unit/test_lab_hand_signals.py::test_two_runs_send_each_event_once_and_name_a_missing_line}
-- [ ] **HAND SIGNALS, one rule a line, measured** (his 3 Dec ask: "we need a strategy for each ticker ... i need
+- [x] **HAND SIGNALS, one rule a line, measured** (his 3 Dec ask: "we need a strategy for each ticker ... i need
       this for all the tickers"; B2, B4, B6; not a ladder promotion, it trades nothing): `lab/hand_choice.py`
       judges each hand rule on each WATCHLIST line through the ladder's own cell, first rung and folds (the desk's
       costs, `folds.judge`), walking forward: at each fold the rule best IN-SAMPLE is chosen and judged on the fold
@@ -2129,11 +2132,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       events come only from its chosen rule, naming it and its out-of-sample figure, still ending "machinery,
       unjudged: not advice"; a line with no rule says no BUY. Gate: a fixture choice of one rule silences the others
       {id: rungs-hand-choice-door; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-choice, rungs-hand-door; check: tests/unit/test_lab_hand_signals.py::test_a_line_is_told_only_its_chosen_rules_events}
-- [ ] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
+- [x] **HAND SIGNALS, the hour**: the same rules and levels on each WATCHLIST line's 1h bars, as the trawl reads
       spans, so a day like 3ANT's +43% is seen inside the day; the words say "1h". Gate: an hour's BUY uses only
       bars closed by that hour (B3, future-blind)
       {id: rungs-hand-hour; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-door, rungs-trawl-bars-span; check: tests/unit/test_lab_hand_signals.py::test_an_hours_signal_never_reads_a_later_bar}
-- [ ] **HAND SIGNALS, the 9/21 cross** (his 3 Dec ask: "add the 9/21 EMA cross as a fourth rule"): the hand
+- [x] **HAND SIGNALS, the 9/21 cross** (his 3 Dec ask: "add the 9/21 EMA cross as a fourth rule"): the hand
       signals say the desk's 9/21 exponential cross (`ema_9_21`, declared in the desk's strategy list beside his three,
       its source already named in the zoo's list, which has traded it one share as a MACHINERY TEST since 21 Nov)
       as a fourth rule: BUY on the close where the 9-day average first closes over the 21-day, SELL where it closes

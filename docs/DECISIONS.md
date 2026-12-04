@@ -3409,6 +3409,51 @@ slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slo
 13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
 each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
 
+## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
+
+His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
+reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
+30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
+short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
+registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
+overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
+Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
+read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
+and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
+only the full card (every gate passed, no graded FAIL, at most two WEAK); a basket short of it with no hard fail,
+its after-cost mean at least one standard error above nothing and its stress within the limit (easing 3's own bar,
+unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung say. Still said as they are: a
+negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
+(FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
+(easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
+record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
+('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
+planted among the stops the same test fails.
+
+## 3 Dec - easing 2 as registered: the basket's row decides, asked every rung a line is asked (RUNGS lane, rungs-basket-judged)
+
+Registered 16 Nov (R-RUNNER-225, easing 2, his yes): "the pooled basket is what is judged". Audited (O193): the
+basket was published, but its row said one word unrun ("ladder"), and promotion took any line's row. Easing 2 changes
+WHAT is judged, never WHICH rungs. #2854 tried this three times and was stopped (A8): its basket was asked a list of
+rungs kept by hand (pattern 18), which missed the plateau rung and the seven rung modules' (`ladder_parts._declared`).
+Options: (a) a list of the basket's rungs kept in `lab/basket.py`; (b) the ladder hands the basket each rung it ran
+and the basket asks whatever it is given; (c) the basket is asked what a line is asked, read from where each rung is
+declared, and lists unrun each it is not handed. Chosen (c): (a) is #2854's fault; under (b) a rung not handed is
+passed in silence. `basket.asked()` reads `deflated.OWN`, `verdict.HARD`, `SCORED` (the retail rung among them),
+`HARD_FAILS`, the plateau (named as `verdict.judge` names it) and `rung.found`; a test pins it to a judged line's
+rungs, plus retail, so a rung added to the ladder is asked of the basket or the check is red. The basket reads its
+own (first, luck, deflated, yearly) from its pooled trades and retail from its market; the rest (`basket.handed()`)
+the ladder hands as a frozen `basket.LadderRungs`, which refuses any other name and a name twice. A hard fail is the
+one rule's (`verdict.stops`, then `verdict.answered(stop=True)`, as a line's `_stopped`). `promotion.Candidate` takes
+only a basket's row, every rung of `basket.asked()` said, none unrun. Consequence, said plainly (pattern 20):
+`lab/ladder_table.baskets` hands no rung yet (O215, its own box), so every basket lists the ladder's rungs unrun and
+none is promoted: stricter than before, never looser. No threshold moved; the golden basket's answer and rungs are
+unchanged (only its unrun list grew, which no golden pins). Seen red first:
+`tests/unit/test_lab_promotion.py::test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing`
+(`module 'lab.basket' has no attribute 'asked'`). Driven (A7): the plateau dropped from `asked` turns it and
+`test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung` red; the hard-fail stop removed, a basket
+whose reproduction failed read PASS and the check went red.
+
 ## 3 Dec - the paper ledger's slippage set beside the cost model (MONEY lane, money-costs-calibrated)
 Easing 8 (O193). The model, ASSUMED in `desk/orders_parts.py`: HALF_SPREAD 0.05% and SLIPPAGE 0.05% of each leg's value, both times the line's leverage, a stop's slippage times STOP_SLIPS (3). `lab.slippage` was run on the paper ledger (`kestrel2_data/desk/ledger.csv`, 159 fills, 16 Nov to 3 Dec) from outside the tree on 3 Dec 16:12, the store opened read-only. Its last two lines, quoted:
 `slippage: 150 fills on 20 lines, 9 waiting` and `all lines: measured 0.2721% model 0.1340% gap +0.1381%`.
@@ -3497,3 +3542,27 @@ So the desk's shares and stops cannot be kept untouched from inside `conformance
 **Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
 typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
 the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+
+## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
+
+His Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper money". Measured first (A2) from
+`ledger.csv` since 30 Nov, read-only: 148 zoo fills over four days (37, 40, 50, 21), five rules, 66 round trips, 11 buys
+still open.
+- **Exits by kind: its rule's sale 66, its stop 0** (no `-stop` fill in the ledger for any order since 30 Nov). The 10%
+  stop never fired, so the stop's level is not what lost the money.
+- **Prices, one share a trade, in each line's own currency before costs:** vwap_reversion_5m +45.36 (23 trips, 7 losers),
+  opening_range_15m +11.26 (25, 13), rsi2_scalp_5m +9.27 (1), micro_pullback_5m -4.20 (13, 8 losers), ema_cross_5m -0.52
+  (4, 4 losers): about +61 in all.
+- **Costs, from `records.csv`:** commission 73.36, 138.65, 106.01 and 33.66 on 30 Nov, 1, 2 and 3 Dec (351.68 in all, the
+  desk's own orders in it) beside the zoo's prices of about +61. The loss is the fee floor on one-share trades (a
+  London leg at least 3 pounds, `orders_parts.FEES`), not the stops: a 5-minute rule's round trip of a 35-pound share
+  pays 6 pounds for a move of pence.
+
+**Decided** (his "always go with recommended"): options (a) build per-rule ATR(14) stops, chandelier trails and session
+flats now; (b) land the measure and hold the build. **(b).** An ATR stop sits closer than 10%, so on this evidence it
+would only fire more often, each stop sale paying a fee floor and stop slippage (`STOP_SLIPS`) on one-share trades, and
+no loss it would have saved is in the ledger. The stop is also set where this claim cannot reach: `orders.stop_under`
+(sizing), `restop.move` (re-derives 10% under each fill, so a per-order level is overwritten) and `book`. No stop is
+loosened. **Remains:** the build (a per-rule level carried on the order and kept by `restop`, claim `desk/orders.py`,
+`desk/restop.py`, `desk/book.py`), worth doing only once `money-fees-measured` and the tiered fee plan show the costs
+smaller than a rule's edge; the zoo stays a machinery test (B6).
