@@ -29,9 +29,7 @@ def _standing(day: int = 0, week: int = 0, lines: int = 0, fall: int = 0) -> Sta
     return Standing(Decimal(day), Decimal(week), lines, Decimal(fall))
 
 
-def test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not() -> (
-    None
-):
+def test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry() -> None:
     assert fall_limit(_standing(fall=1499), TEN_K.capital, TEN_K.peak_fall) is None
     assert "fall limit" in str(fall_limit(_standing(fall=1500), TEN_K.capital, TEN_K.peak_fall))
     orders.gate(_buy("A"), TEN_K, {}, _standing(fall=1499))
