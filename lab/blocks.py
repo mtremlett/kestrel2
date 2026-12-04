@@ -93,6 +93,32 @@ class LowestLow(Block):
         return fires
 
 
+class _Closes(Block):
+    """The last `n` closes, this bar's included; `test` is told the close and the window."""
+
+    def __init__(self, n: int, test: Callable[[Decimal, _Window], bool]) -> None:
+        self._closes, self._test = _Window(n), test
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._closes.add(bar.close)
+        return self._closes.full and self._test(bar.close, self._closes)
+
+
+class CloseLowestOf(_Closes):
+    """Fires on a close that is the lowest of the last `n` closes (Connors' Double 7's buy)."""
+
+    def __init__(self, n: int) -> None:
+        super().__init__(n, lambda close, closes: close <= closes.low())
+
+
+class CloseHighestOf(_Closes):
+    """Fires on a close that is the highest of the last `n` closes (Connors' Double 7's sell)."""
+
+    def __init__(self, n: int) -> None:
+        super().__init__(n, lambda close, closes: close >= closes.high())
+
+
 class _Average(Block):
     """A plain average of the close over `n` bars; `fires` is told the close and the average."""
 
@@ -370,6 +396,8 @@ BLOCKS: Mapping[str, Spot] = {
     "month_end_over_ago": Spot(Kind.ENTRY, MonthEndOverAgo, {"n": _AGO}),
     "month_end_not_over_ago": Spot(Kind.EXIT, MonthEndNotOverAgo, {"n": _AGO}),
     "close_at_range_low": Spot(Kind.ENTRY, CloseAtRangeLow, {"n": _DAYS}),
+    "close_lowest_of": Spot(Kind.ENTRY, CloseLowestOf, {"n": _DAYS}),
+    "close_highest_of": Spot(Kind.EXIT, CloseHighestOf, {"n": _DAYS}),
     "close_over_keltner_band": Spot(Kind.ENTRY, partial(_Keltner, upper=True), {"n": _DAYS}),
     "close_under_keltner_band": Spot(Kind.EXIT, partial(_Keltner, upper=False), {"n": _DAYS}),
     "percent_b_under_run": Spot(
