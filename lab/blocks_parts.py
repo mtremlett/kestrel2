@@ -1,6 +1,6 @@
-"""blocks_parts - the spec book's blocks over a run of day-to-day moves: the big-move stop, and
-Clenow's rising score with its rolling log-slope. Kept apart from `lab.blocks`, which imports
-them and holds the one list."""
+"""blocks_parts - the spec book's blocks over a run of closes: the big-move stop, Clenow's
+rising score with its rolling log-slope, and Connors' closing low and high. Kept apart from
+`lab.blocks`, which imports them and holds the one list."""
 
 from __future__ import annotations
 
@@ -83,3 +83,34 @@ class BigMove(Block):
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
         return self._moves.add(bar.close)
+
+
+class _CloseEdge(Block):
+    """Fires when the close is the lowest (or highest) of the last `n` closes, this one's
+    included; a close level with the edge is on it. Closes only, never highs or lows."""
+
+    def __init__(self, n: int, lowest: bool) -> None:
+        self._closes: deque[Decimal] = deque(maxlen=n)
+        self._lowest = lowest
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._closes.append(bar.close)
+        if len(self._closes) < (self._closes.maxlen or 0):
+            return False
+        edge = min(self._closes) if self._lowest else max(self._closes)
+        return bar.close == edge
+
+
+class CloseLowestOf(_CloseEdge):
+    """Fires on the lowest close of the last `n` (Connors' Double 7's entry)."""
+
+    def __init__(self, n: int) -> None:
+        super().__init__(n, lowest=True)
+
+
+class CloseHighestOf(_CloseEdge):
+    """Fires on the highest close of the last `n` (Connors' Double 7's exit)."""
+
+    def __init__(self, n: int) -> None:
+        super().__init__(n, lowest=False)

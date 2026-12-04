@@ -42,7 +42,7 @@ from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
 from lab.block_vwap import UnderSwingVwap, UnderVwap, UnderWeekVwap
-from lab.blocks_parts import BigMove, RisingScore
+from lab.blocks_parts import BigMove, CloseHighestOf, CloseLowestOf, RisingScore
 from lab.blocks_parts import (
     LogSlope as LogSlope,  # noqa: PLC0414 - re-exported: callers import it from here
 )
@@ -378,6 +378,8 @@ BLOCKS: Mapping[str, Spot] = {
     "percent_b_over": Spot(Kind.EXIT, PercentBOver, {"n": _DAYS, "pct": _HIGH}),
     "rsi_under": Spot(Kind.ENTRY, RsiUnder, {"n": _DAYS, "pct": _PCT}),
     "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": _DAYS}),
+    "close_lowest_of": Spot(Kind.ENTRY, CloseLowestOf, {"n": _DAYS}),
+    "close_highest_of": Spot(Kind.EXIT, CloseHighestOf, {"n": _DAYS}),
     "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": _DAYS}),
     "close_near_range_low": Spot(Kind.ENTRY, CloseNearRangeLow, {"n": _DAYS, "pct": _PCT}),
     "close_near_range_high": Spot(Kind.EXIT, CloseNearRangeHigh, {"n": _DAYS, "pct": _PCT}),

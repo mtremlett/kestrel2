@@ -1,4 +1,4 @@
-"""published_epon - THE EPONYMOUS RULES' PUBLICATIONS (all twenty the ladder judges; Zweig's
+"""published_epon - THE EPONYMOUS RULES' PUBLICATIONS (all twenty-one the ladder judges; Zweig's
 is not among them): each rule of `desk/eponymous_*.py` with
 its author and work as its module's docstring states them, and its known answers: the series
 and trades its own known-answer test holds, worked by hand from the rule's own words. Held
@@ -150,6 +150,20 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
                 "average: buy on 200. 290 is under the 5-day average of 294.6: held. 300 is "
                 "over 295.2: sell on 202",
                 [*range(100, 300), 289, 290, 300, 301, 302],
+                ((200, 202),),
+                reach="0",
+            ),
+        ),
+    ),
+    "connors_double_7": Published(
+        "Connors and Alvarez, Short Term Trading Strategies That Work (2008), Double 7's: a "
+        "close that is the lowest of 7 days in an uptrend bought, the highest of 7 sold",
+        (
+            known(
+                "200 days up by 1 to 299, then 290: the lowest close of 7 and over the 200-day "
+                "average: buy on 200. 295 is under 299, still in the 7 days; 300 is the highest "
+                "of 7: sell on 202",
+                [*range(100, 300), 290, 295, 300, 301],
                 ((200, 202),),
                 reach="0",
             ),
@@ -428,6 +442,9 @@ TESTED: Mapping[str, Printed] = {
         "October 2026)",
         "265 trades; 204 of 265 winners; average trade 0.63%; 5.0% a year; maximum drawdown "
         "14.8%; invested on 893 of 8,475 days, in the market 11% of the time",
+    ),
+    "connors_double_7": Printed(
+        Search.NONE, "the book is not on hand, and no test of the rule as coded was searched yet"
     ),
     "connors_percent_b": Printed(
         Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"

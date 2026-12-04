@@ -93,6 +93,8 @@ FLAT = [(11, 9, 10)] * 3
             "00010",
         ),
         ("close_at_or_under_average", [(3, 3, 3)] * 4, False, {"n": 3}, "0011"),
+        ("close_lowest_of", [(9, 1, c) for c in (5, 4, 4, 6, 3)], False, {"n": 3}, "00101"),
+        ("close_highest_of", [(9, 1, c) for c in (5, 6, 6, 4, 7)], False, {"n": 3}, "00101"),
         (
             "big_move",
             [(c, c, c) for c in (100, 100, 120, 120, 120)],

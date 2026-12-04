@@ -198,6 +198,23 @@ def _under_close_ago(p: Prices, params: Params) -> Bools:
     return _late(n := int(params["n"]), p.close[n:] < p.close[:-n], len(p.close))
 
 
+def _close_edge(p: Prices, params: Params, lowest: bool) -> Bools:
+    """The close the lowest (or highest) of the last `n` closes, its own included: whole numbers
+    compare exactly, so no margin is needed."""
+    n = int(params["n"])
+    closes = _windows(p.close, n)
+    edge = closes.min(axis=1) if lowest else closes.max(axis=1)
+    return _late(n - 1, p.close[n - 1 :] == edge, len(p.close))
+
+
+def _lowest_of(p: Prices, params: Params) -> Bools:
+    return _close_edge(p, params, lowest=True)
+
+
+def _highest_of(p: Prices, params: Params) -> Bools:
+    return _close_edge(p, params, lowest=False)
+
+
 def _month_ends(p: Prices, months: Floats, params: Params, over: bool) -> Bools:
     """On each month's first bar, whether the month before closed over the average of its last
     `n` month-end closes (or, not `over`, did not): `n * close - sum` is over 0, from the `n`-th
@@ -297,6 +314,8 @@ FIRES: Mapping[str, Fire] = {
     "percent_b_over": percent_b_over,
     "percent_b_under_run": percent_b_under_run,
     "close_under_close_ago": _under_close_ago,
+    "close_lowest_of": _lowest_of,
+    "close_highest_of": _highest_of,
     "close_near_range_low": _near_range_low,
     "close_near_range_high": _near_range_high,
     "close_above_average": _above_average,
