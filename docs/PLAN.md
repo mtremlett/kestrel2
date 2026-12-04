@@ -1890,7 +1890,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
 - [ ] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
       after costs to clear nothing (lab/rung_ci.py), so a rule that earns less than the bills earn for its days held
-      passes. Gate, written first: a rule whose trades each earn less than the bills rate (lab/bills.py's line from 1901)
+      passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
 - [ ] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
@@ -2381,7 +2381,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
       {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
 - [ ] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
-      his 11:5x ruling): with desk/command.py CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
+      his 11:5x ruling): with the desk's one CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
       that prices a share 999x to exceed 'the room of 2000 pounds' (a fifth of the old pot) fits a fifth of 234,000; the
       golden, known-answer, liquidity, basket, spec and verdict tests size on the pot. Each fixture derives its figure from
       the capital it is given, so it still tests what it tested (a dear share stays dearer than a fifth: intent kept, never
