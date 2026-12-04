@@ -369,7 +369,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 557, Fri 4 Dec: its old check passed on main, so the runner never handed it out; re-cut to the next
       remaining step, DATA's own: the US 1h anchor decided by rule in DECISIONS with its Check:, then the two-store daily
       read; the 5-minute job and hourly table are the runner's)
-      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py; waits: 2026-11-29; check: tests/unit/test_spans.py::test_a_us_hour_bar_is_anchored_where_the_archive_starts_it}
+      (coordinator 581, Fri 4 Dec, re-cut after 4 endings without a tick, the last BLOCKED on lab/history_bars.py:
+      DECIDED, the US 1h anchor: the archive never writes a US hour (it starts one at :30, the store marks the UTC
+      hour; refused in its words, tests/unit/test_archive.py's intraday pull test); a US 1h cell is filled only by
+      rolling its twelve five-minute bars. The two-store daily read is MET on main: lab/history_bars.py reads
+      market_history.db alone through desk.bars.daily (#2853, #3132), so no lab/ step is left. What is left, DATA's
+      own: the ruling in DATA's part of docs/DECISIONS.md with its Check:, and the check below, written first: a
+      stale US 1h cell, the archive planted to answer, is filled from its five-minute bars and the archive is never
+      asked for it. Model: sonnet)
+      {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
 - [x] Derived spans rolled, never fetched: 15m, 30m, 1h and 4h rolled from five-minute bars and 1wk from daily,
       into the history database as `rollup:<from>` on every keeper round, so they are as fresh as their base;
       a rolled bar that differs from a held one is a FAULT, never a silent overwrite (canon B3)
@@ -514,12 +522,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       that left it, or the bias measured and stated on every verdict (BT-09)
       Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
       {id: data-survivorship; files: lab/members.py, tests/unit/test_lab_members*.py; waits: 2026-12-04; check: tests/unit/test_lab_members.py::test_ftse350_past_members_are_recorded_and_the_bias_measured}
-- [ ] UK stamp duty and taxes confirmed line by line, in one table by instrument type
-      (NS-05): the table is built and the five London funds confirmed; still owed, the five
-      London products seen on a contract note, the research list's London shares name by
-      name, and Ireland's 1% (R-DATA-4). Re-scoped by coordinator 569: its run stopped because removing the
-      default touches callers in 65 files; the removal is the box below, after this one (R-DATA-5)
+- [x] UK stamp duty and taxes confirmed line by line, in one table by instrument type
+      (NS-05): the table is built, the five London funds confirmed, and every London line named a fund (exempt by
+      regulation) or a note (nil as the law reads), #3155; its check passes on main 0f1e6cd5. What the session left
+      waiting on him (contract notes, shares by name, Ireland's 1%) is the next box, outside EPON's gate (coordinator 579)
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
+- [ ] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
+      coordinator 579, #3155's own Remains): the twelve London notes seen at nil on a broker contract note, the research
+      list's London shares each named with its 0.5%, and Ireland's 1%. Gate, written first: a London share and an Irish
+      line with no named duty are refused by the table's test
+      {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; waits: operator; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
 - [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
       guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
       {id: data-stamp-duty-default; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
@@ -558,7 +570,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
       narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
       ISA status is lines.py work and is carded again when a lines.py slot frees.)
+      (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
+      and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
+      box's one step: its check, written first, pins that a polled round at its floor asks every line of
+      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
+- [ ] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
+      streamed live, 1-minute bars built from quotes, and the polled rates raised from their floors only as far as
+      a ramp measured against the paper port (4002) allows, every request counted with its error codes; a pacing
+      refusal halves the rate. Measured on a trading day, never guessed. Not on EPON's gate
+      {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: data-ibkr-capacity; waits: 2026-12-07; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
@@ -759,7 +780,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       intraday rule is flat by its session's close; 10% stays the floor no stop passes (his Thu 3 Dec 'correlate to ATR
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Step 2 (#3067): order recorded, no code. Remains: side-aware restop.move (a zoo-held line's stop moves, the desk's untouched), then Order carrying the rule's level, then each rule in desk/intraday.py declaring one; behind money-fees-measured.
-      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096): one card naming the ten `stop_under` callers first. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
+      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096) and twice more on the same wall (doctor: real loop, 18:57 4 Dec). Ruled (coordinator 579): `orders.stop_under(line, price)` stays as it is, the 10% floor every caller keeps; the zoo's rule level is a new function in desk/orders.py whose floor is stop_under, called only on the zoo's path, so the RUNGS stop study is never touched; SimCity's promises and the emergencies that pin a zoo buy's stop at 10% are claimed here. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, desk/simcity_checks.py, desk/simcity_night.py, desk/simcity_fills.py, desk/emergency.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, tests/unit/test_simcity_gaps.py, tests/unit/test_emergency.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md; after: money-zoo-costs-apart; check: tests/unit/test_intraday_zoo.py::test_a_zoo_buy_rests_the_stop_its_own_rule_declares}
 - [x] The fees questioned (his Thu 3 Dec: "question the fee/charges logic, as it seems to be very high"): the desk
       never hears IBKR's charge; it prices every leg by `orders_parts.FEES`, IBKR UK's FIXED plan (a London order at
       least 3 pounds, a US one at least 1 dollar), so a one-share zoo trade of IITU (34.66) pays 6 pounds a round trip,
@@ -1755,6 +1776,8 @@ his PC with the desk's own client id (222), never 4001.
       conformance tests pass with SPY and QQQ absent from LINES. Merged in (coordinator 560, O245; test_conformance.py is
       in PAPER's two slots already, G30): its share counts follow the desk's own sizing, never pinned on the 10,000 pot
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
+      Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Remains:
+      the named check was never written (tick refused 19:07): it plants SPY and QQQ out of LINES and runs the conformance steps
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
 - [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
@@ -1958,8 +1981,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
       lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
       Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; remains: R-RUNGS-61 (ladder hands the warm bars), R-RUNGS-62 (stress/regime/montecarlo/transfer pass reproductions), then the check
-      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py,
-      tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
+      Claim widened (coordinator 580, 4 Dec): the 18:2x and 19:0x runs both ended BLOCKED on lab/verdict.py, where the
+      reproduce hard gate lives (`verdict.HARD_FAILS`); no open box claims it (540 of 800 lines); claimed with its test
+      {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py, lab/verdict.py,
+      tests/unit/test_lab_verdict.py, tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
 - [x] Stress scenarios: the 2020 crash, flash crashes, a leveraged product's gap (2008 lies
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
@@ -2326,7 +2351,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; the other five wait on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
+        (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
+        claims it, its test is test_lab_block_trend.py, already claimed: claimed)
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
@@ -2430,7 +2457,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the one-line form (O239), labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
       {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
-- [ ] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
+- [x] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
       his 11:5x ruling): with the desk's one CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
       that prices a share 999x to exceed 'the room of 2000 pounds' (a fifth of the old pot) fits a fifth of 234,000; the
       golden, known-answer, liquidity, basket, spec and verdict tests size on the pot. Each fixture derives its figure from
@@ -2455,10 +2482,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       file; a cell whose key is unchanged is never run again. Lands only when no EPON run is going. Gate: a planted
       verdict file is read once by key, and an unchanged cell is not re-run
       {id: rungs-epon-two-hours; files: lab/ladder_pool.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_pool.py; after: rungs-epon-first; check: tests/unit/test_lab_ladder_pool.py::test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells}
-- [ ] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
+- [x] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
       set would start on main now (the gate's open boxes, every input line held over its window, no hole, the pool
       importable), naming each refusal, without running a cell; the runner calls it at each landing. Gate: a planted
       gap and a planted open box are each named, and no cell runs
+      Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
 
 ## Phase 5 — the edge

@@ -326,7 +326,6 @@ Open: rungs-trustworthy remainder (wire the other eight rungs; rungs 7, 10, 11, 
 ### Requests to RUNGS
 - [ ] R-RUNGS-59 (later, opened 4 Dec 12:30 UK, #3089): manifest/rungs.toml's line for lab/hand_signals.py to say the chosen rule on daily and 1h bars and the zoo's daily rules, not "three trend rules, daily only".
 - [ ] R-RUNGS-60 (later, opened 4 Dec 14:10 UK, #3113): repoint rungs-hand-short's check in docs/PLAN.md to test_a_round_sends_one_message_one_line_per_ticker_sell_winning (O239), so the old-named test folds into the gate.
-- [ ] R-RUNGS-61 (blocking, opened 4 Dec 14:40 UK, #3116): `lab/ladder_parts.py` `_made` hands `reproduce.reproduce(f, bars(f.line), bars(f.warm) if f.warm else ())` (test in test_lab_ladder_epon.py), so Double 7's reproduction is made in EPON (index line `universe_history.SPX_LINE`).
 - [ ] R-RUNGS-62 (blocking, opened 4 Dec 14:40 UK, #3116): `lab/stress.py`, `lab/regime.py`, `lab/montecarlo.py`, `lab/transfer.py` pass the rule's reproductions to `rung.judge` (O240), so a reproduced rule is judged past rung 1; then write `test_every_published_rule_reproduces_its_authors_figure`.
 ### Found, not fixed
 - **Sets (29 Nov, the ladder_sets split):** `ladder.door` keeps its own list of the sets that keep a results file beside `ladder_sets.SETS` (two homes; one line in lab/ladder.py, left because any lab/ladder.py edit re-keys every cell); and its lazy import of `ladder_sets` puts every set module in the code version of each study reaching lab/ladder.py (`lab.montecarlo`), so a set edit re-runs its kept results.

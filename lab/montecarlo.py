@@ -31,8 +31,9 @@ from desk.bars import LIVE
 from desk.command import CAPITAL
 from desk.lines import LINES, Line
 from desk.orders import Settings
-from lab import batch, cell, history_bars, ladder, rung, sweep
+from lab import batch, cell, history_bars, ladder, ladder_parts, rung, sweep
 from lab.cell import Cell, Record, Trade
+from lab.reproduce import Reproduction
 
 ME = "lab.montecarlo"  #: this module as the cell knows it
 FOLDER, RESULTS = "montecarlo", "results.jsonl"
@@ -232,8 +233,10 @@ def _out(spread: Spread) -> list[str]:
 def priced(home: Path) -> Gains:
     """The gains of a job from its line's bars and the pound, both from the history database (the
     one door for prices); a grid job's bars as the grid reads them there (`batch.stored`). A line
-    the database lacks is its cell's named fault, never a stop of the pass."""
+    the database lacks is its cell's named fault, never a stop of the pass. A rule judged behind
+    its authors' figures is judged behind its reproductions, made once from the ladder's door."""
     pounds = cache(lambda: history_bars.pounds(home))
+    behind: dict[str, tuple[Reproduction, ...]] = {}
     settings = Settings(CAPITAL)
     stores = {"ladder": history_bars.reader(home), "grid": batch.stored(home / LIVE)}
 
@@ -250,7 +253,8 @@ def priced(home: Path) -> Gains:
             if now.code + now.data != job.made:
                 raise ValueError(f"{job.cell}: the held trades were not made by this code and bars")
             record = Record(now, len(bars), job.trades)
-        judged = rung.judge(record, bars, settings, pounds(), [])
+        made = ladder_parts._made(job.cell.strategy, behind, stores["ladder"])
+        judged = rung.judge(record, bars, settings, pounds(), made)
         return judged.refusal if judged.refusal is not None else [p.gain for p in judged.trades]
 
     return gains

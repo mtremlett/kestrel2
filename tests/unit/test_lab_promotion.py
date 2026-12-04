@@ -15,8 +15,10 @@ from test_lab_rung import FREE
 
 from desk.book import RoundTrip
 from desk.broker import Fill
+from desk.command import CAPITAL
 from desk.incubation import INC
 from desk.lines import LINES
+from desk.orders import Settings
 from lab import basket, deflated, promotion, verdict
 from lab.basket import NAME as BASKET
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
@@ -91,10 +93,11 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
             Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
         Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET)
-    for fall in ("0", "-1", "NaN", "Infinity", "1500.01"):
-        with pytest.raises(ValueError, match="a fall of"):
+    ceiling = Settings(CAPITAL).peak_fall * CAPITAL  #: the desk's AG-05, read, never typed
+    for fall in ("0", "-1", "NaN", "Infinity", str(ceiling + 1)):
+        with pytest.raises(ValueError, match=f"a fall of .* to {ceiling}, the desk's AG-05"):
             Kill(Decimal(fall), 4)
-    assert Kill(promotion.DEEPEST, 1).fall == 1500, "the A-GATE's own fall is the loosest"
+    assert Kill(ceiling, 1).fall == ceiling, "the desk-wide stop's own fall is the loosest"
     with pytest.raises(ValueError, match="losing trades in a row"):
         Kill(Decimal(300), 0)
     #: the condition is written before the first paper buy, sold since or still held
