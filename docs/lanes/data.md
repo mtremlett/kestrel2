@@ -37,28 +37,9 @@ Old five-minute bars and ibkr_store, Stooq and mark_the_trend files are a fill-o
 
 VUAG's 2019 gap filled from a checked shelf, never forward-filled (R-RUNNER-104); every venue has a calendar and SimCity worlds are dated on trading days (R-RUNNER-107); `python -m lab.universe` refreshes research (R-RUNNER-116); a bar with only a bad high or low is kept and repaired, and an impossible low likewise (R-RUNNER-175, -185); the keeper cleans kept history again when the store rules change (R-RUNNER-182); a missing yardstick day is a named fault filled from a second source (R-RUNNER-179). Each took its recommended option; git keeps the full entries.
 
-### 2026-11-16 — the first two-database steps and the free collector, folded (#424-#460)
-The store became two databases, long and short (#442); the free collector runs once a day, writing second-opinion prices,
-macro series, earnings dates and timestamped news into the one store (#460); the archive's daily answers are kept raw and
-read instead of asked again (#458). Two no-change sessions (#424, #454) found R-RUNNER-11 waiting on PAPER test lines; it
-landed later. Git keeps each full entry.
+### 2026-11-16 — two databases, the free collector, SPY's history, the one calendar and eleven store rules, folded (#303-#571)
 
-### 2026-11-16 — SPY's history, the one calendar and the broker-first store, folded (#303-#539)
-
-Nineteen settled and built entries folded into one; git keeps every word (`git log -p docs/lanes/data.md`).
-- *SPY* kept from 29 January 1993 as a reference series, its history topped up daily after the US close (R-RUNNER-94, -96; #303, #475).
-- *The one calendar* names market events (R-RUNNER-149, #453).
-- *The long database* holds the keeper's daily bars (R-RUNNER-11, #486); one rule for two sources and the yardstick fault (#500); the day's pounds per dollar kept for any session (R-PAPER-22, #505).
-- *The broker's daily bars* stand first at the store's one writer, through a client of their own (R-RUNNER-189, #517, #521); live session bars come from IBKR only, the archive only backfills (R-RUNNER-211, #530).
-- *Head start* jobs write the two databases: stooq_store daily rows and matrix arrays under their own source (R-RUNNER-10; #520, #527, #533); intraday rollup from 1m bars begun (R-RUNNER-215, #539).
-- *Rules:* the cleaner's bad-high/low repair settled (R-RUNNER-194, #518); a recovering fall as large as the pound is the market's move (R-RUNNER-178, #532); R-RUNNER-12 held for a wider claim (#531, #535).
-
-### 2026-11-16 — eleven settled store and rollup rules, folded (#524-#571)
-- Intraday rollup bars are a new Candle type (timestamped, with source), not a widened daily Bar (#539); weekly bars roll from daily (#542; its manifest wording left, a lane may not edit a manifest line).
-- The reference series' marker stays a file, not a table (#524). Every line names its market and source as fields defaulting to empty, the wiring test demanding them on LINES (#528).
-- Stooq daily zips reuse `Source.STOOQ_RAW`; hourly and 15m/30m/1h arrays enter the history database (his 18:32 ruling: history keeps every timeframe), hourly stamps read as hour-end on the evidence of London's 10:00 first bar (#545, #549, #566).
-- Research CSVs carry no source: shelf-equal bars are Stooq, the rest Yahoo, on his "go with recommended" (#548). A 4h bar starts at UTC multiples of 4h, a week on Monday 00:00 UTC (#547).
-- A pulled bar wins over a rolled one and any difference in OHLCV is a fault, recorded (#571). The dividend-adjusted twin is a separate tagged Line, since the store key holds one source per day (#544).
+The store became two databases, long and short (#442); the free collector writes second-opinion prices, macro series, earnings dates and news once a day (#460); the archive's daily answers are kept raw (#458). SPY is kept from January 1993 as a reference series (#303, #475); the one calendar names market events (#453); the broker's daily bars stand first at the one writer (#517, #521); head-start jobs write both databases under their own sources (#520-#533); intraday rollup bars are a Candle type with source (#539), a pulled bar wins over a rolled one and any difference is a recorded fault (#571), a 4h bar starts at UTC multiples of 4h, and the adjusted twin is a separate tagged Line. Git keeps every full entry (`git log -p docs/lanes/data.md`).
 
 ### 2026-11-16 to 17 — SGLN's 2013 move, the backfill door and the 1993 calendar, folded (#574-#594)
 
@@ -758,15 +739,10 @@ Options: guess from issuer type, or leave ISA/retail None until cited from an is
 
 Options: pyarrow in desk/ (loosens the desk/ import guard; his words not on record, so no) or `lab/headstart_days.local` reading the parquet and handing plain bars to `desk/daily_local.py` (chosen). Open at wiring: a damaged parquet raises ValueError and would stop the fill; UK pence scaling is not applied in `local()`.
 
+### 2026-12-04 — a database is locked at its first use, a roll a batch at a time (DATA, #2934, #2950, #2959)
 
-### 2026-12-04 — a database is locked at its first use, a roll holds it a batch (DATA, #2934, #2950)
+Cause: `bars.writing` took BEGIN IMMEDIATE on both databases at entry, and a greenkeeper roll held the short database's lock for a whole history, so keeper rounds timed out ('database is locked'). Options: (A) lock each database at its first use, and have `roll` commit every BATCH = 2000 bars of one frame (chosen: fixed at the one writer, no timeout, retry or sleep); (B) a longer WAIT or a retry (refused by canon A2); (C) roll only `recent(now)` (loses old pulled history's roll-ups). #2959 only renamed the existing test to the box's check, since unit tests are capped at the product's lines. Open: a keeper round and a greenkeeper write on the same database still queue; the whole-history read cost.
 
-Options: (A) lock each database lazily at first use (chosen, #2934: fixes it at the one writer); (B) a longer wait or retry (refused, canon A2). For the roll (#2950): batch by bar count, BATCH = 2000 bars of one frame (chosen); roll only `recent(now)` (loses old rolled history); a longer timeout (banned by the box). Renamed the existing test rather than adding a second (#2959): unit tests are capped at the product's lines.
+### 2026-12-04 — 3ANT from the broker's words; ISA only where the issuer says so (DATA, #2941, #2958)
 
-### 2026-12-04 — 3ANT's underlying is the broker's own words (DATA, #2941)
-
-Options: wait for an issuer page, or use the paper broker's contract details (chosen, as the card allows): underlying "ANTHROPIC" (the broker names no index), ISA and retail None, never guessed.
-
-### 2026-12-04 — ISA marked only on the issuer's own words (DATA, #2958)
-
-The seven Leverage Shares ETPs are ISA-eligible, each quoting its issuer page read 4 Dec. Options: also trust AJ Bell or Hargreaves Lansdown pages (declined, not the issuer). Retail stays unknown (the Leverage Shares EU page says professionals only); the four iShares pages say nothing of an ISA, so those stay unknown.
+3ANT's facts come from the paper broker's contract details (read 3 Dec: "LS 3X L ANTHROPIC ETP", XS3556798455, LSE, GBP, 3x); underlying recorded as "ANTHROPIC" (the broker names no index); the alternative was to wait for an issuer page. ISA is marked only where the issuer's own page says so (the seven Leverage Shares ETPs); AJ Bell and HL pages were declined as not the issuer. Retail stays unknown for all (the Leverage Shares EU page says professionals only); the four iShares funds' pages say nothing of an ISA, so unknown, named.

@@ -278,7 +278,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       greenkeeper-shaped write in flight (`history_write.keeper` answering page after page) beside a keeper round on the
       same store, and the round must land; the holder named from the code, never guessed. Fixed at the source (one
       writer, no lock held across a wait; B3), never a longer timeout, a retry or a sleep
-      Built (#2934 a database locked at first use, #2950 a roll holds the write lock one batch, #2959 the check named). Open, not this box: confirm on a greenkeeper run that no keeper round fails; a keeper round and a greenkeeper write on the SAME database still queue
+      Built (#2934, #2950, #2959): a round takes each database's write lock at its first use, a roll holds it one batch of 2000 bars, the check is named. Open beyond the box: a keeper round and a greenkeeper write on the SAME database still queue; confirm on the next greenkeeper run.
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
@@ -537,7 +537,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2958): 3ANT is in STUDIED and WATCHLIST (#2941) and the seven Leverage Shares ETPs are cited ISA-eligible; the four iShares funds stay ISA-unknown (a contract-details read on 4002 or the factsheet), retail unknown for all; the 90 streams, the ramp on port 4002 and daily bars for every ticker.
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py, desk/lines.py, tests/unit/test_lines.py, lab/universe.py, tests/unit/test_lab_universe.py, docs/DECISIONS.md; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US

@@ -1392,6 +1392,13 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2929 RUNGS rungs-trawl-combo-spec: a row of 3 to 5 filters, all of which must hold, parses and trades through the desk's engine.
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2927 RUNGS rungs-trawl-block-stoch-mfi: Stoch RSI and RSI over land in both engines, exact and blind-reviewed; MFI remains (needs lab/fast.py).
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2932 DATA data-tiers: its named check test_a_line_moves_tier_as_it_gains_or_loses_a_signal now exists and passes; box ticked.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2934 DATA data-keeper-beside-greenkeeper: keeper no longer blocked by greenkeeper's writes to the long database (O205).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2941 DATA data-ibkr-capacity: +1 studied line (3ANT), polled and on the watchlist.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2950 DATA data-keeper-beside-greenkeeper: roll lock held per batch, not per history.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2958 DATA data-ibkr-capacity: ISA citation step landed for the seven Leverage Shares ETPs.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2959 DATA data-keeper-beside-greenkeeper: ticked; the check named, no behaviour change.
+| 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2853 RUNGS rungs-trawl-bars-span: the one history door reads hourly to weekly bars for the trawl.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2893 PAPER paper-morning-card-honest ticked: before the day's check the morning card says it is not checked yet, never NOT ready.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2912 PAPER paper-conformance-beside-zoo BLOCKED: route (c) rejected by blind review again; route (b) named (R-PAPER-51).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2916 PAPER paper-pnl-one-figure built: the hourly Day figure is the day record's own.
