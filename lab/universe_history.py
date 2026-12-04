@@ -89,18 +89,17 @@ def enter_bills(path: Path, table: str) -> int:
 
 
 def main(args: Sequence[str], data: Path) -> str:
-    """`shiller <table.csv>`: the table let into the store under data, then read back from it;
-    one line saying the months added and held, the first and the last."""
-    if len(args) != 2 or args[0] != "shiller":
-        raise ValueError("universe_history: shiller <table.csv>")
+    """`shiller <table.csv>` or `bills <table.csv>`: the table let into the store under data, then
+    read back from it; one line saying the months added and held, the first and the last."""
+    lines = {"shiller": (enter_shiller, shiller.LINE), "bills": (enter_bills, bills.RATE_LINE)}
+    if len(args) != 2 or args[0] not in lines:
+        raise ValueError("universe_history: shiller <table.csv> | bills <table.csv>")
+    enter, line = lines[args[0]]
     path = data / bars.LIVE
     table = Path(args[1]).read_text(encoding="utf-8")  # bounded: one row a month
-    added = enter_shiller(path, table)
-    held = bars.daily(path, shiller.LINE)
-    return (
-        f"{shiller.LINE.symbol}: {added} months added, {len(held)} held,"
-        f" {held[0].day} to {held[-1].day}"
-    )
+    added = enter(path, table)
+    held = bars.daily(path, line)
+    return f"{line.symbol}: {added} months added, {len(held)} held, {held[0].day} to {held[-1].day}"
 
 
 def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:

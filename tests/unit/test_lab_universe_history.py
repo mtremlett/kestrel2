@@ -100,3 +100,15 @@ def test_the_command_puts_the_line_from_january_1901_in_the_store(tmp_path: Path
     assert again == "SPXTR: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
     with pytest.raises(ValueError, match="shiller <table.csv>"):
         universe_history.main(["noon"], tmp_path)
+
+
+def test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store(
+    tmp_path: Path,
+) -> None:
+    given = tmp_path / "bills.csv"
+    rows = [f"1901-{m:02d}-01,3.5,commercial paper" for m in (1, 2)]
+    given.write_text(chr(10).join(["Date,Rate,Source", *rows]), encoding="utf-8")
+    said = universe_history.main(["bills", str(given)], tmp_path)
+    assert said == f"{bills.RATE_LINE.symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
+    again = universe_history.main(["bills", str(given)], tmp_path)
+    assert again == f"{bills.RATE_LINE.symbol}: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
