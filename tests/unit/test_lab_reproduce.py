@@ -167,7 +167,11 @@ def test_nothing_is_called_a_reproduction_that_could_not_be_one(
         reproduce.reproduce(figure, bars)
 
 
-def test_the_first_rung_waits_for_the_authors_own_result(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_every_published_rule_reproduces_its_authors_figure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No verdict on a rule with a figure on file before it is reproduced, at every door that
+    judges it (the rung, and the ladder's stress rung); behind its reproduction, judged."""
     bars, figure = _bars(), _figure(Fill.CLOSE, *AT_CLOSE)
     record = cell.run(Cell(figure.strategy, VUSA, DAYS[0], DAYS[-1]), bars)
 
@@ -191,6 +195,10 @@ def test_the_first_rung_waits_for_the_authors_own_result(monkeypatch: pytest.Mon
         rung.judge(cell.run(dollars, bars), bars, Settings(Decimal(10_000)), {})
     assert judge(made, made).reproduced == (made,)
     assert rung.verdict(record.key, (), (made,)).reproduced == (made,)
+    whole = Cell(figure.strategy, VUSA, DAYS[0], DAYS[-1])
+    for held, waits in (((), True), ((made,), False)):
+        stressed = verdict._stressed(whole, bars, Settings(Decimal(10_000)), {}, held)
+        assert ("no verdict before" in stressed[1]) is waits, stressed
     #: one made by other code than this, or over another period, is no reproduction of it;
     #: nor is one that leaves a stated number out, or moves how near is the same
     elsewhere = replace(made.key, cell=Cell("breakout_20_10", VUSA, *DAYS[1:3]))
