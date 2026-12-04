@@ -42,37 +42,8 @@ Settled entries folded by the scribe (git keeps every word); each is one decisio
 
 **His approval, 14 November ~20:05**, in chat, answering "pyarrow: it lets the old-store readers open the old stores' files, which gives the ladder years of extra history ... My recommendation is yes": "Yes, allow pyarrow". Pinned as `pyarrow==22.0.0`, the version already installed on the desk's PC (so the jobs need no install), and added to `lab`'s `allowed_third_party` only. `desk/` stays standard library; the wall guard still refuses it there. Made by the coordinator in a non-lane change, because no lane may touch `requirements.txt` or `manifest.toml`'s third-party lists; the lanes table is unchanged.
 
-### 2026-11-14 — the old stores as a head start, as a command (data-headstart, #190)
-- Where the register is found. Options: a new environment variable; an argument; the notes folder next to the data folder. Chosen: next to the data folder (`KESTREL2_DATA/../kestrel2_notes/data_register.md`), so every path still comes from the one setting (OPS-15).
-- Which database. Options: `bars.db`; `market.db`, as R-RUNNER-11 names it. Chosen: `market.db`. Bringing the two files together belongs to data-two-stores.
-- How a store is read. Options: by its name in the register; by its form (a `.db` file, or a folder of a line's matrices). Chosen: by form, so a renamed folder is still read; any other form is counted as "no reader yet", never skipped silently.
-- The archive's five-minute bars go in first. Without them an empty market.db held nothing to prove an old bar's clock and the trial let in no bar; with them it let in 245,593.
-- A store that cannot be read. Options: exit 1; exit 0 and name it in the counts. Chosen: exit 0 and name it; exit 1 is kept for a real failure.
-
-### 2026-11-14 — the store's keeper (data-keeper, archive half, #188)
-- Where the daily bars are kept. Options: (a) the existing price store (a file per line, cleaned by `store.prepare`) in `KESTREL2_DATA/daily`, with a record of the day covered; (b) inside the SQLite store. Chosen (a): the store the desk and scenes already trade on; the database's move is R-RUNNER-11's.
-- When a refresh is due. Options: once each morning; morning and again after each venue's close. Chosen both: the day's record needs the day's closes that evening (R-PAPER-23), and the archive restates a close overnight.
-- How long after a close. 30 minutes (`keeper.SETTLED`): the archive shows London about a quarter-hour late and an official close prints minutes after the bell. To be measured on real closes.
-- A line the archive will not answer for. Options: always empty it; always keep what is held. Chosen by the day: a day already held keeps its bars, a new day parks the line with no bars, so an archive away at 06:00 does not blind a desk that was whole at 21:35.
-- What is a miss: a venue with no line answered, or no clean line. One refused line among answered ones is parked alone and is no miss.
-- A faulted line is asked again for six calls (half an hour), then left until the next refresh, unless its whole venue is blind: then at every call.
-- A weekend call. Options: do nothing on any non-trading day; fetch what the store does not yet hold. Chosen the second: a whole store is left alone at once, and Sunday's rehearsal and a missed Friday evening are readied without a special command.
-- The broker's bars as the fallback are not in this change (300-line step limit; the question must be proven on the Gateway). Until then a line without fresh bars is parked and not traded, and an archive wholly away ends the command with 1 so he is told after two rounds.
-- The databases' names are not changed here (`bars.db` stays until R-RUNNER-11).
-
-### 2026-11-14 — the store audited each morning (R-RUNNER-18, #199)
-- Faults are grouped "by kind" by stripping dates, times and numbers from the store's own fault text, so no second set of rules exists. Options: a fixed list of kinds (a second rule set); this. Chosen: this.
-
-### 2026-11-14 — the nightly backup (R-RUNNER-13, #204)
-- Which databases. The plan names market_history.db and market_live.db but today's store is market.db. Options: wait for the rename; copy whichever of the three exist. Chosen the latter (fails loudly if none), so the 01:30 job works now and after the split.
-- Keep 7 nights ("the last few").
-- A same-night rerun is refused rather than overwritten, so a good snapshot is never replaced.
-
-### 2026-11-14 — 3LGO's daily history (R-RUNNER-21, #209)
-- Where to keep the history. Options: write the line's CSV directly (lost at the next keeper refresh, which rebuilds from the archive); change the keeper (outside the claim); shelve beside the store (`daily/<venue>/history/`) and join in `store.prepare`. Chosen: the last; the archive wins on any day it gives.
-- The missing 12 November. Options: record the line as suspended (false); leave the gap (parks the line for 60 sessions); build it from the archive's five-minute bars of that day. Chosen: the last.
-- Cross-check source. The archive holds nothing of 3LGO before 13 November, so the database's July daily closes are the only independent proof; gate: at least half the overlapping closes agree (7 of 9 did). Units: pence assumed for a pound line, refuted by the store's jump check if wrong.
-- No blind review was run in this unattended session.
+### 2026-11-14 — folded: the data lane's early stores and jobs (#188-#209)
+Settled entries folded by the scribe (git keeps every word): the old stores as a head start (#190), the keeper's daily refresh after each close with a half-hour retry (#188), the morning audit grouped by kind (#199), the nightly backup keeping seven nights and refusing a same-night overwrite (#204), and 3LGO's daily history with its gap left named (#209); each taken as the recommended option under his standing ruling.
 
 ### 2026-11-16 — the ladder's churn, mechanism found for R-RUNNER-193 (declined as a lane cannot edit FAILURE_PATTERNS)
 - Four fixes in a row to `lab/verdict.py`, `lab/ladder.py`, `lab/market.py` (#402, #405, #410, #419). Hypothesis from the four diffs: a verdict's reason text is chosen by position (the first rung that answered) rather than carried by the rung that answered, so each blind review finds one more place that names the wrong rung or day (#402 shuffle, #405 market, #419 market again). Evidence: #419 corrects the wording #405 introduced; both change the same reason-selection lines.
@@ -793,3 +764,19 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - A bar whose typical price is unchanged adds no money to either side (Quong and Soudack; option: count it as rising). A window with no money moved has no MFI and fires neither side (options: 100 as RSI with no loss, or 50), so a frozen or empty window never trades, as the CCI and Stoch RSI flat-window rule.
 - The fast engine calls an exact tie exactly (money sums are whole numbers under 2**53) and refuses lines whose prices are not whole; the option of refusing every tie as `rsi_over` does was unneeded.
 - Ranges as the RSI family: n 2-400, under pct 1-50, over pct 50-99.
+
+### 2026-12-04 — his EMA_CROSS row joins the QUARRY rows (#2992)
+- Which set his rows join. Options: (a) an unmarked source, which puts it in set EPON, but EPON must be exactly the twenty published rules (`test_lab_published_epon`); (b) a source starting `QUARRY:`, the mark for rules taken from the old desk. Took (b): his rows are the old desk's catalogue rules and the mark keeps them out of EPON; the source still names "the operator's backtest spec, 29 Nov".
+- Step size. Options: (a) step 1 over 5 to 201 (19,306 pairs); (b) the finest step the plateau rung can judge. The rung refuses neighbours under a tenth apart (`lab/plateau.py` STEP), so (a) fails `test_every_ranged_row_centres_on_a_plateau`. Took (b): step 20, 5 to 205. Finer search belongs to the trawl's presets.
+- The row's own setting: the plateau centre of the ordered grid (45, 145), as the variants test requires.
+
+### 2026-12-04 — set TRAWL carries the trawl's trial count (#3017)
+- How to carry the count. Options: (a) synthetic names `row trial i` up to the board's number; (b) copy the trawl register's own trial names for the winner's family; (c) a new count field threaded into `ladder.run`. Took (b): same trials, same names, so two winners of one row count their family once, the luck rung's `family` reads them, and the ladder's engine is untouched.
+- Board and register live in the data folder root (`KESTREL2_DATA/trawl-winners.json`, beside `trawl.trials.jsonl`); no caller writes the board yet.
+- A winner with no member day in the window is a named note, not a refused set: one line never stops a set (pattern 20).
+
+### 2026-12-04 — hand signals read the weekly choice file (#3015)
+- Where the file lives. Options: (a) a third command argument; (b) a fixed name in the data home. Took (b): the hourly job keeps two arguments; one home for the name (`hand_signals.CHOICE`).
+- A missing choice file. Options: (a) say every rule as before; (b) say nothing, quietly; (c) raise. Took (c): fail loudly (A4); (a) tells him unmeasured rules, (b) is a silent failure (pattern 10).
+- The file is read whole (a row a line, rewritten weekly).
+- A rule change between weeks. Options: (a) keep telling an already-sent trade's exits under its old rule; (b) only the chosen rule's events. Took (b) for now; the gap is open in STATUS.

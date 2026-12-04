@@ -1425,3 +1425,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2957 RUNGS rungs-trawl-mtf step 1: the daily EMA filter for 1h rows, blind to its own day, in both engines (+104 lines); the row remains.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2960 RUNGS rungs-hand-hour ticked: hand signals on 1h bars, future-blind gate green (test_an_hours_signal_never_reads_a_later_bar).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2977 RUNGS mfi_under/mfi_over in both engines; rungs-trawl-block-stoch-mfi complete.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2992 RUNGS his EMA_CROSS row in the spec book, 5 to 205 step 20, plateau centre 45/145 (box open: 5 rows wait on blocks).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3017 RUNGS set TRAWL built: trawl winners enter the ladder with their family's full trial count (rungs-trawl-ladder-set).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3015 RUNGS rungs-hand-choice-door: hand signals say each line's chosen rule only, with its out-of-sample figure.
