@@ -910,6 +910,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2921 grid-trawl-presets built: presets for the trawl, budget refused by name. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2946 grid-trawl-combos built; combos distinct, 3-5 long, within budget. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2961 grid-trawl-cell-span done; cells carry their timeframe. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2981 grid-trawl-pass built: a preset pass counts every setting as a trial before it runs. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2994 grid-trawl-board built, 2 tests, one new module. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3001 grid-trawl-eta built: a pass reports its rate and hours left. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3013 grid-trawl-generic built, generic board beside ticker winners, labelled. |
 
 ### RUNGS
 
