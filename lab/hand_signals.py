@@ -13,7 +13,10 @@ A BUY whose stop would be at or under nothing (a 3x line after a crash) is refus
 round's words, and never stops the other lines or rules (pattern 20).
 Each line is told only its chosen rule's events (`lab.hand_choice`'s file, `CHOICE` in the data
 home, read once on entry), each naming its luck-corrected chance (its walk kept in the file); a line
-with no rule, or none in the file, is told nothing and named in the round's words.
+with no rule, or none in the file, is named in the round's words. Every line is also told the zoo's
+daily rules on its daily bars (`intraday.ZOO_DAILY`, his 4 Dec: "the list of zoo strategies to
+provide me with buy/sell signals that i can use manually"), each labelled zoo and not proven; a zoo
+copy of a line's chosen rule is not said twice.
 It places nothing: it imports no broker, order, book or placing module. No rule here has passed
 the ladder, so every word ends by saying so (B6)."""
 
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -30,7 +34,7 @@ from enum import Enum
 from pathlib import Path
 from typing import NamedTuple
 
-from desk import bars, messenger, venues
+from desk import bars, intraday, messenger, venues
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS, Timed
 from desk.store import Bar
@@ -45,6 +49,7 @@ READ_SPANS = (bars.DAILY, "1h")  #: the spans each line is read in: the day, and
 Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
 UNJUDGED = "paper test, don't trade"  #: no rule here has passed the ladder (B6)
 CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
+ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
 
 
 @dataclass(frozen=True)
@@ -55,12 +60,17 @@ class Chosen:
     figure: str
 
     def __post_init__(self) -> None:
-        if unknown := set(self.rules) - set(TREND_RULES):
+        if unknown := set(self.rules) - set(TREND_RULES) - set(intraday.ZOO_DAILY):
             raise ValueError(f"no hand rule named {sorted(unknown)}")
 
 
 ALL_RULES = Chosen(TREND_RULES, "NOT proven (every rule, none chosen)")  #: no choice applied
-UNRULED = Chosen((), "")  #: a line the choice file gives no rule: told nothing
+UNRULED = Chosen((), "")  #: a line the choice file gives no rule: told the zoo's alone
+
+
+def zoo(mine: Chosen) -> Chosen:
+    """The zoo's daily rules a line is told beside its chosen ones: none that copies a chosen."""
+    return Chosen(tuple(z for z in intraday.ZOO_DAILY if z[4:] not in mine.rules), ZOO_FIGURE)
 
 
 class Event(Enum):
@@ -133,7 +143,7 @@ class Signal:
         price = (prices | dict(zip(TARGETS, self.levels.targets, strict=True))).get(self.event)
         at = f" {sign}{_price(price)}" if price is not None else ""  #: a SELL: the rule's exit
         targets = " / ".join(map(_price, self.levels.targets))
-        rule = self.rule.replace("_", " ", 1).replace("_", "/")
+        rule = re.sub(r"(?<=\d)_(?=\d)", "/", self.rule).replace("_", " ")  #: 20/10, zoo x
         return (
             f"{MARKS.get(self.event, '🟢')} {line.symbol}{lever} {self.event.value}{at} "
             f"({self.span} bar {moment(self.day)})\n"
@@ -229,7 +239,7 @@ def signals(line: Line, series: Sequence[Candle], chosen: Chosen = ALL_RULES) ->
     BUY before the history holds an ATR(22) is no trade here: its trail could not be set. One
     whose stop is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
-        made = {**STRATEGIES, **WIRING}
+        made = {**STRATEGIES, **WIRING, **intraday.ZOO_DAILY}
         found: list[Signal] = []
         refused: list[Refused] = []
         tape = _Tape(_span(series), [_plain(b) for b in series], [_when(b) for b in series])
@@ -296,11 +306,11 @@ def _read(path: Path, line: Line, span: str, now: datetime) -> Sequence[Candle]:
 
 
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
-    """Each WATCHLIST line's newest events of each span by its chosen rule alone (`CHOICE` in
-    `home`) through the one door, each once by its name; a line with no rule, a line or span
-    the history database lacks, or a BUY refused for want of a stop, is named in the words and
-    never stops the rest (pattern 20). A message counts as sent when the door itself took it.
-    Lines read and missing count the daily bars."""
+    """Each WATCHLIST line's newest events of each span by its chosen rule (`CHOICE` in
+    `home`), and its daily bars by the zoo's (`zoo`), each once by its name; a line with no rule,
+    a line or span the history database lacks, or a BUY refused for want of a stop, is named in
+    the words and never stops the rest (pattern 20). A message counts as sent when the door
+    itself took it. Lines read and missing count the daily bars."""
     path, refused, sent = history_bars.database(home), list[str](), list[int]()
     lacked: dict[str, list[str]] = {span: [] for span in READ_SPANS}
     chosen = choices(home / CHOICE)
@@ -317,10 +327,12 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
             lacked[span].append(line.symbol)
             continue
         mine = chosen.get(line.symbol, UNRULED)
-        found, said = newest(line, series, now, mine), "" if span == bars.DAILY else f" {span}"
-        refused += (f"{line.symbol} {r.rule}{said} ({r.why})" for r in found.refused)
-        for signal in found.signals:
-            messenger.send(records, now, signal.name, signal.words, counted)
+        said = "" if span == bars.DAILY else f" {span}"
+        for told in (mine, zoo(mine)) if span == bars.DAILY else (mine,):
+            found = newest(line, series, now, told)
+            refused += (f"{line.symbol} {r.rule}{said} ({r.why})" for r in found.refused)
+            for signal in found.signals:
+                messenger.send(records, now, signal.name, signal.words, counted)
     missing, hour = lacked[bars.DAILY], READ_SPANS[1]
     read = len(universe.WATCHLIST) - len(missing)
     return (
