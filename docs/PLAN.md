@@ -1267,6 +1267,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
       Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
       {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
+- [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
+      losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
+      line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
+      line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail
+      lab/hand_signals.py already tells him; one home for the ATR, never a second copy), sent only when higher than the
+      stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops). Sizing from the stop's distance is
+      O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
+      chandelier, and a fall afterwards never lowers it
+      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
 - [ ] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
@@ -2489,10 +2498,13 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       assume (the trawl's ceiling and new lane starts give way while it runs), never by longer timeouts; its drive
       fails first on a planted sweep beside a planted full-memory trawl
       {id: runner-sweep-room; files: runner:vigil.py, runner:governor.py, drives:drive_sweeproom.py; check: drives:drive_sweeproom.py}
-- [ ] One session takes its box to landed (his 4 Dec 10:1x, "yes...do this now"; CANON Part C): a lane session waits for
+- [x] One session takes its box to landed (his 4 Dec 10:1x, "yes...do this now"; CANON Part C): a lane session waits for
       GitHub's check on its own PR, fixes its own red and ticks its own box in that PR; no carry or scribe session is
       started for a box. Its drive fails first on a planted box whose session ends at an open PR and a carry is started
-      {id: runner-one-session-landed; files: runner:runner.py, runner:slots.py, runner:runnerlane.py, drives:drive_onesession.py; check: drives:drive_onesession.py}
+      built by runner ops (runner faa50a9: the lane prompt waits for GitHub's check and fixes its own red, drive_fastcheck
+      red 8/9 then green 9/9; 9a0cdfd: the lane stop hook refuses an end while its own PR is red or checking unless it
+      names its block, kestrel2_notes/hooks/drive_hooks.py red 28/29 then green 29/29; O235 (1), coordinator 551)
+      {id: runner-one-session-landed; files: runner:runner.py, runner:slots.py, runner:runnerlane.py, drives:drive_fastcheck.py; check: drives:drive_fastcheck.py}
 - [ ] A blind APPROVE survives a merge of main (his 4 Dec): the train carries the approval to the new head when every
       later commit is a merge of main and the PR's own files diff identically; anything else still needs a review; and it refuses a box PR whose
       body has no Ticks: line naming its box. Its drive fails first on a planted merge-only head passed over, a planted
