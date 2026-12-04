@@ -1681,7 +1681,10 @@ his PC with the desk's own client id (222), never 4001.
       234,000; every limit is already a share of it (orders.Settings), so nothing else moves. Paper only: live capital
       stays his hard line. Gate, written first: CAPITAL is the ruling's 234,000 and the day-loss limit the gate reads is
       4% of it, 9,360 pounds
-      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
+      After (coordinator 560, O245): on CAPITAL 234,000 sixteen tests in nine files fail and all pass on 10,000 (run 4 Dec
+      14:4x: the conformance run sizes 425 shares where it pinned 18; eight lab tests priced or pinned on the old pot), so
+      those tests are made to hold at any capital first, in their own lanes' boxes; this box then flips the one number
+      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [ ] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
       halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
@@ -1696,7 +1699,9 @@ his PC with the desk's own client id (222), never 4001.
 - [ ] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       tests/unit/test_conformance.py takes SPY from LINES (its refusal step, its listings); SPY and QQQ leave LINES for
       lines.REFERENCE, so the tests read a refused line from REFERENCE or use a line that stays. Gate, written first: the
-      conformance tests pass with SPY and QQQ absent from LINES
+      conformance tests pass with SPY and QQQ absent from LINES. Merged in (coordinator 560, O245; test_conformance.py is
+      in PAPER's two slots already, G30): its share counts follow the desk's own sizing, never pinned on the 10,000 pot
+      (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
 ## Phase 4 — the ladder
@@ -2364,6 +2369,14 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the one-line form (O239), labelled not proven, also on a line with no chosen rule (21 of 23 at 10:03 had none). Read-only:
       it places nothing. Gate, written first: a planted zoo buy on a watched line with no chosen rule reaches the message
       {id: rungs-zoo-hand-signals; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: rungs-hand-one-message; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message}
+- [ ] **The ladder's tests hold at his pot of 234,000 as at 10,000** (O245, coordinator 560, 4 Dec; for paper-capital-234k,
+      his 11:5x ruling): with desk/command.py CAPITAL at 234,000 eight lab test files fail and all pass at 10,000: a fixture
+      that prices a share 999x to exceed 'the room of 2000 pounds' (a fifth of the old pot) fits a fifth of 234,000; the
+      golden, known-answer, liquidity, basket, spec and verdict tests size on the pot. Each fixture derives its figure from
+      the capital it is given, so it still tests what it tested (a dear share stays dearer than a fifth: intent kept, never
+      loosened); a golden figure pins its own capital, or is re-pinned with its reason in DECISIONS (B5). Gate, written
+      first: the eight files pass with CAPITAL planted at 234,000, and a share dearer than a fifth of it is refused
+      {id: rungs-capital-any; files: tests/unit/test_lab_ladder.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_rung_known_answer.py, tests/unit/test_lab_rung_known_answer_noise.py, tests/unit/test_lab_rung_liquidity.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_share_dearer_than_a_fifth_of_his_pot_is_refused_by_the_desks_sizing}
 - [ ] **The ladder's tests hold with SPY and QQQ out of LINES** (DATA's request 64 of 22 Nov in STATUS, #1634;
       coordinator 551): test_lab_ladder.py counts and picks from LINES (its PUBLISHED x LINES count, its named lines), as
       do the known-answer and EPON ladder tests; SPY and QQQ leave LINES for lines.REFERENCE, so each reads them from
