@@ -399,7 +399,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       leaves the first named and filled from the next source, and the second filled from the broker. The churn
       guard holds a third fix to desk/backfill.py (#612, #630) until docs/FAILURE_PATTERNS.md names it: add it
       to pattern 15's twins (the broker's answers met one live fault at a time: pence, then silence), one line
-      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py, docs/FAILURE_PATTERNS.md; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
+      {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_broker_that_never_answers_one_day_is_named_and_the_next_source_asked}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       (about 5,300 in the ladder); conversion stays in its one place
       Source (his ruling 22 Nov ~10:05, free data only): FRED's DEXUSUK daily series (US dollars to one pound),
@@ -593,8 +593,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       every month says its source. Pure parsing beside the Shiller line; the store's one writer lets it in.
       Gate, written first: a planted monthly rate table reads into the store as a monthly line from January
       1901, each month naming its source, and a missing month is refused by its date
-      Remains (step 1 of 2, #3037: `lab/bills.py` parses the table): a new member of `Source` in desk/bars_schema.py (outside the claim), then `enter_bills` in lab/universe_history.py through the one writer and its gate.
-      {id: data-bills-1901; files: lab/bills.py, tests/unit/test_lab_bills.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_bills.py::test_a_monthly_rate_table_is_a_line_from_1901_naming_each_source}
+      Remains (step 1 of 2, #3037: `lab/bills.py` parses the table): a new member of `Source` in desk/bars_schema.py, then `enter_bills` in lab/universe_history.py through the one writer and its gate.
+      {id: data-bills-1901; files: lab/bills.py, tests/unit/test_lab_bills.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py, desk/bars_schema.py; check: tests/unit/test_lab_universe_history.py::test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store}
 - [x] **TRAWL, the 2h bar** (his backtest ask, 29 Nov 18:3x, `kestrel2_notes/backtest-gap-map.md`; LAD-13, STR-03):
       a 2h span in `desk/spans.py`, rolled from the hour in `desk/rollup.py` on the venue's session, so the
       trawl sweeps all eight of his timeframes (5m 15m 30m 1h 2h 4h 1d 1wk; the rest exist). Gate: two London
