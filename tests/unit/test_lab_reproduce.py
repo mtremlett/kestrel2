@@ -21,7 +21,7 @@ from lab import cell, ladder_parts, published, reproduce, rung, verdict
 from lab.cell import Cell
 from lab.published import Case, Published
 from lab.published_epon import EPONYMOUS_PUBLISHED
-from lab.reproduce import Figure, Fill, Hand, Measure, Reproduction, Stated
+from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
 from lab.rung import Answer
 
 AAPL = next(line for line in LINES if line.symbol == "AAPL")
@@ -86,6 +86,20 @@ def test_the_authors_own_figure_is_reproduced_counted_as_the_author_counted() ->
     early = replace(_figure(Fill.NEXT_OPEN, at_open), end=DAYS[-2])
     (short,) = reproduce.reproduce(early, bars[:-1]).found
     assert (short.measured, short.same) == (Decimal(25), False)
+    #: an author's averages warm on his market's first day: the market from bar 20 alone, warmed
+    #: by a line at twice its price before that day, scaled to it, is the whole market again
+    two = [
+        replace(b, open=2 * b.open, high=2 * b.high, low=2 * b.low, close=2 * b.close) for b in bars
+    ]
+    warmed = replace(_figure(Fill.CLOSE, *AT_CLOSE), start=DAYS[20], warm=AAPL)
+    assert reproduce.reproduce(warmed, bars[20:], two).reproduced
+    with pytest.raises(ValueError, match="no trade"):  #: unwarmed, no 20 days to break out of
+        reproduce.reproduce(replace(warmed, warm=None), bars[20:])
+    for wrong, warm in ((warmed, ()), (replace(warmed, warm=None), two), (warmed, two[21:])):
+        with pytest.raises(ValueError, match="warm"):
+            reproduce.reproduce(wrong, bars[20:], warm)
+    with pytest.raises(ValueError, match="5 days of VUSA"):  #: warm bars never stand in for it
+        reproduce.reproduce(warmed, bars[25:], two)
 
 
 def test_a_figure_is_missed_by_a_hair_and_met_on_its_edge() -> None:
@@ -106,6 +120,12 @@ def test_a_figure_is_missed_by_a_hair_and_met_on_its_edge() -> None:
     #: one number out is the whole figure out
     out = _figure(Fill.CLOSE, (Measure.TRADES, "3", "0"), (Measure.WINNERS, "50", "0"))
     assert not reproduce.reproduce(out, bars).reproduced
+    #: RUNGS' rule (4 Dec): Double 7's on SPY unwarmed made 140 trades of the book's 153, every
+    #: return inside its nearness: one number out, not reproduced; warmed by the index, all in
+    (seven,) = (kept for kept in reproduce.FIGURES if kept.strategy == "connors_double_7")
+    for made, count in (("140 80 0.85 116.28", False), ("153 80.39 0.84 120.53", True)):
+        found = (Found(s, Decimal(m)) for s, m in zip(seven.stated, made.split(), strict=True))
+        assert [f.same for f in found] == [count, True, True, True], made
 
 
 def test_nothing_is_called_a_reproduction_that_could_not_be_one(
