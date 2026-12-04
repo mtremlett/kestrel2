@@ -121,6 +121,27 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     assert doors == [paper.Door(history.CLIENT)]
 
 
+def test_a_silent_gateway_is_that_lines_refusal_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def start(_wire: object, _send: object, _door: paper.Door) -> int:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
+    monkeypatch.setattr(paper, "start", start)
+    silent = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    answer = silent(ISF, LOST)
+    assert isinstance(answer, Refused) and f"ISF {LOST}" in answer.reason
+    assert "gateway gave no answer" in answer.reason
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+    asks = backfill.ordered(silent, lambda *_: [bar(LOST, "10")])
+    assert backfill.fill(path, [(ISF, LOST)], asks, TODAY)[0] == [
+        f"ISF {LOST}: {Source.BACKFILL.value}"
+    ]
+
+
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
     tmp_path: Path,
 ) -> None:

@@ -109,8 +109,11 @@ def _broker(home: Path, now: datetime) -> Ask:
     door = paper.Door(history.CLIENT)  #: the history reader's own door, passed down
 
     def ask(line: Line, day: date) -> store.Answer:
-        got = history.gather((line,), day + timedelta(1), day, now)
-        return history.priced(home, now, got, door)[line]
+        try:
+            got = history.gather((line,), day + timedelta(1), day, now)
+            return history.priced(home, now, got, door)[line]
+        except TimeoutError as silent:  #: the day's refusal: the next source is asked, no retry
+            return Refused(f"the gateway gave no answer for {line.symbol} {day}: {silent}")
 
     return ask
 
