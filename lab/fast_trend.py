@@ -39,14 +39,33 @@ def ema_cross_under(p: Prices, params: Params) -> Bools:
     return _cross(p, params, over=False)
 
 
-def ema_stack(p: Prices, params: Params) -> Bools:
-    """Whether the `a`-bar exponential average is over the `b`-bar one, and that over the
-    `c`-bar one, bar by bar."""
+def _stacked(p: Prices, params: Params) -> tuple[int, Bools]:
+    """From the bar that seeds the slowest, whether the `a`-bar exponential average is over the
+    `b`-bar one, and that over the `c`-bar one; and that first bar."""
     a, b, c = (int(params[k]) for k in "abc")
     first = max(a, b, c)
     upper = _gap(p, a, b)[first - max(a, b) :] > 0
     lower = _gap(p, b, c)[first - max(b, c) :] > 0
-    return _late(first - 1, upper & lower, len(p.close))
+    return first - 1, upper & lower
+
+
+def ema_stack(p: Prices, params: Params) -> Bools:
+    """Whether the three averages are stacked `a` over `b` over `c`, bar by bar."""
+    first, stacked = _stacked(p, params)
+    return _late(first, stacked, len(p.close))
+
+
+def ema_stack_broken(p: Prices, params: Params) -> Bools:
+    """Whether the three averages, all seeded, are not stacked `a` over `b` over `c`."""
+    first, stacked = _stacked(p, params)
+    return _late(first, ~stacked, len(p.close))
+
+
+def close_over_ema(p: Prices, params: Params) -> Bools:
+    """Whether the close is over its `n`-bar exponential average, bar by bar."""
+    n = int(params["n"])
+    close, mean = p.close[n - 1 :], _ema(p.close, n)
+    return _late(n - 1, _sure(p, close - mean, close + mean, np.inf) > 0, len(p.close))
 
 
 def close_off_ema(p: Prices, params: Params) -> Bools:
@@ -105,6 +124,8 @@ TABLE: Mapping[str, Fire] = {
     "ema_cross_over": ema_cross_over,
     "ema_cross_under": ema_cross_under,
     "ema_stack": ema_stack,
+    "ema_stack_broken": ema_stack_broken,
+    "close_over_ema": close_over_ema,
     "close_off_ema": close_off_ema,
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,

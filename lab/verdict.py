@@ -195,7 +195,7 @@ def judge(
     rungs["folds"] = _folded(pooled)
     rungs["market"] = _marketed(market.judge(verdict, own, beside, held, pounds), beside, rungs)
     rungs["regime"] = _weathered(own, verdict, made)
-    rungs["stress"] = _stressed(c, own, settings, pounds)
+    rungs["stress"] = _stressed(c, own, settings, pounds, made)
     if stops(rungs, verdict.t):  #: a hard fail: the shuffle is not run
         return _stopped(verdict, rungs, unrun, one)
     if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
@@ -263,9 +263,11 @@ def basket_answer(
     return soft if soft in (Answer.FAULT.name, "STOP") else INCUBATE
 
 
-def stress_answer(c: Cell, own: Sequence[Bar], pounds: Rates) -> Answer:
+def stress_answer(
+    c: Cell, own: Sequence[Bar], pounds: Rates, made: Sequence[Reproduction] = ()
+) -> Answer:
     """The stress rung's answer on a line, for a basket: it stands on its lines' stress."""
-    return _stressed(c, own, Settings(CAPITAL), pounds)[0]
+    return _stressed(c, own, Settings(CAPITAL), pounds, made)[0]
 
 
 def _held(
@@ -511,11 +513,14 @@ def _determined(c: Cell, own: Sequence[Bar], pounds: Rates, verdict: Verdict) ->
     return Answer.FAIL, f"{why}, against {len(verdict.trades)} at {_n(verdict.t)} first"
 
 
-def _stressed(c: Cell, own: Sequence[Bar], settings: Settings, pounds: Rates) -> Pair:
-    """The stress rung on the line's whole history, or a FAULT where it cannot be asked."""
+def _stressed(
+    c: Cell, own: Sequence[Bar], settings: Settings, pounds: Rates, made: Sequence[Reproduction]
+) -> Pair:
+    """The stress rung on the line's whole history, behind the rule's reproductions as the
+    first rung, or a FAULT where it cannot be asked."""
     try:
         return stress.judge(
-            Cell(c.strategy, c.line, own[0].day, c.end), own, settings, pounds
+            Cell(c.strategy, c.line, own[0].day, c.end), own, settings, pounds, made
         ).judged()
     except ValueError as cannot:  #: a fault in the test, said as one with its reason
         return Answer.FAULT, f"the stress scenarios could not be run: {cannot}"

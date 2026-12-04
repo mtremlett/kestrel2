@@ -319,6 +319,10 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3101 money-trend-reference ticked: its test renamed to the plan check's name, no behaviour change. |
 ### DATA
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3156 DATA data-keeper-roll-hang ticked: a second hot writer does not hold the roll. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3158 DATA data-full-universe: research list 2,060 to 3,541 lines (Russell 1000/2000 added). |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2842 money-costs-calibrated ticked: 150 paper fills cost 0.2721% against the model's 0.1340%; gap named money-slippage-at-the-fill. |
@@ -1456,3 +1460,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3113 RUNGS rungs-hand-one-message: hand signals arrive as one short message a round, one line a ticker. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3116 RUNGS rungs-reproduce (a step): the first published result reproduced on the real store, Double 7's on SPY 1993-2007, 153 trades of the book's 153, once its average is warmed by the index. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3132 RUNGS rungs-total-return: the ladder's daily bars are total return, one line of product, one gate. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3147 RUNGS rungs-reproduce (a step): the ladder warms Double 7's reproduction from the index; stress and regime take a rule's reproductions. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3150 RUNGS rungs-capital-any: the ladder's eight test files pass at his 234,000 pot as at 10,000; a share dearer than a fifth of it is refused. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3152 RUNGS rungs-epon-preflight-seconds step 1: EPON's refusals named in one call, no cell run (gate test green); seconds owed. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3168 RUNGS: Monte Carlo judges Double 7 behind its reproduction (R-RUNGS-62 part). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3174 RUNGS rungs-kill-fall-ag05: the kill-fall ceiling reads the desk's AG-05 share of the capital (2 files, +15 -8). |

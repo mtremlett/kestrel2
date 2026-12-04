@@ -50,15 +50,35 @@ class CrossUnder(_Cross):
 
 class Stack(Block):
     """Fires while the `a`-bar exponential average is over the `b`-bar one, and that over the
-    `c`-bar one, this bar's included; not before all three are seeded."""
+    `c`-bar one, this bar's included (`broken`: while it is not); not before all three seed."""
 
-    def __init__(self, a: int, b: int, c: int) -> None:
+    def __init__(self, a: int, b: int, c: int, broken: bool = False) -> None:
         self._emas = (_Exponential(a), _Exponential(b), _Exponential(c))
+        self._broken = broken
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
         a, b, c = (ema.add(bar.close) for ema in self._emas)
-        return a is not None and b is not None and c is not None and a > b > c
+        return a is not None and b is not None and c is not None and (a > b > c) != self._broken
+
+
+class StackBroken(Stack):
+    """Fires while the three averages are seeded and not stacked `a` over `b` over `c`."""
+
+    def __init__(self, a: int, b: int, c: int) -> None:
+        super().__init__(a, b, c, broken=True)
+
+
+class CloseOverEma(Block):
+    """Fires on a close over its `n`-bar exponential average, this bar's included."""
+
+    def __init__(self, n: int) -> None:
+        self._ema = _Exponential(n)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        ema = self._ema.add(bar.close)
+        return ema is not None and bar.close > ema
 
 
 class CloseOffEma(Block):
@@ -132,6 +152,8 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_cross_over": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "ema_cross_under": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
         "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
+        "ema_stack_broken": Spot(Kind.EXIT, StackBroken, {"a": days, "b": days, "c": days}),
+        "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
         #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
