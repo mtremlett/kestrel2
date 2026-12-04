@@ -1789,8 +1789,8 @@ his PC with the desk's own client id (222), never 4001.
       conformance tests pass with SPY and QQQ absent from LINES. Merged in (coordinator 560, O245; test_conformance.py is
       in PAPER's two slots already, G30): its share counts follow the desk's own sizing, never pinned on the 10,000 pot
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
-      Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Remains:
-      the named check was never written (tick refused 19:07): it plants SPY and QQQ out of LINES and runs the conformance steps
+      Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Done (#3191): the named check
+      plants SPY and QQQ out of LINES and the conformance steps read them from lines.REFERENCE
       Claim widened (coordinator 586, 4 Dec 20:4x): the 20:06 run wrote the check and saw it fail for the real reason, desk/conformance_parts.py:204/216 and desk/conformance.py:294 read SPY from LINES (StopIteration); those reads move to lines.REFERENCE
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
