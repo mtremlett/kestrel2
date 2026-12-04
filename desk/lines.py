@@ -248,10 +248,17 @@ WATCHED = tuple(
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
 #: from the issuer's own page that day (leverageshares.com; BlackRock's): six exchange-traded notes
 #: (no UK tax as the law reads, as 3LGO), four funds. ISA and retail
-#: UNKNOWN (None): no page or contract detail read yet shows either, so none is guessed and
-#: the zoo trades none until one is recorded.
+#: UNKNOWN (None) where no page or contract detail read shows it, never guessed. ISA, read 4 Dec
+#: 2026 on leverageshares.com, each product's page: "is SIPP and ISA eligible, subject to
+#: availability on your SIPP or ISA platform" and "ISA: Eligible" (ISA_CITED, the seven ETPs).
+#: The four iShares pages say nothing of an ISA, so theirs stays unknown; retail is stated on
+#: no issuer page, so it stays unknown for all.
+ISA_CITED = frozenset("AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT".split())
 STUDIED = tuple(
-    Line(symbol, "LSE", "GBP", leverage, NO_TAX, underlying=what, source=name, isin=isin)
+    Line(
+        symbol, "LSE", "GBP", leverage, NO_TAX, True if symbol in ISA_CITED else None,
+        underlying=what, source=name, isin=isin,
+    )
     for symbol, leverage, what, name, isin in (
         ("AI3", 3, "SOLACTIVE US ARTIFICIAL INTELLIGENCE", "Leverage Shares 3x Long AI ETP page",
          "XS2779861751"),
