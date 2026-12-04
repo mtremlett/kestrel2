@@ -2753,7 +2753,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
-- [ ] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
+- [x] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
       clock; a named PR (the coordinator's line in one state file) goes next; a blind APPROVE survives a merge of main
       and a commit touching only docs/PLAN.md (the patch-id of desk/ and lab/ paths alone; a planted .py change after
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
