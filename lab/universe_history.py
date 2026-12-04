@@ -93,6 +93,10 @@ def enter_bills(path: Path, table: str) -> int:
 SPX_LINE = Line("SPX", "US", "USD", 1, underlying="S&P 500 index", source="archive")
 
 
+#: The one closure before 1993 no holiday rule predicts (Hurricane Gloria); goes with this rule.
+GLORIA = date(1985, 9, 27)
+
+
 def _us_sessions(first: date, last: date) -> tuple[date, ...]:
     """The US sessions first to last: the venue calendar's where it has one (from 1993), before
     that the weekdays its holiday rule leaves open (the calendar's own years are the owner's)."""
@@ -101,7 +105,8 @@ def _us_sessions(first: date, last: date) -> tuple[date, ...]:
         first + timedelta(n)
         for n in range(max((min(last, start - timedelta(1)) - first).days + 1, 0))
     )
-    early = tuple(d for d in old if d.weekday() < 5 and d not in venues.RULES["US"](d.year))
+    shut = venues.RULES["US"]
+    early = tuple(d for d in old if d.weekday() < 5 and d not in shut(d.year) and d != GLORIA)
     return early + (venues.sessions("US", max(first, start), last) if last >= start else ())
 
 
@@ -109,11 +114,17 @@ def enter_index(path: Path, table: str) -> int:
     """The index's daily closes (a day a line `date,close`, a blank for a day with none) kept as
     flat bars under the archive; a US session between the table's first and last day it lacks is
     refused by its date; only days the database holds none for; how many."""
-    rows = (line.split(",")[:2] for line in table.splitlines()[1:] if line.strip())
-    given = {date.fromisoformat(day): Decimal(close) for day, close in rows if close.strip()}
-    for day in _us_sessions(min(given), max(given)):
-        if day not in given:
-            raise ValueError(f"universe_history: the index has no close on {day}")
+    rows = [line.split(",")[:2] for line in table.splitlines()[1:] if line.strip()]
+    days = [date.fromisoformat(day) for day, close in rows if close.strip()]
+    closes = [Decimal(close) for _, close in rows if close.strip()]
+    if not days or len(set(days)) != len(days):
+        raise ValueError("universe_history: the index table is empty or gives a day twice")
+    for day, close in zip(days, closes, strict=True):
+        if not close.is_finite() or close <= 0:
+            raise ValueError(f"universe_history: the index close on {day} is {close}")
+    for day in sorted(set(_us_sessions(min(days), max(days))) ^ set(days)):
+        raise ValueError(f"universe_history: the index and the US sessions differ on {day}")
+    given = dict(zip(days, closes, strict=True))
     return fill(
         path, SPX_LINE, Source.ARCHIVE, (Bar(d, c, c, c, c, 0) for d, c in sorted(given.items()))
     )
