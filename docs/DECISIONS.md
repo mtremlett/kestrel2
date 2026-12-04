@@ -3713,6 +3713,15 @@ products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-is
 lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
 Check: gate: rungs-epon-first
 
+
+## 2026-12-04 - The runner lane runs three sessions at once (his ruling, a loosened guard)
+His words (4 Dec 17:3x, to chat 504, answering "how many runner sessions may run at once?"): "3 at once (Recommended)".
+BUDGET.json slots_per_lane runner 1 -> 3, so the speed-up boxes (runner-epon-watch, runner-train-no-wait,
+runner-stacked-no-carry, runner-review-seconds, runner-card-steps) are built beside EPON's gate tonight, not one at a time.
+Two sessions never hold one file: no file is named by more open runner boxes than the lane has slots (G30), and each
+RUNNER session lands on the runner's master only through its drives under the runner's git lock. The runner keeps its
+11,000-line ceiling (10,006 on 4 Dec), so each box still subtracts before it adds.
+Check: tests/guards/test_lanes.py::test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots
 ## 2026-12-04 - No card waits between its steps (his ruling)
 His words (4 Dec 17:0x-17:3x, to chat 504): "chain them all. no prose....not waiting from now on. verify this when done" and "we have to remove the waiting and chain all the steps". Decided: the train merges back to back with no cool-down and a named PR next; a chained box starts on its predecessor's green branch; no carry or scribe session starts (O255-O261). Loaded at every session start as agreement G46.
 Check: gate: runner-train-no-wait
