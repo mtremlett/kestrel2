@@ -10,10 +10,11 @@ from typing import ClassVar
 
 import pytest
 
-from desk import book, book_parts, day, day_send, incubation, strategy
+from desk import book, book_parts, day, day_parts, day_send, incubation, strategy
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Refused, Settings, is_zoo, size
+from desk.risk import Standing
 from desk.store import Bar
 from desk.strategy import CLOSES, Action, Decision, Declared, Timeframe
 
@@ -95,11 +96,11 @@ def test_an_incubated_rules_fill_lands_on_its_own_book_line(
     assert incubation.held(tmp_path) == book.positions(tmp_path) == {}
 
 
-def test_an_incubated_holding_takes_none_of_the_desks_room_and_yields_its_line(
+def test_an_incubated_holding_stands_apart_from_the_desks_room_loss_and_profit(
     tmp_path: Path,
 ) -> None:
-    """Blind review of #2843: each side counts its own holdings; a desk buy's yield sells the inc
-    out, and that sale is no desk sale this morning (it would refuse the buy it made room for)."""
+    """Blind review of #2843: each side counts its own holdings and fills; an incubated buy is on
+    no desk side (its profit is no desk record's) and spends none of the desk's loss standing."""
     ids = ("d-rule-1", "d-inc_r-1", "d-zoo_a-1")
     sides = [Fill(f"x{n}", ids[n % 3], s, 1, Decimal(5), MON) for n, s in enumerate("ABC")]
     book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *(astuple(f) for f in sides)])
@@ -109,7 +110,9 @@ def test_an_incubated_holding_takes_none_of_the_desks_room_and_yields_its_line(
         {"B"},
         {"C"},
     ]
-    assert {book.kind(i) for i in ids} == {"desk", "inc", "zoo"}
+    assert book.owners(tmp_path) == {"A": book.Side.DESK, "B": book.Side.INC, "C": book.Side.ZOO}
+    assert day_parts.standing(tmp_path, MON).new_lines == 1  # the desk's own buy alone
+    assert incubation.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 1)
 
 
 def test_a_desk_buy_on_a_line_an_incubated_rule_holds_sells_it_out_first(tmp_path: Path) -> None:

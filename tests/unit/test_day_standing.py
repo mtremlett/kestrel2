@@ -717,8 +717,8 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
 
 
 def _kept_two_days(root: Path, zoo_close: int | None) -> None:
-    """Monday: a desk buy, an INCUBATE buy, a zoo buy held and a zoo round trip. Tuesday: the desk's
-    two fall by 60 pounds, the zoo's one to zoo_close (None: no Tuesday bar)."""
+    """Monday: a desk buy, an INCUBATE buy, a zoo buy held and a zoo round trip. Tuesday: D falls 50
+    pounds, INCUBATE's I 10 (no desk side), the zoo's one to zoo_close (None: no bar)."""
     inc, dk, zo, tr = (Line(s, "LSE", "GBP", 1) for s in "IDZT")
 
     def bar(on: date, low: int, close: int) -> Bar:
@@ -758,23 +758,23 @@ def test_the_zoos_costs_and_open_trades_never_spend_the_desks_day_loss(
     tmp_path: Path, zoo_close: int | None
 ) -> None:
     """Pins money-zoo-costs-apart: a mixed day (desk, INCUBATE and zoo fills, the zoo's close
-    perhaps refused) leaves the desk's loss its own, 60 pounds and never under it."""
+    perhaps refused) leaves the desk's loss its own, 50 pounds, the incubated 10 in no side."""
     _kept_two_days(tmp_path, zoo_close)
     first, last = day.records(tmp_path)
     ours, theirs = (
         day.standing(tmp_path, TUE + timedelta(1)),
         day.standing(tmp_path, TUE + timedelta(1), True),
     )
-    assert last.own == Decimal(-60) and ours.day_loss == 60, "the desk's two lines fell by 60"
+    assert last.own == Decimal(-50) and ours.day_loss == 50, "the desk's line fell by 50"
     assert (
-        first.own is not None and ours.week_loss == 60 - first.own
+        first.own is not None and ours.week_loss == 50 - first.own
     ), "the week: Monday's own costs, Tuesday's fall"
     assert first.own_worth is not None and last.own_worth is not None
     assert last.own_worth - first.own_worth == last.own, "it opens from the worth its record kept"
     assert (last.zoo is None) == (zoo_close is None), "a zoo line owed its close withholds its side"
     assert last.profit == (
-        None if zoo_close is None else last.own + (last.zoo or 0)
-    ), "sides add up"
+        None if zoo_close is None else last.own + (last.zoo or 0) - 10
+    ), "sides add up, less the incubation's 10 beside them"
     assert theirs.day_loss == (0 if zoo_close is None else 40), "its open buy marked 40 down"
 
 
