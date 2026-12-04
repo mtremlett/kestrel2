@@ -3577,6 +3577,12 @@ need EPON's verdicts, and the trawl, gap, leveraged and holding sets judge other
 boxes that change or prove how an EPON cell is judged: rungs-faults-not-answers (6,788 market FAULTs), rungs-reproduce
 (the engine reproduces a published figure) and rungs-copied-bodies (the judge's own code). Chosen (b): the runner's
 gate (jobrun.unproven) refuses the ladder until each is ticked, so the rule is a check, not a memory (Part C).
+Amended the same day (coordinator 539, 09:5x): (b) deadlocked on rungs-faults-not-answers, whose code is all built
+(#1865, #2551) and which ticks only on an EPON run under 1% FAULT, so a gate waiting for it never opens (pattern 20).
+Its input gaps are mended: EPON's pre-flight passes on the real store (0 unnamed gaps, 137 lines left out named), so
+R-RUNGS-40 is closed. The gate keeps rungs-reproduce and rungs-copied-bodies (ticked); rungs-faults-not-answers ticks
+on the first EPON table after them, and job-ladder.hold lifts on rungs-reproduce, so his rule stands: no EPON before
+the boxes that judge it.
 Check: gate: rungs-epon-first
 
 ## 2026-12-04 - G10: a ruling names its check (coordinator builder)
