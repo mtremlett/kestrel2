@@ -1345,10 +1345,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail the hand signals already tell
       him; the ATR read from the desk's one home that money-atr-stop-risk-size builds, never a second copy; desk/ may
       not import lab/, coordinator 553), sent only when higher than the
-      stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops). Sizing from the stop's distance is
+      stop resting, never lower; the zoo's stops stay the zoo's (money-zoo-stops; its wait dropped by coordinator 589, 4 Dec 21:2x: the side-aware restop it needed landed in #3079, its remaining steps touch only the zoo's rules). Sizing from the stop's distance is
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
       chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
-      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-zoo-stops, money-atr-stop-risk-size; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
+      {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-stop-risk-size; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
 - [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
       stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
