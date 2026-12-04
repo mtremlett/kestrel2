@@ -1210,13 +1210,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the switch is pulled as before. The desk's own path (tell given: buying halted, he is told) is unchanged.
       Money path: A6 blind review
       {id: money-unprotected-line-found; files: desk/book.py, desk/incidents/unreachable.py, tests/unit/test_book_disagree.py, docs/DECISIONS.md; check: tests/unit/test_book_disagree.py::test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off}
-- [ ] Four copied bodies in the money lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
+- [x] Four copied bodies in the money lane merged into one each (coordinator 523, 4 Dec; runner health BREACH; A1.3):
       desk/eponymous_bands.py's two equal __init__, and its step (= desk/strategy.py's); desk/eponymous_breakouts.py's
       _raise_stop and _forming (copied in the rungs lane, which then imports them from here); desk/incidents/locked.py's
       ask (= desk/incidents/unheld.py's); desk/intraday.py's reset (= desk/strategy.py's __init__). Each copy calls
       or inherits the one kept, behaviour unchanged, the contract tests already covering it. Gate, written first: a
       test that no two of these modules share one function body (the ratchet then holds the lower count)
-      {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_money_functions_share_one_body}
+      {id: money-copied-bodies; files: desk/eponymous_bands.py, desk/eponymous_breakouts.py, desk/strategy.py, desk/intraday.py, desk/incidents/locked.py, desk/incidents/unheld.py, tests/unit/test_eponymous_bands.py, tests/unit/test_eponymous_breakouts.py, tests/unit/test_strategy.py, tests/unit/test_intraday.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_strategy.py::test_no_two_strategy_modules_share_a_function_body}
+      MET (#3042, coordinator 535): the gate reads strategy, bands, breakouts, intraday and incidents; green on main
 - [x] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
       the tactical rule judges a month-end only when the next month's first bar arrives, so on a monthly line
       (US:SPXTR, one bar a month) it acts a month late: 7.82% a year against Faber's printed 10.18%. A bar
@@ -1513,8 +1514,17 @@ his PC with the desk's own client id (222), never 4001.
       `reports.ours` and `tape.share` take the desk's share of a held line as shares, never the whole symbol, and
       zoo stops (client 224) are seen; the test drives the real `placing.Paper` and `clearance.differences` on a
       held line, so it fails on the pretend broker's fake door
-      BLOCKED (#2789, 1 Dec; #2912, 3 Dec): routes (a) and (c) rejected by blind review (c needs desk/placing.py); interim landed (#2928): a market whose every plain line the desk holds ends nothing done, not a failed run; remains: route (b), a typed list of the zoo's lines conformance avoids (R-PAPER-51)
-      {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      Re-carded (coordinator 535, 4 Dec): route (b) cannot serve US. The master's zoo (`intraday.zoo_lines`) takes
+      every traded line but IB1T, SPY and QQQ, and SPY and QQQ are not retail, so once the zoo holds its seven US
+      lines conformance has none; giving one up breaks his rulings (every US security; 29 Nov every London line).
+      R-PAPER-51 closed: met in form by `intraday.zoo_lines`. So route (c), with `desk/placing.py` claimed (K1):
+      `Paper._before` (caller `Paper.place`, this file) lets the desk's sale go while a conformance stop rests on
+      the same contract under its own client, cancelling only its own side's stop; `on` (callers `desk/conformance.py`
+      and this file) reads one side's shares and stops, so a desk or zoo stop is sized from its own side, never the
+      whole account. Acceptance is #2912's four review findings, each a test: a failed run on a held line never
+      bars a later run; a desk or zoo stop firing mid-run leaves the run's shares read right; the run's stop never
+      blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). A6 blind review (money path)
+      {id: paper-conformance-beside-zoo; after: paper-zoo-readers; files: desk/conformance.py, desk/conformance_tape.py, desk/reports.py, desk/placing.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, tests/unit/test_placing.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
