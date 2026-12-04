@@ -10,6 +10,7 @@ import pytest
 
 from desk.lines import (
     ADJUSTED,
+    ISA_CITED,
     LINES,
     NO_TAX,
     POLLED_LINES,
@@ -153,6 +154,6 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     every = (*LINES, *STUDIED, *POLLED_LINES)
     assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
     assert set(STUDIED) <= set(POLLED_LINES), "the polled rounds keep their bars hot"
-    assert {(ln.isa, ln.retail) for ln in STUDIED} == {
-        (None, None)
-    }, "unknown, named, never guessed"
+    assert {ln.symbol: ln.isa for ln in STUDIED if ln.isa} == dict.fromkeys(ISA_CITED, True)
+    assert {ln.retail for ln in STUDIED} == {None}, "no issuer page says; named, never guessed"
+    assert {ln.isa for ln in STUDIED if ln.symbol[0] == "I"} == {None}, "iShares pages are silent"
