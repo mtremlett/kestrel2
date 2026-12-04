@@ -31,7 +31,7 @@ from desk.orders import Leg, Settings
 from desk.rollup import Candle
 from desk.strategy import Action, Decision
 from lab import history_bars, ladder, rung, trials, universe, verdict_parts
-from lab.intraday import judged, priced
+from lab.intraday import judged, priced, register
 from lab.rung import Priced, Rates
 
 LOOKBACK = 3  #: bars the rise is measured over
@@ -176,17 +176,6 @@ def trial(rule: str, line: Line) -> str:
     return f"{rule} {line.symbol} {line.venue} one-minute {code}"
 
 
-def _register(home: Path, todo: Sequence[str]) -> Path:
-    """The set's register, begun on its first run, with every trial of this run entered."""
-    register = home / ladder.FOLDER / f"{TAG}.trials.jsonl"
-    if not register.exists():
-        register.parent.mkdir(parents=True, exist_ok=True)
-        trials.start(register)
-        trials.ask(register, QUESTION)
-    trials.enter(register, QUESTION, todo)
-    return register
-
-
 def _line_trades(
     path: Path, rule: str, line: Line, rates: Rates, settings: Settings
 ) -> tuple[Priced, ...]:
@@ -219,7 +208,7 @@ def judge_set(home: Path, rates: Rates) -> str:
     THIN, never a fail; one the store cannot serve whole is a row that says why."""
     held = lines(home)
     todo = [(rule, line) for rule in RULES for line in held]
-    register = _register(home, [trial(rule, line) for rule, line in todo])
+    entered = register(home, TAG, QUESTION, [trial(rule, line) for rule, line in todo])
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
     for rule, line in todo:
         try:
@@ -238,7 +227,7 @@ def judge_set(home: Path, rates: Rates) -> str:
         "",
     ]
     out += [QUESTION]
-    out += [f"Each is judged against {trials.count(register, QUESTION)} trials.", ""]
+    out += [f"Each is judged against {trials.count(entered, QUESTION)} trials.", ""]
     out += ["| rule | line | trades | answer | round-trip cost | edge needed |"]
     out += ["|---|---|---|---|---|---|"]
     out += [
