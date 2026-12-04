@@ -11,7 +11,7 @@ import pytest
 
 from desk import backfill, bars, history, keeper, paper, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND
+from desk.lines import LINES, POUND, Line
 from desk.store import Bar, Refused
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
@@ -119,6 +119,33 @@ def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_o
     with pytest.raises(ConnectionRefusedError):
         ask(LINES[0], date(2026, 11, 13))
     assert doors == [paper.Door(history.CLIENT)]
+
+
+def test_a_silent_broker_refuses_one_day_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / bars.LIVE
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2026, 11, 12), "600")])
+        held.days(ISF, [bar(date(2025, 10, 23), "10")])
+
+    def priced(
+        _home: object, _now: object, got: tuple[Line, ...], _door: object
+    ) -> dict[Line, object]:
+        if got[0] is ISF:
+            raise TimeoutError("waited 30 s at each step: no reply")
+        return {SPY: [bar(FRIDAY, "601")]}
+
+    monkeypatch.setattr(history, "gather", lambda lines, *_: lines)
+    monkeypatch.setattr(history, "priced", priced)
+    ask = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    refusal = ask(ISF, LOST)
+    assert isinstance(refusal, Refused) and "ISF" in refusal.reason and str(LOST) in refusal.reason
+    assert "30 s" in refusal.reason
+    asks = backfill.ordered(ask, lambda *_: [bar(LOST, "10")])
+    wrote, named = backfill.fill(path, [(ISF, LOST), (SPY, FRIDAY)], asks, TODAY)
+    assert wrote == [f"ISF {LOST}: archive, backfilled", f"SPY {FRIDAY}: IBKR paper"]
+    assert not named
 
 
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
