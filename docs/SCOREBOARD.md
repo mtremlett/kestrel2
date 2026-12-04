@@ -1445,3 +1445,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3055 DATA data-bills-1901 step 2 of 2: enter_bills and Source.BILLS put the 1901 short-rate line through the one writer. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3059 DATA data-bills-1901: the bills command and its gate test landed; the real table is not yet entered. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3069 DATA data-index-1983: the S&P 500 index loader and its gate landed; the real 1983-2013 table is not yet entered. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3074 RUNGS rungs-double-7: Connors' Double 7's is the 21st EPON rule, blocks, fast twins and row on main.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3081 RUNGS rungs-family-own-trials: a pre-registered family of up to 10 rules is charged its own trials (gate: six beside 400 → six).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3089 RUNGS rungs-zoo-hand-signals: every zoo daily rule's buy/sell told by hand on each watched line, labelled not proven (13 on Thu 3 Dec's bars).
