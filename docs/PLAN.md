@@ -1240,6 +1240,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       deliberate breaks of the money path: each by its result, or "not built" when it is not, never left out.
       Gate, written first: a night's line missing any of the four names is refused by the test
       {id: money-deep-line-names-all; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_the_deep_line_names_stress_calibration_round_trip_and_breaks}
+- [ ] **A fall of 15% from the high refuses every new entry** (O233 (2), his ruling 4 Dec 11:5x, coordinator 547; AG-05
+      as amended: "at most 15% below the high", "limit drawdown with excellent use of stops"): on paper a fall from the
+      book's highest point is told to him only (desk/day_told.py PEAK_FALL, a fixed 1,500 pounds) and never stops a buy
+      (test_risk.py's drawdown test). The fall becomes a share of the one capital in orders.Settings (15%, 35,100 pounds
+      on his 234,000), the pounds below the high are part of the book's Standing, read once from the records where the
+      high is already summed, and the one pre-trade gate refuses every new desk entry while the fall is at or past it;
+      stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
+      Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
+      {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py; check: tests/unit/test_risk.py::test_a_fall_of_15_percent_from_the_high_refuses_every_new_entry}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1596,6 +1605,13 @@ his PC with the desk's own client id (222), never 4001.
       pattern 20), a built one that fails does. Gate, written first: a morning line missing any of the five
       names is refused by the test
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
+- [ ] **The paper desk trades his pot's size: 234,000 pounds** (O233 (1), his ruling 4 Dec 11:5x, coordinator 547:
+      "set the paper capital to the money you actually plan to trade", "i have £234,000 in my pot right now"): the
+      desk's one capital, desk/command.py CAPITAL, is 10,000 pounds, so every size, limit and A-GATE figure is judged on
+      a pot 23 times smaller than his. CAPITAL becomes 234,000; every limit is already a share of it (orders.Settings),
+      so nothing else moves. Paper only: live capital stays his hard line. Gate, written first: CAPITAL is the ruling's
+      234,000 and the day-loss limit the gate reads is 4% of it, 9,360 pounds
+      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-names-all; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 
 ## Phase 4 — the ladder
 
