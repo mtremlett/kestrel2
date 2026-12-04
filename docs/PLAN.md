@@ -1783,7 +1783,7 @@ his PC with the desk's own client id (222), never 4001.
       morning line missing any of the five names is refused by the test, and a planted red deep record turns a green
       morning NO-GO
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
-- [ ] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
+- [x] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       tests/unit/test_conformance.py takes SPY from LINES (its refusal step, its listings); SPY and QQQ leave LINES for
       lines.REFERENCE, so the tests read a refused line from REFERENCE or use a line that stays. Gate, written first: the
       conformance tests pass with SPY and QQQ absent from LINES. Merged in (coordinator 560, O245; test_conformance.py is
