@@ -2434,7 +2434,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       still red is named in greenkeeper-holes.json and not asked again until a new bar is due. Its drive fails first on
       a planted run that lands bars for a cell that stays red and asks again
       {id: runner-greenkeeper-no-reask; files: runner:greenkeeper.py, drives:drive_greenreask.py; check: drives:drive_greenreask.py}
-- [ ] The jobs log is never torn, and never read whole (O203): two jobs ending together append to logs/jobs.jsonl
+- [x] The jobs log is never torn, and never read whole (O203): two jobs ending together append to logs/jobs.jsonl
       unlocked and tore row 6239 (1 Dec 08:58); `health.keeper_rounds` parses every row before its 24 h filter, so
       `runner.py health` and the morning measure fail every day. One locked append (pattern 19), and health reads only
       its own day from the end (pattern 26); the torn row stays (deleting data is his). Its drive fails first on two
