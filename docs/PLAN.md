@@ -1923,7 +1923,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
-- [ ] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
+- [x] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
       no lab module, so verdicts and the market beside them are price-only. Gate, written first: the lab's daily reader
       serves a line's total-return bars, a dividend day's close carrying the payout
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
