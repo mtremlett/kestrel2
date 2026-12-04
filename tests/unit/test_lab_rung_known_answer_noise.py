@@ -17,11 +17,10 @@ from statistics import NormalDist, fmean
 from typing import Any
 
 import pytest
-from test_lab_ladder import SPY, _door
+from test_lab_ladder import POT, SPY, _door, calibrated_pot  # noqa: F401 - used by name
 from test_lab_rung import _walk
 from test_lab_rung_known_answer import DAYS, SIXTEEN, US, _deep_as, plant
 
-from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
@@ -29,6 +28,8 @@ from lab import cell, ladder, rung
 from lab.cell import Cell
 from lab.verdict_parts import goes
 
+#: its worlds' figures were calibrated and pinned on POT, so it sizes on that, whatever the desk's
+pytestmark = pytest.mark.usefixtures("calibrated_pot")
 #: Sets of the breakout on sixteen walks of noise, each set its own register of 16 trials. The
 #: plan asks 1,000 cells; there is no nightly tier, so the unit shard holds 160 (about three
 #: minutes). At a true false pass of 2%, 160 cells show over 3 a third of the time; at 5%, nine
@@ -115,7 +116,7 @@ def test_planted_edges_pass_the_first_rung_at_their_stated_rates_rising_with_t()
             bars = _edge(seed, t)
             c = Cell("churner", US[0], bars[0].day, bars[-1].day)
             pounds = {bar.day: Decimal("0.8") for bar in bars}
-            judged.append(rung.judge(cell.run(c, bars), bars, Settings(CAPITAL), pounds))
+            judged.append(rung.judge(cell.run(c, bars), bars, Settings(POT), pounds))
         assert all(v.t is not None for v in judged), "every planted line is judged to a t"
         passed[t] = sum(v.passed for v in judged) / SEEDS
         means[t] = fmean(float(v.t) for v in judged if v.t is not None)

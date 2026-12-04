@@ -4,11 +4,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
+import pytest
+from test_lab_ladder import (  # noqa: F401 - calibrated_pot is used by name
+    EDGE,
+    ISF,
+    NOISE,
+    VUSA,
+    _door,
+    _rows,
+    _set,
+    calibrated_pot,
+)
 
 from lab import ladder, ladder_table
 from lab.cell import Cell
 
+#: its worlds' figures were calibrated and pinned on POT, so it sizes on that, whatever the desk's
+pytestmark = pytest.mark.usefixtures("calibrated_pot")
 GOLDEN = [
     (
         "THIN",

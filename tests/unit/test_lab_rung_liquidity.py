@@ -51,8 +51,8 @@ def test_a_deep_line_passes_and_names_its_capacity_in_pounds() -> None:
     assert answer is Answer.PASS, why
     depth = rung_liquidity.judge(first, _bars(1_000_000))
     assert depth.worst == Decimal(SHARES) / 1_000_000
-    assert depth.capacity == Decimal(1_000_000)  #: 100 shares of a million: 1% at 100 times the pot
-    assert Decimal(10_000) == CAPITAL and "about 1,000,000 pounds" in why
+    assert depth.capacity == 100 * CAPITAL  #: 100 shares of a million: 1% at 100 times the pot
+    assert f"about {100 * CAPITAL:,.0f} pounds" in why
     #: the volume read is named by the line whose bars were judged: a proxy's, where one stands in
     assert "of VUSA's volume" in why
 

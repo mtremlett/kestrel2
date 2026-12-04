@@ -12,6 +12,7 @@ import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 from test_lab_rung import FREE, POUND, _bars
 
+from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK
 from lab import basket, ladder, rung, verdict
 from lab.basket import Against, Standing, standing
@@ -189,8 +190,8 @@ def test_days_pair_the_sale_days_pounds_with_the_markets_closes_and_grade_waits_
     window = Cell("breakout_20_10", YARDSTICK, *sale)
     b = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
     against = Against(YARDSTICK, bars, POUND)
-    #: one sale on the third day: 150 - 100 = 50 pounds of 10,000 capital; none on the second
-    assert basket.days(b, against) == pytest.approx(([0.0, 0.005], [0.1, -0.1]))
+    #: one sale on the third day: 150 - 100 = 50 pounds, a part of the capital; none on the second
+    assert basket.days(b, against) == pytest.approx(([0.0, float(50 / CAPITAL)], [0.1, -0.1]))
     assert basket.grade(b, against) is None  #: off: nothing is asked
     monkeypatch.setattr(verdict, "EASED", True)
     assert (basket.grade(b, against) or (None,))[0] is Answer.THIN
@@ -206,7 +207,7 @@ def test_a_sale_on_a_day_the_market_is_shut_is_booked_to_its_next_bar() -> None:
     window = Cell("breakout_20_10", YARDSTICK, *sale)
     b = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
     assert basket.days(b, Against(YARDSTICK, shut, POUND)) == pytest.approx(
-        ([0.0, 0.005], [0.1, -0.1])
+        ([0.0, float(50 / CAPITAL)], [0.1, -0.1])
     )
     with pytest.raises(ValueError, match="no bar on or after"):
         basket.days(b, Against(YARDSTICK, bars[:2], POUND))
