@@ -103,6 +103,27 @@ class Archive:
         )
 
 
+def test_every_line_asked_has_its_daily_bars_kept_though_only_the_traded_are_rounded(
+    tmp_path: Path,
+) -> None:
+    pretend, watched = Archive(), Line("WWW", "US", "USD", 1)
+    pretend.asked.clear()
+    keeper.keep(
+        tmp_path,
+        _at(6),
+        LINES,
+        pretend.daily,
+        pretend.five,
+        lambda: 0.0,
+        pretend.daily,
+        (),
+        None,
+        pretend.past,
+        every=(*LINES, watched),
+    )
+    assert "WWW" in pretend.asked and "WWW 5m" not in pretend.asked
+
+
 def test_a_database_not_yet_written_is_stale(tmp_path: Path) -> None:
     Archive().keep(tmp_path, _at(6))
     assert keeper.saved(tmp_path, MON, [UK])[0][UK] == _bars(UK, MON)
