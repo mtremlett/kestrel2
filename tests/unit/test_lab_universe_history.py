@@ -112,3 +112,21 @@ def test_the_bills_command_puts_the_rate_line_from_january_1901_in_the_store(
     assert said == f"{bills.RATE_LINE.symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
     again = universe_history.main(["bills", str(given)], tmp_path)
     assert again == f"{bills.RATE_LINE.symbol}: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
+
+
+def test_the_index_command_puts_the_sp500_from_1983_in_the_store(tmp_path: Path) -> None:
+    days = [date(1983, 1, n) for n in range(3, 8)]
+    rows = [f"{d},{140 + n}.5" for n, d in enumerate(days)]
+    given = tmp_path / "index.csv"
+    given.write_text(chr(10).join(["Date,Close", *rows]), encoding="utf-8")
+    said = universe_history.main(["index", str(given)], tmp_path)
+    assert said == "SPX: 5 days added, 5 held, 1983-01-03 to 1983-01-07"
+    held = bars.daily(tmp_path / bars.LIVE, universe_history.SPX_LINE)
+    assert held[0].day == date(1983, 1, 3) and held[0].close == Decimal("140.5")
+    assert bars.sources(tmp_path / bars.LIVE, universe_history.SPX_LINE, bars.DAILY) == {
+        Source.ARCHIVE: 5
+    }
+    assert universe_history.main(["index", str(given)], tmp_path).startswith("SPX: 0 days")
+    given.write_text(chr(10).join(["Date,Close", *rows[:2], *rows[3:]]), encoding="utf-8")
+    with pytest.raises(ValueError, match=str(days[2])):
+        universe_history.main(["index", str(given)], tmp_path / "other")
