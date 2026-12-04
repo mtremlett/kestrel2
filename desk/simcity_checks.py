@@ -87,6 +87,11 @@ def _stops(life: _Life) -> None:
     except orders.Refused:
         refused = True
     life.promise("a gap down past the stop refuses the buy", refused)
+    tight = orders.zoo_level(line, price, life.market[line])
+    life.promise(
+        "a zoo rule's stop rests under the price, never under the 10% floor",
+        orders.stop_under(line, price) <= tight < price,
+    )
     traded = orders.traded_value(life.market[line], fx)
     try:
         bought = orders.size(buy, line, price, fx, life.room, {}, None, traded).quantity

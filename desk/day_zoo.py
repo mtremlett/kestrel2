@@ -16,7 +16,18 @@ from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
 from desk.lines import Line
-from desk.orders import ZOO, ZOO_DAY, Order, Refused, Sale, Settings, cost, order_id_of, size
+from desk.orders import (
+    ZOO,
+    ZOO_DAY,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    cost,
+    order_id_of,
+    size,
+    zoo_level,
+)
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -83,7 +94,9 @@ def _zoo(
                 answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
             else:
                 close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(root, broker, d, line, close, day, tell, sent, rates)
+                answer = _zoo_buy(
+                    root, broker, d, line, close, archive[line], day, tell, sent, rates
+                )
             book.chain(root, made, answer)
             sent.append(_answer(root, day, answer))
 
@@ -109,6 +122,7 @@ def _zoo_buy(
     d: Decision,
     line: Line,
     price: tuple[Decimal, Decimal],
+    bars: Sequence[Bar],
     day: date,
     tell: book.Tell | None,
     round_: Sequence[book.Sent],
@@ -125,7 +139,8 @@ def _zoo_buy(
             name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
         )
     try:
-        order = replace(size(d, line, *price, ZOO_DAY, mine), quantity=1)
+        level = zoo_level(line, price[0], bars)
+        order = replace(size(d, line, *price, ZOO_DAY, mine, level=level), quantity=1)
         if full := _zoo_full(root, order, rates):
             raise Refused(full)
     except Refused as refused:

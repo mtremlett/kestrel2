@@ -16,6 +16,13 @@ from desk.lines import Line
 from desk.orders import is_zoo, stop_under
 
 
+def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
+    """The level a buy's stop is due: 10% under its fill, or, for a zoo buy, the tighter level its
+    rule kept that is still under the fill: a zoo rule's stop is never loosened to the floor."""
+    level = stop_under(line, fill)
+    return kept if is_zoo(name) and kept is not None and level < kept < fill else level
+
+
 def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
@@ -37,8 +44,9 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     for symbol in book.positions(root):
         order_id, fills = list(paid[symbol].items())[-1]
         shares = sum(quantity for quantity, _ in fills)
-        level = stop_under(named[symbol], sum((q * p for q, p in fills), Decimal(0)) / shares)
-        if kept.get(name := f"{order_id}-stop") != level:
+        at = sum((q * p for q, p in fills), Decimal(0)) / shares
+        was = kept.get(name := f"{order_id}-stop")
+        if was != (level := _level(name, named[symbol], at, was)):
             due[symbol] = name, level
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
