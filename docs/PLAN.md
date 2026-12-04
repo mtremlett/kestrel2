@@ -1916,7 +1916,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [ ] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
-      out from `desk/orders_parts.py`'s rates, passing at today's and at doubled rates; no figure loosened
+      out from the desk's own rates (imported from the orders' parts module, never copied), passing at today's and at doubled rates; no figure loosened
       {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
 
 **Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
