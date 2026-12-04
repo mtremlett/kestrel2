@@ -872,6 +872,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] SimCity's census counts no session held with no stop once a stop cancelled by hand is put back the same day (found by
       SimCity: 98 sessions held with no stop; split from money-restop by hub-split, 28 Nov)
       {id: money-restop-census; after: money-restop; files: desk/simcity.py, desk/simcity_world.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
+- [x] A stop is moved only on its buy's own side: one line whose side rests no stop never stops
+      the round (O247, 4 Dec 14:40: IDTL's zoo share guarded by the desk side's stop stopped every
+      line's day; chat 503, #3128)
+      {id: money-restop-own-side; files: desk/restop.py, desk/broker.py, desk/placing.py, tests/unit/test_restop.py, tests/unit/test_rounds_restop.py, tests/unit/test_day.py, tests/unit/test_day_standing.py; check: tests/unit/test_restop.py::test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves}
 - [x] Emergencies in numbers: an emergency, a crash and a black swan each defined by measured
       falls, each with its action (EMG-01) {id: money-emergencies; files: desk/emergency.py,
       tests/unit/test_emergency*.py, manifest.toml}
