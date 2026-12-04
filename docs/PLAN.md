@@ -1883,6 +1883,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (R-RUNGS-14), the index from 1983 (R-RUNGS-13), all five still open (#195). Remains also: `folds`/`regime`/`stress` passing reproductions on
       (chat 501, his 4 Dec 13:4x: R-RUNGS-13 met (SPX 1983-2013 in the store, #3069, coordinator 551); its 12:42 run
       ended BLOCKED on tests/unit/test_lab_ladder_epon.py, which fails once the figure is on file: claimed here)
+      O240 (coordinator 555): Double 7 on SPY 1993-2007 made 140 trades vs the book's 153 with every return figure inside
+      its margin: RUNGS decides by rule in DECISIONS (with its Check:) whether that reproduces, never by loosening a margin
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py,
       tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
