@@ -101,6 +101,10 @@ class Restopping(Broker, Protocol):
     """A broker that can move and cancel the stop resting on a line, as the day's step asks, one
     side's at a time: the desk's own, or the zoo's (`zoo=True`), the other side's left as it was."""
 
+    def sides(self) -> tuple[Iterable[tuple[str, Decimal | int]], ...]:
+        """The stops resting to sell, side by side from one read: the desk's, then the zoo's,
+        each as stops lists them. A line the other side's stop guards is not this side's."""
+
     def restop(self, symbol: str, level: Decimal, zoo: bool = False) -> None:
         """Move the side's one resting stop on the line to level (the line's currency), for the
         shares that side holds: the new one rests before the old is taken off, so the line is
@@ -208,10 +212,13 @@ class Pretend:
         return tuple((symbol, held) for symbol, held in sorted(self._held.items()) if held)
 
     def stops(self) -> tuple[tuple[str, int], ...]:
+        return tuple(stop for side in self.sides() for stop in side)
+
+    def sides(self) -> tuple[tuple[tuple[str, int], ...], ...]:
+        """Each side's resting stops, the desk's then the zoo's, as stops lists them."""
         return tuple(
-            (symbol, shares)
+            tuple((symbol, shares) for symbol, (shares, _) in self.resting_stops(zoo).items())
             for zoo in (False, True)
-            for symbol, (shares, _) in self.resting_stops(zoo).items()
         )
 
     def resting_stops(self, zoo: bool = False) -> dict[str, tuple[int, Decimal]]:

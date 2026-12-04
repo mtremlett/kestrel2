@@ -20,8 +20,9 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
     symbol, with the new level. A level already kept is not sent again, so a step run twice
-    moves nothing. The stop moved is the side's of the buy (zoo or desk). A line with no stop
-    resting is left to the day's list (day._bare). Kill switch on: nothing is sent."""
+    moves nothing. The stop moved is the side's of the buy (zoo or desk). A line whose side
+    rests no stop of its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's
+    list (day._bare), and every other line still moves. Kill switch on: nothing is sent."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
@@ -39,10 +40,10 @@ def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Dec
         level = stop_under(named[symbol], sum((q * p for q, p in fills), Decimal(0)) / shares)
         if kept.get(name := f"{order_id}-stop") != level:
             due[symbol] = name, level
-    resting = dict(broker.stops()) if due else {}  #: asked only when a stop is to move
+    sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
     for symbol, (name, level) in due.items():
-        if symbol in resting:
+        if symbol in sides[is_zoo(name)]:  #: the buy's own side's stop; never the other's
             broker.restop(symbol, level, *(True,) * is_zoo(name))
             kept[name] = level
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])

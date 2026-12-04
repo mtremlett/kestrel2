@@ -86,8 +86,27 @@ def test_a_zoo_held_lines_stop_is_moved_on_the_zoo_side_and_a_desks_on_the_desks
     ]
     book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
     broker = Mock()
-    broker.stops.return_value = [("A", 5), ("B", 5)]
+    broker.sides.return_value = [[("B", 5)], [("A", 5)]]  #: the desk's, the zoo's
     lines = [LINE, Line("B", "LSE", "GBP", 1)]
     assert restop.move(tmp_path, broker, lines) == {"A": Decimal(9), "B": Decimal(9)}
     sides = {c.args[0]: c.args[2:] for c in broker.restop.call_args_list}
     assert sides == {"A": (True,), "B": ()}
+
+
+def test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves(
+    tmp_path: Path,
+) -> None:
+    """IDTL, 4 Dec 14:40: the zoo's one share was guarded by a stop on the desk's side, so the
+    zoo side had none to move, and asking it stopped every line's day. A side with no stop of
+    its own resting is left to the day's list; the other lines' stops still move."""
+    fills = [
+        Fill("x-1", "d-zoo_a-1", "A", 1, Decimal(10), DAYS[0]),
+        Fill("x-2", "d-rule-1", "B", 5, Decimal(10), DAYS[0]),
+    ]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    broker = Mock()
+    broker.stops.return_value = [("A", 1), ("B", 5)]  #: both sides, as one list
+    broker.sides.return_value = [[("A", 1), ("B", 5)], []]  #: A's stop is the desk's
+    lines = [LINE, Line("B", "LSE", "GBP", 1)]
+    assert restop.move(tmp_path, broker, lines) == {"B": Decimal(9)}
+    assert [c.args for c in broker.restop.call_args_list] == [("B", Decimal(9))]

@@ -310,6 +310,14 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2999 money-zoo-stops step 1: the zoo's stops measured, none fired since 30 Nov, the loss is costs. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3040 Faber month-end on monthly bars acts at its own close (R-RUNGS-56).
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3042 money-copied-bodies: 3 of 4 copies merged, gate written.
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3076 money-deep-line-names-all met: SimCity's deep line always names Stress, Calibration, Round trip and Breaks (4 names). |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3080 money-simcity-unreconciled-limit: limit (5% of lived days) and RED line built, tested; not yet wired into the night. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3084 money-locked-world-13: SimCity's locked-store promise no longer depends on the day's calendar. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3079 money-zoo-stops step 3: restop moves the zoo's stop on the zoo's side. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3093 money-drawdown-stop step 1: fall in Standing, 15% share in Settings; gate refusal waits on the golden re-pin. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3095 money-trend-reference met by test: the US index line is read from REFERENCE. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3096 no box ticked: zoo per-rule stop step 4 stopped under A8 and recorded. |
+| 2026-12-04 | 7 of 7 | - | - | - | - | green | #3101 money-trend-reference ticked: its test renamed to the plan check's name, no behaviour change. |
 ### DATA
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2825 R-RUNNER-443 built: SimCity scenario for rehearsal TimeoutError. |
 | 2026-12-03 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2836 money-emergency-parks built, emergency now parks its line. |
@@ -1438,3 +1446,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3055 DATA data-bills-1901 step 2 of 2: enter_bills and Source.BILLS put the 1901 short-rate line through the one writer. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3059 DATA data-bills-1901: the bills command and its gate test landed; the real table is not yet entered. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3069 DATA data-index-1983: the S&P 500 index loader and its gate landed; the real 1983-2013 table is not yet entered. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3074 RUNGS rungs-double-7: Connors' Double 7's is the 21st EPON rule, blocks, fast twins and row on main.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3081 RUNGS rungs-family-own-trials: a pre-registered family of up to 10 rules is charged its own trials (gate: six beside 400 → six).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3089 RUNGS rungs-zoo-hand-signals: every zoo daily rule's buy/sell told by hand on each watched line, labelled not proven (13 on Thu 3 Dec's bars).
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3090 DATA data-inverse-lines: a line states its signed factor and cited source; factor model + gate test (one test, 19 lines). |
