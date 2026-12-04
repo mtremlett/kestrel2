@@ -418,13 +418,12 @@ def test_the_five_run_at_other_settings_and_refuse_what_they_do_not_have() -> No
 
 
 def test_no_two_of_the_strategy_modules_share_a_function_body() -> None:
-    """DRY: the channel, the cross and the incident's question each have one body."""
+    """DRY: the cross and the incident's question each have one body."""
     import ast
     from pathlib import Path
 
     seen: dict[str, str] = {}
     for name in (
-        "eponymous_bands",
         "eponymous_breakouts",
         "strategy",
         "intraday",

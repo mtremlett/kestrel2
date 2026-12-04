@@ -35,34 +35,49 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from typing import ClassVar
 
+from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import Rule, _Breakout
+from desk.strategy import RANGES, Declared, Rule, Timeframe, _Window
 
 #: Four weeks of five sessions.
 WEEKS_4 = 20
 
 
-class _Channel(_Breakout):
-    """A 20-session channel of highs and lows, entered and left on the same four weeks."""
-
-    def __init__(self) -> None:
-        super().__init__(WEEKS_4, WEEKS_4)
-
-
-class DonchianChannelBreakout(_Channel):
+class DonchianChannelBreakout:
     """Buy a close over the highest high of the 20 sessions before; sell a close under the
     lowest low of the 20 sessions before. Nothing is bought until 20 sessions are seen. No
     holding period: Faith's rule ends a trade on the channel low alone, and a trend is held."""
+
+    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
+
+    def __init__(self) -> None:
+        self._highs, self._lows = _Window(WEEKS_4), _Window(WEEKS_4)
+
+    def step(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar after its close: whether to be in the market from here."""
+        if holding:
+            wants = bar.close >= self._lows.low()
+        else:
+            wants = self._highs.full and bar.close > self._highs.high()
+        self._highs.add(bar.high)
+        self._lows.add(bar.low)
+        return wants
 
 
 #: A channel is a range when its width is at most this share of its midpoint.
 RANGE_WIDTH = Decimal("0.10")
 
 
-class DonchianFadeChop(_Channel):
+class DonchianFadeChop:
     """In a 20-session range, buy a close at or under the channel's low, and sell a close at or
     over its midpoint. Nothing is bought until 20 sessions are seen."""
+
+    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
+
+    def __init__(self) -> None:
+        self._highs, self._lows = _Window(WEEKS_4), _Window(WEEKS_4)
 
     def step(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar after its close: whether to be in the market from here."""
