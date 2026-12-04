@@ -2548,7 +2548,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
-- [ ] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
+- [x] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
       with its sessions, hours since first start, cost and ending, red past 3 sessions or 2 hours; an idle slot beside a READY box and a set-aside box shown; conformance shows the
       switch's current state and streak, never an old fault's text as if current. Its drive fails first on a planted
       card of four sessions shown green, and a planted old fault shown as the switch
