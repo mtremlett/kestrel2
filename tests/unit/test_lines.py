@@ -10,9 +10,11 @@ import pytest
 
 from desk.lines import (
     ADJUSTED,
+    FUNDS,
     ISA_CITED,
     LINES,
     NO_TAX,
+    NOTES,
     POLLED_LINES,
     REFERENCE,
     STAMP_DUTY,
@@ -79,6 +81,14 @@ def test_uk_tax_is_a_fact_on_the_line_and_each_of_the_london_lines_pays_none() -
     assert {line.uk_tax for line in LINES} == {NO_TAX}, "a US line pays no UK tax"
     assert Line("BARC", "LSE", "GBP", 1, STAMP_DUTY).uk_tax == Decimal("0.005")
     assert Line("IHG", "LSE", "USD", 1, STAMP_DUTY).uk_tax == STAMP_DUTY  #: quoted in dollars
+
+
+def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
+    london = [ln for ln in POLLED_LINES if ln.venue == "LSE"]
+    kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
+    assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
+    assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
+    assert len(london) == 24 and sum(k == "fund" for k in kinds.values()) == 12
 
 
 def test_a_line_pays_nil_or_stamp_duty_and_only_a_london_line_can_pay_it() -> None:

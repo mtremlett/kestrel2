@@ -16,6 +16,13 @@ from desk import venues
 NO_TAX, STAMP_DUTY = Decimal(0), Decimal("0.005")
 
 
+#: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
+#: (the issuer's UCITS fund); a `note` is an exchange-traded product, debt of an issuer outside
+#: the UK, nil as the law reads and NOT YET SEEN on a broker's contract note (data-stamp-duty).
+FUNDS = frozenset("SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU".split())
+NOTES = frozenset("3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT".split())
+
+
 def valid_isin(isin: str) -> bool:
     """Twelve characters, two capital letters first, the last a Luhn digit over the rest."""
     if len(isin) != 12 or not (isin[:2].isalpha() and isin.isalnum() and isin.upper() == isin):

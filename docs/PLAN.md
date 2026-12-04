@@ -1957,6 +1957,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       loosening a margin
       Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
       lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
+      Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; remains: R-RUNGS-61 (ladder hands the warm bars), R-RUNGS-62 (stress/regime/montecarlo/transfer pass reproductions), then the check
       {id: rungs-reproduce; files: lab/reproduce.py, lab/rung.py, lab/ladder_parts.py, lab/stress.py, lab/regime.py,
       tests/unit/test_lab_reproduce.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_ladder_epon.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_regime.py;
       after: rungs-double-7; check: tests/unit/test_lab_reproduce.py::test_every_published_rule_reproduces_its_authors_figure}
@@ -2410,7 +2411,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       message. Read-only as before (it places nothing). Gate, written first: the named check, failing on a fourth
       line, on 'bought', and on a message with no bar moment
       {id: rungs-hand-short; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment}
-- [ ] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
+- [x] **HAND SIGNALS, one message a round, one line a ticker** (O239, his Fri 4 Dec 13:2x "option c." and "remove the
       3x"; supersedes rungs-hand-short's three-line form): each round sends ONE message, first line "🧪 Signals HH:MM"
       (🧪 = not proven, a paper test), then one line per ticker, exactly "<ACTION> <TICKER> <price>", e.g. "BUY  3LGO £69.42",
       "SELL 3AMD £1.73", "TP1  IUSU £8.54": no stop, no targets, no rule name, no 'zoo', no bar date, no leverage mark. A ticker
@@ -2722,6 +2723,15 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
       of opening, a planted docs PR none
       {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
+
+- [ ] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
+      landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome
+      (goals.py) times each landed box's steps from the runner's own logs: READY -> first session, each session's minutes,
+      gaps between sessions, PR open -> check done, -> blind APPROVE, -> picked, -> merged, -> ticked; median and p90 per
+      step over 24 h, each against its target (a wait under one pass, a check under 3 min, a mechanical review in seconds),
+      the slowest step over target named first; the hourly and each coordinator hand-over read it, no model. Drive: three
+      planted boxes with known step times give the hand-computed medians and name the planted slowest step
+      {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
 
 ## The requirements
 

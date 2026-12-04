@@ -27,7 +27,8 @@ from desk import (
     placing,
 )
 from desk.broker import Fill, Pretend
-from desk.lines import LINES, Line
+from desk.command import CAPITAL
+from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale
 from desk.spans import Five
@@ -35,7 +36,8 @@ from desk.store import Bar
 from desk.strategy import Action, Decision
 
 MON, FRI = datetime(2026, 11, 16, 10, 5, tzinfo=UTC), date(2026, 11, 13)
-ISF, VUAG, SPY = (next(x for x in LINES if x.symbol == s) for s in ("ISF", "VUAG", "SPY"))
+ISF, VUAG = (next(x for x in LINES if x.symbol == s) for s in ("ISF", "VUAG"))
+SPY = next(x for x in REFERENCE if x.symbol == "SPY")  #: a line the desk may not hold
 FX = {"GBP": Decimal(1), "USD": Decimal("0.8")}
 #: Friday's close and shares traded: VUAG traded the most money, 44 million pounds to ISF's 30
 LAST = {"ISF": (10, 3_000_000), "VUAG": (110, 400_000), "SPY": (750, 9)}
@@ -49,21 +51,32 @@ HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
-PRETEND = {
-    "a refusal": f"{NO}: not sent, SPY is recorded as a line no stocks and shares ISA can hold; "
-    + NONE,
-    "a market buy at the open, its stop resting": f"{ID.format(1)}: 1 of 1 shares done; fills: "
-    f"{ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
-    "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
-    f"{ID.format(2)} -1 at 110; held: none; stops: none",
-    "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: 18 of 18 shares done; "
-    f"fills: {ID.format(3)} +18 at 110; held: VUAG 18; stops: VUAG 18",
-    "the stop triggered": f"done; fills: {ID.format(3)}-stop -18 at 99.00; held: none; stops: none",
-    "the account left as found": f"nothing to put back; {NONE}",
-}
+
+
+def _pretend(shares: int) -> dict[str, str]:
+    """The run's words at the broker, the desk's size (whatever its capital) in shares."""
+    return {
+        "a refusal": f"{NO}: not sent, SPY is recorded as a line no stocks and shares ISA "
+        f"can hold; {NONE}",
+        "a market buy at the open, its stop resting": f"{ID.format(1)}: 1 of 1 shares done; "
+        f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
+        "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
+        f"{ID.format(2)} -1 at 110; held: none; stops: none",
+        "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "
+        f"shares done; fills: {ID.format(3)} +{shares} at 110; held: VUAG {shares}; "
+        f"stops: VUAG {shares}",
+        "the stop triggered": f"done; fills: {ID.format(3)}-stop -{shares} at 99.00; "
+        "held: none; stops: none",
+        "the account left as found": f"nothing to put back; {NONE}",
+    }
+
+
 #: What the broker's list of the day's ended orders says of two it cancelled: one gives its
 #: words (Monday's tape: the real broker's rejection of SPY, before the gate refused it), one none.
 WHY = {"20261113-conf0lse1005-SPY": "Rejected: no retail trading", "20261113-conf1lse1005-VUAG": ""}
+
+#: the words, at the shares a fifth of the desk's capital buys at 110 (the plan test ties it)
+PRETEND = _pretend(int(CAPITAL / 5 // 110))
 
 
 def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
@@ -109,8 +122,10 @@ def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_date
     run = _plan(monkeypatch)
     assert run.first == Order(ID.format(1), VUAG, 1, Decimal(110), Decimal(1), Decimal(99))
     assert run.sale == Sale(ID.format(2), VUAG, 1)
-    # a fifth of the desk's 10,000 pounds: 18 shares at 110 and the broker's 3 pounds
-    assert run.second == Order(ID.format(3), VUAG, 18, Decimal(110), Decimal(1), Decimal(99))
+    # the desk's size at 110: the most whole shares inside a fifth of its capital, any capital
+    shares = run.second.quantity
+    assert shares > 1 and 110 * shares <= CAPITAL / 5 < 110 * (shares + 1)
+    assert run.second == Order(ID.format(3), VUAG, shares, Decimal(110), Decimal(1), Decimal(99))
     assert run.refusal == Decision("conf0lse1005", "SPY", FRI, Action.BUY)
     with pytest.raises(ValueError, match="no plain line"):
         conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
@@ -139,7 +154,7 @@ def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.Monkey
 
 
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert conformance.pretend(_plan(monkeypatch)) == PRETEND
+    assert conformance.pretend(_plan(monkeypatch)) == _pretend(_plan(monkeypatch).second.quantity)
 
 
 def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
@@ -147,20 +162,22 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
 ) -> None:
     # the stop put above the market never sells: the run says so, and its last step sells
     run, said = _plan(monkeypatch), dict[str, str]()
-    broker = _market(run, VUAG)
+    broker, shares = _market(run, VUAG), run.second.quantity
 
     def stuck(order: Order) -> None:
         raise TimeoutError(f"{order.order_id}-stop: it has not sold")
 
     side = conformance.Side(tmp_path, broker, lambda: (), stuck)
     assert conformance.live(side, run, said.__setitem__) == ["the stop triggered"]
-    assert said["a refusal"] == PRETEND["a refusal"]  # refused by the gate: sent to no broker
+    assert (
+        said["a refusal"] == _pretend(shares)["a refusal"]
+    )  # refused by the gate: sent to no broker
     assert (
         said["the stop triggered"] == f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
     )
     assert said["the account left as found"] == (
-        f"{ID.format(9)}: 18 of 18 shares done; fills: {ID.format(9)} -18 at 110; "
-        "held: none; stops: none"
+        f"{ID.format(9)}: {shares} of {shares} shares done; "
+        f"fills: {ID.format(9)} -{shares} at 110; held: none; stops: none"
     )
     assert (broker.holdings(), broker.stops(), book.positions(tmp_path)) == ((), (), {})
     assert not any("SPY" in sent for sent in broker.submitted())
@@ -185,11 +202,12 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     listed, run = LISTED["VUAG"], _plan(monkeypatch)
+    shares = run.second.quantity
     assert isinstance(listed, Listing)
-    paid = Fill("0001", ID.format(3), "VUAG", 18, Decimal("110.004"), MON.date())
+    paid = Fill("0001", ID.format(3), "VUAG", shares, Decimal("110.004"), MON.date())
     book._record(tmp_path, [paid])
     held, gone = (
-        paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(18)),), ()),
+        paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ()),
         paper.Account((), ()),
     )
     reads, settled, waited = iter([held, held, gone, gone]), list[object](), list[float]()
@@ -204,9 +222,9 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     name = f"{ID.format(3)}-stop"
     above: tuple[object, ...] = (
         listed,
-        Decimal(18),
+        Decimal(shares),
         [],
-        placing.Stop(Decimal(18), Decimal("11550.00"), name),
+        placing.Stop(Decimal(shares), Decimal("11550.00"), name),
     )
     assert (settled, waited) == ([above, (listed, Decimal(0), [], None)], [1])
     monkeypatch.setattr(
@@ -216,7 +234,7 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     assert len(waited) == 1 + conformance.WAITS
     assert settled[2:] == [
         above,
-        (listed, Decimal(18), [], placing.Stop(Decimal(18), Decimal(9900), name)),
+        (listed, Decimal(shares), [], placing.Stop(Decimal(shares), Decimal(9900), name)),
     ]
     reads = iter([held, gone, gone])  # the broker ends the raised stop as it is sent: it sold
 
@@ -330,7 +348,8 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     with record.open(newline="", encoding="utf-8") as kept:
         head, *rows = csv.reader(kept)
     assert head == list(conformance.HEAD)
-    assert [row[1:4] for row in rows[:-1]] == [[step, said, said] for step, said in PRETEND.items()]
+    words = _pretend(_plan(monkeypatch).second.quantity)
+    assert [row[1:4] for row in rows[:-1]] == [[step, said, said] for step, said in words.items()]
     assert rows[-1] == [MON.isoformat(), "the run", "whole", "", ""]
     assert [row[4] for row in rows[:2]] == [  # nothing was sent to refuse; a reason is never empty
         "",
@@ -363,7 +382,7 @@ def test_a_reasons_read_that_times_out_marks_the_reason_unread_and_the_run_goes_
     assert _run(tmp_path, MON, "london") == 0
     with (tmp_path / "conformance" / "trades-london-20261116-1005.csv").open(newline="") as kept:
         rows = list(csv.reader(kept))[1:]
-    assert [row[1] for row in rows[:-1]] == list(PRETEND)
+    assert [row[1] for row in rows[:-1]] == list(_pretend(0))
     assert {row[4] for row in rows[:-1]} == {"reason not read: timed out"}
 
 
