@@ -2676,6 +2676,15 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
+- [ ] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
+      landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome
+      (goals.py) times each landed box's steps from the runner's own logs: READY -> first session, each session's minutes,
+      gaps between sessions, PR open -> check done, -> blind APPROVE, -> picked, -> merged, -> ticked; median and p90 per
+      step over 24 h, each against its target (a wait under one pass, a check under 3 min, a mechanical review in seconds),
+      the slowest step over target named first; the hourly and each coordinator hand-over read it, no model. Drive: three
+      planted boxes with known step times give the hand-computed medians and name the planted slowest step
+      {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
+
 ## The requirements
 
 Every requirement of his spec (`DESK_REQUIREMENTS_V2`, 226 rows, ratified 31 October 2026)
