@@ -4,11 +4,13 @@ Each declares what it is before it is tested, and none can sell a line it does n
 
 from __future__ import annotations
 
+import ast
 import random
 from collections.abc import Sequence
 from dataclasses import fields, replace
 from datetime import date, timedelta
 from decimal import ROUND_FLOOR, Context, Decimal, InvalidOperation, localcontext
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -415,3 +417,18 @@ def test_the_five_run_at_other_settings_and_refuse_what_they_do_not_have() -> No
         strategy.decide({"A": bars}, {"trend_50_200": {"slow": 0}})
     with pytest.raises(TypeError):
         strategy.decide({"A": bars}, {"trend_50_200": {"quick": 5}})
+
+
+def test_no_two_strategy_modules_share_a_function_body() -> None:
+    """The copy merged once: the bands, breakouts, intraday and incident modules call the one
+    body and never write it again (a body of twenty syntax nodes or more, docstring aside)."""
+    seen: dict[str, str] = {}
+    for name in ("strategy", "eponymous_bands", "eponymous_breakouts", "intraday"):
+        for p in (Path("desk") / f"{name}.py", *Path("desk/incidents").glob("*.py")):
+            for fn in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+                if not isinstance(fn, ast.FunctionDef):
+                    continue
+                body = fn.body[1:] if ast.get_docstring(fn) else fn.body
+                if sum(1 for s in body for _ in ast.walk(s)) >= 20:
+                    key = "".join(ast.dump(s, annotate_fields=False) for s in body)
+                    assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name

@@ -161,14 +161,14 @@ class _Bollinger:
         return bar.close < lower_band(mean, self._closes.deviation(), self._width)
 
 
-class _Breakout:
-    """The Turtles' system 1 (Faith, Way of the Turtle, 2007), on the close: buy a close over
-    the highest high of the 20 days before; sell a close under the lowest low of the 10
-    days before. Settings: the two lengths."""
+class _Channel:
+    """The template of a channel breakout, on the close: buy a close over the highest high of
+    the `entry` days before; sell a close under the lowest low of the `exit_length` days
+    before. Not a book rule itself: the Turtles' rule and the Donchian rules derive from it."""
 
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
 
-    def __init__(self, entry: int = 20, exit_length: int = 10) -> None:
+    def __init__(self, entry: int, exit_length: int) -> None:
         self._highs, self._lows = _Window(entry), _Window(exit_length)
 
     def step(self, bar: Bar, holding: bool) -> bool:
@@ -179,6 +179,15 @@ class _Breakout:
         self._highs.add(bar.high)
         self._lows.add(bar.low)
         return wants
+
+
+class _Breakout(_Channel):
+    """The Turtles' system 1 (Faith, Way of the Turtle, 2007), on the close: buy a close over
+    the highest high of the 20 days before; sell a close under the lowest low of the 10
+    days before. Settings: the two lengths."""
+
+    def __init__(self, entry: int = 20, exit_length: int = 10) -> None:
+        super().__init__(entry, exit_length)
 
 
 class _Trend:
@@ -242,6 +251,12 @@ class _Supertrend:
         return wants
 
 
+def _nine_twenty_one() -> tuple[_Exponential, _Exponential, bool | None]:
+    """The 9 and 21 exponential averages, new, and no side of the other yet seen: the start of
+    every 9/21 cross, daily or five-minute."""
+    return _Exponential(9), _Exponential(21), None
+
+
 class _EmaCross:
     """The 9/21-day exponential cross, a WIRING strategy: buy the day the 9-day exponential
     average closes above the 21-day; sell the day it closes below. Level is neither. As with
@@ -250,8 +265,7 @@ class _EmaCross:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
 
     def __init__(self) -> None:
-        self._fast, self._slow = _Exponential(9), _Exponential(21)
-        self._above: bool | None = None
+        self._fast, self._slow, self._above = _nine_twenty_one()
 
     def step(self, bar: Bar, holding: bool) -> bool:
         fast, slow = self._fast.add(bar.close), self._slow.add(bar.close)

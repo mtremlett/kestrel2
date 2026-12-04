@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import bars, keeper_live
@@ -19,6 +21,15 @@ if TYPE_CHECKING:
 LOCKED = "a store another writer holds refuses the round by name, loses nothing, serves the next"
 
 
+def asker(hot: Path) -> Callable[[Line, datetime], tuple[Timed, ...]]:
+    """The keeper's question of the store at `hot`: a line's one-minute bars of the hour before."""
+
+    def ask(line: Line, at: datetime) -> tuple[Timed, ...]:
+        return bars.timed(hot, line, keeper_live.MINUTES, at - timedelta(hours=1), at)
+
+    return ask
+
+
 def locked(life: _Life, on: date) -> None:
     """Another writer holds the live store when the keeper's one-minute round begins (17 November,
     "database is locked"). The round must be refused by name (NoRound) with nothing of it landed,
@@ -29,9 +40,7 @@ def locked(life: _Life, on: date) -> None:
     with bars.writing(hot) as round_:
         round_.five(YARDSTICK, [Five(opened, *(Decimal(1),) * 4, 1)])
 
-    def ask(line: Line, at: datetime) -> tuple[Timed, ...]:
-        return bars.timed(hot, line, keeper_live.MINUTES, at - timedelta(hours=1), at)
-
+    ask = asker(hot)
     refused, wait = False, bars.WAIT
     bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
     try:
