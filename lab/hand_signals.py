@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
@@ -39,8 +39,8 @@ from desk.lines import Line
 from desk.orders import atr  #: the desk's one ATR, its pure figure alone (no order is placed here)
 from desk.spans import EPOCH, SPANS, Timed
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, _run
-from lab import history_bars, stop_rules, universe
+from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, Rule, _run
+from lab import history_bars, rulebook, stop_rules, universe
 
 #: his three trend rules, and the desk's 9/21 exponential cross (WIRING; his 3 Dec ask)
 TREND_RULES = ("supertrend_10_3", "breakout_20_10", "trend_50_200", "ema_9_21")
@@ -53,6 +53,11 @@ CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside marke
 ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
 
 
+def _made(rule: str) -> Callable[[], Rule]:
+    """The rule's maker: the desk's own, the zoo's, or the rule book's (an EPON survivor)."""
+    return {**STRATEGIES, **WIRING, **intraday.ZOO_DAILY}.get(rule) or rulebook.rule(rule)
+
+
 @dataclass(frozen=True)
 class Chosen:
     """The rules a line is told, and its proof in a phrase: the walk's detail stays in the file."""
@@ -61,8 +66,8 @@ class Chosen:
     figure: str
 
     def __post_init__(self) -> None:
-        if unknown := set(self.rules) - set(TREND_RULES) - set(intraday.ZOO_DAILY):
-            raise ValueError(f"no hand rule named {sorted(unknown)}")
+        for rule in self.rules:
+            _made(rule)  #: refuses a name neither the desk nor the rule book knows
 
 
 ALL_RULES = Chosen(TREND_RULES, "NOT proven (every rule, none chosen)")  #: no choice applied
@@ -231,12 +236,11 @@ def signals(line: Line, series: Sequence[Candle], chosen: Chosen = ALL_RULES) ->
     BUY before the history holds an ATR(22) is no trade here: its trail could not be set. One
     whose stop is not above nothing is refused, by rule and day; the rest go on."""
     with localcontext(ARITHMETIC):
-        made = {**STRATEGIES, **WIRING, **intraday.ZOO_DAILY}
         found: list[Signal] = []
         refused: list[Refused] = []
         tape = _Tape(_span(series), [_plain(b) for b in series], [_when(b) for b in series])
         for rule in chosen.rules:
-            actions = [d.action for d in _run(rule, made[rule](), line.symbol, tape.series)]
+            actions = [d.action for d in _run(rule, _made(rule)(), line.symbol, tape.series)]
             for start, action in enumerate(actions):
                 if action is Action.BUY and start >= TRAIL_WINDOW:
                     try:  #: Levels is made before the BUY is yielded: nothing half-said
