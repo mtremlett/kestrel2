@@ -26,7 +26,17 @@ from test_lab_ladder import _set as _cells
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import folds, ladder, ladder_pool, ladder_set_epon, ladder_set_first, tape, trials, verdict
+from lab import (
+    folds,
+    ladder,
+    ladder_kept,
+    ladder_pool,
+    ladder_set_epon,
+    ladder_set_first,
+    tape,
+    trials,
+    verdict,
+)
 from lab.batch import Bars
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
@@ -112,6 +122,28 @@ def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one
         ladder_pool.run(tmp_path / "cut", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert not stop.exists()  #: a typed outcome, never a line of counts read by its words (I5)
     assert _rows(tmp_path / "cut") == _rows(serial)[:2]
+
+
+def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    todo = [*_cells(VUSA, ISF)]
+    ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    results = tmp_path / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
+    whole = results.read_bytes()
+    results.write_bytes(whole * 3)  #: planted: each cell's verdict superseded twice, as on 4 Dec
+    reads, read = list[int](), ladder_kept.Kept._read
+
+    def counted(kept: ladder_kept.Kept) -> None:
+        reads.append(1)
+        read(kept)
+
+    monkeypatch.setattr(ladder_kept.Kept, "_read", counted)
+    again = ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    assert "0 judged now, 2 kept from before" in again and results.read_bytes() == whole
+    reads.clear()
+    ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    assert reads == [1] and results.read_bytes() == whole  #: once by key, nothing re-run
 
 
 GB = 2**30
