@@ -12,7 +12,7 @@ from desk.store import Bar
 from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
 from lab.block_bands import CloseUnderEma
 from lab.block_base import Block, Kind, Param, Spot
-from lab.block_oscillators import _Rsi
+from lab.block_oscillators import RsiReader
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
 _LEVEL = Param(int, 1, 99)  #: an RSI level: his RSI_MOMENTUM_EMA buys on crossing 45 to 60
@@ -164,18 +164,19 @@ class CloseReclaimsEma(Block):
         return before is False and self._before is True and trend
 
 
-class _RsiCross(Block):
+class _RsiCross(RsiReader):
     """Fires on the bar Wilder's `n`-bar RSI of the close crosses over `pct` (`over`: over it
     on this bar, at or under it on the bar before) or back (at or under, from over); not
     before the RSI was seen on both."""
 
     def __init__(self, n: int, pct: int, over: bool) -> None:
-        self._rsi, self._pct, self._over = _Rsi(n), pct, over
+        super().__init__(n)
+        self._pct, self._over = pct, over
         self._before: bool | None = None
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self._rsi.add(bar.close)
+        value = self.rsi.read(bar)
         before, self._before = self._before, None if value is None else value > self._pct
         if before is None or self._before is None:
             return False
@@ -196,16 +197,17 @@ class RsiCrossUnder(_RsiCross):
         super().__init__(n, pct, over=False)
 
 
-class RsiAtOrUnder(Block):
+class RsiAtOrUnder(RsiReader):
     """Fires while Wilder's `n`-bar RSI, this bar's included, is at or under `pct` (his
     EMA_PULLBACK_RECLAIM's RSI max); not before it is seen."""
 
     def __init__(self, n: int, pct: int) -> None:
-        self._rsi, self._pct = _Rsi(n), pct
+        super().__init__(n)
+        self._pct = pct
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self._rsi.add(bar.close)
+        value = self.rsi.read(bar)
         return value is not None and value <= self._pct
 
 
