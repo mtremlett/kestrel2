@@ -14,9 +14,9 @@ main on every change, so no session has to keep a count up to date by hand:
   refuses ("Access denied"): the store's daily files, a grid file and the runner's list on
   16 November (failure pattern 19). Each shared file gets one locked writer; until then a
   new writer reuses an old one, never adds a replace of its own.
-- the tracked text files holding a carriage return. A commit made with Windows line
-  endings rewrites a whole file: #2542 read +908/-857 for a change of +56/-5, three files
-  turned to CRLF, its real lines buried and their history lost (28 November 2026).
+- the lines holding a carriage return, in each tracked text file. A commit made with
+  Windows line endings rewrites a whole file: #2542 read +908/-857 for a change of +56/-5,
+  three files turned to CRLF, its real lines buried and their history lost (28 November 2026).
 
 Approved in the after-first-light queue, 14 November 2026 (docs/DECISIONS.md).
 """
@@ -340,31 +340,57 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
     )
 
 
-def _with_carriage_returns(*where: str) -> list[str]:
-    """The tracked text files at `where` (a commit, or `--cached` for the index) holding a
-    carriage return, by path; binary files are skipped."""
+#: the carriage return, built from its code so this source never holds the byte it hunts
+CR = chr(13)
+
+
+def _carriage_returns(where: str) -> dict[str, list[int]]:
+    """The lines holding a carriage return in each tracked text file at `where` (a commit,
+    or `--cached` for the index), judged a line at a time; binary files are skipped."""
     found = subprocess.run(  # noqa: S603
-        ["git", "grep", "-I", "-l", "-e", "\r", *where, "--"],  # noqa: S607
+        ["git", "grep", "-I", "-n", "-z", "-o", "-e", CR, where, "--"],  # noqa: S607
         cwd=ROOT,
         capture_output=True,
-        text=True,
-        encoding="utf-8",
         check=False,
     )
-    assert found.returncode in (0, 1), f"git grep failed: {found.stderr}"
-    return [line.split(":", 1)[-1] for line in found.stdout.splitlines()]
+    assert found.returncode in (0, 1), f"git grep failed: {found.stderr.decode()}"
+    lines: dict[str, list[int]] = {}
+    for hit in filter(None, found.stdout.decode("utf-8").split("\n")):
+        path, line, _ = hit.split("\0")
+        lines.setdefault(path.removeprefix(f"{where}:"), []).append(int(line))
+    return lines
 
 
-def test_files_with_windows_line_endings_never_rise() -> None:
-    """THE WHOLE-FILE REWRITE: a commit that turns a file's line endings to CRLF shows every
-    line changed, buries the real change and loses its history (#2542, 28 November). A
-    change may turn such a file back to LF; it may not add one."""
-    _never_rise(
-        "tracked text files with a carriage return",
-        _with_carriage_returns(_base()),
-        _with_carriage_returns("--cached"),
-        "Commit with LF line endings: `git add --renormalize <path>` after setting the file to LF.",
+def test_no_file_gains_a_line_with_a_carriage_return() -> None:
+    """THE WHOLE-FILE REWRITE: a commit made with CRLF shows every line changed, buries the
+    real change and loses its history (#2542, 28 November; PLAN commits, 5 December). Every
+    tracked text file is judged a line at a time: none may hold more lines with a carriage
+    return than on main, so a new one is red by file and line. `.gitattributes` commits LF;
+    the files still CRLF on main fall to none as each is set to LF."""
+    before = _carriage_returns(_base())
+    risen = {
+        path: lines
+        for path, lines in _carriage_returns("--cached").items()
+        if len(lines) > len(before.get(path, []))
+    }
+    assert not risen, (
+        "lines with a carriage return, more than on main: "
+        + "; ".join(
+            f"{path} {len(before.get(path, []))} on main, {len(lines)} now, lines {lines[:10]}"
+            for path, lines in sorted(risen.items())
+        )
+        + ". Set the file to LF: `git add --renormalize <path>`."
     )
+
+
+def test_git_commits_lf_and_unions_only_the_append_only_docs() -> None:
+    """Two pull requests each appending to DECISIONS left one DIRTY (issue review 505, row
+    11): git's own union driver keeps both sides in every merge, the train's included. Never
+    PLAN.md: its boxes are edited in place, and a union would keep the old line and the new."""
+    rules = [line.split() for line in (ROOT / ".gitattributes").read_text("utf-8").splitlines()]
+    assert ["*", "text=auto", "eol=lf"] in rules, "git must commit every text file with LF"
+    union = {rule[0] for rule in rules if "merge=union" in rule}
+    assert union == {"docs/DECISIONS.md", "docs/SCOREBOARD.md"}, f"union merges: {union}"
 
 
 #: his name for himself in a ruling's text, assembled so this source is never read as one

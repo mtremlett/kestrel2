@@ -47,14 +47,14 @@ row's text (#206, #1876, I9: `test_an_old_row_without_its_authors_figure_is_neve
 
 **9. Documents breeding.** Summaries, notes, handovers and reports accumulate until no
 one knows which is true. The predecessor had 728.
-→ *Caught by:* a guard allows exactly ten documents and no others.
+→ *Caught by:* a guard allows exactly ten documents and no others. Twin: builders' loose notes files outside the repository, where no guard reaches (`money-take-profit-thirds-landed.md`, 5 Dec); *Debt:* the notes hook denies none yet.
 
 **10. The silent failure.** An error caught and ignored, a default that hides missing
 data, a check that prints nothing either way.
 → *Caught by:* lint rules forbidding blind exception handlers and silent passes, plus the
 canon's "fail loudly".
 → *Debt:* a check that cannot fail is still possible to write. Only A7 — driving each
-guard against a violation — catches that, and it is a practice, not a mechanism.
+guard against a violation — catches that, and it is a practice, not a mechanism. Twin: data-hover said '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 (5 Dec); a DATA box owed.
 
 **11. The long job fixed one defect at a time.** A process proven only by running for days
 (the grid's seven-day week, `lab/sweep.py`) meets each defect in its real run, one at a
@@ -100,7 +100,7 @@ text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2
 rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
 a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
 `lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
-from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`).
+from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed.
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
@@ -135,7 +135,7 @@ report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#22
 `desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
 hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar.
+edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv said OWED for G46/G47 after their boxes were ticked (5 Dec).
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
@@ -152,7 +152,7 @@ in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a dai
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
 whose promises pin a refusal's wording or re-sum the book (a gap's loss from an old buy price, #2799), were fixed with it each time (#1755, #1909, #2168, #2187). Twin: `desk/conformance.py` and `desk/conformance_tape.py` (#2760, #2763, #2775): one line's fault stopped every conformance run, met live one fault at a time (one switch for both markets; the switch pulled when no one is told, MSTR 15:25 3 Dec; an unpriced line drawn).
-→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test; conformance's streak and its FAULT line (`conformance_tape.streaks`), the send path's reconcile before the switch (#2880). Twins, 4 Dec: IDTL's stop move stopped desk-day 14:40-15:52 (#3128 → money-one-line-fault, #3131's incidents); the runner's daily clock, one step's ValueError ending the whole pass, hid READY 14:08-16:42 and could silence DESK DOWN (7719eb8, 1cce7d3: each step its own turn, `drive_hourly`). *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types.
+→ *Caught by:* #462; the London round's test; zoo-due-session's; `test_day_standing.py`'s round test; conformance's streak and its FAULT line (`conformance_tape.streaks`), the send path's reconcile before the switch (#2880). Twins, 4 Dec: IDTL's stop move stopped desk-day 14:40-15:52 (#3128 → money-one-line-fault, #3131's incidents); the runner's daily clock, one step's ValueError ending the whole pass, hid READY 14:08-16:42 and could silence DESK DOWN (7719eb8, 1cce7d3: each step its own turn, `drive_hourly`). *Debt:* a rehearsal beside held lines; until then, the coordinator's go; SimCity's promises match text and their own sums, not the desk's types. Twin, 5 Dec: the ladder hold's lift named rungs-epon-first, a box only the held run can tick; a jobrun lift drive owed.
 
 **21. The claim that drifts.** A session that cannot finish inside its claim moves the work
 outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).

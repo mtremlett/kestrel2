@@ -1,1 +1,3 @@
+* text=auto eol=lf
+docs/DECISIONS.md merge=union
 docs/SCOREBOARD.md merge=union
