@@ -2,7 +2,7 @@
 ticker ... i need this for all the tickers"). Not a ladder promotion: it trades nothing, and a rule
 it names is still machinery, unjudged.
 
-Each candidate (`candidates`: his hand rules, and every rule set EPON's verdict rows send forward)
+Each candidate (`candidates`: his hand rules, and every rule of set EPON, whatever its verdict)
 is run on each of his lines (`universe.WATCHLIST`) by the ladder's own cell, priced by its first
 rung on the desk's one cost model and cut by its folds (`folds.judge`): no second backtester. The
 walk goes forward: at each fold the rule standing the most standard errors above nothing IN-SAMPLE
@@ -39,20 +39,9 @@ from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import (
-    cell,
-    feasibility,
-    folds,
-    hand_signals,
-    history_bars,
-    ladder,
-    luck,
-    published,
-    universe,
-)
+from lab import cell, folds, hand_signals, history_bars, ladder, luck, published, universe
 from lab.cell import Cell
-from lab.ladder_kept import Kept
-from lab.ladder_set_epon import EPON
+from lab.ladder_epon import eponymous
 from lab.rung import Rates, Verdict
 
 SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
@@ -265,12 +254,13 @@ def write(
     return f"hand choice: {len(rows)} lines, {chosen} chosen, {refused} refused; run {run[:12]}"
 
 
-def candidates(home: Path, hand: Sequence[str] = hand_signals.TREND_RULES) -> tuple[str, ...]:
-    """The rules tried on every line: his hand rules, then each rule set EPON's verdict rows send
-    forward (`feasibility.passed_rules`, the one home), each once; no rows: his hand rules alone.
-    A survivor is still chosen only by its in-sample walk, and counted a trial where tried."""
-    rows = Kept(home / ladder.FOLDER / f"{EPON.stem}.jsonl").rows()
-    return tuple(dict.fromkeys((*hand, *feasibility.passed_rules(tuple(rows)))))
+def candidates(
+    epon: Sequence[str], hand: Sequence[str] = hand_signals.TREND_RULES
+) -> tuple[str, ...]:
+    """The rules tried on every line: his hand rules, then every rule of set EPON, each once. No
+    verdict picks them: a verdict read the folds the walk calls unseen, and the rules it was picked
+    from would go uncounted. Each is chosen by its in-sample walk alone, a trial on every line."""
+    return tuple(dict.fromkeys((*hand, *epon)))
 
 
 def main(argv: Sequence[str]) -> int:
@@ -280,7 +270,7 @@ def main(argv: Sequence[str]) -> int:
         sys.exit("usage: python -m lab.hand_choice <data home> <out>")
     home, out = map(Path, argv)
     read, rates = history_bars.reader(home), history_bars.pounds(home)
-    rules = hand_signals.TREND_RULES
+    rules = candidates(eponymous())
     sys.stdout.write(write(out, universe.WATCHLIST, read, rates, ladder.END, rules) + "\n")
     return 0
 
