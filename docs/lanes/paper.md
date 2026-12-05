@@ -698,3 +698,9 @@ Options: delete `desk/t212.py` (172 lines, no caller, rebuildable from git for t
 
 ### 2026-12-04 — the held-back paper-watcher order stays out of paper-conformance-reference (#3157)
 Options: fold the held-back order into the box (outside its claim, `tests/unit/test_conformance.py` only), or leave it. Left: it needs a `desk/` deletion card, which runner ops arranges.
+
+### 2026-12-04 — conformance beside the zoo: route (c) by each side's stops blocked a third time, code reverted (#3052)
+Options: (c) as carded, each side's shares read from its own resting stops (built green, f16c023a) or not landing it. Not landed (his "always go with recommended"; blind review BLOCK): a leftover whose stop sold bars every later run, the run's trigger stop can be sized over a neighbour's shares, a desk stop is misread in the windows of every run. Route (b) is closed. Remains: the run's shares from its own fills, with `desk/book.py`, `desk/restop.py`, `desk/conformance_parts.py` and `desk/day.py` claimed. Full text in docs/DECISIONS.md, 4 Dec.
+
+### 2026-12-04 — the pre-flight reads deep and quality records from two plain files (#3162)
+Options: a new file each job writes in the desk folder, or parse the jobs' logs. Took two plain record files, `desk/deep.record` and `desk/quality.record`, last line judged (a line starting RED turns the morning NO-GO, missing = "not run"; recommended, his standing ruling). Unbuilt items never turn the line NOT READY. Remains: the jobs write the files (R-PAPER-52 DATA, R-PAPER-53 MONEY).

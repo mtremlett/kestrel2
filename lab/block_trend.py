@@ -7,12 +7,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from fractions import Fraction
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
+from lab.block_bands import CloseUnderEma
 from lab.block_base import Block, Kind, Param, Spot
+from lab.block_oscillators import _Rsi
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
+_LEVEL = Param(int, 1, 99)  #: an RSI level: his RSI_MOMENTUM_EMA buys on crossing 45 to 60
 
 
 class _Cross(Block):
@@ -146,6 +150,22 @@ class SupertrendDown(Block):
         return banded and not stays
 
 
+class RsiCrossOver(Block):
+    """Fires on the bar Wilder's `n`-bar RSI of the close crosses over `pct`: over it on this
+    bar, at or under it on the bar before; not before the RSI was seen on both."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._rsi, self._pct = _Rsi(n), pct
+        self._before: Fraction | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        before, self._before = self._before, self._rsi.add(bar.close)
+        return (
+            before is not None and self._before is not None and before <= self._pct < self._before
+        )
+
+
 def table(days: Param, pct: Param) -> Mapping[str, Spot]:
     """The family's blocks by name, over the registry's own ranges of days and per cent."""
     return {
@@ -155,6 +175,8 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_stack_broken": Spot(Kind.EXIT, StackBroken, {"a": days, "b": days, "c": days}),
         "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
+        "close_under_ema_stop": Spot(Kind.STOP, CloseUnderEma, {"n": days}),
+        "rsi_cross_over": Spot(Kind.ENTRY, RsiCrossOver, {"n": days, "pct": _LEVEL}),
         #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),

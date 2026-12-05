@@ -26,6 +26,7 @@ from desk import (
     paper,
     placing,
 )
+from desk import conformance_parts as parts
 from desk.broker import Fill, Pretend
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
@@ -51,6 +52,13 @@ HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
+
+
+@pytest.fixture(autouse=True)
+def _reference_lines_outside_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """SPY and QQQ are planted out of LINES, as they will leave it: every run below must read
+    them from REFERENCE (the refusal step, the listings, the put-back)."""
+    monkeypatch.setattr(parts, "LINES", tuple(x for x in LINES if x not in REFERENCE))
 
 
 def _pretend(shares: int) -> dict[str, str]:
@@ -151,6 +159,11 @@ def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.Monkey
     assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second.line == ISF
     with pytest.raises(Refused, match="VUAG: the store holds no price of today"):
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
+
+
+def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = _plan(monkeypatch)
+    assert conformance.pretend(run) == _pretend(run.second.quantity)
 
 
 def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:

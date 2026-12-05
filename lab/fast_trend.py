@@ -9,7 +9,8 @@ from collections.abc import Mapping
 import numpy as np
 
 from lab.fast_bands import Params
-from lab.fast_parts import Fire, _ema
+from lab.fast_oscillators import _rsi_over
+from lab.fast_parts import Fire, _ema, _under_ema
 from lab.grid import Bools, Floats, Prices, _carried, _late, _sure, _wilder
 
 
@@ -77,6 +78,15 @@ def close_off_ema(p: Prices, params: Params) -> Bools:
     return _late(n - 1, _sure(p, left - right, left + right, np.inf) > 0, len(p.close))
 
 
+def rsi_cross_over(p: Prices, params: Params) -> Bools:
+    """Whether Wilder's `n`-bar RSI crossed over `pct`, bar by bar: over it, from at or under
+    it on the bar before (`fast_oscillators`' own RSI over, sure of each side)."""
+    n, over = int(params["n"]), _rsi_over(p, params)
+    fired = np.zeros(len(p.close), dtype=np.bool_)
+    fired[n + 1 :] = over[n + 1 :] & ~over[n:-1]
+    return fired
+
+
 def adx_over(p: Prices, params: Params) -> Bools:
     """Whether Wilder's `n`-bar average directional index is over `pct`, bar by bar: the
     smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved."""
@@ -127,6 +137,8 @@ TABLE: Mapping[str, Fire] = {
     "ema_stack_broken": ema_stack_broken,
     "close_over_ema": close_over_ema,
     "close_off_ema": close_off_ema,
+    "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
+    "rsi_cross_over": rsi_cross_over,
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,
     "adx_over": adx_over,

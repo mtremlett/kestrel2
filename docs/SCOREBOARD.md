@@ -882,6 +882,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2775 paper-settle-before-check ticked: check, settle, check; not yet seen on a real run. |
 | 2026-12-02 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2789 paper-conformance-beside-zoo BLOCKED: blind review rejected the change (reverted); needs a wider claim, R-PAPER-50. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3157 paper-conformance-reference (box open, named test missing): conformance tests take SPY from REFERENCE and size shares from the plan, passing at both capitals. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
@@ -943,6 +945,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #2994 grid-trawl-board built, 2 tests, one new module. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3001 grid-trawl-eta built: a pass reports its rate and hours left. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3013 grid-trawl-generic built, generic board beside ticker winners, labelled. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3194 grid-transfer-reproductions done; a reproduced rule can now pass the transfer rung. |
 
 ### RUNGS
 
@@ -1471,3 +1474,5 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3152 RUNGS rungs-epon-preflight-seconds step 1: EPON's refusals named in one call, no cell run (gate test green); seconds owed. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3168 RUNGS: Monte Carlo judges Double 7 behind its reproduction (R-RUNGS-62 part). |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3174 RUNGS rungs-kill-fall-ag05: the kill-fall ceiling reads the desk's AG-05 share of the capital (2 files, +15 -8). |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3186 RUNGS rungs-reproduce: Double 7 judged behind its reproduction at every rung of the ladder; the box's check written and green. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3188 RUNGS his trend rows 3 of 6 (TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME added), two blocks in both engines. |
