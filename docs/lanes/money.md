@@ -25,44 +25,11 @@ The emergencies (#108) are set on the series the desk reads (one line down 10% i
 ### 2026-11-14 — summary: the first money book's decisions (folded 3 December; git keeps every word)
 Invariants are seeded with the standard library's random numbers, not a new dependency, and equity is tested through the day's published record (37 breaks, 36 caught, #132). SimCity measures coverage by the profiler over six modules, lives one life, lands RED and pins it rather than mend outside its claim (#134); a hundred seeded worlds deal each line's months in an order of its own, faults drawn at the broker's door (#150). Halts are enforced at the send path, stop buys only, never expire, and err toward not counting the day (#148). A dead desk's working order is cancelled at the start of every send, not counted (#163). The crash watch runs in the desk's step, one halt per emergency, blind calls none and tells him once an hour (#172). The golden run waits until fills and limits stop moving (#130).
 
-### 2026-11-14 — notes for the runner (money-notes, #176)
-- The unnoted standing rule (a box adding a public function needs SimCity's files). Options: (a) leave it unnoted, so the runner treats it as whole-lane work; (b) note it as waiting on the operator, untrue; (c) put its files into each box it speaks of and give it a note placing it last. Chosen (c): true, and it frees the runner. It is now money-census, ticked when every other box is.
-- SimCity's file has one line of room. Options: a box of its own to split it, or let the first box needing room split it. Chosen the second.
-
-### 2026-11-14 — the RSI and the lower band made public (R-RUNGS-6, R-RUNGS-12, #185)
-- Options: (a) two plain functions of numbers the rules already work, read by the rules; (b) whole public indicator classes; (c) public aliases of the private classes. Chosen (a): names exactly the two lines RUNGS could not reach, one code path, every private name RUNGS uses still works. (b) is the cleaner end state once RUNGS stops reaching the private parts. The band's width stays the fixed 2 deviations.
-- Proof the rules read the names: the test puts another number at each name and sees the pinned trade vanish.
-
-### 2026-11-14 — a lost stop is told the same day (money-restop, first step, #191)
-- When the desk looks. Options: (a) a new read of the broker each morning; (b) the day record's existing reading at the day's end; (c) only when an order is refused. Chosen (b): (a) changes the paper conversation its tests pin; (c) says nothing on a quiet day. Cost: on the pretend desk a stop lost overnight is told at that day's end.
-- The level is kept by the desk as each buy goes out (not recomputed, not read from a broker that lost it).
-- Only lines the broker holds exactly as the book does, with fewer shares under a stop, are told: telling him to rest a stop for shares not held could sell short.
-- Under the book's blocker ("the book is not the broker's"), the list's id the stop's own; a blocker of its own needs `desk/halt.py`. Evidence: 8 breaks caught; SimCity promises it.
-
-### 2026-11-14 — SimCity as a plain-code job (#200, R-RUNNER-23)
-- What the no-flag night does. Options: (a) all 100 worlds always; (b) 20 worlds, `--full` for 100. Chose (b): the weekday night is quick, the weekend's full. A short night may show a part "bare" (red) only because few worlds ran, so the weekday verdict is the lesser proof.
-- The pound's rate for the night is the desk's own `command.rates` of the day, one rate for all worlds.
-- A missing price store is an error raised by name, not a silent green. The text of R-RUNNER-23 was not found; the command is built as the handover describes.
-
-### 2026-11-14 — the sixth frozen rule is a WIRING strategy (#207, R-RUNNER-20)
-- Where it is listed. Options: (a) in `STRATEGIES` with the five; (b) apart, in `WIRING`. Chose (b): promotion and the lab's cells admit any name in `STRATEGIES`, so (a) would make it an A-GATE candidate, which is forbidden, and would turn red tests outside the claim.
-- Which EMA. Options: seeded with the plain average of the first n closes (textbook, TA-Lib) or with the first close (TradingView). Chose the plain-average seed, weight 2/(n+1): it holds nothing until its indicators are full, like the template's other rules.
-- Ties and unseen crosses: read strictly; level is neither buy nor sale; a cross before both averages existed is not bought.
-- Its golden days sit in `WIRED`, not `GOLDEN`, which the lab's cell test runs through the fast grid.
-
-### 2026-11-14 — the pound's rate carried over a UK-only holiday (#208, R-RUNNER-26)
-- One rule in `desk/carry.py` (book.py is at its cap): the last London session's rate is carried for at most 3 US sessions; any other day without a rate stays an error.
-- `desk/command.py` is the PAPER lane's file and the lane guard refused the edit. Options: edit anyway (refused); hand to PAPER (chosen, R-MONEY-32). The ladder should call `desk.carry.carried(rates_by_day, day)`.
-
-### 2026-11-15 — the pound's rate from its closes (#224, R-RUNNER-44)
-- `desk/carry.py` `pounds_per_dollar(closes, day)`: one over the pound's last close before the day, fresh when no shared London-and-New-York session lies between.
-- Decided: "between" excludes the close day and the day itself; one missing shared session already made a close stale (the stated rule). The dollar sanity band (DOLLARS) stays with callers.
-- Remains: `lab/ladder.rates` (R-RUNNER-45) and `desk/command.rates` still use their own 4-day rule and must move onto it.
-
-### 2026-11-15 — SimCity worlds start each line at its own first bar (#231, R-RUNNER-48)
-- The deep run died on day 1: worlds start in 2010 but the yardstick VUAG begins in 2019. A line takes part on a day only if it has a bar before it; late lines are named in the night's words.
-- Decided: Days before the yardstick's first bar are not lived. Options: invent a market figure for them (a fake), or skip them; chose skip. No new module: the file was squeezed to its 400-line cap.
-- Remains: The deep run on the real store, once on main.
+### 2026-11-14 — summary: the runner's notes, the public RSI and band, the lost stop, SimCity's night, the sixth rule, the pound's rate (folded 5 December; git keeps every word)
+- Notes (#176): a box adding a public function needs SimCity's files; SimCity's file was split by the first box needing room. RSI and lower band: two plain functions the rules read (#185), proven by a test that moves the number.
+- A lost stop is told the same day from the day record's reading, the level kept at each buy, only for lines held exactly as the book has them (#191). SimCity is a plain-code night: 20 worlds, `--full` for 100, a missing store a named error (#200).
+- The sixth frozen rule is a WIRING strategy, plain-average EMA seed, never an A-GATE candidate (#207). The pound's rate: carried at most 3 US sessions over a UK-only holiday (#208); `carry.pounds_per_dollar` from the closes, stale when no shared session lies between (#224).
+- SimCity worlds start each line at its own first bar; days before the yardstick's are skipped, never invented (#231).
 
 ### 2026-11-15 — Donchian four-week breakout (#246, R-RUNNER-63)
 - `DonchianChannelBreakout` in `desk/eponymous_bands.py`, long only, daily.
@@ -795,3 +762,15 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - world 6's gap-through not guessed at (money-simcity-gap-stops, #3196)
 - Options: (a) guess a fix for "a gap through a stop sells at the open below it"; (b) pin the half that reproduces and record the rest. Taken (b) under A2 and A8: 20 fixture worlds broke nothing, so the cause is unproven. Next: reproduce on the deep run's 14-month market.
+
+### 2026-12-05 - the desk's one ATR lives in orders; zoo-own-side stays with runner ops (money-atr-home, #3235)
+- Options: (a) widen this card to desk/broker.py, test_broker*, desk/paper.py for the standing zoo-own-side ruling; (b) leave it, as it is runner ops' claim gap. Taken (b), his "always go with recommended": outside the claim, nothing edited.
+- `orders.atr` is the one body; `zoo_level` reads it (no copy). The lab study's atr folds onto it in rungs-stop-rules-desk-atr.
+- Non-blocking review note: a window of 0 fails with a Decimal error, not a named refusal; the only caller passes 14.
+
+### 2026-12-05 - one line's bad price is a third drawn night, registration held (money-incident-one-line-prices, #3230)
+- Options: (a) register it in incidents.DRAWN at EVENTFUL 8, 7 or 6 (R-MONEY-89 asks 6/7); (b) keep it unregistered, EVENTFUL 8. Taken (b): every registration turned a desk.book promise test red and 6 or 7 turned four seeded tests in tests/unit/test_simcity.py red, a file outside the claim.
+- desk/day.py's per-line Fault for a bad price (`_priced`) was already on main, so no change there. Review BLOCK fixed: the hurt line must have a bar dated the day itself, so a price is never planted on another bar; the test's red half makes the desk trade a bad price and asserts NO_PRICE broken. The money-epon-room box stays held on R-MONEY-77.
+
+### 2026-12-05 - no registration on a red tree (money-incident-one-line-prices, #3256)
+- Options: (a) re-pin the four seeded tests in the same change (needs tests/unit/test_simcity.py in the claim); (b) place the night outside the sampled list. Neither taken: A8, two attempts and stop; the manifest line says three nights and the box stays open. Next: a card whose claim adds that test file.
