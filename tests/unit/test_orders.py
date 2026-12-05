@@ -4,8 +4,8 @@ November 2026, docs/DECISIONS.md)."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -17,6 +17,8 @@ from desk.lines import STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
+DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
+
 PLAIN, THREE_X, FIVE_X = (
     Line("P", "LSE", "GBP", 1),
     Line("T", "LSE", "GBP", 3),
@@ -25,7 +27,6 @@ PLAIN, THREE_X, FIVE_X = (
 DOLLAR = Line("D", "US", "USD", 1)
 TEN_K = orders.Settings(capital=Decimal(10_000))
 ON = date(2025, 11, 14)
-DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
 
 
 def _buy(line: Line) -> Decision:
@@ -298,10 +299,50 @@ def test_a_zoo_rules_stop_is_two_atrs_under_the_price_and_never_under_the_ten_pe
     )
 
 
+def test_the_desks_atr_is_the_mean_true_range_of_its_window() -> None:
+    flat = [Bar(ON, *(Decimal(100),) * 4, 9)] * 23
+    wide = [Bar(ON, Decimal(100), Decimal(101), Decimal(99), Decimal(100), 9)] * 23
+    assert orders.atr(PLAIN, wide, 14) == orders.atr(PLAIN, wide, 22) == 2
+    gap = [*flat, Bar(ON, *(Decimal(110),) * 4, 9)]
+    assert (
+        orders.atr(PLAIN, gap, 22) == Decimal(10) / 22
+    ), "a gap day's range runs from the prior close"
+    with pytest.raises(ValueError, match="P: 14 bars, an ATR.14. needs 15"):
+        orders.atr(PLAIN, wide[:14], 14)
+
+
+def test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital() -> None:
+    close = Decimal("68.74")
+    bars = [
+        Bar(ON, close, close + Decimal("2.52"), close - Decimal("2.52"), close, 9)
+    ] * 15  # ATR 5.04
+    big = orders.Settings(capital=Decimal(234_000))
+    got = orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars)
+    assert (got.stop, got.quantity) == (Decimal("58.66"), 116), "1,170 / 10.08 shares"
+    zoo = orders.size(
+        _buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars, risk=Decimal("0.001")
+    )
+    assert zoo.quantity == 23, "the zoo's tenth of a percent: 234 / 10.08"
+    up = orders.size(
+        _buy(THREE_X), THREE_X, close, Decimal(1), big, {}, Decimal("75.61"), bars=bars
+    )
+    assert up.quantity == 69, "a gap up is risked at the dearer price: 1,170 / (75.61 - 58.66)"
+    with pytest.raises(orders.Refused, match="emergency rule"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, Decimal(50), bars=bars)
+    with pytest.raises(orders.Refused, match="needs 15"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars[:14])
+    flat = [Bar(ON, *(close,) * 4, 9)] * 15
+    with pytest.raises(orders.Refused, match="nil or wider"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=flat)
+    with pytest.raises(orders.Refused, match="nil or wider"):
+        orders.size(_buy(PLAIN), PLAIN, Decimal(5), Decimal(1), big, {}, bars=bars)
+
+
 def test_the_cost_model_is_never_below_the_measured_paper_cost() -> None:
     """Canon B4: the paper ledger's measured slip (3 Dec, quoted in DECISIONS with the model's
     0.05% rates of the day) is covered by the model's charge at today's rates, line for line."""
-    entries = DECISIONS.read_text("utf-8").split("\n## ")
+    entries = DECISIONS.read_text("utf-8").split("
+## ")
     (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
     got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)%", text)
     assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
