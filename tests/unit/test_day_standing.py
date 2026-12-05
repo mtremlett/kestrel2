@@ -37,6 +37,7 @@ from desk import (
     messenger,
     orders,
     paper,
+    risk,
     rounds,
     running,
     running_notes,
@@ -59,10 +60,17 @@ BARS = {
 }
 
 
-def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_path: Path) -> None:
+def _rec(d: date, profit: int | str, **kw: Any) -> day.Record:
     free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    return day.Record(d, Decimal(profit), free, Decimal(0), (), Decimal(0), 0, **kw)
+
+
+def _keep(root: Path, *records: day.Record) -> None:
+    book._write(root / day.RECORDS, [day.HEADER, *(day._row(r) for r in records)])
+
+
+def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_path: Path) -> None:
+    _keep(tmp_path, _rec(MON, -500))
     standing = day.standing(tmp_path, TUE)
     assert standing == Standing(Decimal(500), Decimal(500), 0, Decimal(500))
     broker, order = Pretend(BARS, {}), Order("o-1", A, 1, *map(Decimal, (50, 1, 45)))
@@ -98,9 +106,7 @@ def test_a_held_leveraged_lines_exposure_is_at_its_leverage_and_caps_the_next_bu
 
 
 def test_a_day_that_opens_past_a_loss_limit_tells_him_once_a_drawdown_alert(tmp_path: Path) -> None:
-    free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-500), free, Decimal(0), (), Decimal(0), 0)
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    _keep(tmp_path, _rec(MON, -500))
     told: list[tuple[str, str]] = []
     for _ in range(2):
         day._alert(tmp_path, TUE, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
@@ -110,19 +116,30 @@ def test_a_day_that_opens_past_a_loss_limit_tells_him_once_a_drawdown_alert(tmp_
 def test_a_fall_to_the_gates_limit_from_the_highest_point_tells_him_and_a_smaller_one_does_not(
     tmp_path: Path,
 ) -> None:
-    free = Charges(*[Decimal(0)] * 5)
     told: list[tuple[str, str]] = []
     for profit in (2_000, -1_499, -1):
-        n = len(day.records(tmp_path))
-        rows = [day.HEADER, *(day._row(r) for r in day.records(tmp_path))]
-        rows.append(
-            day._row(
-                day.Record(MON + timedelta(n), Decimal(profit), free, Decimal(0), (), Decimal(0), 0)
-            )
-        )
-        book._write(tmp_path / day.RECORDS, rows)
+        old = day.records(tmp_path)
+        _keep(tmp_path, *old, _rec(MON + timedelta(len(old)), profit))
         day._peak_fall(tmp_path, TUE, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
     assert [w[:28] for _, w in told] == ["DRAWDOWN HALT: £1500 below i"]
+
+
+def test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit(
+    tmp_path: Path,
+) -> None:
+    _keep(tmp_path, _rec(MON, 2_000), _rec(TUE, -1_600))
+    assert day.standing(tmp_path, TUE, zoo=True).fall == 0
+    desk = day.standing(tmp_path, TUE)
+    assert desk.fall == 1_600 and risk.fall_limit(desk, Decimal(10_000), Decimal("0.15"))
+    wed, release = TUE + timedelta(1), tmp_path / day_parts.FALL_RELEASE
+    release.write_text(f"{wed}\n", "utf-8")
+    assert [day.standing(tmp_path, d).fall for d in (TUE, wed)] == [1_600, 0]
+    _keep(tmp_path, *day.records(tmp_path), _rec(wed, -100))
+    again = day.standing(tmp_path, wed)
+    assert again.fall == 100 and risk.fall_limit(again, Decimal(100), Decimal(1)) is not None
+    release.write_text("soon", "utf-8")
+    with pytest.raises(ValueError, match="fall_release.txt"):
+        day.standing(tmp_path, wed)
 
 
 def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes(
@@ -215,22 +232,9 @@ def test_a_desk_side_that_could_not_open_never_reads_as_no_loss(tmp_path: Path) 
 def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_read(
     tmp_path: Path,
 ) -> None:
-    free = Charges(*[Decimal(0)] * 5)
-    kept = day.Record(MON, Decimal(5), free, Decimal(0), (), Decimal(0), 0, (), 0, None)
-    both = day.Record(
-        TUE,
-        Decimal(7),
-        free,
-        Decimal(0),
-        (),
-        Decimal(0),
-        0,
-        (),
-        0,
-        None,
-        *map(Decimal, ("1.50", "0.25")),
-    )
-    book._write(tmp_path / day.RECORDS, [day.HEADER, *(day._row(r) for r in (kept, both))])
+    kept = _rec(MON, 5)
+    both = replace(_rec(TUE, 7), currency=Decimal("1.50"), interest=Decimal("0.25"))
+    _keep(tmp_path, kept, both)
     assert day.records(tmp_path) == (kept, both)
     old = [*day.HEADER[:11], *day.HEADER[17:]]  #: the header written before FX, by place
     rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[17:]]]
@@ -251,14 +255,11 @@ def test_the_zoo_stands_apart_so_neither_spends_the_others_losses_or_new_lines(
         1,
     )
     book.send(tmp_path, broker, orders.Sale(f"{zoo}S", YARDSTICK, 1), ROOM)
-    free = Charges(*[Decimal(0)] * 5)
-    lost = day.Record(MON, Decimal(-300), free, Decimal(0), (), Decimal(0), 0)
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    _keep(tmp_path, _rec(MON, -300))
     ours, theirs = day.standing(tmp_path, TUE), day.standing(tmp_path, TUE, True)
     assert theirs.day_loss > 0 and ours.day_loss + theirs.day_loss == 300  # one record, split
-    held = day.Record(MON, None, free, Decimal(0), ("A",), Decimal(0), 0)
-    kept = day.Record(TUE, Decimal(-300), free, Decimal(0), (), Decimal(0), 0, zoo=Decimal(-50))
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(held), day._row(kept)])
+    held = replace(_rec(MON, 0), profit=None, mismatches=("A",))
+    _keep(tmp_path, held, _rec(TUE, -300, zoo=Decimal(-50)))
     wed = date(2025, 11, 12)
     assert day.standing(tmp_path, wed, True).week_loss == 50
 
@@ -483,12 +484,11 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
 ) -> None:
     """London refused every buy on Mon 23 Nov for Friday's 386.17 pounds lost: a loss never
     crosses into a new week, as the week's own loss does not; within the week it stands."""
-    free, fri = Charges(*[Decimal(0)] * 5), MON - timedelta(days=3)
-    lost = day.Record(fri, Decimal("-386.17"), free, Decimal(0), (), Decimal(0), 0)
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    lost = _rec(MON - timedelta(days=3), "-386.17")
+    _keep(tmp_path, lost)
     assert day.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 0, Decimal("386.17"))
     today = replace(lost, day=MON, profit=Decimal(-300))
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost), day._row(today)])
+    _keep(tmp_path, lost, today)
     assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0, Decimal("686.17"))
 
 
