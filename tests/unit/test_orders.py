@@ -5,6 +5,7 @@ November 2026, docs/DECISIONS.md)."""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -18,6 +19,24 @@ from desk.store import Bar
 from desk.strategy import Action, Decision
 
 DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
+#: IBKR UK's FIXED London plan, the desk's until his switch to Tiered (Fri 4 Dec): 0.05%, at least
+#: 3 of the line's currency, no venue fees; the desk's own rows with those figures. A world whose
+#: figures were worked by hand at it is judged at it (`at_fees`), so a schedule change breaks none
+_FIXED = replace(
+    orders_parts.FEES["LSE", "GBP"],
+    minimum=Decimal(3),
+    market=Decimal(0),
+    market_least=Decimal(0),
+    clearing=Decimal(0),
+)
+FIXED = {**orders_parts.FEES, ("LSE", "GBP"): _FIXED, ("LSE", "USD"): _FIXED}
+
+
+def at_fees(monkeypatch: pytest.MonkeyPatch, fees: Mapping[tuple[str, str], object]) -> None:
+    """The fee schedule given, in its one home and where the orders read it."""
+    for module in (orders, orders_parts):
+        monkeypatch.setattr(module, "FEES", fees)
+
 
 PLAIN, THREE_X, FIVE_X = (
     Line("P", "LSE", "GBP", 1),
