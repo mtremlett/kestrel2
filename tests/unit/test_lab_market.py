@@ -11,6 +11,7 @@ from decimal import Decimal
 import pytest
 from test_lab_rung import AAPL, POUND, SHAPE, _bars, _judge, _walk
 
+from desk import orders_parts
 from desk.lines import LINES, YARDSTICK
 from desk.orders import Settings
 from desk.store import Bar
@@ -24,10 +25,13 @@ VUSA = _judge(_bars(SHAPE), 24).key.cell.line
 
 
 def _rising(seed: int, days: int = 5000) -> tuple[Bar, ...]:
-    """A market that climbs a tenth of 1% a day whatever came before: nothing to time."""
+    """A market that climbs whatever came before: nothing to time. Its rider must still earn
+    after costs, so the climb is 0.09% a day and a twentieth of a trip's spread and slippage
+    at the desk's own rates (read now, never copied): a tenth of 1% at 0.05% a side."""
     rng, closes = random.Random(seed), [10.0]  # noqa: S311 - a repeatable test walk, not a secret
+    trip = float(2 * orders_parts.HALF_SPREAD + 2 * orders_parts.SLIPPAGE)
     while len(closes) < days:
-        closes.append(closes[-1] * (1.001 + rng.gauss(0, 0.01)))
+        closes.append(closes[-1] * (1.0009 + trip / 20 + rng.gauss(0, 0.01)))
     return _bars(closes)
 
 
