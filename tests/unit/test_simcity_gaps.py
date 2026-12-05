@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from test_simcity import MARKET, busy
 from desk import book, day, orders, simcity, simcity_checks, simcity_night
 from desk.lines import Line
 from desk.simcity import THROUGH, _through, history
+from desk.simcity_checks import _trading
 from desk.store import Bar
 
 
@@ -41,6 +43,16 @@ def test_a_gap_through_a_resting_stop_sells_at_the_open_below_it_and_is_counted(
     night = busy(monkeypatch, tmp_path, (0, 1))
     assert THROUGH in {s for ran in night.census.values() for s in ran}, "no scenario counted"
     assert not [b for b in night.broken if "gap through a stop" in b or "never happened" in b]
+
+
+def test_a_gap_through_a_stop_in_the_deep_markets_world_10_sells_at_the_open_below_it() -> None:
+    """The deep worlds' gap day was a bank holiday of the stop's line: no bar to open under."""
+    (open_line, bars), (shut_line, _) = list(MARKET.items())[:2]
+    market = {open_line: bars, shut_line: ()}  #: the second line has no bar on any day: a holiday
+    stops = {open_line.symbol: (1, Decimal(9)), shut_line.symbol: (2, Decimal(8))}
+    day = bars[0].day
+    assert _trading(stops, market, day) == {open_line.symbol: (1, Decimal(9))}
+    assert not _trading(stops, market, date.min), "a day no line trades has no stop to jump"
 
 
 def test_a_gap_past_the_stop_is_judged_at_collect_against_the_loss_limit(

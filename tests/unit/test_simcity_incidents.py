@@ -680,3 +680,9 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
     monkeypatch.setattr(day, "_sane", lambda *_a: True)  #: the desk trades a price it should refuse
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(NO_PRICE in broken for broken in red.broken)
+
+
+def test_one_lines_prices_three_nights_are_drawn_and_registered() -> None:
+    """His 4 Dec: the three price nights are among the night's drawn events."""
+    assert (ONE_LINE, one_line_prices) in incidents.DRAWN
+    assert (ONE_LINE, one_line_prices) in simcity.EVENTS

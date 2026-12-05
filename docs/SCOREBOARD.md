@@ -325,8 +325,14 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3159 money-incident-one-line-prices: two of three nights built and green, unregistered; box open. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3196 money-simcity-gap-stops: the gap-limit half pinned by a test over worlds 0-2; world 6's gap-through did not reproduce on 20 fixture worlds, cause unproven, no box ticked. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3190 money-zoo-stops step 4: zoo daily buys rest 2 ATR(14) stops with the 10% floor, never loosened; blind review APPROVE; the five-minute rules and chandelier remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3235 money-atr-home met: desk/orders.py `atr`, the desk's one ATR; zoo_level reads it; the chandelier and entry stop can read one ATR. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3230 simcity: one line's bad price (0, below 0, tenfold) is a third drawn night; named once, the others trade; unregistered. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3256 money-incident-one-line-prices: manifest says three nights; registration tried and reverted, four seeded SimCity tests red; box open. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3281 money-deep-stack check written and green: the behaviour already sat in desk/simcitycmd.py; the test renamed to the box's check.|
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3278 money-heat-cap: the 3% open-risk test (`risk.open_risk_limit`) built and pinned; gate wiring still open.|
 
 ### DATA
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
@@ -887,6 +893,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3157 paper-conformance-reference (box open, named test missing): conformance tests take SPY from REFERENCE and size shares from the plan, passing at both capitals. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3229 PAPER paper-capital-234k ticked: paper capital 10,000 to 234,000; the conformance-action test sizes its stop fill from the capital. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3280 PAPER paper-pnl-follows-rates ticked: the hourly P&L's five pinned figures follow the desk's cost rates, pass at 0.05% and 0.11%; tests only.
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
@@ -1486,3 +1494,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3226 RUNGS three trend blocks for his RSI rows in both engines; the rows wait on a quicker exact RSI (rungs-trawl-rows-trend, not ticked). |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3191 PAPER paper-conformance-reference ticked; conformance runs with SPY and QQQ absent from LINES. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3232 DATA data-no-missing-day: the filler honours the calendar; planted missing day filled, holiday left empty. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3242 RUNGS rungs-rsi-exact: an exact RSI about 16 times quicker, ties called in both engines; his three RSI trend rows can go in. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3283 DATA data-ibkr-capacity step: floor round asks all polled lines, his ten included; no product change.

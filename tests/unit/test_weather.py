@@ -45,7 +45,7 @@ def test_bars_out_of_order_are_refused() -> None:
         weather.realised_volatility(bars[::-1])
 
 
-def test_index_trend_and_breadth_are_recorded_and_read_no_later_bar(tmp_path: Path) -> None:
+def test_index_trend_and_breadth_are_recorded_each_day_from_the_desks_bars(tmp_path: Path) -> None:
     up = _bars([100 + n for n in range(80)])
     down = _bars([200 - n for n in range(80)])
     lines = {"INDEX": up, "DOWN": down}

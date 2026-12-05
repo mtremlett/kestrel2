@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import tracemalloc
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -189,3 +190,30 @@ def test_a_line_missing_from_history_is_a_named_fault_never_a_stop(tmp_path: Pat
     assert montecarlo.run(home, montecarlo.priced(home)) == (
         "0 resampled now, 0 kept from before, 2 could not be resampled"
     )
+
+
+def test_a_pass_holds_memory_flat_as_the_grid_doubles(tmp_path: Path) -> None:
+    #: rungs-montecarlo-flat: `jobs` parsed every held row's trades before the first resample
+    #: (about 6 GB on the real grid's 1.3 GB of journals), so each pass died of a MemoryError
+    def peak(journals: int) -> int:
+        home = _home(tmp_path / str(journals))
+        for n in range(journals):
+            starts = (date(2000, 1, 1) + timedelta(10 * n + k) for k in range(10))
+            rows = (["rsi2_pullback", "3IN", "LSE", str(s), "2026-11-13"] for s in starts)
+            row = {"code": "c", "data": "d", "trades": [["2011-01-13", "2011-01-27"]] * 400}
+            with (home / "grid" / "held" / "LSE" / f"{n}.jsonl").open("w") as held:
+                held.writelines(json.dumps(row | {"cell": r}) + "\n" for r in rows)
+        tracemalloc.start()
+        assert montecarlo.run(home, lambda _job: "refused").startswith("0 resampled now")
+        top = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        return top
+
+    assert peak(16) < peak(8) * 1.2, "one pass holds one journal's trades, never every cell's"
+
+    def stops(_job: montecarlo.Job) -> list[D]:
+        raise MemoryError
+
+    with pytest.raises(MemoryError) as stopped:  # a stop names the job it stopped on
+        montecarlo.run(_home(tmp_path / "stop"), stops)
+    assert stopped.value.__notes__ == ["montecarlo: stopped on ladder rsi2_pullback 3IN LSE"]

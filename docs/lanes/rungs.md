@@ -780,3 +780,12 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 
 ### 2026-12-04 — the ladder warms Double 7's reproduction from the ladder's one bars door (#3147)
 - Options: (a) a second reader for the index; (b) the ladder's one bars door, as for the figure's own market. Took (b): one door for every price (B3). Montecarlo and transfer were left to cards that claim them (done for montecarlo, #3168). Check: tests/unit/test_lab_ladder_epon.py::test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_table.
+
+### 2026-12-05 — an exact, quick RSI (#3242)
+Options for the exact RSI: (a) Decimal under the desk's arithmetic, re-pinning answers with a DECISIONS reason; (b) bounded fractions; (c) the averages kept times a common scale, exact and never divided. Took (c): it is exact, so no pin moves and a tie stays a tie, and it is quick because a bar only multiplies by small whole numbers. The fast engine's tie is called by the block's own `_Rsi`, not a second exact RSI in the fast module: one home for the exact RSI (A4).
+
+### 2026-12-05 — how passed rules combine in the A-GATE (#3246)
+Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day over the desk's CAPITAL, (c) judge each rule's percent against a per-rule ask. Took (b): the A-GATE is the desk's £100 a day, so only a figure on the desk's one capital can be read against it; (a) mixed bases and let one small rule pass the gate (the review's BLOCK); (c) would invent a per-rule ask no ruling sets. The £100 stays as POUNDS_A_DAY (AG-01's words) and TARGET is derived from it and CAPITAL, so the percent follows the capital (his O233 ruling, "measure each strategy by its percentage return").
+
+### 2026-12-05 — hand_signals may name desk.orders.atr alone (#3255)
+`test_it_imports_no_broker_order_book_or_placing_module` forbade the import name `orders`. Options: (a) remove `orders` from its list (loosens a test, so no); (b) reach it as `stop_rules.orders.atr` (dodges the test, so no); (c) `from desk.orders import atr`, and tighten the test to read each import's module path, so that of desk.broker/orders/book/placing/paper only `("desk.orders", "atr")` may be named. Took (c): strictly tighter, it also catches `from desk.orders import Leg` and `from desk.book import X`, which the old test missed. Driven: planting `from desk.orders import Leg, atr` failed the test.

@@ -289,7 +289,8 @@ def run(
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
     results, count = ladder.begun(home, todo, plan)
-    last = ladder_kept.Kept(results)
+    last = ladder_kept.Kept(results)  #: read once, by key; its superseded lines dropped
+    last.compact()  #: 4 Dec: 814,057 lines for 29,861 cells, 1.2 GB parsed whole at each start
     stamp = now()
     stop, began = home / ladder.FOLDER / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit

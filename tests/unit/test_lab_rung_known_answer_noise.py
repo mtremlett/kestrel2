@@ -7,10 +7,8 @@ the kit's (`test_lab_rung_known_answer.py`)."""
 from __future__ import annotations
 
 import json
-import math
-import random
 from collections.abc import Iterator, Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from statistics import NormalDist, fmean
@@ -19,8 +17,9 @@ from typing import Any
 import pytest
 from test_lab_ladder import POT, SPY, _door, calibrated_pot  # noqa: F401 - used by name
 from test_lab_rung import _walk
-from test_lab_rung_known_answer import DAYS, SIXTEEN, US, _deep_as, plant
+from test_lab_rung_known_answer import DAYS, HOLD, SIXTEEN, US, _deep_as, _paid, dearer, plant
 
+from desk import orders_parts
 from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
@@ -37,14 +36,16 @@ pytestmark = pytest.mark.usefixtures("calibrated_pot")
 #: 1,000 were run once, outside the tree, on 26 Nov (`docs/DECISIONS.md`).
 SETS = 10
 FALSE_PASS = 0.02
-#: The planted edge's line (the kit's `_paid`): 2,399 churner trades under 5.5% of noise a
-#: trade, whose mean after costs at no tilt is B and whose spread is SD; the tilt for a true t is
-#: the one whose mean after costs is t standard errors above nothing. B and SD were measured AT
-#: THE TILT (R-RUNNER-553, 27 Nov): the first rung's t on 200 seeds the test never uses at each
-#: planted t of 0 to 4 (as first planted, from 16 seeds of no tilt: found 0.24, 1.25, 2.23, 3.35,
-#: 4.27, about 0.3 high), fitted as a line in the tilt (residuals under 0.07) and read back.
-#: The test checks the measure: each group's mean t lies within OFF of its own.
-TRADES, B, SD = 2399, -0.00132, 0.0532
+#: The planted edge's line is the kit's (`_paid`, its seed's luck left in): 240 holder trades of
+#: ten bars each, under 5.5% of noise a bar. The first rung's mean t on it is a straight line in
+#: the line's gain a held bar and in the desk's cost rates (half the spread plus the slippage,
+#: read from the orders' parts, never copied): FREE at no gain and no costs, PER_GAIN more for
+#: each unit of gain, PER_RATE less for each unit of the rates. MEASURED AT THE GAIN, as
+#: R-RUNNER-553 had it (27 Nov): 200 seeds the test never uses at each of 20 points, gains of
+#: -0.2% to 0.5% a bar at 1, 2 and 4.4 times the rates of 5 Dec, fitted to within 0.08 of every
+#: point (`docs/DECISIONS.md`). The test checks the measure: each group's mean t lies within OFF
+#: of its own, at the desk's rates and at twice them.
+FREE, PER_GAIN, PER_RATE = 1.280, 744.7, 262.2
 SEEDS = 80  #: lines a true t
 OFF = 0.25  #: the most a group's mean t may lie from its own (R-RUNNER-553)
 #: The first rung passes at a t of 2 or over: a true t of T passes as often as a standard normal
@@ -91,30 +92,23 @@ def test_noise_through_the_whole_ladder_goes_forward_at_most_two_in_a_hundred(
 
 
 def _edge(seed: int, t: int) -> tuple[Bar, ...]:
-    """The kit's paid line with its tilt set for a true t: the churner is paid the tilt on
-    every trade, under 5.5% of noise a bar, pulled back towards 100."""
-    tilt = t * SD / math.sqrt(TRADES) - B
-    rng, opens = random.Random(seed), [100.0]  # noqa: S311 - a repeatable test walk
-    while len(opens) < 4801:
-        sign = 1 if len(opens) % 2 == 0 else -1
-        pull = 0.05 * math.log(opens[-1] / 100)
-        opens.append(opens[-1] * (1 + sign * tilt + rng.gauss(0, 0.055) - pull))
-    out = []
-    for k in range(4800):
-        o, c = Decimal(f"{opens[k]:.2f}"), Decimal(f"{opens[k + 1]:.2f}")
-        high, low = max(o, c) * Decimal("1.005"), min(o, c) * Decimal("0.995")
-        out.append(Bar(date(2013, 12, 1) + timedelta(k), o, high, low, c, 1))
-    return tuple(out)
+    """The kit's paid line with its gain set for a true t at the desk's rates as they stand."""
+    rates = float(orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE)
+    return _paid(seed, (t - FREE + PER_RATE * rates) / PER_GAIN, HOLD)
 
 
 @pytest.mark.usefixtures("_planted")
-def test_planted_edges_pass_the_first_rung_at_their_stated_rates_rising_with_t() -> None:
+@pytest.mark.parametrize("times", [1, 2], ids=["the desk's rates", "doubled"])
+def test_planted_edges_pass_the_first_rung_at_their_stated_rates_rising_with_t(
+    times: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dearer(monkeypatch, times)
     passed, means = {}, {}
     for t in STATED:
         judged = []
         for seed in range(100 * t, 100 * t + SEEDS):
             bars = _edge(seed, t)
-            c = Cell("churner", US[0], bars[0].day, bars[-1].day)
+            c = Cell("holder", US[0], bars[0].day, bars[-1].day)
             pounds = {bar.day: Decimal("0.8") for bar in bars}
             judged.append(rung.judge(cell.run(c, bars), bars, Settings(POT), pounds))
         assert all(v.t is not None for v in judged), "every planted line is judged to a t"

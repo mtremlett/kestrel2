@@ -6,13 +6,15 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, halt, keeper, pnl
+import pytest
+
+from desk import bars, book, halt, keeper, orders, pnl
 from desk.bars import Five
 from desk.book import Switch
 from desk.broker import Fill
 from desk.day import HEADER, RECORDS, Record, _row
 from desk.lines import LINES, Line
-from desk.orders import Charges
+from desk.orders import Charges, pennies
 from desk.pnl import Mood
 from desk.store import Bar
 
@@ -23,11 +25,23 @@ VUAG, EQQQ, UNHELD, IDTL = (
 )
 #: Held since Friday: 10 VUAG, 4 EQQQ. Bought today: 2 VUAG at 100.50. Friday's closes 100 and
 #: 300; the newest bars 101 and 297. Day, by hand: 10 x 1 + 4 x (-3) + 2 x 0.50 = -1.00, less
-#: the buy's costs: commission 3.00 (the minimum), spread and slippage 0.1005 each, 3.201 in
-#: all = -4.201, told -4.20. The market: 1,000 x +1% = 10.00.
+#: the buy's costs (`_cost`: commission 3.00, the minimum, and the desk's spread and slippage
+#: rates on the buy's value) at the desk's rates: -1.00 - cost, told to the penny. The market:
+#: 1,000 x +1% = 10.00.
 BOUGHT = Fill("e1", "o1", "VUAG", 2, Decimal("100.5"), MON)
-TEXT = """📊 Desk 14:00 UK
-🔴 Day -£4.20 since Fri close, after costs
+
+
+def _cost(value: Decimal) -> Decimal:
+    """A plain line's buy at the London minimum, at the desk's own rates (never copied)."""
+    return Decimal(3) + (orders.HALF_SPREAD + orders.SLIPPAGE) * value
+
+
+def _day(amount: Decimal) -> str:
+    return f"{'🟢 Day +' if amount > 0 else '🔴 Day -'}£{abs(pennies(amount)):,.2f}"
+
+
+TEXT = f"""📊 Desk 14:00 UK
+{_day(-1 - _cost(Decimal(201)))} since Fri close, after costs
 🔴 EQQQ 4 sh -1.00% since Fri close
 🟢 VUAG 12 sh +1.00% since Fri close
 🟢 Holding the market: +£10.00 (+1.00% since Fri close)
@@ -47,10 +61,21 @@ def test_the_report_is_the_hand_worked_day_in_a_few_lines() -> None:
         assert _report({"VUAG": "101", "EQQQ": "297"}, mood).endswith(f"\n{mood.value}")
 
 
+def test_the_hourly_figures_hold_at_doubled_cost_rates(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(orders, "HALF_SPREAD", orders.HALF_SPREAD * 2)
+    monkeypatch.setattr(orders, "SLIPPAGE", orders.SLIPPAGE * 2)
+    day = _day(-1 - _cost(Decimal(201)))
+    assert day != TEXT.splitlines()[1].split(" since")[0]
+    assert (
+        _report({"VUAG": "101", "EQQQ": "297"}).splitlines()[1]
+        == f"{day} since Fri close, after costs"
+    )
+
+
 def test_a_line_with_no_bar_yet_is_told_so_and_never_calm() -> None:
-    # VUAG held at its close: 4 x (-3) + 2 x (100 - 100.50) = -13.00, less 3.201 = -16.201.
+    # VUAG held at its close: 4 x (-3) + 2 x (100 - 100.50) = -13.00, less the buy's costs.
     assert _report({"EQQQ": "297"}).splitlines()[1:] == [
-        "🔴 Day -£16.20 since Fri close, after costs",
+        f"{_day(-13 - _cost(Decimal(201)))} since Fri close, after costs",
         "🔴 EQQQ 4 sh -1.00% since Fri close",
         "⚪ VUAG 12 sh no bar yet",
         "⚪ Holding the market: no bar yet",
@@ -61,9 +86,9 @@ def test_a_line_with_no_bar_yet_is_told_so_and_never_calm() -> None:
 def test_each_figure_names_its_base_and_a_dollar_line_is_converted_once() -> None:
     # EQQQ, flat at Friday's close of 300, bought today at 310 and now 312: the line is measured
     # from its buy, 312 / 310 - 1 = +0.65%; the day, 1 x (312 - 310) = 2.00 less the buy's costs
-    # (commission 3.00, spread and slippage 0.155 each) = -1.31. IDTL, dollars,
+    # (`_cost` of 310) = 2.00 - cost. IDTL, dollars,
     # held at a close of 9 and now 11 at 0.8 pounds a dollar:
-    # 10 x 2 x 0.8 = 16.00; the desk's day 14.69.
+    # 10 x 2 x 0.8 = 16.00; the desk's day 18.00 - cost.
     # VUAG, the yardstick, is unmoved.
     buy = Fill("e3", "o3", "EQQQ", 1, Decimal(310), MON)
     closes = {"VUAG": Decimal(100), "EQQQ": Decimal(300), "IDTL": Decimal(9)}
@@ -73,7 +98,7 @@ def test_each_figure_names_its_base_and_a_dollar_line_is_converted_once() -> Non
         NOW, FRI, LINES, held, [buy], closes, last, rates, Decimal(1000), Mood.TRADING
     )
     assert text.splitlines()[1:4] == [
-        "🟢 Day +£14.69 since Fri close, after costs",
+        f"{_day(18 - _cost(Decimal(310)))} since Fri close, after costs",
         "🟢 EQQQ 1 sh +0.65% since bought",
         "🟢 IDTL 10 sh +22.22% since Fri close",
     ]
@@ -98,13 +123,15 @@ def _desk(tmp_path: Path, kept: int = 2200) -> dict[Line, list[Bar]]:
 
 def test_the_hourly_day_figure_is_the_day_records_own(tmp_path: Path) -> None:
     # Held now 12 x 100 + 4 x 300 = 2,400 at the closes; the record kept the book worth 2,300
-    # (a loss it carried, or days it withheld): 2,400 - 2,300 - 201 bought - 3.201 costs = -104.20,
-    # never the since-the-close sum of -4.20.
+    # (a loss it carried, or days it withheld): 2,400 - 2,300 - 201 bought - the buy's costs,
+    # never the since-the-close sum.
     daily = _desk(tmp_path, kept=2300)
     with bars.writing(tmp_path / keeper.HOT) as round_:  # no bar yet today: the closes stand
         round_.five(EQQQ, [])
     text = pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW)
-    assert text.splitlines()[1] == "🔴 Day -£104.20 since Fri close, after costs"
+    assert (
+        text.splitlines()[1] == f"{_day(-101 - _cost(Decimal(201)))} since Fri close, after costs"
+    )
 
 
 def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:
