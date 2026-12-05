@@ -2240,7 +2240,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
       {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
-- [ ] **The Monte Carlo job finishes a pass** (coordinator 674, Sat 5 Dec 06:2x; failure pattern 11, its fourth live
+- [x] **The Monte Carlo job finishes a pass** (coordinator 674, Sat 5 Dec 06:2x; failure pattern 11, its fourth live
       fault): `lab/montecarlo.py` has never ended a pass (0 ok in jobs.jsonl): each run writes results for about two
       hours and dies with a bare MemoryError (5 Dec 02:58 and 06:00; 21-22 Nov six times), so the grid has no
       robustness numbers. Measure first on the real store (peak memory every 1,000 jobs, what holds it: `jobs`
