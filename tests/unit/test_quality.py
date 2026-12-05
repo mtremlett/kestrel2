@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from desk import bars, quality, venues
+from desk.gateway import Known, State
 from desk.lines import LINES
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
@@ -345,6 +346,24 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
         quality.watch(tmp_path / "new.json", "x", False, later)
     assert quality.announce("l", "x") == "l\nSEND: x\n"
     assert quality.announce("l", None) == "l\n"
+
+
+def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Path) -> None:
+    path, shut = seeded(tmp_path, set()), Known(State.HIS, "the paper Gateway's port is closed")
+    green = quality.hover({"live": path}, [SPY], NOW, Known(State.READY, "ready"))
+    assert green == quality.hover({"live": path}, [SPY], NOW)  # a reachable broker: today's line
+    since = NOW - timedelta(hours=3)
+    said, ok = quality.hover({"live": path}, [SPY], NOW, shut, since)
+    assert not ok and "fresh" not in said and "green" not in said
+    assert said == (
+        f"data quality UNKNOWN: broker unreachable since {since.isoformat()}: {shut.words}"
+    )
+    state = tmp_path / "alarm.json"
+    first = quality.watch(state, said, False, NOW, since)
+    assert first == f"data quality RED: {said} (wakes opus: unknown)"
+    assert quality.watch(state, said, False, NOW + timedelta(minutes=5), since) is None  # once
+    assert quality.silent_since(state, shut, NOW) == since
+    assert quality.silent_since(state, Known(State.READY, "ready"), NOW) is None
 
 
 def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_not(
