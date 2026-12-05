@@ -160,11 +160,12 @@ def _told(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
 
 def _earns(life: _Life, trips: Iterable[book.RoundTrip]) -> bool:
     """BIC-03: on the first fill day no rate pays nothing, and a rate pays on idle cash: more
-    than nothing, and no more than a day's interest on the desk's whole capital (life.room)."""
+    than nothing, and less than a day's interest on the desk's whole capital (life.room): the
+    day's buys spent some of it."""
     day = min((t.buy.day for t in trips), default=None)
     if day is None:
         return True
     yearly, capital = Decimal("0.0365"), life.room.capital
     args = (life.desk, life.market, capital)
     earned = book.interest(*args, yearly, day, day)
-    return 0 < earned <= capital * yearly / 365 and not book.interest(*args, Decimal(0), day, day)
+    return 0 < earned < capital * yearly / 365 and not book.interest(*args, Decimal(0), day, day)

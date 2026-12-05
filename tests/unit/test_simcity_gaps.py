@@ -105,3 +105,5 @@ def test_the_first_days_interest_is_judged_at_the_desks_own_capital(tmp_path: Pa
     life: Any = SimpleNamespace(desk=tmp_path, market=MARKET, room=Settings(Decimal(234_000)))
     trips: Any = [SimpleNamespace(buy=buy)]
     assert simcity_checks._earns(life, trips)
+    poorer: Any = SimpleNamespace(desk=tmp_path, market=MARKET, room=Settings(Decimal(10_000)))
+    assert not simcity_checks._earns(poorer, trips), "a first day with no idle cash earned"
