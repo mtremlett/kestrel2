@@ -1494,3 +1494,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3283 DATA data-ibkr-capacity step: floor round asks all polled lines, his ten included; no product change.
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3261 RUNGS: his RSI_TREND_50 row lands; four of his six trend rows trade (rungs-trawl-rows-trend, not ticked). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3272 RUNGS rungs-trawl-rows-trend: EMA_PULLBACK_RECLAIM lands at 135 trials; five of six trend rows trade their cases. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3285 RUNGS rungs-tests-follow-rates step 1: 6 of the 15 red tests follow the rates (holding, stress x2, ladder_spec, market's rider half); 0 boxes ticked. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3288 RUNGS rungs-desk-step-quick: the desk engine steps a bar building nothing (35% of the variants test's time); the RSI's growing digits (37%) remain. |

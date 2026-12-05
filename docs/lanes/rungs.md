@@ -8,14 +8,8 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-22 — more B5 ranges; the ladder's door (#1564, #1570, #1578, #1582, #1587)
-- His standing ruling ("always go with recommended") keeps rungs-promotion held until R-RUNGS-7 is ticked and a rule has passed the ladder; B5 variants were worked instead, and #1582 fixed the ladder's door (options: change nothing; the owed door fix; touch GRID's or held files, refused by the claim; chose the door fix, a real defect in a RUNGS file).
-- Clenow (#1564): every setting is shared by two blocks. Options: range none; range the score window (60/90/120) and the selling average (50/100/200); range all four (81 variants). Chose the middle: each variant is still a statable rule, nine trials, no change to `lab/variants.py`.
-- Weinstein (#1570): range only `entry.ago` (3/5/10), not the shared 150-day lookback, which would buy over one average and sell under another.
-- Mansfield (#1578): 26/52/78 weeks around the published 52 (13/26/39 would leave 52 off-centre; 78 weeks, 390 sessions, fits the 400-day bound); entry and exit ranged apart.
-- Faber and dual momentum (#1587): entry and exit lookbacks ranged apart (8/10/12 months; 9/12/15), as Mansfield; a mismatched pair is a fair hysteresis variant, counted as a trial.
-- #1582: intraday and scalping keep no results file, so the door hands back their run's code and reads nothing; EPON, first, LEV, VAR unchanged.
-- Blind review skipped on the data-only rows (held by the plateau test); #1570 and #1582 reviewed, nothing blocking.
+### 2026-11-22 — folded: more B5 ranges; the ladder's door (#1564-#1587)
+Settled entries folded by the scribe (git keeps every word): shared settings ranged only where one block owns them (Clenow's score window, Weinstein's `entry.ago`, Mansfield 26/52/78 weeks, Faber and dual momentum's lookbacks ranged apart); intraday and scalping keep no results file, so the door hands back the run's code; rungs-promotion stays held until R-RUNGS-7 is ticked.
 
 ### 2026-11-13 to 14 Nov — folded: the first rungs and the lane's early boxes (#65-#206)
 Settled entries folded by the scribe (git keeps every word); each is one decision per box, all taken as the recommended option under his standing ruling of 13 November:
@@ -789,3 +783,15 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-05 — hand_signals may name desk.orders.atr alone (#3255)
 `test_it_imports_no_broker_order_book_or_placing_module` forbade the import name `orders`. Options: (a) remove `orders` from its list (loosens a test, so no); (b) reach it as `stop_rules.orders.atr` (dodges the test, so no); (c) `from desk.orders import atr`, and tighten the test to read each import's module path, so that of desk.broker/orders/book/placing/paper only `("desk.orders", "atr")` may be named. Took (c): strictly tighter, it also catches `from desk.orders import Leg` and `from desk.book import X`, which the old test missed. Driven: planting `from desk.orders import Leg, atr` failed the test.
+
+### 2026-12-05 — RSI_TREND_50 lands alone; the other two RSI rows wait (#3261)
+Options: (a) thin his ranges for EMA_PULLBACK_RECLAIM and RSI_MOMENTUM_EMA to fit the variants test's 80 s; (b) hold the two rows until the desk's RSI is quicker; (c) raise or restructure the test's limit. Took (b): (a) bends his ranges round a test clock (A3), (c) is a loosening and not this lane's. Measured: the variants test took 126 s on GitHub with all six rows; the desk engine is 94% of it, `_Rsi.add` 40% (its exact scale grows n-fold a bar).
+
+### 2026-12-05 — EMA_PULLBACK_RECLAIM at step 40; RSI_MOMENTUM_EMA left out (#3272)
+(1) Step of an ordered pair of averages. Options: step 20 (495 trials, about 51 s added), step 50 or 100 (no plateau), step 40 (135 trials, a plateau, both range ends held). Took step 40; fewer trials also cost less in the luck correction. (2) The published setting moves from 85/25 to 165/45, the new grid's plateau centre, as the plateau test requires; the case was re-derived. (3) RSI_MOMENTUM_EMA left out rather than narrowed: its 405 variants (about 42 s) would pass 80 s, and dropping a ranged dimension would no longer be his ranges.
+
+### 2026-12-05 — the RSI stays exact; the desk step lands alone (#3288)
+Options: (a) keep a 50-digit RSI silently (blind review BLOCK: past about bar 44 a true tie could be decided by rounding); (b) 50 digits with an error bound raising `grid.TooClose` (a flat stretch would make Stoch RSI raise, a new FAULT for illiquid lines); (c) keep it exact and land only the spec step's half. Took (c): canon A2 forbids a silent wrong answer, and (b) needs its own card and review.
+
+### 2026-12-05 — planted worlds follow the rates by a fixed part plus the rates' part (#3285)
+Options: scale the whole edge with the rates (a doubled rate becomes an absurd 5% a day), or a fixed part plus the rates' part. Took the second: identical figures at today's rates, no edge wider than the rates require. The market's borderline pair (t just under and just over 2) stayed a knife edge after two attempts (A8): stopped; recommended next is that the pair finds its own edge at the desk's rates, or is pinned at its own rates beside the golden.
