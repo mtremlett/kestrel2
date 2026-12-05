@@ -55,7 +55,7 @@ def one_line_orders(life: _Life, on: date) -> list[str]:
         del broker.place
         broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
     if not hurt:
-        return hurt
+        return hurt  #: no buy today: nothing to hurt, the test sees each fault met
     told = Counter(
         b.order_id.removesuffix("-r1")
         for listed in halt.morning(life.desk, on).values()

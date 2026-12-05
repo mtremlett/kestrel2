@@ -701,7 +701,9 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
 
     def lived(life: Any, on: date) -> None:
         """One night, noting which of the three faults it met."""
-        met.update(fault_of(order_id.rsplit("-", 1)[1]) for order_id in one_line_orders(life, on))
+        met.update(
+            fault_of(order_id.rsplit("-", 1)[1]) for order_id in one_line_orders(life, on) or ()
+        )
 
     monkeypatch.setattr(simcity, "EVENTS", ((FAULTED, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)

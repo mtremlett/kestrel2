@@ -51,7 +51,7 @@ MARKET = {**CLEAN, YARDSTICK: CLEAN[LINES[1]]}  #: the yardstick among its lines
 ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.79")}
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
-SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[55]] for line, bars in MARKET.items()}
+SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
 WORLD = simcity_world._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
@@ -489,7 +489,7 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
 ) -> None:
     monkeypatch.setattr(owner, name, broken_desk)
     monkeypatch.setattr(
-        simcity, "EVENTS", simcity.EVENTS[first:-15]
+        simcity, "EVENTS", simcity.EVENTS[first:-14]
     )  #: not the unheard hour, the parked yardstick nor the data faults: each has its own test
     night = busy(monkeypatch, tmp_path, (0, 1))
     for promise in promises:
