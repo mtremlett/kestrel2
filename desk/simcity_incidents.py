@@ -43,7 +43,9 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.listing import Listing
 from desk.orders import Refused
+from desk.paper import Resting
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.store import Bar
@@ -506,4 +508,34 @@ def no_plain_line(life: _Life, on: date) -> None:
     fault = conformance_tape.streaks(root)["us"].fault
     kept = fault is not None and "ValueError: the broker lists no plain line" in fault[1]
     life.promise(NO_LINE, raised and kept and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
+PENDING = "an order the broker already holds as pending its cancel never stops the kill switch"
+_TEN148 = "10148: OrderId 5680 that needs to be cancelled cannot be cancelled, state: PendingCancel"
+
+
+def pending_cancel(life: _Life, on: date) -> None:
+    """5 December, the rehearsal: the broker listed Friday's zoo order of MSTR as PendingCancel and
+    refused a second cancel (10148); the kill switch raised NotCancelled and the rehearsal failed.
+    The account lists that order and refuses its cancel as the gateway did; the cancel must end
+    without an error (the order is waiting to go, not working), the day then runs."""
+    line = next(x for x in LINES if x.symbol == "MSTR")
+    listed = Listing(line, "272093", "SMART", 1, ((Decimal(0), Decimal("0.01")),))
+    ref = f"{on - timedelta(days=1):%Y%m%d}-zoo_vwap_reversion_5m-MSTR-1555B"
+    order = Resting("1", "5680", str(paper.ZOO_CLIENT), "DU1", "MSTR", "BUY", Decimal(1), "MKT",
+                    listed.contract, ref, "PendingCancel", Decimal(1), None)  # fmt: skip
+    real = {name: vars(paper)[name] for name in ("read", "dial")}
+    vars(paper)["read"] = lambda _door: paper.Account((), (order,))
+    vars(paper)["dial"] = lambda _talk, *_a: {order.number: _TEN148}
+    try:
+        placing.Paper(
+            {"MSTR": listed}, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK)
+        ).cancel()
+        ended = True
+    except placing.NotCancelled:  #: the refusal of 5 December: the promise fails, the day goes on
+        ended = False
+    finally:
+        vars(paper).update(real)
+    life.promise(PENDING, ended)
     life.live(on)

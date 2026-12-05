@@ -98,6 +98,7 @@ MORNINGS = (
     (simcity_incidents.ID_FREED, simcity_incidents.client_id_kept),
     (simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),
     (simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),
+    (simcity_incidents.PENDING, simcity_incidents.pending_cancel),
 )
 
 
