@@ -141,11 +141,17 @@ def test_a_bar_not_yet_finished_says_nothing() -> None:
     assert _mine(_newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
 
 
+DOORS = {f"desk.{m}" for m in ("broker", "orders", "book", "placing", "paper")}
+
+
 def test_it_imports_no_broker_order_book_or_placing_module() -> None:
     tree = ast.parse(Path(hand_signals.__file__).read_text(encoding="utf-8"))
-    named = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    froms = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    named = {a.name for n in froms for a in n.names}
     named |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert not named & {"broker", "orders", "book", "placing", "paper", "desk.broker"}
+    reached = {(n.module, a.name) for n in froms if n.module in DOORS for a in n.names}
+    assert reached <= {("desk.orders", "atr")}, "of the order modules, the one ATR's figure alone"
 
 
 def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -> None:
