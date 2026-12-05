@@ -126,3 +126,19 @@ def test_a_zoo_buy_sent_with_its_rules_level_keeps_it_through_its_first_restop(
     assert book.levels(tmp_path)["d-zoo_a-1-stop"] == Decimal("9.6"), "kept at the send"
     assert restop.move(tmp_path, broker, [LINE]) == {}
     assert broker.resting_stops(True)["A"][1] == Decimal("9.6")
+
+
+def test_a_desk_stop_ratchets_to_the_chandelier_and_a_fall_never_lowers_it(tmp_path: Path) -> None:
+    """money-stop-ratchet: a held line whose high rose is re-stopped to the highest high since
+    entry less 3 ATR(22), on the first round after it lands too; a fall never lowers it."""
+    fills = [Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0])]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5)], []]
+    flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
+    up = [*flat, Bar(DAYS[22], Decimal(10), Decimal(11), Decimal(10), Decimal(11), 10**7)]
+    trail = Decimal(11) - 3 * Decimal("1") / 22  #: one true range of 1 in the last 22
+    assert restop.move(tmp_path, broker, [LINE], {LINE: up}) == {"A": trail}
+    assert book.levels(tmp_path)["d-rule-1-stop"] == trail
+    down = [*up, Bar(date(2025, 3, 3), *(Decimal(9),) * 4, 10**7)]
+    assert restop.move(tmp_path, broker, [LINE], {LINE: down}) == {}, "a fall never lowers the stop"

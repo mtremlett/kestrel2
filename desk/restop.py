@@ -5,7 +5,8 @@ gap up keeps it 10% under its own. Every step looks again and moves a stop only 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,7 +14,19 @@ from desk import book
 from desk.book_parts import keep
 from desk.broker import Restopping
 from desk.lines import Line
-from desk.orders import is_zoo, stop_under
+from desk.orders import atr, is_zoo, stop_under
+from desk.store import Bar
+
+TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
+
+
+def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
+    """THE DESK STOP'S TRAIL (money-stop-ratchet): the highest daily high since the entry day less
+    3 x the desk's one ATR(22); None for a line short of the bars its ATR needs."""
+    held = [b.high for b in bars if b.day >= entry]
+    if len(bars) <= TRAIL_WINDOW or not held:
+        return None
+    return max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)
 
 
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
@@ -23,30 +36,57 @@ def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decima
     return kept if is_zoo(name) and kept is not None and level < kept < fill else level
 
 
-def move(root: Path, broker: Restopping, lines: Iterable[Line]) -> dict[str, Decimal]:
+def _target(
+    name: str, was: Decimal | None, level: Decimal, trail: Decimal | None, fresh: bool
+) -> Decimal | None:
+    """The level a stop is to move to, or None. A desk buy's stop ratchets: it moves up to the
+    trail when that is higher than the stop resting, never down; only a buy newer than the bars
+    (its fill's own step) may still be set down to the level under its fill."""
+    if is_zoo(name) or trail is None:
+        return level if was != level else None
+    level = max(level, trail)
+    return level if was is None or (level > was or (fresh and level != was)) else None
+
+
+def move(
+    root: Path,
+    broker: Restopping,
+    lines: Iterable[Line],
+    bars: Mapping[Line, Sequence[Bar]] | None = None,
+) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
     symbol, with the new level. A level already kept is not sent again, so a step run twice
     moves nothing. The stop moved is the side's of the buy (zoo or desk). A line whose side
     rests no stop of its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's
-    list (day._bare), and every other line still moves. Kill switch on: nothing is sent."""
+    list (day._bare), and every other line still moves. A desk buy's stop also ratchets to the
+    chandelier of the `bars` given (never lower than the stop resting). Kill switch on: nothing
+    is sent."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
     named = {line.symbol: line for line in lines}
     paid: dict[str, dict[str, list[tuple[int, Decimal]]]] = {}
+    entered: dict[str, date] = {}
     for fill in book.fills(root):
         if fill.quantity > 0:
             paid.setdefault(fill.symbol, {}).setdefault(fill.order_id, []).append(
                 (fill.quantity, fill.price)
             )
+            entered[fill.order_id] = fill.day
     due: dict[str, tuple[str, Decimal]] = {}
     for symbol in book.positions(root):
         order_id, fills = list(paid[symbol].items())[-1]
         shares = sum(quantity for quantity, _ in fills)
         at = sum((q * p for q, p in fills), Decimal(0)) / shares
         was = kept.get(name := f"{order_id}-stop")
-        if was != (level := _level(name, named[symbol], at, was)):
+        line, seen = (
+            named[symbol],
+            (bars or {}).get(named[symbol], ()),
+        )
+        trail = chandelier(line, seen, entered[order_id])
+        fresh = not seen or entered[order_id] >= seen[-1].day
+        if (level := _target(name, was, _level(name, line, at, was), trail, fresh)) is not None:
             due[symbol] = name, level
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
