@@ -49,5 +49,5 @@ CONVERSION = Decimal("0.0003")
 #: and as much again to slippage, both times the line's leverage, since a line that moves
 #: that many times its market is quoted that much wider. A stop sells into a falling
 #: market, so its sale slips STOP_SLIPS times as far.
-HALF_SPREAD = SLIPPAGE = Decimal("0.0005")
+HALF_SPREAD = SLIPPAGE = Decimal("0.0011")
 STOP_SLIPS = 3

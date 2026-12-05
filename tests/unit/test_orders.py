@@ -4,13 +4,15 @@ November 2026, docs/DECISIONS.md)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
-from desk import orders
+from desk import orders, orders_parts
 from desk.lines import STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -23,6 +25,7 @@ PLAIN, THREE_X, FIVE_X = (
 DOLLAR = Line("D", "US", "USD", 1)
 TEN_K = orders.Settings(capital=Decimal(10_000))
 ON = date(2025, 11, 14)
+DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
 
 
 def _buy(line: Line) -> Decision:
@@ -147,21 +150,21 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
     assert orders.cost(_order(DOLLAR, 1000, "10", "0.8")) == Decimal(10005) * rate
     assert orders.cost(_order(DOLLAR, 10, "5", "0.8")) == Decimal("50.5") * rate
     #: a UK share's purchase pays half of one per cent in tax, and its sale none; every leg
-    #: loses a twentieth of one per cent to the spread and as much to slippage, each times the
+    #: loses 0.11% to the spread and as much to slippage, each times the
     #: line's leverage, and a stop's sale slips three times as far
     share, pound = replace(THREE_X, uk_tax=STAMP_DUTY), Decimal(1)
     assert orders.cost(_order(share, 1000, "10")) == Decimal(10055), "the tax is cash it takes"
     quoted = _order(Line("I", "LSE", "USD", 1, STAMP_DUTY), 1000, "10", "0.8")
     assert orders.cost(quoted) == Decimal(10055) * rate, "a tax paid in dollars is converted"
     assert [orders.charges(share, leg, 1000, Decimal(10), pound) for leg in orders.Leg] == [
-        _charges("5 15 15 0 50"),
-        _charges("5 15 15 0 0"),
-        _charges("5 15 45 0 0"),
+        _charges("5 33 33 0 50"),
+        _charges("5 33 33 0 0"),
+        _charges("5 33 99 0 0"),
     ]
     #: a US sale pays its regulators too, 20.60 dollars a million sold and 0.0195 cents a
     #: share, at most 9.79 dollars; the dollars left are converted
     sold = orders.charges(DOLLAR, orders.Leg.SALE, 1000, Decimal(10), Decimal("0.8"))
-    assert sold == _charges("4.3208 4 4 2.39870376 0"), "5.401 dollars; 9994.599 converted"
+    assert sold == _charges("4.3208 8.8 8.8 2.39870376 0"), "5.401 dollars; 9994.599 converted"
     penny = orders.charges(DOLLAR, orders.Leg.STOP, 100_000, Decimal(1), pound)
     assert penny.commission == Decimal("511.85"), "500, 2.06 and the most of 9.79"
     capped = orders.charges(DOLLAR, orders.Leg.SALE, 10, Decimal(5), pound).commission
@@ -170,7 +173,7 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
         orders.charges(DOLLAR, orders.Leg.SALE, -5, Decimal(10), pound)
     assert (sold + sold).part(1, 2) == sold
     taxed = orders.charges(share, orders.Leg.BUY, 1000, Decimal(10), pound)
-    assert (taxed + sold).total == Decimal("99.71950376"), "85 and 14.71950376: all five lines"
+    assert (taxed + sold).total == Decimal("145.31950376"), "121 and 24.31950376: all five lines"
     assert [orders.leg_of(name, n) for name, n in (("o-stop", 5), ("o", -5), ("o-stop", -5))] == [
         *orders.Leg
     ], "a fill's leg is read from its shares, and its stop's id"
@@ -293,3 +296,15 @@ def test_a_zoo_rules_stop_is_two_atrs_under_the_price_and_never_under_the_ten_pe
     assert (
         orders.size(_buy(PLAIN), PLAIN, price, Decimal(1), TEN_K, {}, level=Decimal(96)).stop == 96
     )
+
+
+def test_the_cost_model_is_never_below_the_measured_paper_cost() -> None:
+    """Canon B4: the paper ledger's measured slip (3 Dec, quoted in DECISIONS with the model's
+    0.05% rates of the day) is covered by the model's charge at today's rates, line for line."""
+    entries = DECISIONS.read_text("utf-8").split("\n## ")
+    (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
+    got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)%", text)
+    assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
+    measured, then = (Decimal(n) for n in got.groups())
+    now = then * (orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE) / Decimal("0.001")
+    assert now >= measured, f"the model charges {now}%, paper fills cost {measured}%"

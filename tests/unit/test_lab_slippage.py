@@ -87,7 +87,9 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
     measured, modelled, gap = (Decimal(n) for n in got.groups())
     assert measured - modelled == gap
-    assert f"HALF_SPREAD {orders_parts.HALF_SPREAD * 100:.2f}%" in text
-    assert f"SLIPPAGE {orders_parts.SLIPPAGE * 100:.2f}%" in text
+    assert "HALF_SPREAD 0.05%" in text and "SLIPPAGE 0.05%" in text, "the rates of that day"
+    (now,) = [e for e in entries if "money-cost-not-below-measured" in e.splitlines()[0]]
+    assert f"HALF_SPREAD {orders_parts.HALF_SPREAD * 100:.2f}%" in now
+    assert f"SLIPPAGE {orders_parts.SLIPPAGE * 100:.2f}%" in now
     if gap > 0:
         assert set(re.findall(r"money-[a-z-]+", text)) - {"money-costs-calibrated"}

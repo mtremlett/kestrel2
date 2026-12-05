@@ -467,11 +467,11 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
         ("s-2", 10, -10),
     ]
     assert {t.buy.execution_id for t in trips[:2]} == {broker.fills()[0].execution_id}
-    #: each leg's costs shared by its shares: 3 pounds a London order, 0.05% of each leg to the
+    #: each leg's costs shared by its shares: 3 pounds a London order, 0.11% of each leg to the
     #: spread and to slippage, three times that as the stop sells at 45, and the buy's tax
     assert [(t.gross, t.costs) for t in trips[:2]] == [
-        (Decimal(0), Charges(*map(Decimal, ("4.2", "0.2", "0.2", "0", "1")))),
-        (Decimal(-30), Charges(*map(Decimal, ("4.8", "0.285", "0.555", "0", "1.5")))),
+        (Decimal(0), Charges(*map(Decimal, ("4.2", "0.44", "0.44", "0", "1")))),
+        (Decimal(-30), Charges(*map(Decimal, ("4.8", "0.627", "1.221", "0", "1.5")))),
     ]
     #: the 10 dollar shares bought at 50 and 0.8 sold at 50 and 0.75: 25 pounds lost to the currency
     assert book.currency_gain((share, dollar), trips, book.pounds_per(tmp_path)) == Decimal(-25)
@@ -523,9 +523,9 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
     #: 1.225 cents on the sale; 0.03% conversion on the dollars moved each way
     conversion = Decimal("0.0003") * (501 * Decimal("0.8") + Decimal("498.98775") * Decimal("0.75"))
     assert trips[2].gross == -25 and trips[2].costs == Charges(
-        Decimal("1.5591875"), Decimal("0.3875"), Decimal("0.3875"), conversion, Decimal(0)
+        Decimal("1.5591875"), Decimal("0.8525"), Decimal("0.8525"), conversion, Decimal(0)
     )
-    assert [t.profit for t in trips[:2]] == [Decimal("-5.6"), Decimal("-37.14")], "every line off"
+    assert [t.profit for t in trips[:2]] == [Decimal("-6.08"), Decimal("-38.148")], "every line off"
     assert trips[2].profit == trips[2].gross - trips[2].costs.total
     #: a record's dealing is the money and costs of the fills no record before it counted, each
     #: at its own day's rate: Monday's three, then Tuesday's two; here, every trip's
