@@ -31,6 +31,7 @@ from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, RANGES, Declared, Timeframe
 from lab.block_base import Kind, Param
+from lab.block_oscillators import share_rsi
 from lab.blocks import BLOCKS, SIZES
 
 PLACES = tuple(kind.value for kind in Kind if kind is not Kind.SIZE)  #: the places that decide
@@ -281,6 +282,7 @@ class SpecRule:
         )
         self._size = None if spec.size is None else SIZES[spec.size[0]].make(**spec.size[1])
         self._filters = tuple(BLOCKS[name].make(**params) for name, params in spec.filters)
+        share_rsi((self._entry, self._exit, self._stop, self._filter, *self._filters))
         self._arithmetic = localcontext(ARITHMETIC)  #: entered each bar, built once
 
     def step(self, bar: Bar, holding: bool) -> bool:
