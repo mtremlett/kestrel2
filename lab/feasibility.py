@@ -12,9 +12,9 @@ that as a percent of its capital over those days, so its figure follows the capi
 set's number is the desk's: each rule's pounds a day, summed once each, as a percent of the
 desk's one `CAPITAL` (a percent of a smaller capital is never summed as the desk's). Rules
 that earn on the same days are one bet, so the sum is the most the set can say, and the
-verdict is read on it: FEASIBLE only with three passed rules and a sum at the A-GATE's percent a day (`TARGET`: its £100 a day over the desk's one
-`CAPITAL`, read, never a second number); otherwise it says which is short. It is a ceiling on
-what paper can show, never a promise of it.
+verdict is read on it: FEASIBLE only with three passed rules and a sum at the A-GATE's percent
+a day (`TARGET`: its £100 a day over the desk's one `CAPITAL`, read, never a second number);
+otherwise it says which is short. It is a ceiling on what paper can show, never a promise of it.
 """
 
 from __future__ import annotations
