@@ -25,7 +25,7 @@ def test_every_eponymous_rule_is_published_and_every_publication_has_its_rule() 
     assert not both, f"on file in both published books: {both}"
 
 
-def test_a_published_row_served_by_a_spec_alone_has_its_rule_and_one_with_neither_is_named(
+def test_a_published_row_served_by_a_spec_alone_has_its_rule(
     tmp_path: Path,
 ) -> None:
     text = CATALOGUE.read_text("utf-8")
