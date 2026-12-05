@@ -1671,6 +1671,7 @@ his PC with the desk's own client id (222), never 4001.
       and moved on the zoo's side (the carried lane/paper-1203-171219-s1 holds most of it). Out of this box, never in
       its claim: the shared-line gate, the stop's size, and re-homing zoo stops already resting; a run that meets one
       names it under PAPER's "found, not fixed" in STATUS and finishes the rest
+      Remains (#3365, 5 Dec): the zoo's order and stop go under the zoo's client and the kill switch cancels both sides; open: blind review finding 1, a line both desk and zoo hold (R-PAPER-54)
       {id: paper-zoo-stop-rests; waits: 2026-12-10; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
       first, for paper-zoo-stop-rests and paper-conformance-beside-zoo): `reports` (fills, orders, stops) and
