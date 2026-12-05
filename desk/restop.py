@@ -5,6 +5,7 @@ gap up keeps it 10% under its own. Every step looks again and moves a stop only 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -98,10 +99,15 @@ def _due(
     return due
 
 
-def _sold(root: Path) -> set[str]:
-    """The ids of every order that sold shares, whole or part; a sale sent again as `<id>-r1`
-    (pattern 25) counts as its own id's."""
-    return {f.order_id.removesuffix("-r1") for f in book.fills(root) if f.quantity < 0}
+def _sold(root: Path) -> dict[str, int]:
+    """The shares each sale id has sold; a sale sent again as `<id>-r1` (pattern 25) or for what
+    a part fill left as `<id>-p<sold>` counts as its own id's."""
+    sold: dict[str, int] = {}
+    for fill in book.fills(root):
+        if fill.quantity < 0:
+            base = re.sub(r"(-r1|-p\d+)+$", "", fill.order_id)
+            sold[base] = sold.get(base, 0) - fill.quantity
+    return sold
 
 
 def _risks(
@@ -130,12 +136,13 @@ def _breakeven(
     symbol: str,
     order_id: str,
     at: Decimal,
+    third: int,
 ) -> None:
     """Once a buy's first third is sold, its desk-side stop is raised to the buy price and marked
     `<id>-trail`, so it is never lowered."""
     name = f"{order_id}-stop"
     if (
-        f"{order_id}-tp1" in _sold(root)
+        _sold(root).get(f"{order_id}-tp1", 0) >= third
         and kept.get(name, at) < at
         and symbol in dict(broker.sides()[DESK_SIDE])
     ):
@@ -161,26 +168,32 @@ def _profits(
     refuses is told in `refused` and tried again next step; no other line waits for it."""
     kept = book.levels(root)
     for symbol, (order_id, shares, at, entered) in held.items():
-        seen = bars.get(named[symbol], ())
-        if book.kind(order_id) != "desk" or not seen or seen[-1].day <= entered:
+        #: a market sale fills in the session `day`: it is judged by the closes before it
+        closed = [bar for bar in bars.get(named[symbol], ()) if day is None or bar.day < day]
+        if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
+            refused.append(f"{order_id}: no first stop to measure R by: no profit taken")
             continue
-        sold = _sold(root)
+        third = shares // 3
         for suffix, times in THIRDS:
             sale_id = f"{order_id}-{suffix}"
-            if sale_id in sold or seen[-1].close < at + times * risk or shares < 3:
+            done = _sold(root).get(sale_id, 0)
+            if done >= third or closed[-1].close < at + times * risk or third == 0:
                 continue
+            sending = sale_id if done == 0 else f"{sale_id}-p{done}"
             try:
                 sent = book.send(
-                    root, broker, Sale(sale_id, named[symbol], shares // 3, day), settings
+                    root, broker, Sale(sending, named[symbol], third - done, day), settings
                 )
-                if sent.filled < shares // 3:
-                    refused.append(f"{sale_id}: sold {sent.filled} of {shares // 3}: {sent.reason}")
+                if sent.filled < third - done:
+                    refused.append(
+                        f"{sale_id}: sold {sent.filled} of {third - done}: {sent.reason}"
+                    )
             except Refused as stopped:  #: Stopped too: this line only
                 refused.append(str(stopped))
                 break
-        _breakeven(root, broker, kept, symbol, order_id, at)
+        _breakeven(root, broker, kept, symbol, order_id, at, third)
 
 
 def move(
@@ -199,8 +212,8 @@ def move(
     rests no stop of its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's
     list (day._bare), and every other line still moves. A desk buy's stop also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
-    too, a desk buy also takes its profit in thirds (_profits), a refused sale told in `refused`,
-    its session `day`.
+    too (and a `refused` list, to tell each refused sale in), a desk buy also takes its profit in
+    thirds (_profits), its sales in the session `day`.
     Kill switch on: nothing is sent."""
     if book.killed(root) is not None:
         return {}
@@ -220,5 +233,7 @@ def move(
     if settings is not None:
         _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
     if settings is not None and bars:
-        _profits(root, broker, held, named, bars, settings, [] if refused is None else refused, day)
+        if refused is None:
+            raise ValueError("restop.move: settings given, so a list to tell each refusal in")
+        _profits(root, broker, held, named, bars, settings, refused, day)
     return moved
