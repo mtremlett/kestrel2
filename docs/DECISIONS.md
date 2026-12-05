@@ -3843,3 +3843,7 @@ to the cores the test run leaves free. That is lab/, held while EPON runs, so th
 now: each unit share prints every test over 1 s, so any main run re-measures the table with no draft.
 Check: tests/guards/test_ratchets.py::test_no_file_gains_a_line_with_a_carriage_return
 Check: tests/guards/test_ratchets.py::test_git_commits_lf_and_unions_only_the_append_only_docs
+
+## 2026-12-05 - Four lane sessions at once until Thursday 13:00 (his ruling)
+His words (5 Dec 17:5x, to chat 505): "Yes, cut to 4", answering: cut lane sessions from 8 at once to 4 until Thursday 10 Dec 13:00, his token reset, with tokens at 80% of the week. Decided: the runner's slots.MAX_SESSIONS 8 -> 4 (runner ops 724, fb4840b in kestrel2_runner_build; its comment names the date), back to 8 on Thu 10 Dec 13:00 by the coordinator's order to runner ops. Not a guard: a capacity setting, tightened. Live when runner.log says 'up to 4 sessions at once' (O306).
+Check: drive: drive_hold
