@@ -1990,7 +1990,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
+- [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
       (`feasibility.passed_rules`, one home), each counted a trial on each line it is tried on (`luck.correct`), so a
