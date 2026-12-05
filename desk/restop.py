@@ -19,8 +19,8 @@ from desk.orders import Refused, Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
-#: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
+#: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
 THIRDS = (("tp1", 1), ("tp2", 2))
 
 
@@ -100,12 +100,12 @@ def _due(
 
 
 def _sold(root: Path) -> dict[str, int]:
-    """The shares each sale id has sold; a sale sent again as `<id>-r1` (pattern 25) or for what
-    a part fill left as `<id>-p<sold>` counts as its own id's."""
+    """The shares each sale id has sold; a sale sent again as `<id>-r1` (pattern 25), for what
+    a part fill left as `<id>-p<sold>`, or dated `<id>-d<session>` counts as its own id's."""
     sold: dict[str, int] = {}
     for fill in book.fills(root):
         if fill.quantity < 0:
-            base = re.sub(r"(-r1|-p\d+)+$", "", fill.order_id)
+            base = re.sub(r"(-r1|-p\d+|-d\d{8})+$", "", fill.order_id)
             sold[base] = sold.get(base, 0) - fill.quantity
     return sold
 
@@ -142,7 +142,8 @@ def _breakeven(
     `<id>-trail`, so it is never lowered."""
     name = f"{order_id}-stop"
     if (
-        _sold(root).get(f"{order_id}-tp1", 0) >= third
+        third
+        and _sold(root).get(f"{order_id}-tp1", 0) >= third
         and kept.get(name, at) < at
         and symbol in dict(broker.sides()[DESK_SIDE])
     ):
@@ -159,7 +160,7 @@ def _profits(
     bars: Mapping[Line, Sequence[Bar]],
     settings: Settings,
     refused: list[str],
-    day: date | None,
+    day: date,
 ) -> None:
     """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
     price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
@@ -169,7 +170,7 @@ def _profits(
     kept = book.levels(root)
     for symbol, (order_id, shares, at, entered) in held.items():
         #: a market sale fills in the session `day`: it is judged by the closes before it
-        closed = [bar for bar in bars.get(named[symbol], ()) if day is None or bar.day < day]
+        closed = [bar for bar in bars.get(named[symbol], ()) if bar.day < day]
         if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
@@ -181,7 +182,8 @@ def _profits(
             done = _sold(root).get(sale_id, 0)
             if done >= third or closed[-1].close < at + times * risk or third == 0:
                 continue
-            sending = sale_id if done == 0 else f"{sale_id}-p{done}"
+            #: dated, so a sale the broker answered with no fill is sent again the next session
+            sending = f"{sale_id}-d{day:%Y%m%d}" + (f"-p{done}" if done else "")
             try:
                 sent = book.send(
                     root, broker, Sale(sending, named[symbol], third - done, day), settings
@@ -233,7 +235,7 @@ def move(
     if settings is not None:
         _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
     if settings is not None and bars:
-        if refused is None:
-            raise ValueError("restop.move: settings given, so a list to tell each refusal in")
+        if refused is None or day is None:
+            raise ValueError("restop.move: settings given, so a refused list and the day too")
         _profits(root, broker, held, named, bars, settings, refused, day)
     return moved

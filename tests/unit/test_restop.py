@@ -211,7 +211,7 @@ def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_
     told: list[str] = []
     restop.move(tmp_path, broker, [LINE], {LINE: bars}, ROOM, told, DAYS[1])
     assert "d-rule-1-risk" not in book.levels(tmp_path) and "no first stop" in told[0]
-    with pytest.raises(ValueError, match="list to tell"):
+    with pytest.raises(ValueError, match="refused list"):
         restop.move(tmp_path, broker, [LINE], {LINE: bars}, ROOM)
 
 
@@ -225,3 +225,27 @@ def test_r_is_measured_from_the_stop_under_the_fill_not_the_signals(tmp_path: Pa
     restop.move(tmp_path, broker, [LINE], None, ROOM)
     levels = book.levels(tmp_path)
     assert levels["d-rule-1-risk"] == 12 - levels["d-rule-1-stop"] != 3
+
+
+@pytest.mark.parametrize(("size", "held_on_day_3"), [(9, 6), (2, 2)])
+def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_third(
+    tmp_path: Path, size: int, held_on_day_3: int
+) -> None:
+    """The broker has no market on day 2: the third is told, then sent again under a new id on
+    day 3. A buy of under 3 shares has no third, and its stop never rises to the buy price."""
+    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in ((0, "10"), (1, "11"), (3, "11.5"))]
+    broker = Pretend({LINE: bars}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, size, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    told: list[str] = []
+    for i in (0, 1, 2, 3):
+        if i:
+            broker.open(DAYS[i])
+        seen = [b for b in bars if b.day <= DAYS[i]]
+        restop.move(tmp_path, broker, [LINE], {LINE: seen}, ROOM, told, DAYS[i])
+        book.collect(tmp_path, broker, [LINE], ROOM)
+    assert book.positions(tmp_path)["A"] == held_on_day_3
+    assert len(told) == (size == 9), "told once, on the day with no market"
+    assert broker.resting_stops()["A"][1] == (10 if size == 9 else 9)
