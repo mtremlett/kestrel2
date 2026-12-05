@@ -5,11 +5,10 @@ them to its callers."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk.lines import Line
-from desk.risk import Standing, correlated_with, loss_limit, underlying_limit
+from desk.risk import Exposure, Standing, correlated_with, loss_limit, underlying_limit
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -35,7 +34,7 @@ def _within_limits(
         )
 
 
-def _within_underlying(order: Order, settings: Settings, exposure: Mapping[str, Decimal]) -> None:
+def _within_underlying(order: Order, settings: Settings, exposure: Exposure) -> None:
     """Refuses a buy that takes its underlying market past the cap, counted at its leverage."""
     line = order.line
     added = order.quantity * order.price * order.fx * line.leverage

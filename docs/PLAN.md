@@ -767,6 +767,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), registered in incidents.DRAWN by #3298, its check green on main (coordinator 680). Lowering EVENTFUL (8 to 7) moved to money-simcity-gap-stops: at 7 world 7 meets that box's bug.
       {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py, tests/unit/test_simcity.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
+- [x] **A held line with no rate never stops the day** (his Sat 5 Dec 14:4x, "fix this at root"; O302; pattern 20). SimCity's
+      no-rate night crashed world 2 on 8144874f: a dollar line HELD on a day the dollar had no rate reached the gate's
+      exposure (`day_money.exposure`, KeyError 'USD') at the first buy and the whole day died; then the record (`day_money.worth`, heat). A missing rate is now a typed
+      `risk.Unrated` per underlying: a buy in that market is refused with the reason, every other buy is sent; the zoo's
+      total (`day_zoo._zoo_full`) refuses alike; the record names the line (NO_RATE_OWED) and withholds that day's profit. Never a default rate. Opus blind review (money path).
+      {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md;
+      check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
 - [x] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
