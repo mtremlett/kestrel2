@@ -15,6 +15,7 @@ from desk.incidents import (
     hole,
     locked,
     minutes,
+    one_line_prices,
     parked,
     silent,
     slow,
@@ -43,5 +44,6 @@ DRAWN: tuple[Event, ...] = (
     (silent.SILENT, silent.silent),
     (slow.SLOW, slow.slow),
     (gateway_silent.STOP_SILENT, gateway_silent.gateway_silent),
+    (one_line_prices.ONE_LINE, one_line_prices.one_line_prices),
 )
 LONE: Event = (unreachable.SHUT, unreachable.unreachable)  #: lived once, on a plain morning
