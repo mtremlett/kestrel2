@@ -55,7 +55,11 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
     if said[False] or said[True]:
-        restop.move(desk.root, broker, TRADED)
+        profits: list[str] = []
+        restop.move(
+            desk.root, broker, TRADED, desk.held(now.date())[0], desk.room, profits, now.date()
+        )
+        said[False] += [f"profit not taken, {words}" for words in profits]
     _bar_notes(desk.root, now, venue, said)
 
 

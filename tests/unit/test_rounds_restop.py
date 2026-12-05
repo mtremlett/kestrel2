@@ -10,14 +10,15 @@ from pathlib import Path
 import pytest
 import test_placing as tp
 from test_reports import AAPL, IITU
-from test_running import DAY, FLAT_, MON, _desk
+from test_running import DAY, FLAT_, MON, VOLUME, _desk
 
 from desk import book, day, restop, rounds, running_notes, venues
 from desk.bars import Five, writing
 from desk.book_parts import keep
-from desk.broker import Fill
+from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
-from desk.orders import Refused, Sale
+from desk.orders import Order, Refused, Sale, Settings
+from desk.store import Bar
 
 
 def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
@@ -98,3 +99,30 @@ def test_an_order_is_dated_the_session_before_today_on_its_own_venues_calendar(
     ):
         with pytest.raises(Refused, match=saying):
             easter.place(order)
+
+
+@pytest.mark.parametrize(
+    ("market", "held", "told"), [(True, 6, ""), (False, 9, "tp1: sold 0 of 3")]
+)
+def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, market: bool, held: int, told: str
+) -> None:
+    """money-take-profit-thirds: the round hands restop the saved bars, the room and the day: a
+    holding closed at +1R (bought 40, stop 36) sells a third; a sale the broker has no market
+    for is told in the round's words."""
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    monkeypatch.setattr(rounds, "TRADED", (IITU,))  #: the desk's test line, its tax apart
+    flat = Decimal(45)
+    bars = (*FLAT_[:-1], Bar(FLAT_[-1].day, flat, flat, flat, flat, VOLUME))
+    monday = [Bar(MON.date(), flat, flat, flat, flat, VOLUME)] * market
+    broker, bought = Pretend({IITU: (*bars, *monday)}, {}), bars[-3].day
+    for on in (bought, MON.date()):
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+    broker.open(bought)
+    buy = Order("20261111-bollinger_pullback-IITU", IITU, 9, Decimal(40), Decimal(1), Decimal(36))
+    book.send(tmp_path, broker, replace(buy, session=bought), Settings(Decimal(4750)))
+    broker.open(MON.date())
+    rounds._round(_desk(tmp_path, IITU=bars)[0], broker, "LSE", MON)  # type: ignore[arg-type]
+    assert book.positions(tmp_path)["IITU"] == held
+    assert told in running_notes.notes(tmp_path)[-1].words
+    assert ("Profit not taken" in running_notes.notes(tmp_path)[-1].words) is not market
