@@ -2319,7 +2319,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Met by #2778 (95c9edb9, blind review APPROVE): the pre-flight passes on the store, 41,200 cells; 137 lines
       whose holes no source holds are left out and named (AMCR's two pre-listing days among them)
       {id: rungs-epon-gaps; files: lab/ladder_preflight.py, lab/market.py, tests/unit/test_lab_folds.py, docs/DECISIONS.md; check: tests/unit/test_lab_folds.py::test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule}
-- [ ] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
+- [x] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
       O291, by rule: rungs-epon-first says "before any grid exploration", data-full-universe says "once the grid's
       first pass works"). SET EPON reads every line the research store holds (`lab/ladder_set_epon.py`), so #3158's
       1,481 RUSSELL lines (for the grid) entered EPON overnight: its pre-flight on e04a7741 refuses 42,855 unnamed
@@ -2327,6 +2327,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       EPON's lines are the held lines less `universe.RUSSELL`, one named home; no hole is judged around (the
       greenkeeper still fills the RUSSELL lines for the grid, O290). Lands before the gate closes: a lab/ landing
       ends a running set. Gate, written first: a planted store holding a RUSSELL-only line yields no EPON cell for it
+      Met by #3339: `ladder_set_epon.GRID` (= `universe.RUSSELL`) is left out of `store`'s held lines, so EPON, its
+      pre-flight and every set reading `store` see the lists EPON was judged ready on; grid-trawl-pass lifts it
       {id: rungs-epon-lines; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_epon.py::test_a_line_only_the_russell_list_holds_is_never_an_epon_cell}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
