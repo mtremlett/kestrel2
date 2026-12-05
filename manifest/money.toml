@@ -57,7 +57,7 @@
 "desk/incidents/hole.py" = "SimCity incident hole: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/locked.py" = "SimCity incident locked: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/minutes.py" = "SimCity incident minutes: its title and the scenario that puts the desk in that morning with the promise it must keep"
-"desk/incidents/one_line_prices.py" = "SimCity incident one_line_prices: two nights a line's prices fail (no bar this round, its currency's rate missing); the line is named once and every other line trades"
+"desk/incidents/one_line_prices.py" = "SimCity incident one_line_prices: three nights a line's prices fail (no bar this round, its currency's rate missing, a price of 0, below 0 or tenfold); the line is named once and every other line trades"
 "desk/incidents/outside.py" = "SimCity incident outside: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/parked.py" = "SimCity incident parked: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/silent.py" = "SimCity incident silent: its title and the scenario that puts the desk in that morning with the promise it must keep"

@@ -36,6 +36,7 @@ from typing import NamedTuple
 
 from desk import bars, intraday, messenger, venues
 from desk.lines import Line
+from desk.orders import atr  #: the desk's one ATR, its pure figure alone (no order is placed here)
 from desk.spans import EPOCH, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, _run
@@ -196,7 +197,8 @@ def _trade(
     bought = series[start]
     levels = Levels(
         bought.close,
-        bought.close - STOP_ATRS * stop_rules.atr(series[start - stop_rules.WINDOW : start + 1]),
+        bought.close
+        - STOP_ATRS * atr(line, series[start - stop_rules.WINDOW : start + 1], stop_rules.WINDOW),
     )
     top, trail, reached = bought.close, levels.stop, 0
     day = whens[start]
@@ -207,7 +209,7 @@ def _trade(
         if not stopped:
             top = max(top, bar.high)
             near = series[n - TRAIL_WINDOW : n + 1]
-            trail = max(trail, top - TRAIL_ATRS * stop_rules.atr(near, TRAIL_WINDOW))
+            trail = max(trail, top - TRAIL_ATRS * atr(line, near, TRAIL_WINDOW))
         while reached < len(TARGETS) and bar.high >= levels.targets[reached]:
             hit = TARGETS[reached]
             at = levels.targets[reached]
