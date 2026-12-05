@@ -758,8 +758,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: no bar this round; a price of 0, negative, or a tenfold jump; its currency's rate missing.
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
-      All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), unregistered. Remains: register in incidents.DRAWN and lower EVENTFUL in desk/simcity.py, repinning the four seeded worlds in tests/unit/test_simcity.py (claim must add that file; #3256: registering turned them red, R-MONEY-89).
-      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
+      All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), unregistered. Remains: register in incidents.DRAWN and lower EVENTFUL in desk/simcity.py, repinning the four seeded worlds in tests/unit/test_simcity.py (claim adds that file, coordinator 652 on K1; #3256: registering turned them red, R-MONEY-89).
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py, tests/unit/test_simcity.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
 - [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
@@ -2412,13 +2412,20 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50), so an RSI row's variants fit the variants test's time.
         Gate: the RSI hits its known answers and ties exactly (coordinator 628: R-RUNGS-66 had no box, so READY could not hand it)
         {id: rungs-rsi-exact; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_is_exact_at_its_known_answers_and_ties}
+  - [ ] TRAWL, the desk engine quicker per bar (#3272's request, coordinator 657): `SpecRule.step` in `lab/spec.py`
+        builds a dict each bar (35% of the variants test) and the exact `_Rsi.add` in `lab/block_oscillators.py` grows a
+        digit a bar (37%), so RSI_MOMENTUM_EMA's 405 variants cannot fit the variants test's 80 s. Same answers, exactly:
+        no golden, known-answer or parity test edited, the RSI kept exact (bounded fractions or a rounding the known
+        answers pin). Gate: stepping a bar rebuilds no per-bar state and the RSI's numbers stay bounded in size, counted,
+        never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
+        {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_spec.py::test_the_desk_engine_steps_a_bar_without_rebuilding_its_state}
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; remains EMA_PULLBACK_RECLAIM, RSI_TREND_50 and RSI_MOMENTUM_EMA: their blocks are built in both engines (#3204, #3226, check `test_his_trend_rows_trade_their_cases` over the three landed rows), the rows wait on a quicker `_Rsi` (R-RUNGS-66; row designs and cases in #3226), then the check over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
         (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
