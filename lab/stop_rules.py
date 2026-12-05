@@ -48,17 +48,6 @@ class Side:
     answer: Answer
 
 
-def atr(bars: Sequence[Bar], window: int = WINDOW) -> Decimal:
-    """The mean true range of the last `window` bars (the bar before each one gives its gap)."""
-    if len(bars) <= window:
-        raise ValueError(f"{len(bars)} bars: an ATR({window}) needs {window + 1}")
-    last = bars[-window - 1 :]
-    ranges = (
-        max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
-    )
-    return sum(ranges, Decimal(0)) / window
-
-
 def stop_at(rule: str, line: Line, fill: Decimal, spread: Decimal) -> Decimal:
     """Where the rule rests its stop for a fill; `spread` is the ATR at the signal close."""
     k = RULES[rule][0]
@@ -112,7 +101,7 @@ def gains(c: Cell, trade: Trade, read: Sequence[Bar], rates: Rates) -> dict[str,
     if trade.sold is None or at[trade.sold] + 1 >= len(read) or at[trade.bought] < WINDOW:
         return None
     first, last = at[trade.bought], at[trade.sold] + 1
-    spread = atr(read[: first + 1])
+    spread = orders.atr(c.line, read[: first + 1], WINDOW)
     made = {r: gain(r, c.line, read[first + 1 : last], read[last], spread, rates) for r in RULES}
     return None if None in made.values() else {r: g for r, g in made.items() if g is not None}
 

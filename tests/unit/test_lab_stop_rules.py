@@ -8,7 +8,7 @@ from decimal import Decimal
 from test_lab_rung import POUND, _bars, _walk
 
 from desk.lines import LINES
-from desk.orders import Leg, stop_under
+from desk.orders import Leg, atr, stop_under
 from lab import stop_rules as stops
 from lab.cell import Cell
 from lab.rung import Answer
@@ -19,8 +19,8 @@ FLAT = _bars([10.0] * 22)
 
 
 def test_rivals_stop_where_registered_chandelier_climbs_and_the_worst_fold_is_given() -> None:
-    spread = stops.atr(FLAT[:21])
-    assert spread == Decimal("0.1") and stops.TRIALS == 4
+    spread = atr(VUSA, FLAT[:21], stops.WINDOW)  #: the desk's one ATR; the study keeps none
+    assert spread == Decimal("0.1") and stops.TRIALS == 4 and not hasattr(stops, "atr")
     fill = Decimal(10)
     assert stops.stop_at("fixed", VUSA, fill, spread) == stop_under(VUSA, fill)
     assert [fill - stops.stop_at(r, VUSA, fill, spread) for r in ("atr2", "atr3")] == [
