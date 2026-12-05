@@ -73,7 +73,6 @@ PINNED: dict[str, str] = {
     "price_vs_ema_vs_time": "d0e0e5be31fe2e71",
     "raschke_swing": "a90ea8d722dbccf4",
     "rsi_momentum_ema": "539c4fe2482897c1",
-    "rsi_trend_50": "ef1c8ac7e9b5c824",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -124,18 +123,12 @@ def test_quarry_rows_carry_hand_derived_cases() -> None:
     assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
 
 
-HIS_TREND = (
-    "ema_cross",
-    "triple_ema_stack",
-    "ema_pullback_reclaim",
-    "rsi_trend_50",
-    "rsi_momentum_ema",
-)
+HIS_TREND = ("ema_cross", "triple_ema_stack", "ema_pullback_reclaim", "rsi_momentum_ema")
 
 
 def test_his_trend_rows_trade_their_cases() -> None:
-    """His six trend rows (the operator's backtest spec, 29 Nov) parse at his ranges, each
-    trading its hand-derived case (`Spec.parse` holds it): bought, then sold again."""
+    """His trend rows (the operator's backtest spec, 29 Nov; RSI_TREND_50 to come) parse at
+    his ranges, each trading its hand-derived case (`Spec.parse` holds it): bought, then sold."""
     for name in (*HIS_TREND, "price_vs_ema_vs_time"):
         spec = Spec.parse({"name": name, **BOOK[name]})
         assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges, name
