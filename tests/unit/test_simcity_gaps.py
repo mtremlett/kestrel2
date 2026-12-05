@@ -8,12 +8,16 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from test_simcity import MARKET, busy
 
 from desk import book, day, orders, simcity, simcity_checks, simcity_night
+from desk.broker import Fill
 from desk.lines import Line
+from desk.orders import Settings
 from desk.simcity import THROUGH, _through, history
 from desk.simcity_checks import _trading
 from desk.store import Bar
@@ -88,3 +92,16 @@ def test_a_gap_is_judged_against_the_price_the_shares_were_bought_at_not_the_clo
     assert judged(line, Decimal(100), 50, Decimal(60), Decimal(1), room)
     # a low above the stop never sells it: only the stop's own 10% is lost, inside the limit
     assert not judged(line, Decimal(100), 50, Decimal(95), Decimal(1), room)
+
+
+def test_the_first_days_interest_is_judged_at_the_desks_own_capital(tmp_path: Path) -> None:
+    """BIC-03's promise read a capital of 10,000 while the desk lives on its own (234,000 since
+    paper-capital-234k): a first day spending over 10,000 earned nothing and the promise broke
+    in nearly every world (worlds 2 and 10, 5 Dec). Judged at the room's capital, it holds."""
+    line, on = next(iter(MARKET)), next(iter(MARKET.values()))[0].day
+    book.record_rates(tmp_path, on, {line.currency: Decimal(1)})
+    buy = Fill("b.1", f"{on}-rule-{line.symbol}", line.symbol, 2_000, Decimal(10), on)
+    book._record(tmp_path, [buy])
+    life: Any = SimpleNamespace(desk=tmp_path, market=MARKET, room=Settings(Decimal(234_000)))
+    trips: Any = [SimpleNamespace(buy=buy)]
+    assert simcity_checks._earns(life, trips)
