@@ -4,23 +4,35 @@ stop moved and a sale weighed against the gap limit, and the night's reckoning o
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal, localcontext
 from functools import partial
+from typing import TypeVar
 
 from desk import book, halt, orders, strategy
+from desk.lines import Line
 from desk.orders import Order, pennies
 from desk.simcity_world import _Life, widen
+from desk.store import Bar
 
+T = TypeVar("T")
+Archive = Mapping[Line, Sequence[Bar]]
 THROUGH = "a gap opens below a resting stop"
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
 
 
+def _trading(stops: Mapping[str, T], market: Archive, on: date) -> dict[str, T]:
+    """The resting stops of the lines with a bar on the day: a holiday has none to open under."""
+    open_today = {x.symbol for x, bars in market.items() if any(b.day == on for b in bars)}
+    return {symbol: held for symbol, held in stops.items() if symbol in open_today}
+
+
 def _through(life: _Life, on: date) -> bool:
     """A held line opens below its resting stop: the stop sells at the open, not at its level,
-    and the day's record counts the loss beyond the stop. False when no stop rests: still owed."""
-    stops = life.pretend.resting_stops()
+    and the day's record counts the loss beyond the stop. False when no stop rests on a line
+    that trades today: still owed."""
+    stops = _trading(life.pretend.resting_stops(), life.market, on)
     if not stops:
         return False
     symbol, (shares, level) = next(iter(stops.items()))
