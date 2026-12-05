@@ -44,6 +44,10 @@ def test_an_epon_survivor_is_a_candidate_and_counted_a_trial() -> None:
     alone = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, RULES[1:])
     tried = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, rules)
     assert tried.tried == alone.tried + 1 and tried.rule == "breakout_20_10" != alone.rule
+    owed = ("connors_double_7", "mansfield_rs_momentum")  #: a figure owed; ratio bars unserved
+    more = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, (*rules, *owed))
+    assert (more.tried, more.rule) == (4, tried.rule), "each refused by name, a trial, none stops"
+    assert [w.partition(":")[0] for w in more.refused] == list(owed)
 
 
 def test_the_choice_at_a_day_never_reads_a_later_bar() -> None:

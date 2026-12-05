@@ -39,10 +39,22 @@ from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, folds, hand_signals, history_bars, ladder, luck, published, universe
+from lab import (
+    cell,
+    folds,
+    hand_signals,
+    history_bars,
+    ladder,
+    luck,
+    published,
+    reproduce,
+    rulebook,
+    universe,
+)
 from lab.cell import Cell
 from lab.ladder_epon import eponymous
 from lab.rung import Rates, Verdict
+from lab.spec import Reads
 
 SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
 FEW_TRADES = 5  #: under this many out-of-sample trades, a line's words say thin
@@ -151,9 +163,14 @@ def _mean(gains: Sequence[Decimal]) -> Decimal:
 
 
 def _refusal(rule: str) -> str | None:
-    """Why the first rung would not judge the rule (no publication on file), or None."""
+    """Why the first rung would not judge the rule, or None: no publication on file, an author's
+    figure not yet reproduced (`reproduce.settled`, the rung's own door), or a rule deciding on
+    bars other than its line's own, which the cell does not serve it."""
     try:
         published.proven(rule)
+        reproduce.settled(rule, ())
+        if (spec := rulebook.specs().get(rule)) is not None and spec.reads is not Reads.OWN:
+            raise ValueError(f"decides on {spec.reads.value} bars, and the cell serves its own")
     except ValueError as why:  #: the first rung's own refusal, named in the choice
         return f"{rule}: {why}"
     return None
