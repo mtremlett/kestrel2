@@ -794,3 +794,7 @@ Russell lists (#3158): source iShares IWB/IWM holdings CSV (options: Russell's o
 ### 2026-12-05 — the floor round's check needed no change; the broker-silence ruling is not ours (DATA, #3283)
 
 The check that a polled round at its floor asks every line of `POLLED_LINES` (38), his ten included, passes on main's code. Options: change the keeper (rejected: nothing failed), or pin it only (chosen). The runner-ops ruling for data-quality-broker-silence (pattern-15 twin, `desk/backfill.py` and `test_backfill.py`) lies outside this card's claim, so it was not acted on.
+
+### 2026-12-05 — the held-back broker-silence item is the coordinator's (DATA, #3284)
+
+The runner's data-quality-broker-silence item needs FAILURE_PATTERNS.md, outside every lane's claim, so DATA left it to the coordinator per the order (option: widen the claim, refused: a claim never moves). #3284 only renamed the weather test to the plan's check.
