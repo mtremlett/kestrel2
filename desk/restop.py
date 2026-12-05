@@ -162,14 +162,17 @@ def _profits(
     settings: Settings,
     round_: list[book.Sent],
     day: date,
+    tell: book.Tell | None,
 ) -> None:
     """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
     price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
     time the buy is seen), each sale once by its id; once the first third is sold the rest's stop
     is raised to the buy price, marked `<id>-trail` so it is never lowered. Each sale is judged by
     the closes up to the session `day` it is dated (the round's decision session) and goes by the
-    day's one send (day_send._send), its answer added to the round's (`round_`, its one cap); a
-    third not sold whole is said there and tried again next session; no other line waits for it."""
+    day's one send (day_send._send) with the round's `tell`, its answer added to the round's
+    (`round_`, its one cap) only when the broker had not seen its id, so a sale answered once is
+    never counted again; a third not sold whole is said there and tried again next session; no
+    other line waits for it."""
     kept = book.levels(root)
     for symbol, (order_id, shares, at, entered) in held.items():
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
@@ -188,11 +191,33 @@ def _profits(
             #: dated, so a sale the broker answered with no fill is sent again the next session
             sending = f"{sale_id}-d{day:%Y%m%d}" + (f"-p{done}" if done else "")
             sale = Sale(sending, named[symbol], third - done, day)
-            sent = day_send._send(root, broker, sale, settings, None, None, round_=round_)
-            round_.append(sent)
+            new = broker.report(sending) is None
+            sent = day_send._send(root, broker, sale, settings, tell, None, round_=round_)
+            round_ += [sent] * new
             if sent.filled < third - done:
                 break
         _breakeven(root, broker, kept, symbol, order_id, at, third)
+
+
+def _rest(
+    root: Path,
+    broker: Restopping,
+    kept: dict[str, Decimal],
+    due: Mapping[str, tuple[str, Decimal, bool]],
+) -> dict[str, Decimal]:
+    """Each due stop rested at its level on its buy's own side (never the other's) and kept, one
+    raised to the trail marked so; the lines moved, by symbol, with the new level."""
+    sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
+    moved: dict[str, Decimal] = {}
+    for symbol, (name, level, trailed) in due.items():
+        if symbol in sides[is_zoo(name)]:
+            broker.restop(symbol, level, *(True,) * is_zoo(name))
+            kept[name] = level
+            if trailed:
+                kept[name.replace("-stop", "-trail")] = level
+            keep(root / book.STOPS, [book.LEVELS, *kept.items()])
+            moved[symbol] = level
+    return moved
 
 
 def move(
@@ -203,6 +228,7 @@ def move(
     settings: Settings | None = None,
     round_: list[book.Sent] | None = None,
     day: date | None = None,
+    tell: book.Tell | None = None,
 ) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
@@ -212,27 +238,22 @@ def move(
     list (day._bare), and every other line still moves. A desk buy's stop also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
     too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
-    profit in thirds (_profits), its sales dated the session `day` it was decided on.
+    profit in thirds (_profits), its sales dated the session `day` it was decided on, a
+    disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
+    buy held before its R was first kept still has its first stop to measure R by.
     Kill switch on: nothing is sent."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
     named, held = {line.symbol: line for line in lines}, _newest(root)
     due = _due(kept, named, bars or {}, held)
-    sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
-    moved: dict[str, Decimal] = {}
-    for symbol, (name, level, trailed) in due.items():
-        if symbol in sides[is_zoo(name)]:  #: the buy's own side's stop; never the other's
-            broker.restop(symbol, level, *(True,) * is_zoo(name))
-            kept[name] = level
-            if trailed:
-                kept[name.replace("-stop", "-trail")] = level  #: raised to the trail
-            keep(root / book.STOPS, [book.LEVELS, *kept.items()])
-            moved[symbol] = level
+    if settings is not None:  #: a held buy's R, before its stop rises to the trail
+        _risks(root, kept, {s: h for s, h in held.items() if s not in due or due[s][2]})
+    moved = _rest(root, broker, kept, due)
     if settings is not None:
         _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
     if settings is not None and bars:
         if round_ is None or day is None:
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
-        _profits(root, broker, held, named, bars, settings, round_, day)
+        _profits(root, broker, held, named, bars, settings, round_, day, tell)
     return moved

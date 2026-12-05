@@ -133,7 +133,7 @@ def _round(
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
-    restop.move(desk.root, broker, TRADED, saved, desk.room, placed, last)
+    restop.move(desk.root, broker, TRADED, saved, desk.room, placed, last, tell)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)

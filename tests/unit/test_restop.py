@@ -147,6 +147,25 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     assert restop.move(tmp_path, broker, [LINE], {LINE: sold}) == {}, "a trail over the close"
 
 
+def test_a_buy_held_before_its_r_was_kept_keeps_it_before_its_stop_rises_to_the_trail(
+    tmp_path: Path,
+) -> None:
+    """A desk holding bought before the thirds were wired has no R kept; its first round raises
+    its stop to the trail, and R is still its buy less the stop it rested, never 'no first stop'."""
+    fills = [Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0])]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, ("d-rule-1-stop", Decimal(9))])
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5)], []]
+    flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
+    up = [*flat, Bar(DAYS[22], Decimal(10), Decimal(11), Decimal(10), Decimal("10.9"), 10**7)]
+    told: list[book.Sent] = []
+    moved = restop.move(tmp_path, broker, [LINE], {LINE: up}, ROOM, told, DAYS[22])
+    levels = book.levels(tmp_path)
+    assert moved == {"A": levels["d-rule-1-stop"]} and levels["d-rule-1-stop"] > 9
+    assert levels["d-rule-1-risk"] == 1 and told == []
+
+
 def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
     tmp_path: Path,
 ) -> None:
@@ -244,7 +263,8 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     for i in (1, 2, 3):
         broker.open(DAYS[i])
         seen = [b for b in bars if b.day < DAYS[i]]  #: decided on the session before
-        restop.move(tmp_path, broker, [LINE], {LINE: seen}, ROOM, told, DAYS[i - 1])
+        for _ in range(2):  #: a step run twice: an answer already had is never counted again
+            restop.move(tmp_path, broker, [LINE], {LINE: seen}, ROOM, told, DAYS[i - 1])
         book.collect(tmp_path, broker, [LINE], ROOM)
     assert book.positions(tmp_path)["A"] == held_on_day_3
     assert [s.filled for s in told] == (
