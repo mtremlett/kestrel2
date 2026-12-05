@@ -2461,7 +2461,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
         (coordinator 686, Sat 5 Dec 07:1x: #3288 met the old check, the engine's half; the RSI's bounded numbers, exact or loud in every decision, Stoch RSI's equal window included, are now the check)
         {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision}
-  - [ ] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
+  - [x] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
         run 07:48-08:12, after #3315 landed, built RSI_MOMENTUM_EMA and its six-row check passing, but the variants
         test took 111 s of its 80 on the PC, most of it in the RSI, computed twice per setting, once to buy and once to
         sell; its branch lane/rungs-1205-074848-s2 holds the row). Same answers exactly: no golden, known-answer or
