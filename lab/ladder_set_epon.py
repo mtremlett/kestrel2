@@ -1,8 +1,8 @@
 """ladder_set_epon - SET EPON (R-RUNNER-81): every rule of every `desk/eponymous_*.py` on every
-line the research store holds, each line only over its member days (`lab/ladder_survivors.py`),
-judged by the cell engine of `lab/ladder.py` on the pool, in its own register and results file,
-its table written by `lab/ladder_table.py`, then the weather contest's line. `epon` is the set
-runner every eponymous set shares, its plan named by the set.
+line the research store holds but the grid's (`GRID`), each line only over its member days
+(`lab/ladder_survivors.py`), judged by the cell engine of `lab/ladder.py` on the pool, in its own
+register and results file, its table written by `lab/ladder_table.py`, then the weather contest's
+line. `epon` is the set runner every eponymous set shares, its plan named by the set.
 """
 
 from __future__ import annotations
@@ -15,7 +15,16 @@ from pathlib import Path
 from typing import NamedTuple
 
 from desk.lines import LINES, Line
-from lab import history_bars, ladder, ladder_pool, ladder_preflight, market, members, weather
+from lab import (
+    history_bars,
+    ladder,
+    ladder_pool,
+    ladder_preflight,
+    market,
+    members,
+    universe,
+    weather,
+)
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan, run
@@ -23,6 +32,10 @@ from lab.ladder_epon import eponymous
 from lab.ladder_survivors import survivors
 from lab.ladder_table import NL, publish
 from lab.rung import Rates
+
+#: The grid's lines (#3158), held for it and never read by a set before the grid's first pass
+#: (rungs-epon-lines, O291): EPON was judged ready on the lists without them.
+GRID = frozenset(universe.RUSSELL)
 
 
 class Store(NamedTuple):
@@ -36,10 +49,9 @@ class Store(NamedTuple):
 
 def store(home: Path) -> Store:
     """The history database as a set reads it: `history_bars.reader`'s maker, then its pounds,
-    then its lines."""
-    return Store(
-        partial(history_bars.reader, home), history_bars.pounds(home), history_bars.lines(home)
-    )
+    then its lines less the grid's."""
+    held = tuple(line for line in history_bars.lines(home) if line not in GRID)
+    return Store(partial(history_bars.reader, home), history_bars.pounds(home), held)
 
 
 EPON = Plan("EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON")
