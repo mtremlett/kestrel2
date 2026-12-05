@@ -106,18 +106,19 @@ CALIBRATED_RATE = Decimal("0.0005")
 @pytest.fixture
 def calibrated_rates(monkeypatch: pytest.MonkeyPatch) -> None:
     """A world whose pinned figures were worked at CALIBRATED_RATE is judged at it."""
-    rated(monkeypatch, CALIBRATED_RATE)
+    rated(monkeypatch, {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE})
 
 
 def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
     """The desk's spread and slippage, read from its one home (A4), `times` over."""
-    rated(monkeypatch, orders_parts.HALF_SPREAD * times)
+    names = ("HALF_SPREAD", "SLIPPAGE")
+    rated(monkeypatch, {name: getattr(orders_parts, name) * times for name in names})
 
 
-def rated(monkeypatch: pytest.MonkeyPatch, rate: Decimal) -> None:
-    """Spread and slippage a side both at rate, in the one home and where the orders read it."""
+def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, Decimal]) -> None:
+    """Spread and slippage a side at the rates given, in the one home and where orders read it."""
     for module in (orders, orders_parts):
-        for name in ("HALF_SPREAD", "SLIPPAGE"):
+        for name, rate in rates.items():
             monkeypatch.setattr(module, name, rate)
 
 
