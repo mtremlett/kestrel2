@@ -17,7 +17,6 @@ how a desk ends up with two answers to the same question.
 from __future__ import annotations
 
 import argparse
-import ast
 import contextlib
 import os
 import re
@@ -42,55 +41,37 @@ FAST: list[Step] = [
 FULL: list[Step] = [
     *FAST,
     ("types", ["mypy"]),
-    (
-        "unit",
-        [
-            "pytest",
-            "tests/unit",
-            "-q",
-            "--durations=0",
-            "--durations-min=1",
-            "-n",
-            "auto",
-            "--dist",
-            "worksteal",
-        ],
-    ),
+    ("unit", ["pytest", "tests/unit", "-q", "--durations=0", "--durations-min=1", "-n", "auto"]),
     ("scenes", ["pytest", "tests/scenes", "-q", "-n", "auto"]),
 ]
 
 UNIT_DIR = "tests/unit"
 
-#: Seconds each unit file took in GitHub's check, measured on 5 Dec (#3358, run 47521766560, the
-#: eight shares summed from `--durations-min=1`, which the step prints on every run): every file
-#: at 10 s or more. A file not named weighs its size at 20 KB a second. The 29 Nov table had gone
-#: stale (the incidents' 101 s was 437 s): share 5 summed 535 s beside share 3's 103 s.
+#: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
+#: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
+#: not named here weighs its size at 20 KB a second. The 27 Nov table had gone stale (the pool's
+#: 459 s was 124 s, the noise kit's 340 s 110 s): share 5 ran 346 s beside share 1's 124 s.
 #: tests/unit/test_check.py holds the measured shares balanced.
 SECONDS = {
-    "test_lab_ladder.py": 565,
-    "test_simcity_incidents.py": 437,
-    "test_lab_ladder_pool.py": 139,
-    "test_lab_ladder_epon.py": 135,
-    "test_lab_rung_known_answer.py": 131,
-    "test_lab_ladder_sets.py": 102,
-    "test_simcity.py": 93,
-    "test_lab_rung_known_answer_noise.py": 72,
-    "test_lab_shuffle.py": 50,
-    "test_lab_variants.py": 48,
-    "test_lab_tape.py": 46,
-    "test_lab_ladder_known_answer.py": 38,
-    "test_lab_chain.py": 36,
-    "test_lab_ladder_spec.py": 33,
-    "test_lab_sweep.py": 32,
-    "test_lab_rung_registry.py": 32,
-    "test_lab_verdict.py": 31,
-    "test_lab_tune.py": 31,
-    "test_command.py": 29,
-    "test_lab_rung_golden.py": 16,
-    "test_simcity_gaps.py": 15,
-    "test_lab_fast.py": 14,
-    "test_lab_basket.py": 12,
-    "test_keeper_ibkr_daily.py": 11,
+    "test_lab_ladder.py": 159,
+    "test_lab_ladder_pool.py": 124,
+    "test_lab_rung_known_answer_noise.py": 110,
+    "test_lab_rung_known_answer.py": 107,
+    "test_simcity_incidents.py": 101,
+    "test_lab_ladder_epon.py": 85,
+    "test_simcity.py": 50,
+    "test_lab_shuffle.py": 43,
+    "test_lab_tape.py": 33,
+    "test_lab_chain.py": 32,
+    "test_lab_ladder_known_answer.py": 31,
+    "test_command.py": 31,
+    "test_lab_rung_registry.py": 26,
+    "test_lab_verdict.py": 21,
+    "test_lab_ladder_sets.py": 19,
+    "test_lab_rung_golden.py": 17,
+    "test_lab_ladder_spec.py": 17,
+    "test_lab_tune.py": 16,
+    "test_lab_variants.py": 12,
 }
 
 
@@ -98,36 +79,16 @@ def _weight(f: Path) -> float:
     return SECONDS.get(f.name, f.stat().st_size / 20_000)
 
 
-def _tests(f: Path) -> list[str]:
-    """A unit file's top-level tests; none for a file holding a class, which they would miss."""
-    body = ast.parse(f.read_text(encoding="utf-8")).body
-    if any(isinstance(node, ast.ClassDef) for node in body):
-        return []
-    return [n.name for n in body if isinstance(n, ast.FunctionDef) and n.name.startswith("test")]
-
-
-def _units(parts: int) -> list[tuple[float, str]]:
-    """Each unit test file and its seconds; a file heavier than a share's mean (one alone held
-    a share past three minutes, 5 Dec) is its top-level tests instead, each an even part of it."""
-    files = sorted((ROOT / UNIT_DIR).glob("test_*.py"))
-    mean = sum(map(_weight, files)) / parts
-    units: list[tuple[float, str]] = []
-    for f in files:
-        path, seconds = f.relative_to(ROOT).as_posix(), _weight(f)
-        tests = _tests(f) if seconds > mean else []
-        units += [(seconds / len(tests), f"{path}::{t}") for t in tests] or [(seconds, path)]
-    return units
-
-
 def shard(command: list[str], part: int, parts: int) -> list[str]:
-    """The unit step's command for the `part`-th of `parts` shares of its tests, slowest
-    first, each to the lightest share so far: every test in exactly one share."""
+    """The unit step's command for the `part`-th of `parts` shares of its test files,
+    slowest first, each to the lightest share so far: every file in exactly one share."""
+    files = sorted((ROOT / UNIT_DIR).glob("test_*.py"), key=lambda f: (-_weight(f), f.name))
     shares: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
-    for seconds, unit in sorted(_units(parts), key=lambda u: (-u[0], u[1])):
+    for f in files:
         lightest = loads.index(min(loads))
-        shares[lightest].append(unit)
-        loads[lightest] += seconds
+        shares[lightest].append(f.relative_to(ROOT).as_posix())
+        loads[lightest] += _weight(f)
     return [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])]
 
 
