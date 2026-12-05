@@ -18,7 +18,7 @@ from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
 from test_lab_rung import _walk
 
-from desk import command, keeper
+from desk import command, keeper, orders, orders_parts
 from desk.command import CAPITAL, POUND
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Settings
@@ -95,6 +95,13 @@ def at_capital(monkeypatch: pytest.MonkeyPatch, pounds: Decimal) -> None:
 def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
     """A world whose pinned figures were calibrated on POT is sized on it, not on the desk's."""
     at_capital(monkeypatch, POT)
+
+
+def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
+    """The desk's spread and slippage, read from its one home (A4), `times` over."""
+    for module in (orders, orders_parts):
+        for name in ("HALF_SPREAD", "SLIPPAGE"):
+            monkeypatch.setattr(module, name, getattr(orders_parts, name) * times)
 
 
 def _set(*lines: Line) -> list[Cell]:
@@ -181,17 +188,23 @@ def test_each_cell_is_judged_on_every_rung_and_kept_with_its_reasons_and_trials(
     assert 0 <= won["drawdown"]["median"] <= won["drawdown"]["p95"] < 1, "measured, never gated"
 
 
-def test_a_planted_edge_is_judged_by_its_years_pooled_over_the_rules_lines_not_found_thin(
-    tmp_path: Path,
+@pytest.mark.parametrize("times", [1, 2], ids=["the desk's rates", "doubled"])
+def test_the_planted_edges_hold_at_doubled_cost_rates(
+    times: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Sixteen lines with the edge planted in the last 2,400 days of each: a line alone makes
     two or three trades a year, too few to be heard, and the rule's sixteen together make over
-    thirty. So the fold of each of the five years PASSES, and the one answer is every line's."""
+    thirty. So the fold of each of the five years PASSES, and the one answer is every line's,
+    at the desk's rates and at twice them. VUAG is judged on its proxy SPY's bars, so SPY
+    carries the edge too: on noise it failed at the first rung once the rates rose."""
+    at_rates(monkeypatch, times)
     names = "3LGO 2MU SMGB IITU VHYG 5QQQ ISF VUSA SGLN VUAG EQQQ IB1T AAPL TSLA NVDA AMD".split()
     lines = [next(line for line in LINES if line.symbol == name) for name in names]
-    walks = {line: _walk(n, 0.012, 0.012, days=3100)[-2400:] for n, line in enumerate(lines, 1)}
+    walks = {
+        line: _walk(n, 0.012, 0.012, days=3100)[-2400:] for n, line in enumerate([*lines, SPY], 1)
+    }
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
-    ladder.run(tmp_path, _door(walks | {SPY: NOISE}), pounds, _set(*lines))
+    ladder.run(tmp_path, _door(walks), pounds, _set(*lines))
     rows = _rows(tmp_path)
     assert [row["cell"][1] for row in rows] == list(names) and not [r for r in rows if "error" in r]
     folded = {tuple(row["rungs"]["folds"]) for row in rows}
