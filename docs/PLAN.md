@@ -1414,12 +1414,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Claim widened again (coordinator 642, 5 Dec 02:4x): the 01:39 run (branch lane/money-1205-013910-s10, cb9c0ee6) raised the rates and ended BLOCKED on test_day.py and test_book_conformance.py, whose pinned costs follow the rate, and it edited test_book.py; all three claimed. Its carry rewrote whole files' line endings (test_book.py 1300 lines, 10 real): the next run commits only the real lines
       Held (coordinator 647, 5 Dec 04:0x): #3263 (branch lane/money-1205-031746-s10) is right and red only in RUNGS' and PAPER's tests, 17 of them, which pin figures at the old rate; those lanes make them follow the rates first (rungs-tests-follow-rates, paper-pnl-follows-rates), then this box re-runs on #3263's branch, merged with main
       {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates, rungs-tests-follow-rates, rungs-paid-edge-any-cost, paper-pnl-follows-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
-- [ ] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
+- [x] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
       501, his 14:0x "rungs must be best in class and all ready before we start ladder testing with the epon set"): the
       desk's schedule is IBKR UK fixed pricing (desk/orders_parts.py:33) and a dollar-quoted London line pays the 3-pound
       minimum as 3 of its own currency. Gate, written first: a London buy priced on the Tiered schedule, and a dollar
       London line's minimum charged as 3 pounds at the day's rate
-      {id: money-fees-tiered; files: desk/orders_parts.py, desk/orders.py, tests/unit/test_orders.py, docs/DECISIONS.md; after: money-cost-not-below-measured; check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds}
+      Claim widened (chat 504, 5 Dec 10:3x): the schedule moved London costs pinned in 12 test files (book, day, pnl, the lab's rung, stress, holding, ladder, spec, market and golden, the golden scene); each follows the schedule or, a world worked by hand at 3 pounds, is judged at test_orders.FIXED; the golden re-pinned with its reason. A dollar line's minimum is its published 1.70 dollars; the venue's pound-defined fees are charged at the day's rate (DECISIONS)
+      {id: money-fees-tiered; files: desk/orders_parts.py, desk/orders.py, tests/unit/test_orders.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_book_conformance.py, tests/unit/test_day.py, tests/unit/test_pnl.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_holding.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_market.py, tests/unit/test_lab_rung_golden.py, tests/scenes/test_scenes.py, docs/PLAN.md; after: money-cost-not-below-measured; check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds}
 - [x] **The Mansfield rule's US index is read from the references** (DATA's request 65 of 22 Nov in STATUS, #1634;
       coordinator 551: held 12 days in no lane's book, so data-isa-twins, stamp duty and lifecycle could not finish):
       desk/trend.py names SPY as the US index line (INDEX); SPY and QQQ leave LINES and stay only in lines.REFERENCE, so
@@ -2469,7 +2470,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
         (coordinator 686, Sat 5 Dec 07:1x: #3288 met the old check, the engine's half; the RSI's bounded numbers, exact or loud in every decision, Stoch RSI's equal window included, are now the check)
         {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision}
-  - [ ] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
+  - [x] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
         run 07:48-08:12, after #3315 landed, built RSI_MOMENTUM_EMA and its six-row check passing, but the variants
         test took 111 s of its 80 on the PC, most of it in the RSI, computed twice per setting, once to buy and once to
         sell; its branch lane/rungs-1205-074848-s2 holds the row). Same answers exactly: no golden, known-answer or
