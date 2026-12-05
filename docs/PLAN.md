@@ -2916,7 +2916,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       not READY, naming each. Its drive fails first on a planted lane with a startable box and 0 READY, and on a
       planted box with two callers outside its files
       {id: runner-ready-from-plan; files: runner:ready.py, drives:drive_readyplan.py, drives:drive_readycallers.py; after: runner-one-session-landed; check: drives:drive_readyplan.py}
-- [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
+- [x] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16). Its root comes first: a box set aside for 'red: <drives>' is offered again on the first pass where those drives are green on runner master, and a 'no BUILT ending' set-aside gives the hourly one line naming the box and its run's last line; the drive plants a box set aside for a red drive, turns the drive green and sees the box READY next pass.
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
