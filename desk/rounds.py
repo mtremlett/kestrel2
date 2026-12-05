@@ -12,9 +12,10 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
+from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
-from desk.running_notes import DAY, MACHINERY, ORDERS, VENUES, Desk, Saved, _note, notes
+from desk.running_notes import MACHINERY, ORDERS, VENUES, Desk, _note, notes
 from desk.store import Bar
 
 
@@ -70,19 +71,6 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
         if cut:
             out[venue] = cut
     return out
-
-
-def _fit(
-    saved: Saved, venue: str, today: date
-) -> tuple[dict[Line, Sequence[Bar]], list[str], date]:
-    """Of the bars saved before today, a venue's lines fit to decide on; the lines left out,
-    by name (parked, or no bar of the session before today); and that session."""
-    bars, parked = saved
-    last = venues.sessions(venue, today - 9 * DAY, today)[-2]
-    mine = {line: series for line, series in bars.items() if line.venue == venue}
-    stale = {line for line, series in mine.items() if [bar.day for bar in series][-1:] != [last]}
-    out = sorted(line.symbol for line in mine if line in stale or line.symbol in parked)
-    return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
 def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
@@ -142,11 +130,14 @@ def _round(
         _note(desk.root, now, name, words)
 
     sent = _trade(desk, broker, saved, now, tell, step)
-    restop.move(desk.root, broker, TRADED)  #: each held line's stop, under its fill (R-RUNNER-220)
+    placed = list(sent) if step is None else step  #: the step's orders: the one cap
+    first = len(placed)
+    #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
+    restop.move(desk.root, broker, TRADED, saved, desk.room, placed, last)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
-            for s in sent
+            for s in (*sent, *placed[first:])
             if is_zoo(s.order_id) == machine
         ]
         for machine in (False, True)
