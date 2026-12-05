@@ -1936,7 +1936,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
+- [x] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
       lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
       The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
       Its one caller, lab/hand_signals.py (stop_rules.atr, lines 199 and 210), moves with it (O261 (3); run 01:44 BLOCKED on it).
