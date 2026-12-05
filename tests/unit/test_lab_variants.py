@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import re
 import time
 import tomllib
@@ -138,12 +139,20 @@ def _held(row: Spec) -> tuple[variants.Variant, ...]:
     return tuple(v for v, quick in zip(made, sampled, strict=True) if quick or v.setting == own)
 
 
-def _hold(made: tuple[variants.Variant, ...]) -> None:
-    """Each variant held as the desk's engine holds it on every golden series, bar by bar."""
-    for label, raw in _series().items():  # the swinging volume of test_lab_fast, so volume trades
-        bars = tuple(
+@functools.cache
+def _swinging() -> dict[str, tuple[Bar, ...]]:
+    """The golden series with the swinging volume of test_lab_fast, so volume trades."""
+    return {
+        label: tuple(
             replace(b, volume=1000 + 900 * (k * 7 % 5 - 2) // 2) for k, b in enumerate(raw)
         )
+        for label, raw in _series().items()
+    }
+
+
+def _hold(made: tuple[variants.Variant, ...]) -> None:
+    """Each variant held as the desk's engine holds it on every golden series, bar by bar."""
+    for label, bars in _swinging().items():
         shared = fast.Shared(bars)
         for each in made:
             found, desk = fast.held(each.spec, shared).tolist(), _desk(each.spec, bars)
@@ -151,13 +160,62 @@ def _hold(made: tuple[variants.Variant, ...]) -> None:
             assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
 
 
-def test_every_variant_matches_the_desk_engine_before_it_is_judged() -> None:
+#: Each catalogue row with ranges and the seconds its held variants may take on GitHub: 80 s
+#: shared by today's rows, each by its weight on 5 Dec (rungs-variants-per-row), so a new row
+#: takes its own share and never reddens another's.
+HELD = {
+    "donchian_channel_breakout": 0.5,
+    "connors_three_day_high_low": 0.5,
+    "connors_double_7": 0.5,
+    "williams_r": 1.0,
+    "donchian_fade_chop": 0.5,
+    "weekly_reversal_jegadeesh": 0.5,
+    "clenow_momentum": 7.7,
+    "weinstein_stage": 0.5,
+    "keltner_channel_trend": 1.0,
+    "connors_rsi2": 1.0,
+    "connors_percent_b": 7.7,
+    "faber_tactical": 0.5,
+    "kell_breakout": 1.0,
+    "bollinger_squeeze": 3.6,
+    "dual_momentum": 0.5,
+    "dan_zanger_breakout": 1.0,
+    "minervini_breakout": 1.0,
+    "raschke_swing": 1.0,
+    "demark_sequential": 0.5,
+    "darvas_box": 0.5,
+    "mansfield_rs_momentum": 0.5,
+    "ema_cross": 1.5,
+    "triple_ema_stack": 7.9,
+    "price_vs_ema_vs_time": 0.5,
+    "ema_pullback_reclaim": 14.9,
+    "rsi_trend_50": 3.7,
+    "rsi_momentum_ema": 14.1,
+    "donchian_breakout": 1.8,
+    "bb_squeeze_breakout": 3.7,
+}
+
+
+def _unheld(book: dict[str, dict[str, object]]) -> set[str]:
+    """The rows with ranges that have no case of their own, and the cases with no such row."""
+    ranged = {name for name, row in book.items() if "ranges" in row}
+    return ranged - {"zweig_breadth_thrust"} ^ set(HELD)  # ratio bars: the desk alone judges it
+
+
+def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
+    assert not _unheld(BOOK) and sum(HELD.values()) <= 80, "every ranged row, 80 s between them"
+    planted = {**BOOK, "planted_row": ROW_RAW}
+    assert _unheld(planted) == {"planted_row"}
+    rows = (Spec.parse({"name": name, **BOOK[name]}) for name in HELD)
+    assert sum(len(_held(row)) for row in rows) > 150, "every variant still held"
+
+
+@pytest.mark.parametrize("name", HELD)
+def test_every_variant_matches_the_desk_engine_before_it_is_judged(name: str) -> None:
+    row, _ = Spec.parse({"name": name, **BOOK[name]}), _swinging()
     begun = time.monotonic()
-    book = {name: Spec.parse({"name": name, **row}) for name, row in BOOK.items()}
-    del book["zweig_breadth_thrust"]  # judged on ratio bars by the desk alone, never the fast grid
-    made = tuple(each for row in book.values() if row.ranges for each in _held(row))
-    _hold(made)
-    assert len(made) > 150 and time.monotonic() - begun < 80, "every variant, quicker than 80 s"
+    _hold(_held(row))
+    assert time.monotonic() - begun < HELD[name], f"{name}'s variants, inside {HELD[name]} s"
 
 
 def test_a_big_row_is_held_on_its_corners_and_quick_sample(monkeypatch: pytest.MonkeyPatch) -> None:
