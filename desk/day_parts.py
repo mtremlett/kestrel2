@@ -16,7 +16,7 @@ from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
-from desk.risk import Standing
+from desk.risk import Standing, Unrated
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -350,7 +350,7 @@ def _due(line: Line, bars: Sequence[Bar], day: date) -> bool:
 
 def _watch(
     root: Path, archive: Mapping[Line, Sequence[Bar]], rates: Mapping[str, Decimal], symbol: str
-) -> tuple[dict[str, Decimal], dict[str, tuple[float, ...]]]:
+) -> tuple[dict[str, Decimal | Unrated], dict[str, tuple[float, ...]]]:
     """What the gate reads of the book before a buy of the symbol: the pounds it controls per
     underlying, and the daily returns of the symbol and of the lines held."""
     return day_money.exposure(root, archive, rates), moves(

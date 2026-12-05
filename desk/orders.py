@@ -34,7 +34,7 @@ from desk.orders_parts import (
 )
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
-from desk.risk import Standing, fall_limit
+from desk.risk import Exposure, Standing, fall_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -451,7 +451,7 @@ def gate(
     settings: Settings,
     held: Mapping[str, int],
     standing: Standing | None = None,
-    exposure: Mapping[str, Decimal] | None = None,
+    exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
 ) -> None:

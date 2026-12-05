@@ -789,3 +789,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - thirds trigger on the prior close, fill at the next open (money-take-profit-thirds, #3313)
 - Options: (a) in-session high at the 1R/2R level; (b) prior close, market sale at the next open. Taken (b): the engine fills market sales at the open, no look-ahead. Wiring withheld rather than re-pinning the golden run (30 to 54 fills) outside the claim (A8).
+
+### 2026-12-05 - a missing rate is named per line, never a stopped day (money-no-rate-held)
+- His Sat 5 Dec 14:4x, "fix this at root"; O302; pattern 20. SimCity's no-rate night killed worlds 2 and 10: a HELD dollar line reached `day_money.exposure` (KeyError) at the first buy, then `day_money.worth`, whose rule was "a missing rate still stops the day".
+- Options: (a) value the holding at the last kept rate (a default rate: refused, A2); (b) leave it out of the totals (understates the risk: refused); (c) its market's exposure is a typed `risk.Unrated`: a buy there is refused by name, every other buy sent; the record names the line (`NO_RATE_OWED`, like a close owed), withholds that day's profit and heat, and the day goes on. Taken (c); the zoo's pounds total refuses alike. The test that pinned the old stop now pins the named line. Check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count.
