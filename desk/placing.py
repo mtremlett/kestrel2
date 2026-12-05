@@ -30,7 +30,7 @@ from desk import clearance, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Refused, Sale
+from desk.orders import Order, Refused, Sale, is_zoo
 from desk.paper import Resting
 from desk.placing_parts import GONE as GONE
 from desk.placing_parts import OVER
@@ -176,7 +176,8 @@ class Paper:
         self._stamp, self._door, self._within = stamp, door, within
 
     def _orders(self) -> reports.Orders:
-        return reports.orders(paper.read(self._door).orders, self._listings, self._door)
+        """The orders open at the broker, the zoo's too, told apart (reports.orders)."""
+        return reports.orders(paper.read(self._door).orders, self._listings, self._door, True)
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did today with an order id, or None if it tells nothing of it. Its
@@ -210,7 +211,11 @@ class Paper:
         filled has fills for all its shares; otherwise
         Unprotected, the stops left as they are. Nothing is sent unless the order is cleared
         (_cleared) and the line settled (_before): Refused, or Disconnected. A sale that
-        errs after its stop was cancelled puts the stop back, for the shares held."""
+        errs after its stop was cancelled puts the stop back, for the shares held. A ZOO RULE'S
+        order (orders.is_zoo) is sent as the zoo, under paper.ZOO_CLIENT, so its stop rests on
+        the zoo's own side (restop, cancel_stop), never the desk's."""
+        if is_zoo(order.order_id) and self._door.client == paper.DESK:
+            return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
         was, before = self._before(listed, order)
         ref, times = order.order_id, order_times.Times(self._stamp, self._door.client)
@@ -391,8 +396,8 @@ class Paper:
         return listed
 
     def fills(self) -> tuple[Fill, ...]:
-        """The desk's own fills of today, as its ledger keeps them (reports.fills)."""
-        return reports.fills(reports.read(self._door), self._listings, self._door).ours
+        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
+        return reports.fills(reports.read(self._door), self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:
         """Every holding of the account, entry by entry: one of a line of the desk's under
@@ -414,15 +419,28 @@ class Paper:
         )
 
     def cancel(self) -> tuple[str, ...]:
-        """THE KILL SWITCH'S QUESTION: every order of the desk's own still working is sent
-        a cancel, and each the broker then says is cancelled is named by the desk's order
-        id, in the order listed; one that filled first is not named, and its fill is in the
-        day's fills. None working: nothing is sent, and none named. A cancel the broker
-        refuses is settled by the account read again: an order no longer working there was
-        over before the cancel reached it; one still working is an error raised."""
-        working = {o.number: o.ref for o in self._orders().unsettled if _working(o)}
-        said = self._cancelled(working) if working else {}
-        return tuple(ref for number, ref in working.items() if said[number] in GONE)
+        """THE KILL SWITCH'S QUESTION: every order of the desk's own (through the desk's door,
+        the zoo's too) still working is sent a cancel, and each the broker then says is
+        cancelled is named by the desk's order id, in the order listed; one that filled first
+        is not named, and its fill is in the day's fills. None working: nothing is sent, and
+        none named. A cancel the broker refuses is settled by the account read again: an order
+        no longer working there was over before the cancel reached it; one still working is an
+        error raised."""
+        account, named = paper.read(self._door), list[str]()
+        sides = (False, True) if self._door.client == paper.DESK else (False,)
+        failed: list[NotCancelled] = []
+        for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
+            told = reports.orders(account.orders, self._listings, side._door)
+            working = {o.number: o.ref for o in told.unsettled if _working(o)}
+            try:
+                said = side._cancelled(working) if working else {}
+            except NotCancelled as err:  #: the other side's cancels still go out, then this raises
+                failed.append(err)
+                continue
+            named += (ref for number, ref in working.items() if said[number] in GONE)
+        if failed:
+            raise failed[0]
+        return tuple(named)
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
         """Send a cancel for each of the desk's own orders given, its order id by its number,

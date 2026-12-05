@@ -2,24 +2,31 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
-from test_paper import _account, _gateway, _order, _wire
+from test_paper import _account, _but, _gateway, _order, _wire
 from test_placing import (
     ACCOUNT,
+    AT,
     AT_STOP,
     BARE,
+    BUY_IT,
     CANCEL_7,
+    EMPTY,
     ENDED_7,
     HELD,
     ID,
     RESTS,
     _msg,
     _paper,
+    _ready,
 )
+from test_reports import BOUGHT, DONE, END, LISTED
 
-from desk import conformance, history, live, paper
+from desk import conformance, history, live, paper, placing
 
 
 def test_a_resting_stop_is_moved_with_the_new_one_sent_before_the_old_is_cancelled(
@@ -73,3 +80,37 @@ def test_the_stops_of_both_sides_are_listed_as_the_pretend_broker_lists_them(
     assert _paper().stops() == (("IITU", Decimal(25)), ("IITU", Decimal(1)))
     _gateway(monkeypatch, _account([HELD], *zoo))
     assert _paper().stops() == (("IITU", Decimal(1)),)  #: the zoo's alone, the desk's none
+
+
+def test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    zoo, zid = str(paper.ZOO_CLIENT), "20261113-zoo_rsi2-IITU"
+    stop = _order("42", "SELL STP 3600.0", f"{zid}-stop", "PreSubmitted", client=zoo)
+    filling = [*_order("41", "BUY MKT", zid, "Submitted", client=zoo), *stop]
+    filling += [_order("41", "BUY MKT", zid, "Filled", 0, zoo)[1]]
+    bought = _but(_but(BOUGHT, 22, zoo), 26, zid)
+    under = _account([HELD], *stop)  #: the zoo's stop rests; the desk has none
+    did = [[_but(DONE, 22, zid), ("102",)], [bought, END]]
+    sent = _gateway(monkeypatch, [], EMPTY, filling, under, *did, under)
+    told = _paper(_ready(tmp_path)).place(replace(BUY_IT, order_id=zid))
+    assert told.fills and told.fills[0].order_id == zid
+    assert sent[-1] == ACCOUNT  #: read last; the zoo's stop is its own: none is sent or cancelled
+    assert len(sent) == 7  #: the knock, the line, the buy and stop, and the reads: no stop moved
+    held = _order("41", "SELL STP", f"{zid}-stop", "PreSubmitted", 26, zoo)[1]
+    ended = [_order("42", "SELL STP", "x", "Cancelled", 0, zoo)[1]]
+    sent = _gateway(monkeypatch, under, [held], ended)
+    _paper().restop("IITU", Decimal("33"), zoo=True)  #: moved on the zoo's side: the desk's none
+    assert sent[0] == ACCOUNT and sent[1] == _msg(
+        AT_STOP | {20: "3300.00", 1: "41", 26: f"{zid}-stop"}
+    )
+    _gateway(monkeypatch, under)
+    assert _paper().stops() == (("IITU", Decimal(26)),)  #: listed on the zoo's side too
+    working = _account([HELD], *_order("43", "BUY MKT", zid, "Submitted", client=zoo))
+    gone = [_order("43", "BUY MKT", zid, "Cancelled", 0, zoo)[1]]
+    sent = _gateway(monkeypatch, working, gone)
+    assert _paper().cancel() == (zid,)  #: the kill switch takes the zoo's working buy down too
+    assert sent == [ACCOUNT, _wire(("4", "1", "43", "")).getvalue()]
+    sent = _gateway(monkeypatch, working)
+    other = placing.Paper(LISTED, tmp_path, lambda: AT, paper.Door(conformance.CLIENT))
+    assert other.cancel() == () and sent == [ACCOUNT]  #: another door never cancels the zoo's
