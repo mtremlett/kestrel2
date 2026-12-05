@@ -802,7 +802,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       are re-pinned with their reason in DECISIONS (B5)
       {id: money-fees-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_fee_schedule_is_the_plan_the_paper_account_charges}
       (#2829: 47 London fills all charged 3.00 GBP, FEES["LSE"] exact, unchanged; found, not fixed: a London line quoted in dollars (IDTL) is charged 3 of its currency, a quarter short, R-MONEY-84 in desk/orders.py)
-- [ ] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
+- [x] FAULT, deep SimCity FAILED 02:15 Sat 28 Nov, 'stuck in the worlds, no end in 7200 s' (coordinator 284; the
       fourth time after #1813, #2400, #2410): nobody can tell a hang from a slow night, because `within` keeps the
       last three frames of one thread, and the runner's own dump of every thread (15 s before its 6 h limit) never
       fires behind SimCity's 7,200 s. At the limit, every thread's whole stack is named, so the
