@@ -2451,13 +2451,21 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
         (coordinator 686, Sat 5 Dec 07:1x: #3288 met the old check, the engine's half; the RSI's bounded numbers, exact or loud in every decision, Stoch RSI's equal window included, are now the check)
         {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision}
+  - [ ] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
+        run 07:48-08:12, after #3315 landed, built RSI_MOMENTUM_EMA and its six-row check passing, but the variants
+        test took 111 s of its 80 on the PC, most of it in the RSI, computed twice per setting, once to buy and once to
+        sell; its branch lane/rungs-1205-074848-s2 holds the row). Same answers exactly: no golden, known-answer or
+        parity test edited, no range of his cut to fit a clock. Gate: a rule whose entry and exit read the same RSI
+        length on one line computes that RSI once per bar, counted, never timed
+        {id: rungs-rsi-shared; files: lab/spec.py, lab/block_oscillators.py, lab/block_trend.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_trend.py; after: rungs-desk-step-quick; check: tests/unit/test_lab_spec.py::test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar}
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; remains EMA_PULLBACK_RECLAIM, RSI_TREND_50 and RSI_MOMENTUM_EMA: their blocks are built in both engines (#3204, #3226, check `test_his_trend_rows_trade_their_cases` over the three landed rows), the rows wait on a quicker `_Rsi` (R-RUNGS-66; row designs and cases in #3226), then the check over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
         (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
+        (coordinator 704, 5 Dec: set aside BLOCKED on lab/block_oscillators.py, the variants test 111 s of 80 with the sixth row; now after rungs-rsi-shared)
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
