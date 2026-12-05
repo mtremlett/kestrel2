@@ -790,3 +790,7 @@ Russell lists (#3158): source iShares IWB/IWM holdings CSV (options: Russell's o
 ### 2026-12-05 — a US hour is rolled, never pulled (DATA, #3223)
 
 `fill_cells` never asks a pull for a US 1h cell; the monitor's roll (5m to 30m to 1h) fills it, and London hours stay pulled. Options: pull from the archive, or roll. Chosen: roll, because the archive's hour starts at :30 while the store marks the UTC hour, so a pulled hour would sit on the wrong anchor. His 13 Nov words "please always go with recommended". Recorded in docs/DECISIONS.md with its Check: a stale US 1h cell, the archive planted to answer, is filled from five-minute bars and the archive is never asked.
+
+### 2026-12-05 — the floor round's check needed no change; the broker-silence ruling is not ours (DATA, #3283)
+
+The check that a polled round at its floor asks every line of `POLLED_LINES` (38), his ten included, passes on main's code. Options: change the keeper (rejected: nothing failed), or pin it only (chosen). The runner-ops ruling for data-quality-broker-silence (pattern-15 twin, `desk/backfill.py` and `test_backfill.py`) lies outside this card's claim, so it was not acted on.
