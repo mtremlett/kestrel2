@@ -1401,7 +1401,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Step done (#3313, 08:00 Sat 5 Dec): `restop.move` sells the thirds and raises the stop to the buy when handed bars, settings, a refused list and the day; no caller hands them yet. Remains (coordinator 698, 08:1x: the old check passes on main, so it now names the remaining step's gate): desk/rounds.py, desk/bar_rounds.py and desk/day.py pass the line's bars, the settings, the day and a refused list, and each refused sale is told in the round's words, one line never stopping another (pattern 20)
       Claim widened (coordinator 707, 5 Dec 09:1x): the 08:39 run (branch lane/money-1205-083944-s8) wired desk/day.py and the golden run moved from 30 to 54 fills, its file unclaimed, so it reverted and ended BLOCKED; tests/scenes/test_scenes.py and docs/DECISIONS.md are claimed, the golden re-pinned with its plain-English reason (the thirds' sales are new fills; desk approves, his 22 Nov). Its blind review's findings are the next run's steps: date each sale with the decision session (`_fit`'s `last`), send it through `day._send` so the order cap counts it, catch Refused per line with a `tell`, filter the intraday bars by venue, test through `placing.Paper`
       Done (#3335, Sat 5 Dec): the daily and intraday rounds hand restop their bars, the room, the step's answers and the session; each third dated as placing.Paper asks, sent by day_send._send with the round's tell, counted once in the cap; R kept before a stop first trails; the fills replay reads a raised stop's first (fill less R). day.run left to money-thirds-backtest (DECISIONS 5 Dec: SimCity's replay)
-      {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
+      {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, desk/simcity_fills.py, tests/unit/test_simcity_fills.py; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
 - [ ] **The backtest's day sells the thirds as the rounds do** (DECISIONS 5 Dec, money-take-profit-thirds): `day.run` hands
       restop.move its bars, the room, its answers and the decision session, so the backtest trades as paper does (canon B2);
       SimCity's world (`desk/simcity*.py`) is lived with the thirds' sales and the trail, its promises re-pinned with their reason.
@@ -2325,7 +2325,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Met by #2778 (95c9edb9, blind review APPROVE): the pre-flight passes on the store, 41,200 cells; 137 lines
       whose holes no source holds are left out and named (AMCR's two pre-listing days among them)
       {id: rungs-epon-gaps; files: lab/ladder_preflight.py, lab/market.py, tests/unit/test_lab_folds.py, docs/DECISIONS.md; check: tests/unit/test_lab_folds.py::test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule}
-- [ ] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
+- [x] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
       O291, by rule: rungs-epon-first says "before any grid exploration", data-full-universe says "once the grid's
       first pass works"). SET EPON reads every line the research store holds (`lab/ladder_set_epon.py`), so #3158's
       1,481 RUSSELL lines (for the grid) entered EPON overnight: its pre-flight on e04a7741 refuses 42,855 unnamed
@@ -2333,6 +2333,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       EPON's lines are the held lines less `universe.RUSSELL`, one named home; no hole is judged around (the
       greenkeeper still fills the RUSSELL lines for the grid, O290). Lands before the gate closes: a lab/ landing
       ends a running set. Gate, written first: a planted store holding a RUSSELL-only line yields no EPON cell for it
+      Met by #3339: `ladder_set_epon.GRID` (= `universe.RUSSELL`) is left out of `store`'s held lines, so EPON, its
+      pre-flight and every set reading `store` see the lists EPON was judged ready on; grid-trawl-pass lifts it
       {id: rungs-epon-lines; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_epon.py::test_a_line_only_the_russell_list_holds_is_never_an_epon_cell}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
