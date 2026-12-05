@@ -7,7 +7,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-from test_lab_rung import POUND, SHAPE, TEN_K, _bars, _judge
+from test_lab_rung import POUND, SHAPE, TEN_K, _bars, _charged, _judge
 
 from desk import orders
 from desk.orders import Leg
@@ -19,8 +19,10 @@ def test_a_strategy_and_its_market_give_both_figures_and_the_difference() -> Non
     verdict = _judge(bars, 24)
     line = verdict.key.cell.line
     found = holding.beside(verdict, bars, line, bars, POUND, TEN_K)
-    #: the one trade: 192 shares bought at 2054.40 and sold at 1797.12, 11.64828 of costs
-    assert found.strategy == Decimal("-268.92864") / 10_000
+    #: the one trade: 192 shares bought at 2054.40 and stopped at 1797.12, at the desk's rates
+    bought, sold = Decimal("2054.40"), Decimal("1797.12")
+    paid = _charged(6, bought, sold, stopped=True).total
+    assert found.strategy == (sold - bought - paid) / 10_000
     #: 199 shares bought at the first open, 10, and sold at the last close, 9.40
     costs = sum(
         orders.charges(line, leg, 199, price, Decimal(1)).total
@@ -29,7 +31,10 @@ def test_a_strategy_and_its_market_give_both_figures_and_the_difference() -> Non
     assert found.shares == 199
     assert found.held == (Decimal("-119.4") - costs) / 10_000
     assert found.difference == found.strategy - found.held < 0, "holding beat this rule"
-    assert found.row() == "-2.69% strategy, -1.29% holding VUSA, -1.40% difference"
+    assert found.row() == (
+        f"{found.strategy:+.2%} strategy, {found.held:+.2%} holding VUSA, "
+        f"{found.difference:+.2%} difference"
+    )
 
 
 def test_bars_that_did_not_make_the_verdict_or_a_market_with_no_window_are_refused() -> None:
