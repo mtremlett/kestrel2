@@ -422,7 +422,8 @@ class Paper:
         """THE KILL SWITCH'S QUESTION: every order of the desk's own (through the desk's door,
         the zoo's too) still working is sent a cancel, and each the broker then says is
         cancelled is named by the desk's order id, in the order listed; one that filled first
-        is not named, and its fill is in the day's fills. None working: nothing is sent, and
+        is not named, and its fill is in the day's fills; one whose cancel the broker holds as
+        pending is named first, waiting, and sent nothing. None working: nothing is sent, and
         none named. A cancel the broker refuses is settled by the account read again: an order
         no longer working there was over before the cancel reached it; one still working is an
         error raised."""
@@ -432,7 +433,9 @@ class Paper:
         for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
-            named += (o.ref for o in told.unsettled if o.state in ASKED)  #: cancel already asked
+            named += (
+                o.ref for o in told.unsettled if o.state in ASKED and not reports.stop_to_sell(o)
+            )  #: cancel already asked
             try:
                 said = side._cancelled(working) if working else {}
             except NotCancelled as err:  #: the other side's cancels still go out, then this raises
