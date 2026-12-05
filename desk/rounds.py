@@ -142,7 +142,8 @@ def _round(
         _note(desk.root, now, name, words)
 
     sent = _trade(desk, broker, saved, now, tell, step)
-    restop.move(desk.root, broker, TRADED)  #: each held line's stop, under its fill (R-RUNNER-220)
+    profits: list[str] = []  #: each third not sold, in his words
+    restop.move(desk.root, broker, TRADED, saved, desk.room, profits, today)  #: stops, thirds
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
@@ -159,7 +160,8 @@ def _round(
     left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
     name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
-    _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()))
+    cut = f" Profit not taken: {'; '.join(profits)}." * bool(profits)
+    _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()) + cut)
 
 
 def _held_out(
