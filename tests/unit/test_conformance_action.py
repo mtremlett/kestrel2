@@ -12,7 +12,7 @@ from desk import conformance, ended
 
 SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
-TAPE = (  # step 5 of the 16 November US tape: the real fill and IBKR's reason
+TAPE = (  # step 5 of the 16 November US tape, sized at his pot (18 shares then): fill and reason
     f"done; fills: {ID.format(3)}-stop -{SIZE} at 159.13; held: none; stops: none",
     f"{ID.format(3)}-stop: Cancelled by Trader",
 )

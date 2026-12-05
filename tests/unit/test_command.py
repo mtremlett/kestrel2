@@ -44,6 +44,7 @@ from desk import (
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
+from desk.orders import Settings
 from desk.store import Answer, Bar, Refused
 
 MON = datetime(2026, 11, 16, 7, 15, tzinfo=UTC)
@@ -508,3 +509,4 @@ def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_mas
 def test_the_paper_capital_is_his_pot_of_234000() -> None:
     """His ruling of 4 Dec (DECISIONS, O233): the paper desk trades his pot, 234,000 pounds."""
     assert Decimal(234_000) == command.CAPITAL
+    assert Decimal(9_360) == command.CAPITAL * Settings(command.CAPITAL).day_loss
