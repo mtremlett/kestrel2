@@ -295,7 +295,7 @@ def test_a_zoo_rules_stop_is_two_atrs_under_the_price_and_never_under_the_ten_pe
     )
 
 
-def test_the_desks_one_atr_is_the_mean_true_range_with_gaps_and_refuses_a_short_line() -> None:
+def test_the_desks_atr_is_the_mean_true_range_of_its_window() -> None:
     flat = [Bar(ON, *(Decimal(100),) * 4, 9)] * 23
     wide = [Bar(ON, Decimal(100), Decimal(101), Decimal(99), Decimal(100), 9)] * 23
     assert orders.atr(PLAIN, wide, 14) == orders.atr(PLAIN, wide, 22) == 2
