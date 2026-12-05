@@ -4,8 +4,10 @@ filter are read. (Each catalogue row against its Python rule: test_lab_spec_blin
 from __future__ import annotations
 
 import copy
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
+from types import FrameType
 from typing import Any
 
 import pytest
@@ -97,6 +99,29 @@ def test_a_named_size_block_sizes_the_buy_and_a_row_without_one_names_none() -> 
     assert rule.shares(Decimal(1000)) == 71  # the sizing block's own known answer
     with pytest.raises(ValueError, match="names no size"):
         SpecRule(Spec.parse(ROW)).shares(Decimal(1000))
+
+
+def test_the_desk_engine_steps_a_bar_without_rebuilding_its_state() -> None:
+    """A bar calls each of the rule's six blocks' `see` once and nothing else: no table of the
+    places, list of the filters or arithmetic built per bar (counted, never timed)."""
+    row = _row(filters=["close_above_average", "no_filter"], size="volatility_size")
+    del row["filter"]
+    row["params"] = {**ROW["params"], "size": {"n": 2}, "filters": [{"n": 2}, {}]}
+    rule, calls, step = SpecRule(Spec.parse(row)), [], SpecRule.step.__code__
+
+    def called(frame: FrameType, event: str, arg: Any) -> None:
+        if event == "call" and frame.f_back is not None and frame.f_back.f_code is step:
+            calls.append(frame.f_code.co_name)
+        elif event == "c_call" and frame.f_code is step:
+            calls.append(arg.__name__)
+
+    for close in (10, 12):
+        price = Decimal(close)
+        bar = Bar(date(2020, 1, close), price, price, price, price, 1)
+        sys.setprofile(called)
+        rule.step(bar, holding=False)
+        sys.setprofile(None)
+    assert calls == (["see"] * 6 + ["__exit__"]) * 2  # the arithmetic left, never rebuilt
 
 
 def test_the_filter_forbids_a_buy() -> None:

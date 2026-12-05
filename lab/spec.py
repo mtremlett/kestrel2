@@ -30,7 +30,7 @@ from typing import Any, ClassVar
 from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, RANGES, Declared, Timeframe
-from lab.block_base import Block, Kind, Param
+from lab.block_base import Kind, Param
 from lab.blocks import BLOCKS, SIZES
 
 PLACES = tuple(kind.value for kind in Kind if kind is not Kind.SIZE)  #: the places that decide
@@ -275,27 +275,31 @@ class SpecRule:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
 
     def __init__(self, spec: Spec) -> None:
-        self._blocks: dict[str, Block] = {
-            place: BLOCKS[getattr(spec, place)].make(**spec.params[place]) for place in PLACES
-        }
-        if spec.size is not None:
-            self._blocks["size"] = SIZES[spec.size[0]].make(**spec.size[1])
+        self._entry, self._exit, self._stop, self._filter = (
+            BLOCKS[getattr(spec, place)].make(**spec.params[place]) for place in PLACES
+        )
+        self._size = None if spec.size is None else SIZES[spec.size[0]].make(**spec.size[1])
         self._filters = tuple(BLOCKS[name].make(**params) for name, params in spec.filters)
+        self._arithmetic = localcontext(ARITHMETIC)  #: entered each bar, built once
 
     def step(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next bar after its close: whether to be in the market from here."""
-        with localcontext(ARITHMETIC):
-            fired = {place: block.see(bar, holding) for place, block in self._blocks.items()}
-            allowed = [block.see(bar, holding) for block in self._filters]  # each sees every bar
-        if holding:
-            return not (fired["exit"] or fired["stop"])
-        return fired["entry"] and fired["filter"] and all(allowed)
+        """Shown the next bar after its close: whether to be in the market from here. Every
+        block sees every bar, in place order, and nothing is built per bar."""
+        with self._arithmetic:
+            entry, leave = self._entry.see(bar, holding), self._exit.see(bar, holding)
+            leave = self._stop.see(bar, holding) or leave
+            allowed = self._filter.see(bar, holding)
+            if self._size is not None:  # it reads the bars; its answer is never read
+                self._size.see(bar, holding)
+            for block in self._filters:
+                allowed = block.see(bar, holding) and allowed
+        return not leave if holding else entry and allowed
 
     def shares(self, risk: Decimal) -> int:
         """Shares a buy at the last close takes for this much risk, by the spec's SIZE block."""
-        if "size" not in self._blocks:
+        if self._size is None:
             raise ValueError("this spec names no size block")
-        return self._blocks["size"].shares(risk)
+        return self._size.shares(risk)
 
 
 def ratio_bars(counts: Mapping[date, tuple[int, int]]) -> tuple[Bar, ...]:
