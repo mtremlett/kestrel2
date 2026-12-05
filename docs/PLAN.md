@@ -2958,7 +2958,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
-- [ ] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
+- [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome
       (goals.py) times each landed box's steps from the runner's own logs: READY -> first session, each session's minutes,
       gaps between sessions, PR open -> check done, -> blind APPROVE, -> picked, -> merged, -> ticked; median and p90 per
