@@ -21,7 +21,7 @@ def test_a_strategy_and_its_market_give_both_figures_and_the_difference() -> Non
     found = holding.beside(verdict, bars, line, bars, POUND, TEN_K)
     #: the one trade: 192 shares bought at 2054.40 and stopped at 1797.12, at the desk's rates
     bought, sold = Decimal("2054.40"), Decimal("1797.12")
-    paid = _charged(6, bought, sold, stopped=True).total
+    paid = _charged(bought, sold, stopped=True).total
     assert found.strategy == (sold - bought - paid) / 10_000
     #: 199 shares bought at the first open, 10, and sold at the last close, 9.40
     costs = sum(
