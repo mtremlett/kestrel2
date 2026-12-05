@@ -17,7 +17,7 @@ from desk import venues
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, ladder_parts, published, reproduce, rung, verdict
+from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
 from lab.cell import Cell
 from lab.published import Case, Published
 from lab.published_epon import EPONYMOUS_PUBLISHED
@@ -157,6 +157,30 @@ def test_nothing_is_called_a_reproduction_that_could_not_be_one(
         with pytest.raises(ValueError, match=why):
             replace(figure, **wrong)
     assert replace(figure, strategy="faber_tactical").strategy  #: an eponymous rule is on file
+    #: a market of a bar a month (Faber's, R-RUNGS-56): its calendar is every month, each bar on
+    #: its first day; a month with no bar is refused by its date, and so is a daily reading of it
+    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
+    months = tuple(
+        replace(bar, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, bar in enumerate(closes)
+    )
+    faber = Figure(
+        "faber_tactical",
+        "Faber",
+        shiller.LINE,
+        months[0].day,
+        months[-1].day,
+        Fill.CLOSE,
+        (Stated(Measure.TRADES, Decimal(1), Decimal(0)),),
+        Hand.AUTHOR,
+        monthly=True,
+    )
+    assert reproduce.reproduce(faber, months).reproduced
+    for unread, held, day in (
+        (faber, months[:13] + months[14:], months[13].day),
+        (replace(faber, monthly=False), months, months[0].day),
+    ):
+        with pytest.raises(ValueError, match=f"days of SPXTR.*the first {day}"):
+            reproduce.reproduce(unread, held)
     #: every figure on file is of a rule on file; and code that is not the published rule
     #: reproduces nothing
     on_file = {*published.PUBLISHED, *EPONYMOUS_PUBLISHED}
