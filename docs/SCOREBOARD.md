@@ -332,6 +332,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3278 money-heat-cap: the 3% open-risk test (`risk.open_risk_limit`) built and pinned; gate wiring still open.|
 
 ### DATA
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
