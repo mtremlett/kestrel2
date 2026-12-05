@@ -577,7 +577,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
       and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
       box's one step: its check, written first, pins that a polled round at its floor asks every line of
-      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku)
+      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku. Remains after #3283 (check passes, no product change): the 90 live streams, the port-4002 ramp, daily bars for every ticker (the box after EPON); the four iShares funds' ISA status)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [ ] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
       streamed live, 1-minute bars built from quotes, and the polled rates raised from their floors only as far as
