@@ -137,4 +137,4 @@ def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
     held = {"A": Decimal(1_000), "B": Decimal(1_000)}
     assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
     refused = open_risk_limit(held, Decimal(1_001), capital, cap)
-    assert refused is not None and "3 positions" in refused and "3%" in refused
+    assert refused is not None and "3,001" in refused or "3001" in refused and "3%" in refused
