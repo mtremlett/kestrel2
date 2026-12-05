@@ -16,7 +16,9 @@ PLACE = 3  #: what is sent that is no question: an order
 CANCEL = 4  #: what is sent that is no question besides an order: a cancel
 #: The broker's words for an order it will not work again: cancelled, or done.
 GONE = frozenset({"Cancelled", "ApiCancelled"})
-OVER = GONE | {"Filled"}
+ENDED = GONE | {"Filled"}
+#: Over for the cancel question: a PendingCancel order has its cancel asked already.
+OVER = ENDED | {"PendingCancel"}
 
 
 class Stop(NamedTuple):
@@ -76,7 +78,7 @@ def moved(listed: Listing, held: Decimal, stops: Sequence[Resting], level: Decim
 
 
 def told(
-    wire: BinaryIO, numbers: Collection[str], door: paper.Door, states: Collection[str] = OVER
+    wire: BinaryIO, numbers: Collection[str], door: paper.Door, states: Collection[str] = ENDED
 ) -> Iterator[tuple[str, str, str | None]]:
     """What the gateway says, for as long as it is read, of orders of the desk's own by their
     numbers: a state one stands in (its number, the state, None), or a notice of one (its
