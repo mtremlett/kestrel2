@@ -789,3 +789,9 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - thirds trigger on the prior close, fill at the next open (money-take-profit-thirds, #3313)
 - Options: (a) in-session high at the 1R/2R level; (b) prior close, market sale at the next open. Taken (b): the engine fills market sales at the open, no look-ahead. Wiring withheld rather than re-pinning the golden run (30 to 54 fills) outside the claim (A8).
+
+### 2026-12-05 - his release lifts the fall halt as a one-date file (money-fall-release, #3325)
+- Options: (a) a halt-ledger entry (needs halt.py, outside the claim); (b) a settings field (needs a deploy to lift); (c) a one-date file `fall_release.txt` in the records folder. Taken (c): he can write it with no deploy (his standing ruling 13 Nov, "please always go with recommended"). The date is read stripped, a bad date raises naming the file, a release dated after the day lifts nothing (no look-ahead). The zoo's standing keeps a fall of 0. Remains: reading the live fall (about 966 of 1,500) before the first trading day; wiring into halt.py is optional.
+
+### 2026-12-05 - one line's order fault is chosen by its symbol, registration held back (money-incident-one-line-orders, #3332)
+- Options for the night: (a) keyed by date (never met a buy, rounds buy on very few dates); (b) three buys faulted on one night; (c) chosen by the faulted line's symbol (crc32). Taken (c). A suspended order is cancelled by the broker at once (a day order lapsing). Registration in incidents.DRAWN is held back rather than tuning seeds or the test's event slice (a special case, A2): registering reshuffles the draw and world 3's sound night breaks on one_line_prices ("no USD rate kept for 2024-11-11"). Box stays open.
