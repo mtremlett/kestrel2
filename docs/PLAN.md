@@ -1400,7 +1400,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Re-carded (coordinator 666, 5 Dec 05:3x): #3279 stopped under A8 after two blind-review BLOCKs on one wall; the third sale needs its dated session, so `restop.move` takes the day and its three callers (desk/day.py, desk/rounds.py, desk/bar_rounds.py) are claimed with their tests; Refused as well as Stopped is caught per line (pattern 20); a third re-sent as `<id>-r1` (pattern 25) counts as sold once. Start from lane/money-1205-051012-s4 (f8a8bdc2)
       Step done (#3313, 08:00 Sat 5 Dec): `restop.move` sells the thirds and raises the stop to the buy when handed bars, settings, a refused list and the day; no caller hands them yet. Remains (coordinator 698, 08:1x: the old check passes on main, so it now names the remaining step's gate): desk/rounds.py, desk/bar_rounds.py and desk/day.py pass the line's bars, the settings, the day and a refused list, and each refused sale is told in the round's words, one line never stopping another (pattern 20)
       Claim widened (coordinator 707, 5 Dec 09:1x): the 08:39 run (branch lane/money-1205-083944-s8) wired desk/day.py and the golden run moved from 30 to 54 fills, its file unclaimed, so it reverted and ended BLOCKED; tests/scenes/test_scenes.py and docs/DECISIONS.md are claimed, the golden re-pinned with its plain-English reason (the thirds' sales are new fills; desk approves, his 22 Nov). Its blind review's findings are the next run's steps: date each sale with the decision session (`_fit`'s `last`), send it through `day._send` so the order cap counts it, catch Refused per line with a `tell`, filter the intraday bars by venue, test through `placing.Paper`
-      {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
+      {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, desk/simcity_fills.py, tests/unit/test_simcity_fills.py; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
 - [x] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
@@ -1408,12 +1408,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Claim widened again (coordinator 642, 5 Dec 02:4x): the 01:39 run (branch lane/money-1205-013910-s10, cb9c0ee6) raised the rates and ended BLOCKED on test_day.py and test_book_conformance.py, whose pinned costs follow the rate, and it edited test_book.py; all three claimed. Its carry rewrote whole files' line endings (test_book.py 1300 lines, 10 real): the next run commits only the real lines
       Held (coordinator 647, 5 Dec 04:0x): #3263 (branch lane/money-1205-031746-s10) is right and red only in RUNGS' and PAPER's tests, 17 of them, which pin figures at the old rate; those lanes make them follow the rates first (rungs-tests-follow-rates, paper-pnl-follows-rates), then this box re-runs on #3263's branch, merged with main
       {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates, rungs-tests-follow-rates, rungs-paid-edge-any-cost, paper-pnl-follows-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
-- [ ] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
+- [x] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
       501, his 14:0x "rungs must be best in class and all ready before we start ladder testing with the epon set"): the
       desk's schedule is IBKR UK fixed pricing (desk/orders_parts.py:33) and a dollar-quoted London line pays the 3-pound
       minimum as 3 of its own currency. Gate, written first: a London buy priced on the Tiered schedule, and a dollar
       London line's minimum charged as 3 pounds at the day's rate
-      {id: money-fees-tiered; files: desk/orders_parts.py, desk/orders.py, tests/unit/test_orders.py, docs/DECISIONS.md; after: money-cost-not-below-measured; check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds}
+      Claim widened (chat 504, 5 Dec 10:3x): the schedule moved London costs pinned in 12 test files (book, day, pnl, the lab's rung, stress, holding, ladder, spec, market and golden, the golden scene); each follows the schedule or, a world worked by hand at 3 pounds, is judged at test_orders.FIXED; the golden re-pinned with its reason. A dollar line's minimum is its published 1.70 dollars; the venue's pound-defined fees are charged at the day's rate (DECISIONS)
+      {id: money-fees-tiered; files: desk/orders_parts.py, desk/orders.py, tests/unit/test_orders.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_book_conformance.py, tests/unit/test_day.py, tests/unit/test_pnl.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_holding.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_market.py, tests/unit/test_lab_rung_golden.py, tests/scenes/test_scenes.py, docs/PLAN.md; after: money-cost-not-below-measured; check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds}
 - [x] **The Mansfield rule's US index is read from the references** (DATA's request 65 of 22 Nov in STATUS, #1634;
       coordinator 551: held 12 days in no lane's book, so data-isa-twins, stamp duty and lifecycle could not finish):
       desk/trend.py names SPY as the US index line (INDEX); SPY and QQQ leave LINES and stay only in lines.REFERENCE, so
@@ -2319,7 +2320,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Met by #2778 (95c9edb9, blind review APPROVE): the pre-flight passes on the store, 41,200 cells; 137 lines
       whose holes no source holds are left out and named (AMCR's two pre-listing days among them)
       {id: rungs-epon-gaps; files: lab/ladder_preflight.py, lab/market.py, tests/unit/test_lab_folds.py, docs/DECISIONS.md; check: tests/unit/test_lab_folds.py::test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule}
-- [ ] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
+- [x] **EPON reads the lines it was judged ready on, never the grid's** (coordinator 708, Sat 5 Dec 10:1x; chat 504's
       O291, by rule: rungs-epon-first says "before any grid exploration", data-full-universe says "once the grid's
       first pass works"). SET EPON reads every line the research store holds (`lab/ladder_set_epon.py`), so #3158's
       1,481 RUSSELL lines (for the grid) entered EPON overnight: its pre-flight on e04a7741 refuses 42,855 unnamed
@@ -2327,6 +2328,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       EPON's lines are the held lines less `universe.RUSSELL`, one named home; no hole is judged around (the
       greenkeeper still fills the RUSSELL lines for the grid, O290). Lands before the gate closes: a lab/ landing
       ends a running set. Gate, written first: a planted store holding a RUSSELL-only line yields no EPON cell for it
+      Met by #3339: `ladder_set_epon.GRID` (= `universe.RUSSELL`) is left out of `store`'s held lines, so EPON, its
+      pre-flight and every set reading `store` see the lists EPON was judged ready on; grid-trawl-pass lifts it
       {id: rungs-epon-lines; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_epon.py::test_a_line_only_the_russell_list_holds_is_never_an_epon_cell}
 - [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
@@ -2461,7 +2464,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
         (coordinator 686, Sat 5 Dec 07:1x: #3288 met the old check, the engine's half; the RSI's bounded numbers, exact or loud in every decision, Stoch RSI's equal window included, are now the check)
         {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision}
-  - [ ] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
+  - [x] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
         run 07:48-08:12, after #3315 landed, built RSI_MOMENTUM_EMA and its six-row check passing, but the variants
         test took 111 s of its 80 on the PC, most of it in the RSI, computed twice per setting, once to buy and once to
         sell; its branch lane/rungs-1205-074848-s2 holds the row). Same answers exactly: no golden, known-answer or

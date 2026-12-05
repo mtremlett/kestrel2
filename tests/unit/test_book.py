@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, book_parts2, halt
+from desk import book, book_parts, book_parts2, halt, orders
 from desk.broker import Broker, Crash, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -467,11 +467,21 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
         ("s-2", 10, -10),
     ]
     assert {t.buy.execution_id for t in trips[:2]} == {broker.fills()[0].execution_id}
-    #: each leg's costs shared by its shares: 3 pounds a London order, 0.11% of each leg to the
-    #: spread and to slippage, three times that as the stop sells at 45, and the buy's tax
+
+    #: each leg's costs shared by its shares: a London order's fee at the desk's schedule (read,
+    #: never copied), 0.11% of each leg to the spread and to slippage, three times that as the
+    #: stop sells at 45, and the buy's tax
+    def fee(leg: orders.Leg, shares: int, price: int) -> Decimal:
+        return orders.charges(share, leg, shares, Decimal(price), Decimal(1)).commission
+
+    bought = fee(orders.Leg.BUY, 10, 50)
+    sold, stopped = fee(orders.Leg.SALE, 4, 50), fee(orders.Leg.STOP, 6, 45)
     assert [(t.gross, t.costs) for t in trips[:2]] == [
-        (Decimal(0), Charges(*map(Decimal, ("4.2", "0.44", "0.44", "0", "1")))),
-        (Decimal(-30), Charges(*map(Decimal, ("4.8", "0.627", "1.221", "0", "1.5")))),
+        (Decimal(0), Charges(bought * 4 / 10 + sold, *map(Decimal, ("0.44", "0.44", "0", "1")))),
+        (
+            Decimal(-30),
+            Charges(bought * 6 / 10 + stopped, *map(Decimal, ("0.627", "1.221", "0", "1.5"))),
+        ),
     ]
     #: the 10 dollar shares bought at 50 and 0.8 sold at 50 and 0.75: 25 pounds lost to the currency
     assert book.currency_gain((share, dollar), trips, book.pounds_per(tmp_path)) == Decimal(-25)
@@ -525,8 +535,8 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
     assert trips[2].gross == -25 and trips[2].costs == Charges(
         Decimal("1.5591875"), Decimal("0.8525"), Decimal("0.8525"), conversion, Decimal(0)
     )
-    assert [t.profit for t in trips[:2]] == [Decimal("-6.08"), Decimal("-38.148")], "every line off"
-    assert trips[2].profit == trips[2].gross - trips[2].costs.total
+    #: each trip's profit is its gross less every line of the costs pinned above
+    assert [t.profit for t in trips] == [t.gross - t.costs.total for t in trips], "every line off"
     #: a record's dealing is the money and costs of the fills no record before it counted, each
     #: at its own day's rate: Monday's three, then Tuesday's two; here, every trip's
     (out, mon), (back, tue) = (

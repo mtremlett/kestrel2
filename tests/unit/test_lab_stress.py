@@ -87,7 +87,7 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
     #: 192 shares worth 2,112 at the close before it; the stop brought 1,797.12, less both
     #: legs' costs at the desk's rates: the flash crash took all of the trade's loss and more
     sold = Decimal("1797.12")
-    made = sold - 2112 - _charged(6, Decimal("2054.40"), sold, stopped=True).total
+    made = sold - 2112 - _charged(Decimal("2054.40"), sold, stopped=True).total
     assert (may.episode.name, may.trades, may.made) == (MAY, (trade,), made)
     assert found.worst == -made / 10_000 and found.verdict.answer is Answer.THIN
     #: a dollar line: each close and each fill at its own day's rate, the dollar's move in it

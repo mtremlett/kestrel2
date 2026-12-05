@@ -17,6 +17,7 @@ import pytest
 from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
 from test_lab_rung import _walk
+from test_orders import FIXED
 
 from desk import command, keeper, orders, orders_parts
 from desk.command import CAPITAL, POUND
@@ -97,16 +98,18 @@ def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
     at_capital(monkeypatch, POT)
 
 
-#: The spread and slippage a side that a calibrated world's figures were worked at (13 Nov to
-#: 5 Dec): like POT, such a world is judged at them whatever the desk's, so its pinned verdict
-#: still shows a drift in the judge; the desk's own rates are held by the planted edges below.
+#: The costs a calibrated world's figures were worked at (13 Nov to 5 Dec): 0.05% a side spread
+#: and slippage, and IBKR's fixed London plan (test_orders.FIXED). Like POT, such a world is
+#: judged at them whatever the desk's, so its pinned verdict still shows a drift in the judge;
+#: the desk's own rates and fees are held by the planted edges below and the rung's own tests.
 CALIBRATED_RATE = Decimal("0.0005")
+CALIBRATED_COSTS = {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE, "FEES": FIXED}
 
 
 @pytest.fixture
-def calibrated_rates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A world whose pinned figures were worked at CALIBRATED_RATE is judged at it."""
-    rated(monkeypatch, {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE})
+def calibrated_costs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A world whose pinned figures were worked at CALIBRATED_COSTS is judged at them."""
+    rated(monkeypatch, CALIBRATED_COSTS)
 
 
 def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
@@ -115,8 +118,8 @@ def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
     rated(monkeypatch, {name: getattr(orders_parts, name) * times for name in names})
 
 
-def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, Decimal]) -> None:
-    """Spread and slippage a side at the rates given, in the one home and where orders read it."""
+def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, object]) -> None:
+    """The cost figures given by name, in their one home and where the orders read them."""
     for module in (orders, orders_parts):
         for name, rate in rates.items():
             monkeypatch.setattr(module, name, rate)
