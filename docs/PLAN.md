@@ -2004,6 +2004,17 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
+      grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
+      row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
+      #3356, #3364), so it ran 80.1, 81.2 and 83.5 s on #3358, #3359 and #3377 (34-70 s before) and reddens PRs that
+      never touched it, #3377 (money-simcity-gap-stops, Monday) among them. The test is parametrized by catalogue row,
+      each row's held variants under its own share of the 80 s (80 s over today's held rows: no bound looser, A3),
+      every variant still held (coverage unchanged, B2), and a guard that the parametrized rows equal the catalogue's
+      rows with ranges (zweig_breadth_thrust excepted, as today), so a new row is held the day it lands. Model: sonnet.
+      Gate, written first: a planted catalogue row missing from the parametrized list fails, and the per-row bounds sum
+      to at most 80 s
+      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
