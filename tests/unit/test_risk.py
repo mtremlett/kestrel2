@@ -159,3 +159,6 @@ def test_the_gate_refuses_a_buy_past_three_percent_open_risk_and_lets_a_sale_thr
         orders.gate(buy, wide, {}, risk=held)
     sale = Sale("s-A", Line("A", "LSE", "GBP", 1), 5)
     orders.gate(sale, wide, {"A": 5}, risk=held)
+    dear = Order("o-U", Line("U", "US", "USD", 1), 3_000, Decimal(1), Decimal(2), Decimal("0.5"))
+    with pytest.raises(Refused, match="open risk"):  #: 1,500 dollars at 2 pounds each is 3,000
+        orders.gate(dear, wide, {}, risk={"A": Decimal(1)})
