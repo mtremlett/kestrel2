@@ -20,16 +20,17 @@ def row(rule: str, line: str = "VUKE", passed: bool = True) -> dict[str, object]
 
 def test_the_agate_is_judged_in_percent_of_the_capital() -> None:
     rows = [row("a"), row("a", "SPY"), row("b"), row("c"), row("d", passed=False)]
-    assert Decimal(100) / CAPITAL * 100 == feasibility.TARGET  # read: 0.0427% on 234,000
-    at = [Earned("a", CAPITAL * Decimal("0.0005") * 30, 30, CAPITAL)]  # 0.05% a day
-    result = feasibility.measure(rows, at)
-    assert (result.passed, result.per_day) == (("a", "b", "c"), Decimal("0.05"))
+    assert f"{feasibility.TARGET:.4f}" == "0.0427"  # £100 a day of 234,000
+    small = Earned("b", Decimal(600), 30, Decimal(10_000))  # £20 a day: 0.2% of its own
+    assert small.per_day == Decimal("0.2")
+    alone = feasibility.measure(rows, [small])  # but £20 of the desk's £100 asked
+    assert alone.short == ("0.0085% a day, 0.0427% asked",)
+    at = Earned("a", CAPITAL * Decimal("0.0005") * 30, 30, CAPITAL)  # 0.05% of CAPITAL
+    result = feasibility.measure(rows, [at, small])  # £137 a day of 234,000
+    assert (result.passed, f"{result.per_day:.4f}") == (("a", "b", "c"), "0.0585")
     assert result.feasible
-    half = Earned("a", CAPITAL * Decimal("0.0005") * 15, 30, CAPITAL / 2)  # follows capital
-    assert half.per_day == Decimal("0.05")
     short = feasibility.measure([row("a")], [Earned("a", CAPITAL * Decimal("0.0004"), 1, CAPITAL)])
-    asked = f"0.0400% a day, {feasibility.TARGET:.4f}% asked"  # 0.0427% on 234,000
-    assert short.short == ("1 rules passed, 3 asked", asked)
+    assert short.short == ("1 rules passed, 3 asked", "0.0400% a day, 0.0427% asked")
 
 
 def test_a_rule_with_a_rung_unrun_is_not_passed() -> None:

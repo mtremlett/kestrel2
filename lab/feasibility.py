@@ -8,10 +8,11 @@ however many lines it passed on. Three are asked before paper (`NEEDED`).
 THE NUMBER (his ruling O233, 4 Dec: "measure each strategy by its percentage return"). Each
 passed rule is given with the pounds it made after every cost over a number of trading days
 and the capital it used (measured facts of its tape, never a guess here). Its percent a day is
-that as a percent of its capital over those days, so its figure follows the capital; the
-number is their sum, each rule once. Rules that earn on the same days are one bet, so the sum
-is the most the set can say, and the verdict is read on it: FEASIBLE only with three passed
-rules and a sum at the A-GATE's percent a day (`TARGET`: its £100 a day over the desk's one
+that as a percent of its capital over those days, so its figure follows the capital. The
+set's number is the desk's: each rule's pounds a day, summed once each, as a percent of the
+desk's one `CAPITAL` (a percent of a smaller capital is never summed as the desk's). Rules
+that earn on the same days are one bet, so the sum is the most the set can say, and the
+verdict is read on it: FEASIBLE only with three passed rules and a sum at the A-GATE's percent a day (`TARGET`: its £100 a day over the desk's one
 `CAPITAL`, read, never a second number); otherwise it says which is short. It is a ceiling on
 what paper can show, never a promise of it.
 """
@@ -48,17 +49,22 @@ class Earned:
             raise ValueError(f"{self.rule}: capital must be above nothing, got {self.capital}")
 
     @property
+    def pounds_a_day(self) -> Decimal:
+        """Net pounds a day over its days."""
+        return self.pounds / self.days
+
+    @property
     def per_day(self) -> Decimal:
         """Net return a day over its days, as a percent of the capital it used."""
-        return self.pounds / self.capital * 100 / self.days
+        return self.pounds_a_day / self.capital * 100
 
 
 @dataclass(frozen=True)
 class Feasibility:
-    """The count of passed rules, the summed pounds a day, and what is short of the ask."""
+    """The count of passed rules, the desk's percent a day, and what is short of the ask."""
 
     passed: tuple[str, ...]  #: the ladder-passed rules, each once, in the order met
-    per_day: Decimal  #: the sum of their net percents a day
+    per_day: Decimal  #: their summed net pounds a day, as a percent a day of `CAPITAL`
     short: tuple[str, ...]  #: what is missing, in words; empty when feasible
 
     @property
@@ -83,7 +89,7 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
         raise ValueError(f"records for rules the ladder has not passed: {', '.join(stray)}")
     if len(set(names)) != len(names):
         raise ValueError(f"two records for one rule among: {', '.join(names)}")
-    per_day = sum((one.per_day for one in earned), Decimal(0))
+    per_day = sum((one.pounds_a_day for one in earned), Decimal(0)) / CAPITAL * 100
     short: list[str] = []
     if len(passed) < NEEDED:
         short.append(f"{len(passed)} rules passed, {NEEDED} asked")
