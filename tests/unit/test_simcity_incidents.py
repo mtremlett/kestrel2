@@ -732,7 +732,7 @@ def test_a_cancel_the_broker_holds_as_pending_never_stops_the_desk_and_without_t
     event = ((simcity_incidents.PENDING, simcity_incidents.pending_cancel),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    waiting = placing.GONE | {"Filled", "PendingCancel"}  #: the fix: pending is not working (placing_parts)
+    waiting = placing.GONE | {"Filled", "PendingCancel"}  #: the fix: pending is not working
     monkeypatch.setattr(placing, "OVER", waiting)
     result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.PENDING not in str(result.broken)
