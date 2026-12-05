@@ -9,9 +9,8 @@ import pytest
 from test_conformance import ID, MON, PRETEND, _run, _world
 
 from desk import conformance, ended
-from desk.command import CAPITAL
 
-SIZE = int(CAPITAL / 5 // 110)  # the shares the stop sells, whatever the pot
+SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
 TAPE = (  # step 5 of the 16 November US tape: the real fill and IBKR's reason
     f"done; fills: {ID.format(3)}-stop -{SIZE} at 159.13; held: none; stops: none",

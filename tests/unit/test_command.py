@@ -503,3 +503,8 @@ def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_mas
     answers.update({tp.CANCELS: tp.GONE})
     assert _run(tmp_path, SUNDAY, "--rehearse") == 1
     assert "left working, now cancelled: ('a', 'f')" in capsys.readouterr().out
+
+
+def test_the_paper_capital_is_his_pot_of_234000() -> None:
+    """His ruling of 4 Dec (DECISIONS, O233): the paper desk trades his pot, 234,000 pounds."""
+    assert Decimal(234_000) == command.CAPITAL
