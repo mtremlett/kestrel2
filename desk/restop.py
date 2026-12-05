@@ -193,7 +193,7 @@ def _profits(
             sale = Sale(sending, named[symbol], third - done, day)
             new = broker.report(sending) is None
             sent = day_send._send(root, broker, sale, settings, tell, None, round_=round_)
-            round_ += [sent] * new
+            round_ += [sent] * (new or sent.order_id != sending)  #: a re-send (`-r1`) is new
             if sent.filled < third - done:
                 break
         _breakeven(root, broker, kept, symbol, order_id, at, third)

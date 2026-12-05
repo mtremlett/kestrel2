@@ -3785,13 +3785,15 @@ Two more choices. The seed's luck: a yearly Sharpe measured on 13 years has a sp
 The noise kit's planted t follows the same line and the desk's rates: the first rung's mean t on it is a straight line, 1.280 + 744.7 x the gain a bar - 262.2 x (half the spread + the slippage), measured outside the tree on 200 seeds the test never uses (5000 to 5199) at each of 20 points (gains of -0.2% to 0.5% a bar at 1, 2 and 4.4 times the rates), fitted to within 0.08 of every point; the test plants t of 1 to 4 from it at the desk's rates and at twice them. Driven (A7): the gain worked with half the rates' term at doubled rates is caught (`not the t planted`, the t of 4 found 3.58).
 Check: tests/unit/test_lab_rung_known_answer.py::test_the_known_answers_hold_at_doubled_cost_rates
 
-## 2026-12-05 - The rounds take each holding's thirds; the backtest's day waits for SimCity's replay (money-take-profit-thirds)
+## 2026-12-05 - The rounds take each holding's thirds; the fills replay reads the first stop; the backtest's day waits (money-take-profit-thirds)
 His ruling (26 Nov 13:30, R-RUNNER-545, "TP1/TP2/TP3 take-profits") was built in `desk/restop.py` and run by no caller. The daily
 round and the intraday round now hand `restop.move` the bars they decided on, the room, the step's answers (the one order cap)
 and that session; each third is dated it as `placing.Paper` asks and goes by `day_send._send` with the round's tell. Handing
 `day.run` (the backtest) the same moved the golden run (30 to 54 fills, profit 294.30 to -141.77: the ratchet alone 40 and
-264.23) and turned SimCity red: `simcity_fills.replay` reads a buy's `-stop` level as the stop it was bought with, and a stop
-raised to the trail or the buy price is no longer that. Options: edit SimCity's replay here (refused: outside the box's claim,
-pattern 21, canon A8), or land the rounds, which is what the paper desk trades, and card the backtest's day with SimCity's
-files claimed (chosen: money-thirds-backtest). Until it lands the backtest's day sells no third: it is not the paper desk's.
+264.23) and turned SimCity red: its world's promises pin the old fills. The paper desk's own nightly replay (`fills-replay`,
+`python -m desk.simcity_fills`) read a buy's `-stop` as the stop it was bought with, and the rounds now raise it (trail, buy
+price): so the replay now reads a raised stop's first as the fill less its R (`<id>-risk`), and names one with no R kept
+(blind review, claim widened to its two files). Options for the backtest: wire it here with SimCity's promises (refused:
+outside the claim, pattern 21, canon A8), or land the rounds, which are what the paper desk trades, and card the backtest's
+day (chosen: money-thirds-backtest). Until it lands the backtest's day sells no third: it is not the paper desk's (B2 owed).
 Check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one

@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from desk import book, day, intraday, placing, restop, venues
@@ -69,7 +70,8 @@ def _intraday(
     if said[False] or said[True]:
         first, today = len(placed), now.date()  #: the thirds by the venue's lines fit to decide on
         fit = _fit(desk.held(today), venue, today)[0]
-        restop.move(desk.root, broker, TRADED, fit, desk.room, placed, today)
+        told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
+        restop.move(desk.root, broker, TRADED, fit, desk.room, placed, today, told)
         said[False] += [
             f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in placed[first:]
         ]

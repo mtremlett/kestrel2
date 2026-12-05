@@ -91,10 +91,19 @@ def _one(
         )
     if order.quantity != f.quantity:
         return differs("size", f.quantity, order.quantity)
-    level = stops.get(f"{f.order_id}-stop")
-    if level is not None and level != (due := orders.stop_under(line, f.price)):
+    level, due = _first(f, stops), orders.stop_under(line, f.price)
+    if level is not None and level != due:
         return differs("stop", level, due)
     return []
+
+
+def _first(f: Fill, stops: Mapping[str, Decimal]) -> Decimal | str | None:
+    """The stop a buy was bought with: its kept level, or, raised since (restop marks it
+    `<id>-trail`), the fill less its R (`<id>-risk`); a raised one with no R kept is named."""
+    if f"{f.order_id}-trail" not in stops:
+        return stops.get(f"{f.order_id}-stop")
+    risk = stops.get(f"{f.order_id}-risk")
+    return "raised, its first stop not kept" if risk is None else f.price - risk
 
 
 def main(env: Mapping[str, str] = os.environ) -> int:
