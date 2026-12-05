@@ -210,8 +210,8 @@ def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
 
 
 def test_two_faint_walks_land_either_side_of_the_bar_at_the_desks_rates() -> None:
-    """Pinned at today's rates, never re-run at others (R-RUNNER-592): 1.999 fails, 2.03 passes."""
-    faint, just = _judge(_walk(58, 0.006), -1), _judge(_walk(20, 0.006), -1)
+    """Pinned at today's rates, never re-run at others (R-RUNNER-592): 1.997 fails, 2.006 passes."""
+    faint, just = _judge(_walk(29, 0.006), -1), _judge(_walk(68, 0.006), -1)
     assert faint.t is not None and Decimal("1.99") < faint.t < rung.T_PASS, faint.t
     assert faint.answer is Answer.FAIL and not faint.passed
     assert just.t is not None and rung.T_PASS < just.t < Decimal("2.03") and just.passed, just.t
