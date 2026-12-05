@@ -70,7 +70,7 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
         assert (few.answer, few.line, few.wide, few.days) == (Answer.THIN, None, None, 0)
     #: the bar sits between these two, and the lesser of the two excesses is the one judged;
     #: their t's, a hair either side of 2, were worked at CALIBRATED_RATE, so they are judged at it
-    rated(monkeypatch, CALIBRATED_RATE)
+    rated(monkeypatch, {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE})
     faint, just = (
         _against(_walk(24, 0.0035), _rising(100)),
         _against(_walk(27, 0.004), _rising(100)),
