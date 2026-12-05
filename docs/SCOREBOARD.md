@@ -323,6 +323,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3136 money-one-line-fault: unpriced-line fault landed, box stays open. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3130 money-drawdown-stop: 15% fall gate and its alert on one figure, golden re-pinned, PEAK_FALL retired. |
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3159 money-incident-one-line-prices: two of three nights built and green, unregistered; box open. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3196 money-simcity-gap-stops: the gap-limit half pinned by a test over worlds 0-2; world 6's gap-through did not reproduce on 20 fixture worlds, cause unproven, no box ticked. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3190 money-zoo-stops step 4: zoo daily buys rest 2 ATR(14) stops with the 10% floor, never loosened; blind review APPROVE; the five-minute rules and chandelier remain. |
 
 ### DATA
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.

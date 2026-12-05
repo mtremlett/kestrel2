@@ -787,3 +787,11 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-04 - one-line prices incident lands unregistered (money-incident-one-line-prices, #3159)
 - Options: (A) land the module and test unregistered, the largest green step (taken); (B) register it and lower EVENTFUL in desk/simcity.py or change a seed (refused: outside the claim, a relabel is forbidden).
 - Why: registering with the 13 drawn leaves four scenarios "never happened" in the 14-month world (seed 7, one in EVENTFUL=8 mornings). Asked as R-MONEY-89.
+
+### 2026-12-05 - the zoo's daily buy rests 2 ATR(14), the 10% a floor (money-zoo-stops step 4, #3190)
+- Options: (a) change `stop_under` for all callers; (b) a zoo-only `orders.zoo_level` whose floor is `stop_under`. Taken (b), his 3 Dec "correlate to ATR instead of blind 10%?" and coordinator 579: the RUNGS stop study never moves.
+- A first blind review blocked on a misreading (book._place writes order.stop to stops.csv at send, so restop keeps the zoo level on its first call); the test now runs from the send. Final review APPROVE.
+- Open: the five-minute rules' own span and session flat; the chandelier (money-stop-ratchet).
+
+### 2026-12-05 - world 6's gap-through not guessed at (money-simcity-gap-stops, #3196)
+- Options: (a) guess a fix for "a gap through a stop sells at the open below it"; (b) pin the half that reproduces and record the rest. Taken (b) under A2 and A8: 20 fixture worlds broke nothing, so the cause is unproven. Next: reproduce on the deep run's 14-month market.
