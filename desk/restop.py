@@ -37,15 +37,52 @@ def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decima
 
 
 def _target(
-    name: str, was: Decimal | None, level: Decimal, trail: Decimal | None, fresh: bool
+    name: str, was: Decimal | None, level: Decimal, trail: Decimal | None, fresh: bool, raised: bool
 ) -> Decimal | None:
     """The level a stop is to move to, or None. A desk buy's stop ratchets: it moves up to the
     trail when that is higher than the stop resting, never down; only a buy newer than the bars
-    (its fill's own step) may still be set down to the level under its fill."""
+    (its fill's own step) may still be set down to the level under its fill. A stop once raised
+    to the trail (`raised`) is never lowered, with or without bars to judge it by."""
     if is_zoo(name) or trail is None:
-        return level if was != level else None
+        return None if was == level or (raised and was is not None and level < was) else level
     level = max(level, trail)
     return level if was is None or (level > was or (fresh and level != was)) else None
+
+
+def _due(
+    root: Path,
+    kept: dict[str, Decimal],
+    named: Mapping[str, Line],
+    bars: Mapping[Line, Sequence[Bar]],
+) -> dict[str, tuple[str, Decimal]]:
+    """Each held line's newest buy's stop and the level it is due, if it is to move; a stop
+    raised to the trail is marked in `kept` (`<id>-trail`)."""
+    paid: dict[str, dict[str, list[tuple[int, Decimal]]]] = {}
+    entered: dict[str, date] = {}
+    for fill in book.fills(root):
+        if fill.quantity > 0:
+            paid.setdefault(fill.symbol, {}).setdefault(fill.order_id, []).append(
+                (fill.quantity, fill.price)
+            )
+            entered.setdefault(fill.order_id, fill.day)
+    due: dict[str, tuple[str, Decimal]] = {}
+    for symbol in book.positions(root):
+        order_id, fills = list(paid[symbol].items())[-1]
+        shares = sum(quantity for quantity, _ in fills)
+        at = sum((q * p for q, p in fills), Decimal(0)) / shares
+        was = kept.get(name := f"{order_id}-stop")
+        line = named[symbol]
+        seen = bars.get(line, ())
+        trail = chandelier(line, seen, entered[order_id])
+        fresh = not seen or entered[order_id] >= seen[-1].day
+        under = _level(name, line, at, was)
+        if (
+            level := _target(name, was, under, trail, fresh, f"{order_id}-trail" in kept)
+        ) is not None:
+            due[symbol] = name, level
+            if trail is not None and level == trail and level > under:
+                kept[f"{order_id}-trail"] = level  #: raised to the trail: never lowered after
+    return due
 
 
 def move(
@@ -65,29 +102,7 @@ def move(
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
-    named = {line.symbol: line for line in lines}
-    paid: dict[str, dict[str, list[tuple[int, Decimal]]]] = {}
-    entered: dict[str, date] = {}
-    for fill in book.fills(root):
-        if fill.quantity > 0:
-            paid.setdefault(fill.symbol, {}).setdefault(fill.order_id, []).append(
-                (fill.quantity, fill.price)
-            )
-            entered[fill.order_id] = fill.day
-    due: dict[str, tuple[str, Decimal]] = {}
-    for symbol in book.positions(root):
-        order_id, fills = list(paid[symbol].items())[-1]
-        shares = sum(quantity for quantity, _ in fills)
-        at = sum((q * p for q, p in fills), Decimal(0)) / shares
-        was = kept.get(name := f"{order_id}-stop")
-        line, seen = (
-            named[symbol],
-            (bars or {}).get(named[symbol], ()),
-        )
-        trail = chandelier(line, seen, entered[order_id])
-        fresh = not seen or entered[order_id] >= seen[-1].day
-        if (level := _target(name, was, _level(name, line, at, was), trail, fresh)) is not None:
-            due[symbol] = name, level
+    due = _due(root, kept, {line.symbol: line for line in lines}, bars or {})
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
     for symbol, (name, level) in due.items():

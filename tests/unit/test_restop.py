@@ -142,3 +142,4 @@ def test_a_desk_stop_ratchets_to_the_chandelier_and_a_fall_never_lowers_it(tmp_p
     assert book.levels(tmp_path)["d-rule-1-stop"] == trail
     down = [*up, Bar(date(2025, 3, 3), *(Decimal(9),) * 4, 10**7)]
     assert restop.move(tmp_path, broker, [LINE], {LINE: down}) == {}, "a fall never lowers the stop"
+    assert restop.move(tmp_path, broker, [LINE]) == {}, "nor a round that has no bars to judge by"
