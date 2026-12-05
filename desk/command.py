@@ -73,7 +73,7 @@ from desk.running_notes import DAY, VENUES, Desk
 from desk.trading_hours import trading
 
 ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
-CAPITAL = Decimal(10_000)  #: the paper desk's one capital, in pounds, until he rules another
+CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
 NAMED = (OSError, HTTPException, ValueError, kill.Failed, messenger.Undelivered, paper.NotPaper)
 RUN_SECONDS = 3300  #: a rehearsal's own limit: the runner ends it at 3600 s, its cancel unrun
