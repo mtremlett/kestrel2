@@ -128,18 +128,18 @@ def test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit(
     tmp_path: Path,
 ) -> None:
     _keep(tmp_path, _rec(MON, 2_000), _rec(TUE, -1_600))
-    settings = Settings(Decimal(10_000))
     assert day.standing(tmp_path, TUE, zoo=True).fall == 0
     desk = day.standing(tmp_path, TUE)
-    assert desk.fall == Decimal(1_600) and risk.fall_limit(
-        desk, settings.capital, settings.peak_fall
-    )
-    (tmp_path / day_parts.FALL_RELEASE).write_text("2025-11-12", "utf-8")
-    released = day.standing(tmp_path, TUE)
-    assert (
-        released.fall == 0
-        and risk.fall_limit(released, settings.capital, settings.peak_fall) is None
-    )
+    assert desk.fall == 1_600 and risk.fall_limit(desk, Decimal(10_000), Decimal("0.15"))
+    wed, release = TUE + timedelta(1), tmp_path / day_parts.FALL_RELEASE
+    release.write_text(f"{wed}\n", "utf-8")
+    assert [day.standing(tmp_path, d).fall for d in (TUE, wed)] == [1_600, 0]
+    _keep(tmp_path, *day.records(tmp_path), _rec(wed, -100))
+    again = day.standing(tmp_path, wed)
+    assert again.fall == 100 and risk.fall_limit(again, Decimal(100), Decimal(1)) is not None
+    release.write_text("soon", "utf-8")
+    with pytest.raises(ValueError, match="fall_release.txt"):
+        day.standing(tmp_path, wed)
 
 
 def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes(
