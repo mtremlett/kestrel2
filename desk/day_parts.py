@@ -21,6 +21,7 @@ from desk.store import Bar
 from desk.strategy import Action, Decision
 
 RECORDS = "records.csv"
+FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
 PARTS = ("own", "zoo", "own_worth", "zoo_worth")  #: by side (book.Side): profit, then worth
@@ -238,17 +239,22 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         if f.day == day and f.quantity > 0 and book.kind(f.order_id) == ("zoo" if zoo else "desk")
     }
     return Standing(
-        max(lost, Decimal(0)), max(-week, Decimal(0)), len(bought), _fall(kept, zoo, made)
+        max(lost, Decimal(0)), max(-week, Decimal(0)), len(bought), _fall(root, kept, zoo, made)
     )
 
 
-def _fall(kept: Sequence[Record], zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
+def _fall(root: Path, kept: Sequence[Record], zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     """The pounds the desk's records so far stand below their highest running total (AG-05); the
-    zoo's own standing is never charged it (0)."""
+    zoo's own standing is never charged it (0). HIS RELEASE LIFTS IT: with a date in
+    FALL_RELEASE the running total starts on that day, so the fall halt holds until he gives it."""
+    file = root / FALL_RELEASE
+    text = file.read_text("utf-8") if file.exists() else ""  # bounded: one date, his hand
+    since = date.fromisoformat(text) if text else date.min
     total = peak = Decimal(0)
     for r in kept if not zoo else ():
-        total += _part(r, False, made)
-        peak = max(peak, total)
+        if r.day >= since:
+            total += _part(r, False, made)
+            peak = max(peak, total)
     return peak - total
 
 
