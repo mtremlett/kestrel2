@@ -119,3 +119,15 @@ def test_quarry_rows_carry_hand_derived_cases() -> None:
     assert quarry == {n for n, row in BOOK.items() if "quarry" in row["source"].lower()}
     assert all(Spec.parse({"name": n, **BOOK[n]}).cases for n in quarry)
     assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
+
+
+HIS_TREND = ("ema_cross", "triple_ema_stack", "price_vs_ema_vs_time")
+
+
+def test_his_trend_rows_trade_their_cases() -> None:
+    """His trend rows (the operator's backtest spec, 29 Nov; his three RSI rows to come) parse
+    at his ranges, each trading its hand-derived case (`Spec.parse` holds it): bought, then sold."""
+    for name in HIS_TREND:
+        spec = Spec.parse({"name": name, **BOOK[name]})
+        assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges and spec.cases, name
+        assert all(True in case.wants and not case.wants[-1] for case in spec.cases), name
