@@ -63,6 +63,7 @@ PINNED: dict[str, str] = {
     "donchian_channel_breakout": "688d2e50ba73e28d",
     "donchian_fade_chop": "2a2ae783512a0be7",
     "dual_momentum": "2553c4ba7cffd393",
+    "ema_pullback_reclaim": "d6705e3ed30fe8d0",
     "ema_cross": "a55efe7b2b9a83b8",
     "faber_tactical": "e3e740cd7dc9a946",
     "kell_breakout": "6524f0498454f29a",
@@ -71,6 +72,8 @@ PINNED: dict[str, str] = {
     "minervini_breakout": "89b5f189c037b8a0",
     "price_vs_ema_vs_time": "d0e0e5be31fe2e71",
     "raschke_swing": "a90ea8d722dbccf4",
+    "rsi_momentum_ema": "539c4fe2482897c1",
+    "rsi_trend_50": "ef1c8ac7e9b5c824",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -121,11 +124,18 @@ def test_quarry_rows_carry_hand_derived_cases() -> None:
     assert not quarry & set(RULES) and not quarry & set(ladder_epon.eponymous())
 
 
-HIS_TREND = ("ema_cross", "triple_ema_stack", "price_vs_ema_vs_time")
+HIS_TREND = (
+    "ema_cross",
+    "triple_ema_stack",
+    "ema_pullback_reclaim",
+    "rsi_trend_50",
+    "rsi_momentum_ema",
+    "price_vs_ema_vs_time",
+)
 
 
-def test_his_trend_rows_trade_their_cases() -> None:
-    """His trend rows (the operator's backtest spec, 29 Nov; his three RSI rows to come) parse
+def test_his_six_trend_rows_trade_their_cases() -> None:
+    """His six trend rows (the operator's backtest spec, 29 Nov) parse
     at his ranges, each trading its hand-derived case (`Spec.parse` holds it): bought, then sold."""
     for name in HIS_TREND:
         spec = Spec.parse({"name": name, **BOOK[name]})
