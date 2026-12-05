@@ -50,13 +50,15 @@ def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls()
         orders.gate(order, TEN_K, {})
         with pytest.raises(orders.Refused, match="a fifth"):
             orders.gate(more, TEN_K, {})
-    exact = orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, {})  #: 1997 + 3 fee
-    assert orders.cost(exact) == 2000 and exact.quantity == 1997, "a cost of exactly the room fits"
+    exact = orders.size(_buy(PLAIN), PLAIN, Decimal("0.01"), Decimal(1), TEN_K, {})  #: + 1.17 fees
+    assert (
+        orders.cost(exact) == 2000 and exact.quantity == 199_883
+    ), "a cost of exactly the room fits"
     orders.gate(exact, TEN_K, {})
-    held = {"V": 10, "W": 10, "X": 10, "P": 997}  #: four holdings, P's 997 of its 1997 at a pound
+    held = {"V": 10, "W": 10, "X": 10, "P": 998}  #: four holdings, P's 998 of its 1998 at a pound
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, held).quantity == 1000
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(2), Decimal(1), TEN_K, held).quantity == 1
-    for full, why in (({"P": 1997}, "no room"), ({s: 1 for s in "VWXYZ"}, "5 holdings already")):
+    for full, why in (({"P": 1998}, "no room"), ({s: 1 for s in "VWXYZ"}, "5 holdings already")):
         with pytest.raises(orders.Refused, match=why):
             orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, full)
 
@@ -141,9 +143,9 @@ def test_the_stop_of_a_fill_is_ten_percent_under_the_fill_not_the_signal_close()
 
 
 def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> None:
-    #: London: 0.05% of the value, at least 3 pounds
-    assert orders.cost(_order(PLAIN, 100, "10")) == Decimal(1003)
-    assert orders.cost(_order(PLAIN, 1000, "10")) == Decimal(10005)
+    #: London: 0.05% of the value, at least 1 pound; the LSE's 0.0045%, at least 0.11; 0.06 clearing
+    assert orders.cost(_order(PLAIN, 100, "10")) == Decimal("1001.17")
+    assert orders.cost(_order(PLAIN, 1000, "10")) == Decimal("10005.51")
     #: US: half a cent a share, at least a dollar, at most 1% of the value; then 0.03% on the
     #: rate for every dollar bought, the commission's included
     rate = Decimal("0.8") * Decimal("1.0003")
@@ -154,13 +156,14 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
     #: loses 0.11% to the spread and as much to slippage, each times the
     #: line's leverage, and a stop's sale slips three times as far
     share, pound = replace(THREE_X, uk_tax=STAMP_DUTY), Decimal(1)
-    assert orders.cost(_order(share, 1000, "10")) == Decimal(10055), "the tax is cash it takes"
+    assert orders.cost(_order(share, 1000, "10")) == Decimal("10055.51"), "the tax is cash it takes"
     quoted = _order(Line("I", "LSE", "USD", 1, STAMP_DUTY), 1000, "10", "0.8")
-    assert orders.cost(quoted) == Decimal(10055) * rate, "a tax paid in dollars is converted"
+    paid = Decimal(10055) * Decimal("0.8") + Decimal("0.42")  #: the venue's 0.42 are pounds
+    assert orders.cost(quoted) == paid * Decimal("1.0003"), "a tax paid in dollars is converted"
     assert [orders.charges(share, leg, 1000, Decimal(10), pound) for leg in orders.Leg] == [
-        _charges("5 33 33 0 50"),
-        _charges("5 33 33 0 0"),
-        _charges("5 33 99 0 0"),
+        _charges("5.51 33 33 0 50"),
+        _charges("5.51 33 33 0 0"),
+        _charges("5.51 33 99 0 0"),
     ]
     #: a US sale pays its regulators too, 20.60 dollars a million sold and 0.0195 cents a
     #: share, at most 9.79 dollars; the dollars left are converted
@@ -174,7 +177,7 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
         orders.charges(DOLLAR, orders.Leg.SALE, -5, Decimal(10), pound)
     assert (sold + sold).part(1, 2) == sold
     taxed = orders.charges(share, orders.Leg.BUY, 1000, Decimal(10), pound)
-    assert (taxed + sold).total == Decimal("145.31950376"), "121 and 24.31950376: all five lines"
+    assert (taxed + sold).total == Decimal("145.82950376"), "121.51 and 24.31950376: all five lines"
     assert [orders.leg_of(name, n) for name, n in (("o-stop", 5), ("o", -5), ("o-stop", -5))] == [
         *orders.Leg
     ], "a fill's leg is read from its shares, and its stop's id"
@@ -182,7 +185,9 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
 
 def test_the_fee_schedule_is_the_plan_the_paper_account_charges() -> None:
     #: MEASURED 3 Dec 2026 from the paper account's commission reports: 47 London fills, from
-    #: 1 to 437 shares, each charged exactly 3 pounds, the fixed plan's minimum
+    #: 1 to 437 shares, each charged exactly 3 pounds, the FIXED plan's minimum. From Fri 4 Dec
+    #: his switch put the account on Tiered (DECISIONS, 5 Dec), so the same fills now cost the
+    #: Tiered pound, the LSE's 0.11 and 0.06 clearing; a Tiered fill's report is not yet read
     for shares, price in (
         (1, "10.698"),
         (186, "10.704"),
@@ -190,10 +195,9 @@ def test_the_fee_schedule_is_the_plan_the_paper_account_charges() -> None:
         (57, "34.91"),
         (437, "4.114"),
     ):
-        assert (
-            orders.charges(PLAIN, orders.Leg.BUY, shares, Decimal(price), Decimal(1)).commission
-            == 3
-        )
+        assert orders.charges(
+            PLAIN, orders.Leg.BUY, shares, Decimal(price), Decimal(1)
+        ).commission == Decimal("1.17")
 
 
 def _charges(lines: str) -> orders.Charges:
@@ -207,7 +211,7 @@ def test_only_a_buy_for_its_own_line_is_sized_and_a_share_must_be_affordable() -
             orders.size(decision, line, Decimal(10), Decimal(1), TEN_K, {})
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(10), Decimal(1), TEN_K, {}).session == ON
     with pytest.raises(orders.Refused, match="one share"):
-        orders.size(_buy(PLAIN), PLAIN, Decimal(10), Decimal(1), orders.Settings(Decimal(60)), {})
+        orders.size(_buy(PLAIN), PLAIN, Decimal(10), Decimal(1), orders.Settings(Decimal(55)), {})
     for line, fx in ((DOLLAR, "0"), (PLAIN, "0.8")):
         with pytest.raises(ValueError, match="exchange rate"):
             _order(line, 1, "10", fx)
@@ -348,3 +352,25 @@ def test_the_cost_model_is_never_below_the_measured_paper_cost() -> None:
     measured, then = (Decimal(n) for n in got.groups())
     now = then * (orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE) / Decimal("0.001")
     assert now >= measured, f"the model charges {now}%, paper fills cost {measured}%"
+
+
+def test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds() -> None:
+    """His switch to IBKR Pro Tiered from Fri 4 Dec (R-MONEY-84): a London line pays 0.05%, at
+    least 1 pound, or 1.70 dollars and at most 39 when quoted in dollars; and every London
+    trade adds the LSE's exchange fee (0.0045%, at least 0.11 pounds) and 0.06 pounds clearing,
+    pounds whatever the quote, so a dollar line's are its pounds at the day's rate."""
+    assert "Tiered" in orders.BROKER
+    pound, dollar = Decimal(1), Decimal("0.8")
+    gbp, usd = PLAIN, Line("I", "LSE", "USD", 1)
+    london = [
+        orders.charges(gbp, orders.Leg.BUY, shares, Decimal(price), pound).commission
+        for shares, price in ((1, "10.698"), (100, "10"), (10_000, "10"))
+    ]
+    assert london == [Decimal("1.17"), Decimal("1.17"), Decimal("54.56")], "1 + 0.11 + 0.06"
+    small = orders.charges(usd, orders.Leg.BUY, 100, Decimal(10), dollar)
+    assert small.commission == Decimal("1.53"), "1.70 dollars at 0.8 is 1.36, then 0.17 pounds"
+    capped = orders.charges(usd, orders.Leg.SALE, 200_000, Decimal(1), dollar).commission
+    assert capped == Decimal("31.2") + Decimal("7.2") + Decimal("0.06"), "39 dollars at most"
+    assert small.currency == (Decimal(1000) + Decimal("1.70")) * dollar * Decimal(
+        "0.0003"
+    ) + Decimal("0.17") * Decimal("0.0003"), "the venue's pounds are paid in the dollars bought"
