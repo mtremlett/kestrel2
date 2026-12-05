@@ -1485,3 +1485,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3205 RUNGS rungs-rung-costs-from-rates: the rung tests price costs from the desk's rates; green at 0.05%, 0.10% and 0.11%. |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3226 RUNGS three trend blocks for his RSI rows in both engines; the rows wait on a quicker exact RSI (rungs-trawl-rows-trend, not ticked). |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3191 PAPER paper-conformance-reference ticked; conformance runs with SPY and QQQ absent from LINES. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3232 DATA data-no-missing-day: the filler honours the calendar; planted missing day filled, holiday left empty. |
