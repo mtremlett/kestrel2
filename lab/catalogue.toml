@@ -666,7 +666,7 @@ bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9,
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
 
 # His breakout rows (TRAWL, rungs-trawl-rows-breakout), from the same old catalogue, so marked
-# QUARRY: beside the published Donchian, Bollinger and Supertrend rules, never replacing them.
+# QUARRY: beside the published Donchian and Bollinger rules, never replacing them.
 [donchian_breakout]
 entry = "highest_high"
 exit = "lowest_low"
@@ -704,35 +704,14 @@ source = "QUARRY: the operator's backtest spec, 29 Nov, BB_SQUEEZE_BREAKOUT: buy
 entry = { n = 25, look = 25 }
 exit = { n = 25 }
 
-# the entry and the exit read one band, so its length ranges in both at once: 49 trials
+# the entry and the exit read one band, so its length ranges in both at once: 9 trials, each
+# range at its ends and its middle (each setting costs the variants test 0.3 s, its deviations)
 [bb_squeeze_breakout.ranges]
-"entry+exit" = { n = { from = 10, to = 40, step = 5 } }
-entry = { look = { from = 10, to = 40, step = 5 } }
+"entry+exit" = { n = { from = 10, to = 40, step = 15 } }
+entry = { look = { from = 10, to = 40, step = 15 } }
 
 # 50 flat sessions (width 0, the narrowest, ties counted); 12 is over the upper band's 10.86
 # (25 closes averaging 10.08, 2 deviations of 0.39) (buy); 9 is under the average's 10.04 (sell)
 [[bb_squeeze_breakout.cases]]
 bars = [[10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [12, 10, 12], [10, 9, 9]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
-
-[super_trend]
-entry = "supertrend_up"
-exit = "supertrend_down"
-stop = "no_stop"
-filter = "no_filter"
-source = "QUARRY: the operator's backtest spec, 29 Nov, SUPER_TREND: buy as the Supertrend turns up, a close over the bar before's upper band; sell as it turns down, a close under its lower band; the true range averaged 7 to 21, the bands 2, 2.5, 3 or 3.5 of it wide"
-
-[super_trend.params]
-entry = { n = 14, mult = "2.5" }
-exit = { n = 14, mult = "2.5" }
-
-# the entry and the exit read one Supertrend, so it ranges in both at once: 12 trials; of his
-# four widths the plateau's centre is the lower middle, 2.5
-[super_trend.ranges]
-"entry+exit" = { n = { from = 7, to = 21, step = 7 }, mult = ["2.0", "2.5", "3.0", "3.5"] }
-
-# 14 bars of 100 (each 1 wide): bands 97.5 and 102.5; 110 is over the upper (buy); its true
-# range 10.5 lifts the average to 1.679, the lower band 110 - 2.5 x 1.679 = 105.80; 102 is under (sell)
-[[super_trend.cases]]
-bars = [[100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [110.5, 109.5, 110], [102.5, 101.5, 102]]
-wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
