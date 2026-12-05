@@ -13,7 +13,7 @@ from typing import ClassVar
 
 import pytest
 
-from desk import bars, intraday, venues
+from desk import bars, intraday, orders, venues
 from desk.grimes import GRIMES
 from desk.intraday import ZOO, Regime, Span
 from desk.lines import Line
@@ -229,3 +229,13 @@ def test_a_us_half_day_sells_a_day_trader_before_its_early_close() -> None:
         Action.SELL,
         Action.HOLD,
     ]
+
+
+def test_a_zoo_buy_rests_the_stop_its_own_rule_declares() -> None:
+    """A five-minute rule's level is 2 ATR(14) of its own five-minute bars under the fill, never
+    under the 10% floor; a session short of 15 bars keeps the floor (money-zoo-stops)."""
+    line = next(ln for ln in intraday.zoo_lines() if ln.venue == "LSE")
+    calm = _session(DAY, [(100.0, 101.0, 99.0, 100.0)] * 15)
+    price = Decimal(100)
+    assert orders.zoo_level(line, price, calm) == Decimal(96)
+    assert orders.zoo_level(line, price, calm[:14]) == orders.stop_under(line, price)

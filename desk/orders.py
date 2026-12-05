@@ -11,6 +11,7 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 from operator import attrgetter
+from typing import Protocol
 
 from desk.lines import Line
 from desk.orders_parts import (
@@ -224,7 +225,26 @@ def stop_under(line: Line, price: Decimal) -> Decimal:
     return price * (1 - STOP_FALL * line.leverage)
 
 
-def atr(line: Line, bars: Sequence[Bar], window: int) -> Decimal:
+class Ranged(Protocol):
+    """A bar of any span (a daily Bar, a five-minute Candle): the range the ATR reads."""
+
+    @property
+    def high(self) -> Decimal:
+        """The bar's high."""
+        ...
+
+    @property
+    def low(self) -> Decimal:
+        """The bar's low."""
+        ...
+
+    @property
+    def close(self) -> Decimal:
+        """The bar's close."""
+        ...
+
+
+def atr(line: Line, bars: Sequence[Ranged], window: int) -> Decimal:
     """THE DESK'S ONE ATR: the mean of the last `window` true ranges of a line's daily bars (each
     the high less the low, widened to the prior close on a gap). Every stop reads it; a line short
     of window + 1 bars is refused by name."""
@@ -237,7 +257,7 @@ def atr(line: Line, bars: Sequence[Bar], window: int) -> Decimal:
     return sum(ranges, Decimal(0)) / window
 
 
-def zoo_level(line: Line, price: Decimal, bars: Sequence[Bar]) -> Decimal:
+def zoo_level(line: Line, price: Decimal, bars: Sequence[Ranged]) -> Decimal:
     """THE ZOO RULE'S STOP (money-zoo-stops, his 3 Dec): a rule declaring none rests 2 ATR(14) of
     its bars under the price, never under the 10% stop_under floor; a line short of 15 bars, or
     whose ATR puts the level at the price or above, keeps it. The zoo's path alone calls it."""
