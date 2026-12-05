@@ -1998,7 +1998,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the candidates are the four, as today. Gate, written first: a fixture verdict row that goes forward makes its
       rule a candidate on every line, the trial count rises by one, and a line where it wins in-sample names it
       {id: rungs-hand-epon; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_choice.py::test_an_epon_survivor_is_a_candidate_and_counted_a_trial}
-- [ ] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
+- [x] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
       and its input disagree): Mansfield's relative strength (stock over index) and Zweig's breadth thrust (advances
       over advances plus declines) are written for ratio bars, but nothing in a row says so, so the ladder's cell
       runs them on the line's own prices and `lab.spec.ratio_bars` has no caller: their EPON verdicts are void. A
