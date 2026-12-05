@@ -2,11 +2,12 @@
 ticker ... i need this for all the tickers"). Not a ladder promotion: it trades nothing, and a rule
 it names is still machinery, unjudged.
 
-Each hand rule (`hand_signals.TREND_RULES`) is run on each of his lines (`universe.WATCHLIST`) by
-the ladder's own cell, priced by its first rung on the desk's one cost model and cut by its folds
-(`folds.judge`): no second backtester. The walk goes forward: at each fold the rule standing the
-most standard errors above nothing IN-SAMPLE (the history before the fold) is chosen, and judged
-on the fold alone, which it never saw; a fold where no rule stood above nothing chooses none.
+Each candidate (`candidates`: his hand rules, and every rule set EPON's verdict rows send forward)
+is run on each of his lines (`universe.WATCHLIST`) by the ladder's own cell, priced by its first
+rung on the desk's one cost model and cut by its folds (`folds.judge`): no second backtester. The
+walk goes forward: at each fold the rule standing the most standard errors above nothing IN-SAMPLE
+(the history before the fold) is chosen, and judged on the fold alone, which it never saw; a fold
+where no rule stood above nothing chooses none.
 A line's rule is the newest fold's choice, kept only where the choices earned out of sample after
 costs, pooled and in every fold that traded, the worst fold judged: else "no rule earns its costs
 on <line>" and no rule at all (B6).
@@ -38,8 +39,20 @@ from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, folds, hand_signals, history_bars, ladder, luck, published, universe
+from lab import (
+    cell,
+    feasibility,
+    folds,
+    hand_signals,
+    history_bars,
+    ladder,
+    luck,
+    published,
+    universe,
+)
 from lab.cell import Cell
+from lab.ladder_kept import Kept
+from lab.ladder_set_epon import EPON
 from lab.rung import Rates, Verdict
 
 SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
@@ -250,6 +263,14 @@ def write(
     chosen = sum(row["rule"] is not None for row in rows)
     refused = sum("refused" in row for row in rows)
     return f"hand choice: {len(rows)} lines, {chosen} chosen, {refused} refused; run {run[:12]}"
+
+
+def candidates(home: Path, hand: Sequence[str] = hand_signals.TREND_RULES) -> tuple[str, ...]:
+    """The rules tried on every line: his hand rules, then each rule set EPON's verdict rows send
+    forward (`feasibility.passed_rules`, the one home), each once; no rows: his hand rules alone.
+    A survivor is still chosen only by its in-sample walk, and counted a trial where tried."""
+    rows = Kept(home / ladder.FOLDER / f"{EPON.stem}.jsonl").rows()
+    return tuple(dict.fromkeys((*hand, *feasibility.passed_rules(tuple(rows)))))
 
 
 def main(argv: Sequence[str]) -> int:

@@ -237,6 +237,8 @@ def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
     other = universe.WATCHLIST[1]
     unchosen = {s.rule for s in _newest(LINE, SERIES[:31], LATE)}
     assert RULE in unchosen and len(unchosen) > 1  #: unchosen, more than one rule buys on bar 30
+    survivor = hand_signals.Chosen(("donchian_channel_breakout",), "NOT proven")  #: an EPON rule's
+    assert [s.event for s in _signals(LINE, SERIES, survivor)][:2] == [Event.BUY, Event.TP1]
     with bars.writing(tmp_path / bars.LIVE) as opened:
         opened.days(LINE, SERIES[:31])
         opened.days(other, SERIES[:31])

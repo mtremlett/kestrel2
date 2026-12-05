@@ -11,7 +11,7 @@ from test_lab_rung import POUND, _walk, line_of
 
 from desk import bars
 from desk.command import POUND as DOLLAR_LINE
-from lab import hand_choice, universe
+from lab import hand_choice, ladder, universe
 
 VUSA, ISF = line_of("VUSA"), line_of("ISF")  #: two pound lines: no rate is read
 RULES = ("breakout_20_10", "trend_50_200")
@@ -35,6 +35,20 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none() -> Non
     assert lost.walks[-1].rule == "breakout_20_10", "it still wins in-sample, on the old edge"
     assert lost.rule is None and lost.worst is not None and lost.worst.mean < 0
     assert lost.words.startswith("no rule earns its costs on ISF")
+
+
+def test_an_epon_survivor_is_a_candidate_and_counted_a_trial(tmp_path: Path) -> None:
+    assert hand_choice.candidates(tmp_path, RULES[1:]) == RULES[1:], "no verdict rows: his alone"
+    (tmp_path / ladder.FOLDER).mkdir()
+    verdicts = [("breakout_20_10", "PASS", True), ("rsi2_pullback", "FAIL", False)]
+    rows = [{"cell": [r, "VUSA"], "answer": a, "every": e, "unrun": {}} for r, a, e in verdicts]
+    lines = "".join(json.dumps(row) + "\n" for row in rows)
+    (tmp_path / ladder.FOLDER / "EPON.jsonl").write_text(lines, encoding="utf-8")
+    rules = hand_choice.candidates(tmp_path, RULES[1:])
+    assert rules == (*RULES[1:], "breakout_20_10"), "the row that goes forward, the failed not"
+    alone = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, RULES[1:])
+    tried = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, rules)
+    assert tried.tried == alone.tried + 1 and tried.rule == "breakout_20_10" != alone.rule
 
 
 def test_the_choice_at_a_day_never_reads_a_later_bar() -> None:
