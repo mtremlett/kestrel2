@@ -421,8 +421,8 @@ class Paper:
     def cancel(self) -> tuple[str, ...]:
         """THE KILL SWITCH'S QUESTION: every order of the desk's own, and of the zoo's, still
         working is sent a cancel, and each the broker then says is cancelled is named by the
-        desk's order id, in the order listed; one that filled first is not named, and its fill is in the
-        day's fills. None working: nothing is sent, and none named. A cancel the broker
+        desk's order id, in the order listed; one that filled first is not named, and its fill
+        is in the day's fills. None working: nothing is sent, and none named. A cancel the broker
         refuses is settled by the account read again: an order no longer working there was
         over before the cancel reached it; one still working is an error raised."""
         account, named = paper.read(self._door), list[str]()
