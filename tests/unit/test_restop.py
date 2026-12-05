@@ -14,7 +14,7 @@ import pytest
 from desk import book, book_parts, day, restop, venues
 from desk.broker import Fill, Pretend
 from desk.lines import Line
-from desk.orders import Settings
+from desk.orders import Order, Settings
 from desk.store import Bar
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
@@ -110,3 +110,19 @@ def test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves
     lines = [LINE, Line("B", "LSE", "GBP", 1)]
     assert restop.move(tmp_path, broker, lines) == {"B": Decimal(9)}
     assert [c.args for c in broker.restop.call_args_list] == [("B", Decimal(9))]
+
+
+def test_a_zoo_buy_sent_with_its_rules_level_keeps_it_through_its_first_restop(
+    tmp_path: Path,
+) -> None:
+    """money-zoo-stops: from the send, never planted: the level the zoo buy rests at is the one
+    restop keeps while it is under the fill, never loosened to the 10% floor."""
+    bars = [Bar(DAYS[0], *(Decimal(10),) * 4, 10**7)]
+    broker = Pretend({LINE: bars}, {})
+    broker.open(DAYS[0])
+    order = Order("d-zoo_a-1", LINE, 1, Decimal(10), Decimal(1), Decimal("9.6"), session=DAYS[0])
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    book.send(tmp_path, broker, order, ROOM)
+    assert book.levels(tmp_path)["d-zoo_a-1-stop"] == Decimal("9.6"), "kept at the send"
+    assert restop.move(tmp_path, broker, [LINE]) == {}
+    assert broker.resting_stops(True)["A"][1] == Decimal("9.6")

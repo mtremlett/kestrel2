@@ -45,15 +45,18 @@ too, else it is DOUBT, the interval holding nothing once the days' runs are kept
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date, timedelta
+from decimal import Decimal, localcontext
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from desk.command import CAPITAL
 from desk.store import Bar
+from desk.strategy import ARITHMETIC
 from lab import cell, market, rung, tape
 from lab.cell import Record
 from lab.rung import MIN_TRADES, T_PASS, Answer, Rates, Rung
@@ -81,6 +84,34 @@ def _judged(first: rung.Verdict) -> tuple[Answer, str]:
     answer = judge(first.gains)
     _, low, high = rung.interval(first.gains)
     return answer, f"the mean gain lies in {low:.4f} to {high:.4f} after costs; needs above nothing"
+
+
+BILLS_YEAR = 365  #: a day earns a 365th of the bills' yearly rate, as `book.interest` pays cash
+
+
+def bills(held: tuple[date, date], months: Rates) -> Decimal:
+    """What a pound in bills earns over a trade's days held, its buy's fill to its sale's: each
+    calendar day its month's rate (the bills line's bar on the month's first day, percent a year)
+    over 100 and BILLS_YEAR. A month the line lacks is refused by name, never taken as nothing."""
+    days = Counter((held[0] + timedelta(n)).replace(day=1) for n in range((held[1] - held[0]).days))
+    if lacked := sorted(set(days) - set(months)):
+        raise ValueError(f"the bills line holds no rate for {lacked[0]:%B %Y}")
+    with localcontext(ARITHMETIC):
+        return sum((months[month] * n for month, n in days.items()), Decimal(0)) / 100 / BILLS_YEAR
+
+
+def cleared(first: rung.Verdict, months: Rates) -> tuple[Answer, str]:
+    """THE CASH HURDLE (R-MONEY-65): the interval read on what each trade made BEYOND the bills
+    over its own days held, so a rule earning less than cash is never PASS. The one loss planted
+    (G2) is the lowest of the stops' losses, each beyond the bills over its own trade's days."""
+    if first.answer in (Answer.FAULT, Answer.THIN):
+        return _judged(first)
+    beyond = [p.gain - bills(p.held, months) for p in first.trades]
+    stops = [p.stopped - bills(p.held, months) for p in first.trades if p.stopped is not None]
+    gains = (*beyond, min(stops)) if stops else tuple(beyond)
+    _, low, high = rung.interval(gains)
+    words = f"the mean gain beyond the bills lies in {low:.4f} to {high:.4f} after costs"
+    return judge(gains), f"{words}; needs above nothing"
 
 
 BLOCK = 20  #: days in a row to a block: a month of sessions, longer than most trades are held
