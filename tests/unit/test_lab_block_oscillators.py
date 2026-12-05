@@ -4,14 +4,17 @@ flat window fires nothing."""
 
 from __future__ import annotations
 
+from collections import deque
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 from test_strategy import _jumpy
 
 from desk.store import Bar
 from lab import fast, grid
+from lab.block_oscillators import RsiValue, Unsure, _Rsi
 from lab.blocks import BLOCKS
 
 #: n = 3 from bar 2: a flat window, then CCI +100, -50, -50, -100 and z +1.41, -0.71, -0.71, -1.41.
@@ -81,6 +84,7 @@ STILL = (100, 100, 99, 97, 97, 99, 101, 101, 101, 101)
 #: n = 2, money close x volume: +12, -22, 0, +13, -48, +48, 0, 0, so from bar 2 an MFI of 35.3, 0,
 #: 100, 21.3, exactly 50, 100, and none on bar 8 (no money moved).
 MONEY = _bars((10, 12, 11, 11, 13, 12, 16, 16, 16), (5, 1, 2, 3, 1, 4, 3, 1, 1))
+NAMES = ("rsi_over", "stoch_rsi_over", "stoch_rsi_under")
 HUGE = tuple(30_000_000_000_000_000 + d for d in (0, -10, -16, 10, -12, 10, 4))
 
 
@@ -146,3 +150,49 @@ def test_the_rsi_is_exact_at_its_known_answers_and_ties(
     assert "".join("1" if f else "0" for f in fired) == answer
     with pytest.raises(grid.TooClose):
         fast.Shared(_bars(HUGE)).fires("rsi_over", {"n": 3, "pct": 50})
+
+
+def _exact_rsis(closes: list[Decimal], n: int) -> list[Fraction | None]:
+    """Wilder's RSI by Fractions, unbounded: the reference the held RSI must never contradict."""
+    out: list[Fraction | None] = [None] * n
+    changes = [Fraction(b - a) for a, b in zip(closes, closes[1:], strict=False)]
+    ups = [max(c, Fraction(0)) for c in changes]
+    downs = [max(-c, Fraction(0)) for c in changes]
+    gain, loss = sum(ups[:n], Fraction(0)) / n, sum(downs[:n], Fraction(0)) / n
+    for i in range(n, len(changes) + 1):
+        if i > n:
+            gain, loss = (gain * (n - 1) + ups[i - 1]) / n, (loss * (n - 1) + downs[i - 1]) / n
+        out.append(100 * gain / (gain + loss) if loss else Fraction(100))
+    return out
+
+
+def test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision() -> None:
+    """400 bars of a walk with a 20-bar flat stretch, long after the held digits first round:
+    the RSI's numbers stay bounded (counted, never timed), and every RSI over, at or under and
+    Stoch RSI decision, the flat stretch's equal windows included, is the exact one; a value
+    its held digits cannot call is refused loudly (Unsure), never guessed."""
+    closes = [Decimal(10000)]
+    for i in range(399):  # steps of -90 to 90 cents, scrambled
+        closes.append(closes[-1] + (0 if 200 <= i < 220 else i * 7919 % 181 - 90) / Decimal(100))
+    exact, bars, n = _exact_rsis(closes, 14), _bars([1] * 400), 14
+    bars = [Bar(b.day, c, c, c, c, 1000) for b, c in zip(bars, closes, strict=True)]
+    rsi, blocks = _Rsi(n), {(k, p): BLOCKS[k].make(n=n, pct=p) for k in NAMES for p in (30, 50, 70)}
+    windows: deque[Fraction] = deque(maxlen=n)
+    for bar, want in zip(bars, exact, strict=True):
+        held = rsi.add(bar.close)
+        if held is not None:
+            assert all(len(d.as_tuple().digits) <= 40 for d in (held.gain, held.loss))
+            assert -60 < held.gain.adjusted() < 10 and held.bounds()[1].denominator < 10**200
+        if want is not None:
+            windows.append(want)
+        low, high = min(windows, default=Fraction(0)), max(windows, default=Fraction(0))
+        for (name, pct), block in blocks.items():
+            gap = 100 * ((want or 0) - low) - pct * (high - low)
+            right = {
+                "rsi_over": want is not None and want > pct,
+                "stoch_rsi_over": len(windows) == n and high > low and gap > 0,
+                "stoch_rsi_under": len(windows) == n and high > low and gap < 0,
+            }[name]
+            assert block.see(bar, False) == right, (bar.day, name, pct)
+    with pytest.raises(Unsure):
+        RsiValue(Decimal(1), Decimal(1), Decimal("1E-30"), Decimal(0), 0).side(50)
