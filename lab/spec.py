@@ -275,8 +275,9 @@ class SpecRule:
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
 
     def __init__(self, spec: Spec) -> None:
-        self._entry, self._exit, self._stop, self._filter = (
-            BLOCKS[getattr(spec, place)].make(**spec.params[place]) for place in PLACES
+        self._entry, self._exit, self._stop, self._filter = (  # by name, never PLACES' order
+            BLOCKS[getattr(spec, place)].make(**spec.params[place])
+            for place in ("entry", "exit", "stop", "filter")
         )
         self._size = None if spec.size is None else SIZES[spec.size[0]].make(**spec.size[1])
         self._filters = tuple(BLOCKS[name].make(**params) for name, params in spec.filters)

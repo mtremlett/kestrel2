@@ -12,7 +12,6 @@ from test_strategy import _jumpy
 
 from desk.store import Bar
 from lab import fast, grid
-from lab.block_oscillators import RSI_DIGITS, _Rsi
 from lab.blocks import BLOCKS
 
 #: n = 3 from bar 2: a flat window, then CCI +100, -50, -50, -100 and z +1.41, -0.71, -0.71, -1.41.
@@ -147,12 +146,3 @@ def test_the_rsi_is_exact_at_its_known_answers_and_ties(
     assert "".join("1" if f else "0" for f in fired) == answer
     with pytest.raises(grid.TooClose):
         fast.Shared(_bars(HUGE)).fires("rsi_over", {"n": 3, "pct": 50})
-
-
-def test_the_rsi_holds_its_numbers_to_a_bounded_size() -> None:
-    """Wilder's smoothing, exact while it fits, keeps its numbers to `RSI_DIGITS` over 400
-    bars of cents: a bar costs the same on the four-hundredth as the first (counted, not timed)."""
-    rsi = _Rsi(14)
-    held = [rsi.add(Decimal(1000 + k * k % 97) / 100) for k in range(400)]
-    sizes = [len(v.gain.as_tuple().digits + v.loss.as_tuple().digits) for v in held if v]
-    assert len(sizes) == 386 and max(sizes) <= 2 * RSI_DIGITS

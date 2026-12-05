@@ -7,16 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping
-from decimal import (
-    MAX_EMAX,
-    MAX_PREC,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
-    Decimal,
-    Inexact,
-    Rounded,
-)
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal, Inexact, Rounded
 from fractions import Fraction
 from functools import partial
 
@@ -95,8 +86,6 @@ class ZScore(_Beyond):
 
 #: Decimal arithmetic that never rounds: a sum or product it could not hold whole would raise.
 _EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN, traps=[Inexact, Rounded])
-RSI_DIGITS = 50  #: Wilder's smoothing is exact while its sums fit; then held, half-even, to these
-_SMOOTH = Context(prec=RSI_DIGITS, rounding=ROUND_HALF_EVEN, Emax=MAX_EMAX, Emin=MIN_EMIN)
 
 
 class RsiValue:
@@ -131,10 +120,9 @@ class RsiValue:
 
 
 class _Rsi:
-    """Wilder's `n`-bar RSI of the close, bar by bar: None until `n` changes have been seen.
-    Each average is kept times one scale (n, times n each bar after), so a bar adds whole
-    multiples, never a quotient: (n - 1) times the old plus the change times the scale; exact
-    while that fits `RSI_DIGITS` digits, then held to them, so a bar's cost never grows."""
+    """Wilder's `n`-bar RSI of the close, bar by bar, exactly: None until `n` changes have been
+    seen. Each average is kept times one scale (n, times n each bar after), so a bar adds whole
+    multiples, never a quotient: (n - 1) times the old plus the change times the scale."""
 
     def __init__(self, n: int) -> None:
         self._n, self._seen, self._scale = n, 0, Decimal(n)
@@ -146,14 +134,14 @@ class _Rsi:
         last, self._last = self._last, close
         if last is None:
             return None
-        change, n, self._seen = _SMOOTH.subtract(close, last), self._n, self._seen + 1
+        change, n, self._seen = _EXACT.subtract(close, last), self._n, self._seen + 1
         gain, loss = max(change, ZERO), max(-change, ZERO)
         if self._seen > n:  # each change weighted 1/n: the old (n - 1)/n
-            scale, self._scale = self._scale, _SMOOTH.multiply(self._scale, n)
-            self._gain = _SMOOTH.fma(self._gain, n - 1, _SMOOTH.multiply(gain, scale))
-            self._loss = _SMOOTH.fma(self._loss, n - 1, _SMOOTH.multiply(loss, scale))
+            scale, self._scale = self._scale, _EXACT.multiply(self._scale, n)
+            self._gain = _EXACT.fma(self._gain, n - 1, _EXACT.multiply(gain, scale))
+            self._loss = _EXACT.fma(self._loss, n - 1, _EXACT.multiply(loss, scale))
         else:  # the plain average of the first n, times n
-            self._gain, self._loss = _SMOOTH.add(self._gain, gain), _SMOOTH.add(self._loss, loss)
+            self._gain, self._loss = _EXACT.add(self._gain, gain), _EXACT.add(self._loss, loss)
         return None if self._seen < n else RsiValue(self._gain, self._loss)
 
 
