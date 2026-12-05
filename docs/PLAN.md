@@ -1356,7 +1356,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
       gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
-      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied lab/stop_rules.py's
+      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied the stop study's
       `atr` whole and the duplicate-bodies ratchet refused it: never a copy, never a relabel; the lab study's copy folds
       onto this one in rungs-stop-rules-desk-atr, after this box, coordinator 605). Gate, written first: planted bars whose
       true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
