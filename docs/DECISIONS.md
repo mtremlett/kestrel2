@@ -3777,4 +3777,4 @@ Check: tests/unit/test_orders.py::test_a_zoo_rules_stop_is_two_atrs_under_the_pr
 
 ## 2026-12-04 - A US hour is rolled from five-minute bars, never pulled (data-monitor, his standing ruling taken)
 His words (13 Nov): "please always go with recommended to avoid waiting for me to attend". Options: (a) ask the archive for a US 1h cell; (b) roll it from the held five-minute bars. **(b).** The archive starts a US hour at :30 and the store marks the UTC hour, so an archive hour is refused in its words (`tests/unit/test_archive.py`) and would be wrong if written; `quality.fill_cells` therefore never asks a pull for a US 1h cell, and the monitor's roll (`history_write.roll`, 5m to 30m to 1h) fills it. London hours stay pulled.
-Check: tests/unit/test_quality.py::test_a_stale_us_hourly_cell_is_rolled_from_its_five_minute_bars_and_no_pull_is_asked
+Check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive

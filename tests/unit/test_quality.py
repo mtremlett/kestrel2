@@ -450,7 +450,7 @@ def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None
     assert quality.cell(path, isf, "1h", NOW) is None
 
 
-def test_a_stale_us_hourly_cell_is_rolled_from_its_five_minute_bars_and_no_pull_is_asked(
+def test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive(
     tmp_path: Path,
 ) -> None:
     path, one, asked = seeded(tmp_path, set()), Decimal(600), []
