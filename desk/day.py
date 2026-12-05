@@ -79,21 +79,15 @@ def run(
     day: date,
     rates: Mapping[str, Decimal],
     strangers: bool = False,
-    tell: book.Tell | None = None,
 ) -> Record:
     """A whole day from the data saved by its end, the day's own bars in it: its orders are
     decided on the bars before the day alone, each stop is moved under its fill (restop), and
-    then its record is published. A third of a profit it could not sell is told (`tell`)."""
+    then its record is published."""
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
     trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens)
-    cut: list[str] = []
-    restop.move(
-        root, broker, archive, archive, settings, cut, day
-    )  #: stops under the fills, thirds
-    if tell and cut:
-        tell("profit not taken", "; ".join(cut))
+    restop.move(root, broker, archive)  #: each fill's stop, under the fill (R-RUNNER-220)
     return publish(root, archive, broker, settings, day)
 
 
