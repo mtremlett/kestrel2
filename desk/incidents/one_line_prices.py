@@ -1,10 +1,12 @@
 """incident one_line_prices: one line's prices fail on a night (no bar, no rate), and the desk
 names that line once on the morning's list while every other line trades its round (his 4 Dec,
-O250 (A)). A price of 0, below 0 or tenfold waits: the day dies on it (desk/day.py)."""
+O250 (A)): no bar this round, no rate for its currency, a price of 0, below 0 or tenfold."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk import halt, venues
@@ -17,11 +19,12 @@ if TYPE_CHECKING:
 ONE_LINE = "a line whose prices fail is named once and every other line trades its round"
 NO_BAR = "a line with no bar this round is named once and every other line trades"
 NO_RATE = "a line whose currency has no rate is named once and every other line trades"
+NO_PRICE = "a line priced at 0, below 0 or tenfold is named once and every other line trades"
 
 
 def _line(life: _Life, on: date) -> Line | None:
-    """A sterling line to hurt: not the yardstick, its venue in session, a bar before the day
-    (so the one removed is the day's own)."""
+    """A sterling line to hurt: not the yardstick, its venue in session, a bar before the day and
+    one dated the day itself (so the one removed or spoiled is the day's own, never another)."""
     return next(
         (
             x
@@ -29,7 +32,7 @@ def _line(life: _Life, on: date) -> Line | None:
             if x != YARDSTICK
             and x.currency == "GBP"
             and venues.sessions(x.venue, on, on)
-            and upto(life.market[x], on - timedelta(days=1)) > 0
+            and 0 < upto(life.market[x], on - timedelta(days=1)) < upto(life.market[x], on)
         ),
         None,
     )
@@ -49,7 +52,8 @@ def _lived(life: _Life, on: date, promise: str, named: set[Line]) -> None:
 
 def one_line_prices(life: _Life, on: date) -> None:
     """One night's fault in one line's prices, the nights taking turns by the date."""
-    (_no_bar, _no_rate)[on.toordinal() % 2](life, on)
+    nights = (_no_bar, _no_rate, _bad_price)
+    nights[on.toordinal() % len(nights)](life, on)
 
 
 def _no_bar(life: _Life, on: date) -> None:
@@ -77,3 +81,21 @@ def _no_rate(life: _Life, on: date) -> None:
         _lived(life, on, NO_RATE, dollars)
     finally:
         life.rates = rates
+
+
+def _bad_price(life: _Life, on: date) -> None:
+    """One line opens today at 0, below 0 or ten times its close, the three taking turns by the
+    date: it is named, and the rest trade."""
+    line = _line(life, on)
+    if line is None:
+        _lived(life, on, NO_PRICE, set())
+        return
+    whole = life.market[line]
+    at = upto(whole, on) - 1  #: the day's own bar, whose open is the live price
+    close = whole[at - 1].close
+    bad = (Decimal(0), Decimal(-1), 10 * close)[(on.toordinal() // 3) % 3]
+    life.market[line] = (*whole[:at], replace(whole[at], open=bad), *whole[at + 1 :])
+    try:
+        _lived(life, on, NO_PRICE, {line})
+    finally:
+        life.market[line] = whole
