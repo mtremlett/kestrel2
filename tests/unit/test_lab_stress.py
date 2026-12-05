@@ -10,11 +10,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_lab_holding import test_a_strategy_and_its_market_give_both_figures_and_the_difference
 from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
-from test_lab_rung import AAPL, POUND, SHAPE, TEN_K, _bars, _walk, line_of
+from test_lab_rung import AAPL, POUND, SHAPE, TEN_K, _bars, _charged, _walk, line_of
 
-from desk import orders
+from desk import orders, orders_parts
 from desk.lines import LINES
 from desk.orders import Leg
 from desk.store import Bar
@@ -53,6 +54,13 @@ def _rates(bars: Sequence[Bar]) -> dict[date, Decimal]:
     return {bar.day: Decimal(n % 7 + 3) / 10 for n, bar in enumerate(bars)}
 
 
+def _took(symbol: str, shares: int, close: str, opened: str) -> Decimal:
+    """What a night's gap takes from shares held after a close: the fall, and the sale at the
+    morning's open priced as a stop's, at the desk's own rates."""
+    sale = orders.charges(line_of(symbol), Leg.STOP, shares, Decimal(opened), Decimal(1))
+    return shares * (Decimal(close) - Decimal(opened)) + sale.total
+
+
 def _marked(found: Stressed, bars: Sequence[Bar], rates: rung.Rates = POUND) -> None:
     """Each episode tested is the market's rung's own marking of its days, summed in pounds."""
     for replay in (replay for replay in found.episodes if replay.made is not None):
@@ -77,9 +85,11 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
     _, trade = found.verdict.trades
     may = found.episodes[1]
     #: 192 shares worth 2,112 at the close before it; the stop brought 1,797.12, less both
-    #: legs' costs of 11.64864: the flash crash took 326.52864 of the trade's loss of 268.92864
-    assert (may.episode.name, may.trades, may.made) == (MAY, (trade,), Decimal("-326.52864"))
-    assert found.worst == Decimal("0.032652864") and found.verdict.answer is Answer.THIN
+    #: legs' costs at the desk's rates: the flash crash took all of the trade's loss and more
+    sold = Decimal("1797.12")
+    made = sold - 2112 - _charged(6, Decimal("2054.40"), sold, stopped=True).total
+    assert (may.episode.name, may.trades, may.made) == (MAY, (trade,), made)
+    assert found.worst == -made / 10_000 and found.verdict.answer is Answer.THIN
     #: a dollar line: each close and each fill at its own day's rate, the dollar's move in it
     _marked(_stress(bars, "AAPL", _rates(bars)), bars, _rates(bars))
     for late in range(-4, 5):  #: bought or sold before it, on its first day, its last, after
@@ -158,25 +168,27 @@ def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_wors
     bars = _flash()
     plain = _stress(bars)
     #: held after a close of 11, its 192 shares worth 2,112: it opens a tenth down at 9.90
-    #: and they bring 1,900.80, less a sale that slips as a stop's (3 + 0.9504 + 2.8512)
-    took = Decimal("218.0016")
+    #: and they bring 1,900.80, less a sale that slips as a stop's
+    took = _took("VUSA", 192, "11", "9.90")
     assert plain.gap == Gap(bars[124].day, Decimal("9.90"), plain.verdict.trades[1], took)
     #: a line of three times opens three tenths down: 63 shares worth 693 open at 7.70 and
-    #: bring 485.10, less 3 + 0.72765 + 2.18295, the spread and the slippage thrice as wide
+    #: bring 485.10, less the sale's costs, the spread and the slippage thrice as wide
     geared = _stress(bars, "3LGO")
     thrice = geared.verdict.trades[1]
     assert (thrice.shares, thrice.held) == (63, (bars[123].day, bars[126].day))
-    assert geared.gap == Gap(bars[124].day, Decimal("7.70"), thrice, Decimal("213.8106"))
+    assert geared.gap == Gap(
+        bars[124].day, Decimal("7.70"), thrice, _took("3LGO", 63, "11", "7.70")
+    )
     #: every night it was held and no other: its last, before the stop sold it, after a close
     #: of 11.50; and never the night before the buy filled, though that close of 10.40 is higher
-    for closes, morning, price, pounds in (
-        ([10.4, 11, 11.5, 9.4, 9.4], 23, "10.35", "227.7744"),
-        ([10.4, 10.2, 10.2, 9.2, 9.2], 22, "9.18", "202.36512"),
+    for closes, morning, price, close in (
+        ([10.4, 11, 11.5, 9.4, 9.4], 23, "10.35", "11.5"),
+        ([10.4, 10.2, 10.2, 9.2, 9.2], 22, "9.18", "10.2"),
     ):
         one = _stress(_bars([10] * 20 + closes))
         (only,) = one.verdict.trades
         woken = only.held[0] + timedelta(morning - 21)
-        assert one.gap == Gap(woken, Decimal(price), only, Decimal(pounds))
+        assert one.gap == Gap(woken, Decimal(price), only, _took("VUSA", 192, close, price))
     #: the worst night of every trade's every night, no other taking more; on a dollar line
     #: the close at the night's rate, the open and the sale's costs at the morning's
     walk = _walk(1, 0.008)  #: its worst night is in its fiftieth trade of sixty-one
@@ -203,3 +215,21 @@ def test_a_rule_with_its_authors_figure_on_file_is_stressed_once_handed_its_repr
     with pytest.raises(ValueError, match="no verdict before its published result"):
         stress.judge(window, bars, TEN_K, POUND)
     assert stress.judge(window, bars, TEN_K, POUND, (made,)).verdict.reproduced == (made,)
+
+
+def test_the_stress_figures_follow_the_desks_rates_when_they_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One home per number (A4): at doubled rates every figure above still holds, worked out from
+    the rates (imported, never copied), and the flash crash takes more."""
+    before = _stress(_flash()).episodes[1].made
+    names = ("HALF_SPREAD", "SLIPPAGE", "STOP_SLIPS")
+    doubled = {name: getattr(orders_parts, name) * 2 for name in names}
+    for module in (orders, orders_parts):
+        for name, value in doubled.items():
+            monkeypatch.setattr(module, name, value)
+    after = _stress(_flash()).episodes[1].made
+    assert before is not None and after is not None and after < before
+    test_an_episode_is_replayed_in_pounds_after_costs()
+    test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_worst_night()
+    test_a_strategy_and_its_market_give_both_figures_and_the_difference()

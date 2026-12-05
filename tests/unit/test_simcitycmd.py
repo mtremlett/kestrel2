@@ -160,7 +160,7 @@ def test_a_night_ends_inside_its_time_and_a_world_blocked_on_its_store_names_it(
     gate.set()
 
 
-def test_a_timeout_names_the_outermost_and_innermost_frames_of_every_thread() -> None:
+def test_a_stuck_phase_names_every_threads_whole_stack() -> None:
     """A work waiting deep inside nested calls: the error names where it began and waits."""
     gate = threading.Event()
 
