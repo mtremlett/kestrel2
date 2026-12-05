@@ -59,7 +59,9 @@ def fill(
     what no source gave (with why)."""
     wrote, named = [], []
     for line, day in wanted:
-        if any(bar.day == day for bar in _held(path, line)):
+        if not venues.sessions(line.venue, day, day) or any(
+            bar.day == day for bar in _held(path, line)
+        ):  # a day the one calendar names shut is never asked for
             continue
         why = []
         for source, ask in asks:
