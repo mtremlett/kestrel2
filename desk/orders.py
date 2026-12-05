@@ -268,13 +268,17 @@ def _stop_of(
 ) -> Decimal:
     """The stop a buy rests at: 2 ATR(14) of the line's own bars under the lower of the prices (the
     10% one where no bars are given), or a rule's level when that is tighter; a level not between
-    0 and the price is refused, and so is an ATR that puts the stop at or under nothing."""
+    0 and the price is refused, as is an ATR leaving the stop at or over the entry or under 0."""
     entry = min(price, market or price)
+    if bars is not None and len(bars) <= ZOO_WINDOW:
+        raise Refused(f"{name}: {len(bars)} bars, an ATR({ZOO_WINDOW}) needs {ZOO_WINDOW + 1}")
     stop = (
         stop_under(line, entry) if bars is None else entry - ZOO_ATRS * atr(line, bars, ZOO_WINDOW)
     )
-    if stop <= 0:
-        raise ValueError(f"{name}: a stop of {stop} under {entry}: the ATR is wider than the price")
+    if not 0 < stop < entry:
+        raise Refused(
+            f"{name}: a stop of {stop} under {entry}: the ATR is nil or wider than the price"
+        )
     if level is None:
         return stop
     if not 0 < level < price:
@@ -315,9 +319,7 @@ def size(
         return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
 
     if market is not None:
-        _above_stop(
-            order(1) if bars else replace(order(1), stop=max(stop_under(line, price), stop))
-        )
+        _above_stop(replace(order(1), stop=_stop_of(line, price, None, level, order_id, bars)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
@@ -328,7 +330,7 @@ def size(
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {room} pounds")
     if bars is not None:
-        fits = min(fits, _risk_cap(risk, settings, min(price, market or price) - stop, fx))
+        fits = min(fits, _risk_cap(risk, settings, counted - stop, fx))
     already = held.get(line.symbol, 0)
     if traded is not None:
         fits = min(fits, int(LIQUIDITY * traded / (counted * fx)))

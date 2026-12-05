@@ -307,7 +307,7 @@ def test_the_desks_atr_is_the_mean_true_range_of_its_window() -> None:
         orders.atr(PLAIN, wide[:14], 14)
 
 
-def test_a_buy_from_bars_rests_two_atrs_down_and_risks_half_a_percent_of_the_capital() -> None:
+def test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital() -> None:
     close = Decimal("68.74")
     bars = [
         Bar(ON, close, close + Decimal("2.52"), close - Decimal("2.52"), close, 9)
@@ -319,5 +319,16 @@ def test_a_buy_from_bars_rests_two_atrs_down_and_risks_half_a_percent_of_the_cap
         _buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars, risk=Decimal("0.001")
     )
     assert zoo.quantity == 23, "the zoo's tenth of a percent: 234 / 10.08"
-    with pytest.raises(ValueError, match="wider than the price"):
+    up = orders.size(
+        _buy(THREE_X), THREE_X, close, Decimal(1), big, {}, Decimal("75.61"), bars=bars
+    )
+    assert up.quantity == 69, "a gap up is risked at the dearer price: 1,170 / (75.61 - 58.66)"
+    with pytest.raises(orders.Refused, match="emergency rule"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, Decimal(50), bars=bars)
+    with pytest.raises(orders.Refused, match="needs 15"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars[:14])
+    flat = [Bar(ON, *(close,) * 4, 9)] * 15
+    with pytest.raises(orders.Refused, match="nil or wider"):
+        orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=flat)
+    with pytest.raises(orders.Refused, match="nil or wider"):
         orders.size(_buy(PLAIN), PLAIN, Decimal(5), Decimal(1), big, {}, bars=bars)
