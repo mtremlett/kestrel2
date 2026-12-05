@@ -11,7 +11,8 @@ as "filter.n < filter.slow", keeps only the variants whose settings it holds), m
 size (a SIZE block, its parameters under params["size"]; never ranged), may write its filter
 as `filters`, 1 to 5 names all of which must hold (params["filters"] one per name, in order; the
 first is its `filter`, the rest `filters`, never ranged), and may name its holding (`Holding`:
-how the first rung, `lab.rung`, fills it; next_open if unnamed). A spec with no case is
+how the first rung, `lab.rung`, fills it; next_open if unnamed), and may name the bars it
+reads (`Reads`: its line's own if unnamed; "ratio" names its `index` line). A spec with no case is
 refused. Out of the market it buys when its entry fires and its every filter allows;
 in it, it sells when its exit or its stop fires.
 """
@@ -58,6 +59,28 @@ def _holding(row: Mapping[str, Any]) -> Holding:
     if not isinstance(named, str) or named not in known:
         raise ValueError(f"spec {row['name']}: holding {named!r} is none of {sorted(known)}")
     return known[named]
+
+
+class Reads(enum.Enum):
+    """The bars a rule decides on; the ladder's cell must serve these, never another."""
+
+    OWN = "own"  #: the line's own prices
+    RATIO = "ratio"  #: the line's close over its named index line's close
+    BREADTH = "breadth"  #: the market's advances over advances plus declines (`ratio_bars`)
+
+
+def _reads(row: Mapping[str, Any]) -> tuple[Reads, str | None]:
+    """The bars a row reads and its index line: a ratio row names one known line, no other
+    row names any; anything else is refused."""
+    named, index = row.get("reads", Reads.OWN.value), row.get("index")
+    known = {r.value: r for r in Reads}
+    if not isinstance(named, str) or named not in known:
+        raise ValueError(f"spec {row['name']}: reads {named!r} is none of {sorted(known)}")
+    if (known[named] is Reads.RATIO) != (index is not None):
+        raise ValueError(f"spec {row['name']}: a row reading ratio bars names its index line")
+    if index is not None and index not in {line.symbol for line in LINES}:
+        raise ValueError(f"spec {row['name']}: index {index!r} is no line of desk.lines")
+    return known[named], index
 
 
 @dataclass(frozen=True)
@@ -216,13 +239,15 @@ class Spec:
     holding: Holding  #: how the first rung fills it
     order: Order = ()  #: the ranges' order rules; `ordered` says whether a setting keeps them
     filters: tuple[Placed, ...] = ()  #: the filters after `filter`, each of which must hold too
+    reads: Reads = Reads.OWN  #: the bars it decides on
+    index: str | None = None  #: the index line a ratio row divides by; None for any other
 
     @classmethod
     def parse(cls, row: Mapping[str, Any]) -> Spec:
         """The spec a row describes, or a ValueError naming what is wrong with it."""
         row, filters = _filters(row)
         fields = {"name", "source", "params", "cases", *PLACES}
-        extra = set(row) - fields - {"ranges", "size", "holding", "order"}
+        extra = set(row) - fields - {"ranges", "size", "holding", "order", "reads", "index"}
         if fields - set(row) or extra:
             raise ValueError(
                 f"spec row: missing {sorted(fields - set(row))}, extra {sorted(extra)}"
@@ -239,6 +264,7 @@ class Spec:
             raise ValueError(f"spec {name}: no known-answer case")
         chosen = {place: _place(row, place) for place in PLACES}
         ranges = _ranges(row, {place: chosen[place][1] for place in PLACES})
+        reads, index = _reads(row)
         spec = cls(
             name=name,
             source=str(row["source"]),
@@ -249,6 +275,8 @@ class Spec:
             holding=_holding(row),
             order=_order(row, ranges),
             filters=filters,
+            reads=reads,
+            index=index,
             **{place: chosen[place][0] for place in PLACES},
         )
         spec.hold_cases()
