@@ -586,3 +586,20 @@ def test_one_lines_bad_close_is_named_and_every_other_line_trades(
     assert len(listed) == 1 and "price" in listed[0].reason
     assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
     assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+
+
+def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) -> None:
+    """money-thirds-backtest: day.run hands restop its bars, so a desk holding closed at +1R over
+    its buy (bought 12, first stop 10.8, closed 14) has a third sold, dated the session it was
+    decided on."""
+    line, rising = _line("A", FLAT + [11, 12, 14])
+    bars = (*rising[:21], Bar(DAYS[21], *map(Decimal, (12, 14, 12, 14)), 10**7), rising[22])
+    market = tuple(Bar(b.day, *[Decimal(10)] * 4, 10**7) for b in bars)
+    archive = {line: bars, YARDSTICK: market}
+    broker = Pretend(archive, {})
+    for on in DAYS[21:23]:
+        broker.open(on)
+        day.run(tmp_path, archive, Door(broker), FIVE, on, {"GBP": Decimal(1)})
+    sold = [(f.order_id, f.day, f.quantity) for f in book.fills(tmp_path) if f.quantity < 0]
+    assert sold == [("20250203-breakout_20_10-A-tp1-d20250204", DAYS[22], -60)]
+    assert book.positions(tmp_path)["A"] == 121  #: bought 181, a third sold, its stop at the buy

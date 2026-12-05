@@ -81,13 +81,17 @@ def run(
     strangers: bool = False,
 ) -> Record:
     """A whole day from the data saved by its end, the day's own bars in it: its orders are
-    decided on the bars before the day alone, each stop is moved under its fill (restop), and
-    then its record is published."""
+    decided on the bars before the day alone, each stop is moved under its fill (restop) and a
+    holding's thirds sold as the rounds sell them, and then its record is published."""
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens)
-    restop.move(root, broker, archive)  #: each fill's stop, under the fill (R-RUNNER-220)
+    sent = list(trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens))
+    last = max((bars[-1].day for bars in seen.values() if bars), default=before)
+    #: each fill's stop under its fill (R-RUNNER-220), its thirds at 1R and 2R, as the rounds do;
+    #: a line with no rate in pounds today has none sold or trailed (its fill could not be priced)
+    rated = {line: bars for line, bars in seen.items() if line.currency in rates}
+    restop.move(root, broker, archive, rated, settings, sent, last)
     return publish(root, archive, broker, settings, day)
 
 
