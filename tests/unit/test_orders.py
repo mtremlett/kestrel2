@@ -293,3 +293,15 @@ def test_a_zoo_rules_stop_is_two_atrs_under_the_price_and_never_under_the_ten_pe
     assert (
         orders.size(_buy(PLAIN), PLAIN, price, Decimal(1), TEN_K, {}, level=Decimal(96)).stop == 96
     )
+
+
+def test_the_desks_atr_is_the_mean_true_range_of_its_window() -> None:
+    flat = [Bar(ON, *(Decimal(100),) * 4, 9)] * 23
+    wide = [Bar(ON, Decimal(100), Decimal(101), Decimal(99), Decimal(100), 9)] * 23
+    assert orders.atr(PLAIN, wide, 14) == orders.atr(PLAIN, wide, 22) == 2
+    gap = [*flat, Bar(ON, *(Decimal(110),) * 4, 9)]
+    assert (
+        orders.atr(PLAIN, gap, 22) == Decimal(10) / 22
+    ), "a gap day's range runs from the prior close"
+    with pytest.raises(ValueError, match="P: 14 bars, an ATR.14. needs 15"):
+        orders.atr(PLAIN, wide[:14], 14)
