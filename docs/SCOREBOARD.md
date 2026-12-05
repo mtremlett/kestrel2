@@ -325,6 +325,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | - | green | #3159 money-incident-one-line-prices: two of three nights built and green, unregistered; box open. |
 
 ### DATA
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3156 DATA data-keeper-roll-hang ticked: a second hot writer does not hold the roll. |

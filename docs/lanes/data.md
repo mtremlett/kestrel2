@@ -782,3 +782,7 @@ Stamp duty kinds (#3155): the 24 London lines are kept as two sets (fund, exchan
 
 Russell lists (#3158): source iShares IWB/IWM holdings CSV (options: Russell's own constituent file, needs a login; Wikipedia, partial). Taken as the free, complete, dated one. Class shares 'BF B' become BF-B.
 
+
+### 2026-12-05 — a US hour is rolled, never pulled (DATA, #3223)
+
+`fill_cells` never asks a pull for a US 1h cell; the monitor's roll (5m to 30m to 1h) fills it, and London hours stay pulled. Options: pull from the archive, or roll. Chosen: roll, because the archive's hour starts at :30 while the store marks the UTC hour, so a pulled hour would sit on the wrong anchor. His 13 Nov words "please always go with recommended". Recorded in docs/DECISIONS.md with its Check: a stale US 1h cell, the archive planted to answer, is filled from five-minute bars and the archive is never asked.
