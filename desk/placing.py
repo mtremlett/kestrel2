@@ -456,9 +456,7 @@ class Paper:
         still = [
             f"{o.ref} ({refused[o.number]})"
             for o in listed
-            if o.number in refused
-            and o.client == str(self._door.client)
-            and o.state not in OVER | ASKED
+            if o.number in refused and o.client == str(self._door.client) and o.state not in OVER
         ]
         if still:
             raise NotCancelled(f"the broker still lists as working, its cancel refused: {still}")
