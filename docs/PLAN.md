@@ -1501,10 +1501,11 @@ his PC with the desk's own client id (222), never 4001.
       PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
       one home (`desk/placing_parts.py`, beside OVER and GONE) says so, and the cancel names it waiting by its order
       id, sending nothing and raising nothing; one still Submitted or PreSubmitted after a refused cancel is still an
-      error raised; a pending one that later fills is in the day's fills as any other. the cancel's own module is held by two
-      open boxes (the slots guard), so this box changes the states' home only. Gate, written first: an order the
+      error raised; a pending one that later fills is in the day's fills as any other. the cancel's own module, desk/placing.py,
+      is claimed here too (lent by paper-conformance-beside-zoo, 718). Gate, written first: an order the
       account lists as PendingCancel is sent no cancel and raises nothing; a Submitted one refused still raises
-      {id: paper-pending-cancel-waits; files: desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
+      Claim widened (coordinator 718, 5 Dec 15:5x): its 15:21 run ended BLOCKED on desk/placing.py (pattern 21); the file lent by paper-conformance-beside-zoo.
+      {id: paper-pending-cancel-waits; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
 - [x] The read-only check of the paper account's positions and open orders against the
       desk's book, every mismatch named (`desk/paper.py`); run on the real account on 13
       November: quiet, no shares held and no order resting
@@ -1768,7 +1769,8 @@ his PC with the desk's own client id (222), never 4001.
       blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). Remains (#3052, route (c) by stops BLOCKED
       again, f16c023a; code reverted): the run's shares from its own fills, collected before every read; claim also
       desk/book.py, desk/restop.py, desk/conformance_parts.py and desk/day.py. Re-carded (coordinator 644, 5 Dec 03:4x, on K1 03:30 and test_an_open_box_names_only_files_its_lane_may_change): book.py, restop.py and day.py are MONEY's, so the per-side share counts in desk/book.py ride MONEY's open box zoo-own-side and this box waits on it; it claims desk/conformance_parts.py, its own. A6 blind review (money path)
-      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/placing.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, tests/unit/test_placing.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks.
+      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, tests/unit/test_conformance.py, tests/unit/test_reports.py, tests/unit/test_placing.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
