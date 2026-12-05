@@ -198,20 +198,27 @@ def charges(line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal) -> C
     line states, on a purchase."""
     if shares <= 0:
         raise ValueError(f"{line.symbol}: {shares} shares {leg.value}; the leg says which side")
-    value, fee = shares * price, FEES[line.venue]
+    value, fee = shares * price, FEES[line.venue, line.currency]
     commission = max(fee.minimum, fee.per_share * shares + fee.of_value * value)
     if fee.cap is not None:
         commission = min(commission, fee.cap * value)
+    if fee.most is not None:
+        commission = min(commission, fee.most)
     if leg is not Leg.BUY:
         commission += fee.sold_value * value + min(fee.sold_share * shares, fee.sold_most)
+    venue = max(fee.market * value * fx, fee.market_least) + fee.clearing  #: in pounds
     tax = line.uk_tax * value if leg is Leg.BUY else Decimal(0)
-    moved = value + commission + tax if leg is Leg.BUY else value - commission
+    moved = (
+        (value + commission + tax) * fx + venue
+        if leg is Leg.BUY
+        else (value - commission) * fx - venue
+    )
     slips = SLIPPAGE * (STOP_SLIPS if leg is Leg.STOP else 1)
     return Charges(
-        commission * fx,
+        commission * fx + venue,
         HALF_SPREAD * line.leverage * value * fx,
         slips * line.leverage * value * fx,
-        Decimal(0) if line.currency == "GBP" else moved * fx * CONVERSION,
+        Decimal(0) if line.currency == "GBP" else moved * CONVERSION,
         tax * fx,
     )
 
