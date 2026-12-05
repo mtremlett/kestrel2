@@ -9,6 +9,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from test_lab_ladder import CALIBRATED_RATE, rated
 from test_lab_rung import AAPL, POUND, SHAPE, _bars, _judge, _walk
 
 from desk import orders_parts
@@ -44,7 +45,9 @@ def _t(found: market.Against) -> tuple[float, float]:
     return found.line.t, found.wide.t
 
 
-def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes() -> None:
+def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     for seed in (1, 2, 4, 5):  #: four markets whose rider the first rung passes
         up = _rising(seed + 100)  #: its own draws: the walks share none with it
         rider = _against(up, up)  #: the breakout on the rising market itself
@@ -65,7 +68,9 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes()
         #: too few trades are not enough evidence here either, and nothing is measured
         few = _against(_walk(seed, 0)[:1500], up)
         assert (few.answer, few.line, few.wide, few.days) == (Answer.THIN, None, None, 0)
-    #: the bar sits between these two, and the lesser of the two excesses is the one judged
+    #: the bar sits between these two, and the lesser of the two excesses is the one judged;
+    #: their t's, a hair either side of 2, were worked at CALIBRATED_RATE, so they are judged at it
+    rated(monkeypatch, {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE})
     faint, just = (
         _against(_walk(24, 0.0035), _rising(100)),
         _against(_walk(27, 0.004), _rising(100)),

@@ -97,11 +97,29 @@ def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
     at_capital(monkeypatch, POT)
 
 
+#: The spread and slippage a side that a calibrated world's figures were worked at (13 Nov to
+#: 5 Dec): like POT, such a world is judged at them whatever the desk's, so its pinned verdict
+#: still shows a drift in the judge; the desk's own rates are held by the planted edges below.
+CALIBRATED_RATE = Decimal("0.0005")
+
+
+@pytest.fixture
+def calibrated_rates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A world whose pinned figures were worked at CALIBRATED_RATE is judged at it."""
+    rated(monkeypatch, {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE})
+
+
 def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
     """The desk's spread and slippage, read from its one home (A4), `times` over."""
+    names = ("HALF_SPREAD", "SLIPPAGE")
+    rated(monkeypatch, {name: getattr(orders_parts, name) * times for name in names})
+
+
+def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, Decimal]) -> None:
+    """Spread and slippage a side at the rates given, in the one home and where orders read it."""
     for module in (orders, orders_parts):
-        for name in ("HALF_SPREAD", "SLIPPAGE"):
-            monkeypatch.setattr(module, name, getattr(orders_parts, name) * times)
+        for name, rate in rates.items():
+            monkeypatch.setattr(module, name, rate)
 
 
 def _set(*lines: Line) -> list[Cell]:
