@@ -1995,6 +1995,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **A ladder pass never hangs on a pool task's end** (O303, coordinator 718 Sat 5 Dec 16:3x; patterns 10, 11): EPON
+      hung 12:51-16:3x+ with its one worker idle and no row written; `lab/ladder_pool.Yielding._end` is a future's
+      done-callback, so anything it raises (the memory read under a full swap, a result set on a settled future) is
+      logged and swallowed, `running` is never lowered, the slot never frees and every waiting future waits forever.
+      The slot is freed whatever the end does, and an error in it reaches the waiting future and the pass's line by
+      name (fail loudly, never a retry). Gate, written first: a pass whose memory read raises ValueError at a task's
+      end ends with that error named, inside a timeout, never hanging
+      {id: rungs-pool-slot-freed; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_task_end_that_raises_frees_its_slot_and_is_named}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
