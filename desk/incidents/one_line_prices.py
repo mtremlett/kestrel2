@@ -38,64 +38,71 @@ def _line(life: _Life, on: date) -> Line | None:
     )
 
 
-def _lived(life: _Life, on: date, promise: str, named: set[Line]) -> None:
+def _lived(life: _Life, on: date, promise: str, named: set[Line], currency: str) -> bool | None:
     """The day lived: promised that its round was sent with none refused, and the morning's list
     names each line of `named` once, and no other line that its venue had in session. A night
-    with no line to hurt is a broken promise, never a silent pass."""
+    drawn on a day no line of its currency trades (a London holiday the US keeps, 13 Apr 2020)
+    is lived plainly and still owed (False); one with no line to hurt on a trading day is a
+    broken promise, never a silent pass."""
+    if not named and not any(
+        x.currency == currency and venues.sessions(x.venue, on, on) for x in life.begun(on)
+    ):
+        life.live(on)
+        return False
     record = life.live(on)
     listed = [b.order_id for b in halt.morning(life.desk, on)[halt.Blocker.UNREAD]]
     sessions = {x.symbol for x in life.market if venues.sessions(x.venue, on, on)}
     expected = sorted(x.symbol for x in named)
     named_once = sorted(s for s in listed if s in sessions) == expected
     life.promise(promise, bool(named) and record.stopped == 0 and named_once)
+    return None
 
 
-def one_line_prices(life: _Life, on: date) -> None:
-    """One night's fault in one line's prices, the nights taking turns by the date."""
+def one_line_prices(life: _Life, on: date) -> bool | None:
+    """One night's fault in one line's prices, the nights taking turns by the date; False: still
+    owed, its currency trading nowhere that day."""
     nights = (_no_bar, _no_rate, _bad_price)
-    nights[on.toordinal() % len(nights)](life, on)
+    return nights[on.toordinal() % len(nights)](life, on)
 
 
-def _no_bar(life: _Life, on: date) -> None:
+def _no_bar(life: _Life, on: date) -> bool | None:
     """One line's bar before this round is missing: it is named, and the rest trade."""
     line = _line(life, on)
     if line is None:
-        _lived(life, on, NO_BAR, set())
-        return
+        return _lived(life, on, NO_BAR, set(), "GBP")
     whole = life.market[line]
     at = upto(whole, on - timedelta(days=1)) - 1  #: the day's own bar is in the archive too
     life.market[line] = (*whole[:at], *whole[at + 1 :])
     try:
-        _lived(life, on, NO_BAR, {line})
+        return _lived(life, on, NO_BAR, {line}, "GBP")
     finally:
         life.market[line] = whole
 
 
-def _no_rate(life: _Life, on: date) -> None:
+def _no_rate(life: _Life, on: date) -> bool | None:
     """The dollar has no rate in pounds this round: each dollar line is named, sterling trades."""
     open_ = (x for x in life.begun(on) if venues.sessions(x.venue, on, on))
     dollars = {x for x in open_ if x.currency == "USD"}
     rates = life.rates
     life.rates = {c: r for c, r in rates.items() if c != "USD"}
     try:
-        _lived(life, on, NO_RATE, dollars)
+        return _lived(life, on, NO_RATE, dollars, "USD")
     finally:
         life.rates = rates
 
 
-def _bad_price(life: _Life, on: date) -> None:
+def _bad_price(life: _Life, on: date) -> bool | None:
     """One line opens today at 0, below 0 or ten times its close, the three taking turns by the
     date: it is named, and the rest trade."""
     line = _line(life, on)
     if line is None:
-        _lived(life, on, NO_PRICE, set())
-        return
+        return _lived(life, on, NO_PRICE, set(), "GBP")
     whole = life.market[line]
     at = upto(whole, on) - 1  #: the day's own bar, whose open is the live price
     close = whole[at - 1].close
     bad = (Decimal(0), Decimal(-1), 10 * close)[(on.toordinal() // 3) % 3]
     life.market[line] = (*whole[:at], replace(whole[at], open=bad), *whole[at + 1 :])
     try:
-        _lived(life, on, NO_PRICE, {line})
+        return _lived(life, on, NO_PRICE, {line}, "GBP")
     finally:
         life.market[line] = whole

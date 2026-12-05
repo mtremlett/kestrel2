@@ -774,6 +774,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       total (`day_zoo._zoo_full`) refuses alike; the record names the line (NO_RATE_OWED) and withholds that day's profit. Never a default rate. Opus blind review (money path).
       {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md;
       check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
+- [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
+      SimCity's 20-world night on 1d8773f3 (17:01 UTC) was RED in world 5 only: one_line_prices drew its no-bar and bad-price
+      nights on Easter Monday 2020 and 3 May 2021, London shut, the US open: no sterling line to hurt, read as a broken promise.
+      A night whose currency trades nowhere that day lives it plainly and stays owed (False), as the other London incidents do;
+      a trading day with nothing to hurt still breaks it. World 5 lived again: no break.
+      {id: money-prices-shut-london; files: desk/incidents/one_line_prices.py, tests/unit/test_simcity_incidents.py, docs/PLAN.md, docs/STATUS.md;
+      check: tests/unit/test_simcity_incidents.py::test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_lived}
 - [x] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
