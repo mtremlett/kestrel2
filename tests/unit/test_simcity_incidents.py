@@ -56,6 +56,7 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
+from desk.incidents.one_line_stops import WRONG, one_line_stops
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -723,3 +724,29 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: one line's fault stopped all trading. A second stop resting for a held line and a
+    fill for a line the book does not know are each named once in the day's record; every other
+    line trades, and without the naming the promise is red."""
+    nights: list[str] = []
+
+    def lived(life: Any, on: date) -> list[str] | bool:
+        """One night, noting whether its line was held (a second stop) or a stranger."""
+        held = set(book.positions(life.desk))
+        hurt = one_line_stops(life, on)
+        if hurt:
+            nights.append("stop" if hurt[0] in held else "stranger")
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((WRONG, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(WRONG in broken for broken in run.broken)
+    assert set(nights) == {"stop", "stranger"}  #: each night met a line
+    monkeypatch.setattr(book, "differences", lambda *_a: ())  #: the desk names no line
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(WRONG in broken for broken in red.broken)
