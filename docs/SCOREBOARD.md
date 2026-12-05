@@ -891,6 +891,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3229 PAPER paper-capital-234k ticked: paper capital 10,000 to 234,000; the conformance-action test sizes its stop fill from the capital. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3280 PAPER paper-pnl-follows-rates ticked: the hourly P&L's five pinned figures follow the desk's cost rates, pass at 0.05% and 0.11%; tests only.
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
