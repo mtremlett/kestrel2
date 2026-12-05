@@ -145,3 +145,62 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     assert restop.move(tmp_path, broker, [LINE]) == {}, "nor a round that has no bars to judge by"
     sold = [*up, Bar(date(2025, 3, 3), *(Decimal(5),) * 4, 10**7)]
     assert restop.move(tmp_path, broker, [LINE], {LINE: sold}) == {}, "a trail over the close"
+
+
+def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
+    tmp_path: Path,
+) -> None:
+    """money-take-profit-thirds: bought 9 at 10, a stop at 9 (R = 1): +1R sells 3 and rests the
+    stop at 10; +2R sells 3 more; the last 3 leave by the stop. Book and broker agree."""
+    prices = ("10", "11", "12", "9")
+    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in enumerate(prices)]
+    broker = Pretend({LINE: bars}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+
+    def step(i: int, opens: bool = True) -> None:
+        if opens:
+            broker.open(DAYS[i])
+        restop.move(tmp_path, broker, [LINE], {LINE: bars[: i + 1]}, ROOM)
+        book.collect(tmp_path, broker, [LINE], ROOM)
+        assert book.positions(tmp_path).get("A", 0) == dict(broker.holdings()).get("A", 0)
+
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    step(0, opens=False)
+    assert book.levels(tmp_path)["d-rule-1-risk"] == 1 and book.positions(tmp_path)["A"] == 9
+    step(1)
+    assert book.positions(tmp_path)["A"] == 6 and broker.resting_stops()["A"] == (6, Decimal(10))
+    step(1, opens=False)  #: run again: the third is not sold twice, the stop is not moved again
+    assert book.positions(tmp_path)["A"] == 6
+    step(2)
+    assert book.positions(tmp_path)["A"] == 3 and broker.resting_stops()["A"] == (3, Decimal(10))
+    step(3)
+    assert "A" not in book.positions(tmp_path) and broker.resting_stops() == {}
+
+
+def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_path: Path) -> None:
+    """A raised stop is not the first one rested: its R is never kept, so no third is sold by it."""
+    broker = Pretend({LINE: [Bar(DAYS[0], *(Decimal(10),) * 4, 10**7)]}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    book_parts.keep(
+        tmp_path / book.STOPS,
+        [book.LEVELS, ("d-rule-1-stop", Decimal(9)), ("d-rule-1-trail", Decimal(9))],
+    )
+    restop.move(tmp_path, broker, [LINE], None, ROOM)
+    assert "d-rule-1-risk" not in book.levels(tmp_path)
+
+
+def test_r_is_measured_from_the_stop_under_the_fill_not_the_signals(tmp_path: Path) -> None:
+    """Signalled at 10 with a stop at 9 but filled at 12: R is 12 less the stop under the fill."""
+    broker = Pretend({LINE: [Bar(DAYS[0], *(Decimal(12),) * 4, 10**7)]}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    restop.move(tmp_path, broker, [LINE], None, ROOM)
+    levels = book.levels(tmp_path)
+    assert levels["d-rule-1-risk"] == 12 - levels["d-rule-1-stop"] != 3
