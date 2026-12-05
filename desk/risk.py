@@ -24,6 +24,18 @@ class Standing:
             raise ValueError(f"a standing of {self}: losses and new lines are never below nothing")
 
 
+@dataclass(frozen=True)
+class Unrated:
+    """An underlying market holding a line whose currency has no rate in pounds today: its
+    pounds cannot be counted, and are never guessed with a default rate."""
+
+    currency: str
+
+
+#: the pounds the book controls per underlying market, or why they cannot be counted today
+Exposure = Mapping[str, Decimal | Unrated]
+
+
 def loss_limit(standing: Standing, capital: Decimal, day: Decimal, week: Decimal) -> str | None:
     """Which loss limit the book has reached (its loss at or past that share of the capital),
     in words, or None while it is under both."""
@@ -51,12 +63,19 @@ def fall_limit(standing: Standing, capital: Decimal, share: Decimal) -> str | No
 
 
 def underlying_limit(
-    exposure: Mapping[str, Decimal], underlying: str, added: Decimal, capital: Decimal, cap: Decimal
+    exposure: Exposure, underlying: str, added: Decimal, capital: Decimal, cap: Decimal
 ) -> str | None:
     """Whether a buy would take one underlying market over its share of the capital, in words,
     or None. exposure is the pounds the book controls per underlying (a 3x line counts three
-    times its value); added is the buy's own, at its leverage."""
-    total = exposure.get(underlying, Decimal(0)) + added
+    times its value); added is the buy's own, at its leverage. A market whose pounds cannot be
+    counted today (Unrated) refuses the buy, saying so."""
+    held = exposure.get(underlying, Decimal(0))
+    if isinstance(held, Unrated):
+        return (
+            f"{underlying} exposure cannot be counted: a line held in it has no rate in pounds "
+            f"for {held.currency} today"
+        )
+    total = held + added
     if total > capital * cap:
         return (
             f"{total} pounds of {underlying} exposure, over {cap:.0%} of the capital of "

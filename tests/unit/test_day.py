@@ -144,6 +144,29 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
+def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
+    tmp_path: Path,
+) -> None:
+    """A dollar line held on a day the dollar has no rate in pounds (SimCity's no-rate night, 5 Dec:
+    the whole day died at its first buy): no default rate counts it, so a buy in its market is
+    refused with the reason, and every other buy is sent."""
+    held = Line("Z", "US", "USD", 1, underlying="M")
+    shared = replace(next(iter(ARCHIVE)), underlying="M")  #: A, on Z's market
+    before = {line: tuple(b for b in bars if b.day < DAYS[21]) for line, bars in ARCHIVE.items()}
+    before = {shared if line.symbol == "A" else line: bars for line, bars in before.items()}
+    before[held] = tuple(replace(b, day=on) for b, on in zip(before[shared], DAYS, strict=False))
+    book._record(tmp_path, [Fill("z.1", f"{DAYS[0]}-bollinger-Z", "Z", 5, Decimal(10), DAYS[0])])
+    broker = Pretend({**ARCHIVE, held: before[held]}, {})
+    broker.inject("Z", 5)
+    broker.open(DAYS[21])
+    sent = {
+        s.order_id[-1]: s
+        for s in day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    }
+    assert sent["A"].filled == 0 and "no rate in pounds for USD" in str(sent["A"].reason)
+    assert sent["B"].filled > 0
+
+
 @pytest.mark.parametrize("bad", [Decimal(0), Decimal(-1), Decimal(10), Decimal("0.01")])
 def test_one_lines_bad_price_is_named_and_every_other_line_trades(
     tmp_path: Path, bad: Decimal
@@ -491,8 +514,17 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     )
     book.record_rates(tmp_path, date(2025, 2, 1), {"USD": Decimal("0.7")})
     broker.open(mon)
-    with pytest.raises(ValueError, match="no USD rate kept for 2025-02-03"):  #: never Saturday's
-        day.publish(tmp_path, archive, broker, capital, mon)
+    #: Monday's own rate is missing (never Saturday's carried): U is named, the profit withheld,
+    #: and the day goes on (5 Dec, pattern 20: a missing rate stopped the whole day)
+    unrated = tmp_path.with_name(tmp_path.name + "-unrated")
+    shutil.copytree(tmp_path, unrated)
+    named = day.publish(unrated, archive, broker, capital, mon)
+    assert (named.profit, named.mismatches, named.heat) == (
+        None,
+        ("U" + day_money.NO_RATE_OWED,),
+        None,
+    )
+    assert day_money.is_owed(named.mismatches[0])
     second = day.run(tmp_path, archive, broker, capital, mon, {**at, "USD": Decimal("0.75")})
     #: 780 dollars at 0.75 are 585 pounds: Friday's 408.255 are 390, 18.255 fewer; the five
     #: that cost 200.125 pounds on Friday are 195, 5.125 fewer, and their 1.30 of costs are in

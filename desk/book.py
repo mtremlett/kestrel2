@@ -70,7 +70,7 @@ from desk.orders import (
     stop_under,
     strategy_of,
 )
-from desk.risk import Standing
+from desk.risk import Exposure, Standing
 from desk.store import Bar
 
 #: what moved to desk.book_parts and desk.book_parts2 and is still given from here, for the callers
@@ -222,7 +222,7 @@ def send(
     settings: Settings,
     tell: Tell | None = None,
     standing: Standing | None = None,
-    exposure: Mapping[str, Decimal] | None = None,
+    exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
 ) -> Sent:
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it

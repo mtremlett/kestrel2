@@ -11,9 +11,11 @@ from pathlib import Path
 from desk import book, store_parts, venues
 from desk.lines import YARDSTICK, Line
 from desk.orders import pennies
+from desk.risk import Unrated
 from desk.store import Bar
 
 NO_CLOSE_OWED = ": no close owed"  #: no comma: the record is a comma file; one home for the wording
+NO_RATE_OWED = ": no rate in pounds owed"  #: its currency's rate missing for the day, one home
 
 
 class CloseOwed(ValueError):
@@ -21,8 +23,9 @@ class CloseOwed(ValueError):
 
 
 def is_owed(mismatch: str) -> bool:
-    """Whether a record's mismatch names a line owed its close (not a book that differs)."""
-    return mismatch.endswith(NO_CLOSE_OWED)
+    """Whether a record's mismatch names a line owed its close or its rate (not a book that
+    differs)."""
+    return mismatch.endswith((NO_CLOSE_OWED, NO_RATE_OWED))
 
 
 def worth(
@@ -35,9 +38,9 @@ def worth(
     """What the lines held at a day's end that have their close were worth, in pounds: each at
     its close then, at the rate kept for that very day. A held line owed its close is named
     (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
-    the next record opens from the last that carried one. A missing rate still stops the day.
-    Of one side's lines alone if only names it (its missing rate named, not stopping the day),
-    and of the fills a record counted (counted)."""
+    the next record opens from the last that carried one. A held line with no rate kept for the
+    day is named alike (NO_RATE_OWED), never priced at a guessed rate, and the day goes on (5 Dec,
+    pattern 20). Of one side's lines alone if only names it, and of the fills a record counted."""
     lines, priced, refused = {line.symbol: line for line in archive}, [], []
     owner = book.owners(root, upto, counted)
     for s, shares in book.positions(root, upto, counted=counted).items():
@@ -45,10 +48,8 @@ def worth(
             continue
         try:
             rate = book.rate(root, lines[s].currency, upto)
-        except ValueError:
-            if only is None:  #: the whole book's missing rate stops the day; a side's is named
-                raise
-            refused.append(f"{s}: no {lines[s].currency} rate kept for {upto}")
+        except ValueError:  #: book.rate's own word: no rate kept for that day, carried or not
+            refused.append(s + NO_RATE_OWED)
             continue
         try:
             priced.append(shares * close(archive, lines[s], upto) * rate)
@@ -81,7 +82,7 @@ def heat(root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date) -> Decim
     """The book's heat at a day's end, in pounds: each held line's shares times the larger of
     what falls from its newest buy's price to the stop kept for it, and the worst overnight
     gap down (a close to the next open) in its bars since that buy, at the day's rate. None
-    if a held line's stop level was never kept: the heat is then not known."""
+    if a held line's stop level or its rate for the day was never kept: the heat is not known."""
     kept, lines = book.levels(root), {line.symbol: line for line in archive}
     buys = {f.symbol: f for f in book.fills(root) if f.quantity > 0 and f.day <= upto}
     heat = Decimal(0)
@@ -95,7 +96,10 @@ def heat(root: Path, archive: Mapping[Line, Sequence[Bar]], upto: date) -> Decim
         ]
         gaps = (before.close - after.open for before, after in zip(bars, bars[1:], strict=False))
         fall = max(buy.price - stop, *gaps, Decimal(0))
-        heat += shares * fall * book.rate(root, line.currency, upto)
+        try:
+            heat += shares * fall * book.rate(root, line.currency, upto)
+        except ValueError:  #: book.rate's own word: no rate kept for that day, so not known
+            return None
     return pennies(heat)
 
 
@@ -113,15 +117,18 @@ def close(archive: Mapping[Line, Sequence[Bar]], line: Line, upto: date) -> Deci
 
 def exposure(
     root: Path, archive: Mapping[Line, Sequence[Bar]], rates: Mapping[str, Decimal]
-) -> dict[str, Decimal]:
+) -> dict[str, Decimal | Unrated]:
     """THE POUNDS THE BOOK CONTROLS PER UNDERLYING MARKET (risk.underlying_limit): each held
-    line's shares at its last close and the day's rate, counted at its leverage."""
-    held, total = book.positions(root), dict[str, Decimal]()
-    for line, bars in archive.items():
-        if line.symbol in held:
-            key = line.underlying or line.symbol
-            value = held[line.symbol] * bars[-1].close * rates[line.currency] * line.leverage
-            total[key] = total.get(key, Decimal(0)) + value
+    line's shares at its last close and the day's rate, counted at its leverage. A market holding
+    a line whose currency has no rate today is Unrated, never counted at a guessed rate."""
+    held, total = book.positions(root), dict[str, Decimal | Unrated]()
+    for line, bars in ((x, b) for x, b in archive.items() if x.symbol in held):
+        key = line.underlying or line.symbol
+        if line.currency not in rates:
+            total[key] = Unrated(line.currency)
+        elif not isinstance(so_far := total.get(key, Decimal(0)), Unrated):
+            rate = rates[line.currency]
+            total[key] = so_far + held[line.symbol] * bars[-1].close * rate * line.leverage
     return total
 
 

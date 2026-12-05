@@ -30,9 +30,9 @@ from desk import (
     venues,
     watch,
 )
-from desk.broker import Disconnected, Pretend
+from desk.broker import Disconnected, Fill, Pretend
 from desk.intraday import Span
-from desk.lines import YARDSTICK
+from desk.lines import YARDSTICK, Line
 from desk.orders import ZOO_DAY, ZOO_ROOM, Order, is_zoo
 from desk.rollup import Candle
 from desk.store import Bar
@@ -219,3 +219,17 @@ def test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_
     for want in (paper.MAX_ORDERS, 2 * paper.MAX_ORDERS, 20):
         bar_rounds._intraday(desk, Broker(), "LSE", at, [])  # type: ignore[arg-type]
         assert len(placed) == want and len(set(placed)) == want  # the rest wait, none twice
+
+
+def test_a_zoo_buy_is_refused_by_name_while_a_zoo_line_held_has_no_rate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zoo's total counts each zoo line at the day's rate: a dollar line held on a day the
+    dollar has no rate in pounds leaves the total uncounted, so a zoo buy is refused, saying so,
+    never counted at a guessed rate nor the day stopped (SimCity's no-rate night, 5 Dec)."""
+    usd, gbp = Line("Z", "US", "USD", 1), Line("Y", "LSE", "GBP", 1)
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, gbp))
+    book._record(tmp_path, [Fill("z.1", "20251110-zoo_in-Z", "Z", 1, Decimal(50), MON.date())])
+    order = Order("20251111-zoo_in-Y", gbp, 1, *map(Decimal, (50, 1, 45)))
+    why = day._zoo_full(tmp_path, order, {"GBP": Decimal(1)})
+    assert why is not None and "no rate in pounds for USD" in why
