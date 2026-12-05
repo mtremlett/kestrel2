@@ -72,7 +72,7 @@ def open_risk_limit(
     words, or None. held is the pounds at risk per position (shares x (price - resting stop));
     added is the entry's own. A stop above its price counts nothing, never room.
     Stops and sales add no risk and never come here."""
-    total = sum((max(r, Decimal(0)) for r in held.values()), Decimal(0)) + added
+    total = sum((max(r, Decimal(0)) for r in held.values()), Decimal(0)) + max(added, Decimal(0))
     if total > capital * cap:
         return (
             f"{total} pounds of open risk, over {cap:.0%} of "

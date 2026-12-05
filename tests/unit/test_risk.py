@@ -138,3 +138,12 @@ def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
     assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
     refused = open_risk_limit(held, Decimal(1_001), capital, cap)
     assert refused is not None and "3%" in refused
+
+
+def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:
+    capital, cap = Decimal(100_000), Decimal("0.03")
+    over = {"A": Decimal(3_500)}
+    assert open_risk_limit(over, Decimal(-600), capital, cap) is not None  #: added floors at 0
+    assert (
+        open_risk_limit({"A": Decimal(-500), "B": Decimal(3_000)}, Decimal(0), capital, cap) is None
+    )
