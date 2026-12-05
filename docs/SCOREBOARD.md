@@ -330,6 +330,11 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3256 money-incident-one-line-prices: manifest says three nights; registration tried and reverted, four seeded SimCity tests red; box open. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3281 money-deep-stack check written and green: the behaviour already sat in desk/simcitycmd.py; the test renamed to the box's check.|
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3278 money-heat-cap: the 3% open-risk test (`risk.open_risk_limit`) built and pinned; gate wiring still open.|
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3293 money-simcity-gap-stops: the gap-through scenario skips lines shut for a holiday; 4 of 4 reproducing worlds clear. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3298 money-incident-one-line-prices: one line's price faults are now lived nightly by SimCity; EVENTFUL stays 8. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3303 money-zoo-stops, one step: zoo_level and atr read bars of any span; box still open. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3313 money-take-profit-thirds built, not yet live in the day. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3318 plan: money-drawdown-stop's remaining work is its own open box, money-fall-release. |
 
 ### DATA
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
