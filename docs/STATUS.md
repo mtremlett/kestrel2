@@ -48,6 +48,8 @@ everything on main, so two green lanes cannot combine into a red main.
    on his own account now; on 14 November he said leave it for now. Ask again before going
    live.
 
+- [ ] R-RUNGS-69 (blocking, opened 5 Dec 12:40 UK, #3356): fast SuperTrend sure of its bands at n 14, mult 2.5 on the golden 'jumpy' series (lab/fast_trend.py, tests/unit/test_lab_block_trend.py), so SUPER_TREND lands in rungs-trawl-rows-breakout.
+- [ ] R-RUNGS-70 (blocking, opened 5 Dec 12:40 UK, #3356): a Keltner breakout block (EMA plus mult x ATR, with its fast twin; lab/block_bands.py, lab/fast_bands.py) and a `k` on the squeeze block, for KELTNER_BREAKOUT and BB_SQUEEZE_BREAKOUT's k.
 ### Found, not fixed
 - **A-GATE (5 Dec, #3246's review):** a sum exactly at £100 a day can read short by the last digit of a 28-digit division (message "0.0427% a day, 0.0427% asked"); root fix an exact comparison with a boundary test. `manifest/rungs.toml:38` still says "summed net pounds a day against the hundred". RSI (#3242): Stoch RSI still builds a Fraction per bar (0.94 s over 1,200 bars), not on his RSI rows' path.
 
@@ -111,6 +113,7 @@ Next: restop.move's per-line Fault (claim desk/restop.py); the zoo's five-minute
 - [ ] R-MONEY-56 (blocking, opened 2026-11-20 11:00 UK): `desk/conformance_parts.py` `_last`/`plan` raises for the whole run when one line has no bar of the session before (17 Nov SMGB); leave that line out and plan from the rest, so the plan survives one bar-less line (#1052 kept the refusal; his option b).
 - [ ] R-MONEY-32 (later): `desk/command.py` rates use `book.rate(root, "USD", day)`, falling back to the archive on ValueError; or move onto `carry.pounds_per_dollar` (#224). R-MONEY-38, later: `reports.fills` collapses a fill and its correction in one reading (keeps the highest version) instead of raising; the ledger now does (#288).
 - [ ] R-MONEY-75 (later, opened 2026-11-27 12:00 UK, #2354): `desk/paper.py` LINK = {1100, 2110, 2157} omits 1101 and 1102, and a gateway hang-up raises a plain ConnectionError: both reach book._place's catch-all and pull the kill switch, which the matrix cells pass only on the pretend. R-MONEY-76, later (opened 2026-11-27 12:50 UK, #2379): `desk/running.py` `_order` reads book.side for the held-already refusal and a zoo sale's quantity once per-side stops land (zoo-own-side).
+- R-RUNNER-592: done in #3347
 ### Requests to MONEY
 - [ ] R-PAPER-53 (later, opened 4 Dec 17:00 UK): write `desk/deep.record`'s last line (RED... when the deep run is BROKEN) after each deep run, for the morning line.
 - [ ] R-MONEY-90 (blocking, opened 2026-12-05 12:00 UK, #3278): widen money-heat-cap's claim to desk/orders.py, tests/unit/test_orders.py to wire `risk.open_risk_limit` into `orders.gate` (3% Settings share; stops and sales skip it).

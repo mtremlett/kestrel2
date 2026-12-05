@@ -769,3 +769,20 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-05 — the known-answer paid edge is a held trade (#3317)
 - A held trade, not a wider one-bar gain and not a lower bar: only the hold raises the cost ratio without raising the Sharpe. The seed's luck is taken out of the paid edge's plant rather than picking fitting seeds; the noise kit's planted t is a measured straight line in the gain and rates (driven against a planted violation); the late rung's test keeps its one-bar line from the same generator rather than stop on a file outside the claim. Options a, b, c are in DECISIONS (5 Dec).
+
+### 2026-12-05 — how an RSI row's blocks share one RSI (#3328, #3342)
+- Options: (a) memo the RSI by bar identity: a repeated Bar object would silently skip a flat change; (b) a context variable during block construction: hidden coupling; (c) the rule hands its blocks to `share_rsi`, which counts each RSI's readers, each reading once per bar.
+- Took (c): explicit and exact; an unshared RSI behaves as before, so `lab.fast_oscillators` is untouched. The RSI's length alone keys it. A block that reads out of step (missed a bar, read twice, shown another series) is refused with a ValueError naming the day, never recomputed (canon A2: no second path; fail loudly).
+
+### 2026-12-05 — RSI_MOMENTUM_EMA's RSI length fixed at 14 (#3351)
+- Options: (a) range all five dimensions: at least 243 trials, about 71 s of the variants test's 80 s cap; (b) step the averages 80: 81 trials, but a three-value pair has no interior point, so no plateau; (c) fix one dimension: 135 trials, as EMA_PULLBACK_RECLAIM.
+- Took (c), fixing the RSI length at Wilder's own 14; his buy, sell and both average ranges stay whole. Ranging 7 to 21 waits for a cheaper RSI variant (`_Rsi.add`).
+
+### 2026-12-05 — where the faint-walk pin lives (#3347)
+- Options: (a) inside the planted-edge test, which the rates-following test re-runs at doubled rates, needing a rate-dependent branch (a special case, A2); (b) its own test at the desk's rates only, a pin that moves with a reason if the rates move, like a golden number.
+- Took (b): a real series held to a real answer, never a self-comparison. Re-found at today's rates: seed 29 lands at t 1.9967 (FAIL), seed 68 at 2.0061 (PASS).
+
+### 2026-12-05 — his two breakout rows landed, two held (#3356)
+- SUPER_TREND: (a) move its length range around the one tied bar, (b) loosen the variant tests to accept TooClose, (c) hold the row until the fast SuperTrend is sure of its bands. Took (c): (a) special-cases a test input, (b) loosens a test (canon A3); the fix is in `lab/fast_trend.py`.
+- BB_SQUEEZE_BREAKOUT's k: the block fixes 2 deviations, so k is held at 2 and his 1.5 and 2.5 wait for a `k` on the block. Landing it serves the trawl sooner and says what is missing in its source.
+- Grid density: each range at its ends and middle (3 points) so the plateau has a true centre; the step-5 BB grid (49 settings) cost the variants test 16 s of its 80 s, so it was trimmed.
