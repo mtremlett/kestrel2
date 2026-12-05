@@ -436,16 +436,40 @@ def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_ga
 
 def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
     path, one = seeded(tmp_path, set()), Decimal(600)
+    isf = next(line for line in LINES if line.symbol == "ISF")
     old, new = datetime(2026, 11, 10, 15, tzinfo=UTC), datetime(2026, 11, 16, 15, tzinfo=UTC)
     with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(SPY, "1h", [Timed("1h", old, one, one, one, one, 5)])
-    assert "newest 2026-11-10" in str(quality.cell(path, SPY, "1h", NOW))
+        held.timed(isf, "1h", [Timed("1h", old, one, one, one, one, 5)])
+    assert "newest 2026-11-10" in str(quality.cell(path, isf, "1h", NOW))
 
     def pull(_line: object, _span: str) -> list[Timed]:
         return [Timed("1h", new, one, one, one, one, 5)]
 
-    wrote = quality.fill_cells(path, [SPY], ((bars.Source.IBKR, pull),), NOW)
-    assert any(w.startswith("SPY/1h:") for w in wrote)
+    wrote = quality.fill_cells(path, [isf], ((bars.Source.IBKR, pull),), NOW)
+    assert any(w.startswith("ISF/1h:") for w in wrote)
+    assert quality.cell(path, isf, "1h", NOW) is None
+
+
+def test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive(
+    tmp_path: Path,
+) -> None:
+    path, one, asked = seeded(tmp_path, set()), Decimal(600), []
+    day = datetime(2026, 11, 16, 14, 30, tzinfo=UTC)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.timed(
+            SPY, "1h", [Timed("1h", datetime(2026, 11, 10, 15, tzinfo=UTC), one, one, one, one, 5)]
+        )
+        held.five(
+            SPY, [Five(day + timedelta(minutes=5 * n), one, one, one, one, 5) for n in range(12)]
+        )
+
+    def pull(_line: object, span: str) -> Refused:
+        asked.append(span)
+        return Refused("the archive never writes a US hour")
+
+    for _ in range(2):  # 5m -> 30m, then 30m -> 1h
+        quality.monitor(path, [SPY], refuse, refuse, NOW, ((bars.Source.BACKFILL, pull),))
+    assert "1h" not in asked
     assert quality.cell(path, SPY, "1h", NOW) is None
 
 

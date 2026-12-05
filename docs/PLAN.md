@@ -757,7 +757,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
       Two of three nights done (#3159: no bar this round, USD with no rate; desk/incidents/one_line_prices.py, unregistered). Remains: a price of 0, below 0 or tenfold needs a desk/day.py per-line Fault first then its third night; register in incidents.DRAWN with EVENTFUL lowered in desk/simcity.py (both R-MONEY-89).
-      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades}
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
 - [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
@@ -1355,9 +1355,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
-      gains `atr(bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
-      short of window + 1 bars refused by name. Gate, written first: planted bars whose true ranges are each 2 give ATR 2
-      over 14 and over 22, a gap day's range taken from the prior close, and 14 bars refused
+      gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
+      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied the stop study's
+      `atr` whole and the duplicate-bodies ratchet refused it: never a copy, never a relabel; the lab study's copy folds
+      onto this one in rungs-stop-rules-desk-atr, after this box, coordinator 605). Gate, written first: planted bars whose
+      true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
+      refused with the line's name
       {id: money-atr-home; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_desks_atr_is_the_mean_true_range_of_its_window}
 - [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
@@ -1773,7 +1776,10 @@ his PC with the desk's own client id (222), never 4001.
       After (coordinator 560, O245): on CAPITAL 234,000 sixteen tests in nine files fail and all pass on 10,000 (run 4 Dec
       14:4x: the conformance run sizes 425 shares where it pinned 18; eight lab tests priced or pinned on the old pot), so
       those tests are made to hold at any capital first, in their own lanes' boxes; this box then flips the one number
-      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
+      Measured (coordinator 605, 4 Dec 23:5x, CAPITAL planted at 234,000 on main 95c992f3, whole unit suite): one test fails,
+      tests/unit/test_conformance_action.py's stop fill pinned at 18 (425 at 234,000); this box makes it hold at either pot
+      (its counts from the capital it is given, as #3157 did, intent kept), then flips the one number (the 23:13 run stopped there)
+      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
       halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
@@ -1786,14 +1792,14 @@ his PC with the desk's own client id (222), never 4001.
       morning NO-GO. Owed by the jobs: the deep run and quality jobs must write `desk/deep.record` and `desk/quality.record`
       (a RED line when red); until then the line says "not run" (#3162; R-PAPER-52, R-PAPER-53)
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
-- [ ] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
+- [x] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       tests/unit/test_conformance.py takes SPY from LINES (its refusal step, its listings); SPY and QQQ leave LINES for
       lines.REFERENCE, so the tests read a refused line from REFERENCE or use a line that stays. Gate, written first: the
       conformance tests pass with SPY and QQQ absent from LINES. Merged in (coordinator 560, O245; test_conformance.py is
       in PAPER's two slots already, G30): its share counts follow the desk's own sizing, never pinned on the 10,000 pot
       (at 234,000 its run buys 425 where it pins 18), so the file passes at both capitals; paper-capital-234k waits on it
-      Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Remains:
-      the named check was never written (tick refused 19:07): it plants SPY and QQQ out of LINES and runs the conformance steps
+      Step 1 done (#3157: SPY from lines.REFERENCE, counts from a fifth of CAPITAL, passes at 10,000 and 234,000). Done (#3191): the named check
+      plants SPY and QQQ out of LINES and the conformance steps read them from lines.REFERENCE
       Claim widened (coordinator 586, 4 Dec 20:4x): the 20:06 run wrote the check and saw it fail for the real reason, desk/conformance_parts.py:204/216 and desk/conformance.py:294 read SPY from LINES (StopIteration); those reads move to lines.REFERENCE
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
@@ -1810,7 +1816,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
-- [ ] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
+- [x] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
       `lab/transfer.py` asks `rung.judge` without the rule's reproductions (line 134), so a reproduced rule never passes
       the transfer rung; stress, regime and Monte Carlo already pass them (#3147, #3168). Gate, written first: a reproduced
       rule's transfer verdict is judged behind its reproductions, made once from the ladder's door
@@ -1926,7 +1932,12 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
+- [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
+      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
+      The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
+      Gate, written first: the study has no `atr` of its own and its ATR on planted bars equals the desk's
+      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
+- [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
       out from the desk's own rates (imported from the orders' parts module, never copied), passing at today's and at doubled rates; no figure loosened
@@ -1987,7 +1998,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       no test searched yet (the book is not on hand). Commit 35158bb6 holds the worked rule and known answer to reuse.
       Gate, written first: the named check below, red on main (no such row).
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
-- [ ] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
+- [x] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
       after costs to clear nothing (lab/rung_ci.py), so a rule that earns less than the bills earn for its days held
       passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
@@ -2756,7 +2767,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       runner-card-hourly (153 on 4 Dec). Its drive fails first on a planted ended session whose worktree remains
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
-- [ ] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
+- [x] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
       clock; a named PR (the coordinator's line in one state file) goes next; a blind APPROVE survives a merge of main
       and a commit touching only docs/PLAN.md (the patch-id of desk/ and lab/ paths alone; a planted .py change after
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
