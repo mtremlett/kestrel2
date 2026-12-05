@@ -419,14 +419,16 @@ class Paper:
         )
 
     def cancel(self) -> tuple[str, ...]:
-        """THE KILL SWITCH'S QUESTION: every order of the desk's own, and of the zoo's, still
-        working is sent a cancel, and each the broker then says is cancelled is named by the
-        desk's order id, in the order listed; one that filled first is not named, and its fill
-        is in the day's fills. None working: nothing is sent, and none named. A cancel the broker
-        refuses is settled by the account read again: an order no longer working there was
-        over before the cancel reached it; one still working is an error raised."""
+        """THE KILL SWITCH'S QUESTION: every order of the desk's own (through the desk's door,
+        the zoo's too) still working is sent a cancel, and each the broker then says is
+        cancelled is named by the desk's order id, in the order listed; one that filled first
+        is not named, and its fill is in the day's fills. None working: nothing is sent, and
+        none named. A cancel the broker refuses is settled by the account read again: an order
+        no longer working there was over before the cancel reached it; one still working is an
+        error raised."""
         account, named = paper.read(self._door), list[str]()
-        for side in (self._side(zoo)[0] for zoo in (False, True)):  #: each cancels as its own
+        sides = (False, True) if self._door.client == paper.DESK else (False,)
+        for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
             said = side._cancelled(working) if working else {}

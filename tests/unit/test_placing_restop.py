@@ -10,6 +10,7 @@ import pytest
 from test_paper import _account, _but, _gateway, _order, _wire
 from test_placing import (
     ACCOUNT,
+    AT,
     AT_STOP,
     BARE,
     BUY_IT,
@@ -23,9 +24,9 @@ from test_placing import (
     _paper,
     _ready,
 )
-from test_reports import BOUGHT, DONE, END
+from test_reports import BOUGHT, DONE, END, LISTED
 
-from desk import conformance, history, live, paper
+from desk import conformance, history, live, paper, placing
 
 
 def test_a_resting_stop_is_moved_with_the_new_one_sent_before_the_old_is_cancelled(
@@ -110,3 +111,6 @@ def test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there(
     sent = _gateway(monkeypatch, working, gone)
     assert _paper().cancel() == (zid,)  #: the kill switch takes the zoo's working buy down too
     assert sent == [ACCOUNT, _wire(("4", "1", "43", "")).getvalue()]
+    sent = _gateway(monkeypatch, working)
+    other = placing.Paper(LISTED, tmp_path, lambda: AT, paper.Door(conformance.CLIENT))
+    assert other.cancel() == () and sent == [ACCOUNT]  #: another door never cancels the zoo's
