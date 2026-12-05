@@ -145,5 +145,6 @@ def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:
     over = {"A": Decimal(3_500)}
     assert open_risk_limit(over, Decimal(-600), capital, cap) is not None  #: added floors at 0
     assert (
-        open_risk_limit({"A": Decimal(-500), "B": Decimal(3_000)}, Decimal(0), capital, cap) is None
+        open_risk_limit({"A": Decimal(-500), "B": Decimal(3_000)}, Decimal(500), capital, cap)
+        is not None  #: the gain is no room
     )
