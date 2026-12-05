@@ -32,8 +32,8 @@ from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
 from desk.paper import Resting
+from desk.placing_parts import ASKED, OVER
 from desk.placing_parts import GONE as GONE
-from desk.placing_parts import OVER
 from desk.placing_parts import Stop as Stop
 
 MARKET = ("MKT", "", "", "DAY")  #: an order's kind: at the market, no price, for the day
@@ -58,7 +58,7 @@ class Unprotected(Exception):
 def _working(order: Resting) -> bool:
     """Whether an order of the desk's own is the kill switch's to cancel: not one that is over,
     nor a stop to sell (reports.stop_to_sell), whose line would be unprotected."""
-    return not reports.stop_to_sell(order) and order.state not in OVER
+    return not reports.stop_to_sell(order) and order.state not in OVER | ASKED
 
 
 def _with(listed: Listing, order: Order) -> Stop:
@@ -432,6 +432,7 @@ class Paper:
         for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
+            named += (o.ref for o in told.unsettled if o.state in ASKED)  #: cancel already asked
             try:
                 said = side._cancelled(working) if working else {}
             except NotCancelled as err:  #: the other side's cancels still go out, then this raises
@@ -452,7 +453,9 @@ class Paper:
         still = [
             f"{o.ref} ({refused[o.number]})"
             for o in listed
-            if o.number in refused and o.client == str(self._door.client) and o.state not in OVER
+            if o.number in refused
+            and o.client == str(self._door.client)
+            and o.state not in OVER | ASKED
         ]
         if still:
             raise NotCancelled(f"the broker still lists as working, its cancel refused: {still}")

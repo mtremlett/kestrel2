@@ -17,6 +17,8 @@ CANCEL = 4  #: what is sent that is no question besides an order: a cancel
 #: The broker's words for an order it will not work again: cancelled, or done.
 GONE = frozenset({"Cancelled", "ApiCancelled"})
 OVER = GONE | {"Filled"}
+#: The broker's word for an order whose cancel is already asked: not working to cancel.
+ASKED = frozenset({"PendingCancel"})
 
 
 class Stop(NamedTuple):
