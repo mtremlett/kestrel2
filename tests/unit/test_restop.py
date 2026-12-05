@@ -147,6 +147,25 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     assert restop.move(tmp_path, broker, [LINE], {LINE: sold}) == {}, "a trail over the close"
 
 
+def test_a_buy_held_before_its_r_was_kept_keeps_it_before_its_stop_rises_to_the_trail(
+    tmp_path: Path,
+) -> None:
+    """A desk holding bought before the thirds were wired has no R kept; its first round raises
+    its stop to the trail, and R is still its buy less the stop it rested, never 'no first stop'."""
+    fills = [Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0])]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, ("d-rule-1-stop", Decimal(9))])
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5)], []]
+    flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
+    up = [*flat, Bar(DAYS[22], Decimal(10), Decimal(11), Decimal(10), Decimal("10.9"), 10**7)]
+    told: list[book.Sent] = []
+    moved = restop.move(tmp_path, broker, [LINE], {LINE: up}, ROOM, told, DAYS[22])
+    levels = book.levels(tmp_path)
+    assert moved == {"A": levels["d-rule-1-stop"]} and levels["d-rule-1-stop"] > 9
+    assert levels["d-rule-1-risk"] == 1 and told == []
+
+
 def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
     tmp_path: Path,
 ) -> None:
@@ -167,11 +186,12 @@ def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
     broker = Pretend({LINE: bars}, {})
     book.record_rates(tmp_path, DAYS[0], POUNDS)
 
-    def step(i: int, opens: bool = True) -> list[str]:
-        told: list[str] = []
+    def step(i: int, opens: bool = True) -> list[book.Sent]:
+        told: list[book.Sent] = []
         if opens:
             broker.open(DAYS[i])
-        restop.move(tmp_path, broker, [LINE], {LINE: bars[: i + 1]}, ROOM, told, DAYS[i])
+        #: decided on the session before the one it fills in: the closes up to it alone
+        restop.move(tmp_path, broker, [LINE], {LINE: bars[:i]}, ROOM, told, DAYS[i - 1])
         book.collect(tmp_path, broker, [LINE], ROOM)
         assert book.positions(tmp_path).get("A", 0) == dict(broker.holdings()).get("A", 0)
         return told
@@ -197,7 +217,7 @@ def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
 
 def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_path: Path) -> None:
     """A raised stop is not the first one rested: its R is never kept, so no third is sold by it,
-    and the day is told so rather than left silent; a refused list is needed to tell it in."""
+    and the day is told so rather than left silent; the round's answers are needed to tell it in."""
     bars = [Bar(DAYS[i], *(Decimal(10),) * 4, 10**7) for i in range(2)]
     broker = Pretend({LINE: bars}, {})
     book.record_rates(tmp_path, DAYS[0], POUNDS)
@@ -208,10 +228,10 @@ def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_
         tmp_path / book.STOPS,
         [book.LEVELS, ("d-rule-1-stop", Decimal(9)), ("d-rule-1-trail", Decimal(9))],
     )
-    told: list[str] = []
+    told: list[book.Sent] = []
     restop.move(tmp_path, broker, [LINE], {LINE: bars}, ROOM, told, DAYS[1])
-    assert "d-rule-1-risk" not in book.levels(tmp_path) and "no first stop" in told[0]
-    with pytest.raises(ValueError, match="refused list"):
+    assert "d-rule-1-risk" not in book.levels(tmp_path) and "no first stop" in str(told[0].reason)
+    with pytest.raises(ValueError, match="the round's answers"):
         restop.move(tmp_path, broker, [LINE], {LINE: bars}, ROOM)
 
 
@@ -239,13 +259,15 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     broker.open(DAYS[0])
     buy = Order("d-rule-1", LINE, size, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
     book.send(tmp_path, broker, buy, ROOM)
-    told: list[str] = []
-    for i in (0, 1, 2, 3):
-        if i:
-            broker.open(DAYS[i])
-        seen = [b for b in bars if b.day <= DAYS[i]]
-        restop.move(tmp_path, broker, [LINE], {LINE: seen}, ROOM, told, DAYS[i])
+    told: list[book.Sent] = []
+    for i in (1, 2, 3):
+        broker.open(DAYS[i])
+        seen = [b for b in bars if b.day < DAYS[i]]  #: decided on the session before
+        for _ in range(2):  #: a step run twice: an answer already had is never counted again
+            restop.move(tmp_path, broker, [LINE], {LINE: seen}, ROOM, told, DAYS[i - 1])
         book.collect(tmp_path, broker, [LINE], ROOM)
     assert book.positions(tmp_path)["A"] == held_on_day_3
-    assert len(told) == (size == 9), "told once, on the day with no market"
+    assert [s.filled for s in told] == (
+        [0, 3] if size == 9 else []
+    ), "told on the day with no market"
     assert broker.resting_stops()["A"][1] == (10 if size == 9 else 9)

@@ -3802,3 +3802,17 @@ His switch (Thu 3 Dec 14:1x, IBKR Client Portal, 'Stocks (ETFs, Warrants) - Tier
 The tests that priced a London order at 3 pounds (chat 504, 5 Dec 10:3x: make them follow the schedule; the box's files widened to them): where a test's figure is a cost, it now reads each leg's fee from `orders.charges` (the rung's `_charged`, the spec's `_win`, the hourly report's `_cost`, the book's round trips, the conformance cost); where a world was worked by hand at 3 pounds and its sizing moves with the fee (the day's records in test_day.py, the ladder's golden verdict, the market rung's borderline pair), it is judged at `test_orders.FIXED`, IBKR's fixed plan, as POT and the 0.05% rates already are; the costs-eat-the-edge test sizes its room from the least fee. No figure is loosened.
 Golden run re-pinned (canon B5, the desk approves, his 22 Nov): the same 310 days, 30 fills and 15 round trips; the run's profit 212.42 to 255.52 pounds, its costs 249.97 to 206.88; the market yardstick 783.73 unchanged. Why: each London order pays the Tiered fee (about 1.17 to 1.35 pounds on its 2,000-odd pounds) instead of the fixed 3, so the same trades keep 43.09 pounds more, a penny's rounding apart. The fixture's figure, never evidence of an edge.
 Check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds
+
+
+## 2026-12-05 - The rounds take each holding's thirds; the fills replay reads the first stop; the backtest's day waits (money-take-profit-thirds)
+His ruling (26 Nov 13:30, R-RUNNER-545, "TP1/TP2/TP3 take-profits") was built in `desk/restop.py` and run by no caller. The daily
+round and the intraday round now hand `restop.move` the bars they decided on, the room, the step's answers (the one order cap)
+and that session; each third is dated it as `placing.Paper` asks and goes by `day_send._send` with the round's tell. Handing
+`day.run` (the backtest) the same moved the golden run (30 to 54 fills, profit 294.30 to -141.77: the ratchet alone 40 and
+264.23) and turned SimCity red: its world's promises pin the old fills. The paper desk's own nightly replay (`fills-replay`,
+`python -m desk.simcity_fills`) read a buy's `-stop` as the stop it was bought with, and the rounds now raise it (trail, buy
+price): so the replay now reads a raised stop's first as the fill less its R (`<id>-risk`), and names one with no R kept
+(blind review, claim widened to its two files). Options for the backtest: wire it here with SimCity's promises (refused:
+outside the claim, pattern 21, canon A8), or land the rounds, which are what the paper desk trades, and card the backtest's
+day (chosen: money-thirds-backtest). Until it lands the backtest's day sells no third: it is not the paper desk's (B2 owed).
+Check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one
