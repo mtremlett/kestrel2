@@ -25,15 +25,17 @@ VUAG, EQQQ, UNHELD, IDTL = (
 )
 #: Held since Friday: 10 VUAG, 4 EQQQ. Bought today: 2 VUAG at 100.50. Friday's closes 100 and
 #: 300; the newest bars 101 and 297. Day, by hand: 10 x 1 + 4 x (-3) + 2 x 0.50 = -1.00, less
-#: the buy's costs (`_cost`: commission 3.00, the minimum, and the desk's spread and slippage
+#: the buy's costs (`_cost`: the London fee at the desk's schedule, and its spread and slippage
 #: rates on the buy's value) at the desk's rates: -1.00 - cost, told to the penny. The market:
 #: 1,000 x +1% = 10.00.
 BOUGHT = Fill("e1", "o1", "VUAG", 2, Decimal("100.5"), MON)
 
 
 def _cost(value: Decimal) -> Decimal:
-    """A plain line's buy at the London minimum, at the desk's own rates (never copied)."""
-    return Decimal(3) + (orders.HALF_SPREAD + orders.SLIPPAGE) * value
+    """A plain line's buy at the desk's own fees and rates (never copied)."""
+    plain = Line("P", "LSE", "GBP", 1)
+    fee = orders.charges(plain, orders.Leg.BUY, 1, value, Decimal(1)).commission
+    return fee + (orders.HALF_SPREAD + orders.SLIPPAGE) * value
 
 
 def _day(amount: Decimal) -> str:

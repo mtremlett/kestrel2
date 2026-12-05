@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_orders import FIXED, at_fees
 
 from desk import book, day, day_money, halt, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
@@ -19,6 +20,16 @@ from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings
 from desk.store import Bar
+
+#: the days' figures were worked by hand at IBKR's fixed London plan (3 pounds an order), so
+#: they are judged at it, whatever the desk's schedule (test_orders.FIXED, DECISIONS 5 Dec)
+pytestmark = pytest.mark.usefixtures("fixed_fees")
+
+
+@pytest.fixture
+def fixed_fees(monkeypatch: pytest.MonkeyPatch) -> None:
+    at_fees(monkeypatch, FIXED)
+
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
 #: Bollinger buys the close of 9 under its lower band, and sells 10.5 over its middle
