@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from zlib import crc32
 
 from desk import halt
@@ -26,11 +26,11 @@ def fault_of(symbol: str) -> Fault:
     return FAULT_NIGHTS[crc32(symbol.encode()) % len(FAULT_NIGHTS)]
 
 
-def one_line_orders(life: _Life, on: date) -> list[str]:
+def one_line_orders(life: _Life, on: date) -> list[str] | Literal[False]:
     """One night's fault in one line's order. The fault is
     met by the first buy of the round; the promise is kept when that order is named once, no
     other order is, none else is left unfilled and the day was not stopped. Returns the faulted
-    order's id, or none when the round sent no buy."""
+    order's id, or False when the round sent no buy: the night stays owed, never judged empty."""
     broker, hurt = life.pretend, list[str]()
 
     def faulting(order: Order | Sale) -> Report:
@@ -39,9 +39,9 @@ def one_line_orders(life: _Life, on: date) -> list[str]:
         symbol = order.line.symbol
         if isinstance(order, Order) and not hurt:
             hurt.append(order.order_id)
-            broker._faults[symbol] = fault_of(symbol)  # noqa: SLF001
+            broker._faults[symbol] = fault_of(symbol)  # noqa: SLF001 - as above
         broker.buys += isinstance(order, Order)  #: counted as the world counts, its own draw not
-        broker.bought[symbol] += isinstance(order, Order)
+        broker.bought[symbol] += isinstance(order, Order)  # counts as the world's own door would
         try:
             return Pretend.place(broker, order)
         except Crash:  #: held working, the desk hears no fill; the broker's day order then lapses
@@ -57,7 +57,7 @@ def one_line_orders(life: _Life, on: date) -> list[str]:
         del broker.place
         broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
     if not hurt:
-        return hurt  #: no buy today: nothing to hurt, the test sees each fault met
+        return False  #: no buy today: nothing was hurt, the scenario stays owed
     told = Counter(
         b.order_id.removesuffix("-r1")
         for listed in halt.morning(life.desk, on).values()

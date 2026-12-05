@@ -698,17 +698,19 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     with the rest cancelled, and one suspended with the order working are each named once on the
     morning's list; every other line trades, and without the naming the promise is red."""
     met: set[Fault] = set()
+    owed: list[bool] = []
 
     def lived(life: Any, on: date) -> None:
         """One night, noting which of the three faults it met."""
-        met.update(
-            fault_of(order_id.rsplit("-", 1)[1]) for order_id in one_line_orders(life, on) or ()
-        )
+        hurt = one_line_orders(life, on)
+        owed.append(hurt is False)  #: a night with no buy is still owed, never judged empty
+        met.update(fault_of(order_id.rsplit("-", 1)[1]) for order_id in hurt or ())
 
     monkeypatch.setattr(simcity, "EVENTS", ((FAULTED, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert not any(FAULTED in broken for broken in run.broken)
+    assert True in owed
     assert met == set(FAULT_NIGHTS)  #: each of the three nights met a buy
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
