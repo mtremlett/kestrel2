@@ -30,9 +30,9 @@ from desk import (
     venues,
     watch,
 )
-from desk.broker import Disconnected, Pretend
+from desk.broker import Disconnected, Fill, Pretend
 from desk.intraday import Span
-from desk.lines import YARDSTICK
+from desk.lines import YARDSTICK, Line
 from desk.orders import ZOO_DAY, ZOO_ROOM, Order, is_zoo
 from desk.rollup import Candle
 from desk.store import Bar
@@ -133,6 +133,21 @@ def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: P
     assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
 
 
+def test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles(tmp_path: Path) -> None:
+    desk, at, D40 = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open, Decimal(40)
+    candles = [
+        Candle(at + timedelta(minutes=5 * i), D40, Decimal(41), D40, D40, 1, "ibkr")
+        for i in range(20)
+    ]  # a range of 1 a bar: 2 ATR(14) is 2 under the 40 close, tighter than the 10% floor of 36
+    zoo = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    oid, close = "1-zoo_flip-VUAG-0805B", Decimal(40)
+    own = bar_rounds._order(desk, ZOO_DAY, zoo, YARDSTICK, oid, close, {}, candles)
+    assert isinstance(own, Order) and own.stop == Decimal(38)
+    wide = [replace(c, high=Decimal(60), low=Decimal(20)) for c in candles]  # 2 ATR: past 0
+    floor = bar_rounds._order(desk, ZOO_DAY, zoo, YARDSTICK, oid, close, {}, wide)
+    assert isinstance(floor, Order) and floor.stop == Decimal(36), "the 10% floor is kept"
+
+
 def test_londons_round_waits_for_nine_after_the_dead_window(tmp_path: Path) -> None:
     look = watch.Look(MON, (), {})  # R-RUNNER-453: no London market order before 09:00 has filled
     assert rounds._pending(tmp_path, MON.replace(hour=8, minute=10), look) == []
@@ -204,3 +219,17 @@ def test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_
     for want in (paper.MAX_ORDERS, 2 * paper.MAX_ORDERS, 20):
         bar_rounds._intraday(desk, Broker(), "LSE", at, [])  # type: ignore[arg-type]
         assert len(placed) == want and len(set(placed)) == want  # the rest wait, none twice
+
+
+def test_a_zoo_buy_is_refused_by_name_while_a_zoo_line_held_has_no_rate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zoo's total counts each zoo line at the day's rate: a dollar line held on a day the
+    dollar has no rate in pounds leaves the total uncounted, so a zoo buy is refused, saying so,
+    never counted at a guessed rate nor the day stopped (SimCity's no-rate night, 5 Dec)."""
+    usd, gbp = Line("Z", "US", "USD", 1), Line("Y", "LSE", "GBP", 1)
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, gbp))
+    book._record(tmp_path, [Fill("z.1", "20251110-zoo_in-Z", "Z", 1, Decimal(50), MON.date())])
+    order = Order("20251111-zoo_in-Y", gbp, 1, *map(Decimal, (50, 1, 45)))
+    why = day._zoo_full(tmp_path, order, {"GBP": Decimal(1)})
+    assert why is not None and "no rate in pounds for USD" in why

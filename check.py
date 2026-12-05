@@ -41,7 +41,7 @@ FAST: list[Step] = [
 FULL: list[Step] = [
     *FAST,
     ("types", ["mypy"]),
-    ("unit", ["pytest", "tests/unit", "-q", "--durations=15", "-n", "auto"]),
+    ("unit", ["pytest", "tests/unit", "-q", "--durations=0", "--durations-min=1", "-n", "auto"]),
     ("scenes", ["pytest", "tests/scenes", "-q", "-n", "auto"]),
 ]
 

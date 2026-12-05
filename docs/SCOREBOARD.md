@@ -335,8 +335,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3303 money-zoo-stops, one step: zoo_level and atr read bars of any span; box still open. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3313 money-take-profit-thirds built, not yet live in the day. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3318 plan: money-drawdown-stop's remaining work is its own open box, money-fall-release. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3325 money-fall-release built: his dated release lifts the fall halt, the zoo's standing has a fall of 0 beside a desk book past its limit; unit tests held at 800 lines. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3332 money-incident-one-line-orders built and unit-tested, not yet drawn in SimCity. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3357 money-zoo-stops: five-minute zoo buys' stops now tied to ATR. |
 
 ### DATA
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3362 DATA data-hover-unknown ticked: an unreachable broker gives UNKNOWN, never "100% fresh".
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
@@ -900,6 +904,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3229 PAPER paper-capital-234k ticked: paper capital 10,000 to 234,000; the conformance-action test sizes its stop fill from the capital. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3280 PAPER paper-pnl-follows-rates ticked: the hourly P&L's five pinned figures follow the desk's cost rates, pass at 0.05% and 0.11%; tests only.
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3365 PAPER paper-zoo-stop-rests: zoo stop on the zoo's side, kill switch cancels both sides (box open, review finding 1). |
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
@@ -1512,3 +1517,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3309 RUNGS rungs-epon-two-hours: EPON's 1.2 GB results file compacted at each start and read once by key; unchanged cells never re-run. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3317 RUNGS rungs-paid-edge-any-cost: the known-answer paid edge holds at 1, 2, 4 and 5 times today's cost rates. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3329 RUNGS rungs-tests-follow-rates: the planted edges hold at doubled cost rates; market pair and golden remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3328 RUNGS rungs-rsi-shared: an RSI row's entry and exit share one RSI, counted 4 not 8 per 6 bars. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3342 RUNGS rungs-rsi-shared: one RSI per bar per length for a rule's blocks, refusing reads out of step (the sixth trend row's speed-up). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3351 RUNGS rungs-trawl-rows-trend: his six trend rows parse at his ranges and trade their cases (135 trials for RSI_MOMENTUM_EMA). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3347 RUNGS R-RUNNER-592: the rung's bar is held by two real walks again, 1.997 fails, 2.006 passes. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3356 RUNGS: his DONCHIAN_BREAKOUT and BB_SQUEEZE_BREAKOUT rows in the spec book at his ranges (2 of the box's 4), box open. |

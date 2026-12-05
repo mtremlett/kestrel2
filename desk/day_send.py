@@ -7,7 +7,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 
 from desk import book, halt, handpark, paper
@@ -15,7 +14,7 @@ from desk.broker import Broker
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings, strategy_of
-from desk.risk import Standing
+from desk.risk import Exposure, Standing
 
 
 def _holders(root: Path) -> dict[str, str]:
@@ -61,7 +60,7 @@ def _send(
     settings: Settings,
     tell: book.Tell | None,
     held: Standing | None,
-    pounds: Mapping[str, Decimal] | None = None,
+    pounds: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     round_: Sequence[book.Sent] = (),
 ) -> book.Sent:
