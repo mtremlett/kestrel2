@@ -44,6 +44,9 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 HOLDINGS = 5
 STOP_FALL = Decimal("0.10")
 ZOO_ATRS, ZOO_WINDOW = 2, 14  #: the zoo's stop: this many ATRs of this many bars under the price
+#: His 4 Dec ruling (O236): a buy sized from bars rests its stop 2 ATR(14) under the entry and
+#: risks this share of the capital (the zoo's one share needs no such share).
+RISK = Decimal("0.005")
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
 #: lose when a gap jumps its stop; the stop alone risks STOP_FALL / HOLDINGS of it (2%).
 GAP_LOSS = Decimal("0.05")
@@ -256,16 +259,36 @@ def _most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
 
 
 def _stop_of(
-    line: Line, price: Decimal, market: Decimal | None, level: Decimal | None, name: str
+    line: Line,
+    price: Decimal,
+    market: Decimal | None,
+    level: Decimal | None,
+    name: str,
+    bars: Sequence[Bar] | None,
 ) -> Decimal:
-    """The stop a buy rests at: the 10% one under the lower of the prices, or a rule's level when
-    that is tighter; a level not between 0 and the price is refused."""
-    stop = stop_under(line, min(price, market or price))
+    """The stop a buy rests at: 2 ATR(14) of the line's own bars under the lower of the prices (the
+    10% one where no bars are given), or a rule's level when that is tighter; a level not between
+    0 and the price is refused, as is an ATR leaving the stop at or over the entry or under 0."""
+    entry = min(price, market or price)
+    if bars is not None and len(bars) <= ZOO_WINDOW:
+        raise Refused(f"{name}: {len(bars)} bars, an ATR({ZOO_WINDOW}) needs {ZOO_WINDOW + 1}")
+    stop = (
+        stop_under(line, entry) if bars is None else entry - ZOO_ATRS * atr(line, bars, ZOO_WINDOW)
+    )
+    if not 0 < stop < entry:
+        raise Refused(
+            f"{name}: a stop of {stop} under {entry}: the ATR is nil or wider than the price"
+        )
     if level is None:
         return stop
     if not 0 < level < price:
         raise ValueError(f"{name}: a stop level of {level} is not between 0 and the price {price}")
     return max(stop, level)
+
+
+def _risk_cap(risk: Decimal, settings: Settings, loss: Decimal, fx: Decimal) -> int:
+    """The most whole shares that lose `risk` of the capital at `loss` a share (line currency)."""
+    return int(risk * settings.capital / (loss * fx))
 
 
 def size(
@@ -278,25 +301,25 @@ def size(
     market: Decimal | None = None,
     traded: Decimal | None = None,
     level: Decimal | None = None,
+    bars: Sequence[Bar] | None = None,
+    risk: Decimal = RISK,
 ) -> Order:
-    """The most whole shares whose cost, with the shares of the line already held, fits the
-    line's room, and the stop, for a buy; fx is pounds per unit of the line's currency, and
-    held is the book (book.positions). Given the live price (market), the stop rests 10% under
-    it, never above the signal's, and a buy is refused that the signal's stop would sell at once.
-    Given the pounds the line traded over its last TRADED_DAYS sessions (traded_value), the shares
-    held and ordered are held to LIQUIDITY of them; None caps nothing. Given the level its rule
-    declares (the line's currency), the stop rests there when that is under the price and over the
-    10% one, which stays the floor: a level looser than it is never rested (B6)."""
+    """The most whole shares whose cost, with the shares already held, fits the line's room (fx:
+    pounds per unit of the line's currency; held: book.positions), and the stop, for a buy. A live
+    price (market) puts the stop under it and refuses a buy it would sell at once; traded (pounds
+    over TRADED_DAYS) holds the shares to LIQUIDITY of it; a rule's level rests as the stop when
+    tighter than the floor (B6). Given the line's daily bars, the stop is 2 ATR(14) under the
+    entry and the shares lose at most `risk` of the capital there (his 4 Dec ruling, O236)."""
     if decision.action is not Action.BUY or decision.symbol != line.symbol:
         raise ValueError(f"{line.symbol}: only a buy for this line is sized, not {decision}")
     order_id = order_id_of(decision)
-    stop = _stop_of(line, price, market, level, order_id)
+    stop = _stop_of(line, price, market, level, order_id, bars)
 
     def order(quantity: int) -> Order:
         return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
 
     if market is not None:
-        _above_stop(replace(order(1), stop=max(stop_under(line, price), stop)))
+        _above_stop(replace(order(1), stop=_stop_of(line, price, None, level, order_id, bars)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
@@ -306,6 +329,8 @@ def size(
     fits = _most(room, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {room} pounds")
+    if bars is not None:
+        fits = min(fits, _risk_cap(risk, settings, counted - stop, fx))
     already = held.get(line.symbol, 0)
     if traded is not None:
         fits = min(fits, int(LIQUIDITY * traded / (counted * fx)))
