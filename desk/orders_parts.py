@@ -44,8 +44,8 @@ FEES = {
     ),
 }
 CONVERSION = Decimal("0.0003")
-#: ASSUMED, not measured (docs/DECISIONS.md), until the paper account's own fills are set
-#: beside them: each leg loses a twentieth of one per cent of its value to half the spread
+#: Set above the paper ledger's measured cost (docs/DECISIONS.md, 5 Dec):
+#: each leg loses 0.11% of its value to half the spread
 #: and as much again to slippage, both times the line's leverage, since a line that moves
 #: that many times its market is quoted that much wider. A stop sells into a falling
 #: market, so its sale slips STOP_SLIPS times as far.
