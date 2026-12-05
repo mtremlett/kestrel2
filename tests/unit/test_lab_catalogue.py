@@ -49,6 +49,7 @@ def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
 # Each row's decisions on the five fixture series, hashed: the proof of identical trades that
 # outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
 PINNED: dict[str, str] = {
+    "bb_squeeze_breakout": "e85e357b6f9daccf",
     "bll_moving_average": "4fab7fe6f28a97c1",
     "bll_range_break": "a12800c338d9dabb",
     "bollinger_squeeze": "17ee5331ac438f40",
@@ -60,6 +61,7 @@ PINNED: dict[str, str] = {
     "dan_zanger_breakout": "cdfb37b7a054f3e2",
     "darvas_box": "e53f80e7166e342d",
     "demark_sequential": "b15e955c6a91dd3d",
+    "donchian_breakout": "0f010eb2477f664c",
     "donchian_channel_breakout": "688d2e50ba73e28d",
     "donchian_fade_chop": "2a2ae783512a0be7",
     "dual_momentum": "2553c4ba7cffd393",
@@ -74,6 +76,7 @@ PINNED: dict[str, str] = {
     "raschke_swing": "a90ea8d722dbccf4",
     "rsi_momentum_ema": "463765bc097330a3",
     "rsi_trend_50": "ef1c8ac7e9b5c824",
+    "super_trend": "86bdc1836ffa17bd",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -134,11 +137,26 @@ HIS_TREND = (
 )
 
 
+#: His breakout rows; KELTNER_BREAKOUT waits for a block of an average plus `mult` true ranges.
+HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout", "super_trend")
+
+
 def test_his_six_trend_rows_trade_their_cases() -> None:
-    """His six trend rows (the operator's backtest spec, 29 Nov) parse at his ranges, each
-    trading its hand-derived case (`Spec.parse` holds it): bought, then sold."""
+    """His six trend rows (the operator's backtest spec, 29 Nov) trade their cases."""
     assert len(HIS_TREND) == 6
-    for name in HIS_TREND:
+    _his_rows_trade(HIS_TREND)
+
+
+def test_his_breakout_rows_trade_their_cases() -> None:
+    """His breakout rows trade their cases, beside the published rules, never one of them."""
+    _his_rows_trade(HIS_BREAKOUT)
+    assert not set(HIS_BREAKOUT) & (set(RULES) | set(ladder_epon.eponymous()))
+
+
+def _his_rows_trade(names: tuple[str, ...]) -> None:
+    """Each row parses at his ranges, each trading its hand-derived case (`Spec.parse` holds
+    it): bought, then sold."""
+    for name in names:
         spec = Spec.parse({"name": name, **BOOK[name]})
         assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges and spec.cases, name
         assert all(True in case.wants and not case.wants[-1] for case in spec.cases), name
