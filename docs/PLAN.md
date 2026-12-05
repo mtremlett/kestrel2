@@ -2005,6 +2005,15 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
+      rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
+      syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
+      so the engine parity test ran 55 to 84 s on GitHub and its 80 s bound reddens PRs that never touched it. The
+      score keeps its window's sums as the bars arrive (sxx fixed by n, worked once), so a bar costs the same whatever
+      n is; every score is the same number, to the digit, as the desk's `score` (B2: the parity test unchanged, no bound
+      looser, A3). Model: sonnet. Gate, written first: a long window's scores over a thousand fixture bars equal the
+      desk's to the digit, and adding a bar does no work that grows with n (a counted-operations test, no wall clock)
+      {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
 - [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
       grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
       row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
@@ -2015,7 +2024,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       rows with ranges (zweig_breadth_thrust excepted, as today), so a new row is held the day it lands. Model: sonnet.
       Gate, written first: a planted catalogue row missing from the parametrized list fails, and the per-row bounds sum
       to at most 80 s
-      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
+      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; after: rungs-score-quick; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
