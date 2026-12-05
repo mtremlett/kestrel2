@@ -153,6 +153,12 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
+- [ ] **The data hover says UNKNOWN when the broker cannot be reached** (O296 row 33, chat 505 Sat 5 Dec 12:5x;
+      pattern 10, a check that cannot fail): on 5 Dec the Gateway was down 09:18-12:40 and the hover still said
+      "100% fresh, 0 gaps". When the keeper's last round could not reach the broker, the hover's line says UNKNOWN,
+      naming the broker's own words and since when, and is never green; the alarm speaks once. Gate, written first:
+      a planted unreachable broker gives an UNKNOWN line and no green, and a reachable one gives today's line
+      {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
       selling in it on every clean line, its UK and US holidays respected; the spoilt line's
@@ -1850,6 +1856,13 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
+      runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
+      index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
+      carries the input's data version. After EPON's run ends (a lab/cell.py change re-keys every cell); then the two
+      rows only are judged again. Gate, written first: one share's bars against two different index lines give two
+      different trade lists for Mansfield's row, and Zweig's row trades from the breadth counts, never the share's price
+      {id: grid-ratio-rows; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-ratio-declared, rungs-epon-first; check: tests/unit/test_lab_cell.py::test_a_ratio_row_decides_on_its_ratio_and_trades_the_line}
 - [x] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
       `lab/transfer.py` asks `rung.judge` without the rule's reproductions (line 134), so a reproduced rule never passes
       the transfer rung; stress, regime and Monte Carlo already pass them (#3147, #3168). Gate, written first: a reproduced
@@ -1966,6 +1979,24 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
+      weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
+      `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
+      (`feasibility.passed_rules`, one home), each counted a trial on each line it is tried on (`luck.correct`), so a
+      survivor is chosen only by its in-sample walk and judged on folds it never saw; the hand signals say a chosen
+      survivor's events as they say the four. Machinery, unjudged: not advice; it trades nothing. With no verdict rows
+      the candidates are the four, as today. Gate, written first: a fixture verdict row that goes forward makes its
+      rule a candidate on every line, the trial count rises by one, and a line where it wins in-sample names it
+      {id: rungs-hand-epon; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_choice.py::test_an_epon_survivor_is_a_candidate_and_counted_a_trial}
+- [ ] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
+      and its input disagree): Mansfield's relative strength (stock over index) and Zweig's breadth thrust (advances
+      over advances plus declines) are written for ratio bars, but nothing in a row says so, so the ladder's cell
+      runs them on the line's own prices and `lab.spec.ratio_bars` has no caller: their EPON verdicts are void. A
+      row declares the bars it decides on (the line's own; its ratio to a named index line; the market's breadth),
+      parsed by `Spec.parse`, which refuses a row reading ratio bars with no index named; the two rows declare theirs.
+      Gate, written first: the two rows parse with their declared input, every other row reads its own prices, and a
+      ratio row naming no index is refused
+      {id: rungs-ratio-declared; files: lab/spec.py, tests/unit/test_lab_spec.py, lab/catalogue.toml; check: tests/unit/test_lab_spec.py::test_a_row_declares_the_bars_it_decides_on}
 - [x] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
       lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
       The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
