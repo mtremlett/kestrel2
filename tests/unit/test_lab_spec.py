@@ -14,7 +14,7 @@ import pytest
 
 from desk.store import Bar
 from lab import block_oscillators, rulebook
-from lab.spec import Holding, Spec, SpecRule, ratio_bars
+from lab.spec import Holding, Reads, Spec, SpecRule, ratio_bars
 
 CASE = {"bars": [[11, 9, 10]] * 3 + [[13, 11, 12], [10, 7, 8]], "wants": [0, 0, 0, 1, 0]}
 ROW: dict[str, Any] = {
@@ -188,3 +188,27 @@ def test_the_zweig_row_decides_on_ratio_bars_built_from_the_universe_breadth() -
         holding = rule.step(bar, holding)
         said.append(holding)
     assert said.index(True) == 23  # the thrust buys on the fourth day of 0.9, as the row's case
+
+
+def test_a_row_declares_the_bars_it_decides_on() -> None:
+    """Mansfield reads its ratio to a named index line, Zweig the market's breadth, every
+    other row its line's own prices; a ratio row naming no index, or an unknown one, is refused."""
+    specs = rulebook.specs()
+    assert (specs["mansfield_rs_momentum"].reads, specs["mansfield_rs_momentum"].index) == (
+        Reads.RATIO,
+        "SPY",
+    )
+    assert (specs["zweig_breadth_thrust"].reads, specs["zweig_breadth_thrust"].index) == (
+        Reads.BREADTH,
+        None,
+    )
+    rest = {n for n, s in specs.items() if (s.reads, s.index) == (Reads.OWN, None)}
+    assert rest == set(specs) - {"mansfield_rs_momentum", "zweig_breadth_thrust"}
+    for wrong, why in [
+        ({"reads": "ratio"}, "names its index line"),
+        ({"reads": "own", "index": "SPY"}, "names its index line"),
+        ({"reads": "ratio", "index": "MOON"}, "no line"),
+        ({"reads": "weekly"}, "reads 'weekly' is none of"),
+    ]:
+        with pytest.raises(ValueError, match=why):
+            Spec.parse(_row(**wrong))
