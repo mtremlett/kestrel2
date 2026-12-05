@@ -68,8 +68,11 @@ def test_a_polled_round_opens_its_own_client_never_the_live_one(
     assert opened == [live.POLLED_CLIENTS[minutes]] and live.CLIENT not in opened
 
 
-def test_a_polled_round_at_the_floor_asks_the_floor_of_lines(tmp_path: Path) -> None:
-    """At 15:00 UTC both venues are open: every polled line is asked once."""
+HIS_TEN = "AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU".split()
+
+
+def test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too(tmp_path: Path) -> None:
+    """At 15:00 UTC both venues are open: every polled line is asked once, his ten among them."""
     now = datetime(2026, 11, 17, 15, tzinfo=bars.EPOCH.tzinfo)
     asked: list[str] = []
 
@@ -81,5 +84,6 @@ def test_a_polled_round_at_the_floor_asks_the_floor_of_lines(tmp_path: Path) -> 
     words = keeper.polled(tmp_path, now, 5, ask)
     assert keeper.POLLED[5][0] == len(asked) == len({line.symbol for line in POLLED_LINES})
     assert sorted(asked) == sorted(line.symbol for line in POLLED_LINES)
+    assert set(HIS_TEN) <= set(asked)
     assert f"{len(asked)} requests" in words
     assert not {line.symbol for line in WATCHED} & {line.symbol for line in LINES}
