@@ -9,9 +9,12 @@ import pytest
 from test_conformance import ID, MON, PRETEND, _run, _world
 
 from desk import conformance, ended
+from desk.command import CAPITAL
+
+SIZE = int(CAPITAL / 5 // 110)  # the shares the stop sells, whatever the pot
 
 TAPE = (  # step 5 of the 16 November US tape: the real fill and IBKR's reason
-    f"done; fills: {ID.format(3)}-stop -18 at 159.13; held: none; stops: none",
+    f"done; fills: {ID.format(3)}-stop -{SIZE} at 159.13; held: none; stops: none",
     f"{ID.format(3)}-stop: Cancelled by Trader",
 )
 
@@ -20,7 +23,7 @@ def test_the_pretend_side_is_priced_at_the_real_stop_fill_and_a_sale_by_hand_dif
     real, _ = TAPE
     assert ended.action(real, "") == ended.action(PRETEND["the stop triggered"], "")
     assert ended.action(PRETEND["a refusal"], "") == "no fill"
-    by_hand = real.replace("-stop -18", " -16")  # not under the stop name
+    by_hand = real.replace(f"-stop -{SIZE}", f" -{SIZE - 2}")  # not under the stop name
     assert ended.action(by_hand, "") != ended.action(PRETEND["the stop triggered"], "")
 
 
@@ -31,7 +34,7 @@ def test_fills_of_one_order_are_one_action_of_its_total_and_kind_and_size_still_
     short = parts.replace("-181", "-180")
     assert ended.action(short, "") != ended.action(one, "")
     assert ended.action(one.replace("-195", "+195"), "") != ended.action(one, "")
-    stop = f"fills: {ID.format(3)}-stop -18 at 159.13; held: none"
+    stop = f"fills: {ID.format(3)}-stop -{SIZE} at 159.13; held: none"
     sold = f"{ID.format(3)}-stop: Cancelled by Trader"
     assert ended.action(stop, sold) != ended.action(stop, "")
 
