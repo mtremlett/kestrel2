@@ -4,14 +4,16 @@ filter are read. (Each catalogue row against its Python rule: test_lab_spec_blin
 from __future__ import annotations
 
 import copy
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
+from types import FrameType
 from typing import Any
 
 import pytest
 
 from desk.store import Bar
-from lab import rulebook
+from lab import block_oscillators, rulebook
 from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 CASE = {"bars": [[11, 9, 10]] * 3 + [[13, 11, 12], [10, 7, 8]], "wants": [0, 0, 0, 1, 0]}
@@ -97,6 +99,57 @@ def test_a_named_size_block_sizes_the_buy_and_a_row_without_one_names_none() -> 
     assert rule.shares(Decimal(1000)) == 71  # the sizing block's own known answer
     with pytest.raises(ValueError, match="names no size"):
         SpecRule(Spec.parse(ROW)).shares(Decimal(1000))
+
+
+def test_the_desk_engine_steps_a_bar_without_rebuilding_its_state() -> None:
+    """A bar calls each of the rule's six blocks' `see` once and nothing else: no table of the
+    places, list of the filters or arithmetic built per bar (counted, never timed)."""
+    row = _row(filters=["close_above_average", "no_filter"], size="volatility_size")
+    del row["filter"]
+    row["params"] = {**ROW["params"], "size": {"n": 2}, "filters": [{"n": 2}, {}]}
+    rule, calls, step = SpecRule(Spec.parse(row)), [], SpecRule.step.__code__
+
+    def called(frame: FrameType, event: str, arg: Any) -> None:
+        if event == "call" and frame.f_back is not None and frame.f_back.f_code is step:
+            calls.append(frame.f_code.co_name)
+        elif event == "c_call" and frame.f_code is step:
+            calls.append(arg.__name__)
+
+    for close in (10, 12):
+        price = Decimal(close)
+        bar = Bar(date(2020, 1, close), price, price, price, price, 1)
+        sys.setprofile(called)
+        rule.step(bar, holding=False)
+        sys.setprofile(None)
+    assert calls == (["see"] * 6 + ["__exit__"]) * 2  # the arithmetic left, never rebuilt
+
+
+def test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RSI_MOMENTUM_EMA's entry and exit read one 2-bar RSI: seen from the 3rd of 6 bars, it is
+    made 4 times, never 8 (counted, never timed), and the rule keeps the blocks' known answers
+    (test_lab_block_trend.py: over 60 on the 4th and 6th bars, back under on the 5th)."""
+    made: list[object] = []
+
+    class Counted(block_oscillators.RsiValue):
+        __slots__ = ()
+
+        def __init__(self, *value: Any) -> None:
+            super().__init__(*value)
+            made.append(self)
+
+    closes = [10, 11, 10, 12, 9, 13]
+    row = _row(entry="rsi_cross_over", exit="rsi_cross_under")
+    row["params"] = {"entry": {"n": 2, "pct": 60}, "exit": {"n": 2, "pct": 60}}
+    row["cases"] = [{"bars": [[c, c, c] for c in closes], "wants": [0, 0, 0, 1, 0, 1]}]
+    monkeypatch.setattr(block_oscillators, "RsiValue", Counted)
+    spec = Spec.parse(row)  # its one case stepped: the answers are kept
+    assert len(made) == len(closes) - 2
+    rule, one = SpecRule(spec), Decimal(1)
+    rule._entry.see(Bar(date(2020, 1, 1), one, one, one, one, 1), holding=False)
+    with pytest.raises(ValueError, match="out of step at 2020-01-02"):  # the exit missed a bar
+        rule._entry.see(Bar(date(2020, 1, 2), one, one, one, one, 1), holding=False)
 
 
 def test_the_filter_forbids_a_buy() -> None:

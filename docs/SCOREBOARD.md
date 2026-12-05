@@ -328,8 +328,16 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3235 money-atr-home met: desk/orders.py `atr`, the desk's one ATR; zoo_level reads it; the chandelier and entry stop can read one ATR. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3230 simcity: one line's bad price (0, below 0, tenfold) is a third drawn night; named once, the others trade; unregistered. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3256 money-incident-one-line-prices: manifest says three nights; registration tried and reverted, four seeded SimCity tests red; box open. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3281 money-deep-stack check written and green: the behaviour already sat in desk/simcitycmd.py; the test renamed to the box's check.|
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3278 money-heat-cap: the 3% open-risk test (`risk.open_risk_limit`) built and pinned; gate wiring still open.|
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3293 money-simcity-gap-stops: the gap-through scenario skips lines shut for a holiday; 4 of 4 reproducing worlds clear. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3298 money-incident-one-line-prices: one line's price faults are now lived nightly by SimCity; EVENTFUL stays 8. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3303 money-zoo-stops, one step: zoo_level and atr read bars of any span; box still open. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3313 money-take-profit-thirds built, not yet live in the day. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3318 plan: money-drawdown-stop's remaining work is its own open box, money-fall-release. |
 
 ### DATA
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3223 DATA data-monitor ticked: a US 1h cell is rolled from five-minute bars, never pulled.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3146 DATA data-keeper-roll-hang: the keeper's roll searches hot bars by key, 65 s cold to 14 s, plan pinned. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3155 DATA data-stamp-duty (part): kinds for all 24 London lines pinned, each pays nil. |
@@ -891,6 +899,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3229 PAPER paper-capital-234k ticked: paper capital 10,000 to 234,000; the conformance-action test sizes its stop fill from the capital. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3280 PAPER paper-pnl-follows-rates ticked: the hourly P&L's five pinned figures follow the desk's cost rates, pass at 0.05% and 0.11%; tests only.
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
@@ -1493,3 +1502,18 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3242 RUNGS rungs-rsi-exact: an exact RSI about 16 times quicker, ties called in both engines; his three RSI trend rows can go in. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3283 DATA data-ibkr-capacity step: floor round asks all polled lines, his ten included; no product change.
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3261 RUNGS rungs-trawl-rows-trend: his RSI_TREND_50 row lands; four of six trend rows trade. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3272 RUNGS rungs-trawl-rows-trend: EMA_PULLBACK_RECLAIM lands at 135 trials; five of six trend rows trade. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3285 RUNGS rungs-tests-follow-rates step 1: holding, stress, ladder_spec and market's rider follow the rates; market pair, golden remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3288 RUNGS rungs-desk-step-quick: the desk engine steps a bar building nothing; the RSI's growing digits remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3305 RUNGS rungs-montecarlo-flat: a Monte Carlo pass's peak memory flat as the grid doubles (6 MB over 127,374 jobs, was ~6 GB). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3315 RUNGS rungs-desk-step-quick: the RSI holds 40 digits, exact or loud in every decision. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3309 RUNGS rungs-epon-two-hours: EPON's 1.2 GB results file compacted at each start and read once by key; unchanged cells never re-run. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3317 RUNGS rungs-paid-edge-any-cost: the known-answer paid edge holds at 1, 2, 4 and 5 times today's cost rates. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3329 RUNGS rungs-tests-follow-rates: the planted edges hold at doubled cost rates; market pair and golden remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3328 RUNGS rungs-rsi-shared: an RSI row's entry and exit share one RSI, counted 4 not 8 per 6 bars. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3342 RUNGS rungs-rsi-shared: one RSI per bar per length for a rule's blocks, refusing reads out of step (the sixth trend row's speed-up). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3351 RUNGS rungs-trawl-rows-trend: his six trend rows parse at his ranges and trade their cases (135 trials for RSI_MOMENTUM_EMA). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3347 RUNGS R-RUNNER-592: the rung's bar is held by two real walks again, 1.997 fails, 2.006 passes. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3356 RUNGS: his DONCHIAN_BREAKOUT and BB_SQUEEZE_BREAKOUT rows in the spec book at his ranges (2 of the box's 4), box open. |

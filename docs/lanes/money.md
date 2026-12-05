@@ -774,3 +774,18 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - no registration on a red tree (money-incident-one-line-prices, #3256)
 - Options: (a) re-pin the four seeded tests in the same change (needs tests/unit/test_simcity.py in the claim); (b) place the night outside the sampled list. Neither taken: A8, two attempts and stop; the manifest line says three nights and the box stays open. Next: a card whose claim adds that test file.
+
+### 2026-12-05 - a position above its stop counts zero open risk (money-heat-cap, #3278)
+- Options: (a) net a locked-in gain off the book's open risk, so it makes room for others; (b) floor each holding's risk at zero, and the entry's own too. Taken (b): a gain on one line is not a loss limit on another, and the safe error is a refusal. Blind review's block answered: the entry's own negative risk no longer makes room; each floor is pinned by inputs it alone decides.
+
+### 2026-12-05 - EVENTFUL stays 8 (money-incident-one-line-prices, #3298)
+- Options: (a) lower to 7, keeping each event's share; (b) leave it at 8. At 7 the full world test went red in world 7 on "a gap through a stop sells at the open below it", the known bug of money-simcity-gap-stops. Taken (b); lowering waits for that fix (landed #3293).
+
+### 2026-12-05 - gap-through scenario picks only lines with a bar (money-simcity-gap-stops, #3293)
+- Options: (a) a special case per world (refused, A2); (b) fix the scenario's choice of stop: the first resting stop's line had no bar on a bank holiday, so no open to gap under. Taken (b): `_trading` picks stops of lines with a bar that day.
+
+### 2026-12-05 - zoo stop level wired in bar_rounds (money-zoo-stops, #3303)
+- Options: (a) duplicate sizing in day_zoo.py (refused, A2: one path per job); (b) bar_rounds._order passes `orders.zoo_level`. Taken (b); it needs desk/bar_rounds.py claimed.
+
+### 2026-12-05 - thirds trigger on the prior close, fill at the next open (money-take-profit-thirds, #3313)
+- Options: (a) in-session high at the 1R/2R level; (b) prior close, market sale at the next open. Taken (b): the engine fills market sales at the open, no look-ahead. Wiring withheld rather than re-pinning the golden run (30 to 54 fills) outside the claim (A8).

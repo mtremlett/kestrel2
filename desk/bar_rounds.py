@@ -5,17 +5,40 @@ NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling); and the zoo's hour for hi
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
-from desk import book, day, intraday, placing, restop
+from desk import book, day, intraday, placing, restop, venues
 from desk.lines import LINES, TRADED, Line
-from desk.orders import ZOO_DAY, Order, Refused, Sale, Settings, size, strategy_of
+from desk.orders import (
+    ZOO_DAY,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    is_zoo,
+    size,
+    strategy_of,
+    zoo_level,
+)
 from desk.rollup import Candle
-from desk.running_notes import HOUR, MACHINERY, VENUES, ZOO_NOTE, Desk, Rules, _note, notes
+from desk.running_notes import (
+    DAY,
+    HOUR,
+    MACHINERY,
+    VENUES,
+    ZOO_NOTE,
+    Desk,
+    Rules,
+    Saved,
+    _note,
+    notes,
+)
+from desk.store import Bar
 from desk.strategy import Action, Decision
 
 
@@ -55,8 +78,27 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
     if said[False] or said[True]:
-        restop.move(desk.root, broker, TRADED)
+        first, today = len(placed), now.date()  #: the thirds by the venue's lines fit to decide on
+        fit = _fit(desk.held(today), venue, today)[0]
+        told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
+        restop.move(desk.root, broker, TRADED, fit, desk.room, placed, today, told)
+        said[False] += [
+            f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in placed[first:]
+        ]
     _bar_notes(desk.root, now, venue, said)
+
+
+def _fit(
+    saved: Saved, venue: str, today: date
+) -> tuple[dict[Line, Sequence[Bar]], list[str], date]:
+    """Of the bars saved before today, a venue's lines fit to decide on; the lines left out,
+    by name (parked, or no bar of the session before today); and that session."""
+    bars, parked = saved
+    last = venues.sessions(venue, today - 9 * DAY, today)[-2]
+    mine = {line: series for line, series in bars.items() if line.venue == venue}
+    stale = {line for line, series in mine.items() if [bar.day for bar in series][-1:] != [last]}
+    out = sorted(line.symbol for line in mine if line in stale or line.symbol in parked)
+    return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
 def _rule_round(
@@ -83,7 +125,9 @@ def _rule_round(
         if d.action is Action.HOLD:
             continue
         oid = f"{today:%Y%m%d}-{name}-{d.symbol}-{d.at:%H%M}{d.action.name[0]}"
-        order = _order(desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held)
+        order = _order(
+            desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held, bars[d.symbol]
+        )
         if machine and isinstance(order, Order):  #: tiny: one share, never the room
             order = replace(order, quantity=1)
             order = day._zoo_full(root, order, desk.rates(today)) or order
@@ -130,17 +174,21 @@ def _order(
     oid: str,
     close: Decimal,
     held: Mapping[str, int],
+    candles: Sequence[Candle] = (),
 ) -> Order | Sale | str:
-    """An intraday decision's order, under its bar's id; or, of a buy refused, why."""
+    """An intraday decision's order, under its bar's id; or, of a buy refused, why. A zoo buy rests
+    2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, held[d.symbol], session=today)
     if no := day.refusal(desk.root, oid, line, held):  #: the daily buy's own refusals
         return no[0]
     buy, mine = Decision(d.strategy, d.symbol, today, d.action), book.side(desk.root, held, oid)
+    level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
     try:
         return replace(
-            size(buy, line, close, desk.rates(today)[line.currency], room, mine), order_id=oid
+            size(buy, line, close, desk.rates(today)[line.currency], room, mine, level=level),
+            order_id=oid,
         )
     except Refused as refused:
         return str(refused)

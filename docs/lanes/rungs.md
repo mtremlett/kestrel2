@@ -130,52 +130,8 @@ Settled entries folded by the scribe (git keeps every word): wiring tests for th
 - Sharpe a trade: wired no further rung, since none reads the first rung's verdict alone (options: wire dsr with a stub spread, refused as a default that masks missing data; merge the duplicate, taken).
 - Basket stress: a basket has no stress run of its own (options: (a) stress on pooled trades; (b) stand on its lines' stress). Chose (b), the recommended: any line's non-pass stress stops INCUBATE.
 
-### 2026-11-17 — raschke_swing as a spec row (R-MONEY-45, #773)
-- The stop block `under_entry_low` takes no settings and finds the buying bar from the position turning on (the previous bar's low), so it stays right whatever filter sits beside the entry. Options: a duplicate detector inside the stop (two homes for the 20/4) - declined.
-
-### 2026-11-17 — each ladder row shows what holding its market made (R-RUNGS-23, #775)
-- A market with no bar or rate in the window. Options: fault the cell; say it in words ("not shown: ..."). Chose words, as the market rung does: a missing comparison is not a broken strategy.
-- R-RUNGS-17 (`ladder.rates(home=...)` in `lab/transfer.py`) was not done here: the file is GRID's. Asked of GRID as R-RUNGS-28.
-
-### 2026-11-17 — demark_sequential as a spec row (R-MONEY-45, #790)
-- Where the pound's kept closes live, for the R-RUNGS-17 fix. Options: the store `root` the request names; the data folder (third argument). Chose the data folder, because the pound table is kept at data/ladder/pound.jsonl, as `montecarlo` does.
-
-### 2026-11-17 — weather layer 3, drawdown depth (R-RUNNER-205, #776)
-- Depth threshold and window. Options: 5%, 10%, 20% under the highest close. Chose 10% over 252 sessions, the plain textbook correction level, fixed before any result; no trial counted yet. Built, wired into no verdict until it wins out of sample against trend alone (canon B6). The manifest description was left as is (a lane may only add modules).
-
-### 2026-11-17 — rung_folds shrunk in place (R-RUNNER-191, #803)
-- The fold's second judge (`judge`, `stretch`, `Stretch`, `Gain`) was only called by its own tests; the ladder runs `lab/folds.py`. It was deleted. Options: move Fold/Walked into folds.py and delete rung_folds.py; shrink rung_folds.py in place. Chose in place: test_lab_folds.py is outside the claim and imports Fold from rung_folds, and removing a manifest line is refused by the lane guard.
-
-### 2026-11-17 — darvas_box and the fast engine (R-MONEY-45, #799)
-- A position-dependent block in the fast engine. Options: (a) a float twin of the box walk (a third copy, own parity); (b) run the same blocks bar by bar through `SpecRule`. Chose (b): less code, no second implementation. The block copies the desk rule's logic on purpose, since R-RUNNER-127 deletes the desk files.
-
-### 2026-11-17 — weather scoring and breadth (R-RUNNER-205, #813, #831)
-- Breadth cut-off. Options: more than half the lines with a trend state up; a tuned share (e.g. 60%). Chose more than half: no tuned number, no trial counted. Per-line state reuses `trend`, one home for the 200-day rule.
-- `followed` pairs a day's label only with the return after that day's close (future-blind); no dependency added.
-
-### 2026-11-17 — rung_ci keeps its own bounds (R-RUNNER-191, #815)
-- Options: fold into `band` and accept a boundary shift in the golden verdict; keep. Chose keep: rung_ci's interval is open at both ends, `band` closed at T_PASS, and the golden verdict is untouched by B5.
-
-### 2026-11-17 — benchmark interval floats (R-RUNNER-191, #827)
-- Floats are handed to `rung.mean_and_error` as Decimal(str(x)). Options: Decimal(x) (exact binary, made equal values spread, rejected); str form (chosen), so the "no spread" refusal holds.
-
-### 2026-11-17 — Mansfield and Zweig rows wait (R-MONEY-45, #809, #823)
-- Mansfield needs the SPY close beside each stock. Options: (a) special-case SPY inside a block (a second home for the index, refused by A2) or add a second-series input to blocks and the fast engine now; (b) widen the Block contract with an optional index series, with its own parity test (a planned step); (c) a ratio line built by the ladder; (d) leave both rules as Python files and let R-RUNNER-127 delete the other 17. Chose (d) for now and (b) for a later session with the whole claim, since no step fits green and small; recommended per his 13 Nov ruling. Zweig waits on breadth data (R-MONEY-35).
-
-### 2026-11-17 — montecarlo keeps its own gains (R-RUNGS-18, #846)
-- Options: read `verdict.gains`; keep `[p.gain ...]`. Chose keep: `verdict.gains` plants one extra stop-sold gain among the real ones, which would add a made-up trade to the shuffle.
-
-### 2026-11-17 — no inverse by negated returns (R-RUNGS-21, #833)
-- Inverse leveraged lines for set LEV. Options: negate returns in the lab; wait for a Line type that states an inverse fund. Chose wait: negating is a second path beside the engine's (canon A2, B2), and the sizer and stop need the magnitude anyway.
-
-### 2026-11-19 — a part-year is skipped in pooled folds (R-RUNNER-331, #858)
-- Lines with different ends in one pool. Options: require one common end (old rule); fold a part-year; fold whole calendar years only, each line on its own window. Chose whole years only: it keeps "whole calendar years" (M6) true for every line; a line whose window ends mid-year skips that year.
-
-### 2026-11-19 — a fold missing one side is refused (R-RUNNER-205, #866)
-- A weather layer's edge per fold with no `good` day or no other day. Options: count its edge as zero; refuse loudly. Chose refuse (canon A2: no defaults that mask missing data).
-
-### 2026-11-19 — Mansfield's second series (R-RUNNER-219, #873)
-- Options: (a) a block that reads the index itself; (b) the row runs on ratio bars the caller builds, as the Python rule does. Chose (b): blocks see one bar stream, the ratio is what the rule consumes, and it adds no code (the block is the existing average block under a new entry name, `ratio_over_average`).
+### 2026-11-17 to 19 — folded: spec rows, weather layers, small rung shrinks (#773-#892)
+- Settled, kept in git: raschke_swing, demark_sequential, darvas_box rows (a float twin refused); weather drawdown 10% over 252 sessions and breadth above half; rung_ci, montecarlo keep their own bounds and gains; floats enter as Decimal(str(x)); Mansfield and Zweig wait on a ratio-bars caller; no inverse by negated returns; a part-year is skipped in pooled folds; a fold missing one side is refused.
 
 ### 2026-11-19 — "mostly FAULT" means over half (R-RUNNER-332, #892)
 - Options: any FAULT ends red; over half of the judged cells; all. Chose over half, since the request says "mostly"; a few faults are said but not fatal.
@@ -789,3 +745,44 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-05 — hand_signals may name desk.orders.atr alone (#3255)
 `test_it_imports_no_broker_order_book_or_placing_module` forbade the import name `orders`. Options: (a) remove `orders` from its list (loosens a test, so no); (b) reach it as `stop_rules.orders.atr` (dodges the test, so no); (c) `from desk.orders import atr`, and tighten the test to read each import's module path, so that of desk.broker/orders/book/placing/paper only `("desk.orders", "atr")` may be named. Took (c): strictly tighter, it also catches `from desk.orders import Leg` and `from desk.book import X`, which the old test missed. Driven: planting `from desk.orders import Leg, atr` failed the test.
+
+### 2026-12-05 — his RSI_TREND_50 and EMA_PULLBACK_RECLAIM rows land, RSI_MOMENTUM_EMA held (#3261, #3272)
+- Land what fits, hold the sixth. Options: (a) thin his ranges to fit the variants test's clock (bends his ranges round a test, A3); (b) hold the row until the desk's RSI is quicker (taken, as #3226 did); (c) raise the test's 80 s (a loosening, not this lane's).
+- The step of an ordered pair of averages. Options: step 20 (495 trials, about 51 s added), step 50 or 100 (no plateau: it needs six values or more), step 40 (135 trials, a plateau, both his range ends held; taken, and fewer trials cost less in the luck correction). The published setting moves 85/25 to 165/45, the new grid's plateau centre, its case re-derived.
+- RSI_MOMENTUM_EMA left out rather than narrowed: at six values its ordered pair is 405 variants (about 42 s added); dropping a ranged dimension would no longer be his ranges.
+
+### 2026-12-05 — planted worlds follow the rates by a fixed part plus the rates' part (#3285, #3329)
+- Options: scale the whole edge with the rates (doubled rates become an absurd 5% a day market), or a fixed part plus the rates' part (win 1.467% plus a trip's costs; climb 0.09% plus a twentieth of a trip). Took the second: identical figures at today's rates, no edge widened beyond the rates' need.
+- The market's borderline pair (t just under and just over 2, seeds 24 and 27) is a knife edge pinned at one rate: two attempts moved t from 3 to 16, never inside the 0.03 windows at both 0.11% and 0.22% (A8: stopped). Next: the pair finds its own edge at the desk's rates by bisection, or is pinned at its own rates beside the golden.
+- The 16-line planted test fed VUAG noise through its proxy SPY. Options: widen the edge (hides the fault, forbidden); drop VUAG (loses the proxy path); plant the edge on SPY like every line (taken: what its docstring claims).
+
+### 2026-12-05 — the desk engine steps a bar building nothing; the RSI exact or loud (#3288, #3315)
+- A 50-digit RSI kept silently was withdrawn after the blind review: past about bar 44 a true tie could be decided by rounding, and a flat stretch would make Stoch RSI fire on noise. Options: (a) keep 50 digits silently (no); (b) 50 digits with an error bound raising `grid.TooClose` (a new FAULT for illiquid lines); (c) keep it exact and land the step's half (taken in #3288).
+- Bounding it in #3315. Options: (a) bounded fractions, impossible (Wilder's weights give denominators n^k); (b) a fixed rounding called by value, wrong near a level; (c) 40 digits with an exact doubt and a loud `Unsure` inside it (taken). A doubt reaching a level needs a true RSI within about 1e-34 of it, met only by exact ties, which stay exact; a flat Stoch RSI window is settled by counting moves, not numbers.
+
+### 2026-12-05 — the Monte Carlo pass reads one journal at a time (#3305)
+- Options: a byte-offset index of every cell's latest row, or a batch per journal. Per journal taken: the sweep writes one journal per line, so it is exact, needs no index growing with the cells, and bounds memory by the largest journal (1.8 MB). A stop is named by a note on the same exception (not a new wrapping error), keeping its type and traceback.
+
+### 2026-12-05 — EPON's verdicts compacted at each start, the worker split withdrawn (#3309)
+- Judging one rule's cells over all workers was built and withdrawn after the blind review: two workers of one rule can write one simulation tape at once (a line and its proxy, VUAG/SPY), which Windows refuses, and the cell's row sticks as `error`. Options: (a) land it anyway (no); (b) a line and its proxy in one share (other rule-level tapes still race); (c) compaction alone, and one lock per tape first (taken; pattern 19, outside the claim).
+- Compact at each pool run's start, before the run opens the file (no run holds it then), not after the table (which would still read the bloated file).
+
+### 2026-12-05 — the known-answer paid edge is a held trade (#3317)
+- A held trade, not a wider one-bar gain and not a lower bar: only the hold raises the cost ratio without raising the Sharpe. The seed's luck is taken out of the paid edge's plant rather than picking fitting seeds; the noise kit's planted t is a measured straight line in the gain and rates (driven against a planted violation); the late rung's test keeps its one-bar line from the same generator rather than stop on a file outside the claim. Options a, b, c are in DECISIONS (5 Dec).
+
+### 2026-12-05 — how an RSI row's blocks share one RSI (#3328, #3342)
+- Options: (a) memo the RSI by bar identity: a repeated Bar object would silently skip a flat change; (b) a context variable during block construction: hidden coupling; (c) the rule hands its blocks to `share_rsi`, which counts each RSI's readers, each reading once per bar.
+- Took (c): explicit and exact; an unshared RSI behaves as before, so `lab.fast_oscillators` is untouched. The RSI's length alone keys it. A block that reads out of step (missed a bar, read twice, shown another series) is refused with a ValueError naming the day, never recomputed (canon A2: no second path; fail loudly).
+
+### 2026-12-05 — RSI_MOMENTUM_EMA's RSI length fixed at 14 (#3351)
+- Options: (a) range all five dimensions: at least 243 trials, about 71 s of the variants test's 80 s cap; (b) step the averages 80: 81 trials, but a three-value pair has no interior point, so no plateau; (c) fix one dimension: 135 trials, as EMA_PULLBACK_RECLAIM.
+- Took (c), fixing the RSI length at Wilder's own 14; his buy, sell and both average ranges stay whole. Ranging 7 to 21 waits for a cheaper RSI variant (`_Rsi.add`).
+
+### 2026-12-05 — where the faint-walk pin lives (#3347)
+- Options: (a) inside the planted-edge test, which the rates-following test re-runs at doubled rates, needing a rate-dependent branch (a special case, A2); (b) its own test at the desk's rates only, a pin that moves with a reason if the rates move, like a golden number.
+- Took (b): a real series held to a real answer, never a self-comparison. Re-found at today's rates: seed 29 lands at t 1.9967 (FAIL), seed 68 at 2.0061 (PASS).
+
+### 2026-12-05 — his two breakout rows landed, two held (#3356)
+- SUPER_TREND: (a) move its length range around the one tied bar, (b) loosen the variant tests to accept TooClose, (c) hold the row until the fast SuperTrend is sure of its bands. Took (c): (a) special-cases a test input, (b) loosens a test (canon A3); the fix is in `lab/fast_trend.py`.
+- BB_SQUEEZE_BREAKOUT's k: the block fixes 2 deviations, so k is held at 2 and his 1.5 and 2.5 wait for a `k` on the block. Landing it serves the trawl sooner and says what is missing in its source.
+- Grid density: each range at its ends and middle (3 points) so the plateau has a true centre; the step-5 BB grid (49 settings) cost the variants test 16 s of its 80 s, so it was trimmed.

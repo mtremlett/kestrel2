@@ -11,6 +11,7 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 from operator import attrgetter
+from typing import Protocol
 
 from desk.lines import Line
 from desk.orders_parts import (
@@ -197,20 +198,27 @@ def charges(line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal) -> C
     line states, on a purchase."""
     if shares <= 0:
         raise ValueError(f"{line.symbol}: {shares} shares {leg.value}; the leg says which side")
-    value, fee = shares * price, FEES[line.venue]
+    value, fee = shares * price, FEES[line.venue, line.currency]
     commission = max(fee.minimum, fee.per_share * shares + fee.of_value * value)
     if fee.cap is not None:
         commission = min(commission, fee.cap * value)
+    if fee.most is not None:
+        commission = min(commission, fee.most)
     if leg is not Leg.BUY:
         commission += fee.sold_value * value + min(fee.sold_share * shares, fee.sold_most)
+    venue = max(fee.market * value * fx, fee.market_least) + fee.clearing  #: in pounds
     tax = line.uk_tax * value if leg is Leg.BUY else Decimal(0)
-    moved = value + commission + tax if leg is Leg.BUY else value - commission
+    moved = (
+        (value + commission + tax) * fx + venue
+        if leg is Leg.BUY
+        else (value - commission) * fx - venue
+    )
     slips = SLIPPAGE * (STOP_SLIPS if leg is Leg.STOP else 1)
     return Charges(
-        commission * fx,
+        commission * fx + venue,
         HALF_SPREAD * line.leverage * value * fx,
         slips * line.leverage * value * fx,
-        Decimal(0) if line.currency == "GBP" else moved * fx * CONVERSION,
+        Decimal(0) if line.currency == "GBP" else moved * CONVERSION,
         tax * fx,
     )
 
@@ -224,7 +232,26 @@ def stop_under(line: Line, price: Decimal) -> Decimal:
     return price * (1 - STOP_FALL * line.leverage)
 
 
-def atr(line: Line, bars: Sequence[Bar], window: int) -> Decimal:
+class Ranged(Protocol):
+    """A bar of any span (a daily Bar, a five-minute Candle): the range the ATR reads."""
+
+    @property
+    def high(self) -> Decimal:
+        """The bar's high."""
+        ...
+
+    @property
+    def low(self) -> Decimal:
+        """The bar's low."""
+        ...
+
+    @property
+    def close(self) -> Decimal:
+        """The bar's close."""
+        ...
+
+
+def atr(line: Line, bars: Sequence[Ranged], window: int) -> Decimal:
     """THE DESK'S ONE ATR: the mean of the last `window` true ranges of a line's daily bars (each
     the high less the low, widened to the prior close on a gap). Every stop reads it; a line short
     of window + 1 bars is refused by name."""
@@ -237,7 +264,7 @@ def atr(line: Line, bars: Sequence[Bar], window: int) -> Decimal:
     return sum(ranges, Decimal(0)) / window
 
 
-def zoo_level(line: Line, price: Decimal, bars: Sequence[Bar]) -> Decimal:
+def zoo_level(line: Line, price: Decimal, bars: Sequence[Ranged]) -> Decimal:
     """THE ZOO RULE'S STOP (money-zoo-stops, his 3 Dec): a rule declaring none rests 2 ATR(14) of
     its bars under the price, never under the 10% stop_under floor; a line short of 15 bars, or
     whose ATR puts the level at the price or above, keeps it. The zoo's path alone calls it."""

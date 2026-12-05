@@ -27,6 +27,7 @@ from desk import (
     day_money,
     day_parts,
     gateway,
+    halt,
     incidents,
     keeper,
     keeper_live,
@@ -40,6 +41,7 @@ from desk import (
     venues,
     watch,
 )
+from desk.broker import Fault
 from desk.incidents import gateway_silent as gateway_silent_module
 from desk.incidents import hole as hole_module
 from desk.incidents import one_line_prices as one_line_prices_module
@@ -52,6 +54,7 @@ from desk.incidents.halted import HALTED, halted
 from desk.incidents.hole import HOLE, PROMISE, hole
 from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
+from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
@@ -680,3 +683,35 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
     monkeypatch.setattr(day, "_sane", lambda *_a: True)  #: the desk trades a price it should refuse
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(NO_PRICE in broken for broken in red.broken)
+
+
+def test_one_lines_prices_three_nights_are_drawn_and_registered() -> None:
+    """His 4 Dec: the three price nights are among the night's drawn events."""
+    assert (ONE_LINE, one_line_prices) in incidents.DRAWN
+    assert (ONE_LINE, one_line_prices) in simcity.EVENTS
+
+
+def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: one line's fault stopped all trading. An order the broker refuses, one part filled
+    with the rest cancelled, and one suspended with the order working are each named once on the
+    morning's list; every other line trades, and without the naming the promise is red."""
+    met: set[Fault] = set()
+    owed: list[bool] = []
+
+    def lived(life: Any, on: date) -> None:
+        """One night, noting which of the three faults it met."""
+        hurt = one_line_orders(life, on)
+        owed.append(hurt is False)  #: a night with no buy is still owed, never judged empty
+        met.update(fault_of(order_id.rsplit("-", 1)[1]) for order_id in hurt or ())
+
+    monkeypatch.setattr(simcity, "EVENTS", ((FAULTED, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(FAULTED in broken for broken in run.broken)
+    assert True in owed
+    assert met == set(FAULT_NIGHTS)  #: each of the three nights met a buy
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(FAULTED in broken for broken in red.broken)

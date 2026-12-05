@@ -11,7 +11,7 @@ from decimal import Decimal
 from statistics import fmean
 
 import pytest
-from test_lab_ladder import POT
+from test_lab_ladder import POT, at_rates
 
 from desk import orders, orders_parts
 from desk.lines import LINES
@@ -35,11 +35,20 @@ def _trip(sale: float) -> float:
     )
 
 
+def _fees() -> float:
+    """A trade's two London fees as a share of its holding (a fifth of POT) at the desk's own
+    schedule, read now, never copied (0.3% when a leg's least was 3 pounds)."""
+    holding = POT / 5
+    leg = orders.charges(EIGHT[0], orders.Leg.SALE, 1, holding, Decimal(1)).commission
+    return float(2 * leg / holding)
+
+
 def _win() -> float:
-    """The mean small win that leaves nothing after the broker's costs: 1.467% to pay the rare
-    loss and the commission, and each trade's spread and slippage, a stop's sale slipping its
+    """The mean small win that leaves nothing after the broker's costs: 1.134% to pay the rare
+    loss; the commission, and each trade's spread and slippage, a stop's sale slipping its
     times over, carried by the nine trades in ten that win."""
-    return 0.01467 + _trip(1 - LOSSES + LOSSES * orders_parts.STOP_SLIPS) / (1 - LOSSES)
+    sale = 1 - LOSSES + LOSSES * orders_parts.STOP_SLIPS
+    return 0.01134 + (_fees() + _trip(sale)) / (1 - LOSSES)
 
 
 def _episode(rng: random.Random, base: float) -> list[tuple[float, float, float, float]]:
@@ -73,9 +82,7 @@ def test_small_wins_and_a_rare_loss_at_the_stop_never_pass_on_few_trades(
     times: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At the desk's rates and at twice them (A4: the world follows them, never copied)."""
-    for module in (orders, orders_parts):
-        for name in ("HALF_SPREAD", "SLIPPAGE"):
-            monkeypatch.setattr(module, name, getattr(orders_parts, name) * times)
+    at_rates(monkeypatch, times)
     room, verdicts = Settings(POT), []  #: the world's costs were calibrated on POT
     for seed in range(400):
         bars = _bars(seed)

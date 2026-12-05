@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book
+from desk import book, orders
 from desk.broker import Fill
 from desk.lines import Line
 
@@ -28,10 +28,14 @@ def test_a_conformance_round_trip_moves_cash_but_not_the_desks_dealing(tmp_path:
     cash, costs = book.dealt(desk, (A,), DAY, date.min, 0)
     cost = book.conformance_cost(conformance, (A,))
     assert cash == -500 and costs.total > 0, "the desk's own dealing, without the conformance"
-    assert cost == Decimal("-5.0810"), "the shilling gained, less both legs' costs"
-    assert 1000 + cash - costs.total + cost == Decimal(
-        "491.4190"
-    ), "the broker's cash, to the penny"
+    #: both legs' costs, and the desk's buy's, at the desk's schedule and rates (never copied)
+    one = Decimal(1)
+    legs = orders.charges(A, orders.Leg.BUY, 1, Decimal(40), one) + orders.charges(
+        A, orders.Leg.SALE, 1, Decimal(41), one
+    )
+    assert cost == 1 - legs.total, "the shilling gained, less both legs' costs"
+    paid = orders.charges(A, orders.Leg.BUY, 10, Decimal(50), one).total
+    assert 1000 + cash - costs.total + cost == 500 - paid + cost, "the broker's cash, to the penny"
 
 
 def test_a_rehearsals_fills_are_found_on_the_account_never_the_desks_trades(tmp_path: Path) -> None:
