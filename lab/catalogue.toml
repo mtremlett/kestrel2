@@ -651,10 +651,9 @@ exit = { n = 14, pct = 73 }
 stop = { n = 45 }
 filter = { n = 165 }
 
-# the entry and the exit read one RSI, so its length ranges in both at once; the averages step 40
-# as EMA_PULLBACK_RECLAIM's (an ordered pair: 15 of 36), 405 trials, centred on their plateau
+# the RSI is Wilder's 14, its 7 to 21 unranged until a variant's RSI is quicker (each RSI variant
+# costs the variants test 0.12 s); the averages step 40 (an ordered pair: 15 of 36): 135 trials
 [rsi_momentum_ema.ranges]
-"entry+exit" = { n = { from = 7, to = 21, step = 7 } }
 entry = { pct = { from = 45, to = 60, step = 6 } }
 exit = { pct = { from = 65, to = 85, step = 8 } }
 stop = { n = { from = 5, to = 205, step = 40 } }
