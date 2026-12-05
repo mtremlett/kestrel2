@@ -1789,6 +1789,7 @@ his PC with the desk's own client id (222), never 4001.
       Measured (coordinator 605, 4 Dec 23:5x, CAPITAL planted at 234,000 on main 95c992f3, whole unit suite): one test fails,
       tests/unit/test_conformance_action.py's stop fill pinned at 18 (425 at 234,000); this box makes it hold at either pot
       (its counts from the capital it is given, as #3157 did, intent kept), then flips the one number (the 23:13 run stopped there)
+      Done (#3229): CAPITAL is 234,000; the conformance-action test sizes the stop fill from the capital. Any other lane's test still pinned to 10,000 is red on GitHub and is that lane's box.
       {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
