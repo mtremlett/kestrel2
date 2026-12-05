@@ -144,8 +144,12 @@ def test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar(
     row["params"] = {"entry": {"n": 2, "pct": 60}, "exit": {"n": 2, "pct": 60}}
     row["cases"] = [{"bars": [[c, c, c] for c in closes], "wants": [0, 0, 0, 1, 0, 1]}]
     monkeypatch.setattr(block_oscillators, "RsiValue", Counted)
-    Spec.parse(row)  # its one case stepped: the answers are kept
+    spec = Spec.parse(row)  # its one case stepped: the answers are kept
     assert len(made) == len(closes) - 2
+    rule, one = SpecRule(spec), Decimal(1)
+    rule._entry.see(Bar(date(2020, 1, 1), one, one, one, one, 1), holding=False)
+    with pytest.raises(ValueError, match="out of step at 2020-01-02"):  # the exit missed a bar
+        rule._entry.see(Bar(date(2020, 1, 2), one, one, one, one, 1), holding=False)
 
 
 def test_the_filter_forbids_a_buy() -> None:

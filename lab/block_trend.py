@@ -176,7 +176,7 @@ class _RsiCross(RsiReader):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self.rsi.add(bar.close)
+        value = self.rsi.read(bar)
         before, self._before = self._before, None if value is None else value > self._pct
         if before is None or self._before is None:
             return False
@@ -207,7 +207,7 @@ class RsiAtOrUnder(RsiReader):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self.rsi.add(bar.close)
+        value = self.rsi.read(bar)
         return value is not None and value <= self._pct
 
 
