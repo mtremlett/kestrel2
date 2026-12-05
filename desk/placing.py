@@ -214,7 +214,7 @@ class Paper:
         errs after its stop was cancelled puts the stop back, for the shares held. A ZOO RULE'S
         order (orders.is_zoo) is sent as the zoo, under paper.ZOO_CLIENT, so its stop rests on
         the zoo's own side (restop, cancel_stop), never the desk's."""
-        if is_zoo(order.order_id) and self._door.client != paper.ZOO_CLIENT:
+        if is_zoo(order.order_id) and self._door.client == paper.DESK:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
         was, before = self._before(listed, order)
@@ -428,11 +428,18 @@ class Paper:
         error raised."""
         account, named = paper.read(self._door), list[str]()
         sides = (False, True) if self._door.client == paper.DESK else (False,)
+        failed: list[NotCancelled] = []
         for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
-            said = side._cancelled(working) if working else {}
+            try:
+                said = side._cancelled(working) if working else {}
+            except NotCancelled as err:  #: the other side's cancels still go out, then this raises
+                failed.append(err)
+                continue
             named += (ref for number, ref in working.items() if said[number] in GONE)
+        if failed:
+            raise failed[0]
         return tuple(named)
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
