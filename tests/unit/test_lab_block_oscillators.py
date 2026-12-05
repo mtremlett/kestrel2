@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_strategy import _jumpy
 
 from desk.store import Bar
 from lab import fast, grid
@@ -86,14 +87,6 @@ HUGE = tuple(30_000_000_000_000_000 + d for d in (0, -10, -16, 10, -12, 10, 4))
 @pytest.mark.parametrize(
     ("name", "params", "answer", "tie", "bars"),
     [
-        ("rsi_over", {"n": 3, "pct": 75}, "0001110100100", False, _bars(RISE)),
-        (
-            "rsi_over",
-            {"n": 2, "pct": 50},
-            "0011110100101",
-            True,
-            _bars(RISE),
-        ),  # exactly 50 is not over
         ("stoch_rsi_under", {"n": 3, "pct": 30}, "0000001011010", False, _bars(RISE)),
         ("stoch_rsi_under", {"n": 3, "pct": 50}, "0000001011011", True, _bars(RISE)),  # nor under
         (
@@ -105,8 +98,6 @@ HUGE = tuple(30_000_000_000_000_000 + d for d in (0, -10, -16, 10, -12, 10, 4))
         ),  # the flat window: none
         ("stoch_rsi_over", {"n": 3, "pct": 99}, "0000000000100", False, _bars(RISE)),
         ("stoch_rsi_over", {"n": 3, "pct": 50}, "0000000000100", True, _bars(RISE)),
-        # an RSI of exactly 56 (gain 7, loss 5.5) whose quotient does not end
-        ("rsi_over", {"n": 2, "pct": 56}, "000", True, _bars((100, 114, 103))),
         # RSIs all exactly 1500/19 on bars 6 to 9: flat windows, whatever the quotients' dust
         ("stoch_rsi_under", {"n": 3, "pct": 34}, "0" * 10, True, _bars(STILL)),
         ("stoch_rsi_over", {"n": 3, "pct": 74}, "0000010", True, _bars(HUGE)),  # not whole
@@ -116,7 +107,7 @@ HUGE = tuple(30_000_000_000_000_000 + d for d in (0, -10, -16, 10, -12, 10, 4))
         ("mfi_over", {"n": 3, "pct": 50}, "0000010", True, _bars(HUGE)),  # not whole
     ],
 )
-def test_stoch_rsi_mfi_and_rsi_over_known_answers(
+def test_stoch_rsi_mfi_and_rsi_over_known_answers(  # rsi_over: the next test
     name: str, params: dict[str, int | Decimal], answer: str, tie: bool, bars: list[Bar]
 ) -> None:
     """A value exactly on its level, or prices the float cannot hold, only the exact block can
@@ -129,3 +120,29 @@ def test_stoch_rsi_mfi_and_rsi_over_known_answers(
     else:
         fired = fast.Shared(bars).fires(name, params).tolist()
         assert "".join("1" if f else "0" for f in fired) == answer
+
+
+@pytest.mark.parametrize(
+    ("params", "answer", "bars"),
+    [
+        ({"n": 3, "pct": 75}, "0001110100100", _bars(RISE)),
+        ({"n": 2, "pct": 50}, "0011110100101", _bars(RISE)),  # exactly 50 on bars 6, 9: not over
+        ({"n": 2, "pct": 56}, "000", _bars((100, 114, 103))),  # gain 7, loss 5.5: exactly 56
+        (
+            {"n": 7, "pct": 50},
+            "0000000001111111111101011110100000001110101100000000" "1111111010011111111111111111",
+            _jumpy(10),
+        ),  # 11 gained, 11 lost: 50 on bars 7, 8
+    ],
+)
+def test_the_rsi_is_exact_at_its_known_answers_and_ties(
+    params: dict[str, int], answer: str, bars: list[Bar] | tuple[Bar, ...]
+) -> None:
+    """Wilder's RSI, kept exact, hits its known answers in both engines: the fast engine calls a
+    tie at whole prices with the block's exact RSI, and refuses one it cannot hold whole."""
+    block = BLOCKS["rsi_over"].make(**params)
+    assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
+    fired = fast.Shared(list(bars)).fires("rsi_over", params).tolist()
+    assert "".join("1" if f else "0" for f in fired) == answer
+    with pytest.raises(grid.TooClose):
+        fast.Shared(_bars(HUGE)).fires("rsi_over", {"n": 3, "pct": 50})
