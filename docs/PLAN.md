@@ -1356,7 +1356,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
       gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
-      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied lab/stop_rules.py's
+      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied the stop study's
       `atr` whole and the duplicate-bodies ratchet refused it: never a copy, never a relabel; the lab study's copy folds
       onto this one in rungs-stop-rules-desk-atr, after this box, coordinator 605). Gate, written first: planted bars whose
       true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
@@ -1776,7 +1776,10 @@ his PC with the desk's own client id (222), never 4001.
       After (coordinator 560, O245): on CAPITAL 234,000 sixteen tests in nine files fail and all pass on 10,000 (run 4 Dec
       14:4x: the conformance run sizes 425 shares where it pinned 18; eight lab tests priced or pinned on the old pot), so
       those tests are made to hold at any capital first, in their own lanes' boxes; this box then flips the one number
-      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
+      Measured (coordinator 605, 4 Dec 23:5x, CAPITAL planted at 234,000 on main 95c992f3, whole unit suite): one test fails,
+      tests/unit/test_conformance_action.py's stop fill pinned at 18 (425 at 234,000); this box makes it hold at either pot
+      (its counts from the capital it is given, as #3157 did, intent kept), then flips the one number (the 23:13 run stopped there)
+      {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
       halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
@@ -1930,11 +1933,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 ### The rungs lane's book
 
 - [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
-      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in desk/orders.py.
-      The study calls `orders.atr` (it imports desk.orders already) and its own copy is deleted; its verdicts unchanged.
+      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
+      The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
       Gate, written first: the study has no `atr` of its own and its ATR on planted bars equals the desk's
       {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
-- [ ] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
+- [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
       out from the desk's own rates (imported from the orders' parts module, never copied), passing at today's and at doubled rates; no figure loosened
@@ -1995,7 +1998,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       no test searched yet (the book is not on hand). Commit 35158bb6 holds the worked rule and known answer to reuse.
       Gate, written first: the named check below, red on main (no such row).
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
-- [ ] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
+- [x] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
       after costs to clear nothing (lab/rung_ci.py), so a rule that earns less than the bills earn for its days held
       passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
