@@ -20,6 +20,7 @@ from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 #: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
+DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 THIRDS = (("tp1", 1), ("tp2", 2))
 
 
@@ -113,6 +114,7 @@ def _risks(
         for order_id, _, at, _ in held.values()
         if book.kind(order_id) == "desk"
         and f"{order_id}-risk" not in kept
+        and f"{order_id}-trail" not in kept  #: its stop has moved: no longer the first one rested
         and (first := kept.get(f"{order_id}-stop")) is not None
         and first < at
     }
@@ -156,7 +158,7 @@ def _profits(
         if (
             f"{order_id}-tp1" in _sold(root)
             and kept.get(name, at) < at
-            and symbol in dict(broker.sides()[0])
+            and symbol in dict(broker.sides()[DESK_SIDE])
         ):
             broker.restop(symbol, at)
             kept[name] = kept[f"{order_id}-trail"] = at
