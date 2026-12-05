@@ -788,7 +788,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       formula gets one home here: a rolling score of window n that keeps its sums as each close's log arrives (sxx fixed
       by n, worked once) and the desk's rule decides on it; `score` keeps its name and callers and returns the same
       formula. Every in/out decision on the fixture bars is unchanged (a score's sign is its slope's); a pinned score
-      digit that moves is re-pinned with its reason in DECISIONS (B5, the desk approves). Interface: adds a class,
+      digit that moves is re-pinned with its reason in DECISIONS (B5, the desk approves). It adds a class and
       changes no member. Money path: a blind review. Model: sonnet. Gate, written first: over a thousand fixture bars
       the rolling score equals `score` of the same window within one unit in the 25th digit and every decision is the
       same, and adding a bar does no work that grows with n (counted operations, no wall clock)
