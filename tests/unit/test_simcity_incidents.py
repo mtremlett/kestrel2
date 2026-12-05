@@ -720,5 +720,3 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     )  #: the desk names no such line
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(ORDERS_REFUSED in broken for broken in red.broken)
-    assert (ORDERS, one_line_orders) in incidents.DRAWN
-    assert (ORDERS, one_line_orders) in simcity.EVENTS
