@@ -41,6 +41,8 @@ def one_line_orders(life: _Life, on: date) -> None:
         record = life.live(on)
     finally:
         life.pretend.place = sent  # type: ignore[method-assign]
+        for symbol in hurt:
+            life.pretend._faults.pop(symbol, None)  # noqa: SLF001 - one night's fault, never the next's
     _lived(life, on, promise, hurt, record.stopped)
 
 
