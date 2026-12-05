@@ -14,7 +14,17 @@ from pathlib import Path
 
 from desk import book, day, intraday, placing, restop, venues
 from desk.lines import LINES, TRADED, Line
-from desk.orders import ZOO_DAY, Order, Refused, Sale, Settings, size, strategy_of
+from desk.orders import (
+    ZOO_DAY,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    is_zoo,
+    size,
+    strategy_of,
+    zoo_level,
+)
 from desk.rollup import Candle
 from desk.running_notes import (
     DAY,
@@ -115,7 +125,9 @@ def _rule_round(
         if d.action is Action.HOLD:
             continue
         oid = f"{today:%Y%m%d}-{name}-{d.symbol}-{d.at:%H%M}{d.action.name[0]}"
-        order = _order(desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held)
+        order = _order(
+            desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held, bars[d.symbol]
+        )
         if machine and isinstance(order, Order):  #: tiny: one share, never the room
             order = replace(order, quantity=1)
             order = day._zoo_full(root, order, desk.rates(today)) or order
@@ -162,17 +174,21 @@ def _order(
     oid: str,
     close: Decimal,
     held: Mapping[str, int],
+    candles: Sequence[Candle] = (),
 ) -> Order | Sale | str:
-    """An intraday decision's order, under its bar's id; or, of a buy refused, why."""
+    """An intraday decision's order, under its bar's id; or, of a buy refused, why. A zoo buy rests
+    2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, held[d.symbol], session=today)
     if no := day.refusal(desk.root, oid, line, held):  #: the daily buy's own refusals
         return no[0]
     buy, mine = Decision(d.strategy, d.symbol, today, d.action), book.side(desk.root, held, oid)
+    level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
     try:
         return replace(
-            size(buy, line, close, desk.rates(today)[line.currency], room, mine), order_id=oid
+            size(buy, line, close, desk.rates(today)[line.currency], room, mine, level=level),
+            order_id=oid,
         )
     except Refused as refused:
         return str(refused)
