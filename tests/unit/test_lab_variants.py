@@ -160,39 +160,39 @@ def _hold(made: tuple[variants.Variant, ...]) -> None:
             assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
 
 
-#: Each catalogue row with ranges and the seconds its held variants may take on GitHub: 80 s
+#: Each catalogue row with ranges and the CPU seconds its held variants may take: 80 s
 #: shared by today's rows, each by its weight on 5 Dec (rungs-variants-per-row), so a new row
 #: takes its own share and never reddens another's.
 HELD = {
-    "donchian_channel_breakout": 0.5,
+    "donchian_channel_breakout": 1.0,
     "connors_three_day_high_low": 0.5,
     "connors_double_7": 0.5,
     "williams_r": 1.0,
-    "donchian_fade_chop": 0.5,
+    "donchian_fade_chop": 1.0,
     "weekly_reversal_jegadeesh": 0.5,
-    "clenow_momentum": 7.7,
+    "clenow_momentum": 8.1,
     "weinstein_stage": 0.5,
     "keltner_channel_trend": 1.0,
     "connors_rsi2": 1.0,
-    "connors_percent_b": 7.7,
+    "connors_percent_b": 5.3,
     "faber_tactical": 0.5,
-    "kell_breakout": 1.0,
-    "bollinger_squeeze": 3.6,
+    "kell_breakout": 0.5,
+    "bollinger_squeeze": 3.5,
     "dual_momentum": 0.5,
     "dan_zanger_breakout": 1.0,
     "minervini_breakout": 1.0,
-    "raschke_swing": 1.0,
+    "raschke_swing": 0.5,
     "demark_sequential": 0.5,
     "darvas_box": 0.5,
     "mansfield_rs_momentum": 0.5,
-    "ema_cross": 1.5,
-    "triple_ema_stack": 7.9,
+    "ema_cross": 2.0,
+    "triple_ema_stack": 8.9,
     "price_vs_ema_vs_time": 0.5,
-    "ema_pullback_reclaim": 14.9,
-    "rsi_trend_50": 3.7,
-    "rsi_momentum_ema": 14.1,
-    "donchian_breakout": 1.8,
-    "bb_squeeze_breakout": 3.7,
+    "ema_pullback_reclaim": 15.1,
+    "rsi_trend_50": 3.8,
+    "rsi_momentum_ema": 15.5,
+    "donchian_breakout": 1.4,
+    "bb_squeeze_breakout": 2.9,
 }
 
 
@@ -213,9 +213,9 @@ def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
 @pytest.mark.parametrize("name", HELD)
 def test_every_variant_matches_the_desk_engine_before_it_is_judged(name: str) -> None:
     row, _ = Spec.parse({"name": name, **BOOK[name]}), _swinging()
-    begun = time.monotonic()
+    begun = time.process_time()  # its own work, never its neighbours' on a busy runner
     _hold(_held(row))
-    assert time.monotonic() - begun < HELD[name], f"{name}'s variants, inside {HELD[name]} s"
+    assert time.process_time() - begun < HELD[name], f"{name}'s variants, inside {HELD[name]} s"
 
 
 def test_a_big_row_is_held_on_its_corners_and_quick_sample(monkeypatch: pytest.MonkeyPatch) -> None:
