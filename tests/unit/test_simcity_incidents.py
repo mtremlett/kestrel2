@@ -56,6 +56,7 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
+from desk.incidents.one_line_stops import NOT_KNOWN, one_line_stops
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -715,3 +716,19 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: one line's fault stopped all trading. Shares at the broker of a line the book does
+    not know are named once on the morning's list; every other line trades, and without the
+    naming the promise is red. (The nights of a stop on the other side only, and of two stops,
+    wait on the book counting each side's stops apart: zoo-own-side.)"""
+    monkeypatch.setattr(simcity, "EVENTS", ((NOT_KNOWN, one_line_stops),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(NOT_KNOWN in broken for broken in run.broken)
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(NOT_KNOWN in broken for broken in red.broken)
