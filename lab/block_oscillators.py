@@ -154,24 +154,31 @@ class _Rsi:
     multiples, never a quotient: (n - 1) times the old plus the change times the scale. Each is
     held to 40 digits, its doubt kept, and the scale's power of ten moved out, so its numbers
     stay bounded in size; exact until the digits first round. Its `readers` (`share_rsi`) each
-    add every bar's close once: it is computed on the first and answered from it to the rest."""
+    `read` every bar once, in step: computed on the bar's first read, answered to the rest."""
 
     def __init__(self, n: int) -> None:
         self.n, self._seen, self._moves, self._scale = n, 0, 0, Decimal(n)
         self._gain = self._loss = self._gain_doubt = self._loss_doubt = self._doubt = ZERO
         self._last: Decimal | None = None
         self._value: RsiValue | None = None
+        self._bar: Bar | None = None
         self.readers, self._read = 1, 0
 
-    def add(self, close: Decimal) -> RsiValue | None:
-        """The RSI with this close, the last one: computed once a bar, however many read it."""
+    def read(self, bar: Bar) -> RsiValue | None:
+        """The RSI with this bar's close, for one of its `readers`: computed on the bar's first
+        read, answered to the rest. A read out of step (a reader that missed a bar or read one
+        twice, or one shown another series) is refused, never answered from another bar."""
         first, self._read = not self._read, (self._read + 1) % self.readers
+        if first == (bar is self._bar):
+            raise ValueError(
+                f"an RSI of {self.n} read by {self.readers} blocks out of step at {bar.day}"
+            )
         if first:
-            self._value = self._next(close)
+            self._bar, self._value = bar, self.add(bar.close)
         return self._value
 
-    def _next(self, close: Decimal) -> RsiValue | None:
-        """The RSI with the next close."""
+    def add(self, close: Decimal) -> RsiValue | None:
+        """The RSI with this close, the last one."""
         last, self._last = self._last, close
         if last is None:
             return None
@@ -219,13 +226,14 @@ class RsiReader(Block):
 
 def share_rsi(blocks: Iterable[Block]) -> None:
     """One RSI for each length the blocks of a rule read, made before any bar: an RSI row's
-    entry and exit over the same bars compute it once a bar, never once each."""
+    entry and exit compute it once a bar, never once each. Its blocks must each see every bar
+    of one series (`lab.spec.SpecRule.step`); `_Rsi.read` refuses one out of step."""
+    readers = [block for block in blocks if isinstance(block, RsiReader)]
     one: dict[int, _Rsi] = {}
-    for block in blocks:
-        if isinstance(block, RsiReader):
-            shared = one.setdefault(block.rsi.n, block.rsi)
-            if shared is not block.rsi:
-                block.rsi, shared.readers = shared, shared.readers + 1
+    for block in readers:
+        block.rsi = one.setdefault(block.rsi.n, block.rsi)
+    for rsi in one.values():  # counted afresh, so sharing twice counts no reader twice
+        rsi.readers = sum(block.rsi is rsi for block in readers)
 
 
 class RsiOver(RsiReader):
@@ -238,7 +246,7 @@ class RsiOver(RsiReader):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self.rsi.add(bar.close)
+        value = self.rsi.read(bar)
         return value is not None and value > self._pct
 
 
@@ -256,7 +264,7 @@ class StochRsi(RsiReader):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        rsi = self.rsi.add(bar.close)
+        rsi = self.rsi.read(bar)
         if rsi is None:
             return False
         self._values.append((*rsi.bounds(), rsi.moves))
