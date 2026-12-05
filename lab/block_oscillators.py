@@ -6,7 +6,7 @@ Stoch RSI; Quong and Soudack's money flow index; and the family's one table for 
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, ROUND_CEILING, Context, Decimal, Inexact, Rounded
 from fractions import Fraction
 from functools import partial
@@ -153,19 +153,29 @@ class _Rsi:
     Each average is kept times one scale (n, times n each bar after), so a bar adds whole
     multiples, never a quotient: (n - 1) times the old plus the change times the scale. Each is
     held to 40 digits, its doubt kept, and the scale's power of ten moved out, so its numbers
-    stay bounded in size; exact until the digits first round."""
+    stay bounded in size; exact until the digits first round. Its `readers` (`share_rsi`) each
+    add every bar's close once: it is computed on the first and answered from it to the rest."""
 
     def __init__(self, n: int) -> None:
-        self._n, self._seen, self._moves, self._scale = n, 0, 0, Decimal(n)
+        self.n, self._seen, self._moves, self._scale = n, 0, 0, Decimal(n)
         self._gain = self._loss = self._gain_doubt = self._loss_doubt = self._doubt = ZERO
         self._last: Decimal | None = None
+        self._value: RsiValue | None = None
+        self.readers, self._read = 1, 0
 
     def add(self, close: Decimal) -> RsiValue | None:
-        """The RSI with this close, the last one."""
+        """The RSI with this close, the last one: computed once a bar, however many read it."""
+        first, self._read = not self._read, (self._read + 1) % self.readers
+        if first:
+            self._value = self._next(close)
+        return self._value
+
+    def _next(self, close: Decimal) -> RsiValue | None:
+        """The RSI with the next close."""
         last, self._last = self._last, close
         if last is None:
             return None
-        change, n, self._seen = _EXACT.subtract(close, last), self._n, self._seen + 1
+        change, n, self._seen = _EXACT.subtract(close, last), self.n, self._seen + 1
         gain, loss, self._moves = (
             max(change, ZERO),
             max(_EXACT.minus(change), ZERO),
@@ -196,24 +206,43 @@ class _Rsi:
 
     def _step(self, average: Decimal, doubt: Decimal, change: Decimal) -> tuple[Decimal, Decimal]:
         """(n - 1) times `average` plus `change` times the scale, held, with its doubt."""
-        exact = _EXACT.fma(average, self._n - 1, _EXACT.multiply(change, self._scale))
-        return _held(exact, _UP.fma(doubt, self._n - 1, _UP.multiply(change, self._doubt)))
+        exact = _EXACT.fma(average, self.n - 1, _EXACT.multiply(change, self._scale))
+        return _held(exact, _UP.fma(doubt, self.n - 1, _UP.multiply(change, self._doubt)))
 
 
-class RsiOver(Block):
+class RsiReader(Block):
+    """A block reading Wilder's `n`-bar RSI of the close as `rsi`, which `share_rsi` may share."""
+
+    def __init__(self, n: int) -> None:
+        self.rsi = _Rsi(n)
+
+
+def share_rsi(blocks: Iterable[Block]) -> None:
+    """One RSI for each length the blocks of a rule read, made before any bar: an RSI row's
+    entry and exit over the same bars compute it once a bar, never once each."""
+    one: dict[int, _Rsi] = {}
+    for block in blocks:
+        if isinstance(block, RsiReader):
+            shared = one.setdefault(block.rsi.n, block.rsi)
+            if shared is not block.rsi:
+                block.rsi, shared.readers = shared, shared.readers + 1
+
+
+class RsiOver(RsiReader):
     """Fires while Wilder's `n`-bar RSI of the close, this bar's included, is over `pct`; with
     no loss yet it is 100, and an RSI of exactly `pct` is not over (`RsiUnder`'s mirror)."""
 
     def __init__(self, n: int, pct: int) -> None:
-        self._rsi, self._pct = _Rsi(n), pct
+        super().__init__(n)
+        self._pct = pct
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self._rsi.add(bar.close)
+        value = self.rsi.add(bar.close)
         return value is not None and value > self._pct
 
 
-class StochRsi(Block):
+class StochRsi(RsiReader):
     """Chande and Kroll's Stoch RSI (The New Technical Trader, 1994): where the `n`-bar RSI
     stands in the range of its last `n` values, 0 at their lowest and 100 at their highest.
     Fires while it is over `pct` (`over`) or under it, compared as 100 (RSI - lowest) against
@@ -221,12 +250,13 @@ class StochRsi(Block):
     known within its bounds: a decision they cannot settle is Unsure, never guessed."""
 
     def __init__(self, n: int, pct: int, over: bool) -> None:
-        self._rsi, self._pct, self._over = _Rsi(n), pct, over
+        super().__init__(n)
+        self._pct, self._over = pct, over
         self._values: deque[tuple[Fraction, Fraction, int]] = deque(maxlen=n)
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        rsi = self._rsi.add(bar.close)
+        rsi = self.rsi.add(bar.close)
         if rsi is None:
             return False
         self._values.append((*rsi.bounds(), rsi.moves))
