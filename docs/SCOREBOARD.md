@@ -1493,3 +1493,4 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3242 RUNGS rungs-rsi-exact: an exact RSI about 16 times quicker, ties called in both engines; his three RSI trend rows can go in. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3283 DATA data-ibkr-capacity step: floor round asks all polled lines, his ten included; no product change.
