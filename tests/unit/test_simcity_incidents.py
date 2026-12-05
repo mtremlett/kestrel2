@@ -27,7 +27,6 @@ from desk import (
     day_money,
     day_parts,
     gateway,
-    halt,
     incidents,
     keeper,
     keeper_live,
@@ -43,6 +42,7 @@ from desk import (
 )
 from desk.incidents import gateway_silent as gateway_silent_module
 from desk.incidents import hole as hole_module
+from desk.incidents import one_line_prices as one_line_prices_module
 from desk.incidents.beside import LEFT, SOLD, beside
 from desk.incidents.cancelled import CANCELLED, NAMED, cancelled
 from desk.incidents.deaf import DEAF, deaf
@@ -659,9 +659,24 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
     the rest trade, and without the naming the promise is red."""
     monkeypatch.setattr(simcity, "EVENTS", ((ONE_LINE, one_line_prices),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    spoiled: set[str] = set()
+    lived = one_line_prices_module._lived
+
+    def seen(life: Any, on: date, promise: str, named: set[Any]) -> None:
+        """Note which price a night of the price kind planted before it is lived."""
+        for line in named if promise == NO_PRICE else ():
+            bar = next(b for b in life.market[line] if b.day == on)
+            close = life.market[line][life.market[line].index(bar) - 1].close
+            spoiled.add(
+                "zero" if bar.open == 0 else "below" if bar.open < 0 else str(bar.open / close)
+            )
+        lived(life, on, promise, named)
+
+    monkeypatch.setattr(one_line_prices_module, "_lived", seen)
     run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     odd = (ONE_LINE, NO_BAR, NO_RATE, NO_PRICE)
     assert not any(w in broken for broken in run.broken for w in odd)
-    monkeypatch.setattr(halt, "note", lambda *_a, **_k: None)
+    assert spoiled == {"zero", "below", "10"}  #: the night ran, each of its three prices
+    monkeypatch.setattr(day, "_sane", lambda *_a: True)  #: the desk trades a price it should refuse
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    assert any(ONE_LINE in broken for broken in red.broken)
+    assert any(NO_PRICE in broken for broken in red.broken)

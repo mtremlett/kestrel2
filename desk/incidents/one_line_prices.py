@@ -23,8 +23,8 @@ NO_PRICE = "a line priced at 0, below 0 or tenfold is named once and every other
 
 
 def _line(life: _Life, on: date) -> Line | None:
-    """A sterling line to hurt: not the yardstick, its venue in session, a bar before the day
-    (so the one removed is the day's own)."""
+    """A sterling line to hurt: not the yardstick, its venue in session, a bar before the day and
+    one dated the day itself (so the one removed or spoiled is the day's own, never another)."""
     return next(
         (
             x
@@ -32,7 +32,7 @@ def _line(life: _Life, on: date) -> Line | None:
             if x != YARDSTICK
             and x.currency == "GBP"
             and venues.sessions(x.venue, on, on)
-            and upto(life.market[x], on - timedelta(days=1)) > 0
+            and 0 < upto(life.market[x], on - timedelta(days=1)) < upto(life.market[x], on)
         ),
         None,
     )
