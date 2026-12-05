@@ -2553,7 +2553,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       26), then fix the largest cause at its source: a run reads its earlier verdicts once, by key, never the whole
       file; a cell whose key is unchanged is never run again. Lands only when no EPON run is going. Gate: a planted
       verdict file is read once by key, and an unchanged cell is not re-run
-      {id: rungs-epon-two-hours; files: lab/ladder_pool.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_pool.py; after: rungs-epon-first; check: tests/unit/test_lab_ladder_pool.py::test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells}
+      (coordinator 668, Sat 5 Dec 05:4x: `after: rungs-epon-first` dropped. EPON waits on MONEY's chain, so no EPON run is going (job-ladder.hold) and the speed-up lands before the run it speeds, never after it; measured from the 4 Dec 03:05-07:59 run. RUNGS had 0 READY of 7, every other box behind a real after)
+      {id: rungs-epon-two-hours; files: lab/ladder_pool.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells}
 - [x] **EPON's pre-flight answers in seconds** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "rehearse it every time a card is done ... make the rehearsal checks take seconds". One call says whether the EPON
       set would start on main now (the gate's open boxes, every input line held over its window, no hole, the pool
       importable), naming each refusal, without running a cell; the runner calls it at each landing. Gate: a planted
