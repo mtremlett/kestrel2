@@ -780,6 +780,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
+- [ ] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
+      20:2x, from rungs-score-quick's BLOCKED run c7d76c66; A1 one home per rule, B2): `desk/eponymous_clenow_momentum._scored`
+      and `lab/blocks_parts.LogSlope.score` are one formula written twice, each walking its whole window in 28-digit
+      decimals on every bar, so the lab's three rows of 135-165 settings take the engine parity test past its 80 s.
+      A running sum cannot reproduce the walk's roundings (313 of 991 bars differ in the last digit at n=10), so the
+      formula gets one home here: a rolling score of window n that keeps its sums as each close's log arrives (sxx fixed
+      by n, worked once) and the desk's rule decides on it; `score` keeps its name and callers and returns the same
+      formula. Every in/out decision on the fixture bars is unchanged (a score's sign is its slope's); a pinned score
+      digit that moves is re-pinned with its reason in DECISIONS (B5, the desk approves). Interface: adds a class,
+      changes no member. Money path: a blind review. Model: sonnet. Gate, written first: over a thousand fixture bars
+      the rolling score equals `score` of the same window within one unit in the 25th digit and every decision is the
+      same, and adding a bar does no work that grows with n (counted operations, no wall clock)
+      {id: money-clenow-rolling-score; files: desk/eponymous_clenow_momentum.py, tests/unit/test_eponymous_clenow_momentum.py; check: tests/unit/test_eponymous_clenow_momentum.py::test_the_rolling_score_is_the_score_and_a_bar_costs_the_same_whatever_its_window}
 - [ ] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: its stop resting only on the other side (IDTL, 4 Dec); two stops resting for it; a fill for a line the book does not know.
       Each promises the faulty line is named once, paged, and every other line trades its round.
@@ -2009,11 +2022,12 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
       so the engine parity test ran 55 to 84 s on GitHub and its 80 s bound reddens PRs that never touched it. The
-      score keeps its window's sums as the bars arrive (sxx fixed by n, worked once), so a bar costs the same whatever
-      n is; every score is the same number, to the digit, as the desk's `score` (B2: the parity test unchanged, no bound
+      score holds the desk's rolling score (money-clenow-rolling-score; re-carded by coordinator 729: a lab-only running
+      sum cannot match the desk's digits, run c7d76c66), so a bar costs the same whatever n is and every score is the
+      desk's own number (B2: the parity test unchanged, no bound
       looser, A3). Model: sonnet. Gate, written first: a long window's scores over a thousand fixture bars equal the
       desk's to the digit, and adding a bar does no work that grows with n (a counted-operations test, no wall clock)
-      {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
+      {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
 - [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
       grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
       row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
