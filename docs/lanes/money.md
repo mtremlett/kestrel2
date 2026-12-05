@@ -795,6 +795,3 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - one line's order fault is chosen by its symbol, registration held back (money-incident-one-line-orders, #3332)
 - Options for the night: (a) keyed by date (never met a buy, rounds buy on very few dates); (b) three buys faulted on one night; (c) chosen by the faulted line's symbol (crc32). Taken (c). A suspended order is cancelled by the broker at once (a day order lapsing). Registration in incidents.DRAWN is held back rather than tuning seeds or the test's event slice (a special case, A2): registering reshuffles the draw and world 3's sound night breaks on one_line_prices ("no USD rate kept for 2024-11-11"). Box stays open.
-
-### 2026-12-05 - the interest promise reads the desk's capital (money-simcity-gap-stops)
-- Options: (a) keep 10,000 and size SimCity's room to it (the desk's room is command.CAPITAL, one home); (b) judge `_earns` at `life.room.capital`, the bound a day's interest on it. Taken (b): a number with two homes (pattern 8). The 4 Dec gap-through red predates #3293 and did not recur in world 10 on the real store. Check: tests/unit/test_simcity_gaps.py::test_the_first_days_interest_is_judged_at_the_desks_own_capital.
