@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from zlib import crc32
 
 from desk import halt
-from desk.broker import Crash, Fault, Report
+from desk.broker import Crash, Fault, Pretend, Report
 from desk.orders import Order, Sale
 
 if TYPE_CHECKING:
@@ -32,16 +32,18 @@ def one_line_orders(life: _Life, on: date) -> list[str]:
     other order is, none else is left unfilled and the day was not stopped. Returns the faulted
     order's id, or none when the round sent no buy."""
     broker, hurt = life.pretend, list[str]()
-    place = broker.place
 
     def faulting(order: Order | Sale) -> Report:
         """The first buy takes the fault; a suspended order is answered as the broker has it."""
         broker._faults.clear()  # noqa: SLF001 - the world's own broker, told what to do
+        symbol = order.line.symbol
         if isinstance(order, Order) and not hurt:
             hurt.append(order.order_id)
-            broker._faults[order.line.symbol] = fault_of(order.line.symbol)  # noqa: SLF001
+            broker._faults[symbol] = fault_of(symbol)  # noqa: SLF001
+        broker.buys += isinstance(order, Order)  #: counted as the world counts, its own draw not
+        broker.bought[symbol] += isinstance(order, Order)
         try:
-            return place(order)
+            return Pretend.place(broker, order)
         except Crash:  #: held working, the desk hears no fill; the broker's day order then lapses
             report = broker._reports[order.order_id]  # noqa: SLF001
             broker.cancel()
