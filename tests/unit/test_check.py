@@ -55,21 +55,26 @@ def test_a_turn_left_by_a_check_that_died_is_freed(
     assert not took.is_alive(), "a dead check's turn was never freed"
 
 
-#: Seconds each unit file took in GitHub's check on 29 Nov (draft #2668, run 46270255699, the
-#: five shares summed from `--durations=0`): every file at 10 s or more. A file not named weighs
+#: Seconds each unit file took in GitHub's check on 5 Dec (#3358, run 47521766560, the eight
+#: shares summed from `--durations-min=1`): every file at 10 s or more. A file not named weighs
 #: its size, as check.py weighs it.
 MEASURED = {
-    "test_lab_ladder.py": 159, "test_lab_ladder_pool.py": 124,
-    "test_lab_rung_known_answer_noise.py": 110, "test_lab_rung_known_answer.py": 107,
-    "test_simcity_incidents.py": 101, "test_lab_ladder_epon.py": 85, "test_simcity.py": 50,
-    "test_lab_shuffle.py": 43, "test_lab_tape.py": 33, "test_lab_chain.py": 32,
-    "test_lab_ladder_known_answer.py": 31, "test_command.py": 31, "test_lab_rung_registry.py": 26,
-    "test_lab_verdict.py": 21, "test_lab_ladder_sets.py": 19, "test_lab_rung_golden.py": 17,
-    "test_lab_ladder_spec.py": 17, "test_lab_tune.py": 16, "test_lab_variants.py": 12,
+    "test_lab_ladder.py": 565, "test_simcity_incidents.py": 437, "test_lab_ladder_pool.py": 139,
+    "test_lab_ladder_epon.py": 135, "test_lab_rung_known_answer.py": 131,
+    "test_lab_ladder_sets.py": 102, "test_simcity.py": 93,
+    "test_lab_rung_known_answer_noise.py": 72, "test_lab_shuffle.py": 50,
+    "test_lab_variants.py": 48, "test_lab_tape.py": 46, "test_lab_ladder_known_answer.py": 38,
+    "test_lab_chain.py": 36, "test_lab_ladder_spec.py": 33, "test_lab_sweep.py": 32,
+    "test_lab_rung_registry.py": 32, "test_lab_verdict.py": 31, "test_lab_tune.py": 31,
+    "test_command.py": 29, "test_lab_rung_golden.py": 16, "test_simcity_gaps.py": 15,
+    "test_lab_fast.py": 14, "test_lab_basket.py": 12, "test_keeper_ibkr_daily.py": 11,
 }  # fmt: skip
 
-#: the unit step's shares in GitHub's check (.github/workflows/check.yml)
-SHARES = 8
+#: the unit step's shares in GitHub's check (.github/workflows/check.yml), and a share's cores
+SHARES, CORES = 8, 4
+#: the seconds the slowest share may take, the train waiting on it for every merge (issue
+#: review 505, row 16: 191 s alone for one file, 5 Dec), and a share's start before its tests
+CEILING, START = 180, 30
 
 
 def test_every_slow_unit_file_is_weighed_by_its_measured_seconds() -> None:
@@ -78,13 +83,16 @@ def test_every_slow_unit_file_is_weighed_by_its_measured_seconds() -> None:
     assert not lacks, f"slow files the table lacks: {lacks}"
 
 
-def test_no_unit_share_runs_a_quarter_over_the_mean_on_the_measured_seconds() -> None:
-    def took(path: str) -> float:
-        name = Path(path).name
-        return MEASURED.get(name, (check.ROOT / path).stat().st_size / 20_000)
+def test_no_unit_share_runs_a_quarter_over_the_mean_or_past_the_ceiling() -> None:
+    def took(unit: str) -> float:
+        path, _, test = unit.partition("::")
+        f = check.ROOT / path
+        seconds = MEASURED.get(f.name, f.stat().st_size / 20_000)
+        return seconds / len(check._tests(f)) if test else seconds
 
     loads = [
         sum(map(took, check.shard([check.UNIT_DIR], part, SHARES))) for part in range(1, SHARES + 1)
     ]
     mean = sum(loads) / len(loads)
+    assert max(loads) / CORES + START <= CEILING, f"a share past {CEILING} s: {max(loads):.0f}"
     assert max(loads) <= mean * 1.25, f"shares' measured seconds {[round(x) for x in loads]}"

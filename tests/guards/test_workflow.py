@@ -15,6 +15,9 @@ from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
+#: a unit file's top-level tests and test classes, as pytest collects them
+TEST = re.compile(r"^(?:async )?def (test\w*)", re.MULTILINE)
+CLASS = re.compile(r"^class Test", re.MULTILINE)
 STEP = re.compile(r"^ +- step: (\w+)\n(?: +shard: (\d+)/(\d+)\n)?", re.MULTILINE)
 
 
@@ -51,7 +54,8 @@ def test_the_unit_shares_are_one_to_n_with_no_gap() -> None:
     assert sorted(i for i, _ in shares) == list(range(1, parts.pop() + 1))
 
 
-def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
+def test_the_shares_hold_every_unit_test_exactly_once() -> None:
+    """A file runs whole in one share, or split: each of its tests in one share, none left."""
     check = _check_py()
     every = sorted(
         f.relative_to(ROOT).as_posix() for f in (ROOT / "tests" / "unit").glob("test_*.py")
@@ -63,7 +67,17 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
             for a in check.shard(["pytest", "tests/unit", "-q"], i, parts)
             if a.startswith("tests/")
         ]
-        assert sorted(got) == every, f"{parts} shares do not hold every unit test file exactly once"
+        whole = {a for a in got if "::" not in a}
+        split = {a.partition("::")[0] for a in got if "::" in a}
+        assert len(got) == len(set(got)), f"{parts} shares run a unit twice"
+        assert (
+            sorted(whole | split) == every and not whole & split
+        ), f"{parts} shares do not hold every unit test file exactly once"
+        for path in split:
+            text = (ROOT / path).read_text(encoding="utf-8")
+            tests = sorted(TEST.findall(text)) if not CLASS.search(text) else ["a class"]
+            ran = sorted(a.partition("::")[2] for a in got if a.startswith(f"{path}::"))
+            assert ran == tests, f"{parts} shares split {path} into {ran}, not its tests {tests}"
 
 
 def test_the_required_check_is_green_only_when_every_step_is() -> None:
