@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from test_lab_ladder import (  # noqa: F401 - calibrated_pot is used by name
+from test_lab_ladder import (  # noqa: F401 - the calibrated fixtures are used by name
     EDGE,
     ISF,
     NOISE,
@@ -14,13 +14,17 @@ from test_lab_ladder import (  # noqa: F401 - calibrated_pot is used by name
     _rows,
     _set,
     calibrated_pot,
+    calibrated_rates,
 )
 
+from desk import orders
 from lab import ladder, ladder_table
 from lab.cell import Cell
 
-#: its worlds' figures were calibrated and pinned on POT, so it sizes on that, whatever the desk's
-pytestmark = pytest.mark.usefixtures("calibrated_pot")
+#: its worlds' figures were calibrated and pinned on POT and at 0.05% a side, so it sizes and
+#: costs on those, whatever the desk's; the schedule it names is the desk's own
+pytestmark = pytest.mark.usefixtures("calibrated_pot", "calibrated_rates")
+COST = f"after every cost ({orders.BROKER})"
 GOLDEN = [
     (
         "THIN",
@@ -43,8 +47,7 @@ GOLDEN = [
             ),
             "first": (
                 "PASS",
-                "61 trades judged, their mean gain after every cost (Interactive Brokers UK, "
-                "fixed pricing (schedule read 13 November 2026)) 5.09 standard errors above "
+                f"61 trades judged, their mean gain {COST} 5.09 standard errors above "
                 "nothing; 30 trades and 2 asked",
             ),
             "folds": (
@@ -117,8 +120,7 @@ GOLDEN = [
             "fit": ("FAIL", "the first rung did not pass it, so no running rule is set beside it"),
             "first": (
                 "FAIL",
-                "97 trades judged, their mean gain after every cost (Interactive Brokers UK, "
-                "fixed pricing (schedule read 13 November 2026)) -0.03 standard errors above "
+                f"97 trades judged, their mean gain {COST} -0.03 standard errors above "
                 "nothing; 30 trades and 2 asked",
             ),
             "late": ("FAIL", "the first rung did not pass it, so nothing is priced a bar late"),
@@ -138,9 +140,8 @@ BASKET = (
     {
         "first": (
             "PASS",
-            "158 trades judged, their mean gain after every cost (Interactive Brokers UK, fixed "
-            "pricing (schedule read 13 November 2026)) 4.48 standard errors above nothing; 30 "
-            "trades and 2 asked",
+            f"158 trades judged, their mean gain {COST} 4.48 standard errors above nothing; "
+            "30 trades and 2 asked",
         ),
         "luck": ("PASS", "its chance of 7.1e-06, times 1 trials, is 7.1e-06; 0.05 or under asked"),
         "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
