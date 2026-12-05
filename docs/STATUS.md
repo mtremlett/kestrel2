@@ -49,6 +49,7 @@ everything on main, so two green lanes cannot combine into a red main.
    live.
 
 ### Found, not fixed
+- **A-GATE (5 Dec, #3246's review):** a sum exactly at £100 a day can read short by the last digit of a 28-digit division (message "0.0427% a day, 0.0427% asked"); root fix an exact comparison with a boundary test. `manifest/rungs.toml:38` still says "summed net pounds a day against the hundred". RSI (#3242): Stoch RSI still builds a Fraction per bar (0.94 s over 1,200 bars), not on his RSI rows' path.
 
 - **The runner hung twice on Sat 28 Nov (18:04, 18:32; 12-13 min each until the watchdog).** Stacks show the main loop in vigil._write under runner.LOG and a lane thread in slots.release under CLAIMS_LOCK: a suspected lock-order inversion, unproven (chat seat 295; O115, O116).
 - **`docs/PLAN.md`'s "Current objective" is stale.** It still names the money lane's
@@ -327,7 +328,6 @@ Open: rungs-trustworthy remainder (wire the other eight rungs; rungs 7, 10, 11, 
 - [ ] R-RUNGS-60 (later, opened 4 Dec 14:10 UK, #3113): repoint rungs-hand-short's check in docs/PLAN.md to test_a_round_sends_one_message_one_line_per_ticker_sell_winning (O239), so the old-named test folds into the gate.
 - [ ] R-RUNGS-62 (blocking, opened 4 Dec 14:40 UK, #3116): stress, regime and Monte Carlo now pass reproductions (#3147, #3168); stress door done and the box's check written (#3186); remains `lab/transfer.py` (R-RUNGS-65, GRID).
 - [ ] R-RUNGS-64 (later, opened 4 Dec, #3152): `lab/rulebook.py` reads its rule files once per process (650,000 globs in EPON's pre-flight, ~110 s); then the pre-flight reads a held-holes index (DATA) so it takes seconds, not 5 min 19 s (rungs-epon-preflight-seconds).
-- [ ] R-RUNGS-66 (blocking, opened 4 Dec 22:10 UK, #3204, #3226): `lab/block_oscillators.py` `_Rsi` in Decimal under the lab's ARITHMETIC (or bounded fractions), held to its known answers, and `lab/fast_oscillators.py` calling an exact tie at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50, TooClose), so an RSI row's ~900 variants fit the variants test's 80 s (528 s measured); blocks RSI_MOMENTUM_EMA, RSI_TREND_50 and EMA_PULLBACK_RECLAIM rows, designs in #3204 and #3226 (proposed card rungs-trawl-rsi-quick).
 - [ ] R-RUNGS-67 (later, opened 4 Dec 21:20 UK, #3200): a box to wire `rung_ci.cleared` into the ladder's rung 3 (lab/verdict.py, lab/rung.py, lab/ladder.py, the bills months in its cell key), once rungs-reproduce frees those files and the bills line is held (R-RUNGS-68); open from review: the planted stop and the THIN path of `cleared` unpinned, its PASS not yet held to the block bootstrap.
 ### Found, not fixed
 - **Sets (29 Nov, the ladder_sets split):** `ladder.door` keeps its own list of the sets that keep a results file beside `ladder_sets.SETS` (two homes; one line in lab/ladder.py, left because any lab/ladder.py edit re-keys every cell); and its lazy import of `ladder_sets` puts every set module in the code version of each study reaching lab/ladder.py (`lab.montecarlo`), so a set edit re-runs its kept results.

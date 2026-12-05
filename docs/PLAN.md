@@ -758,8 +758,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: no bar this round; a price of 0, negative, or a tenfold jump; its currency's rate missing.
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
-      All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), unregistered. Remains: register in incidents.DRAWN and lower EVENTFUL in desk/simcity.py, repinning the four seeded worlds in tests/unit/test_simcity.py (claim must add that file; #3256: registering turned them red, R-MONEY-89).
-      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
+      All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), unregistered. Remains: register in incidents.DRAWN and lower EVENTFUL in desk/simcity.py, repinning the four seeded worlds in tests/unit/test_simcity.py (claim adds that file, coordinator 652 on K1; #3256: registering turned them red, R-MONEY-89).
+      {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py, tests/unit/test_simcity.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
 - [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
@@ -1279,9 +1279,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
       moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
-      Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Remains: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven. #3196 pinned the gap-limit half with a test (worlds 0-2, no breaks); the gap-through scenario over 20 worlds of the short fixture broke nothing. Remains: run it on the deep run's 14-month market (world 6) with the sold fills printed.
+      Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Remains: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven. #3196 pinned the gap-limit half with a test (worlds 0-2, no breaks); the gap-through scenario over 20 worlds of the short fixture broke nothing. Remains: the deep run of 4 Dec 23:02 still breaks "a gap through a stop sells at the open below it" in 2 of 20 worlds (first world 10, data/desk/simcity.csv); reproduce world 10's gap day from the deep market first (A2), then fix at the source (coordinator 650: the old check passed on main, so the box was never handed out).
       {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py;
-      check: tests/unit/test_simcity_gaps.py::test_a_gap_to_the_low_keeps_every_held_stops_loss_inside_the_limit}
+      check: tests/unit/test_simcity_gaps.py::test_a_gap_through_a_stop_in_the_deep_markets_world_10_sells_at_the_open_below_it}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
       book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a
       book that was not the broker's. Reproduce world 15 first (A2) and say whether the desk or the incident is
@@ -1393,7 +1393,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       written first: the model's round-trip cost on the measured fills is at least what they cost
       Claim widened (coordinator 586, 4 Dec 20:4x): the 19:35 run's cost fix turns four pinned costs in test_lab_rung.py red (RUNGS owns it: rungs-rung-costs-from-rates lands first, so they follow the rates) and moves the golden run, re-pinned with its reason in DECISIONS (desk approves, his 22 Nov); nothing loosened
       Claim widened again (coordinator 642, 5 Dec 02:4x): the 01:39 run (branch lane/money-1205-013910-s10, cb9c0ee6) raised the rates and ended BLOCKED on test_day.py and test_book_conformance.py, whose pinned costs follow the rate, and it edited test_book.py; all three claimed. Its carry rewrote whole files' line endings (test_book.py 1300 lines, 10 real): the next run commits only the real lines
-      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
+      Held (coordinator 647, 5 Dec 04:0x): #3263 (branch lane/money-1205-031746-s10) is right and red only in RUNGS' and PAPER's tests, 17 of them, which pin figures at the old rate; those lanes make them follow the rates first (rungs-tests-follow-rates, paper-pnl-follows-rates), then this box re-runs on #3263's branch, merged with main
+      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates, rungs-tests-follow-rates, paper-pnl-follows-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
 - [ ] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
       501, his 14:0x "rungs must be best in class and all ready before we start ladder testing with the epon set"): the
       desk's schedule is IBKR UK fixed pricing (desk/orders_parts.py:33) and a dollar-quoted London line pays the 3-pound
@@ -1629,6 +1630,11 @@ his PC with the desk's own client id (222), never 4001.
       cancel, clearance, sale and _putback reading both sides (the readers are box paper-zoo-readers, first; the book's per-side counts are MONEY's, zoo-own-side)
       Split (coordinator 475, 1 Dec; the runner's 20:28 news: four sessions since 29 Nov each found the readers
       must move before the writer): the readers are box paper-zoo-readers; this box moves the stop after them
+      Narrowed (coordinator 645, 5 Dec; set aside 3 Dec 17:56 on "the shared-line gate, the stop's size and migrating
+      existing zoo stops need more than these files and a 10-minute card"): this box is ONLY a NEW zoo buy's stop resting
+      and moved on the zoo's side (the carried lane/paper-1203-171219-s1 holds most of it). Out of this box, never in
+      its claim: the shared-line gate, the stop's size, and re-homing zoo stops already resting; a run that meets one
+      names it under PAPER's "found, not fixed" in STATUS and finishes the rest
       {id: paper-zoo-stop-rests; after: paper-zoo-readers, paper-door-free; files: desk/placing.py, desk/paper.py, tests/unit/test_placing_restop.py, tests/unit/test_paper.py; check: tests/unit/test_placing_restop.py::test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there}
 - [x] The paper account's readers take the zoo's client as the desk's own (coordinator 475, 1 Dec; readers
       first, for paper-zoo-stop-rests and paper-conformance-beside-zoo): `reports` (fills, orders, stops) and
@@ -1783,6 +1789,7 @@ his PC with the desk's own client id (222), never 4001.
       Measured (coordinator 605, 4 Dec 23:5x, CAPITAL planted at 234,000 on main 95c992f3, whole unit suite): one test fails,
       tests/unit/test_conformance_action.py's stop fill pinned at 18 (425 at 234,000); this box makes it hold at either pot
       (its counts from the capital it is given, as #3157 did, intent kept), then flips the one number (the 23:13 run stopped there)
+      Done (#3229): CAPITAL is 234,000; the conformance-action test sizes the stop fill from the capital. Any other lane's test still pinned to 10,000 is red on GitHub and is that lane's box.
       {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
       trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
@@ -1806,6 +1813,9 @@ his PC with the desk's own client id (222), never 4001.
       plants SPY and QQQ out of LINES and the conformance steps read them from lines.REFERENCE
       Claim widened (coordinator 586, 4 Dec 20:4x): the 20:06 run wrote the check and saw it fail for the real reason, desk/conformance_parts.py:204/216 and desk/conformance.py:294 read SPY from LINES (StopIteration); those reads move to lines.REFERENCE
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
+
+- [ ] **The hourly P&L's tests follow the desk's cost rates** (coordinator 647, 5 Dec 04:0x; one home per number, A4): #3263's measured 0.11% spread and slippage turned five tests in tests/unit/test_pnl.py red, each pinning a figure worked out at 0.05%. Gate, written first: each expected figure is worked out from the desk's own rates (imported from the orders' parts module, never copied) and passes at today's and at doubled rates; no figure loosened
+      {id: paper-pnl-follows-rates; files: tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_figures_hold_at_doubled_cost_rates}
 
 - [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
       buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
@@ -1947,6 +1957,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
       out from the desk's own rates (imported from the orders' parts module, never copied), passing at today's and at doubled rates; no figure loosened
       {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
+- [ ] **Every lab test's figures follow the desk's cost rates** (EPON gate, coordinator 647, 5 Dec 04:0x; one home per number, A4; root of money-cost-not-below-measured's third claim widening): #3263 raised spread and slippage to the measured 0.11% and 15 tests in seven RUNGS files went red, each pinning a figure worked out at 0.05% (planted edges sized to clear twice the old costs, golden answers, stress pounds). Gate, written first: each planted edge and expected figure is worked out from the desk's own rates (imported from the orders' parts module, never copied) and passes at today's and at doubled rates; the golden answers re-pinned at the new rates with their reason in DECISIONS (desk approves, his 22 Nov); no figure loosened, no edge widened beyond what the rates require
+      {id: rungs-tests-follow-rates; files: tests/unit/test_lab_holding.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_market.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_rung_known_answer.py, tests/unit/test_lab_rung_known_answer_noise.py, tests/unit/test_lab_stress.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_known_answer.py::test_the_known_answers_hold_at_doubled_cost_rates}
 
 **Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
 each judged after costs, the two shown side by side, and the verdict given on the worst
@@ -2400,13 +2412,20 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50), so an RSI row's variants fit the variants test's time.
         Gate: the RSI hits its known answers and ties exactly (coordinator 628: R-RUNGS-66 had no box, so READY could not hand it)
         {id: rungs-rsi-exact; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_is_exact_at_its_known_answers_and_ties}
+  - [ ] TRAWL, the desk engine quicker per bar (#3272's request, coordinator 657): `SpecRule.step` in `lab/spec.py`
+        builds a dict each bar (35% of the variants test) and the exact `_Rsi.add` in `lab/block_oscillators.py` grows a
+        digit a bar (37%), so RSI_MOMENTUM_EMA's 405 variants cannot fit the variants test's 80 s. Same answers, exactly:
+        no golden, known-answer or parity test edited, the RSI kept exact (bounded fractions or a rounding the known
+        answers pin). Gate: stepping a bar rebuilds no per-bar state and the RSI's numbers stay bounded in size, counted,
+        never timed (a wall clock is load-sensitive); then rungs-trawl-rows-trend adds its sixth row
+        {id: rungs-desk-step-quick; files: lab/spec.py, lab/block_oscillators.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_spec.py::test_the_desk_engine_steps_a_bar_without_rebuilding_its_state}
   - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; remains EMA_PULLBACK_RECLAIM, RSI_TREND_50 and RSI_MOMENTUM_EMA: their blocks are built in both engines (#3204, #3226, check `test_his_trend_rows_trade_their_cases` over the three landed rows), the rows wait on a quicker `_Rsi` (R-RUNGS-66; row designs and cases in #3226), then the check over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
         (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases

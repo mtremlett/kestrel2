@@ -890,6 +890,7 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3157 paper-conformance-reference (box open, named test missing): conformance tests take SPY from REFERENCE and size shares from the plan, passing at both capitals. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3052 paper-conformance-beside-zoo not met; BLOCKED, route (c) by stops rejected by blind review, docs only.
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3162 paper-preflight-names-all ticked: the morning line names the deep run, quality record and five items.
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3229 PAPER paper-capital-234k ticked: paper capital 10,000 to 234,000; the conformance-action test sizes its stop fill from the capital. |
 ### GRID
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
@@ -1489,3 +1490,6 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3226 RUNGS three trend blocks for his RSI rows in both engines; the rows wait on a quicker exact RSI (rungs-trawl-rows-trend, not ticked). |
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3191 PAPER paper-conformance-reference ticked; conformance runs with SPY and QQQ absent from LINES. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3232 DATA data-no-missing-day: the filler honours the calendar; planted missing day filled, holiday left empty. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3242 RUNGS rungs-rsi-exact: an exact RSI about 16 times quicker, ties called in both engines; his three RSI trend rows can go in. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
