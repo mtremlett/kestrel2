@@ -2394,7 +2394,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
         (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
         {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_stops.py, tests/unit/test_lab_fast.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
-  - [ ] TRAWL, an exact, quick RSI (R-RUNGS-66): `_Rsi` in `lab/block_oscillators.py` exact (Decimal under the lab's
+  - [x] TRAWL, an exact, quick RSI (R-RUNGS-66): `_Rsi` in `lab/block_oscillators.py` exact (Decimal under the lab's
         arithmetic, or bounded fractions), held to its known answers, and `lab/fast_oscillators.py` calling an exact tie
         at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50), so an RSI row's variants fit the variants test's time.
         Gate: the RSI hits its known answers and ties exactly (coordinator 628: R-RUNGS-66 had no box, so READY could not hand it)
