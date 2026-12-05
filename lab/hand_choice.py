@@ -2,11 +2,12 @@
 ticker ... i need this for all the tickers"). Not a ladder promotion: it trades nothing, and a rule
 it names is still machinery, unjudged.
 
-Each hand rule (`hand_signals.TREND_RULES`) is run on each of his lines (`universe.WATCHLIST`) by
-the ladder's own cell, priced by its first rung on the desk's one cost model and cut by its folds
-(`folds.judge`): no second backtester. The walk goes forward: at each fold the rule standing the
-most standard errors above nothing IN-SAMPLE (the history before the fold) is chosen, and judged
-on the fold alone, which it never saw; a fold where no rule stood above nothing chooses none.
+Each candidate (`candidates`: his hand rules, and every rule of set EPON, whatever its verdict)
+is run on each of his lines (`universe.WATCHLIST`) by the ladder's own cell, priced by its first
+rung on the desk's one cost model and cut by its folds (`folds.judge`): no second backtester. The
+walk goes forward: at each fold the rule standing the most standard errors above nothing IN-SAMPLE
+(the history before the fold) is chosen, and judged on the fold alone, which it never saw; a fold
+where no rule stood above nothing chooses none.
 A line's rule is the newest fold's choice, kept only where the choices earned out of sample after
 costs, pooled and in every fold that traded, the worst fold judged: else "no rule earns its costs
 on <line>" and no rule at all (B6).
@@ -38,9 +39,22 @@ from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, folds, hand_signals, history_bars, ladder, luck, published, universe
+from lab import (
+    cell,
+    folds,
+    hand_signals,
+    history_bars,
+    ladder,
+    luck,
+    published,
+    reproduce,
+    rulebook,
+    universe,
+)
 from lab.cell import Cell
+from lab.ladder_epon import eponymous
 from lab.rung import Rates, Verdict
+from lab.spec import Reads
 
 SETTINGS = Settings(CAPITAL)  #: priced on the desk's one capital
 FEW_TRADES = 5  #: under this many out-of-sample trades, a line's words say thin
@@ -149,9 +163,14 @@ def _mean(gains: Sequence[Decimal]) -> Decimal:
 
 
 def _refusal(rule: str) -> str | None:
-    """Why the first rung would not judge the rule (no publication on file), or None."""
+    """Why the first rung would not judge the rule, or None: no publication on file, an author's
+    figure not yet reproduced (`reproduce.settled`, the rung's own door), or a rule deciding on
+    bars other than its line's own, which the cell does not serve it."""
     try:
         published.proven(rule)
+        reproduce.settled(rule, ())
+        if (spec := rulebook.specs().get(rule)) is not None and spec.reads is not Reads.OWN:
+            raise ValueError(f"decides on {spec.reads.value} bars, and the cell serves its own")
     except ValueError as why:  #: the first rung's own refusal, named in the choice
         return f"{rule}: {why}"
     return None
@@ -252,6 +271,15 @@ def write(
     return f"hand choice: {len(rows)} lines, {chosen} chosen, {refused} refused; run {run[:12]}"
 
 
+def candidates(
+    epon: Sequence[str], hand: Sequence[str] = hand_signals.TREND_RULES
+) -> tuple[str, ...]:
+    """The rules tried on every line: his hand rules, then every rule of set EPON, each once. No
+    verdict picks them: a verdict read the folds the walk calls unseen, and the rules it was picked
+    from would go uncounted. Each is chosen by its in-sample walk alone, a trial on every line."""
+    return tuple(dict.fromkeys((*hand, *epon)))
+
+
 def main(argv: Sequence[str]) -> int:
     """`python -m lab.hand_choice <data home> <out>`: a row for each of his lines, read only; one
     the database lacks is a row naming it (`history_bars.reader`'s refusal)."""
@@ -259,7 +287,7 @@ def main(argv: Sequence[str]) -> int:
         sys.exit("usage: python -m lab.hand_choice <data home> <out>")
     home, out = map(Path, argv)
     read, rates = history_bars.reader(home), history_bars.pounds(home)
-    rules = hand_signals.TREND_RULES
+    rules = candidates(eponymous())
     sys.stdout.write(write(out, universe.WATCHLIST, read, rates, ladder.END, rules) + "\n")
     return 0
 

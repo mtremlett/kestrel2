@@ -22,8 +22,9 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from desk import archive, backfill, bars, coverage, history, history_write, keeper, venues
+from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
 from desk.bars import Source
+from desk.gateway import Known
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Bar, Refused
@@ -502,10 +503,29 @@ def databases(home: Path) -> dict[str, Path]:
     return {name: home / name for name in (bars.HISTORY, keeper.HOT)}
 
 
-def hover(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> tuple[str, bool]:
+def silent_since(state: Path, broker: Known, now: datetime) -> datetime | None:
+    """When the broker went unreachable, kept in the alarm's state file; None while it is ready."""
+    if broker.ready:
+        return None
+    kept = json.loads(state.read_text("utf-8")) if state.exists() else {}  # bounded: few keys
+    held = kept.get("silent")
+    return datetime.fromisoformat(held) if held else now
+
+
+def hover(
+    paths: dict[str, Path],
+    lines: Iterable[Line],
+    now: datetime,
+    broker: Known | None = None,
+    since: datetime | None = None,
+) -> tuple[str, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
     saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
-    whether it is green: every golden line fresh at every span its venue supplies."""
+    whether it is green: every golden line fresh at every span its venue supplies. When the broker
+    could not be reached the line says UNKNOWN, in its words and since when, never green."""
+    if broker is not None and not broker.ready:
+        began = (since or now).isoformat()
+        return f"data quality UNKNOWN: broker unreachable since {began}: {broker.words}", False
     held = list(lines)
     cells = [
         (f"{db}/{name}", line, why)
@@ -555,14 +575,16 @@ def announce(said: str, told: str | None) -> str:
 
 def woken(said: str, seen: frozenset[str]) -> tuple[str, str]:
     """The kind of the worst red cell in a freshness line and the model it wakes."""
-    found = re.search(r"worst \S+ \((\w+)\):", said)
+    found = re.search(r"worst \S+ \((\w+)\):", said) or re.match(r"data quality (UNKNOWN)", said)
     if not found:
         raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
-    red_kind = found.group(1)
+    red_kind = found.group(1).lower()
     return red_kind, escalate(red_kind, seen)
 
 
-def watch(state: Path, said: str, green: bool, now: datetime) -> str | None:
+def watch(
+    state: Path, said: str, green: bool, now: datetime, silent: datetime | None = None
+) -> str | None:
     """One check of the alarm with its state (since, sent, the kinds seen) kept in a file between
     runs, replaced whole; returns the message to send, if any. The first red also names the model
     its worst fault's kind wakes: Opus for a kind never seen, Sonnet for one seen."""
@@ -583,6 +605,7 @@ def watch(state: Path, said: str, green: bool, now: datetime) -> str | None:
                 "since": since and since.isoformat(),
                 "sent": sent and sent.isoformat(),
                 "seen": sorted(seen),
+                "silent": silent and silent.isoformat(),
             }
         ),
         "utf-8",
@@ -616,8 +639,10 @@ if __name__ == "__main__":
         sys.stdout.write(table(databases(home), LINES, now) + "\n")
         sys.exit(0)
     if sys.argv[1:] == ["hover"]:
-        said, ok = hover(databases(home), LINES, now)
-        told = watch(home / "hover_alarm.json", said, ok, now)
+        alarmed, broker = home / "hover_alarm.json", gateway.known(now)
+        silent = silent_since(alarmed, broker, now)
+        said, ok = hover(databases(home), LINES, now, broker, silent)
+        told = watch(alarmed, said, ok, now, silent)
         sys.stdout.write(announce(said, told))
         sys.exit(0 if ok else 1)
     if sys.argv[1:] == ["register"]:
