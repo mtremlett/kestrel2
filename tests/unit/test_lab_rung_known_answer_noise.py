@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from test_lab_ladder import POT, SPY, _door, calibrated_pot  # noqa: F401 - used by name
 from test_lab_rung import _walk
-from test_lab_rung_known_answer import DAYS, SIXTEEN, US, _deep_as, _paid, dearer, plant
+from test_lab_rung_known_answer import DAYS, HOLD, SIXTEEN, US, _deep_as, _paid, dearer, plant
 
 from desk import orders_parts
 from desk.lines import Line
@@ -94,7 +94,7 @@ def test_noise_through_the_whole_ladder_goes_forward_at_most_two_in_a_hundred(
 def _edge(seed: int, t: int) -> tuple[Bar, ...]:
     """The kit's paid line with its gain set for a true t at the desk's rates as they stand."""
     rates = float(orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE)
-    return _paid(seed, (t - FREE + PER_RATE * rates) / PER_GAIN, luck=True)
+    return _paid(seed, (t - FREE + PER_RATE * rates) / PER_GAIN, HOLD)
 
 
 @pytest.mark.usefixtures("_planted")

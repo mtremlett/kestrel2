@@ -2,10 +2,11 @@
 rung of the ladder's map holding a row of known answers that passes, read from the map as
 `ladder.rungs_built` reads it, never a hand list. The rows are the plan's cases on fixture data
 through the real ladder: a paid edge (0.68% a held bar, ten bars a trade, so one round trip's
-costs are set against ten bars' gain) goes forward on every rung, at any cost rates; a cost
-churner, one lucky year and noise are refused, each by the rung that should; a line too thin
-alone is judged on its basket, not faulted; a look-ahead cheat is refused by the future-blind
-check. Kit a and b on the breakout are in `test_lab_ladder_known_answer.py`."""
+costs are set against ten bars' gain) goes forward on every rung, at the desk's cost rates and
+at twice them; a cost churner, one lucky year and noise are refused, each by the rung that
+should; a line too thin alone is judged on its basket, not faulted; a look-ahead cheat is
+refused by the future-blind check. Kit a and b on the breakout are in
+`test_lab_ladder_known_answer.py`."""
 
 from __future__ import annotations
 
@@ -72,7 +73,7 @@ KIT = (
     Known(10, "lucky", "folds", "FAIL", "e: its worst year is not its lucky one", "2022"),
     Known(10, "thin", "folds", "PASS", "f: judged on the basket", "over 16 lines"),
     Known(0, "paid", "answer", "PASS", "a: the paid edge goes forward on every rung run"),
-    Known(1, "paid", "first", "PASS", "236 trades of a planted edge are heard"),
+    Known(1, "paid", "first", "PASS", "237 trades of a planted edge are heard"),
     Known(1, "noise", "first", "FAIL", "b: noise after costs earns nothing"),
     Known(2, "paid", "costs", "PASS", "the edge holds to over twice its costs"),
     Known(3, "paid", "ci", "PASS", "the interval of the mean gain lies above nothing"),
@@ -187,24 +188,26 @@ def _drift(seed: int) -> tuple[Bar, ...]:
     return _bars(closes)[-2400:]
 
 
-def _paid(seed: int, gain: float = GAIN, luck: bool = False) -> tuple[Bar, ...]:
-    """Case a's line: from the open after each bar the holder says in on to the next open it
-    gains `gain`, and on the bar after the holder's sale it gives the whole trade's gain back,
-    under 5.5% of noise a day, pulled back towards 100. The holder is paid HOLD gains a trade for
-    one round trip's costs, so its edge stands many times over them while its Sharpe, gain over
-    noise, stays a real one; a bar late it keeps none. The noise of each 400 bars' held days sums
-    to nothing, so every line holds the edge planted, not its seed's luck; `luck` leaves it in."""
+def _paid(seed: int, gain: float = 0.0075, hold: int = 1, even: bool = False) -> tuple[Bar, ...]:
+    """A line that pays whoever is in it `hold` bars in every two holds: from the open after
+    each of those bars to the next it gains `gain`, and on the bar after the sale it gives the
+    whole trade's gain back, under 5.5% of noise a day, pulled back towards 100. Case a's is the
+    holder's (GAIN, HOLD): HOLD gains a trade for one round trip's costs, so its edge stands many
+    times over them while its Sharpe, gain over noise, stays a real one; a bar late it misses the
+    first gain and takes the give-back. `even`: the noise of each 400 bars' held days sums to
+    nothing, so every line holds the edge planted, not its seed's luck. At a hold of one bar it
+    is the churner's edge paid only on the next open (`test_lab_rung_late.py`)."""
     rng = random.Random(seed)  # noqa: S311 - a repeatable test walk
     noise = [rng.gauss(0, 0.055) for _ in range(4800)]
-    phase = [(k - 1) % (2 * HOLD) for k in range(4800)]  #: of opens[k] to opens[k + 1]
-    for block in range(0, 0 if luck else 4800, 400):
-        held = [k for k in range(block, block + 400) if phase[k] < HOLD]
+    phase = [(k - 1) % (2 * hold) for k in range(4800)]  #: of opens[k] to opens[k + 1]
+    for block in range(0, 4800 if even else 0, 400):
+        held = [k for k in range(block, block + 400) if phase[k] < hold]
         drawn = fmean(noise[k] for k in held)
         for k in held:
             noise[k] -= drawn
     opens = [100.0]
     for k in range(4800):
-        tilt = gain if phase[k] < HOLD else -HOLD * gain if phase[k] == HOLD else 0.0
+        tilt = gain if phase[k] < hold else -hold * gain if phase[k] == hold else 0.0
         pull = 0.05 * math.log(opens[-1] / 100)
         opens.append(opens[-1] * (1 + tilt + noise[k] - pull))
     out = []
@@ -213,6 +216,11 @@ def _paid(seed: int, gain: float = GAIN, luck: bool = False) -> tuple[Bar, ...]:
         high, low = max(o, c) * Decimal("1.005"), min(o, c) * Decimal("0.995")
         out.append(Bar(FIRST + timedelta(k - 2220), o, high, low, c, 1))  #: in step with the rule
     return tuple(out)
+
+
+def _held(seed: int) -> tuple[Bar, ...]:
+    """Case a's line: the holder's planted edge, its seed's luck evened out."""
+    return _paid(seed, GAIN, HOLD, even=True)
 
 
 #: The desk's breakout copied under another name, not a subclass (which is its family, a
@@ -258,14 +266,14 @@ def _noise() -> Mapping[Line, Sequence[Bar]]:
 
 
 CASES: dict[str, tuple[str, Callable[[], Mapping[Line, Sequence[Bar]]]]] = {
-    "paid": ("holder", lambda: {line: _deep_as(_paid(n)) for n, line in enumerate(US, 1)}),
+    "paid": ("holder", lambda: {line: _deep_as(_held(n)) for n, line in enumerate(US, 1)}),
     "churner": ("churner", lambda: {line: _drift(n) for n, line in enumerate(US, 1)}),
     "lucky": ("breakout_20_10", _lucky),
     "thin": ("breakout_20_10", _thin),
     "noise": ("breakout_20_10", _noise),
     "drift": ("dart", lambda: {line: _rising(n) for n, line in enumerate(US, 1)}),
     "clone": ("clone", _deep),
-    "one-share paid": ("holder", lambda: {line: _paid(n) for n, line in enumerate(US, 1)}),
+    "one-share paid": ("holder", lambda: {line: _held(n) for n, line in enumerate(US, 1)}),
     "crowd": (
         "crowd",
         lambda: {line: crowds._crowds(n, crowds.RISE) for n, line in enumerate(US, 1)},
@@ -317,7 +325,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable[..., R
         plant(patch)
 
         @cache
-        def rows(case: str, times: int = 1) -> Rows:
+        def rows(case: str, times: int) -> Rows:
             with pytest.MonkeyPatch.context() as rates:
                 dearer(rates, times)
                 return judge(case)
@@ -340,7 +348,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable[..., R
             got = [json.loads(line) for line in lines]
             return got[-1:] if name == "thin" else got  #: case f is AMD's row alone
 
-        yield rows
+        yield lambda case, times=1: rows(case, times)
 
 
 def _failed(row: Known, rows: Rows) -> str:
@@ -393,7 +401,8 @@ def test_c_a_look_ahead_cheat_is_refused_by_the_future_blind_check() -> None:
 def test_the_churners_edge_is_real_and_the_lucky_year_is_the_whole_profit(
     judged: Callable[..., Rows],
 ) -> None:
-    """Case d's gross edge is above nothing, only under its costs; case e's whole history earns."""
+    """Case d's gross edge is not under nothing, only under its costs (at twice the rates too:
+    the gate below); case e's whole history earns."""
     assert all(0 <= float(r["rungs"]["costs"][1].split()[4]) < 1 for r in judged("churner"))
     lucky = judged("lucky")
     assert all("above nothing" in r["rungs"]["first"][1] for r in lucky), "the whole is profit"
@@ -430,4 +439,6 @@ def test_the_known_answers_hold_at_doubled_cost_rates(judged: Callable[..., Rows
         wrong = [f"{row.case}: {why}" for row in mine if (why := _failed(row, rows[row.case]))]
         assert not wrong, f"at {times} times the desk's rates: {wrong}"
         assert all(r["rungs"]["yearly"][0] == "PASS" for r in rows["paid"]), rows["paid"]
+        edges = [r["rungs"]["costs"][1].split()[4] for r in rows["churner"]]
+        assert all(0 <= float(edge) < 1 and "-" not in edge for edge in edges), edges
     assert judged("paid") != judged("paid", 2), "the doubled rates never reached the ladder"
