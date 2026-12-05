@@ -2726,7 +2726,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
       {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; waits: 2026-12-10; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
 
-#### The rung audit (his Sat 5 Dec 21:5x via chat 506: "investigate why epon returned no winners. check if the rungs are faulty ... if not then fix")
+**The rung audit** (his Sat 5 Dec 21:5x via chat 506: "investigate why epon returned no winners. check if the rungs are faulty ... if not then fix"; a bold line, never a heading: a lane's book ends at its next `##`, so a `####` here hid these 12 boxes from the runner and test_lanes, O314 735).
 Each box below is one defect a blind Opus audit found, with its evidence in the audit reports (side-session-notes of
 chat 506, `audit-*.md`). Each builder writes the named test first and sees it fail, then fixes at the source; an Opus
 blind review for each (A6.6, the ladder). The first two come first: EPON wrote 33,703 one-line rows and no basket
