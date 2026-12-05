@@ -45,7 +45,8 @@ def test_a_gap_through_a_resting_stop_sells_at_the_open_below_it_and_is_counted(
     assert not [b for b in night.broken if "gap through a stop" in b or "never happened" in b]
 
 
-def test_a_gap_is_opened_under_a_line_that_trades_that_day_never_one_on_holiday() -> None:
+def test_a_gap_through_a_stop_in_the_deep_markets_world_10_sells_at_the_open_below_it() -> None:
+    """The deep worlds' gap day was a bank holiday of the stop's line: no bar to open under."""
     (open_line, bars), (shut_line, _) = list(MARKET.items())[:2]
     market = {open_line: bars, shut_line: ()}  #: the second line has no bar on any day: a holiday
     stops = {open_line.symbol: (1, Decimal(9)), shut_line.symbol: (2, Decimal(8))}
