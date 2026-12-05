@@ -175,8 +175,9 @@ class Paper:
         self._listings, self._root, self._clock = dict(listings), root, clock
         self._stamp, self._door, self._within = stamp, door, within
 
-    def _orders(self, zoo: bool = False) -> reports.Orders:
-        return reports.orders(paper.read(self._door).orders, self._listings, self._door, zoo)
+    def _orders(self) -> reports.Orders:
+        """The orders open at the broker, the zoo's too, told apart (reports.orders)."""
+        return reports.orders(paper.read(self._door).orders, self._listings, self._door, True)
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did today with an order id, or None if it tells nothing of it. Its
@@ -187,7 +188,7 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
-        listed = [o for o in self._orders(zoo=True).unsettled if o.ref == order_id]
+        listed = [o for o in self._orders().unsettled if o.ref == order_id]
         ended = [e for e in reports.ended(self._door) if e.ref == order_id]
         fills = tuple(fill for fill in self.fills() if fill.order_id == order_id)
         if not (listed or ended or fills):
@@ -418,15 +419,19 @@ class Paper:
         )
 
     def cancel(self) -> tuple[str, ...]:
-        """THE KILL SWITCH'S QUESTION: every order of the desk's own still working is sent
-        a cancel, and each the broker then says is cancelled is named by the desk's order
+        """THE KILL SWITCH'S QUESTION: every order of the desk's own, and of the zoo's, still
+        working is sent a cancel, and each the broker then says is cancelled is named by the desk's order
         id, in the order listed; one that filled first is not named, and its fill is in the
         day's fills. None working: nothing is sent, and none named. A cancel the broker
         refuses is settled by the account read again: an order no longer working there was
         over before the cancel reached it; one still working is an error raised."""
-        working = {o.number: o.ref for o in self._orders().unsettled if _working(o)}
-        said = self._cancelled(working) if working else {}
-        return tuple(ref for number, ref in working.items() if said[number] in GONE)
+        account, named = paper.read(self._door), list[str]()
+        for side in (self._side(zoo)[0] for zoo in (False, True)):  #: each cancels as its own
+            told = reports.orders(account.orders, self._listings, side._door)
+            working = {o.number: o.ref for o in told.unsettled if _working(o)}
+            said = side._cancelled(working) if working else {}
+            named += (ref for number, ref in working.items() if said[number] in GONE)
+        return tuple(named)
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
         """Send a cancel for each of the desk's own orders given, its order id by its number,

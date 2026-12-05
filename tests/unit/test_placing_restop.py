@@ -105,3 +105,8 @@ def test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there(
     )
     _gateway(monkeypatch, under)
     assert _paper().stops() == (("IITU", Decimal(26)),)  #: listed on the zoo's side too
+    working = _account([HELD], *_order("43", "BUY MKT", zid, "Submitted", client=zoo))
+    gone = [_order("43", "BUY MKT", zid, "Cancelled", 0, zoo)[1]]
+    sent = _gateway(monkeypatch, working, gone)
+    assert _paper().cancel() == (zid,)  #: the kill switch takes the zoo's working buy down too
+    assert sent == [ACCOUNT, _wire(("4", "1", "43", "")).getvalue()]
