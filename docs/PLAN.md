@@ -2579,7 +2579,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       register's. Gate, written first: a family of six beside a register of 400 is charged six
       {id: rungs-family-own-trials; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_preregistered_family_counts_only_its_own_trials}
 
-- [ ] **EPON runs in two hours, not five** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "do this as a top priority. can the ladder test run in parallel at all?". The pool already runs workers in parallel
+- [x] **EPON runs in two hours, not five** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "do this as a top priority. can the ladder test run in parallel at all?". The pool already runs workers in parallel
       (cores less two, fewer when free memory is short), so the 03:05-07:59 run of 4 Dec was bound elsewhere. Measure
       first from that run (cells, seconds a cell, workers used, memory, the 1.2 GB EPON.jsonl re-read whole, pattern
       26), then fix the largest cause at its source: a run reads its earlier verdicts once, by key, never the whole
