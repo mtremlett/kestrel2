@@ -305,3 +305,19 @@ def test_the_desks_atr_is_the_mean_true_range_of_its_window() -> None:
     ), "a gap day's range runs from the prior close"
     with pytest.raises(ValueError, match="P: 14 bars, an ATR.14. needs 15"):
         orders.atr(PLAIN, wide[:14], 14)
+
+
+def test_a_buy_from_bars_rests_two_atrs_down_and_risks_half_a_percent_of_the_capital() -> None:
+    close = Decimal("68.74")
+    bars = [
+        Bar(ON, close, close + Decimal("2.52"), close - Decimal("2.52"), close, 9)
+    ] * 15  # ATR 5.04
+    big = orders.Settings(capital=Decimal(234_000))
+    got = orders.size(_buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars)
+    assert (got.stop, got.quantity) == (Decimal("58.66"), 116), "1,170 / 10.08 shares"
+    zoo = orders.size(
+        _buy(THREE_X), THREE_X, close, Decimal(1), big, {}, bars=bars, risk=Decimal("0.001")
+    )
+    assert zoo.quantity == 23, "the zoo's tenth of a percent: 234 / 10.08"
+    with pytest.raises(ValueError, match="wider than the price"):
+        orders.size(_buy(PLAIN), PLAIN, Decimal(5), Decimal(1), big, {}, bars=bars)
