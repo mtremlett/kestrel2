@@ -604,14 +604,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       to ask of IBKR through the one writer. Real store, 28 Nov: 32,856 holes on 470 lines
       (EPON's own pre-flight: 26,268 on 347).
       {id: data-history-holes; files: desk/lines.py, desk/quality.py, lab/market.py, lab/history_bars.py, tests/unit/test_quality.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_every_research_lines_old_holes_are_listed_by_the_preflights_own_rule}
-- [ ] **Market weather recorded before it acts:** realised-volatility sizing researched first,
+- [x] **Market weather recorded before it acts:** realised-volatility sizing researched first,
       the one effect with strong published evidence; index trend and breadth from the desk's
       own bars next; VIX term structure, credit spreads and the yield curve recorded each day
       but acting only once each passes REG-07; news for event awareness, never a signal until
       proven (REG-01, REG-07, STR-20)
-      Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Remains: index trend and breadth; VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
+      Built (#2470): realised volatility (20-day std, `desk/weather.py`) recorded daily per line, nothing reads it. Still to build: VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       (coordinator 557: re-cut to the next remaining step, index trend and breadth from the desk's own bars, recorded
       daily and read by nothing until REG-07; its old check passed on main)
+      Built (#3284): the index trend and breadth check is named and green. Still to build: VIX term structure, credit spreads, yield curve; news; the keeper calling record daily; each acting only after REG-07.
       {id: data-weather; files: desk/weather.py, tests/unit/test_weather.py; after: data-tiers; check: tests/unit/test_weather.py::test_index_trend_and_breadth_are_recorded_each_day_from_the_desks_bars}
 - [x] Daily Stooq reader into desk (card stooq-into-desk, R-RUNNER-419; design re-cut 3 Dec, docs/DECISIONS.md):
       desk/ stays on the standard library: lab/headstart_days.stooq_rows keeps the parquet read and hands a line's
