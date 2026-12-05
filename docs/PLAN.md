@@ -2435,7 +2435,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50), so an RSI row's variants fit the variants test's time.
         Gate: the RSI hits its known answers and ties exactly (coordinator 628: R-RUNGS-66 had no box, so READY could not hand it)
         {id: rungs-rsi-exact; files: lab/block_oscillators.py, lab/fast_oscillators.py, tests/unit/test_lab_block_oscillators.py; waits: 2026-12-03; check: tests/unit/test_lab_block_oscillators.py::test_the_rsi_is_exact_at_its_known_answers_and_ties}
-  - [ ] TRAWL, the desk engine quicker per bar (#3272's request, coordinator 657): `SpecRule.step` in `lab/spec.py`
+  - [x] TRAWL, the desk engine quicker per bar (#3272's request, coordinator 657): `SpecRule.step` in `lab/spec.py`
         builds a dict each bar (35% of the variants test) and the exact `_Rsi.add` in `lab/block_oscillators.py` grows a
         digit a bar (37%), so RSI_MOMENTUM_EMA's 405 variants cannot fit the variants test's 80 s. Same answers, exactly:
         no golden, known-answer or parity test edited, the RSI kept exact (bounded fractions or a rounding the known
