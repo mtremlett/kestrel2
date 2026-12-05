@@ -1512,3 +1512,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3309 RUNGS rungs-epon-two-hours: EPON's 1.2 GB results file compacted at each start and read once by key; unchanged cells never re-run. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3317 RUNGS rungs-paid-edge-any-cost: the known-answer paid edge holds at 1, 2, 4 and 5 times today's cost rates. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3329 RUNGS rungs-tests-follow-rates: the planted edges hold at doubled cost rates; market pair and golden remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3328 RUNGS rungs-rsi-shared: an RSI row's entry and exit share one RSI, counted 4 not 8 per 6 bars. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3342 RUNGS rungs-rsi-shared: one RSI per bar per length for a rule's blocks, refusing reads out of step (the sixth trend row's speed-up). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3351 RUNGS rungs-trawl-rows-trend: his six trend rows parse at his ranges and trade their cases (135 trials for RSI_MOMENTUM_EMA). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3347 RUNGS R-RUNNER-592: the rung's bar is held by two real walks again, 1.997 fails, 2.006 passes. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3356 RUNGS: his DONCHIAN_BREAKOUT and BB_SQUEEZE_BREAKOUT rows in the spec book at his ranges (2 of the box's 4), box open. |
