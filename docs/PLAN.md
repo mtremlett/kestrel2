@@ -1354,7 +1354,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
       chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
       {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-home; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
-- [ ] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
+- [x] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
       gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
