@@ -5,11 +5,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Sequence
-from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -122,7 +121,7 @@ def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one
     with pytest.raises(ladder_pool.Stopped, match="^stopped after a unit: main moved$"):
         ladder_pool.run(tmp_path / "cut", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert not stop.exists()  #: a typed outcome, never a line of counts read by its words (I5)
-    assert _rows(tmp_path / "cut") == _rows(serial)[:1]  #: one worker's share of a rule
+    assert _rows(tmp_path / "cut") == _rows(serial)[:2]
 
 
 def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
@@ -145,22 +144,6 @@ def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
     reads.clear()
     ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert reads == [1] and results.read_bytes() == whole  #: once by key, nothing re-run
-    asked: list[Any] = []
-
-    def submit(fn: Any, arg: Any) -> Future[Any]:
-        asked.append((fn, arg))
-        done: Future[Any] = Future()
-        done.set_result([] if fn is ladder_pool._group else None)
-        return done
-
-    tasks: list[ladder_pool.Task] = [
-        ([c], todo, (ladder.FIRST.tag, 2), [None], datetime(2026, 11, 14, tzinfo=UTC), tmp_path)
-        for c in todo
-    ]
-    pool: Any = SimpleNamespace(submit=submit)
-    next(ladder_pool._read(pool, tasks))
-    #: a rule's tasks are asked at once, one a worker, before the first is waited on
-    assert [fn for fn, _ in asked].count(ladder_pool._group) == 2
 
 
 GB = 2**30

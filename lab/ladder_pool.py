@@ -2,8 +2,8 @@
 in workers at below-normal priority, as many as the cores and the FREE MEMORY allow
 (R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
 worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
-run of consecutive cells of one rule, cut into one task a worker, each pooling the rule once. A
-cell whose judging breaks in a worker is that cell's row (`error`), never the set's end.
+run of consecutive cells of one rule, pooled once for its folds. A cell whose judging breaks in
+a worker is that cell's row (`error`), never the set's end.
 
 THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold, never a whole line's history: the
 simulations the folds need are WARMED, one task each (rule, line, fold year), kept as tapes, so
@@ -230,25 +230,22 @@ def _group(task: Task) -> list[verdict.Row]:
 
 
 def _read(pool: Yielding, tasks: Sequence[Task]) -> Iterator[tuple[Task, list[verdict.Row]]]:
-    """Each task's rows, in the tasks' order, as it ends: a rule's units are warmed `AHEAD` rules
-    early, and once all are done every task of the rule (its cells cut over the workers) is asked
-    at once, so its judging spreads over every worker, never one (4 Dec: 5 of 6 idle)."""
-    rules = [list(one) for _, one in groupby(tasks, key=lambda task: task[0][0].strategy)]
+    """Each task's rows, in the tasks' order, as its group ends: a rule's units are warmed
+    `AHEAD` rules early, and its group is asked once all of them are done."""
     warm: dict[int, list[Future[None]]] = {}
 
     def start(n: int) -> None:
-        if n < len(rules):
-            warm[n] = [pool.submit(_warm, u) for u in units(rules[n][0][1])]
+        if n < len(tasks):
+            warm[n] = [pool.submit(_warm, u) for u in units(tasks[n][1])]
 
     for n in range(AHEAD):
         start(n)
-    for n, rule in enumerate(rules):
+    for n, task in enumerate(tasks):
         for done in warm.pop(n):
             done.result()
-        asked = [pool.submit(_group, task) for task in rule]
+        asked = pool.submit(_group, task)
         start(n + AHEAD)
-        for task, rows in zip(rule, asked, strict=True):
-            yield task, rows.result()
+        yield task, asked.result()
 
 
 def _write(
@@ -297,17 +294,15 @@ def run(
     stamp = now()
     stop, began = home / ladder.FOLDER / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
-    size = size or workers(*memory())
     tasks: list[Task] = []
     for rule, run_of in groupby(todo, key=lambda c: c.strategy):
         group = list(run_of)
         mine = [c for c in todo if c.strategy == rule]
-        cut = -(-len(group) // size)  #: a rule's cells in one task a worker
-        for part in (group[at : at + cut] for at in range(0, len(group), cut)):
-            before = [last.get(tuple(batch.row(c))) for c in part]
-            tasks.append((part, mine, (plan.tag, count), before, stamp, home / ladder.FOLDER))
+        before = [last.get(tuple(batch.row(c))) for c in group]
+        tasks.append((group, mine, (plan.tag, count), before, stamp, home / ladder.FOLDER))
     tally: Counter[str] = Counter()
     tapes = home / ladder.FOLDER / tape.FOLDER
+    size = size or workers(*memory())
     way = multiprocessing.get_context(START)
     inner = ProcessPoolExecutor(
         size, mp_context=way, initializer=_begin, initargs=(make_bars, pounds, tapes)
