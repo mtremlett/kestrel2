@@ -10,9 +10,10 @@ from functools import partial
 
 import numpy as np
 
+from lab.block_oscillators import _Rsi
 from lab.fast_bands import Params
 from lab.fast_parts import Fire
-from lab.grid import Bools, Floats, Prices, TooClose, _late, _sure, _wilder, _windows
+from lab.grid import MARGIN, Bools, Floats, Prices, TooClose, _late, _sure, _wilder, _windows
 
 
 def _sums(values: Floats, n: int, over: bool) -> tuple[Floats, Floats, Floats]:
@@ -65,11 +66,17 @@ def _gains(p: Prices, n: int) -> tuple[Floats, Floats, Bools, Bools]:
 
 def _rsi_over(p: Prices, params: Params) -> Bools:
     """Wilder's RSI over `pct`: (100 - pct) gain - pct loss over 0, sure against the largest
-    price, as `rsi_under` is; with nothing lost yet it is exactly 100, over every `pct`."""
+    price; with nothing lost yet it is exactly 100, over every `pct`. A bar too close to call is
+    called by the block's exact RSI while the prices are whole, and refused (TooClose) if not."""
     n, pct = int(params["n"]), int(params["pct"])
     gain, loss, lost, _ = _gains(p, n)
+    margin = (100 - pct) * gain - pct * loss
+    if p.whole and (lost & (np.abs(margin) < MARGIN * p.largest[n:])).any():
+        rsi = _Rsi(n)
+        sides = (rsi.add(Decimal(int(close))) for close in p.close.tolist())
+        return np.array([value is not None and value > pct for value in sides], dtype=np.bool_)
     over = ~lost
-    over[lost] = _sure(p, ((100 - pct) * gain - pct * loss)[lost], p.largest[n:][lost], np.inf) > 0
+    over[lost] = _sure(p, margin[lost], p.largest[n:][lost], np.inf) > 0
     return _late(n, over, len(p.close))
 
 
