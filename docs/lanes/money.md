@@ -774,3 +774,6 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - no registration on a red tree (money-incident-one-line-prices, #3256)
 - Options: (a) re-pin the four seeded tests in the same change (needs tests/unit/test_simcity.py in the claim); (b) place the night outside the sampled list. Neither taken: A8, two attempts and stop; the manifest line says three nights and the box stays open. Next: a card whose claim adds that test file.
+
+### 2026-12-05 - a position above its stop counts zero open risk (money-heat-cap, #3278)
+- Options: (a) net a locked-in gain off the book's open risk, so it makes room for others; (b) floor each holding's risk at zero, and the entry's own too. Taken (b): a gain on one line is not a loss limit on another, and the safe error is a refusal. Blind review's block answered: the entry's own negative risk no longer makes room; each floor is pinned by inputs it alone decides.

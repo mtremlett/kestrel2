@@ -139,40 +139,53 @@ def _cell(lines: Mapping[tuple[str, str], Line], row: Mapping[str, Any], start: 
     return Cell(strategy, line, date.fromisoformat(start), date.fromisoformat(end))
 
 
-def jobs(home: Path, kept: Mapping[tuple[str, ...], str] | None = None) -> tuple[list[Job], int]:
-    """Every ladder cell that traded and every grid cell held, the latest line of each, and the
-    count of the grid journals' error rows passed over (a cell that failed holds no trades).
+def jobs(
+    home: Path, kept: Mapping[tuple[str, ...], str] | None = None
+) -> Iterator[tuple[list[Job], int]]:
+    """Every ladder cell that traded and every grid cell held, the latest line of each, a batch
+    per file (the ladder's results, then each grid journal: a cell's lines are all in its line's
+    journal), each with the count of its error rows passed over (a failed cell holds no trades).
+    Only one journal's trades are held at a time, never every cell's (rungs-montecarlo-flat).
 
     A grid row whose resampling is in `kept` (same id and key) has its trades left unparsed
     (None): `run` counts it kept and never asks for its gains.
     """
     kept = kept or {}
-    found: dict[tuple[str, ...], Job] = {}
-    errors = 0
     stored = sweep.held(
         home / "grid" / "store"
     )  #: the grid's lines; the desk's own take precedence
     lines = {(x.symbol, x.venue): x for x in (*stored, *LINES)}
+    found: dict[tuple[str, ...], Job] = {}
     for row in _lines(home / ladder.FOLDER / ladder.RESULTS):
         if row.get("trades") and "key" in row:
             found[("ladder", *row["cell"])] = Job(
                 "ladder", _cell(lines, row, row["from"]), row["key"], None
             )
+    yield list(found.values()), 0
     for path in sorted((home / "grid" / "held").glob("*/*.jsonl")):
+        latest: dict[tuple[str, ...], dict[str, Any]] = {}
+        errors = 0
         for row in _lines(path):
             if "error" in row:
                 errors += 1
                 continue
-            made = row["code"] + row["data"]
-            id_ = ("grid", *row["cell"])
-            held = None if kept.get(id_) == _key(made) else row["trades"]
-            trades = None
-            if held is not None:
-                trades = tuple(
-                    Trade(date.fromisoformat(b), s and date.fromisoformat(s)) for b, s in held
-                )
-            found[id_] = Job("grid", _cell(lines, row, row["cell"][3]), made, trades)
-    return [job for job in found.values() if job.trades is None or job.trades], errors
+            latest[tuple(row["cell"])] = row
+        yield [job for row in latest.values() for job in _held(lines, row, kept)], errors
+
+
+def _held(
+    lines: Mapping[tuple[str, str], Line],
+    row: Mapping[str, Any],
+    kept: Mapping[tuple[str, ...], str],
+) -> list[Job]:
+    """The job of one grid row, its trades parsed only if not kept; none if it held no trades."""
+    made = row["code"] + row["data"]
+    held = None if kept.get(("grid", *row["cell"])) == _key(made) else row["trades"]
+    trades = None
+    if held is not None:
+        trades = tuple(Trade(date.fromisoformat(b), s and date.fromisoformat(s)) for b, s in held)
+    job = Job("grid", _cell(lines, row, row["cell"][3]), made, trades)
+    return [job] if job.trades is None or job.trades else []
 
 
 def _key(made: str) -> str:
@@ -187,35 +200,48 @@ def run(home: Path, gains: Gains) -> str:
     kept = {tuple(row["id"]): row["key"] for row in _lines(results)}
     tally = {"now": 0, "before": 0, "refused": 0, "failed": 0}
     size = results.exists() and results.stat().st_size
+    errors = 0
     with results.open("ab") as out:
         out.truncate(_whole(results) if size else 0)
-        todo, errors = jobs(home, kept)
-        for job in todo:
-            id_, key = [job.source, *batch.row(job.cell)], _key(job.made)
-            if kept.get(tuple(id_)) == key:
-                tally["before"] += 1
-                continue
-            try:
-                made = gains(job)
-                if isinstance(made, str):  #: the desk's sizing declined: a fact of the cell
-                    _keep(out, {"id": id_, "key": key, "refused": made})
-                    tally["refused"] += 1
-                    continue
-                got = resample(made, int(key[:16], 16))
-            except ladder.FAILED as error:
-                sys.stderr.write(f"montecarlo: {id_}: {error}\n")
-                tally["failed"] += 1
-                continue
-            row = {"id": id_, "key": key, "trades": len(made), "paths": got.paths}
-            row |= {"drawdown": _out(got.drawdown), "returns": _out(got.returns)}
-            out.write(json.dumps(row).encode() + b"\n")
-            out.flush()
-            os.fsync(out.fileno())
-            tally["now"] += 1
+        for found, passed in jobs(home, kept):
+            errors += passed
+            for job in found:
+                _one(out, job, kept, gains, tally)
     done = f"{tally['now']} resampled now, {tally['before']} kept from before"
     done += f", {tally['refused']} refused by the desk's sizing" if tally["refused"] else ""
     done += f", {tally['failed']} could not be resampled" if tally["failed"] else ""
     return done + (f", {errors} grid error row{'s' * (errors != 1)} passed over" if errors else "")
+
+
+def _one(
+    out: BinaryIO,
+    job: Job,
+    kept: Mapping[tuple[str, ...], str],
+    gains: Gains,
+    tally: dict[str, int],
+) -> None:
+    """One job resampled and kept, or counted kept, refused or failed; a stop names the job."""
+    id_, key = [job.source, *batch.row(job.cell)], _key(job.made)
+    if kept.get(tuple(id_)) == key:
+        tally["before"] += 1
+        return
+    try:
+        made = gains(job)
+        if isinstance(made, str):  #: the desk's sizing declined: a fact of the cell
+            _keep(out, {"id": id_, "key": key, "refused": made})
+            tally["refused"] += 1
+            return
+        got = resample(made, int(key[:16], 16))
+    except ladder.FAILED as error:
+        sys.stderr.write(f"montecarlo: {id_}: {error}\n")
+        tally["failed"] += 1
+        return
+    except BaseException as stop:  #: re-raised, never swallowed: it names the job it stopped on
+        stop.add_note(f"montecarlo: stopped on {' '.join(id_[:4])}")
+        raise
+    row = {"id": id_, "key": key, "trades": len(made), "paths": got.paths}
+    _keep(out, row | {"drawdown": _out(got.drawdown), "returns": _out(got.returns)})
+    tally["now"] += 1
 
 
 def _keep(out: BinaryIO, row: dict[str, Any]) -> None:
