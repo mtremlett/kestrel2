@@ -1969,7 +1969,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
       out from the desk's own rates (imported from the orders' parts module, never copied), passing at today's and at doubled rates; no figure loosened
       {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
-- [ ] **The known-answer paid edge holds at any cost rates** (EPON gate, coordinator 682, 5 Dec 06:5x; split from
+- [x] **The known-answer paid edge holds at any cost rates** (EPON gate, coordinator 682, 5 Dec 06:5x; split from
       rungs-tests-follow-rates after three runs, the last BLOCKED under A8: widening the one-bar gain to clear twice the
       dearer costs pushed the paid edge's yearly Sharpe over the flag of 2, 2.09 to 2.62 on all four lines). The paid
       edge trades every bar, so each trade pays a whole round trip for one bar's gain; a held trade over several bars pays
