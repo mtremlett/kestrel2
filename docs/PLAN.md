@@ -1356,7 +1356,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
       gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
-      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied lab/stop_rules.py's
+      short of window + 1 bars refused naming that line (the desk's own body; the 23:23 run copied the stop study's
       `atr` whole and the duplicate-bodies ratchet refused it: never a copy, never a relabel; the lab study's copy folds
       onto this one in rungs-stop-rules-desk-atr, after this box, coordinator 605). Gate, written first: planted bars whose
       true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
@@ -1933,8 +1933,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 ### The rungs lane's book
 
 - [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
-      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in desk/orders.py.
-      The study calls `orders.atr` (it imports desk.orders already) and its own copy is deleted; its verdicts unchanged.
+      lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
+      The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
       Gate, written first: the study has no `atr` of its own and its ATR on planted bars equals the desk's
       {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
 - [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
