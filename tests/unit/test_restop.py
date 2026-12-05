@@ -177,3 +177,30 @@ def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
     assert book.positions(tmp_path)["A"] == 3 and broker.resting_stops()["A"] == (3, Decimal(10))
     step(3)
     assert "A" not in book.positions(tmp_path) and broker.resting_stops() == {}
+
+
+def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_path: Path) -> None:
+    """A raised stop is not the first one rested: its R is never kept, so no third is sold by it."""
+    broker = Pretend({LINE: [Bar(DAYS[0], *(Decimal(10),) * 4, 10**7)]}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    book_parts.keep(
+        tmp_path / book.STOPS,
+        [book.LEVELS, ("d-rule-1-stop", Decimal(9)), ("d-rule-1-trail", Decimal(9))],
+    )
+    restop.move(tmp_path, broker, [LINE], None, ROOM)
+    assert "d-rule-1-risk" not in book.levels(tmp_path)
+
+
+def test_r_is_measured_from_the_stop_under_the_fill_not_the_signals(tmp_path: Path) -> None:
+    """Signalled at 10 with a stop at 9 but filled at 12: R is 12 less the stop under the fill."""
+    broker = Pretend({LINE: [Bar(DAYS[0], *(Decimal(12),) * 4, 10**7)]}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    restop.move(tmp_path, broker, [LINE], None, ROOM)
+    levels = book.levels(tmp_path)
+    assert levels["d-rule-1-risk"] == 12 - levels["d-rule-1-stop"] != 3

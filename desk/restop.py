@@ -20,6 +20,7 @@ from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 #: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
+DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 THIRDS = (("tp1", 1), ("tp2", 2))
 
 
@@ -113,11 +114,33 @@ def _risks(
         for order_id, _, at, _ in held.values()
         if book.kind(order_id) == "desk"
         and f"{order_id}-risk" not in kept
+        and f"{order_id}-trail" not in kept  #: its stop has moved: no longer the first one rested
         and (first := kept.get(f"{order_id}-stop")) is not None
         and first < at
     }
     if new:
         kept.update(new)
+        keep(root / book.STOPS, [book.LEVELS, *kept.items()])
+
+
+def _breakeven(
+    root: Path,
+    broker: Restopping,
+    kept: dict[str, Decimal],
+    symbol: str,
+    order_id: str,
+    at: Decimal,
+) -> None:
+    """Once a buy's first third is sold, its desk-side stop is raised to the buy price and marked
+    `<id>-trail`, so it is never lowered."""
+    name = f"{order_id}-stop"
+    if (
+        f"{order_id}-tp1" in _sold(root)
+        and kept.get(name, at) < at
+        and symbol in dict(broker.sides()[DESK_SIDE])
+    ):
+        broker.restop(symbol, at)
+        kept[name] = kept[f"{order_id}-trail"] = at
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
@@ -136,9 +159,9 @@ def _profits(
     is raised to the buy price, marked `<id>-trail` so it is never lowered. A sale the send path
     refuses is told in `refused` and tried again next step; no other line waits for it."""
     kept = book.levels(root)
-    for symbol, (order_id, shares, at, _) in held.items():
+    for symbol, (order_id, shares, at, entered) in held.items():
         seen = bars.get(named[symbol], ())
-        if book.kind(order_id) != "desk" or not seen:
+        if book.kind(order_id) != "desk" or not seen or seen[-1].day <= entered:
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             continue
@@ -148,19 +171,13 @@ def _profits(
             if sale_id in sold or seen[-1].close < at + times * risk or shares < 3:
                 continue
             try:
-                book.send(root, broker, Sale(sale_id, named[symbol], shares // 3), settings)
+                sent = book.send(root, broker, Sale(sale_id, named[symbol], shares // 3), settings)
+                if sent.filled < shares // 3:
+                    refused.append(f"{sale_id}: sold {sent.filled} of {shares // 3}: {sent.reason}")
             except Stopped as stopped:
                 refused.append(str(stopped))
                 break
-        name = f"{order_id}-stop"
-        if (
-            f"{order_id}-tp1" in _sold(root)
-            and kept.get(name, at) < at
-            and symbol in dict(broker.sides()[0])
-        ):
-            broker.restop(symbol, at)
-            kept[name] = kept[f"{order_id}-trail"] = at
-            keep(root / book.STOPS, [book.LEVELS, *kept.items()])
+        _breakeven(root, broker, kept, symbol, order_id, at)
 
 
 def move(
@@ -184,8 +201,6 @@ def move(
         return {}
     kept = book.levels(root)
     named, held = {line.symbol: line for line in lines}, _newest(root)
-    if settings is not None:
-        _risks(root, kept, held)
     due = _due(kept, named, bars or {}, held)
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
@@ -197,6 +212,8 @@ def move(
                 kept[name.replace("-stop", "-trail")] = level  #: raised to the trail
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])
             moved[symbol] = level
+    if settings is not None:
+        _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
     if settings is not None and bars:
         _profits(root, broker, held, named, bars, settings, [] if refused is None else refused)
     return moved
