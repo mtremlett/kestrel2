@@ -2699,6 +2699,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       gap and a planted open box are each named, and no cell runs
       Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
+- [ ] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
+      at its start a ladder run writes its planned cell count beside its results (one line: run id, sha, cells
+      planned), so the runner's watch reads cells written against cells planned and an ETA, never a guess. Waits for
+      the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
+      {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; waits: 2026-12-10; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
 
 ## Phase 5 — the edge
 
@@ -2925,7 +2930,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       not READY, naming each. Its drive fails first on a planted lane with a startable box and 0 READY, and on a
       planted box with two callers outside its files
       {id: runner-ready-from-plan; files: runner:ready.py, drives:drive_readyplan.py, drives:drive_readycallers.py; after: runner-one-session-landed; check: drives:drive_readyplan.py}
-- [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
+- [x] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16). Its root comes first: a box set aside for 'red: <drives>' is offered again on the first pass where those drives are green on runner master, and a 'no BUILT ending' set-aside gives the hourly one line naming the box and its run's last line; the drive plants a box set aside for a red drive, turns the drive green and sees the box READY next pass.
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
@@ -2957,6 +2962,10 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
       started on, never ended by a later landing (jobrun "its code behind main"; B5). Drive: one idle box gives
       exactly one STALL line, a moving box none, a landing mid-run leaves the run going
+      Re-scoped by coordinator 727 (Sat 5 Dec 19:2x, O307): EPON's gate closed 12:11, so the per-box 30-min STALL and
+      the pass after each landing served a gate that is gone; built and live 18:49 (runner 060e45d): STALL per batch
+      (17bccde, drive_eponwatch 7/7), a landing mid-run leaves EPON going (jobrun.behind exempts the ladder; its
+      worktree pinned at its start sha). Cells written and the ETA move to rungs-epon-planned-cells (the runner reads it once that lands).
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
 - [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
@@ -2967,7 +2976,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
-- [ ] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
+- [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome
       (goals.py) times each landed box's steps from the runner's own logs: READY -> first session, each session's minutes,
       gaps between sessions, PR open -> check done, -> blind APPROVE, -> picked, -> merged, -> ticked; median and p90 per
