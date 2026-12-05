@@ -221,6 +221,19 @@ def stop_under(line: Line, price: Decimal) -> Decimal:
     return price * (1 - STOP_FALL * line.leverage)
 
 
+def atr(line: Line, bars: Sequence[Bar], window: int) -> Decimal:
+    """THE DESK'S ONE ATR: the mean of the last `window` true ranges of a line's daily bars (each
+    the high less the low, widened to the prior close on a gap). Every stop reads it; a line short
+    of window + 1 bars is refused by name."""
+    if len(bars) <= window:
+        raise ValueError(f"{line.symbol}: {len(bars)} bars, an ATR({window}) needs {window + 1}")
+    last = bars[-window - 1 :]
+    ranges = (
+        max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
+    )
+    return sum(ranges, Decimal(0)) / window
+
+
 def zoo_level(line: Line, price: Decimal, bars: Sequence[Bar]) -> Decimal:
     """THE ZOO RULE'S STOP (money-zoo-stops, his 3 Dec): a rule declaring none rests 2 ATR(14) of
     its bars under the price, never under the 10% stop_under floor; a line short of 15 bars, or
@@ -228,11 +241,7 @@ def zoo_level(line: Line, price: Decimal, bars: Sequence[Bar]) -> Decimal:
     floor = stop_under(line, price)
     if len(bars) <= ZOO_WINDOW:
         return floor
-    last = bars[-ZOO_WINDOW - 1 :]
-    ranges = (
-        max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
-    )
-    level = price - ZOO_ATRS * sum(ranges, Decimal(0)) / ZOO_WINDOW
+    level = price - ZOO_ATRS * atr(line, bars, ZOO_WINDOW)
     return level if floor < level < price else floor
 
 
