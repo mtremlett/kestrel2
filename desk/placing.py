@@ -30,7 +30,7 @@ from desk import clearance, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Refused, Sale
+from desk.orders import Order, Refused, Sale, is_zoo
 from desk.paper import Resting
 from desk.placing_parts import GONE as GONE
 from desk.placing_parts import OVER
@@ -175,8 +175,8 @@ class Paper:
         self._listings, self._root, self._clock = dict(listings), root, clock
         self._stamp, self._door, self._within = stamp, door, within
 
-    def _orders(self) -> reports.Orders:
-        return reports.orders(paper.read(self._door).orders, self._listings, self._door)
+    def _orders(self, zoo: bool = False) -> reports.Orders:
+        return reports.orders(paper.read(self._door).orders, self._listings, self._door, zoo)
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did today with an order id, or None if it tells nothing of it. Its
@@ -187,7 +187,7 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
-        listed = [o for o in self._orders().unsettled if o.ref == order_id]
+        listed = [o for o in self._orders(zoo=True).unsettled if o.ref == order_id]
         ended = [e for e in reports.ended(self._door) if e.ref == order_id]
         fills = tuple(fill for fill in self.fills() if fill.order_id == order_id)
         if not (listed or ended or fills):
@@ -210,7 +210,11 @@ class Paper:
         filled has fills for all its shares; otherwise
         Unprotected, the stops left as they are. Nothing is sent unless the order is cleared
         (_cleared) and the line settled (_before): Refused, or Disconnected. A sale that
-        errs after its stop was cancelled puts the stop back, for the shares held."""
+        errs after its stop was cancelled puts the stop back, for the shares held. A ZOO RULE'S
+        order (orders.is_zoo) is sent as the zoo, under paper.ZOO_CLIENT, so its stop rests on
+        the zoo's own side (restop, cancel_stop), never the desk's."""
+        if is_zoo(order.order_id) and self._door.client != paper.ZOO_CLIENT:
+            return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
         was, before = self._before(listed, order)
         ref, times = order.order_id, order_times.Times(self._stamp, self._door.client)
@@ -391,8 +395,8 @@ class Paper:
         return listed
 
     def fills(self) -> tuple[Fill, ...]:
-        """The desk's own fills of today, as its ledger keeps them (reports.fills)."""
-        return reports.fills(reports.read(self._door), self._listings, self._door).ours
+        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
+        return reports.fills(reports.read(self._door), self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:
         """Every holding of the account, entry by entry: one of a line of the desk's under
