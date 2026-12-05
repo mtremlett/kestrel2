@@ -18,10 +18,13 @@ VUSA = next(line for line in LINES if line.symbol == "VUSA")
 FLAT = _bars([10.0] * 22)
 
 
+def test_the_stop_study_reads_the_desks_one_atr() -> None:
+    assert atr(VUSA, FLAT[:21], stops.WINDOW) == Decimal("0.1") and not hasattr(stops, "atr")
+
+
 def test_rivals_stop_where_registered_chandelier_climbs_and_the_worst_fold_is_given() -> None:
-    spread = atr(VUSA, FLAT[:21], stops.WINDOW)  #: the desk's one ATR; the study keeps none
-    assert spread == Decimal("0.1") and stops.TRIALS == 4 and not hasattr(stops, "atr")
-    fill = Decimal(10)
+    spread, fill = atr(VUSA, FLAT[:21], stops.WINDOW), Decimal(10)
+    assert stops.TRIALS == 4
     assert stops.stop_at("fixed", VUSA, fill, spread) == stop_under(VUSA, fill)
     assert [fill - stops.stop_at(r, VUSA, fill, spread) for r in ("atr2", "atr3")] == [
         Decimal("0.2"),
