@@ -129,5 +129,5 @@ def test_his_trend_rows_trade_their_cases() -> None:
     at his ranges, each trading its hand-derived case (`Spec.parse` holds it): bought, then sold."""
     for name in HIS_TREND:
         spec = Spec.parse({"name": name, **BOOK[name]})
-        assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges, name
+        assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges and spec.cases, name
         assert all(True in case.wants and not case.wants[-1] for case in spec.cases), name
