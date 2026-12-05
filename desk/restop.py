@@ -13,9 +13,8 @@ from pathlib import Path
 from desk import book
 from desk.book_parts import keep
 from desk.broker import Restopping
-from desk.halt import Stopped
 from desk.lines import Line
-from desk.orders import Sale, Settings, atr, is_zoo, stop_under
+from desk.orders import Refused, Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
@@ -100,8 +99,9 @@ def _due(
 
 
 def _sold(root: Path) -> set[str]:
-    """The ids of every order that sold shares, whole or part."""
-    return {f.order_id for f in book.fills(root) if f.quantity < 0}
+    """The ids of every order that sold shares, whole or part; a sale sent again as `<id>-r1`
+    (pattern 25) counts as its own id's."""
+    return {f.order_id.removesuffix("-r1") for f in book.fills(root) if f.quantity < 0}
 
 
 def _risks(
@@ -152,6 +152,7 @@ def _profits(
     bars: Mapping[Line, Sequence[Bar]],
     settings: Settings,
     refused: list[str],
+    day: date | None,
 ) -> None:
     """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
     price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
@@ -171,10 +172,12 @@ def _profits(
             if sale_id in sold or seen[-1].close < at + times * risk or shares < 3:
                 continue
             try:
-                sent = book.send(root, broker, Sale(sale_id, named[symbol], shares // 3), settings)
+                sent = book.send(
+                    root, broker, Sale(sale_id, named[symbol], shares // 3, day), settings
+                )
                 if sent.filled < shares // 3:
                     refused.append(f"{sale_id}: sold {sent.filled} of {shares // 3}: {sent.reason}")
-            except Stopped as stopped:
+            except Refused as stopped:  #: Stopped too: this line only
                 refused.append(str(stopped))
                 break
         _breakeven(root, broker, kept, symbol, order_id, at)
@@ -187,6 +190,7 @@ def move(
     bars: Mapping[Line, Sequence[Bar]] | None = None,
     settings: Settings | None = None,
     refused: list[str] | None = None,
+    day: date | None = None,
 ) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
@@ -195,7 +199,8 @@ def move(
     rests no stop of its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's
     list (day._bare), and every other line still moves. A desk buy's stop also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
-    too, a desk buy also takes its profit in thirds (_profits), a refused sale told in `refused`.
+    too, a desk buy also takes its profit in thirds (_profits), a refused sale told in `refused`,
+    its session `day`.
     Kill switch on: nothing is sent."""
     if book.killed(root) is not None:
         return {}
@@ -215,5 +220,5 @@ def move(
     if settings is not None:
         _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
     if settings is not None and bars:
-        _profits(root, broker, held, named, bars, settings, [] if refused is None else refused)
+        _profits(root, broker, held, named, bars, settings, [] if refused is None else refused, day)
     return moved
