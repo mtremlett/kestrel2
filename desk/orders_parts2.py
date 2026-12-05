@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk.lines import Line
-from desk.risk import Standing, correlated_with, loss_limit, underlying_limit
+from desk.risk import Standing, correlated_with, loss_limit, open_risk_limit, underlying_limit
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -41,6 +41,17 @@ def _within_underlying(order: Order, settings: Settings, exposure: Mapping[str, 
     added = order.quantity * order.price * order.fx * line.leverage
     key = line.underlying or line.symbol
     over = underlying_limit(exposure, key, added, settings.capital, settings.underlying)
+    if over is not None:
+        raise Refused(f"{order.order_id}: {over}")
+
+
+def _within_open_risk(order: Order, settings: Settings, risk: Mapping[str, Decimal] | None) -> None:
+    """Refuses a buy that takes the book's open risk (shares x (price - stop), in pounds) past
+    its share of the capital; None checks nothing."""
+    if risk is None:
+        return
+    added = order.quantity * (order.price - order.stop) * order.fx
+    over = open_risk_limit(risk, added, settings.capital, settings.open_risk)
     if over is not None:
         raise Refused(f"{order.order_id}: {over}")
 

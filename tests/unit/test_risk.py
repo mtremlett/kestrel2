@@ -148,3 +148,14 @@ def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:
         open_risk_limit({"A": Decimal(-500), "B": Decimal(3_000)}, Decimal(500), capital, cap)
         is not None  #: the gain is no room
     )
+
+
+def test_the_gate_refuses_a_buy_past_three_percent_open_risk_and_lets_a_sale_through() -> None:
+    wide = Settings(capital=Decimal(100_000))  #: 3% is 3,000 pounds at risk
+    held = {"A": Decimal(2_000)}
+    buy = _worth(_line("B", "B", 1), 3_000)  #: 3,000 shares x (1 - 0.5) = 1,500 at risk
+    orders.gate(buy, wide, {}, risk={"A": Decimal(1_500)})  #: exactly 3,000
+    with pytest.raises(Refused, match="open risk"):
+        orders.gate(buy, wide, {}, risk=held)
+    sale = Sale("s-A", Line("A", "LSE", "GBP", 1), 5)
+    orders.gate(sale, wide, {"A": 5}, risk=held)

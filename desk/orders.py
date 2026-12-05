@@ -32,7 +32,13 @@ from desk.orders_parts import (
     STOP_SLIPS as STOP_SLIPS,
 )
 from desk.orders_parts2 import Refused as Refused
-from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
+from desk.orders_parts2 import (
+    _apart,
+    _within_limits,
+    _within_open_risk,
+    _within_underlying,
+    daily_moves,
+)
 from desk.risk import Standing, fall_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -77,6 +83,9 @@ class Settings:
     #: correlated past it with a line held is refused (canon B1, docs/DECISIONS.md); above 1 it
     #: never refuses.
     correlation: Decimal = Decimal("0.90")
+    #: O236 (d), his 4 Dec ruling: the most of the capital the book's stops may lose together
+    #: (shares x (price - stop) per holding); past it the gate refuses a new entry.
+    open_risk: Decimal = Decimal("0.03")
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
     lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
 
@@ -427,6 +436,7 @@ def gate(
     exposure: Mapping[str, Decimal] | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
+    risk: Mapping[str, Decimal] | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
     held is the book (book.positions): a sale needs the shares in it, for the desk is long
@@ -439,7 +449,9 @@ def gate(
     returns of the order's line and of the lines held, over the same days (moves, by symbol), a
     buy is refused that moves with a held line above the settings' correlation; None checks
     nothing, as does a line with no returns. Given the pounds the line traded (traded_value), a
-    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10)."""
+    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10). Given the
+    pounds at risk per held line (risk), a buy is refused that takes the open risk past
+    settings.open_risk of the capital; None checks nothing."""
     symbol = order.line.symbol
     if isinstance(order, Sale):
         if order.quantity > held.get(symbol, 0):
@@ -455,6 +467,7 @@ def gate(
         _within_underlying(order, settings, exposure)
     if moves is not None:
         _apart(order, settings, held, moves)
+    _within_open_risk(order, settings, risk)
     if symbol not in held and len(held) >= settings.lines:
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
