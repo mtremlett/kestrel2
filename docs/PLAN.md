@@ -1494,11 +1494,13 @@ his PC with the desk's own client id (222), never 4001.
 - [ ] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
       rehearsal of Sat 5 Dec 11:50 FAILED, `desk.placing.NotCancelled`: the paper broker listed Friday's zoo order
       20261204-zoo_vwap_reversion_5m-MSTR-1555B as PendingCancel and refused a second cancel, 10148). An order in
-      PendingCancel has its cancel already asked: the cancel names it waiting, by its order id and the broker's own
-      words, and does not raise; one still Submitted or PreSubmitted after a refused cancel is still an error raised;
-      a pending one that later fills is in the day's fills as any other. Gate, written first: a refused cancel of an
-      order the account lists as PendingCancel is named waiting and raises nothing; a Submitted one still raises
-      {id: paper-pending-cancel-waits; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
+      PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
+      one home (`desk/placing_parts.py`, beside OVER and GONE) says so, and the cancel names it waiting by its order
+      id, sending nothing and raising nothing; one still Submitted or PreSubmitted after a refused cancel is still an
+      error raised; a pending one that later fills is in the day's fills as any other. desk/placing.py is held by two
+      open boxes (the slots guard), so this box changes the states' home only. Gate, written first: an order the
+      account lists as PendingCancel is sent no cancel and raises nothing; a Submitted one refused still raises
+      {id: paper-pending-cancel-waits; files: desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
 - [x] The read-only check of the paper account's positions and open orders against the
       desk's book, every mismatch named (`desk/paper.py`); run on the real account on 13
       November: quiet, no shares held and no order resting
