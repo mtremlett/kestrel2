@@ -145,3 +145,27 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     assert restop.move(tmp_path, broker, [LINE]) == {}, "nor a round that has no bars to judge by"
     sold = [*up, Bar(date(2025, 3, 3), *(Decimal(5),) * 4, 10**7)]
     assert restop.move(tmp_path, broker, [LINE], {LINE: sold}) == {}, "a trail over the close"
+
+
+def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(tmp_path: Path) -> None:
+    """money-take-profit-thirds: 9 shares bought at 10, its stop 9 (R = 1): +1R sells 3 and lifts
+    the stop to 10, +2R sells 3 more, the stop's shares match, each third is sold once."""
+    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in enumerate((10, 10, 11, 12))]
+    broker = Pretend({LINE: bars}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order("d-rule-1", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    restop.move(tmp_path, broker, [LINE])
+    sold: list[dict[str, int]] = []
+    for i in (1, 2, 3):
+        broker.open(DAYS[i])
+        seen = {LINE: bars[: i + 1]}
+        sold.append(restop.take(tmp_path, broker, [LINE], seen, ROOM, DAYS[i]))
+        assert book.positions(tmp_path)["A"] == broker.resting_stops()["A"][0], "shares match"
+        if i == 2:
+            assert broker.resting_stops()["A"] == (6, Decimal(10)), "a third off, stop at the buy"
+    sold.append(restop.take(tmp_path, broker, [LINE], seen, ROOM, DAYS[3]))  #: again: sold once
+    assert sold == [{}, {"A": 3}, {"A": 3}, {}] and book.positions(tmp_path)["A"] == 3
+    assert broker.resting_stops()["A"] == (3, Decimal(10)), "the last third rests at the buy price"
+    assert restop.move(tmp_path, broker, [LINE], seen) == {}, "the stop is never lowered again"
