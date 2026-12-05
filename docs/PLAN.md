@@ -2001,7 +2001,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
 - [x] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
       after costs to clear nothing (lab/rung_ci.py), so a rule that earns less than the bills earn for its days held
-      passes. Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
+      passes. Built and proven in the third rung (`rung_ci.bills`, `cleared`, #3200); remains: the ladder hands it the bills line and judges rung 3 with `cleared` (R-RUNGS-67, needs R-RUNGS-68, DATA)
+      Gate, written first: a rule whose trades each earn less than the bills rate (DATA's US bills line from 1901, read only)
       over their days held is never PASS
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
 - [x] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
@@ -2021,7 +2022,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       loosening a margin
       Claim widened (coordinator 571, 4 Dec): the 15:07 run ended BLOCKED on lab/ladder_parts.py, lab/stress.py and
       lab/regime.py, the folds/regime/stress remainder above; all three claimed with their tests (EPON gate, O255)
-      Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; the ladder warms it and stress (#3186), regime and Monte Carlo pass reproductions (#3147, #3168); still open: `ladder_table` line 122 hands `made` to `verdict.stress_answer` (R-RUNGS-63), `lab/transfer.py` (GRID, R-RUNGS-65)
+      Double 7's figure on file and reproduced on the real store (153 trades of 153, #3116) once its average is warmed by the index; the ladder warms it and stress (#3186), regime and Monte Carlo pass reproductions (#3147, #3168); a basket's stress rung judges behind them too (R-RUNGS-63, #3211); still open: `lab/transfer.py` (GRID, R-RUNGS-65)
       Claim widened again (coordinator 586, 4 Dec 20:4x): the 18:39 run named lab/transfer.py:134 as the last judge asked without the reproductions (montecarlo done, #3168); GRID owns it: grid-transfer-reproductions, this box after it
       Claim widened (coordinator 580, 4 Dec): the 18:2x and 19:0x runs both ended BLOCKED on lab/verdict.py, where the
       reproduce hard gate lives (`verdict.HARD_FAILS`); no open box claims it (540 of 800 lines); claimed with its test
@@ -2390,7 +2391,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
         (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
         {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_stops.py, tests/unit/test_lab_fast.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
-  - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; remains EMA_PULLBACK_RECLAIM, RSI_TREND_50 and RSI_MOMENTUM_EMA, waiting on RSI-cross and close-reclaims-EMA blocks, then the check over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
+  - [ ] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; remains EMA_PULLBACK_RECLAIM, RSI_TREND_50 and RSI_MOMENTUM_EMA: their blocks are built in both engines (#3204, #3226, check `test_his_trend_rows_trade_their_cases` over the three landed rows), the rows wait on a quicker `_Rsi` (R-RUNGS-66; row designs and cases in #3226), then the check over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
         PRICE_VS_EMA_VS_TIME, at his ranges in from-to-step form, source "the operator's backtest spec, 29 Nov",
         each with a hand-derived case. Gate: the six rows parse and trade their cases
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box

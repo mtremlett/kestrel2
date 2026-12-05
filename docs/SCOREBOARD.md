@@ -1477,3 +1477,8 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3174 RUNGS rungs-kill-fall-ag05: the kill-fall ceiling reads the desk's AG-05 share of the capital (2 files, +15 -8). |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3186 RUNGS rungs-reproduce: Double 7 judged behind its reproduction at every rung of the ladder; the box's check written and green. |
 | 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3188 RUNGS his trend rows 3 of 6 (TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME added), two blocks in both engines. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3200 RUNGS rungs-cash-hurdle step 1: the cash hurdle built and proven in the third rung, not yet on the ladder's path. |
+| 2026-12-04 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3204 RUNGS his trend rows still 3 of 6; RSI_MOMENTUM_EMA's two blocks built in both engines. |
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3211 RUNGS R-RUNGS-63: a reproduced rule's basket stress is judged behind its reproductions, no longer FAULTed (1 line of product). |
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3205 RUNGS rungs-rung-costs-from-rates: the rung tests price costs from the desk's rates; green at 0.05%, 0.10% and 0.11%. |
+| 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3226 RUNGS three trend blocks for his RSI rows in both engines; the rows wait on a quicker exact RSI (rungs-trawl-rows-trend, not ticked). |
