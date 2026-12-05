@@ -767,10 +767,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       All three nights built and drawn (#3159, #3230; desk/day.py's `_priced` Fault was already on main), registered in incidents.DRAWN by #3298, its check green on main (coordinator 680). Lowering EVENTFUL (8 to 7) moved to money-simcity-gap-stops: at 7 world 7 meets that box's bug.
       {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py, tests/unit/test_simcity.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
-- [ ] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+- [x] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: the broker refuses its order (no permission, minimum size, odd lot); a part fill then the rest cancelled; suspended mid-day with an order working.
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
+      Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
 - [ ] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: its stop resting only on the other side (IDTL, 4 Dec); two stops resting for it; a fill for a line the book does not know.
@@ -1289,7 +1290,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
       Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Remains: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven. #3196 pinned the gap-limit half with a test (worlds 0-2, no breaks); the gap-through scenario over 20 worlds of the short fixture broke nothing. Remains: the deep run of 4 Dec 23:02 still breaks "a gap through a stop sells at the open below it" in 2 of 20 worlds (first world 10, data/desk/simcity.csv); reproduce world 10's gap day from the deep market first (A2), then fix at the source (coordinator 650: the old check passed on main, so the box was never handed out).
       Done in #3293: the gap-through scenario skips lines shut for a holiday (`_trading`); worlds 1, 2, 8, 17 clear. Remains: lower EVENTFUL in desk/simcity.py from 8 to 7 and repin tests/unit/test_simcity.py's seeded worlds (#3298's remainder, coordinator 680); found, not fixed: `_told` breaks "each trade is told..." in nearly every world on today's store.
-      {id: money-simcity-gap-stops; waits: 2026-12-10; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py, desk/simcity.py, tests/unit/test_simcity.py;
+      T0 again (coordinator 716, Sat 5 Dec 14:3x, chat 505): SimCity deep RED Fri 4 Dec 23:02 on 7678a3b0 with "a gap through a stop sells at the open below it"; its wait is dropped.
+      {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py, desk/simcity.py, tests/unit/test_simcity.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_through_a_stop_in_the_deep_markets_world_10_sells_at_the_open_below_it}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
       book stays the broker's" broke in 1 of 20 worlds (world 15) on the same deep run; 11,065 days of 38,800 had a
@@ -1497,7 +1499,7 @@ his PC with the desk's own client id (222), never 4001.
       PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
       one home (`desk/placing_parts.py`, beside OVER and GONE) says so, and the cancel names it waiting by its order
       id, sending nothing and raising nothing; one still Submitted or PreSubmitted after a refused cancel is still an
-      error raised; a pending one that later fills is in the day's fills as any other. desk/placing.py is held by two
+      error raised; a pending one that later fills is in the day's fills as any other. the cancel's own module is held by two
       open boxes (the slots guard), so this box changes the states' home only. Gate, written first: an order the
       account lists as PendingCancel is sent no cancel and raises nothing; a Submitted one refused still raises
       {id: paper-pending-cancel-waits; files: desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
@@ -2890,6 +2892,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       {id: runner-ready-from-plan; files: runner:ready.py, drives:drive_readyplan.py, drives:drive_readycallers.py; after: runner-one-session-landed; check: drives:drive_readyplan.py}
 - [ ] A box handed twice with no new green test is set aside (CANON Part C): recorded as set aside (runner-card-hourly shows
       it), never offered again until its text or claim changes. Its drive fails first on a planted box with two handed endings offered a third time
+      Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16). Its root comes first: a box set aside for 'red: <drives>' is offered again on the first pass where those drives are green on runner master, and a 'no BUILT ending' set-aside gives the hourly one line naming the box and its run's last line; the drive plants a box set aside for a red drive, turns the drive green and sees the box READY next pass.
       {id: runner-set-aside; files: runner:outcome.py, drives:drive_setaside.py; check: drives:drive_setaside.py}
 - [x] The hourly shows each card (his 4 Dec 10:2x, "how can we monitor this card by card?"): every open or landed-today box
       with its sessions, hours since first start, cost and ending, red past 3 sessions or 2 hours; an idle slot beside a READY box and a set-aside box shown; conformance shows the
@@ -2911,6 +2914,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       (MONEY-s1 carry money-zoo-stops 16:18): the session that opened a PR stays to landed; slots.take never starts a
       carry. Drive: a planted chain of two has its second session within one pass of the first PR going green; a
       handed PR gets no carry
+      Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
 - [ ] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
@@ -2918,12 +2922,14 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
       started on, never ended by a later landing (jobrun "its code behind main"; B5). Drive: one idle box gives
       exactly one STALL line, a moving box none, a landing mid-run leaves the run going
+      Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
 - [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
       for code the mechanical review runs in seconds (the check's invariants, golden, guards and types, plus the diff
       naming only claimed files); a model review runs only for a money-path or ladder diff (canon A6.6), started when
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
       of opening, a planted docs PR none
+      Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [ ] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
@@ -2933,6 +2939,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       step over 24 h, each against its target (a wait under one pass, a check under 3 min, a mechanical review in seconds),
       the slowest step over target named first; the hourly and each coordinator hand-over read it, no model. Drive: three
       planted boxes with known step times give the hand-computed medians and name the planted slowest step
+      Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
 
 ## The requirements
