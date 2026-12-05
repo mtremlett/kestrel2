@@ -62,3 +62,23 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
     zoo = [*fills[:i], replace(fills[i], order_id=f"{day_}-zoo-{line}"), *fills[i + 1 :]]
     (unruled,) = replay(CLEAN, zoo, {}, ROOM, RATES)
     assert (unruled.fill, unruled.field) == (fills[i].execution_id, "rule")
+
+
+def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """money-take-profit-thirds: a stop the rounds raised since (to the trail or the buy price,
+    marked `<id>-trail`) is judged by the first one, the fill less its R (`<id>-risk`); a raised
+    stop with no R kept is named, never passed over."""
+    fills, stops = lived
+    i = next(i for i, f in enumerate(fills) if f.quantity > 0)
+    oid, at = fills[i].order_id, fills[i].price
+    first = stops[f"{oid}-stop"]
+    raised = {**stops, f"{oid}-stop": at, f"{oid}-trail": at, f"{oid}-risk": at - first}
+    assert replay(CLEAN, fills, raised, ROOM, RATES) == ()
+    wrong = {**raised, f"{oid}-risk": at - first + 1}
+    (low,) = replay(CLEAN, fills, wrong, ROOM, RATES)
+    assert (low.fill, low.field) == (fills[i].execution_id, "stop")
+    unmeasured = {k: v for k, v in raised.items() if k != f"{oid}-risk"}
+    (lost,) = replay(CLEAN, fills, unmeasured, ROOM, RATES)
+    assert (lost.field, lost.recorded) == ("stop", "raised, its first stop not kept")

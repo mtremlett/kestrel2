@@ -5,17 +5,30 @@ NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling); and the zoo's hour for hi
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
-from desk import book, day, intraday, placing, restop
+from desk import book, day, intraday, placing, restop, venues
 from desk.lines import LINES, TRADED, Line
 from desk.orders import ZOO_DAY, Order, Refused, Sale, Settings, size, strategy_of
 from desk.rollup import Candle
-from desk.running_notes import HOUR, MACHINERY, VENUES, ZOO_NOTE, Desk, Rules, _note, notes
+from desk.running_notes import (
+    DAY,
+    HOUR,
+    MACHINERY,
+    VENUES,
+    ZOO_NOTE,
+    Desk,
+    Rules,
+    Saved,
+    _note,
+    notes,
+)
+from desk.store import Bar
 from desk.strategy import Action, Decision
 
 
@@ -55,8 +68,27 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
     if said[False] or said[True]:
-        restop.move(desk.root, broker, TRADED)
+        first, today = len(placed), now.date()  #: the thirds by the venue's lines fit to decide on
+        fit = _fit(desk.held(today), venue, today)[0]
+        told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
+        restop.move(desk.root, broker, TRADED, fit, desk.room, placed, today, told)
+        said[False] += [
+            f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in placed[first:]
+        ]
     _bar_notes(desk.root, now, venue, said)
+
+
+def _fit(
+    saved: Saved, venue: str, today: date
+) -> tuple[dict[Line, Sequence[Bar]], list[str], date]:
+    """Of the bars saved before today, a venue's lines fit to decide on; the lines left out,
+    by name (parked, or no bar of the session before today); and that session."""
+    bars, parked = saved
+    last = venues.sessions(venue, today - 9 * DAY, today)[-2]
+    mine = {line: series for line, series in bars.items() if line.venue == venue}
+    stale = {line for line, series in mine.items() if [bar.day for bar in series][-1:] != [last]}
+    out = sorted(line.symbol for line in mine if line in stale or line.symbol in parked)
+    return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
 def _rule_round(
