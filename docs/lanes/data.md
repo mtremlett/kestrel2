@@ -52,21 +52,9 @@ Settled: history pulls pace one ask per 11 s (a fixed gap, no counter); `--live`
 ### 2026-11-17 — keeper, archive, research home and unit rules, folded (#638-#752, the oldest settled entries)
 Settled: the keeper names lines parked live; pulled broker bars are written to the history database; calendars reach 2030; the archive is spared (slow, backing off, cached, obeys Retry-After) and its pace is a courtesy, not a probed limit; the keeper shows the source's delay and writes receipts with a stale-line alert; the history pull knows what the database holds; the research store has a home, a nightly refresh and a clear-out; 5QQQ starts 22 August 2024 (its jump a unit change), SGLN's garbled 2011 is handled by a start date, 3LGO's history is recorded; the keeper's command asks the broker first and each timeframe pulls as far back as IBKR gives in one ask. Git keeps each entry's detail.
 
-### 2026-11-19 — a refused line is kept and parked, not wiped (#801, R-RUNNER-309)
+### 2026-11-19 — four store rules, folded (#801-#863)
 
-Options: wipe as before, or keep and park. Chose keep and park: canon B3, raw data immutable; the park already stops trading it. Withdrawal is a table beside `bar`, not a deleted row or a flag column, so existing stores need no rewrite.
-
-### 2026-11-19 — arrival time is recorded in the receipt (#820, DQ-10, DQ-12)
-
-Options: (a) an arrival column in the store, a schema change on 82 GB-scale data; (b) record it in the receipt at first sight. Took (b): no migration; the receipt is the dated record DQ-12 asks for.
-
-### 2026-11-19 — an unfillable short-timeframe gap is named red (#825, #836)
-
-Options: hide until a source exists, or name it red. Chose red: a gap no source can fill is named red.
-
-### 2026-11-19 — six settled store rules, folded (#832-#863)
-
-Settled: bars and faults written whole before either swap (one file per line next, R-DATA-55); rolled short bars carry their own `rollup:<from>` source (R-DATA-56); KNOWN split into HOURS_YEARS and SESSION_YEARS, not widened (R-DATA-54); five-minute against daily volume 50%, excess only; a lock holder named "unknown" (SQLite does not report it); one price grid, a ten-thousandth, half-even; the keeper's fault window 400 sessions (`coverage.NEED`). Git keeps every word.
+Settled: a refused line is kept and parked, never wiped (withdrawal a table beside `bar`, R-RUNNER-309); arrival time lives in the receipt, no schema change (DQ-10, DQ-12); an unfillable short-timeframe gap is named red; six store rules (whole writes, `rollup:<from>` sources, HOURS_YEARS and SESSION_YEARS, volume 50%, one price grid, fault window 400 sessions). Git keeps every word.
 
 ### 2026-11-23 — #2088 (R-DATA-77): the withdraw rule, not the SimCity start (DATA)
 Options: move the SimCity start past 2019-06-18 (rejected: it hides the fault); fix `keeper._dropped` to withdraw a refused day only when the stored bar is the refused bar (chosen: the withdraw rule was the cause). Days already hidden stay hidden until a bar is given again.
@@ -798,3 +786,7 @@ The check that a polled round at its floor asks every line of `POLLED_LINES` (38
 ### 2026-12-05 — the held-back broker-silence item is the coordinator's (DATA, #3284)
 
 The runner's data-quality-broker-silence item needs FAILURE_PATTERNS.md, outside every lane's claim, so DATA left it to the coordinator per the order (option: widen the claim, refused: a claim never moves). #3284 only renamed the weather test to the plan's check.
+
+### 2026-12-05 — the hover asks the Gateway itself (DATA, #3362)
+
+The keeper keeps no record of a failed round. Options: (A) the hover asks the Gateway directly (chosen, inside the claim); (B) read a keeper file (needs keeper.py, outside the claim). A restarting Gateway also reads UNKNOWN: the broker is unreachable then too. "Since when" is kept in the alarm's state file (key silent). Check: `test_an_unreachable_broker_makes_the_hover_unknown_never_fresh`.
