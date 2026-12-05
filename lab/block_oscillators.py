@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping
-from decimal import Decimal
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal, Inexact, Rounded
 from fractions import Fraction
 from functools import partial
 
@@ -84,32 +84,65 @@ class ZScore(_Beyond):
         return bool(squares) and gap > 0 and n * gap * gap > self._z * self._z * squares
 
 
+#: Decimal arithmetic that never rounds: a sum or product it could not hold whole would raise.
+_EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN, traps=[Inexact, Rounded])
+
+
+class RsiValue:
+    """An RSI held as its smoothed gain and loss on one scale, compared with a level exactly
+    and never divided: (100 - pct) gain against pct loss; 100 while nothing has been lost."""
+
+    __slots__ = ("gain", "loss")
+
+    def __init__(self, gain: Decimal, loss: Decimal) -> None:
+        self.gain, self.loss = gain, loss
+
+    def side(self, pct: int) -> int:
+        """1 if this RSI is over `pct`, 0 on it, -1 under it."""
+        left, right = _EXACT.multiply(self.gain, 100 - pct), _EXACT.multiply(self.loss, pct)
+        if not self.loss:
+            left, right = Decimal(100), Decimal(pct)
+        return (left > right) - (left < right)
+
+    def __gt__(self, pct: int) -> bool:
+        """Whether the RSI is over `pct`."""
+        return self.side(pct) > 0
+
+    def __le__(self, pct: int) -> bool:
+        """Whether the RSI is at or under `pct`."""
+        return self.side(pct) <= 0
+
+    def fraction(self) -> Fraction:
+        """The RSI itself, exactly."""
+        if not self.loss:
+            return Fraction(100)
+        return 100 * Fraction(self.gain) / Fraction(_EXACT.add(self.gain, self.loss))
+
+
 class _Rsi:
-    """Wilder's `n`-bar RSI of the close, bar by bar, in exact fractions: None until `n` changes
-    have been seen. Never rounded, so equal RSIs are equal and one on its level is on it."""
+    """Wilder's `n`-bar RSI of the close, bar by bar, exactly: None until `n` changes have been
+    seen. Each average is kept times one scale (n, times n each bar after), so a bar adds whole
+    multiples, never a quotient: (n - 1) times the old plus the change times the scale."""
 
     def __init__(self, n: int) -> None:
-        self._n, self._seen = n, 0
-        self._gain = self._loss = Fraction(0)
+        self._n, self._seen, self._scale = n, 0, Decimal(n)
+        self._gain = self._loss = ZERO
         self._last: Decimal | None = None
 
-    def add(self, close: Decimal) -> Fraction | None:
-        """The RSI with this close, the last one; 100 while nothing has been lost."""
+    def add(self, close: Decimal) -> RsiValue | None:
+        """The RSI with this close, the last one."""
         last, self._last = self._last, close
         if last is None:
             return None
-        change, n, self._seen = Fraction(close - last), self._n, self._seen + 1
-        gain, loss = max(change, Fraction(0)), max(-change, Fraction(0))
-        if self._seen > n:  # each change weighted 1/n
-            self._gain, self._loss = (
-                (self._gain * (n - 1) + gain) / n,
-                (self._loss * (n - 1) + loss) / n,
-            )
-        else:  # the plain average of the first n
-            self._gain, self._loss = self._gain + gain / n, self._loss + loss / n
-        if self._seen < n:
-            return None
-        return Fraction(100) if not self._loss else 100 * self._gain / (self._gain + self._loss)
+        change, n, self._seen = _EXACT.subtract(close, last), self._n, self._seen + 1
+        gain, loss = max(change, ZERO), max(-change, ZERO)
+        if self._seen > n:  # each change weighted 1/n: the old (n - 1)/n
+            scale, self._scale = self._scale, _EXACT.multiply(self._scale, n)
+            self._gain = _EXACT.fma(self._gain, n - 1, _EXACT.multiply(gain, scale))
+            self._loss = _EXACT.fma(self._loss, n - 1, _EXACT.multiply(loss, scale))
+        else:  # the plain average of the first n, times n
+            self._gain, self._loss = _EXACT.add(self._gain, gain), _EXACT.add(self._loss, loss)
+        return None if self._seen < n else RsiValue(self._gain, self._loss)
 
 
 class RsiOver(Block):
@@ -137,9 +170,10 @@ class StochRsi(Block):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        value = self._rsi.add(bar.close)
-        if value is None:
+        rsi = self._rsi.add(bar.close)
+        if rsi is None:
             return False
+        value = rsi.fraction()
         self._values.append(value)
         if len(self._values) < (self._values.maxlen or 0):
             return False

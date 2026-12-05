@@ -405,10 +405,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       wire: the history pull; gate: a planted pull of one-minute and daily asks is never held by the small-bar count, and a planted pacing refusal still slows it
       Built (#2191): no wait between asks; only a refusal naming pacing slows the pull.
       {id: data-history-pacing; files: desk/history.py, tests/unit/test_history*.py; after: data-rollup-hot}
-- [ ] No missing trading day: a line's gap on a day its venue traded (SPY 2022-09-28, ISF 2012-05-28 among
+- [x] No missing trading day: a line's gap on a day its venue traded (SPY 2022-09-28, ISF 2012-05-28 among
       6,788 market FAULTs in the ladder) is filled from IBKR, then Yahoo, or the one calendar names it a
       holiday; a line's audit lists no unnamed gap
       wire: HOVER's filler; gate: SPY's 2022-09-28 planted missing is filled, and a named holiday stays empty
+      Built (#3232): the filler skips a day the one calendar names shut.
       {id: data-no-missing-day; files: desk/backfill.py, desk/venues.py, tests/unit/test_backfill.py, tests/unit/test_venues*.py; after: data-monitor; check: tests/unit/test_backfill.py::test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty}
 - [x] One silent broker step never stops the quality job (coordinator 523, 4 Dec; failure pattern 20): on 3 Dec
       23:18 the nightly job died after 18 minutes on one gateway step that gave no answer in 30 s
@@ -1354,7 +1355,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       O234's box, after EPON. Gate, written first: a planted 3LGO position whose high rose 10% has its stop raised to the
       chandelier, and a fall afterwards never lowers it; a position held before it lands is re-stopped to the higher of its stop and the rule on the first round (O236 (c), (e))
       {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-home; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
-- [ ] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
+- [x] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
       chandelier (money-stop-ratchet) and the entry stop (money-atr-stop-risk-size) both read ATR from one home in
       desk/orders.py, never a second copy (A4); until it exists the ratchet waited on the whole capital chain. desk/orders.py
       gains `atr(line, bars, window)`: the mean of the last `window` true ranges of a line's daily bars, in Decimal, a line
@@ -1391,7 +1392,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
       Claim widened (coordinator 586, 4 Dec 20:4x): the 19:35 run's cost fix turns four pinned costs in test_lab_rung.py red (RUNGS owns it: rungs-rung-costs-from-rates lands first, so they follow the rates) and moves the golden run, re-pinned with its reason in DECISIONS (desk approves, his 22 Nov); nothing loosened
-      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: rungs-rung-costs-from-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
+      Claim widened again (coordinator 642, 5 Dec 02:4x): the 01:39 run (branch lane/money-1205-013910-s10, cb9c0ee6) raised the rates and ended BLOCKED on test_day.py and test_book_conformance.py, whose pinned costs follow the rate, and it edited test_book.py; all three claimed. Its carry rewrote whole files' line endings (test_book.py 1300 lines, 10 real): the next run commits only the real lines
+      {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
 - [ ] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
       501, his 14:0x "rungs must be best in class and all ready before we start ladder testing with the epon set"): the
       desk's schedule is IBKR UK fixed pricing (desk/orders_parts.py:33) and a dollar-quoted London line pays the 3-pound
@@ -1768,7 +1770,7 @@ his PC with the desk's own client id (222), never 4001.
       at step 10 of 199 reads '9 of 199 steps passed, 190 not run', never '198 of 199' (O105/O109, coordinator 318,
       28 Nov: #2496 landed with its blind review BLOCKED on this, so the box stays open; #2496 built the stalled-read line and the 'N of M' tally, but the check named below does not exist yet. done: #2512 the early-stopped count, #2568 its test)
       {id: nogo-line-names-cause; files: desk/command.py, tests/unit/test_command*.py; check: tests/unit/test_command.py::test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran}
-- [ ] **The paper desk trades his pot's size: 234,000 pounds** (O233 (1) / O237 (3), his ruling 4 Dec 11:5x: "set the
+- [x] **The paper desk trades his pot's size: 234,000 pounds** (O233 (1) / O237 (3), his ruling 4 Dec 11:5x: "set the
       paper capital to the money you actually plan to trade", "i have £234,000 in my pot right now"; carded by
       coordinator 553, drafted by 547 and never landed): the desk's one capital, desk/command.py CAPITAL, is 10,000
       pounds, so every size, limit and A-GATE figure is judged on a pot 23 times smaller than his. CAPITAL becomes
@@ -1937,8 +1939,9 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [ ] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
       lab/stop_rules.py keeps its own `atr`, a second home for the desk's ATR once money-atr-home lands in the desk's orders.
       The study calls `orders.atr` (it imports desk.orders already) and its own copy goes; its verdicts unchanged.
+      Its one caller, lab/hand_signals.py (stop_rules.atr, lines 199 and 210), moves with it (O261 (3); run 01:44 BLOCKED on it).
       Gate, written first: the study has no `atr` of its own and its ATR on planted bars equals the desk's
-      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
+      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
 - [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       four tests in `tests/unit/test_lab_rung.py` pin cost totals worked out at 0.05% spread and slippage, so
       money-cost-not-below-measured's measured 0.11% turns them red. Gate, written first: each expected cost is worked
@@ -2191,7 +2194,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
       {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
-- [ ] **The A-GATE judged in percent** (O237 (4), his ruling O233 Fri 4 Dec 11:5x, "measure each strategy by its
+- [x] **The A-GATE judged in percent** (O237 (4), his ruling O233 Fri 4 Dec 11:5x, "measure each strategy by its
       percentage return"): lab/feasibility.py's TARGET (£100 a day) becomes the A-GATE's percent a day, 100 over
       `desk.command.CAPITAL` (read, never a second number: 0.0427% a day on £234,000), and each rule's record states its
       net return as a percent of the capital it used, so a rule's figure follows the capital. Gate, written first: a rule
@@ -2392,7 +2395,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         the position as the trailing stop is. Gate: each stop's exit bar on a hand-derived series
         (built and passing, #2906, but not in BLOCKS: tests/unit/test_lab_fast.py pins the fast block list. Remains: a card claiming lab/blocks.py, lab/fast.py and tests/unit/test_lab_fast.py spreads `WALKED_STOPS` into BLOCKS, floors `step` and `k` above 0)
         {id: rungs-trawl-block-stops; files: lab/block_stops.py, lab/fast_parts.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_stops.py, tests/unit/test_lab_fast.py; waits: 2026-12-03; check: tests/unit/test_lab_block_stops.py::test_each_of_his_three_stops_exits_on_its_known_bar}
-  - [ ] TRAWL, an exact, quick RSI (R-RUNGS-66): `_Rsi` in `lab/block_oscillators.py` exact (Decimal under the lab's
+  - [x] TRAWL, an exact, quick RSI (R-RUNGS-66): `_Rsi` in `lab/block_oscillators.py` exact (Decimal under the lab's
         arithmetic, or bounded fractions), held to its known answers, and `lab/fast_oscillators.py` calling an exact tie
         at whole prices (`jumpy 10`'s 7-bar RSI is exactly 50), so an RSI row's variants fit the variants test's time.
         Gate: the RSI hits its known answers and ties exactly (coordinator 628: R-RUNGS-66 had no box, so READY could not hand it)
@@ -2402,7 +2405,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         each with a hand-derived case. Gate: the six rows parse and trade their cases
         (coordinator 580, 4 Dec: set aside after 2 endings BLOCKED on lab/fast_trend.py; it is RUNGS', 114 lines, no open box
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_trend_rows_trade_their_cases}
+        (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact; waits: 2026-12-03; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases

@@ -1,9 +1,10 @@
-"""Contract of lab/feasibility.py: the count of passed rules and the pounds-a-day number."""
+"""Contract of lab/feasibility.py: the count of passed rules and the percent-a-day number."""
 
 from decimal import Decimal
 
 import pytest
 
+from desk.command import CAPITAL
 from lab import feasibility
 from lab.feasibility import Earned
 
@@ -17,19 +18,19 @@ def row(rule: str, line: str = "VUKE", passed: bool = True) -> dict[str, object]
     }
 
 
-def test_three_rules_at_the_target_are_feasible() -> None:
+def test_the_agate_is_judged_in_percent_of_the_capital() -> None:
     rows = [row("a"), row("a", "SPY"), row("b"), row("c"), row("d", passed=False)]
-    earned = [Earned(r, Decimal(3000), 30) for r in "abc"]
-    result = feasibility.measure(rows, earned)
-    assert result.passed == ("a", "b", "c")
-    assert result.per_day == Decimal(300)
+    assert f"{feasibility.TARGET:.4f}" == "0.0427"  # £100 a day of 234,000
+    small = Earned("b", Decimal(600), 30, Decimal(10_000))  # £20 a day: 0.2% of its own
+    assert small.per_day == Decimal("0.2")
+    alone = feasibility.measure(rows, [small])  # but £20 of the desk's £100 asked
+    assert alone.short == ("0.0085% a day, 0.0427% asked",)
+    at = Earned("a", CAPITAL * Decimal("0.0005") * 30, 30, CAPITAL)  # 0.05% of CAPITAL
+    result = feasibility.measure(rows, [at, small])  # £137 a day of 234,000
+    assert (result.passed, f"{result.per_day:.4f}") == (("a", "b", "c"), "0.0585")
     assert result.feasible
-
-
-def test_each_shortfall_is_named() -> None:
-    result = feasibility.measure([row("a")], [Earned("a", Decimal(500), 10)])
-    assert not result.feasible
-    assert result.short == ("1 rules passed, 3 asked", "50.00 pounds a day, 100 asked")
+    short = feasibility.measure([row("a")], [Earned("a", CAPITAL * Decimal("0.0004"), 1, CAPITAL)])
+    assert short.short == ("1 rules passed, 3 asked", "0.0400% a day, 0.0427% asked")
 
 
 def test_a_rule_with_a_rung_unrun_is_not_passed() -> None:
@@ -39,8 +40,10 @@ def test_a_rule_with_a_rung_unrun_is_not_passed() -> None:
 
 def test_records_must_match_passed_rules_once_each() -> None:
     with pytest.raises(ValueError, match="not passed: z"):
-        feasibility.measure([row("a")], [Earned("z", Decimal(1), 1)])
+        feasibility.measure([row("a")], [Earned("z", Decimal(1), 1, CAPITAL)])
     with pytest.raises(ValueError, match="two records"):
-        feasibility.measure([row("a")], [Earned("a", Decimal(1), 1)] * 2)
+        feasibility.measure([row("a")], [Earned("a", Decimal(1), 1, CAPITAL)] * 2)
     with pytest.raises(ValueError, match="days"):
-        Earned("a", Decimal(1), 0)
+        Earned("a", Decimal(1), 0, CAPITAL)
+    with pytest.raises(ValueError, match="capital"):
+        Earned("a", Decimal(1), 1, Decimal(0))
