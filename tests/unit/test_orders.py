@@ -4,8 +4,8 @@ November 2026, docs/DECISIONS.md)."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 import re
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -341,8 +341,7 @@ def test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital() -
 def test_the_cost_model_is_never_below_the_measured_paper_cost() -> None:
     """Canon B4: the paper ledger's measured slip (3 Dec, quoted in DECISIONS with the model's
     0.05% rates of the day) is covered by the model's charge at today's rates, line for line."""
-    entries = DECISIONS.read_text("utf-8").split("
-## ")
+    entries = DECISIONS.read_text("utf-8").split("\n## ")
     (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
     got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)%", text)
     assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
