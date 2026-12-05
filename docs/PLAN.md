@@ -1345,7 +1345,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       stops and sales still go through. The zoo's side keeps its own standing (it is never charged the desk's fall).
       Gate, written first: a book 15% of its capital below its high is refused a new entry, one pound less is not
       Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Step 2 done (#3130: `_within_standing` in orders.py refuses a buy at 1500, 1499 passes, sales pass; golden re-pinned with its DECISIONS entry; PEAK_FALL retired; test_simcity planted under the limit). Still to do after landing: a release he can give to lift the halt (it stays until he lifts it, DECISIONS), a test that the zoo's standing has fall 0, and the live book's fall (about 966 of 1,500 pounds on the 16 Nov to 3 Dec records) read before the first trading day after landing. {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not}
-- [ ] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
+- [x] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
       losing so much money?", coordinator 551): a desk-book stop is set once at the fill (desk/restop.py, 10% times the
       line's leverage under it: 3LGO 9 @ 68.74 rests at 48.118, 30% under, unmoved since 18 Nov). Each step raises a held
       line's resting stop to the chandelier, the highest daily high since its entry less 3 x ATR(22) (the trail the hand signals already tell
@@ -1365,7 +1365,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       true ranges are each 2 give ATR 2 over 14 and over 22, a gap day's range taken from the prior close, and 14 bars
       refused with the line's name
       {id: money-atr-home; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_desks_atr_is_the_mean_true_range_of_its_window}
-- [ ] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
+- [x] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
       12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
       stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
       his 26 Nov ruling (R-RUNNER-543, risk-based sizing, book 0.5%, zoo 0.1%, 2 x ATR stop) never reached main. The
