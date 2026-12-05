@@ -63,12 +63,19 @@ def _walk(seed: int, *pushes: float, days: int = 5000) -> tuple[Bar, ...]:
     return _bars(closes)
 
 
-def _charged(commission: int, bought: Decimal, sold: Decimal, stopped: bool = False) -> Charges:
-    """A pound line's two legs at the desk's own rates, read now, never copied: half the spread
-    on each leg's value, as much slipping, a stop's sale slipping its rate's times over."""
+def _fee(value: Decimal) -> Decimal:
+    """One London leg's commission and venue fees at the desk's schedule, read now, never copied."""
+    return orders.charges(VUSA, orders.Leg.SALE, 1, value, Decimal(1)).commission
+
+
+def _charged(bought: Decimal, sold: Decimal, stopped: bool = False, fees: bool = True) -> Charges:
+    """A pound line's two legs at the desk's own rates and fees, read now, never copied: each
+    leg's fee, half the spread on each leg's value, as much slipping, a stop's sale slipping its
+    rate's times over."""
     slips = orders_parts.STOP_SLIPS if stopped else 1
     spread, slip = orders_parts.HALF_SPREAD * (bought + sold), orders_parts.SLIPPAGE
-    return Charges(Decimal(commission), spread, slip * (bought + slips * sold), ZERO, ZERO)
+    paid = _fee(bought) + _fee(sold) if fees else ZERO
+    return Charges(paid, spread, slip * (bought + slips * sold), ZERO, ZERO)
 
 
 def _judge(
@@ -92,19 +99,19 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
     assert (gbp.shares, gbp.paid) == (192, Decimal("2054.4")), "192 x 10.70"
     #: bar 23's low of 9.353 reaches the stop 10% under 10.40, so it sells there, not at 9.40
     assert (gbp.received, gbp.gross) == (Decimal("1797.12"), Decimal("-257.28")), "192 x 9.36"
-    #: a leg: £3, half the spread and as much slipping, the stop's sale slipping thrice
-    assert gbp.costs == _charged(6, Decimal("2054.4"), Decimal("1797.12"), stopped=True)
+    #: a leg: its fee, half the spread and as much slipping, the stop's sale slipping thrice
+    assert gbp.costs == _charged(Decimal("2054.4"), Decimal("1797.12"), stopped=True)
     assert gbp.gain == (Decimal("-257.28") - gbp.costs.total) / Decimal("2054.4")
     #: sold by the rule at the next open of 9.90, clear of the stop: a sale slips once
     (ruled,) = _judge(_bars([*SHAPE[:23], 9.9, 9.9]), 24).trades
     assert (ruled.received, ruled.costs) == (
         Decimal("1900.8"),
-        _charged(6, Decimal("2054.4"), Decimal("1900.8")),
+        _charged(Decimal("2054.4"), Decimal("1900.8")),
     )
     assert ruled.held == (bars[21].day, bars[24].day), "sold at the open after the rule's sell"
     #: but an open of 8.95, under the stop resting at 9.36, is the stop's sale and slips thrice
     (gapped,) = _judge(_bars([*SHAPE[:23], 9.9, 8]), 24).trades
-    assert gapped.costs == _charged(6, Decimal("2054.4"), Decimal("1718.4"), stopped=True)
+    assert gapped.costs == _charged(Decimal("2054.4"), Decimal("1718.4"), stopped=True)
     #: a dollar line: sized at the rate of the morning it is sent, each fill at its own day's
     days, dear, cheap = (bars[21].day, bars[23].day), Decimal("0.8"), Decimal("0.75")
     rates = dict(zip(days, (dear, cheap), strict=True))
@@ -113,7 +120,7 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
     assert usd.gross == Decimal("-369.6"), "the dollar's fall is in it: 240 x 9.36 x 0.05 more"
     #: bought: 0.96 + 0.616608 to convert; stopped: 0.96980688 with the US sale's own fees +
     #: 0.505149057936; and the spread and slippage of the pound line's same legs
-    fees = _charged(0, Decimal("2054.4"), Decimal("1684.8"), stopped=True)
+    fees = _charged(Decimal("2054.4"), Decimal("1684.8"), stopped=True, fees=False)
     assert usd.costs.total == Decimal("3.051563937936") + fees.total
     assert _judge(bars, 24, "AAPL", rates | {days[0]: Decimal("0.4")}).trades[0].shares == 480
     #: the desk's own book prices the same two fills to the same pounds and the same costs
@@ -168,14 +175,14 @@ def test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open() -> 
     bars = tuple(replace(b, day=d) for b, d in zip(_bars(SHAPE), weekdays, strict=False))
     thu, fri = _nights(bars, 18, 19)
     #: 199 shares sized and bought at Thursday's close of 10.00, sold at Friday's open of 10.00:
-    #: £3 a leg, half the spread on each and as much slipping; no stop rests
+    #: a leg's fee, half the spread on each and as much slipping; no stop rests
     assert (thu.shares, thu.paid, thu.received) == (199, Decimal(1990), Decimal(1990))
     assert thu.held == (bars[18].day, bars[19].day)
-    assert thu.costs == _charged(6, Decimal(1990), Decimal(1990))
+    assert thu.costs == _charged(Decimal(1990), Decimal(1990))
     #: Friday's close to Monday's open of 10.20 is one trade, the weekend inside it
     assert (fri.paid, fri.received) == (Decimal(1990), Decimal("2029.8"))
     assert fri.held == (bars[19].day, bars[20].day) == (date(2010, 1, 29), date(2010, 2, 1))
-    assert fri.costs == _charged(6, Decimal(1990), Decimal("2029.8"))
+    assert fri.costs == _charged(Decimal(1990), Decimal("2029.8"))
     #: future-blind at Friday's close: all of Monday but its open, and every bar after, unread
     later = (replace(bars[20], high=Decimal(99), low=Decimal(1), close=Decimal(2)),)
     assert _nights((*bars[:20], *later), 19) == (fri,) and _nights(bars[:20], 19) == ()
@@ -183,7 +190,7 @@ def test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open() -> 
     #: slipping thrice
     gap = replace(bars[20], open=Decimal("8.5"), low=Decimal("8.4"))
     (stopped,) = _nights((*bars[:20], gap, *bars[21:]), 19)
-    assert stopped.costs == _charged(6, Decimal(1990), Decimal("1691.5"), stopped=True)
+    assert stopped.costs == _charged(Decimal(1990), Decimal("1691.5"), stopped=True)
 
 
 def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
@@ -219,8 +226,9 @@ def test_one_more_trade_is_planted_at_the_rules_own_stop_and_is_no_trade_counted
 
 
 def test_an_edge_the_costs_eat_is_rejected() -> None:
-    #: at £500, a holding is £100 and the £3 least commission on each leg is 6% of it
-    eaten = _judge(_walk(0, 0.008), -1, room=Settings(Decimal(500)))
+    #: a holding (a fifth of the room) whose least London fee is 3% of it on each leg
+    holding = _fee(Decimal(1)) / Decimal("0.03")
+    eaten = _judge(_walk(0, 0.008), -1, room=Settings(5 * holding))
     before = rung.standard_errors([p.gross / p.paid for p in eaten.trades])
     assert before is not None and before > 3 and eaten.t is not None and eaten.t < 0
 
@@ -265,8 +273,8 @@ def test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_ex
     (open_,) = held.trades
     assert (open_.trade.sold, open_.held, held.marked) == (None, (bars[21].day, bars[22].day), 1)
     assert (open_.paid, open_.received) == (Decimal("2054.4"), Decimal(2112)), "192 x 11"
-    #: £3 a leg, half the spread on each and as much slipping once
-    assert open_.costs == _charged(6, Decimal("2054.4"), Decimal(2112))
+    #: a leg's fee, half the spread on each and as much slipping once
+    assert open_.costs == _charged(Decimal("2054.4"), Decimal(2112))
     #: a dollar line's marked sale converts at its own day's rate, as any sale does
     rates = {bars[21].day: Decimal("0.8"), bars[22].day: Decimal("0.75")}
     (usd,) = _judge(bars, 22, "AAPL", rates).trades

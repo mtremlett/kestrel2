@@ -13,17 +13,17 @@ from test_lab_ladder import (  # noqa: F401 - the calibrated fixtures are used b
     _door,
     _rows,
     _set,
+    calibrated_costs,
     calibrated_pot,
-    calibrated_rates,
 )
 
 from desk import orders
 from lab import ladder, ladder_table
 from lab.cell import Cell
 
-#: its worlds' figures were calibrated and pinned on POT and at 0.05% a side, so it sizes and
+#: its worlds' figures were calibrated and pinned on POT and CALIBRATED_COSTS, so it sizes and
 #: costs on those, whatever the desk's; the schedule it names is the desk's own
-pytestmark = pytest.mark.usefixtures("calibrated_pot", "calibrated_rates")
+pytestmark = pytest.mark.usefixtures("calibrated_pot", "calibrated_costs")
 COST = f"after every cost ({orders.BROKER})"
 GOLDEN = [
     (
