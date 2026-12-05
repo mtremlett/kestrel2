@@ -52,6 +52,19 @@ def test_the_broker_first_the_archive_for_the_rest_a_second_run_nothing(tmp_path
     )
 
 
+def test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    missing, labor_day = date(2022, 9, 28), date(2022, 9, 5)
+    with bars.writing(path) as held:
+        held.days(SPY, [bar(date(2022, 9, 27), "390")])
+    asks = backfill.ordered(lambda _l, d: [bar(d, "391")], lambda *_: pytest.fail("asked"))
+    wrote, named = backfill.fill(path, [(SPY, labor_day), (SPY, missing)], asks, TODAY)
+    assert wrote == [f"SPY {missing}: IBKR paper"] and not named
+    assert [b.day for b in bars.daily(path, SPY)] == [date(2022, 9, 27), missing]
+
+
 def test_a_day_neither_source_gives_is_named_and_never_filled(tmp_path: Path) -> None:
     path = tmp_path / bars.LIVE
     with bars.writing(path) as held:
