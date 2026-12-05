@@ -335,6 +335,9 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3303 money-zoo-stops, one step: zoo_level and atr read bars of any span; box still open. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3313 money-take-profit-thirds built, not yet live in the day. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3318 plan: money-drawdown-stop's remaining work is its own open box, money-fall-release. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3325 money-fall-release built: his dated release lifts the fall halt, the zoo's standing has a fall of 0 beside a desk book past its limit; unit tests held at 800 lines. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3332 money-incident-one-line-orders built and unit-tested, not yet drawn in SimCity. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3357 money-zoo-stops: five-minute zoo buys' stops now tied to ATR. |
 
 ### DATA
 | 2026-12-05 | 7 of 7 | - | - | - | 14 of 14 proven | green | #3284 DATA data-weather ticked: index trend and breadth check named and green; no product change. |
