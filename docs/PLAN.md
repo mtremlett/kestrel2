@@ -2229,6 +2229,15 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] A line missing from the history database is a named fault in the Monte Carlo rung, never a stop of the
       ladder (O95 I14), and `montecarlo.priced` has its own door test
       {id: rungs-montecarlo-missing; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_line_missing_from_history_is_a_named_fault_never_a_stop}
+- [ ] **The Monte Carlo job finishes a pass** (coordinator 674, Sat 5 Dec 06:2x; failure pattern 11, its fourth live
+      fault): `lab/montecarlo.py` has never ended a pass (0 ok in jobs.jsonl): each run writes results for about two
+      hours and dies with a bare MemoryError (5 Dec 02:58 and 06:00; 21-22 Nov six times), so the grid has no
+      robustness numbers. Measure first on the real store (peak memory every 1,000 jobs, what holds it: `jobs`
+      parses every held grid row's trades into one dict before the first resample, against each pass's reads), then
+      fix the holder at its source: one pass holds a bounded set of jobs, never every cell at once. A failure names
+      the job it stopped on. Gate, written first: a pass over a planted grid of many held journals keeps its peak
+      memory (tracemalloc) flat as the journals double
+      {id: rungs-montecarlo-flat; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_pass_holds_memory_flat_as_the_grid_doubles}
 - [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
       the luck rung corrects for them (O95 I10, B6; DECISIONS 29 Nov: a grown register judges again)
       {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
