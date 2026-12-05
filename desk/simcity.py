@@ -49,7 +49,7 @@ HEADER = (
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, day, kill)
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
-EVENTFUL = 6  #: of the mornings a desk is fit for it, one in so many has something done to it
+EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 FORGOTTEN = 8  #: of the stops cancelled by hand, one in so many is never put back
 RULES = "the rules alone, on all the data"
 DAY = "a day of the desk"
