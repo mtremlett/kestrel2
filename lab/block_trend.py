@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
-from fractions import Fraction
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
@@ -150,20 +149,64 @@ class SupertrendDown(Block):
         return banded and not stays
 
 
-class RsiCrossOver(Block):
-    """Fires on the bar Wilder's `n`-bar RSI of the close crosses over `pct`: over it on this
-    bar, at or under it on the bar before; not before the RSI was seen on both."""
+class CloseReclaimsEma(Block):
+    """Fires on a close back over its `fast`-bar exponential average, at or under it on the bar
+    before, while over its `n`-bar (trend) average: a pullback in an uptrend, reclaimed."""
 
-    def __init__(self, n: int, pct: int) -> None:
-        self._rsi, self._pct = _Rsi(n), pct
-        self._before: Fraction | None = None
+    def __init__(self, n: int, fast: int) -> None:
+        self._fast, self._trend = _Exponential(fast), CloseOverEma(n)
+        self._before: bool | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        fast, trend = self._fast.add(bar.close), self._trend.see(bar, holding)
+        before, self._before = self._before, None if fast is None else bar.close > fast
+        return before is False and self._before is True and trend
+
+
+class _RsiCross(Block):
+    """Fires on the bar Wilder's `n`-bar RSI of the close crosses over `pct` (`over`: over it
+    on this bar, at or under it on the bar before) or back (at or under, from over); not
+    before the RSI was seen on both."""
+
+    def __init__(self, n: int, pct: int, over: bool) -> None:
+        self._rsi, self._pct, self._over = _Rsi(n), pct, over
+        self._before: bool | None = None
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        before, self._before = self._before, self._rsi.add(bar.close)
-        return (
-            before is not None and self._before is not None and before <= self._pct < self._before
-        )
+        value = self._rsi.add(bar.close)
+        before, self._before = self._before, None if value is None else value > self._pct
+        if before is None or self._before is None:
+            return False
+        return before != self._over == self._before
+
+
+class RsiCrossOver(_RsiCross):
+    """Fires on the bar Wilder's `n`-bar RSI crosses over `pct`, from at or under it."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        super().__init__(n, pct, over=True)
+
+
+class RsiCrossUnder(_RsiCross):
+    """Fires on the bar Wilder's `n`-bar RSI falls to or under `pct`, from over it."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        super().__init__(n, pct, over=False)
+
+
+class RsiAtOrUnder(Block):
+    """Fires while Wilder's `n`-bar RSI, this bar's included, is at or under `pct` (his
+    EMA_PULLBACK_RECLAIM's RSI max); not before it is seen."""
+
+    def __init__(self, n: int, pct: int) -> None:
+        self._rsi, self._pct = _Rsi(n), pct
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        value = self._rsi.add(bar.close)
+        return value is not None and value <= self._pct
 
 
 def table(days: Param, pct: Param) -> Mapping[str, Spot]:
@@ -176,7 +219,10 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
         "close_under_ema_stop": Spot(Kind.STOP, CloseUnderEma, {"n": days}),
+        "close_reclaims_ema": Spot(Kind.ENTRY, CloseReclaimsEma, {"n": days, "fast": days}),
         "rsi_cross_over": Spot(Kind.ENTRY, RsiCrossOver, {"n": days, "pct": _LEVEL}),
+        "rsi_cross_under": Spot(Kind.EXIT, RsiCrossUnder, {"n": days, "pct": _LEVEL}),
+        "rsi_at_or_under": Spot(Kind.FILTER, RsiAtOrUnder, {"n": days, "pct": _LEVEL}),
         #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
