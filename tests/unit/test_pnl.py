@@ -6,14 +6,15 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, halt, keeper, pnl
+import pytest
+
+from desk import bars, book, halt, keeper, orders, pnl
 from desk.bars import Five
 from desk.book import Switch
 from desk.broker import Fill
 from desk.day import HEADER, RECORDS, Record, _row
 from desk.lines import LINES, Line
 from desk.orders import Charges, pennies
-from desk.orders_parts import HALF_SPREAD, SLIPPAGE
 from desk.pnl import Mood
 from desk.store import Bar
 
@@ -32,7 +33,7 @@ BOUGHT = Fill("e1", "o1", "VUAG", 2, Decimal("100.5"), MON)
 
 def _cost(value: Decimal) -> Decimal:
     """A plain line's buy at the London minimum, at the desk's own rates (never copied)."""
-    return Decimal(3) + (HALF_SPREAD + SLIPPAGE) * value
+    return Decimal(3) + (orders.HALF_SPREAD + orders.SLIPPAGE) * value
 
 
 def _day(amount: Decimal) -> str:
@@ -58,6 +59,17 @@ def test_the_report_is_the_hand_worked_day_in_a_few_lines() -> None:
     assert _report({"VUAG": "101", "EQQQ": "297"}) == TEXT
     for mood in (Mood.HALTED, Mood.KILLED):
         assert _report({"VUAG": "101", "EQQQ": "297"}, mood).endswith(f"\n{mood.value}")
+
+
+def test_the_hourly_figures_hold_at_doubled_cost_rates(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(orders, "HALF_SPREAD", orders.HALF_SPREAD * 2)
+    monkeypatch.setattr(orders, "SLIPPAGE", orders.SLIPPAGE * 2)
+    day = _day(-1 - _cost(Decimal(201)))
+    assert day != TEXT.splitlines()[1].split(" since")[0]
+    assert (
+        _report({"VUAG": "101", "EQQQ": "297"}).splitlines()[1]
+        == f"{day} since Fri close, after costs"
+    )
 
 
 def test_a_line_with_no_bar_yet_is_told_so_and_never_calm() -> None:
