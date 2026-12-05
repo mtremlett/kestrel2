@@ -195,19 +195,19 @@ def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
         few = _judge(_walk(seed, 0)[:1500], -1)
         assert 2 <= len(few.trades) < rung.MIN_TRADES and few.answer is Answer.THIN, seed
         assert not few.passed and few.t is not None and few.t < 1, (seed, few.t)
-    #: the bar sits between 1.98 standard errors, which fails, and 2.02, which passes; a walk's
-    #: own t moves with the desk's rates, so a judged one is held to that same one rule
-    assert (rung.decide(30, Decimal("1.98")), rung.decide(30, Decimal("2.02"))) == (
-        Answer.FAIL,
-        Answer.PASS,
-    )
-    for faint in (_judge(_walk(12, 0.005), -1), _judge(_walk(40, 0.005), -1)):
-        assert faint.answer is rung.decide(len(faint.trades), faint.t), faint.t
-    #: and between these: 29 trades are not enough evidence, however strong, and 30 are
+    #: between these: 29 trades are not enough evidence, however strong, and 30 are
     short, thirty = _judge(_walk(0, 0.008)[:2350], -1), _judge(_walk(0, 0.008)[:2400], -1)
     assert len(short.trades) == 29 and short.t is not None and short.t > rung.T_PASS
     assert not short.passed and short.answer is Answer.THIN
     assert len(thirty.trades) == 30 and thirty.passed
+
+
+def test_two_faint_walks_land_either_side_of_the_bar_at_the_desks_rates() -> None:
+    """Pinned at today's rates, never re-run at others (R-RUNNER-592): 1.999 fails, 2.03 passes."""
+    faint, just = _judge(_walk(58, 0.006), -1), _judge(_walk(20, 0.006), -1)
+    assert faint.t is not None and Decimal("1.99") < faint.t < rung.T_PASS, faint.t
+    assert faint.answer is Answer.FAIL and not faint.passed
+    assert just.t is not None and rung.T_PASS < just.t < Decimal("2.03") and just.passed, just.t
 
 
 def test_one_more_trade_is_planted_at_the_rules_own_stop_and_is_no_trade_counted() -> None:
