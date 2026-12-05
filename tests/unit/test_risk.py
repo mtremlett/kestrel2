@@ -13,7 +13,7 @@ import pytest
 from desk import halt, orders
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
-from desk.risk import Standing, fall_limit
+from desk.risk import Standing, fall_limit, open_risk_limit
 
 TEN_K = Settings(capital=Decimal(10_000))
 NOW = datetime(2025, 11, 17, 10, tzinfo=UTC)
@@ -130,3 +130,11 @@ def test_no_sequence_of_buys_takes_an_underlying_over_40_percent() -> None:
             exposure.get(line.underlying, Decimal(0)) + order.quantity * line.leverage
         )
         assert max(exposure.values()) <= 400_000
+
+
+def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
+    capital, cap = Decimal(100_000), Decimal("0.03")
+    held = {"A": Decimal(1_000), "B": Decimal(1_000)}
+    assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
+    refused = open_risk_limit(held, Decimal(1_001), capital, cap)
+    assert refused is not None and "3 positions" in refused and "3%" in refused

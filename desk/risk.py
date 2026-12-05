@@ -65,6 +65,21 @@ def underlying_limit(
     return None
 
 
+def open_risk_limit(
+    held: Mapping[str, Decimal], added: Decimal, capital: Decimal, cap: Decimal
+) -> str | None:
+    """Whether a new entry would take the book's open risk past its share of the capital, in
+    words, or None. held is the pounds at risk per position (shares x (price - resting stop));
+    added is the entry's own. Stops and sales add no risk and never come here."""
+    total = sum(held.values(), Decimal(0)) + added
+    if total > capital * cap:
+        return (
+            f"{total} pounds of open risk across {len(held) + 1} positions, over {cap:.0%} of "
+            f"the capital of {capital} ({capital * cap} pounds)"
+        )
+    return None
+
+
 def _mean(xs: tuple[float, ...]) -> float:
     return sum(xs) / len(xs)
 
