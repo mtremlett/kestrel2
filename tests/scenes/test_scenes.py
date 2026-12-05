@@ -259,4 +259,4 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
         sum((t.costs.total for t in trips), Decimal(0)).quantize(penny),
         sum((r.market for r in records), Decimal(0)),
     )
-    assert golden == (310, 30, 15, Decimal("212.42"), Decimal("249.97"), Decimal("783.73"))
+    assert golden == (310, 30, 15, Decimal("255.52"), Decimal("206.88"), Decimal("783.73"))

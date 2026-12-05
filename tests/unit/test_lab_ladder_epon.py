@@ -7,7 +7,8 @@ import importlib
 import json
 import sys
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -16,10 +17,12 @@ from test_lab_reproduce import AAPL, AT_CLOSE, DAYS, _figure
 from test_lab_reproduce import _bars as _author
 
 import desk
-from desk import strategy
-from desk.lines import LINES
+from desk import bars, strategy
+from desk.lines import LINES, POUND
+from desk.store import Bar
 from lab import (
     grid,
+    history_bars,
     ladder,
     ladder_epon,
     ladder_set_epon,
@@ -27,6 +30,7 @@ from lab import (
     published,
     reproduce,
     rulebook,
+    universe,
     verdict,
 )
 from lab.cell import Cell
@@ -192,3 +196,15 @@ def test_a_catalogue_row_with_no_python_file_is_listed_through_its_spec_not_refu
 def _quarry() -> set[str]:
     """The catalogue's QUARRY rows, by their mark: never in set EPON."""
     return {n for n, s in rulebook.specs().items() if s.source.startswith(ladder_epon.QUARRY)}
+
+
+def test_a_line_only_the_russell_list_holds_is_never_an_epon_cell(tmp_path: Path) -> None:
+    """A store holding a list line and a RUSSELL line (the grid's, #3158) gives EPON, its
+    pre-flight and the sets reading `store` the list line alone: the grid's lines wait for it."""
+    kept, grids = universe.UNIVERSE[0], universe.RUSSELL[0]
+    day, one = ladder.END - timedelta(1), Decimal(1)
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        for line in (kept, grids, POUND):
+            opened.days(line, [Bar(day, one, one, one, one, 0)])
+    assert history_bars.lines(tmp_path) == (kept, grids)  #: the research store holds both
+    assert ladder_set_epon.store(tmp_path).held == (kept,)

@@ -9,10 +9,12 @@ from decimal import Decimal
 
 @dataclass(frozen=True)
 class _Fee:
-    """A venue's commission, in the line's currency: per share plus a share of the value, no
-    less than a minimum, and no more than a share of the value where there is a cap. And a
-    sale's own cost, its regulators' fees: a share of the value, and an amount for each
-    share sold up to the most one sale pays."""
+    """A venue's commission for lines quoted in one currency, in that currency: per share plus
+    a share of the value, no less than a minimum, and no more than a share of the value (cap)
+    or an amount (most) where there is one. A sale's own cost, its regulators' fees: a share
+    of the value, and an amount for each share sold up to the most one sale pays. And the
+    venue's exchange and clearing fees, which IBKR defines in POUNDS for every London line
+    whatever its quote: a share of the value, at least market_least, and clearing a trade."""
 
     per_share: Decimal
     of_value: Decimal
@@ -21,19 +23,34 @@ class _Fee:
     sold_value: Decimal
     sold_share: Decimal
     sold_most: Decimal
+    most: Decimal | None = None
+    market: Decimal = Decimal(0)
+    market_least: Decimal = Decimal(0)
+    clearing: Decimal = Decimal(0)
 
 
-#: Interactive Brokers UK, fixed pricing, read from its published schedule on 13 November
-#: 2026. Dollars are bought by its automatic conversion: 0.03% on the rate, no commission.
-#: With every US sale it passes on the regulators' two fees: the SEC's 20.60 dollars a
-#: million sold (since 4 April 2026) and FINRA's 0.0195 cents a share, at most 9.79 dollars
-#: (its 2026 rate), each read in the regulator's own notice. A London sale pays nothing more.
-#: MEASURED 3 December 2026 (docs/DECISIONS.md): the paper account is on this fixed plan, each of
-#: its 47 London fills charged exactly the 3 pound minimum; no US fill yet, so that row is unread.
-BROKER = "Interactive Brokers UK, fixed pricing (schedule read 13 November 2026)"
+#: Interactive Brokers UK, IBKR Pro TIERED (his switch, from Fri 4 Dec 2026), read from its
+#: published schedule (interactivebrokers.co.uk, stocks, Europe and the LSE's fee page) on
+#: 5 December 2026, at the first tier (under 40 million pounds a month): a London line quoted
+#: in pounds pays 0.05% of the value, at least 1 pound; one quoted in dollars 0.05%, at least
+#: 1.70 and at most 39 dollars. Each London trade adds the LSE's exchange fee, 0.0045% of the
+#: value, at least 0.11 pounds (its 'All Other'; ETFs 0.10), and 0.06 pounds clearing.
+#: The US row keeps the FIXED figures (half a cent a share, at least a dollar, at most 1%), above
+#: Tiered's 0.35 cents and 0.02 clearing a share, until the US exchange fees are read (DECISIONS).
+#: Dollars are bought by its automatic conversion: 0.03% on the rate, no commission. With
+#: every US sale it passes on the regulators' two fees: the SEC's 20.60 dollars a million sold
+#: (since 4 April 2026) and FINRA's 0.0195 cents a share, at most 9.79 dollars (its 2026 rate).
+BROKER = "Interactive Brokers UK, IBKR Pro Tiered (schedule read 5 December 2026)"
+_LSE = (Decimal(0), Decimal("0.0005"))
+_VENUE = {
+    "market": Decimal("0.000045"),
+    "market_least": Decimal("0.11"),
+    "clearing": Decimal("0.06"),
+}
 FEES = {
-    "LSE": _Fee(Decimal(0), Decimal("0.0005"), Decimal(3), None, *(Decimal(0),) * 3),
-    "US": _Fee(
+    ("LSE", "GBP"): _Fee(*_LSE, Decimal(1), None, *(Decimal(0),) * 3, **_VENUE),
+    ("LSE", "USD"): _Fee(*_LSE, Decimal("1.70"), None, *(Decimal(0),) * 3, Decimal(39), **_VENUE),
+    ("US", "USD"): _Fee(
         Decimal("0.005"),
         Decimal(0),
         Decimal(1),
