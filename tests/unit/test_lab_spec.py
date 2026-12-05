@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from desk.store import Bar
-from lab import rulebook
+from lab import block_oscillators, rulebook
 from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 CASE = {"bars": [[11, 9, 10]] * 3 + [[13, 11, 12], [10, 7, 8]], "wants": [0, 0, 0, 1, 0]}
@@ -122,6 +122,30 @@ def test_the_desk_engine_steps_a_bar_without_rebuilding_its_state() -> None:
         rule.step(bar, holding=False)
         sys.setprofile(None)
     assert calls == (["see"] * 6 + ["__exit__"]) * 2  # the arithmetic left, never rebuilt
+
+
+def test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RSI_MOMENTUM_EMA's entry and exit read one 2-bar RSI: seen from the 3rd of 6 bars, it is
+    made 4 times, never 8 (counted, never timed), and the rule keeps the blocks' known answers
+    (test_lab_block_trend.py: over 60 on the 4th and 6th bars, back under on the 5th)."""
+    made: list[object] = []
+
+    class Counted(block_oscillators.RsiValue):
+        __slots__ = ()
+
+        def __init__(self, *value: Any) -> None:
+            super().__init__(*value)
+            made.append(self)
+
+    closes = [10, 11, 10, 12, 9, 13]
+    row = _row(entry="rsi_cross_over", exit="rsi_cross_under")
+    row["params"] = {"entry": {"n": 2, "pct": 60}, "exit": {"n": 2, "pct": 60}}
+    row["cases"] = [{"bars": [[c, c, c] for c in closes], "wants": [0, 0, 0, 1, 0, 1]}]
+    monkeypatch.setattr(block_oscillators, "RsiValue", Counted)
+    Spec.parse(row)  # its one case stepped: the answers are kept
+    assert len(made) == len(closes) - 2
 
 
 def test_the_filter_forbids_a_buy() -> None:
