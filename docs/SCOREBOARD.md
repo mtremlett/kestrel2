@@ -1503,3 +1503,12 @@ touch the same lines. A session the operator starts himself appends to the table
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3246 RUNGS rungs-agate-percent: the A-GATE judged as 0.0427% a day of CAPITAL, the set summed on the desk's one capital. |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3255 RUNGS rungs-stop-rules-desk-atr: the stop study and hand signals read the desk's one ATR; the second copy deleted (net -2 lines). |
 | 2026-12-05 | 7 of 7 | - | - | - | - | green | #3283 DATA data-ibkr-capacity step: floor round asks all polled lines, his ten included; no product change.
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3261 RUNGS rungs-trawl-rows-trend: his RSI_TREND_50 row lands; four of six trend rows trade. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3272 RUNGS rungs-trawl-rows-trend: EMA_PULLBACK_RECLAIM lands at 135 trials; five of six trend rows trade. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3285 RUNGS rungs-tests-follow-rates step 1: holding, stress, ladder_spec and market's rider follow the rates; market pair, golden remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3288 RUNGS rungs-desk-step-quick: the desk engine steps a bar building nothing; the RSI's growing digits remain. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3305 RUNGS rungs-montecarlo-flat: a Monte Carlo pass's peak memory flat as the grid doubles (6 MB over 127,374 jobs, was ~6 GB). |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3315 RUNGS rungs-desk-step-quick: the RSI holds 40 digits, exact or loud in every decision. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3309 RUNGS rungs-epon-two-hours: EPON's 1.2 GB results file compacted at each start and read once by key; unchanged cells never re-run. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3317 RUNGS rungs-paid-edge-any-cost: the known-answer paid edge holds at 1, 2, 4 and 5 times today's cost rates. |
+| 2026-12-05 | 7 of 7 | - | - | - | - | green | #3329 RUNGS rungs-tests-follow-rates: the planted edges hold at doubled cost rates; market pair and golden remain. |
