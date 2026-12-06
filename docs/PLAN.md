@@ -2734,7 +2734,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       at its start a ladder run writes its planned cell count beside its results (one line: run id, sha, cells
       planned), so the runner's watch reads cells written against cells planned and an ETA, never a guess. Waits for
       the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
-      {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; waits: 2026-12-10; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
+      {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
 
 **The rung audit** (his Sat 5 Dec 21:5x via chat 506: "investigate why epon returned no winners. check if the rungs are faulty ... if not then fix"; a bold line, never a heading: a lane's book ends at its next `##`, so a `####` here hid these 12 boxes from the runner and test_lanes, O314 735).
 Each box below is one defect a blind Opus audit found, with its evidence in the audit reports (side-session-notes of
@@ -3038,13 +3038,22 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
       Drive: three green PRs land in consecutive passes, none waits on a clock
       {id: runner-train-no-wait; files: runner:train.py, drives:drive_approvecarried.py, drives:drive_trainnowait.py; check: drives:drive_trainnowait.py}
-- [ ] **A chained box starts on its predecessor's green branch, and no carry ever starts** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
+- [ ] **A chained box starts on its predecessor's green branch** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
       runner-one-session-landed is ticked, yet on 4 Dec 155 runs ended handed, 3 landed, and carries still start
       (MONEY-s1 carry money-zoo-stops 16:18): the session that opened a PR stays to landed; slots.take never starts a
       carry. Drive: a planted chain of two has its second session within one pass of the first PR going green; a
       handed PR gets no carry
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
-      {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
+      Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322, his 08:5x 'focus on ... the speed-up cards'): set aside after
+      three runs ended BLOCKED (run 5 Dec 14:52: the after: test lives in governor.box_why, unclaimed; nothing stopped the
+      train landing a stacked PR before its predecessor). The 'no carry' half is dropped: G46 (coordinator 739, 6 Dec
+      04:1x) rules that a PR back red from the train IS its lane's carry, live since O316/O318. What is left: governor
+      counts a box whose after: names a box with a green handed PR as startable, slots records that PR's branch and the
+      session's worktree starts from it, the train never takes a stacked PR before its predecessor merges, and on that
+      merge the stacked PR is brought up to date with main. runner.py and slots.py are over the 400-line cap: each line
+      added is paid for in the same file. Drive: a planted chain of two has its second session within one pass of the
+      first PR going green, and the train refuses the second while the first is open
+      {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stacked.py; after: runner-review-seconds; check: drives:drive_stacked.py}
 - [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
       30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
@@ -3063,7 +3072,12 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
       of opening, a planted docs PR none
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
-      {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
+      Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322): set aside after two runs ended BLOCKED (run 5 Dec 17:17: a
+      review starts only in runner.landings() once the check is green, runner.py unclaimed, and drive_reviewnow expects a
+      Sonnet review on lab/sweep.py). Now claimed: runner.landings() starts the review while the check is pending and
+      prices the Ticks check only once it is green; reviewer.review() posts a mechanical 'Blind review: APPROVE <head>'
+      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's lab/sweep.py case follows that rule
+      {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome
