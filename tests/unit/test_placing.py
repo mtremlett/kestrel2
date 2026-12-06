@@ -166,7 +166,7 @@ def test_a_cancel_not_confirmed_whole_is_an_error(monkeypatch: pytest.MonkeyPatc
     assert sent == [ACCOUNT, CANCELS, ACCOUNT] * 2
 
 
-def test_a_cancel_already_pending_is_sent_nothing_and_not_named_cancelled(
+def test_a_cancel_already_pending_is_named_waiting_never_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pending = _account([HELD], *_order("5", "BUY MKT", "zoo-MSTR", "PendingCancel"))
