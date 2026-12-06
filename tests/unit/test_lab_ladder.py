@@ -202,7 +202,7 @@ def test_each_cell_is_judged_on_every_rung_and_kept_with_its_reasons_and_trials(
         "shuffle": "THIN",
     }
     assert (won["answer"], won["every"], lost["answer"]) == ("THIN", False, "FAIL")
-    assert lost["rungs"]["first"][0] == lost["rungs"]["market"][0] == "FAIL"
+    assert (lost["rungs"]["first"][0], lost["rungs"]["market"][0]) == ("FAIL", "DOUBT")
     assert won["unrun"] == {}  #: no rung module is off the path
     assert won["rungs"]["reproduce"][1].startswith("no author's figure: judged on determinism")
     assert won["rungs"]["plateau"][1].startswith("NOT APPLICABLE: breakout_20_10")
