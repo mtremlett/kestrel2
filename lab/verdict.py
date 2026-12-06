@@ -480,8 +480,8 @@ def shuffled(
     """The shuffle rung, run last and only on a trial that passed every rung it waits on
     (BEFORE_SHUFFLE, no soft rung among them): any other is given the least of their answers and
     told it was not run, since a shuffle costs a hundred runs; `graded` (EASED) runs it on every
-    trial that reaches it. A trial short of a rung it waits on (the folds, behind an author's
-    result) has no verdict to shuffle."""
+    trial that reaches it. A trial of under two trades has no share and answers THIN; one short
+    of a rung it waits on (the folds, behind an author's result) has no verdict to shuffle."""
     before = {name: rungs[name][0] for name in BEFORE_SHUFFLE if name in rungs}
     if len(before) < len(BEFORE_SHUFFLE):
         return None
@@ -492,6 +492,8 @@ def shuffled(
             f"rung before it, and {name} answered {least.name}"
         )
     share = shuffle.share(c, own, settings, pounds, made)
+    if share is None:  #: no standard errors to beat: THIN, as its first rung, never a FAIL (O314)
+        return Answer.THIN, "not run: under two trades, it has no standard errors to shuffle"
     return (
         Answer.PASS if share <= shuffle.SHARE else Answer.FAIL,
         f"{shuffle.SHUFFLES} shuffles of its days, its share among them {shuffle.said(share)}; "
