@@ -56,6 +56,8 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
+from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
+from desk.incidents.one_line_stops import one_line_stops
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -723,3 +725,27 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
+    and a fill for a line the book does not know are each named once; every other line trades,
+    and without the naming the promise is red."""
+    nights: set[int] = set()
+
+    def lived(life: Any, on: date) -> str | bool:
+        """One night, noting which of the three it was."""
+        hurt = one_line_stops(life, on)
+        nights.add((life.seed + on.toordinal()) % 3 if hurt else -1)
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((STOPPED, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(STOPPED in broken for broken in run.broken)
+    assert {0, 1, 2} <= nights
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(STOPPED in broken for broken in red.broken)
