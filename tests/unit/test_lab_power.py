@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from itertools import pairwise
+from pathlib import Path
 
 from test_lab_ladder import AAPL, NOISE, SPY, _door
 from test_lab_rung import _walk
@@ -77,3 +78,13 @@ def test_a_delayed_edge_is_lost_to_the_rule_as_its_lag_grows() -> None:
     ]
     edge, *late = seen
     assert late[0] < 0.2 * edge and max(late) < 0.7 * edge, seen
+
+
+def test_a_stop_is_named_by_its_answer_and_a_refused_bar_is_withheld_never_met() -> None:
+    """A basket the yearly stop held back is 'stop', whatever hard gate is short beside it; a
+    FAIL names its gates; a control whose calibration was refused counts as a bar withheld."""
+    short = {"first": ["PASS", ""], "folds": ["WEAK", ""], "stress": ["PASS", ""]}
+    assert power.held_back({"answer": "STOP", "rungs": short}) == "stop"
+    assert power.held_back({"answer": "FAIL", "rungs": short}) == "folds"
+    refused = {"control": "edge", "target": 1.2, "bar": ("least", 0.8), "met": None, "refused": "x"}
+    assert "SET POWER: 0 of 1 retail bars met (1 withheld)" in power.said([refused], Path("p"))

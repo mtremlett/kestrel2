@@ -195,9 +195,9 @@ def judged(world: World, make: Make, go: Go) -> tuple[str, str]:
 
 def held_back(row: dict[str, Any]) -> str:
     """What kept a basket back, by `verdict.basket_answer`'s rule: each hard gate and the stress
-    short of PASS, joined; where none is, its answer (STOP, FAULT or the scorecard's)."""
-    if row["answer"] in WENT:
-        return "none"
+    short of PASS, joined; a STOP or FAULT, or with none short the scorecard's, by its answer."""
+    if row["answer"] in (*WENT, "STOP", "FAULT"):  #: said only where it would earn INCUBATE
+        return "none" if row["answer"] in WENT else row["answer"].lower()
     said = {name: answer for name, (answer, _) in row["rungs"].items()}
     short = [name for name in (*verdict.HARD, "stress") if said.get(name, "PASS") != "PASS"]
     return "+".join(short) or row["answer"].lower()
@@ -213,9 +213,8 @@ def curve(world: World, controls: Sequence[Control], go: Go) -> list[dict[str, A
             try:  #: a refusal refuses its control, never the set
                 push, seen = found.get(control.target) or calibrate(world, control.target)
             except Refused as why:
-                rows.append(
-                    {"control": control.name, "target": control.target, "refused": str(why)}
-                )
+                named = {"control": control.name, "target": control.target, "bar": control.bar}
+                rows.append(named | {"met": None, "refused": str(why)})  #: a bar withheld
                 continue
             found[control.target] = (push, seen)
             if control.lag:  #: measured at its own lag, never the calibrated figure
@@ -247,8 +246,8 @@ def _row(
 
 
 def said(rows: Sequence[dict[str, Any]], record: Path) -> str:
-    """A line a control, and the closing `SET` line for his phone: the bars met, those a FAULT
-    withheld, and whether every delayed copy's share fell below the edge's own, never on a tie."""
+    """A line a control, and the closing `SET` line for his phone: the bars met, those withheld
+    (a FAULT or refused), and whether every delayed copy's share fell below the edge's, no tie."""
     out = [
         f"{r['control']} {r['target']}: REFUSED, {r['refused']}"
         if "refused" in r
