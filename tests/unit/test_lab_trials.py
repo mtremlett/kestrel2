@@ -209,7 +209,7 @@ def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> No
 def test_a_fold_is_never_a_trial_of_its_rules_family(register: Path) -> None:
     #: O314: an old register's "fold n of 2" (about 2,130 a rule) is no trial (his 15 Nov), a line
     #: asked from the set's start and judged from its first bar is one look, never two
-    rule, later = FIVE[0].strategy, trials.name(replace(FIVE[0], start=date(2013, 1, 2)))
+    rule, later = FIVE[0].strategy, trials.name(replace(FIVE[0], start=date(2021, 1, 4)))
     lines = (NAMES[0], trials.name(Cell(rule, NVDA, DAY, END)))  #: NVDA's folds alone
     folds = [f"{line}, fold {k} of 2" for line in lines for k in (1, 2)]
     trials.enter(register, ASKED, [NAMES[0], later, *folds, f"{rule}[entry.n=10]"])
