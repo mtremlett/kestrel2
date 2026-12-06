@@ -2814,7 +2814,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [ ] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
+- [x] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
       "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ...
       make sure the tests reflect this and are not too strict ... do it right, with tests ... telegram me when done"). A ladder
       set `power` (lab/power.py, one module, registered in the lane's manifest as every new module is) judges CONTROLS through the whole ladder as EPON
