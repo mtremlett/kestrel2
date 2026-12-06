@@ -166,12 +166,12 @@ def test_a_cancel_not_confirmed_whole_is_an_error(monkeypatch: pytest.MonkeyPatc
     assert sent == [ACCOUNT, CANCELS, ACCOUNT] * 2
 
 
-def test_a_cancel_already_pending_is_named_waiting_never_refused(
+def test_a_cancel_already_pending_is_sent_nothing_and_not_named_cancelled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pending = _account([HELD], *_order("5", "BUY MKT", "zoo-MSTR", "PendingCancel"))
-    sent = _gateway(monkeypatch, pending)  # its cancel is asked: none is sent, none refused
-    assert _paper().cancel() == ("zoo-MSTR",) and sent == [ACCOUNT]
+    sent = _gateway(monkeypatch, pending)  # asked already: none sent or named
+    assert _paper().cancel() == () and sent == [ACCOUNT]
 
 
 SALE, SOLD, OUT = Sale(ID, IITU, 26, DATED), _but(BOUGHT, 18, "SLD"), replace(FILL, quantity=-26)
