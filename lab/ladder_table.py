@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
 
 from desk import keeper
 from desk.lines import LINES
@@ -40,11 +39,10 @@ def publish(
     `judged` is its cells, rules and survivorship notes, of `lines` lines."""
     todo, rules, notes = judged
     last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
-    kept = [last.get(tuple(batch.row(c))) for c in todo]
-    if None in kept:  #: no table of cells never judged: older rows would stand as this pass
+    todo, rules, rows, short = _whole(todo, rules, [last.get(tuple(batch.row(c))) for c in todo])
+    if not rules:  #: no table of cells never judged: older rows would stand as this pass
         return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
     count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
-    rows = [cast(verdict.Row, row) for row in kept]
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
     if verdict.EASED:  #: easing 2: each rule's lines also judged pooled, one basket a rule
         rows += baskets(bars, pounds, todo, rules, plan)
@@ -60,7 +58,21 @@ def publish(
     said += "" if shown else NL + stop[-1]
     passed = sum(any(map(verdict.goes, mine)) for mine in verdict.by_rule(rows, rules).values())
     last_line = f"SET {plan.tag}: {len(rules)} rules, {passed} passed, table {table}"
-    return f"{counts}\n{said}\n{tapes_held(home)}\n{last_line}"
+    return NL.join([counts, said, tapes_held(home), *short, last_line])
+
+
+def _whole(
+    todo: Sequence[Cell], rules: Sequence[str], kept: Sequence[verdict.Row | None]
+) -> tuple[list[Cell], list[str], list[verdict.Row], list[str]]:
+    """The cells, rules and kept rows of each rule whose lines are all judged (O314: a set cut
+    short still tables, and baskets, each rule it finished), and a line naming those not yet."""
+    left = {c.strategy for c, row in zip(todo, kept, strict=True) if row is None}
+    pairs = [(c, row) for c, row in zip(todo, kept, strict=True) if row is not None]
+    mine = [(c, row) for c, row in pairs if c.strategy not in left]
+    whole = [rule for rule in rules if rule not in left]
+    named = ", ".join(rule for rule in rules if rule in left)
+    short = [f"cut short: {len(whole)} of {len(rules)} rules judged whole, {named} not yet"]
+    return [c for c, _ in mine], whole, [row for _, row in mine], short if left else []
 
 
 def _authors(rules: Sequence[str]) -> list[str]:

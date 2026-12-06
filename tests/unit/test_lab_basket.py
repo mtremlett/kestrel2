@@ -3,6 +3,7 @@ its retail rung beside the market, on known answers worked by hand (R-RUNNER-229
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -14,7 +15,7 @@ from test_lab_rung import FREE, POUND, _bars
 
 from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK
-from lab import basket, ladder, rung, verdict
+from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict
@@ -28,6 +29,7 @@ SHARP = (Decimal("0.05"), Decimal("0.01")) * 6
 #: 12 gains alternating 5% and -1%: pooled, a yearly Sharpe of 1.25 and a deflated one of 0.95
 CALM = (Decimal("0.05"), Decimal("-0.01")) * 6
 RULE = "breakout_20_10"
+NL = chr(10)
 
 
 def _line_verdict(symbol: str, gains: tuple[Decimal, ...] = SHARP) -> Verdict:
@@ -120,6 +122,29 @@ def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
     assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
     own = set(basket.asked()) - set(basket.handed())
     assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
+
+
+def test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O314: EPON, ended after 20 of ~30 rules, judged no basket; a set cut short still writes
+    the table of each rule whose lines are all judged, its basket beside them, the rest named."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    ladder.run(tmp_path, door, {}, done)
+    cut = [*done, *(replace(c, strategy="trend_50_200") for c in done)]
+    rules = [RULE, "trend_50_200"]
+    said = ladder_table.publish(tmp_path, door, {}, (cut, rules, ()), "n", ladder.FIRST, 2)
+    assert (
+        "cut short: 1 of 2 rules judged whole, trend_50_200 not yet" + NL + "SET 1: 1 rules" in said
+    )
+    table = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))
+    (mine,) = table["rules"]
+    assert mine["rule"] == RULE and [c["cell"][1] for c in mine["cells"]][-1] == "BASKET"
+    assert (
+        ladder_table.publish(tmp_path, door, {}, (cut[2:], rules[1:], ()), "n", ladder.FIRST, 2)
+        == "n"
+    )
 
 
 @pytest.fixture
