@@ -128,23 +128,23 @@ def test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """O314: EPON, ended after 20 of ~30 rules, judged no basket; a set cut short still writes
-    the table of each rule whose lines are all judged, its basket beside them, the rest named."""
+    the table of each rule whose lines are all judged, its basket charged a look for each rule
+    not yet judged (B6), the rest named; a rule with no cell is never the whole of a cut set."""
     monkeypatch.setattr(verdict, "EASED", True)
     door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
     ladder.run(tmp_path, door, {}, done)
     cut = [*done, *(replace(c, strategy="trend_50_200") for c in done)]
     rules = [RULE, "trend_50_200"]
     said = ladder_table.publish(tmp_path, door, {}, (cut, rules, ()), "n", ladder.FIRST, 2)
-    assert (
-        "cut short: 1 of 2 rules judged whole, trend_50_200 not yet" + NL + "SET 1: 1 rules" in said
-    )
-    table = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))
-    (mine,) = table["rules"]
-    assert mine["rule"] == RULE and [c["cell"][1] for c in mine["cells"]][-1] == "BASKET"
-    assert (
-        ladder_table.publish(tmp_path, door, {}, (cut[2:], rules[1:], ()), "n", ladder.FIRST, 2)
-        == "n"
-    )
+    short = "CUT SHORT: 1 of 2 rules judged whole, trend_50_200 not yet"
+    assert short + NL + "SET 1: 1 rules" in said
+    sets = tmp_path / "ladder" / "sets"
+    assert f"## {short}" in (sets / "1.md").read_text("utf-8")
+    (mine,) = json.loads((sets / "1.json").read_text("utf-8"))["rules"]
+    pooled = mine["cells"][-1]
+    assert mine["rule"] == RULE and (pooled["cell"][1], pooled["trials"]) == ("BASKET", 2)
+    none = (cut[2:], ["trend_50_200", "no_cell"], ())
+    assert ladder_table.publish(tmp_path, door, {}, none, "n", ladder.FIRST, 2) == "n"
 
 
 @pytest.fixture
