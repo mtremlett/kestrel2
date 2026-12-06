@@ -17,9 +17,10 @@ again and simulates nothing.
 
 BY THE WEATHER (REG-01, `lab/weather.py`). `by_weather` cuts the same priced trades not at a
 day but by the trend state of the day each was bought: `up` and `down` are each judged alone,
-by the same rule, and both must pass. A trade bought while the weather is still `warming` has
-no regime yet and is left out; a day the weather never named is a fault, not a guess. Each
-state is GRADED (`graded`, L19): thirty trades a state cannot prove a real edge in both (a t of
+by the same rule, and every state the rule traded in must pass. A state it never traded in is
+left out: a long-only breakout buys no down days, and one regime is enough for it (O314); none
+traded is THIN. A trade bought while the weather is still `warming` has no regime yet and is
+left out; a day the weather never named is a fault, not a guess. Each state is GRADED (`graded`, L19): thirty trades a state cannot prove a real edge in both (a t of
 3 over 60 trades is about 2.1 in each), so a state of enough trades short of T_PASS is DOUBT,
 and only one T_PASS standard errors below nothing FAILS; the verdict scores the rung soft
 (MAX_WEAK), and a power case in its tests holds that fair.
@@ -65,9 +66,9 @@ class Regimes:
         return self.answer is Answer.PASS
 
 
-def decide(first: Answer, second: Answer) -> Answer:
-    """The rung's one rule: the least of the two windows' answers, so both must pass."""
-    return min(first, second)
+def decide(*answers: Answer) -> Answer:
+    """The rung's one rule: the least of the answers, so every one must pass; none is THIN."""
+    return min(answers, default=Answer.THIN)
 
 
 def graded(window: Verdict) -> Answer:
@@ -124,9 +125,19 @@ class Weathered:
 
     @property
     def answer(self) -> Answer:
-        """The same rule over the two states: both must pass. A state the rule never traded in
-        is too thin to say (the weather's fault, not the rule's), never a FAULT."""
-        return decide(*(graded(v) if v.trades else Answer.THIN for v in (self.up, self.down)))
+        """The same rule over the states the rule traded in: each must pass. A state it never
+        traded in is left out (a long-only rule buys no down days), never a FAULT or THIN."""
+        return decide(*(graded(v) for v in (self.up, self.down) if v.trades))
+
+    def words(self) -> str:
+        """The answer's reason: each state's graded answer, as decided on."""
+        up, down = (graded(v).name if v.trades else "none, left out" for v in (self.up, self.down))
+        if self.up.trades and self.down.trades:
+            return f"up days {up} on {len(self.up.trades)} trades, down days {down} on " + (
+                f"{len(self.down.trades)}; both must pass"
+            )
+        told = (f"{up} on {len(self.up.trades)} trades" if self.up.trades else up, down)
+        return f"up days {told[0]}, down days {told[1]}; each state traded in must pass"
 
 
 def by_weather(
