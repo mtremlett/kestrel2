@@ -13,6 +13,7 @@ from pathlib import Path
 
 from desk import keeper
 from desk.lines import LINES
+from desk.store import Bar
 from lab import basket, batch, ladder, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
@@ -135,22 +136,24 @@ def baskets(
     behind: dict[str, tuple[Reproduction, ...]] = {}
     pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
     for rule in rules:
-        firsts, stresses, lines = [], [], []
+        held: dict[Cell, tuple[Verdict, Answer, Sequence[Bar]]] = {}  #: a proxy pooled once
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
+                if made in held:  #: its proxy's cell, pooled already
+                    continue
                 reproduced = _made(rule, behind, bars)
                 first = verdict.ready(made, own, pounds, reproduced)
-                firsts.append(first)
                 if not first.refused:
-                    stresses.append(verdict.stress_answer(made, own, pounds, reproduced))
-                    lines.append((made, own))
+                    stress = verdict.stress_answer(made, own, pounds, reproduced)
+                    held[made] = (first, stress, own)
             except FAILED:
                 continue
-        firsts = [first for first in firsts if not first.refused]
-        stressed = min(stresses, default=Answer.PASS)  #: the least of its lines' stress
-        if not firsts:
+        if not held:
             continue
+        firsts = [first for first, _, _ in held.values()]
+        stressed = min(stress for _, stress, _ in held.values())  #: the least of its lines'
+        lines = [(made, own) for made, (_, _, own) in held.items()]
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
         least = (stressed, "the least of its lines' stress")
         #: the folds and the stress are the rule's; the declared rungs read on the trades alone

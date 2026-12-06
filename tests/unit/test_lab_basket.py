@@ -143,6 +143,14 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
     assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
     bars = {one.name for one in rung.found()[0] if one.redrawn} | {"market", "shuffle"}
     assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
+    spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
+    door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
+    rates = {bar.day: Decimal("0.8") for bar in EDGE}
+    once, twice = (
+        ladder_table.baskets(door, rates, _set(*on), [RULE], ladder.FIRST)[0]
+        for on in ((spy,), (spy, vuag))
+    )
+    assert twice["trades"] == once["trades"] and twice["rungs"] == once["rungs"]
 
 
 def test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short(
