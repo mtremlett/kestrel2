@@ -57,14 +57,13 @@ at the night's rate and the open at the morning's, so that night's own move of t
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
-a part of the capital the strategy is given on the line: a fifth of the account (his words), one
-of its holdings. Against the whole account nothing could breach it, a line's whole position being
-a fifth (O314). A 3x line's gap takes thrice a plain one's share of each pound it holds, but the
-desk holds a third of the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the
-sizing, never twice. `Stressed.judged` passes it at or under, fails it above, naming the scenario,
-the pounds and the limit. Nothing tested gives THIN, never a pass, and nor does a gap within the
-limit with every episode untested: untested is not survived. Five holdings hit together lose as
-much each. A scenario the rule gained in reads as a cost under nothing.
+a part of the capital the strategy is given: `Stressed.judged` passes it at or under, fails it
+above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass,
+and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
+line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
+the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
+The figure is for the line alone in the book as the first rung prices it. Five holdings hit
+together lose as much each. A scenario the rule gained in reads as a cost under nothing.
 """
 
 from __future__ import annotations
@@ -127,7 +126,7 @@ class Gap:
 @dataclass(frozen=True)
 class Stressed:
     verdict: Verdict  #: the first rung's on the whole window, whose trades these are
-    capital: Decimal  #: pounds the line is given: one of the account's holdings
+    capital: Decimal  #: the one capital number the trades were sized from
     episodes: tuple[Replay, ...]  #: every one of EPISODES, in its order
     gap: Gap | None  #: None where no judged trade was held a night
 
@@ -204,8 +203,7 @@ def judge(
             for episode in EPISODES
         )
         gap = _gap(verdict.trades, read, window.line, rates)
-        given = settings.capital / settings.holdings
-    return Stressed(verdict, given, replays, gap)
+    return Stressed(verdict, settings.capital, replays, gap)
 
 
 def _replay(

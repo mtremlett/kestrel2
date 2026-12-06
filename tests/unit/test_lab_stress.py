@@ -89,7 +89,7 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
     sold = Decimal("1797.12")
     made = sold - 2112 - _charged(Decimal("2054.40"), sold, stopped=True).total
     assert (may.episode.name, may.trades, may.made) == (MAY, (trade,), made)
-    assert found.worst == -made / 2_000 and found.verdict.answer is Answer.THIN
+    assert found.worst == -made / 10_000 and found.verdict.answer is Answer.THIN
     #: a dollar line: each close and each fill at its own day's rate, the dollar's move in it
     _marked(_stress(bars, "AAPL", _rates(bars)), bars, _rates(bars))
     for late in range(-4, 5):  #: bought or sold before it, on its first day, its last, after
@@ -104,7 +104,7 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
         assert found.episodes[0].trades and found.episodes[0].made, "the 2008 crash, traded"
         assert found.gap is not None and found.worst is not None
         costs = [found.gap.lost, *(-replay.made for replay in found.episodes if replay.made)]
-        assert found.worst == max(costs) / 2_000 > 0
+        assert found.worst == max(costs) / 10_000 > 0
 
 
 def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -> None:
@@ -147,27 +147,27 @@ def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -
 
 
 def test_the_worst_scenario_is_judged_against_a_fifth_of_the_capital() -> None:
-    found = _stress(_flash())  #: the line is given a fifth of the 10,000: 400 is its limit
-    assert Decimal("0.2") == stress.STRESS_LIMIT and found.capital == 2_000
+    found = _stress(_flash())
+    assert Decimal("0.2") == stress.STRESS_LIMIT and found.capital == 10_000
 
     def lose(pounds: int) -> Stressed:
         crash = replace(found.episodes[3], made=Decimal(-pounds))
         return replace(found, episodes=(*found.episodes[:3], crash), gap=None)
 
-    assert lose(390).judged()[0] is Answer.PASS
-    answer, why = lose(410).judged()
+    assert lose(1900).judged()[0] is Answer.PASS
+    answer, why = lose(2100).judged()
     assert answer is Answer.FAIL and why == (
-        f"worst: {CRASH} lost 410.00 pounds; the limit is 400.00; untested: {GFC}, {AUGUST}"
+        f"worst: {CRASH} lost 2,100.00 pounds; the limit is 2,000.00; untested: {GFC}, {AUGUST}"
     )
-    assert lose(400).judged()[0] is Answer.PASS
+    assert lose(2000).judged()[0] is Answer.PASS
     assert replace(found, episodes=(), gap=None).judged()[0] is Answer.THIN
 
 
 def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones() -> None:
     """A 3x line's gap takes thrice a plain one's share of each pound it holds; the desk holds a
-    third of the pounds of it, so in pounds of the line's capital, a fifth of the account, both
-    lose alike, within the limit. With no episode tested a gap within the limit is THIN, never a
-    pass (untested is not survived); one past it still fails."""
+    third of the pounds of it, so in pounds both lose alike, within the limit. With no episode
+    tested a gap within the limit is THIN, never a pass (untested is not survived); one past it
+    still fails."""
     plain, geared = _stress(_flash()), _stress(_flash(), "3LGO")
     assert plain.gap is not None and geared.gap is not None and plain.capital == geared.capital
 
@@ -181,7 +181,9 @@ def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones() -> None:
         assert alone.untested == (GFC, MAY, AUGUST, CRASH) and alone.gap is not None
         answer, why = alone.judged()
         assert answer is Answer.THIN and why.startswith("worst: only the gap was tested"), why
-        assert replace(alone, gap=replace(alone.gap, lost=Decimal(401))).judged()[0] is Answer.FAIL
+        assert (
+            replace(alone, gap=replace(alone.gap, lost=Decimal(2_001))).judged()[0] is Answer.FAIL
+        )
 
 
 def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_worst_night() -> None:
