@@ -26,11 +26,12 @@ an edge that is there throughout it is nothing.
 THE RUNG PASSES a rule chosen in every split and losing in none: any two stretches of its
 history earn together. A poor stretch fails it only when it loses as much as the next worst
 earns, or more; gains that are all one stretch's always do. Earning on every two held out is being
-chosen on every four (two pairs), so the answer is decided out-of-sample: the choosing is in
-the probability reported, not in the pass.
+chosen on every four (two pairs) where no trade spans a cut, so the answer is decided
+out-of-sample: the choosing is in the probability reported, not in the pass.
 
 ITS STATED RATE (RATE) is 1 in 32, and exact for gains with no edge that are symmetric about
-nothing. It passes only when the two worst stretches sum above nothing; where each
+nothing where no trade spans a cut (one that does weighs in-sample in more splits). It passes
+only when the two worst stretches sum above nothing; where each
 stretch's sum is as likely above as below, whatever its size, and independent of the rest,
 that is all six above (1 in 64) or one below and the smallest of the six (1 in 64).
 IT IS NOT THE RATE OF LOPSIDED GAINS, AND ALONE THIS RUNG PUTS NO CEILING ON THEM. A rule with
@@ -68,7 +69,7 @@ from lab.cell import Key
 from lab.rung import Answer, Priced, Rung, Verdict
 
 STRETCHES, HELD_OUT = 6, 2  #: RATE is this pair's alone: change either and derive it again
-EMBARGO = 100  #: the days after a cut that are no stretch's: one in this many of the history's
+EMBARGO = 100  #: a trade bought this soon after a cut spans back: one in this many of the days
 RATE = Fraction(2, 2**STRETCHES)  #: the share of rules with no edge it passes, two held out
 
 
