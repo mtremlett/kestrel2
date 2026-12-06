@@ -107,8 +107,8 @@ def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         plan: Plan = ladder.FIRST,
     ) -> str:
         ladder_preflight.preflight(todo, make())
-        planned(home, plan, now(), len(todo))  #: a refused set writes nothing
-        return ladder_pool.run(home, make, pounds, todo, now, plan)
+        planned(home, plan, began := now(), len(todo))  #: a refused set writes nothing
+        return ladder_pool.run(home, make, pounds, todo, lambda: began, plan)  #: one run id
 
     return go
 
