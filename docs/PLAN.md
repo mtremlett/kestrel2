@@ -2045,7 +2045,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       looser, A3). Model: sonnet. Gate, written first: a long window's scores over a thousand fixture bars equal the
       desk's to the digit, and adding a bar does no work that grows with n (a counted-operations test, no wall clock)
       {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
-- [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
+- [x] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
       grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
       row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
       #3356, #3364), so it ran 80.1, 81.2 and 83.5 s on #3358, #3359 and #3377 (34-70 s before) and reddens PRs that
