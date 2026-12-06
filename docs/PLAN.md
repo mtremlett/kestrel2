@@ -2777,7 +2777,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
       {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
-- [ ] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
+- [x] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
       {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks, rungs-basket-handed, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
