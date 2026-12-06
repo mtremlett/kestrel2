@@ -24,8 +24,9 @@ out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among 
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
-ladder's spec writes it (`lab/ladder.py`). A year is an ordinary cell too: a trade still held at
-31 December is the first rung's, marked open there. A line with a day in its window that has no
+ladder's spec writes it (`lab/ladder.py`). Each line is judged once, over its whole window, and
+its daily marks split by calendar year: a trade held over New Year is marked in both, its sale and
+its costs counted once, on the day it was sold (O314). A line with a day in its window that has no
 pound rate is left out of the pool and named, never the rule's folds stopped (O314; DECISIONS
 15 Nov). An author's figure on file is handed on to every cell (`reproduced`), so a rule with
 one is folded like any other.
@@ -224,9 +225,11 @@ def pool(
             + _left(tuple(named.values()))
         )
 
+    marked = [_marks(c, bars, settings, rates, reproduced) for c, bars in cells]
+
     def year(y: int) -> Year:
-        inside = _stretch(cells, None, date(y - 1, 12, 31), settings, rates, reproduced)
-        out = _stretch(cells, date(y, 1, 1), date(y, 12, 31), settings, rates, reproduced)
+        inside = _stretch(marked, None, date(y - 1, 12, 31))
+        out = _stretch(marked, date(y, 1, 1), date(y, 12, 31))
         return Year(y, out[0], out[1], out[2], inside[2], _answer(out[1], out[2], out[3]))
 
     return Pooled(tuple(year(y) for y in range(first, last + 1)), tuple(named.values()))
@@ -283,35 +286,40 @@ def _unrated(c: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
     return None
 
 
-def _stretch(
-    cells: Sequence[tuple[Cell, Sequence[Bar]]],
-    start: date | None,
-    end: date,
+def _marks(
+    c: Cell,
+    bars: Sequence[Bar],
     settings: Settings,
     rates: Rates,
     reproduced: Sequence[Reproduction],
+) -> tuple[Cell, dict[date, Decimal], tuple[date, ...]]:
+    """The line judged once over its whole window: what it made each day of the window (a day
+    with nothing held, nothing), and the day each judged trade was bought."""
+    verdict = rung.judge(cell.run(c, bars), bars, settings, rates, reproduced)
+    read = cell.shown(c, bars)
+    marks = dict.fromkeys((bar.day for bar in read if bar.day >= c.start), Decimal(0))
+    marks.update(market.daily(verdict.trades, read, c.line, rates))
+    return c, marks, tuple(p.trade.bought for p in verdict.trades)
+
+
+def _stretch(
+    marked: Sequence[tuple[Cell, dict[date, Decimal], tuple[date, ...]]],
+    start: date | None,
+    end: date,
 ) -> tuple[int, int, Decimal | None, Decimal]:
-    """Lines pooled, judged trades, the mean day in standard errors, and the mean day, over
-    [start (each cell's own where None), end] with each line cut as an ordinary cell."""
+    """Lines pooled, trades bought, the mean day in standard errors, and the mean day, over
+    [start (each line's own where None), end]: each line's whole-window marks on those days."""
     gains: defaultdict[date, Decimal] = defaultdict(Decimal)
     lines = trades = 0
-    for c, bars in cells:
+    for c, marks, bought in marked:
         begin = c.start if start is None else max(start, c.start)
         stop = min(end, c.end)
-        if (start is not None and stop < end) or begin > stop:
+        if (start is not None and stop < end) or not any(begin <= d <= stop for d in marks):
             continue
-        if not any(begin <= bar.day <= stop for bar in bars):
-            continue
-        part = Cell(c.strategy, c.line, begin, stop)
-        verdict = rung.judge(cell.run(part, bars), bars, settings, rates, reproduced)
-        lines, trades = lines + 1, trades + len(verdict.trades)
-        for bar in cell.shown(part, bars):
-            if bar.day >= begin:
-                gains[bar.day] += Decimal(0)
-        for day, made in market.daily(
-            verdict.trades, cell.shown(part, bars), c.line, rates
-        ).items():
-            gains[day] += made
+        lines, trades = lines + 1, trades + sum(begin <= d <= stop for d in bought)
+        for day, made in marks.items():
+            if begin <= day <= stop:
+                gains[day] += made
     if not trades:
         return lines, 0, None, Decimal(0)
     with localcontext(ARITHMETIC):

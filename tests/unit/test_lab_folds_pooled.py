@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 from test_lab_rung import TEN_K, _walk
 
 from desk.lines import LINES
-from lab import cell, folds, reproduce
+from desk.strategy import ARITHMETIC
+from lab import cell, folds, market, reproduce, rung
 from lab.cell import Cell
 from lab.folds import Pooled
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
@@ -91,3 +92,20 @@ def test_two_lines_with_different_ends_fold_and_give_a_verdict() -> None:
     pooled = folds.pool(cells, TEN_K, DOLLARS, 4)
     assert [y.lines for y in pooled.years] == [2, 2, 1, 1]
     assert pooled.answer is not Answer.FAULT
+
+
+def test_a_trade_held_over_new_year_pays_its_sale_costs_once() -> None:
+    """O314: a year is the line's one whole-window judgement, its daily marks split by calendar
+    year; a trade held over New Year is marked in both, sold once on its real day with its costs,
+    never sold on paper at 31 December."""
+    bars = _walk(4, EDGE, days=YEAR * 3)
+    c = Cell(RULE, VUSA, bars[0].day, bars[-1].day)
+    (y,) = folds.pool([(c, bars)], TEN_K, DOLLARS, 1).years
+    trades = rung.judge(cell.run(c, bars), bars, TEN_K, DOLLARS).trades
+    assert any(p.held[0].year < y.year == p.held[1].year for p in trades), "one held into the year"
+    marks = market.daily(trades, cell.shown(c, bars), VUSA, DOLLARS)
+    with localcontext(ARITHMETIC):
+        want = rung.standard_errors(
+            [marks.get(b.day, Decimal(0)) for b in bars if b.day.year == y.year]
+        )
+    assert y.t == want and y.trades == sum(p.trade.bought.year == y.year for p in trades)
