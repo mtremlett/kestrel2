@@ -89,6 +89,7 @@ EASED = True
 HARD_FAILS = ("first", "reproduce", "stress")
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
+UNSHUFFLED = (Answer.FAULT, Answer.THIN)  #: a first rung too short of trades to shuffle
 #: THE ONE VERDICT RULE (R-RUNNER-435, L19), whether EASED or not: what a PASS is. The HARD gates
 #: (the after-cost mean, the deflated Sharpe, the out-of-sample folds, the shuffle) stop no line
 #: beyond HARD_FAILS and fail no basket (`basket_answer`: INCUBATE), yet must every one PASS for
@@ -480,12 +481,15 @@ def shuffled(
     """The shuffle rung, run last and only on a trial that passed every rung it waits on
     (BEFORE_SHUFFLE, no soft rung among them): any other is given the least of their answers and
     told it was not run, since a shuffle costs a hundred runs; `graded` (EASED) runs it on every
-    trial that reaches it. A trial short of a rung it waits on (the folds, behind an author's
-    result) has no verdict to shuffle."""
+    trial that reaches it but one whose first rung is UNSHUFFLED, which keeps the least answer, as
+    a trial of under two trades has no share to fail (O314). A trial short of a rung it waits on
+    (the folds, behind an author's result) has no verdict to shuffle."""
     before = {name: rungs[name][0] for name in BEFORE_SHUFFLE if name in rungs}
     if len(before) < len(BEFORE_SHUFFLE):
         return None
     name, least = min(before.items(), key=lambda one: one[1])
+    if before["first"] in UNSHUFFLED:  #: too few trades to judge: THIN, never a FAIL (O314)
+        graded = False
     if least is not Answer.PASS and not graded:
         return least, (
             f"not run: its {shuffle.SHUFFLES} shuffles are kept for a trial that passed every "

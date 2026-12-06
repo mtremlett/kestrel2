@@ -13,9 +13,10 @@ from test_lab_rung import POUND, TEN_K, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, reproduce, shuffle, tape, trials
+from lab import cell, reproduce, shuffle, tape, trials, verdict
 from lab.cell import Cell
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
+from lab.rung import Answer
 
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
 
@@ -141,8 +142,29 @@ def test_five_as_good_passes_the_sixth_fails_and_stops_there(
     assert shuffle.said(got) == share and asked[0] == runs
 
 
-def test_a_trial_of_under_two_trades_is_said_as_run_no_shuffles() -> None:
+def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O314: a trial of under two trades has no standard errors, so its share reads 1, a FAIL,
+    and the cell took it as its least hard answer (3,182 THIN cells). A trial its first rung
+    finds THIN (or FAULT) is not shuffled, graded or not: the rung keeps that answer."""
+    bars = _walk(1, 0.0, days=30)
+    c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
+    assert shuffle.share(c, bars, TEN_K, POUND, ()) == 1, "under two trades: no share to beat"
     assert shuffle.said(Decimal(1)) == "1 (under two trades: no shuffle run)"
+    monkeypatch.setattr(shuffle, "share", lambda *_: pytest.fail("a THIN trial shuffled"))
+    for first in verdict.UNSHUFFLED:
+        rungs = {name: (Answer.PASS, "") for name in verdict.BEFORE_SHUFFLE} | {
+            "first": (first, "")
+        }
+        for graded in (True, False):
+            got = verdict.shuffled(c, bars, TEN_K, POUND, rungs, (), graded)
+            assert got is not None and got[0] is first, (first, graded, got)
+            assert got[1].startswith("not run") and f"first answered {first.name}" in got[1]
+            failed = verdict.shuffled(
+                c, bars, TEN_K, POUND, rungs | {"folds": (Answer.FAIL, "")}, (), graded
+            )
+            assert failed is not None and failed[0] is min(first, Answer.FAIL), "a hard FAIL kept"
 
 
 def test_a_cells_shuffles_are_one_tape_read_back_with_no_simulation(
