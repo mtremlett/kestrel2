@@ -27,9 +27,9 @@ from lab.rung import Rates
 
 
 def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Bar]]]:
-    """Each line the set's cells read, its own (or its proxy's) and its market's, from its first
-    bar to the window's end, once, one at a time: the set runner's pre-flight (L20). A line whose
-    bars cannot be read is its cell's to say, as it does now."""
+    """Each line the set's cells read, its own (or its proxy's) and its market's, from the cell's
+    start to the own line's last bar by the window's end (`market.reach`), once, one at a time:
+    the set runner's pre-flight (L20). A line whose bars cannot be read is its cell's to say."""
     seen, asked = set[tuple[str, date, date]](), set[tuple[Line, date, date]]()
     for one in todo:
         if (one.line, one.start, one.end) in asked:  #: a line's window is read once, not per rule
@@ -41,10 +41,12 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
             held = bars(beside)
         except FAILED:
             continue
-        for line, read in ((c.line, own), (beside, held)):
-            if (line.symbol, c.start, c.end) not in seen:
-                seen.add((line.symbol, c.start, c.end))
-                yield Cell(c.strategy, line, c.start, c.end), read
+        if (to := market.reach(own, c.start, c.end)) is None:
+            continue  #: it reads no bar: its cell's to say
+        for line, read in ((c.line, own), (beside, held)):  #: both to the line's last bar read
+            if (line.symbol, c.start, to) not in seen:
+                seen.add((line.symbol, c.start, to))
+                yield Cell(c.strategy, line, c.start, to), read
 
 
 def preflight(todo: Sequence[Cell], bars: Bars) -> None:
@@ -79,7 +81,8 @@ def _named(one: Cell, bars: Bars, known: Named) -> str | None:
     except FAILED:
         return None  #: its bars cannot be read: its cell's to say, as it does now
     held = known.get(c.line.symbol, ())  #: the pre-flight's own window (`market.holes`)
-    lost = [day for day in market.holes(c.line, own, c.start, c.end) if day in held]
+    to = market.reach(own, c.start, c.end)
+    lost = [day for day in market.holes(c.line, own, c.start, to) if day in held] if to else []
     if not lost:
         return None
     said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"
