@@ -2741,7 +2741,7 @@ Each box below is one defect a blind Opus audit found, with its evidence in the 
 chat 506, `audit-*.md`). Each builder writes the named test first and sees it fail, then fixes at the source; an Opus
 blind review for each (A6.6, the ladder). The first two come first: EPON wrote 33,703 one-line rows and no basket
 row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is judged.
-- [ ] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
+- [x] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
       `ladder_table.publish` judges baskets only once every cell of the set is kept, so EPON, ended by hand after
       20 of ~30 rules, judged no basket at all and its "0 PASS" counts lines, which decide nothing. A cut-short run
       still writes the basket row of each rule whose lines are all judged. Model: sonnet.
