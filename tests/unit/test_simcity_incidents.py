@@ -723,3 +723,20 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_cancel_the_broker_holds_as_pending_never_stops_the_desk_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """5 December: Friday's zoo order listed PendingCancel, its second cancel refused (10148)."""
+    event = ((simcity_incidents.PENDING, simcity_incidents.pending_cancel),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    waiting = placing.GONE | {"Filled", "PendingCancel"}  #: the fix: pending is not working
+    monkeypatch.setattr(placing, "OVER", waiting)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.PENDING not in str(result.broken)
+    assert simcity_incidents.PENDING in result.census["day.run"]
+    monkeypatch.setattr(placing, "OVER", placing.GONE | {"Filled"})  #: that handling removed
+    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.PENDING in broken for broken in result.broken)
