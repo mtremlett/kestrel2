@@ -7,8 +7,8 @@ TEST and never evidence (canon B6), so a rule is not graded down for resembling 
 run on the cell's own bars and its days set beside the cell's. A day's return is the line's
 close-to-close move when the rule held after the close before, and nothing when it did not:
 the same for both, so the costs, a level and not a co-movement, do not enter. The cell's days
-are its judged trades' (the first rung's); a book rule that never held over the cell's window
-says nothing and is passed over.
+are its judged trades' (the first rung's), one still held to the window's end; a book rule
+that never held over the cell's window says nothing and is passed over.
 
 THE BARS (`docs/DECISIONS.md`, 26 Nov, before any EPON result): Pearson's correlation with the
 closest running rule above HALF_SHARED (0.70, about half its day-to-day swings already in the
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import localcontext
 
 import numpy as np
@@ -36,6 +37,7 @@ from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import cell, rulebook, rung
+from lab.cell import Trade
 from lab.rung import Answer, Rates, Rung
 
 #: The book's rules, by name: the desk's five (and, once the ladder promotes one, that rule).
@@ -72,6 +74,12 @@ def days(holding: Sequence[bool], bars: Sequence[Bar], first: int) -> NDArray[np
     return made
 
 
+def _holds(trade: Trade, day: date) -> bool:
+    """Whether the trade is held after the day's close; one still held at the window's end is
+    held to it, as the first rung marks it open and judges it (MARKED OPEN, his 29 Nov)."""
+    return trade.bought <= day and (trade.sold is None or day < trade.sold)
+
+
 def judge(first: rung.Verdict, bars: Sequence[Bar]) -> Fit:
     """The first rung's PASS, lowered where its days move with a running rule's past a bar."""
     if first.answer is not Answer.PASS:
@@ -81,7 +89,7 @@ def judge(first: rung.Verdict, bars: Sequence[Bar]) -> Fit:
     if cell.key(c, bars).data != first.key.data:
         raise ValueError(f"{c}: these bars did not make the first rung's verdict")
     trades = [p.trade for p in first.trades]
-    mine = [any(t.bought <= bar.day < t.sold for t in trades if t.sold) for bar in read]
+    mine = [any(_holds(t, bar.day) for t in trades) for bar in read]
     start = max(1, next(n for n, bar in enumerate(read) if bar.day >= c.start))
     ours = days(mine, read, start)
     if not ours.std() > 0:  #: no swing to set beside any rule: too little to judge (LAD-06)
