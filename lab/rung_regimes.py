@@ -20,8 +20,9 @@ day but by the trend state of the day each was bought: `up` and `down` are each 
 by the same rule, and every state the rule traded in must pass. A state it never traded in is
 left out: a long-only breakout buys no down days, and one regime is enough for it (O314); none
 traded is THIN. A trade bought while the weather is still `warming` has no regime yet and is
-left out; a day the weather never named is a fault, not a guess. Each state is GRADED (`graded`, L19): thirty trades a state cannot prove a real edge in both (a t of
-3 over 60 trades is about 2.1 in each), so a state of enough trades short of T_PASS is DOUBT,
+left out; a day the weather never named is a fault, not a guess. Each state is GRADED
+(`graded`, L19): thirty trades a state cannot prove a real edge in both (a t of 3 over 60
+trades is about 2.1 in each), so a state of enough trades short of T_PASS is DOUBT,
 and only one T_PASS standard errors below nothing FAILS; the verdict scores the rung soft
 (MAX_WEAK), and a power case in its tests holds that fair.
 
