@@ -787,7 +787,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
-- [ ] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
+- [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
       Sun 6 Dec 05:0x, pattern 26). The deep --full night of Sat 5 Dec (23:00, c81f36d5's parent) gave no verdict: it
       died at its 6 h limit inside `copy.deepcopy` (runner state/job-deep.err), and `desk/strategy.py`'s `_resumed` is
       main's one `deepcopy` in desk/ and lab/: every line, rule and day it copies the whole rule it keeps for tomorrow, so
@@ -2808,6 +2808,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
+- [ ] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
+      #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
+      named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
+      the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
+      coordinator 758 (Sun 6 Dec 13:3x, swarm rule: RUNGS idle, files free after #3434). Model: sonnet.
+      {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
 
 ## Phase 5 — the edge
 
