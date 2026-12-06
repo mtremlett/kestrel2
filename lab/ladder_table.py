@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
-from typing import cast
 
 from desk import keeper
 from desk.lines import LINES
+from desk.store import Bar
 from lab import basket, batch, ladder, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
@@ -40,14 +41,16 @@ def publish(
     `judged` is its cells, rules and survivorship notes, of `lines` lines."""
     todo, rules, notes = judged
     last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
-    kept = [last.get(tuple(batch.row(c))) for c in todo]
-    if None in kept:  #: no table of cells never judged: older rows would stand as this pass
+    whole, left = _whole(todo, rules, [last.get(tuple(batch.row(c))) for c in todo])
+    if not whole[1]:  #: only rules whose every cell is judged: older rows never stand as this pass
         return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
+    todo, rules, rows = whole
+    named = f"{len(rules)} of {len(rules) + len(left)} rules judged whole, {', '.join(left)}"
+    short = [f"CUT SHORT: {named} not yet"] if left else []  #: said in the table and the reply
     count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
-    rows = [cast(verdict.Row, row) for row in kept]
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
     if verdict.EASED:  #: easing 2: each rule's lines also judged pooled, one basket a rule
-        rows += baskets(bars, pounds, todo, rules, plan)
+        rows += baskets(bars, pounds, todo, rules, plan, len(left))
     sets = home / FOLDER / "sets"
     table = verdict.write_table(
         sets, plan.tag, plan.question, rows, rules, count, ladder.rungs_built()
@@ -55,12 +58,26 @@ def publish(
     withheld = [] if shown else ["", "## NOT PUBLISHED", "", *(f"- {line}" for line in stop)]
     with table.open("a", encoding="utf-8") as out:
         out.write("\n## Survivorship\n\n" + "".join(f"- {note}\n" for note in notes))
-        out.write(NL.join(_authors(rules) + withheld) + NL)
+        out.write(NL.join(_authors(rules) + withheld + [f"{NL}## {s}" for s in short]) + NL)
     said = survivorship_said(notes, lines)
     said += "" if shown else NL + stop[-1]
     passed = sum(any(map(verdict.goes, mine)) for mine in verdict.by_rule(rows, rules).values())
     last_line = f"SET {plan.tag}: {len(rules)} rules, {passed} passed, table {table}"
-    return f"{counts}\n{said}\n{tapes_held(home)}\n{last_line}"
+    return NL.join([counts, said, tapes_held(home), *short, last_line])
+
+
+def _whole(
+    todo: Sequence[Cell], rules: Sequence[str], kept: Sequence[verdict.Row | None]
+) -> tuple[tuple[list[Cell], list[str], list[verdict.Row]], list[str]]:
+    """The cells, rules and kept rows of each rule whose lines are all judged (O314: a set cut
+    short still tables, and baskets, each rule it finished; a rule with no cell only when none is
+    left), and the rules not yet judged whole."""
+    out = {c.strategy for c, row in zip(todo, kept, strict=True) if row is None}
+    mine = [(c, row) for c, row in zip(todo, kept, strict=True) if c.strategy not in out and row]
+    held = {c.strategy for c, _ in mine}
+    whole = [rule for rule in rules if rule not in out and (rule in held or not out)]
+    left = [rule for rule in rules if rule in out]
+    return ([c for c, _ in mine], whole, [row for _, row in mine]), left
 
 
 def _authors(rules: Sequence[str]) -> list[str]:
@@ -104,31 +121,48 @@ def condense(
 
 
 def baskets(
-    bars: Bars, pounds: Rates, todo: Sequence[Cell], rules: Sequence[str], plan: Plan
+    bars: Bars,
+    pounds: Rates,
+    todo: Sequence[Cell],
+    rules: Sequence[str],
+    plan: Plan,
+    unjudged: int = 0,
 ) -> list[verdict.Row]:
     """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
-    cannot be read or that the sizing refuses is left out), each basket one look among the set's
-    baskets, one a rule (L18: never every line the register ever held)."""
+    cannot be read or that the sizing refuses is left out), handed the rule's folds pooled over
+    those lines, their least stress and the rungs read on their pooled trades, each basket one look
+    among the set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never
+    every line the register ever held; B6: a set cut short charges the looks it has yet to take)."""
     behind: dict[str, tuple[Reproduction, ...]] = {}
-    pooled = list[tuple[str, list[Verdict], Answer]]()
+    pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
     for rule in rules:
-        firsts, stresses = [], []
+        held: dict[Cell, tuple[Verdict, Answer, Sequence[Bar]]] = {}  #: a proxy pooled once
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
+                if made in held:  #: its proxy's cell, pooled already
+                    continue
                 reproduced = _made(rule, behind, bars)
                 first = verdict.ready(made, own, pounds, reproduced)
-                firsts.append(first)
                 if not first.refused:
-                    stresses.append(verdict.stress_answer(made, own, pounds, reproduced))
+                    stress = verdict.stress_answer(made, own, pounds, reproduced)
+                    held[made] = (first, stress, own)
             except FAILED:
                 continue
-        firsts = [first for first in firsts if not first.refused]
-        stressed = min(stresses, default=Answer.PASS)  #: the least of its lines' stress
-        pooled += [(rule, firsts, stressed)] if firsts else []
+        if not held:
+            continue
+        firsts = [first for first, _, _ in held.values()]
+        stressed = min(stress for _, stress, _ in held.values())  #: the least of its lines'
+        lines = [(made, own) for made, (_, _, own) in held.items()]
+        folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
+        least = (stressed, "the least of its lines' stress")
+        #: the folds and the stress are the rule's; the declared rungs read on the trades alone
+        ran = (("folds", folded), ("stress", least), *basket.read_off(firsts))
+        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran)))
+    looks = len(pooled) + unjudged
     return [  #: charged the baskets the set judges, never a rule that gave none
-        basket.row(plan.tag, rule, firsts, len(pooled), stressed, _against(firsts[0], bars, pounds))
-        for rule, firsts, stressed in pooled
+        basket.row(plan.tag, rule, firsts, looks, stressed, _against(firsts[0], bars, pounds), ran)
+        for rule, firsts, stressed, ran in pooled
     ]
 
 

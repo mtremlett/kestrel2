@@ -8,7 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from desk.grimes import GRIMES, Chart, Mark, Trade, diverged
+from desk.grimes import GRIMES, Trade
+from desk.grimes_chart import Chart, Mark, diverged
 from desk.store import Bar
 from desk.strategy import Action, _run
 

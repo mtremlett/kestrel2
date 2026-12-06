@@ -29,8 +29,9 @@ day's gain once beta times the other's is taken away is the EXCESS.
 JUDGED BY ITS INTERVAL, NOT ITS SIGN. The rung passes a strategy whose mean excess a day is
 at least `rung.T_PASS` standard errors above nothing, the first rung's own bar, against the
 line and against the market: the whole of each confidence interval above nothing, not merely
-a figure that came out positive. A rule that times its line well is in for the rises and out
-for the falls: its excess is real, and it passes.
+a figure that came out positive; it fails one as far below, and between the two it is in DOUBT
+(`rung.band`). A rule that times its line well is in for the rises and out for the falls: its
+excess is real, and it passes.
 
 FAILING FAIRLY (LAD-06). Where the first rung found too few trades, or none, this rung has no
 more to judge and gives the first rung's answer, measuring nothing. A trade the first rung
@@ -83,7 +84,7 @@ class Against:
     days: int  #: the days counted; none where the first rung left nothing to judge
     line: Fit | None  #: against its own line simply held
     wide: Fit | None  #: against the market
-    answer: Answer  #: this rung's own: PASS or FAIL, or the first rung's THIN or FAULT
+    answer: Answer  #: this rung's own, banded (`rung.band`), or the first rung's THIN or FAULT
     fault: str = ""  #: where a counted day has no bar to set beside, the data fault, named
 
 
@@ -122,8 +123,7 @@ def judge(
         own = [float(made.get(day, Decimal(0))) for day in days[1:]]
         line = fit(own, _moves(c.line, read, rates, days))
         wide = fit(own, _moves(market, held, rates, days))
-    passed = min(line.t, wide.t) >= rung.T_PASS
-    return Against(verdict, market, len(own), line, wide, Answer.PASS if passed else Answer.FAIL)
+    return Against(verdict, market, len(own), line, wide, rung.band(min(line.t, wide.t)))
 
 
 def named(home: Path) -> Named:
@@ -142,14 +142,20 @@ def named(home: Path) -> Named:
         raise ValueError(f"{file}: {bad}, so no hole is named") from bad
 
 
+def reach(bars: Sequence[Bar], first: date, last: date) -> date | None:
+    """The last day a cell reads: its own line's last bar from first to last; None, it reads none.
+    Its market is read to this day too, never to its own last bar (rungs-market-one-window)."""
+    return max((bar.day for bar in bars if first <= bar.day <= last), default=None)
+
+
 def holes(line: Line, bars: Sequence[Bar], first: date, last: date) -> list[date]:
     """THE PRE-FLIGHT'S ONE WINDOW (rungs-epon-gaps): each hole, oldest first, from first, the
-    cell's start, to its last bar by last, by the one rule (`Line.holes`, which the greenkeeper
-    reads too): a line that begins after its window is short by its missing sessions. `gaps`
-    and the named holes (`ladder_preflight.holed`) both read it, so a hole one refuses the other
-    can name. A day with no rate of pounds is no hole: its cell names it (`_unrated`)."""
-    days = [bar.day for bar in bars if first <= bar.day <= last]
-    return line.holes(days, first, days[-1]) if days else []
+    cell's start, to last, the day its cell reads to (`reach`), by the one rule (`Line.holes`,
+    which the greenkeeper reads too): a line that begins after its window, or a market that ends
+    before its line, is short by its missing sessions. `gaps` and the named holes
+    (`ladder_preflight.holed`) both read it, so a hole one refuses the other can name. A day
+    with no rate of pounds is no hole: its cell names it (`_unrated`)."""
+    return line.holes([bar.day for bar in bars if first <= bar.day <= last], first, last)
 
 
 def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str, ...]:

@@ -317,6 +317,22 @@ def test_every_open_box_names_its_check() -> None:
     )
 
 
+def test_no_open_box_hides_outside_its_lanes_book() -> None:
+    """A box the runner cannot see is never handed out. A lane's book ends at its next `##`,
+    so a `####` inside it (5 Dec, O314) cut off 12 RUNGS boxes: the runner said 'nothing in
+    its book' all night. Every open box with a note sits in a lane's book, as the runner reads."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    seen = {
+        n[1] for boxes in _open_work(plan).values() for text in boxes if (n := NOTE.search(text))
+    }
+    hidden = [
+        (_box_fields(" ".join(m[3].split())).get("id") or ["?"])[0]
+        for m in ITEM.finditer(plan)
+        if m[2] == " " and (note := NOTE.search(" ".join(m[3].split()))) and note[1] not in seen
+    ]
+    assert not hidden, f"open boxes outside every lane's book (a heading cuts it short?): {hidden}"
+
+
 def test_every_ticked_box_names_a_test_that_exists() -> None:
     """A TICK IS ITS CHECK (chat 326, 28 Nov): a ticked box's `check:` names a test function
     this tree defines. paper-collect-callers (#2498) and paper-running-move (#2502) were ticked

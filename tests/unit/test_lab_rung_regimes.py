@@ -152,3 +152,16 @@ def test_power_case_a_real_edge_over_sixty_trades_is_never_failed_by_the_weather
     #: recorded: about a third PASS, the rest DOUBT, none FAIL; a state that lost fails
     assert Answer.FAIL not in said and 0.15 <= said.count(Answer.PASS) / 300 <= 0.6, said
     assert weathered(-1.0) is Answer.FAIL
+
+
+def test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days() -> None:
+    #: a breakout buys only in up weather: its down state is left out, never THIN on the whole;
+    #: the rung's words say the graded answers it decided on; a state traded in and lost fails
+    rng = random.Random(5)  # noqa: S311 - a repeatable test sample, not a secret
+    up = _priced(rng, 1.0, 40, 0)
+    said = rung_regimes.by_weather(KEY, up, dict.fromkeys((p.trade.bought for p in up), "up"))
+    assert said.answer is Answer.PASS and not said.down.trades, said.words()
+    assert said.words().startswith("up days PASS on 40 trades, down days none, left out")
+    lost = [*up, *_priced(rng, -1.0, 0, 40)]
+    labels = {p.trade.bought: "up" if p.trade.bought < CUT else "down" for p in lost}
+    assert rung_regimes.by_weather(KEY, lost, labels).answer is Answer.FAIL

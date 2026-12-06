@@ -649,6 +649,23 @@ def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that
     assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
 
 
+def test_a_cancel_refused_on_a_working_order_is_named_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """5 Dec, rehearsal: 10148 on a zoo order still listed working ended the drill."""
+    event = ((simcity_incidents.REFUSED_CANCEL, simcity_incidents.refused_cancel),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.REFUSED_CANCEL not in str(result.broken)
+    assert simcity_incidents.REFUSED_CANCEL in result.census["day.run"]
+    monkeypatch.setattr(
+        placing.Paper, "_cancelled", lambda _self, working: dict.fromkeys(working, "x")
+    )
+    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.REFUSED_CANCEL in broken for broken in result.broken)
+
+
 def test_the_locked_store_promise_holds_in_world_13(tmp_path: Path) -> None:
     """A world whose night falls on a day London keeps shut still has its round refused."""
     told: list[tuple[str, bool]] = []

@@ -7,6 +7,7 @@ line. `epon` is the set runner every eponymous set shares, its plan named by the
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -16,6 +17,7 @@ from typing import NamedTuple
 
 from desk.lines import LINES, Line
 from lab import (
+    cell,
     history_bars,
     ladder,
     ladder_pool,
@@ -82,6 +84,15 @@ def epon(
     return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
 
 
+def planned(home: Path, plan: Plan, began: datetime, cells: int) -> None:
+    """At a run's start, one line beside its results, `<stem>.planned.json`: its run id (the
+    start), the code it judges with (`cell.LOADED`) and its cells planned, so the runner's watch
+    reads cells written against cells planned (rungs-epon-planned-cells)."""
+    (folder := home / FOLDER).mkdir(parents=True, exist_ok=True)
+    line = {"run": began.isoformat(), "sha": cell.LOADED, "cells": cells}
+    (folder / f"{plan.stem}.planned.json").write_text(json.dumps(line) + "\n")
+
+
 def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
     """`run` on the pool, the bars made in each worker by `make`, after the same pre-flight as
     `ladder.run` (L20): a set whose bars have a gap refuses to start; a missing pound day is its
@@ -96,7 +107,8 @@ def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         plan: Plan = ladder.FIRST,
     ) -> str:
         ladder_preflight.preflight(todo, make())
-        return ladder_pool.run(home, make, pounds, todo, now, plan)
+        planned(home, plan, began := now(), len(todo))  #: a refused set writes nothing
+        return ladder_pool.run(home, make, pounds, todo, lambda: began, plan)  #: one run id
 
     return go
 

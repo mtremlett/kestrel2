@@ -138,8 +138,10 @@ def _held(row: Spec) -> tuple[variants.Variant, ...]:
     return tuple(v for v, quick in zip(made, sampled, strict=True) if quick or v.setting == own)
 
 
-def _hold(made: tuple[variants.Variant, ...]) -> None:
-    """Each variant held as the desk's engine holds it on every golden series, bar by bar."""
+def _hold(made: tuple[variants.Variant, ...]) -> int:
+    """Each variant held as the desk's engine holds it on every golden series, bar by bar; the
+    desk engine's steps it took, counted."""
+    steps = 0
     for label, raw in _series().items():  # the swinging volume of test_lab_fast, so volume trades
         bars = tuple(
             replace(b, volume=1000 + 900 * (k * 7 % 5 - 2) // 2) for k, b in enumerate(raw)
@@ -149,68 +151,30 @@ def _hold(made: tuple[variants.Variant, ...]) -> None:
             found, desk = fast.held(each.spec, shared).tolist(), _desk(each.spec, bars)
             apart = {k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b}
             assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
+            steps += len(desk)
+    return steps
 
 
-#: Each ranged row's share of the 80 s its variants are held in (rungs-variants-per-row): its worst
-#: of three runs on 6 Dec, 61-67 s in all (68 s on GitHub), the sum under 80 s (A3). A row not named
-#: shares what the named leave.
-SHARES = {
-    "donchian_channel_breakout": 0.6,
-    "connors_three_day_high_low": 0.6,
-    "connors_double_7": 0.6,
-    "williams_r": 0.6,
-    "donchian_fade_chop": 0.6,
-    "weekly_reversal_jegadeesh": 0.6,
-    "clenow_momentum": 11.8,
-    "weinstein_stage": 0.6,
-    "keltner_channel_trend": 1.0,
-    "connors_rsi2": 0.6,
-    "connors_percent_b": 6.3,
-    "faber_tactical": 0.5,
-    "kell_breakout": 0.6,
-    "bollinger_squeeze": 3.2,
-    "dual_momentum": 0.5,
-    "dan_zanger_breakout": 0.6,
-    "minervini_breakout": 0.8,
-    "raschke_swing": 0.5,
-    "demark_sequential": 0.5,
-    "darvas_box": 0.5,
-    "mansfield_rs_momentum": 0.5,
-    "ema_cross": 2.0,
-    "triple_ema_stack": 8.0,
-    "price_vs_ema_vs_time": 0.5,
-    "ema_pullback_reclaim": 12.3,
-    "rsi_trend_50": 3.2,
-    "rsi_momentum_ema": 15.0,
-    "donchian_breakout": 2.5,
-    "bb_squeeze_breakout": 3.5,
-}
+#: Each ranged row's bound in variants held, each on every golden series (6,160 bars): the desk
+#: steps it may take, counted, never a clock (rungs-variants-per-row, coordinator 743). A row not
+#: named holds at most EACH; all rows at most BOOK_HELD (744 on 6 Dec, 57 s on the PC, 87 s GitHub).
+HELD = {"donchian_channel_breakout": 12, "connors_percent_b": 27, "ema_cross": 55}
+HELD |= {"triple_ema_stack": 165, "price_vs_ema_vs_time": 11, "ema_pullback_reclaim": 135}
+HELD |= {"rsi_trend_50": 33, "rsi_momentum_ema": 135, "donchian_breakout": 27}
+EACH, BOOK_HELD, BARS = 9, 800, sum(len(bars) for bars in _series().values())
 
 
 def _ranged(book: dict[str, dict[str, object]]) -> list[str]:
     """The rows held to the desk: every one with ranges but Zweig's, judged on ratio bars by the
     desk alone, never the fast grid."""
-    return [
-        name for name, row in book.items() if "ranges" in row and name != "zweig_breadth_thrust"
-    ]
-
-
-def _shares(names: list[str]) -> dict[str, float]:
-    """Each row's seconds: its own in SHARES, or an even part of what the named leave of 80 s."""
-    new = [name for name in names if name not in SHARES]
-    spare = (80 - sum(SHARES[name] for name in names if name in SHARES)) / max(len(new), 1)
-    return {name: SHARES.get(name, spare) for name in names}
+    return [n for n, row in book.items() if "ranges" in row and n != "zweig_breadth_thrust"]
 
 
 @pytest.mark.parametrize("name", _ranged(BOOK))
 def test_every_variant_matches_the_desk_engine_before_it_is_judged(name: str) -> None:
-    begun = (
-        time.process_time()
-    )  # its own work: the cases run side by side, each worker's time apart
     made = _held(Spec.parse({"name": name, **BOOK[name]}))
-    _hold(made)
-    took, share = time.process_time() - begun, _shares(_ranged(BOOK))[name]
-    assert took < share, f"{name}: {len(made)} variants took {took:.1f} s, its share {share} s"
+    steps, bound = _hold(made), HELD.get(name, EACH) * BARS
+    assert steps <= bound, f"{name}: {len(made)} variants took {steps} desk steps, its {bound}"
 
 
 def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
@@ -218,7 +182,7 @@ def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
     held, book = list(mark.args[1]), {**BOOK, "planted": BOOK["ema_cross"]}
     assert held == _ranged(BOOK) and set(_ranged(book)) - set(held) == {"planted"}
     assert sum(len(_held(Spec.parse({"name": n, **BOOK[n]}))) for n in held) > 150
-    assert sum(_shares(held).values()) <= 80 and sum(_shares(_ranged(book)).values()) <= 80
+    assert sum(HELD.get(n, EACH) for n in _ranged(book)) <= BOOK_HELD and set(HELD) <= set(held)
 
 
 def test_a_big_row_is_held_on_its_corners_and_quick_sample(monkeypatch: pytest.MonkeyPatch) -> None:

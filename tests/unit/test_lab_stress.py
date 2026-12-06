@@ -163,6 +163,29 @@ def test_the_worst_scenario_is_judged_against_a_fifth_of_the_capital() -> None:
     assert replace(found, episodes=(), gap=None).judged()[0] is Answer.THIN
 
 
+def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones() -> None:
+    """A 3x line's gap takes thrice a plain one's share of each pound it holds; the desk holds a
+    third of the pounds of it, so in pounds both lose alike, within the limit. With no episode
+    tested a gap within the limit is THIN, never a pass (untested is not survived); one past it
+    still fails."""
+    plain, geared = _stress(_flash()), _stress(_flash(), "3LGO")
+    assert plain.gap is not None and geared.gap is not None and plain.capital == geared.capital
+
+    def share(gap: Gap) -> Decimal:
+        return gap.lost / (gap.trade.shares * 11)  #: of the pounds held at the night's close
+
+    assert Decimal("2.9") < share(geared.gap) / share(plain.gap) < Decimal("3.1")
+    assert abs(geared.gap.lost - plain.gap.lost) < plain.gap.lost / 20 < plain.capital / 5
+    early = _bars([10] * 20 + [10.4, 11, 11.5, 9.4, 9.4])  #: one trade, in early 2010
+    for alone in (_stress(early), _stress(early, "3LGO")):
+        assert alone.untested == (GFC, MAY, AUGUST, CRASH) and alone.gap is not None
+        answer, why = alone.judged()
+        assert answer is Answer.THIN and why.startswith("worst: only the gap was tested"), why
+        assert (
+            replace(alone, gap=replace(alone.gap, lost=Decimal(2_001))).judged()[0] is Answer.FAIL
+        )
+
+
 def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_worst_night() -> None:
     assert TENTH == stress.FALL
     bars = _flash()
