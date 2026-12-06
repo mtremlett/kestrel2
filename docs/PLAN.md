@@ -2756,7 +2756,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       no trial (his 15 Nov), counts a line asked under two windows as two looks, and an unreachable fallback can
       charge the whole register labelled as the family; `among` is required. Model: sonnet.
       {id: rungs-family-true-looks; files: lab/trials.py, lab/verdict.py, tests/unit/test_lab_trials.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_trials.py::test_a_fold_is_never_a_trial_of_its_rules_family}
-- [ ] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
+- [x] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
       pre-flight checks the market to the market's own last bar, the rung reads to the line's last bar, so a market
       one session short passes the pre-flight and every cell FAULTs (734 SPY rows of 13 Nov); and a result near
       nothing is FAIL with no DOUBT band, against `rung.band` (5,380 rows). Model: sonnet.
@@ -2767,7 +2767,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
       by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
-- [ ] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+- [x] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
       open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
       year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
       daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
@@ -2781,7 +2781,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
       {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks, rungs-basket-handed, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
-- [ ] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
+- [x] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
       first rung's FAIL while its text says the edge holds to 2x or more (5,362 rows); under 600 days CI skips the
       block redraw and its PASS does not say so. Model: haiku.
       {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
@@ -2795,20 +2795,20 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
       rule, which has no caller; its printed text contradicts its label (754 rows). One home (A1). Model: sonnet.
       {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin, rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
-- [ ] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
+- [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
       {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
-- [ ] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
+- [x] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
       {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
-- [ ] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+- [x] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
       you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
       the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
       edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [ ] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
+- [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
       named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by

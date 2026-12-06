@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import random
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -370,6 +371,33 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(tmp_
     table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
     assert "42 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
+
+
+def test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not(tmp_path: Path) -> None:
+    """O326 ('how will you know the updated rungs logic is good?'): one rule on two lines whose
+    walks carry a planted edge (a rise after each breakout), judged by set EPON's own door and
+    every rung, goes forward pooled (its basket INCUBATE or PASS); the same walks with the edge
+    taken out, the one thing changed, FAIL on every line and pooled."""
+    from test_lab_ladder import AAPL, NOISE, SPY, _door
+    from test_lab_rung import _walk
+
+    nvda = next(line for line in LINES if line.symbol == "NVDA")
+    pounds = {bar.day: Decimal("0.8") for bar in NOISE}
+
+    def answers(push: float) -> dict[str, str]:
+        book = {
+            line: tuple(replace(b, volume=1_000_000) for b in _walk(seed, push, push, days=3100))
+            for line, seed in ((AAPL, 11), (nvda, 12))
+        }
+        home = tmp_path / f"{push}"
+        rule = ["breakout_20_10"]
+        ladder_set_epon.epon(home, _door(book | {SPY: NOISE}), pounds, [*book], rules=rule)
+        (judged,) = json.loads((home / "ladder" / "sets" / "EPON.json").read_text())["rules"]
+        return {one["cell"][1]: one["answer"] for one in judged["cells"]}
+
+    edge = answers(0.012)
+    assert edge.keys() == {"AAPL", "NVDA", "BASKET"} and edge["BASKET"] in ("INCUBATE", "PASS")
+    assert answers(0) == dict.fromkeys(edge, "FAIL")
 
 
 def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a_crash(
