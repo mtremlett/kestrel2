@@ -39,7 +39,8 @@ arithmetic, and its figure says so in its tolerance).
 
 NOTHING IS CALLED A REPRODUCTION THAT COULD NOT BE ONE. Refused loudly: bars that miss a
 session, or hold a bar on a day that is none, from the first bar the rule is shown to the
-period's end (the one calendar says which days those are); code that is not
+period's end (the one calendar says which days those are; a market of a bar a month holds one on
+each month's first day, R-RUNGS-56); code that is not
 the published rule; a period in which the rule made no trade. One number outside its
 nearness and the figure is not reproduced, and each number made is given beside the author's.
 
@@ -134,6 +135,7 @@ class Figure:
     warm: Line | None = (
         None  #: the line whose history the author's averages had before his market's
     )
+    monthly: bool = False  #: the author's market is a bar a month, each on its month's first day
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -209,7 +211,7 @@ def reproduce(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = ()) -> 
     record = cell.run(c, whole)
     read = cell.shown(c, whole)
     first = min(figure.start, bars[0].day)
-    traded = set(venues.sessions(figure.line.venue, first, figure.end))
+    traded = set(_calendar(figure, first))
     odd = sorted(traded ^ {bar.day for bar in read if bar.day >= bars[0].day})  #: its own bars
     if odd:
         raise ValueError(
@@ -248,6 +250,15 @@ def said(one: Reproduction) -> str:
 
 _POUND = (Measure.CAGR, Measure.DRAWDOWN, Measure.INVESTED)  #: one pound's path, made only if asked
 _Legs = tuple[int, Decimal, int, Decimal]  #: bought and sold: the bar each fills on, its price
+
+
+def _calendar(figure: Figure, first: date) -> Sequence[date]:
+    """The days the author's market holds a bar, first to the period's end: its venue's sessions,
+    or for a market of a bar a month, the first day of every month."""
+    if not figure.monthly:
+        return venues.sessions(figure.line.venue, first, figure.end)
+    months = range(first.year * 12 + first.month - 1, figure.end.year * 12 + figure.end.month)
+    return tuple(date(n // 12, n % 12 + 1, 1) for n in months)
 
 
 def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequence[Bar]:

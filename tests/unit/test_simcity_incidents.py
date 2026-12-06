@@ -332,7 +332,15 @@ def test_a_session_the_store_withdrew_is_a_still_day_the_world_lives_past() -> N
     assert day_money.close({YARDSTICK: world}, YARDSTICK, sessions[-1]) == bars_[-1].close
 
 
-@pytest.mark.parametrize("incident", [unbarred, gateway_silent])
+@pytest.mark.parametrize(
+    "incident",
+    [
+        unbarred,
+        gateway_silent,
+        one_line_prices_module._no_bar,
+        one_line_prices_module._bad_price,
+    ],
+)
 def test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_lived(
     incident: Callable[[simcity._Life, date], bool | None], tmp_path: Path
 ) -> None:
@@ -665,7 +673,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
     spoiled: set[str] = set()
     lived = one_line_prices_module._lived
 
-    def seen(life: Any, on: date, promise: str, named: set[Any]) -> None:
+    def seen(life: Any, on: date, promise: str, named: set[Any], money: str) -> bool | None:
         """Note which price a night of the price kind planted before it is lived."""
         for line in named if promise == NO_PRICE else ():
             bar = next(b for b in life.market[line] if b.day == on)
@@ -673,7 +681,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
             spoiled.add(
                 "zero" if bar.open == 0 else "below" if bar.open < 0 else str(bar.open / close)
             )
-        lived(life, on, promise, named)
+        return lived(life, on, promise, named, money)
 
     monkeypatch.setattr(one_line_prices_module, "_lived", seen)
     run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
