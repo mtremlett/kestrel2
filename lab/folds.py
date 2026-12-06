@@ -24,10 +24,10 @@ out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among 
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
-ladder's spec writes it (`lab/ladder.py`). A year counts only the trades sold inside it: one
-still held at 31 December belongs to no year, never sold there on paper. A line in dollars with
-no pound rate on a day of a stretch is left out of that stretch alone, named, never the rule's
-folds stopped (O314; DECISIONS 15 Nov: a line with a day with no rate is left out of the pool).
+ladder's spec writes it (`lab/ladder.py`). A year is an ordinary cell too: a trade still held at
+31 December is the first rung's, marked open there. A line in dollars with no pound rate on a day
+of a stretch is left out of that stretch alone and named, never the rule's folds stopped (O314;
+DECISIONS 15 Nov: a line with a day with no rate is left out of the pool).
 An author's figure on file is handed on to every cell (`reproduced`), so a rule with one is
 folded like any other.
 """
@@ -153,7 +153,7 @@ def judge(
 
 @dataclass(frozen=True)
 class Year:
-    """One calendar year, the rule's trades pooled over its lines: bought and sold inside it."""
+    """One calendar year, the rule's trades pooled over its lines: bought inside it."""
 
     year: int
     lines: int  #: the lines pooled: those with a bar in the year
@@ -188,8 +188,13 @@ class Pooled:
             f"the worst of {len(self.years)} yearly folds, {w.year}: {w.trades} trades pooled "
             f"over {w.lines} lines, their mean day {_t(w.t)} standard errors from nothing; "
             f"on the history before it, {_t(w.before)}"
-            + "".join(f"; left out, {why}" for why in w.unrated)
+            + "".join(f"; left out, {why}" for why in dict.fromkeys(self.unrated))
         )
+
+    @property
+    def unrated(self) -> tuple[str, ...]:
+        """Every line left out of a year or its history for want of a rate, oldest year first."""
+        return tuple(why for y in self.years for why in y.unrated)
 
 
 def _t(t: Decimal | None) -> str:
@@ -206,11 +211,11 @@ def pool(
     """One rule's whole-window cells, one a line with its bars (the lines that wait already
     left out), walked forward over the last `count` whole calendar years before the latest
     line's end. Each line is folded on its own window: it joins a year only if its end is not
-    before that year's close. In each year every line's trades bought and sold inside it are
-    pooled, and its days summed over the lines as the market rung marks them, so trades held
-    together are not bets apart. With 30 judged trades or more a year passes if its mean day
-    earned after costs, fails at 2 standard errors under nothing and is in doubt between;
-    fewer is THIN, none a FAULT."""
+    before that year's close, and where every day it reads has a rate. In each year every
+    line's trades bought inside it are pooled, and its days summed over the lines as the market
+    rung marks them, so trades held together are not bets apart. With 30 judged trades or more a
+    year passes if its mean day earned after costs, fails at 2 standard errors under nothing and
+    is in doubt between; fewer is THIN, none a FAULT."""
     if len({c.strategy for c, _ in cells}) != 1:
         raise ValueError("pooled cells must be one rule's")
     last = max(
@@ -266,14 +271,23 @@ def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
 
 
 def _unrated(part: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
-    """Why a line in dollars cannot be priced over the part: its first day with no rate."""
-    if part.line.currency == "GBP":
-        return None
-    for bar in bars:
-        given = rates.get(bar.day)
-        if part.start <= bar.day <= part.end and not (given and given.is_finite() and given > 0):
-            return f"{part.line.symbol}: no rate of pounds per {part.line.currency} on {bar.day}"
+    """Why the line cannot be priced over the part: its first day `rung.rate` refuses."""
+    for bar in (b for b in bars if part.start <= b.day <= part.end):
+        try:
+            rung.rate(part.line, rates, bar.day)
+        except ValueError as gap:  #: named, never passed over: the year's and the reason's
+            return str(gap)
     return None
+
+
+def _part(c: Cell, bars: Sequence[Bar], start: date | None, end: date) -> Cell | None:
+    """The line's cell over [start (its own where None), end]; None where it has no bar there,
+    or ends before a year's close."""
+    begin = c.start if start is None else max(start, c.start)
+    stop = min(end, c.end)
+    if (start is not None and stop < end) or not any(begin <= b.day <= stop for b in bars):
+        return None
+    return Cell(c.strategy, c.line, begin, stop)
 
 
 def _stretch(
@@ -286,29 +300,24 @@ def _stretch(
 ) -> tuple[int, int, Decimal | None, Decimal, tuple[str, ...]]:
     """Lines pooled, judged trades, the mean day in standard errors, the mean day, and the lines
     left out for want of a rate, over [start (each cell's own where None), end], each line cut as
-    an ordinary cell and only its trades sold inside it counted."""
+    an ordinary cell."""
     gains: defaultdict[date, Decimal] = defaultdict(Decimal)
     lines = trades = 0
     unrated: list[str] = []
     for c, bars in cells:
-        begin = c.start if start is None else max(start, c.start)
-        stop = min(end, c.end)
-        if (start is not None and stop < end) or begin > stop:
+        if (part := _part(c, bars, start, end)) is None:
             continue
-        if not any(begin <= bar.day <= stop for bar in bars):
-            continue
-        part = Cell(c.strategy, c.line, begin, stop)
+        begin = part.start
         if why := _unrated(part, bars, rates):
             unrated.append(why)
             continue
         verdict = rung.judge(cell.run(part, bars), bars, settings, rates, reproduced)
-        sold = [p for p in verdict.trades if not p.marked]
-        lines, trades = lines + 1, trades + len(sold)
+        lines, trades = lines + 1, trades + len(verdict.trades)
         for bar in cell.shown(part, bars):
             if bar.day >= begin:
                 gains[bar.day] += Decimal(0)
         for day, made in market.daily(
-            sold, cell.shown(part, bars), c.line, rates
+            verdict.trades, cell.shown(part, bars), c.line, rates
         ).items():
             gains[day] += made
     if not trades:
