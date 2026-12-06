@@ -100,7 +100,7 @@ text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2
 rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
 a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
 `lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
-from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed.
+from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed. Twin: `lab/trials.py` (#1507 variants, #2262 the catalogue row, #3420 folds and two windows): what one 'trial' is had no single definition, so each register's row shape was counted its own way and a family was charged for folds (→ one look per rule, line and window: `test_a_fold_is_never_a_trial_of_its_rules_family`).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
@@ -207,7 +207,7 @@ old Cancelled state: London's 09:00 round sent nothing (20 November).
 start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
 Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
 `desk/orders.py`: every fill re-priced), deep 2.8 h (27 Nov); `desk/history_write.py` rolled each
-line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's).
+line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's). `desk/strategy.py` kept each rule's replay for tomorrow by copying every bar it had seen (#1687, #2410, #3415; the Sat deep night timed out in its deepcopy): its state is now the last bar and a count, `test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind`.
 → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
 (grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
 stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule).
