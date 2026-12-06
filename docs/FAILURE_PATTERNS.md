@@ -97,7 +97,7 @@ counts, keeps tapes and writes the table; no rung had a golden verdict pinned, s
 drift until a reviewer read the code. → *Caught by:* the rung registry, the module split, the churn
 guard. Twins: `lab/ladder_sets.py` (#1992, 9db3dee8, #2218), 'stopped part-way' reached the table as
 text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
-rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
+rewritten per kind of row, each short a gate (→ one `verdict.answered`; #3443, #3458 no trades read as an answer: `test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail`, `test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days`); `lab/folds.py` (#2488, #2518),
 a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
 `lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
 from its window's start: two homes for one window (→ rungs-canary-faults' late market; #3434 one window, #3447 a named hole drops its cells only: `test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell`, `test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed. Twin: `lab/trials.py` (#1507 variants, #2262 the catalogue row, #3420 folds and two windows): what one 'trial' is had no single definition, so each register's row shape was counted its own way and a family was charged for folds (→ one look per rule, line and window: `test_a_fold_is_never_a_trial_of_its_rules_family`).
