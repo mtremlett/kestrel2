@@ -2770,31 +2770,38 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
-      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
+      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
 - [ ] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
-      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
+      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks, rungs-basket-handed, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
 - [ ] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
       first rung's FAIL while its text says the edge holds to 2x or more (5,362 rows); under 600 days CI skips the
       block redraw and its PASS does not say so. Model: haiku.
-      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
+      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
 - [ ] **CPCV claims only what it measures, and purges per split** (O314): no choice is made among trials, so its
       "probability of overfitting" is blind to selection (52% of noise cells picked as first-rung passes pass it);
       luck and deflated already correct for selection (B6), so name it stretch consistency, one claim fewer, and purge
       a trade only where its split cuts it (7.8% of trades thrown away today). Model: sonnet.
-      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
+      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
 - [ ] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
       window answer, not `graded` (a true t=3 edge over 60 trades fails 192 of 300 runs); the `regime` rung asks up
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
       rule, which has no caller; its printed text contradicts its label (754 rows). One home (A1). Model: sonnet.
-      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
+      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin, rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
 - [ ] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
-      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
+      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
 - [ ] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
-      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+- [ ] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+      you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
+      the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
+      edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
+      it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
+      Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
+      {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
 
 ## Phase 5 — the edge
 
