@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, localcontext
+from decimal import Context, Decimal, localcontext
 from typing import ClassVar
 
 from desk.lines import LINES
@@ -45,6 +45,7 @@ NAME = "clenow_momentum"
 #: the book's days of regression, days of average, days a year, and the largest move of a day
 REGRESSION, TREND, YEAR, GAP = 90, 100, 250, Decimal("0.15")
 _ONE = Decimal(1)
+_WIDE = Context(prec=120)  # wide enough that sums of 28-digit logs and their squares are exact
 
 
 def score(closes: Sequence[Decimal]) -> Decimal:
@@ -66,6 +67,49 @@ def _scored(ys: Sequence[Decimal]) -> Decimal:
     return ((slope * YEAR).exp() - _ONE) * (sxy * sxy / (sxx * syy))
 
 
+class RollingScore:
+    """`score` of the last `n` closes, kept as sums that move with each close as it arrives.
+
+    The sums (of the logs, of position times log, of squares) are held in a context wide enough
+    to be exact, so a bar costs the same whatever `n` is and no rounding drifts with the run;
+    the figure differs from `score`'s walk only in its last digits, never in its sign."""
+
+    def __init__(self, n: int) -> None:
+        self._logs: deque[Decimal] = deque(maxlen=n)
+        self._sy = self._sty = self._syy = ZERO
+        self._sxx = Decimal(n * (n * n - 1)) / 12  # the sum of (x - mean x) squared, fixed by n
+
+    @property
+    def full(self) -> bool:
+        """Whether `n` closes have been taken in."""
+        return len(self._logs) == self._logs.maxlen
+
+    def add(self, close: Decimal) -> None:
+        """Takes in the next close; the oldest leaves once `n` are held."""
+        y, n = close.ln(), len(self._logs)
+        with localcontext(_WIDE):
+            if self.full:
+                old = self._logs.popleft()
+                self._sty += (n - 1) * y - (self._sy - old)
+                self._sy += y - old
+                self._syy += y * y - old * old
+            else:
+                self._sty += n * y
+                self._sy += y
+                self._syy += y * y
+        self._logs.append(y)
+
+    def score(self) -> Decimal:
+        """The annualised slope of the exponential regression times its R-squared."""
+        n = len(self._logs)
+        with localcontext(_WIDE):
+            sxy = self._sty - Decimal(n - 1) / 2 * self._sy
+            nsyy = n * self._syy - self._sy * self._sy
+        if nsyy == 0:
+            return ZERO
+        return ((sxy / self._sxx * YEAR).exp() - _ONE) * (sxy * sxy * n / (self._sxx * nsyy))
+
+
 class ClenowMomentum:
     """The book's rule: in above the 100-day average on a rising 90-day score with no 15% move."""
 
@@ -74,9 +118,8 @@ class ClenowMomentum:
     def __init__(self) -> None:
         self._average = _Window(TREND)
         self._last: Decimal | None = None
-        #: each close's log, taken once as it arrives, not 90 times over (2.1 s a 6,500-bar run);
-        #: a close at or under 0 now raises here, never reached: the store refuses such a bar
-        self._logs: deque[Decimal] = deque(maxlen=REGRESSION)
+        #: a close at or under 0 raises in its log, never reached: the store refuses such a bar
+        self._score = RollingScore(REGRESSION)
         self._gapped: deque[bool] = deque(maxlen=REGRESSION)
 
     def step(self, bar: Bar, holding: bool) -> bool:
@@ -85,11 +128,11 @@ class ClenowMomentum:
         if self._last is not None:
             self._gapped.append(abs(close / self._last - _ONE) > GAP)
         self._last = close
-        self._logs.append(close.ln())
+        self._score.add(close)
         self._average.add(close)
         if not self._average.full or any(self._gapped) or close <= self._average.mean():
             return False
-        return holding or _scored(self._logs) > ZERO
+        return holding or self._score.score() > ZERO
 
 
 def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:

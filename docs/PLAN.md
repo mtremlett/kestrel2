@@ -787,6 +787,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
+- [ ] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
+      Sun 6 Dec 05:0x, pattern 26). The deep --full night of Sat 5 Dec (23:00, c81f36d5's parent) gave no verdict: it
+      died at its 6 h limit inside `copy.deepcopy` (runner state/job-deep.err), and `desk/strategy.py`'s `_resumed` is
+      main's one `deepcopy` in desk/ and lab/: every line, rule and day it copies the whole rule it keeps for tomorrow, so
+      a rule whose state grows with the bars it has seen costs more each day (#2410 made the day flat; this copy was
+      left). Reproduce first (A2): count the copied size on day 10 and day 1,000 of one fixture line; fix at the source
+      (keep only what the next step reads, or a state that never grows), never a longer timeout. Money path: a blind
+      review. Model: sonnet. Gate, written first, red on main: over a long fixture line the work `_resumed` does to keep
+      a rule for tomorrow on its last day equals its work on day ten (counted, no wall clock)
+      {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
 - [ ] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
       20:2x, from rungs-score-quick's BLOCKED run c7d76c66; A1 one home per rule, B2): `desk/eponymous_clenow_momentum._scored`
       and `lab/blocks_parts.LogSlope.score` are one formula written twice, each walking its whole window in 28-digit
@@ -1523,7 +1533,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [ ] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
+- [x] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
       rehearsal of Sat 5 Dec 11:50 FAILED, `desk.placing.NotCancelled`: the paper broker listed Friday's zoo order
       20261204-zoo_vwap_reversion_5m-MSTR-1555B as PendingCancel and refused a second cancel, 10148). An order in
       PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
@@ -1797,8 +1807,8 @@ his PC with the desk's own client id (222), never 4001.
       blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). Remains (#3052, route (c) by stops BLOCKED
       again, f16c023a; code reverted): the run's shares from its own fills, collected before every read; claim also
       MONEY's book, restop and day modules, and desk/conformance_parts.py. Re-carded (coordinator 644, 5 Dec 03:4x, on K1 03:30 and test_an_open_box_names_only_files_its_lane_may_change): book.py, restop.py and day.py are MONEY's, so the per-side share counts in MONEY's book ride MONEY's open box zoo-own-side and this box waits on it; it claims desk/conformance_parts.py, its own. A6 blind review (money path)
-      Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks (runner ops 728: `after:` it; placing.py is in 3 open PAPER boxes of 2 slots until then, so K1 names it).
-      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side, paper-pending-cancel-waits; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks (runner ops 728: `after:` it; placing.py is in 3 open PAPER boxes of 2 slots until then, so K1 names it). Returned (runner ops 745, 6 Dec 05:4x): paper-pending-cancel-waits ticked (#3405).
+      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side, paper-pending-cancel-waits; files: desk/placing.py, desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
@@ -2035,7 +2045,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       looser, A3). Model: sonnet. Gate, written first: a long window's scores over a thousand fixture bars equal the
       desk's to the digit, and adding a bar does no work that grows with n (a counted-operations test, no wall clock)
       {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
-- [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
+- [x] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
       grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
       row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
       #3356, #3364), so it ran 80.1, 81.2 and 83.5 s on #3358, #3359 and #3377 (34-70 s before) and reddens PRs that
@@ -2044,8 +2054,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       every variant still held (coverage unchanged, B2), and a guard that the parametrized rows equal the catalogue's
       rows with ranges (zweig_breadth_thrust excepted, as today), so a new row is held the day it lands. Model: sonnet.
       Gate, written first: a planted catalogue row missing from the parametrized list fails, and the per-row bounds sum
-      to at most 80 s
-      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; after: rungs-score-quick; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
+      to at most 80 s (coordinator 739, 6 Dec 04:1x: no longer after rungs-score-quick: #3404 itself reds on this test at 91.9 s, so the order deadlocked; this box touches only the test file, O308)
+      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
@@ -3035,7 +3045,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       handed PR gets no carry
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
-- [ ] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
+- [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
       30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
       refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
