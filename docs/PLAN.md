@@ -3068,7 +3068,9 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       merge the stacked PR is brought up to date with main. runner.py and slots.py are over the 400-line cap: each line
       added is paid for in the same file. Drive: a planted chain of two has its second session within one pass of the
       first PR going green, and the train refuses the second while the first is open
-      {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stacked.py; after: runner-review-seconds; check: drives:drive_stacked.py}
+      Check re-pointed by coordinator 758 (Sun 6 Dec 13:2x): drive_stacked.py proves only the dropped no-carry half and
+      already passes, so the runner called this box met and never handed it; drive_stackchain.py plants the chain of two.
+      {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stackchain.py; after: runner-review-seconds; check: drives:drive_stackchain.py}
 - [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
       30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
