@@ -34,7 +34,10 @@ def _judge(
     pooled = verdict.pool([(CELL, EDGE)], {})
     if sour:
         pooled = replace(pooled, years=(replace(pooled.years[0], answer=Answer.FAIL),))
-    return verdict.judge(CELL, bars, ISF, NOISE, pounds or {}, 6, (), lambda: pooled)
+    (one,) = deflated.judge([verdict.ready(CELL, bars, pounds or {}, ())], 5)  #: its family's
+    return verdict.judge(
+        CELL, bars, ISF, NOISE, pounds or {}, 6, (), lambda: pooled, None, None, one
+    )
 
 
 @pytest.mark.parametrize("rung_failing", ["folds", "market"])
@@ -151,7 +154,7 @@ def test_folds_that_cannot_be_run_are_a_fault_with_their_reason_and_the_rest_sta
     def short() -> Pooled:
         raise ValueError("no 5 whole years of history to fold")
 
-    done = verdict.judge(CELL, EDGE, ISF, NOISE, {}, 6, (), short)
+    done = verdict.judge(CELL, EDGE, ISF, NOISE, {}, 6, (), short, None, None, None)
     assert done["rungs"]["folds"] == [
         "FAULT",
         "the folds could not be run: no 5 whole years of history to fold",
@@ -163,9 +166,9 @@ def test_folds_that_cannot_be_run_are_a_fault_with_their_reason_and_the_rest_sta
 def test_a_market_with_a_missing_day_is_a_fault_in_its_own_words() -> None:
     #: the blind re-review (R-RUNNER-188): the market rung's FAULT was given the first rung's words
     held = [*NOISE[:2000], *NOISE[2001:]]
-    answer, why = verdict.judge(CELL, EDGE, ISF, held, {}, 6, (), lambda: verdict.pool([], {}))[
-        "rungs"
-    ]["market"]
+    answer, why = verdict.judge(
+        CELL, EDGE, ISF, held, {}, 6, (), lambda: verdict.pool([], {}), None, None, None
+    )["rungs"]["market"]
     assert answer == "FAULT" and f"has no bar on {NOISE[2000].day}" in why, why
 
 
@@ -177,12 +180,16 @@ def test_a_cell_is_judged_among_its_rules_own_lines_else_charged_the_count(
     (among,) = deflated.judge([verdict.ready(CELL, EDGE, {}, ())], 4)  #: L18: the rule's own lines
     for eased in (False, True):
         monkeypatch.setattr(verdict, "EASED", eased)
-        alone, lines = (
-            verdict.judge(CELL, EDGE, ISF, NOISE, {}, 63920, (), lambda: pooled, among=one)
-            for one in (None, among)
+        lines = verdict.judge(
+            CELL, EDGE, ISF, NOISE, {}, 63920, (), lambda: pooled, None, None, among
         )
-        assert "63920 trials" in alone["rungs"]["luck"][1], "no lines given: the count"
         assert "times 5 trials" in lines["rungs"]["luck"][1], "judged among its lines"
+    #: O314: no look while EASED is refused, never the whole register charged in the family's name
+    with pytest.raises(ValueError, match="no look among the breakout_20_10 family"):
+        verdict.judge(CELL, EDGE, ISF, NOISE, {}, 63920, (), lambda: pooled, None, None, None)
+    monkeypatch.setattr(verdict, "EASED", False)
+    alone = verdict.judge(CELL, EDGE, ISF, NOISE, {}, 63920, (), lambda: pooled, None, None, None)
+    assert "63920 trials" in alone["rungs"]["luck"][1] and "family" not in alone["rungs"]["luck"][1]
 
 
 @pytest.mark.parametrize("path", ["whole", "sour folds", "missing market day"])
@@ -194,7 +201,9 @@ def test_every_path_through_the_judge_answers_every_rung_in_its_own_words(path: 
     pooled = verdict.pool([(CELL, EDGE)], {})
     if path == "sour folds":
         pooled = replace(pooled, years=(replace(pooled.years[0], answer=Answer.FAIL),))
-    rungs = verdict.judge(CELL, EDGE, ISF, held, {}, 6, (), lambda: pooled)["rungs"]
+    rungs = verdict.judge(CELL, EDGE, ISF, held, {}, 6, (), lambda: pooled, None, None, None)[
+        "rungs"
+    ]
     assert {"first", "folds", "market", "stress"} <= set(rungs)
     whys = {name: why for name, (_, why) in rungs.items()}
     assert all(whys.values()) and len(set(whys.values())) == len(whys), whys
@@ -218,7 +227,8 @@ def test_the_scorecard_grades_every_rung_after_a_soft_fail_and_stops_at_a_negati
     def judged(t: str) -> dict[str, Any]:
         failed = replace(first, answer=Answer.FAIL, t=Decimal(t))
         monkeypatch.setattr(verdict, "ready", lambda *_: failed)  #: planted, and run again
-        return verdict.judge(CELL, EDGE, ISF, NOISE, {}, 6, (), lambda: pooled, failed)
+        (one,) = deflated.judge([failed], 5)
+        return verdict.judge(CELL, EDGE, ISF, NOISE, {}, 6, (), lambda: pooled, failed, None, one)
 
     soft = judged("1.5")  #: failing only the confidence interval, its mean above nothing
     assert soft["rungs"]["first"][0] == "FAIL" and soft["answer"] == "FAIL"
