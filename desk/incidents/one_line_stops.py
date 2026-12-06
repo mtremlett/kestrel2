@@ -10,6 +10,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from desk import halt
+from desk.broker import Pretend
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
@@ -17,6 +18,11 @@ if TYPE_CHECKING:
 STOPS_FAULTED = "a line whose stop or fill is faulty is named once and every other line trades"
 STRANGER = "ZZZZ"  #: a name in no line of the desk's
 SHARES = 7  #: what the broker holds beyond the book, in the second and third nights
+
+
+def _filled(broker: Pretend, order_id: str) -> bool:
+    """The order, or its one re-send, had its fill."""
+    return any(r and r.fills for r in map(broker.report, (order_id, f"{order_id}-r1")))
 
 
 def _lost(life: _Life, symbol: str, zoo: bool) -> Callable[[], None]:
@@ -68,13 +74,18 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
     zoo = symbol not in dict(broker.sides()[0])
     clear = _unknown(life) if night == 2 else (_lost, _second)[night](life, symbol, zoo)
     seen = len(broker.submitted())
-    record = life.live(on)
+    broker.place = lambda order: Pretend.place(broker, order)  # type: ignore[method-assign]
+    try:
+        record = life.live(on)  #: the world's own random order faults are not this night's
+    finally:
+        del broker.place
     clear()
     mentions = sum(
         symbol in f"{b.order_id} {b.reason}" for b in halt.morning(life.desk, on)[halt.Blocker.BOOK]
     )
-    others = {i for i in broker.submitted()[seen:] if i.rsplit("-", 1)[1] != symbol}
-    traded = all(r and r.fills for r in map(broker.report, others))
+    sent = {i.removesuffix("-r1") for i in broker.submitted()[seen:]}
+    others = {i for i in sent if i.rsplit("-", 1)[1] != symbol}
+    traded = all(_filled(broker, i) for i in others)
     named = symbol in record.mismatches if night == 1 else mentions == 1
     life.promise(STOPS_FAULTED, record.stopped == 0 and named and traded)
     return symbol
