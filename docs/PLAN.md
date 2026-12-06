@@ -2760,7 +2760,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       pre-flight checks the market to the market's own last bar, the rung reads to the line's last bar, so a market
       one session short passes the pre-flight and every cell FAULTs (734 SPY rows of 13 Nov); and a result near
       nothing is FAIL with no DOUBT band, against `rung.band` (5,380 rows). Model: sonnet.
-      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
+      Widened by coordinator 753 (Sun 6 Dec 10:2x): its 10:01 run ended BLOCKED, the window check is shared with
+      the hand-choice tool (two of its tests) and the DOUBT band reddens one ladder test; both now claimed.
+      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py, lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
 - [ ] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
       rate (2007-04-19) faulted 4,945 cells of six rules; a trade open on 1 January is sold on paper at 31 December
       with sale costs; the docstring's bar is not the code's. Model: sonnet.
@@ -3074,9 +3076,9 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322): set aside after two runs ended BLOCKED (run 5 Dec 17:17: a
       review starts only in runner.landings() once the check is green, runner.py unclaimed, and drive_reviewnow expects a
-      Sonnet review on lab/sweep.py). Now claimed: runner.landings() starts the review while the check is pending and
+      Sonnet review on a grid module). Now claimed: runner.landings() starts the review while the check is pending and
       prices the Ticks check only once it is green; reviewer.review() posts a mechanical 'Blind review: APPROVE <head>'
-      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's lab/sweep.py case follows that rule
+      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's grid-module case follows that rule
       {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
