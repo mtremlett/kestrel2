@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from desk import keeper
 from desk.lines import LINES
+from desk.store import Bar
 from lab import basket, batch, ladder, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
@@ -127,30 +129,40 @@ def baskets(
     unjudged: int = 0,
 ) -> list[verdict.Row]:
     """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
-    cannot be read or that the sizing refuses is left out), each basket one look among the set's
-    baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never every line the
-    register ever held; B6: a set cut short charges the looks it has yet to take)."""
+    cannot be read or that the sizing refuses is left out), handed the rule's folds pooled over
+    those lines, their least stress and the rungs read on their pooled trades, each basket one look
+    among the set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never
+    every line the register ever held; B6: a set cut short charges the looks it has yet to take)."""
     behind: dict[str, tuple[Reproduction, ...]] = {}
-    pooled = list[tuple[str, list[Verdict], Answer]]()
+    pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
     for rule in rules:
-        firsts, stresses = [], []
+        held: dict[Cell, tuple[Verdict, Answer, Sequence[Bar]]] = {}  #: a proxy pooled once
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
+                if made in held:  #: its proxy's cell, pooled already
+                    continue
                 reproduced = _made(rule, behind, bars)
                 first = verdict.ready(made, own, pounds, reproduced)
-                firsts.append(first)
                 if not first.refused:
-                    stresses.append(verdict.stress_answer(made, own, pounds, reproduced))
+                    stress = verdict.stress_answer(made, own, pounds, reproduced)
+                    held[made] = (first, stress, own)
             except FAILED:
                 continue
-        firsts = [first for first in firsts if not first.refused]
-        stressed = min(stresses, default=Answer.PASS)  #: the least of its lines' stress
-        pooled += [(rule, firsts, stressed)] if firsts else []
+        if not held:
+            continue
+        firsts = [first for first, _, _ in held.values()]
+        stressed = min(stress for _, stress, _ in held.values())  #: the least of its lines'
+        lines = [(made, own) for made, (_, _, own) in held.items()]
+        folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
+        least = (stressed, "the least of its lines' stress")
+        #: the folds and the stress are the rule's; the declared rungs read on the trades alone
+        ran = (("folds", folded), ("stress", least), *basket.read_off(firsts))
+        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran)))
     looks = len(pooled) + unjudged
     return [  #: charged the baskets the set judges, never a rule that gave none
-        basket.row(plan.tag, rule, firsts, looks, stressed, _against(firsts[0], bars, pounds))
-        for rule, firsts, stressed in pooled
+        basket.row(plan.tag, rule, firsts, looks, stressed, _against(firsts[0], bars, pounds), ran)
+        for rule, firsts, stressed, ran in pooled
     ]
 
 
