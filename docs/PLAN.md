@@ -2054,7 +2054,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       every variant still held (coverage unchanged, B2), and a guard that the parametrized rows equal the catalogue's
       rows with ranges (zweig_breadth_thrust excepted, as today), so a new row is held the day it lands. Model: sonnet.
       Gate, written first: a planted catalogue row missing from the parametrized list fails, and the per-row bounds sum
-      to at most 80 s (coordinator 739, 6 Dec 04:1x: no longer after rungs-score-quick: #3404 itself reds on this test at 91.9 s, so the order deadlocked; this box touches only the test file, O308)
+      to at most 80 s (coordinator 739, 6 Dec 04:1x: no longer after rungs-score-quick: #3404 itself reds on this test at 91.9 s, so the order deadlocked; this box touches only the test file, O308). Coordinator 743, 6 Dec 05:3x: #3407 built it with per-row SECONDS
+      measured on the PC and turned main red (13 rows 1.2x-1.8x over on GitHub), reverted by #3410; three tries on the
+      seconds path, so it stops (A8): each row is bounded by COUNTED work (variants x bars, or engine steps), never a
+      clock, the 80 s total untouched, coverage unchanged
       {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
