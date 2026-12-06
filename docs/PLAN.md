@@ -2730,7 +2730,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       gap and a planted open box are each named, and no cell runs
       Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
-- [ ] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
+- [x] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
       at its start a ladder run writes its planned cell count beside its results (one line: run id, sha, cells
       planned), so the runner's watch reads cells written against cells planned and an ETA, never a guess. Waits for
       the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
