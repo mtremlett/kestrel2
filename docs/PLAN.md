@@ -2767,7 +2767,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
       by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
-- [ ] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+- [x] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
       open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
       year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
       daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
