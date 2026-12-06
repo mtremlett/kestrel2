@@ -53,7 +53,7 @@ GOLDEN = [
             "folds": (
                 "WEAK",
                 "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
-                "-0.51 standard errors from nothing; on the history before it, 8.60",
+                "-0.48 standard errors from nothing; on the history before it, 8.71",
             ),
             "late": (
                 "PASS",
@@ -149,7 +149,7 @@ BASKET = (
         "folds": (
             "WEAK",
             "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
-            "-0.51 standard errors from nothing; on the history before it, 8.60",
+            "-0.48 standard errors from nothing; on the history before it, 8.71",
         ),
         "stress": ("PASS", "the least of its lines' stress"),
         "costs": ("PASS", "the edge holds to 10.8 times the costs; needs 2"),
