@@ -1523,7 +1523,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [ ] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
+- [x] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
       rehearsal of Sat 5 Dec 11:50 FAILED, `desk.placing.NotCancelled`: the paper broker listed Friday's zoo order
       20261204-zoo_vwap_reversion_5m-MSTR-1555B as PendingCancel and refused a second cancel, 10148). An order in
       PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
