@@ -34,6 +34,7 @@ from desk import (
     live,
     paper,
     placing,
+    placing_parts,
     pnl,
     running,
     store,
@@ -43,7 +44,9 @@ from desk import (
 from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
+from desk.listing import Listing
 from desk.orders import Refused
+from desk.paper import Resting
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.store import Bar
@@ -506,4 +509,57 @@ def no_plain_line(life: _Life, on: date) -> None:
     fault = conformance_tape.streaks(root)["us"].fault
     kept = fault is not None and "ValueError: the broker lists no plain line" in fault[1]
     life.promise(NO_LINE, raised and kept and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
+REFUSED_CANCEL = (
+    "a cancel the broker refuses on an order it still lists working ends the kill switch naming it,"
+    " the other side's cancels sent, nothing new ordered"
+)
+
+
+def refused_cancel(life: _Life, on: date) -> None:
+    """5 December, rehearsal: the broker answered 10148 to the cancel of a zoo order it still listed
+    working. The kill switch's cancel must end in NotCancelled naming that order, after the desk's
+    own side was sent its cancels too; no order is sent."""
+    sent, line = len(life.pretend.submitted()), _EQQQ
+    listed = {line.symbol: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    stuck = "20261204-zoo_vwap_reversion_5m-MSTR-1555B"
+
+    def resting(client: int, number: str, ref: str) -> Resting:
+        return Resting(
+            "b" + number, number, str(client), "DU1", line.symbol, "BUY",
+            Decimal(1), "MKT", "1", ref, "Submitted", Decimal(1), None,
+        )  # fmt: skip
+
+    book_ = (resting(paper.DESK, "7", "mine"), resting(paper.ZOO_CLIENT, "9", stuck))
+    asked: list[int] = []
+
+    def cancel(
+        _wire: object, _send: object, numbers: Sequence[str], door: paper.Door
+    ) -> dict[str, str]:
+        asked.append(door.client)
+        return {
+            n: "10148: OrderId that needs to be cancelled cannot be cancelled, state:"
+            for n in numbers
+            if door.client == paper.ZOO_CLIENT
+        } | {n: "Cancelled" for n in numbers if door.client == paper.DESK}
+
+    real = vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"]
+    vars(paper)["read"] = lambda _door: paper.Account((), book_)
+    vars(paper)["dial"] = lambda talk, *_a: talk(None, None)
+    vars(placing_parts)["cancel"] = cancel
+    try:
+        placing.Paper(listed, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK)).cancel()
+        named = False
+    except placing.NotCancelled as err:  #: the refusal of 5 December, named with its order
+        named = stuck in str(err) and "10148" in str(err)
+    finally:
+        vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"] = real
+    life.promise(
+        REFUSED_CANCEL,
+        named
+        and sorted(asked) == [paper.DESK, paper.ZOO_CLIENT]
+        and len(life.pretend.submitted()) == sent,
+    )
     life.live(on)
