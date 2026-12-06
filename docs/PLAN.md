@@ -3035,7 +3035,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       handed PR gets no carry
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
-- [ ] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
+- [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
       30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
       refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
