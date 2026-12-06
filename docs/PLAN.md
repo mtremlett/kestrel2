@@ -2756,7 +2756,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       no trial (his 15 Nov), counts a line asked under two windows as two looks, and an unreachable fallback can
       charge the whole register labelled as the family; `among` is required. Model: sonnet.
       {id: rungs-family-true-looks; files: lab/trials.py, lab/verdict.py, tests/unit/test_lab_trials.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_trials.py::test_a_fold_is_never_a_trial_of_its_rules_family}
-- [ ] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
+- [x] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
       pre-flight checks the market to the market's own last bar, the rung reads to the line's last bar, so a market
       one session short passes the pre-flight and every cell FAULTs (734 SPY rows of 13 Nov); and a result near
       nothing is FAIL with no DOUBT band, against `rung.band` (5,380 rows). Model: sonnet.
