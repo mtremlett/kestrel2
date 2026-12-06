@@ -104,3 +104,16 @@ def test_a_rule_the_first_rung_did_not_pass_keeps_its_answer() -> None:
 def test_the_running_rules_are_the_desks_five_and_never_the_zoos_machinery() -> None:
     assert dict(rung_fit.RUNNING) == dict(STRATEGIES)
     assert rung_fit.RUNG in rung.found()[0] and rung_fit.RUNG.name == "fit"
+
+
+def test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MARKED OPEN (his 29 Nov): the first rung judges a trade still held at the window's end, so
+    its held days are the cell's days too, and a clone moves with it exactly."""
+    monkeypatch.setattr(rung_fit, "RUNNING", {"copy": Copy})
+    cut = BARS[: next(n for n, bar in enumerate(BARS) if bar.day == SOLD[-1].sold)]
+    record = cell.run(Cell("breakout_20_10", VUSA, cut[0].day, cut[-1].day), cut)
+    assert record.trades[-1].sold is None
+    fit = rung_fit.judge(_first(record, record.trades), cut)
+    assert fit.answer is Answer.FAIL and fit.correlation == pytest.approx(1.0, abs=1e-9), fit

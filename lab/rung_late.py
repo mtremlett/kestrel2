@@ -6,14 +6,15 @@ open is a fill the desk cannot rely on, and often a bar-timing fault in the test
 
 Each trade the first rung judged (`lab/rung.py`) is made one bar later: decided on the bar after
 the one it was decided on, and its sale decided a bar after its own, so it is bought and sold at
-the opens after those. A trade whose late sale falls past the bars the rule was shown is not
-judged, as the first rung judges none still held. The late trades are priced by the first rung's
-own pricing (`rung.judge`: the desk's sizing, its pretend broker's fills and stop, the broker's
+the opens after those. A trade whose late sale falls past the bars the rule was shown is still
+held at the window's end, marked open and judged as the first rung judges one (MARKED OPEN, his
+29 Nov); one whose late buy falls past them is not judged. Late trades are priced by the first
+rung's own pricing (`rung.judge`: the desk's sizing, its pretend broker's fills and stop, its
 costs, each leg at its own day's rate) and judged by the first rung's own rule (`rung.decide`:
 MIN_TRADES judged trades whose mean gain after costs is T_PASS standard errors above nothing).
 Its answer is that rule's: PASS, FAIL, THIN or FAULT. No new bar is set here. A late trade is
 sized at its own later close, so its stop rests at its own level and the broker may sell it at
-that stop on any day, the on-time sale's included. A pass on just MIN_TRADES whose last trade
+that stop on any day, the on-time sale's included. A pass on just MIN_TRADES whose last late buy
 falls past the shown bars is THIN late: too few to say, so it does not go forward.
 
 IT ONLY LOWERS A PASS (as the costs rung does): a cell the first rung did not pass keeps its
@@ -46,8 +47,8 @@ def late(first: Verdict, bars: Sequence[Bar], rates: Rates) -> Verdict:
     later = []
     for priced in first.trades:
         bought, sold = at[priced.trade.bought] + 1, priced.trade.sold
-        if sold is not None and at[sold] + 1 < len(read):
-            later.append(Trade(read[bought].day, read[at[sold] + 1].day))
+        out = len(read) if sold is None else at[sold] + 1
+        later.append(Trade(read[bought].day, read[out].day if out < len(read) else None))
     inside = sum(1 for bar in read if bar.day >= c.start)
     record = Record(cell.key(c, bars), inside, tuple(later))
     return rung.judge(record, bars, Settings(CAPITAL), rates, first.reproduced)
