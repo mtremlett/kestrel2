@@ -151,6 +151,7 @@ def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail(
     bars = _walk(1, 0.0, days=30)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
     assert shuffle.share(c, bars, TEN_K, POUND, ()) == 1, "under two trades: no share to beat"
+    assert shuffle.said(Decimal(1)) == "1 (under two trades: no shuffle run)"
     monkeypatch.setattr(shuffle, "share", lambda *_: pytest.fail("a THIN trial shuffled"))
     for first in verdict.UNSHUFFLED:
         rungs = {name: (Answer.PASS, "") for name in verdict.BEFORE_SHUFFLE} | {
@@ -160,6 +161,10 @@ def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail(
             got = verdict.shuffled(c, bars, TEN_K, POUND, rungs, (), graded)
             assert got is not None and got[0] is first, (first, graded, got)
             assert got[1].startswith("not run") and f"first answered {first.name}" in got[1]
+            failed = verdict.shuffled(
+                c, bars, TEN_K, POUND, rungs | {"folds": (Answer.FAIL, "")}, (), graded
+            )
+            assert failed is not None and failed[0] is min(first, Answer.FAIL), "a hard FAIL kept"
 
 
 def test_a_cells_shuffles_are_one_tape_read_back_with_no_simulation(
