@@ -28,8 +28,8 @@ from lab.rung import Rates
 
 def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Bar]]]:
     """Each line the set's cells read, its own (or its proxy's) and its market's, from the cell's
-    start to the own line's last bar by the window's end (`market.reach`), once, one at a time: the set runner's pre-flight (L20). A line whose
-    bars cannot be read is its cell's to say, as it does now."""
+    start to the own line's last bar by the window's end (`market.reach`), once, one at a time:
+    the set runner's pre-flight (L20). A line whose bars cannot be read is its cell's to say."""
     seen, asked = set[tuple[str, date, date]](), set[tuple[Line, date, date]]()
     for one in todo:
         if (one.line, one.start, one.end) in asked:  #: a line's window is read once, not per rule
