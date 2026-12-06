@@ -18,7 +18,7 @@ import math
 import random
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
@@ -29,13 +29,13 @@ from desk.lines import LINES, Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import basket, cell, ladder, ladder_set_epon, members, rulebook, rung
+from lab import basket, cell, ladder, ladder_set_epon, members, rulebook, rung, verdict
 from lab.batch import Bars
 from lab.ladder import END, FOLDER, Plan
 from lab.ladder_parts import MARKETS
 from lab.ladder_survivors import survivors
 from lab.ladder_table import NL
-from lab.rung import Rates
+from lab.rung import Answer, Rates
 
 RULE = "breakout_20_10"  #: the one long-only published rule every control trades
 SHARPES = (0.5, 0.8, 1.2, 1.8)  #: the basket's after-cost annual Sharpes the edges are set to
@@ -154,15 +154,14 @@ def ladder_said(
     world: World, home: Path, book: Mapping[Line, Sequence[Bar]], stem: str
 ) -> dict[str, Any]:
     """The basket's cell of one control, judged by set EPON's own door and every rung in its own
-    folder under the ladder's: its answer and its rungs' answers in the ladder's order."""
+    plan, beside EPON's: its answer and its rungs' answers in the ladder's order."""
     plan = Plan(f"POWER-{stem}", POWER.question, f"POWER-{stem}")
-    where = home / FOLDER / "power"  #: one home: its tapes kept for every control
 
     def door(line: Line) -> Sequence[Bar]:
         return book[line] if line in book else world.door(line)
 
     ladder_set_epon.epon(
-        where,
+        home,  #: the set's own home: the greenkeeper's named holes read as EPON reads them
         door,
         world.pounds,
         [*book],
@@ -171,20 +170,24 @@ def ladder_said(
         plan=plan,
         records=world.records,
     )
-    table = where / FOLDER / "sets" / f"{plan.stem}.json"
+    table = home / FOLDER / "sets" / f"{plan.stem}.json"
     (judged,) = json.loads(table.read_text("utf-8"))["rules"]  # bounded: one rule, its 41 cells
     pooled: dict[str, Any] = next(c for c in judged["cells"] if c["cell"][1] == basket.NAME[0])
     return pooled
 
 
 def stopped(pooled: Mapping[str, Any]) -> str | None:
-    """The first rung, in the ladder's order, that did not let the basket go on; None if it went."""
+    """The rung that stopped the basket, by the one rule (`verdict.answered`): the least HARD gate
+    short of PASS, else a SCORED rung's FAIL or FAULT, else its answer; None if it went on."""
     if pooled["answer"] in GOES:
         return None
-    return next(
-        (r for r, (a, _) in pooled.get("rungs", {}).items() if a not in GOES + ("DOUBT",)),
-        pooled["answer"],
-    )
+    said = {name: answer for name, (answer, _) in pooled.get("rungs", {}).items()}
+    hard = [n for n in verdict.HARD if said.get(n, "PASS") != "PASS"]  #: the one rule's order
+    if hard:
+        rank = {**{a.name: a for a in Answer}, "WEAK": Answer.THIN}  #: `verdict.reported`'s WEAK
+        return min(hard, key=lambda n: rank[said[n]])
+    scored = (n for n in verdict.SCORED if said.get(n) in ("FAIL", "FAULT"))
+    return next(scored, str(pooled["answer"]))  #: STOP, or too many WEAK: the scorecard's own
 
 
 @dataclass(frozen=True)
@@ -221,19 +224,8 @@ def row(
     met = (control.least is None or share >= control.least) and (
         control.most is None or share <= control.most
     )
-    return {
-        "control": control.name,
-        "target": control.target,
-        "realised": realised,
-        "push": push,
-        "lag": control.lag,
-        "seeds": control.seeds,
-        "share": share,
-        "least": control.least,
-        "most": control.most,
-        "met": met,
-        "stopped": dict(stops.most_common()),
-    }
+    shown = {"realised": realised, "push": push, "share": share, "met": met}
+    return {**asdict(control), **shown, "stopped": dict(stops.most_common())}
 
 
 def curve(world: World, home: Path, controls: Sequence[Control] = CONTROLS) -> str:
@@ -243,29 +235,28 @@ def curve(world: World, home: Path, controls: Sequence[Control] = CONTROLS) -> s
     rows = []
     for control in controls:
         if control.target is None:
-            rows.append(row(world, home, control, 0.0, None))
+            noise = sharpe(world, made(world, 0.0, 0, 0))  #: seed 0's, as an edge's is read
+            rows.append(row(world, home, control, 0.0, noise))
             continue
         try:
             if control.target not in pushes:
                 pushes[control.target] = calibrated(world, control.target)
         except Uncalibrated as why:
-            rows.append(
-                {
-                    "control": control.name,
-                    "target": control.target,
-                    "refused": str(why),
-                    "met": False,
-                }
-            )
+            rows.append({**asdict(control), "refused": str(why), "met": False})
             continue
         rows.append(row(world, home, control, *pushes[control.target]))
     late = [r["share"] for r in rows if r.get("target") == LATE_SHARPE and "share" in r]
-    falls = all(a >= b for a, b in zip(late, late[1:], strict=False))
-    barred = [r for r in rows if r.get("least") or r.get("most") or "refused" in r]
+    falls = (
+        len(late) > 1
+        and late[-1] < late[0]
+        and all(a >= b for a, b in zip(late, late[1:], strict=False))
+    )
+    barred = [r for r in rows if r.get("least") or r.get("most")]
     path = home / FOLDER / POWER_RECORD
     ended = (
         f"SET POWER: {len(rows)} controls, {sum(r['met'] for r in barred)} of {len(barred)} bars "
-        f"met, late copies {'fall' if falls else 'DO NOT FALL'} as the lag grows, record {path}"
+        f"met, late copies {'fall' if falls else 'DO NOT FALL'} as the lag grows, each control "
+        f"one look (EPON charges one a rule), record {path}"
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + NL for r in [*rows, {"SET": ended}]), "utf-8")
@@ -275,12 +266,9 @@ def curve(world: World, home: Path, controls: Sequence[Control] = CONTROLS) -> s
 def said(r: Mapping[str, Any]) -> str:
     """A control's line: its share of seeds gone forward beside its bar, what stopped the rest."""
     if "refused" in r:
-        return f"{r['control']}: REFUSED, {r['refused']}"
-    got = (
-        ""
-        if r["realised"] is None
-        else f" (Sharpe {r['target']} asked, {r['realised']:.2f} realised)"
-    )
+        return f"{r['name']}: REFUSED, {r['refused']}"
+    asked = "none asked" if r["target"] is None else f"Sharpe {r['target']} asked"
+    got = f" ({asked}, {r['realised']:.2f} realised)"
     bar = (
         f", at least {r['least']:.0%} asked"
         if r["least"]
@@ -290,7 +278,7 @@ def said(r: Mapping[str, Any]) -> str:
     )
     stops = ", ".join(f"{k} {n}" for k, n in r["stopped"].items()) or "none"
     return (
-        f"{r['control']}{got}: {r['share']:.0%} of {r['seeds']} seeds went forward{bar}"
+        f"{r['name']}{got}: {r['share']:.0%} of {r['seeds']} seeds went forward{bar}"
         f"{'' if r['met'] else ' - NOT MET'}; first rung stopping the rest: {stops}"
     )
 
