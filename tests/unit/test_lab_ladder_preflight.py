@@ -7,6 +7,7 @@ import sys
 import pytest
 from test_lab_rung import AAPL, SHAPE, _bars
 
+from desk.lines import LINES
 from lab import ladder, ladder_pool, ladder_preflight
 from lab.cell import Cell
 
@@ -46,3 +47,18 @@ def test_the_epon_preflight_names_each_refusal_without_running_a_cell(
     *gate, pool = ladder_preflight.refusals(renamed, todo, lambda _: week, {})
     assert gate == ["the gate's box rungs-b is missing"] and pool.startswith("the pool cannot")
     assert ladder_preflight.main({}) == 1, "the runner's call names the pool before its imports"
+
+
+def test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set() -> None:
+    week, spy = _bars(SHAPE)[3:7], next(line for line in LINES if line.symbol == "SPY")
+    cut, clear = (Cell("breakout_20_10", AAPL, week[n].day, week[-1].day) for n in (0, 2))
+    bars = {spy: [*week[:1], *week[2:]]}  #: SPY, AAPL's market, misses Tuesday 5 January
+    read, plan = (lambda line: bars.get(line, week)), PLAN.replace("- [ ] B", "- [x] B")
+    gap = f"SPY has no bar on {week[1].day}, a session of US"
+    assert ladder_preflight.refusals(plan, [cut, clear], read, {}) == (gap,), "unnamed: refused"
+    named = {"SPY": frozenset({week[1].day})}  #: no source holds it: its cell out, the rest judged
+    assert ladder_preflight.refusals(plan, [cut, clear], read, named) == ()
+    why = "AAPL (US): left out, its market SPY's 1 sessions no source holds (the greenkeeper's)"
+    assert ladder_preflight.holed([cut, clear], read, named) == {
+        cut: f"{why}, the first {week[1].day}"
+    }
