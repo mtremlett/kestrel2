@@ -2799,7 +2799,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       and `Regimes.answer` in `lab/rung_regimes.py` read the two halves' raw answers, so a true t=3 edge over 60 trades
       fails 192 of 300 runs; read them through `graded` (FAIL only at -2 standard errors). The golden noise row's
       "regimes" becomes DOUBT ("first window DOUBT, second DOUBT"); its plain-English reason in DECISIONS (B5).
-      (`lab/regime.py` has no caller; deleting it needs the manifest hub: not this box.) Model: sonnet; Opus blind review.
+      (The unused regime module's deletion needs the manifest hub: not this box.) Model: sonnet; Opus blind review.
       {id: rungs-regime-graded; files: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-regime-one; check: tests/unit/test_lab_rung_regimes.py::test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail}
 - [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
       {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
