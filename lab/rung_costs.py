@@ -12,10 +12,11 @@ Review of Financial Studies 29(1)): the multiple of the charged costs at which t
 falls to nothing, the mean gross return a trade over the mean cost a trade, both on the pounds the
 trade took. A break-even of 4 means costs four times dearer would still leave the rule at nil.
 
-PASSES when the first rung passes it AND its break-even is at least DOUBLED (2): the rule earns,
-and would earn with every cost twice what the schedule says. FAILS when the first rung fails it,
-or the break-even is under DOUBLED. Under MIN_TRADES it is THIN, and with no trades a FAULT:
-this rung says what the first rung said, never a fail it could not have passed (LAD-06).
+PASSES on its own multiple (O314): a break-even of at least DOUBLED (2), the rule's gross edge
+would still be there with every cost twice what the schedule says; FAILS under it. Whether the
+edge is clear of chance is the first rung's question, read beside this one, never copied into it
+(a FAIL here whose words said 2x or more was the first rung's, 5,362 rows). Too few trades is the
+first rung's THIN, and no trades a FAULT, never a fail it could not have passed (LAD-06).
 
 REFUSED LOUDLY: a trade charged nothing. A schedule that costs a trade nothing is a missing cost
 model, not a cheap one, and a rung that read it would be judging gross returns as if net.
@@ -69,9 +70,9 @@ def judge(first: rung.Verdict) -> Costed:
     if not first.trades:
         return Costed(first.key, first.broker, None, first.t, first.answer)
     multiple = breakeven(first.trades)
-    answer = first.answer
-    if answer is Answer.PASS and multiple < DOUBLED:
-        answer = Answer.FAIL
+    answer = Answer.PASS if multiple >= DOUBLED else Answer.FAIL
+    if first.answer is Answer.THIN:  #: too few trades: the first rung's, never a fail (LAD-03)
+        answer = Answer.THIN
     return Costed(first.key, first.broker, multiple, first.t, answer)
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from math import comb
@@ -49,6 +50,21 @@ def judged(trades: Sequence[Priced]) -> rung_costs.Costed:
     return rung_costs.judge(rung.verdict(KEY, tuple(trades)))
 
 
+def ladder(trades: Sequence[Priced]) -> rung_costs.Costed:
+    """The costs rung as the ladder reads it, beside the first rung: a PASS only where both pass."""
+    first, costed = rung.verdict(KEY, tuple(trades)), judged(trades)
+    return costed if first.passed else replace(costed, answer=Answer.FAIL)
+
+
+def test_costs_answers_by_its_own_multiple_never_the_first_rungs() -> None:
+    #: O314: gross +11% and -9% in turn (mean 1%) at 0.2% a trade: t far under 2, so the first
+    #: rung FAILs, yet the edge holds to 5 times the costs; the costs rung PASSes, and says so
+    trades = [priced(0.11 if n % 2 else -0.09, 0.002) for n in range(30)]
+    assert rung.verdict(KEY, tuple(trades)).answer is Answer.FAIL
+    answer, words = rung_costs.RUNG.judge(rung.verdict(KEY, tuple(trades)))
+    assert answer is Answer.PASS and "holds to 5.0 times" in words, words
+
+
 def test_the_break_even_is_the_gross_edge_over_the_costs_that_take_it_to_nothing() -> None:
     #: Novy-Marx & Velikov (2016), "A Taxonomy of Anomalies and Their Trading Costs", Review of
     #: Financial Studies 29(1): the break-even cost is the cost at which the net mean is nil.
@@ -71,7 +87,7 @@ def battery(judge: Callable[[Sequence[Priced]], rung_costs.Costed]) -> list[Answ
 
 
 def test_a_planted_edge_passes_and_one_that_dies_when_costs_double_does_not() -> None:
-    assert battery(judged) == [Answer.PASS, Answer.FAIL, Answer.FAIL]
+    assert battery(judged) == battery(ladder) == [Answer.PASS, Answer.FAIL, Answer.FAIL]
     fragile = judged(cells(0.010, 0.005, 0.006, 60, 2))
     assert (
         fragile.t is not None
@@ -88,9 +104,9 @@ def test_too_few_trades_are_thin_and_none_a_fault_never_a_fail() -> None:
 
 
 def stated_rate_of_noise(mean: float, n: int = 500) -> int:
-    """How many of n cells of 60 trades, whose net mean is `mean` above nothing, pass."""
+    """How many of n cells of 60 trades, net mean `mean` above nothing, pass both rungs."""
     return sum(
-        judged(cells(mean + 0.004, 0.02, 0.004, 60, s)).answer is Answer.PASS for s in range(n)
+        ladder(cells(mean + 0.004, 0.02, 0.004, 60, s)).answer is Answer.PASS for s in range(n)
     )
 
 
