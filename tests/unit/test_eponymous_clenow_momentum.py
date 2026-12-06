@@ -2,12 +2,18 @@
 
 import hashlib
 import random
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
+from types import FrameType
+from typing import Any
 
-from desk.eponymous_clenow_momentum import decide
+import desk.eponymous_clenow_momentum as _module
+from desk.eponymous_clenow_momentum import RollingScore, decide, score
 from desk.store import Bar
 from desk.strategy import Action
+
+_MODULE = str(_module.__file__)
 
 
 def _trades(closes: list[int]) -> dict[int, Action]:
@@ -53,3 +59,39 @@ def test_a_long_random_line_decides_exactly_as_the_rule_always_has() -> None:
     actions = "".join(d.action.value[0] for d in decide({"X": bars}))
     assert (actions.count("b"), actions.count("s")) == (114, 114)
     assert hashlib.sha256(actions.encode()).hexdigest()[:16] == "7f0d5ca52ac97908"
+
+
+def _lines_run(rolling: RollingScore, close: Decimal) -> int:
+    """How many lines of the desk's module ran while `rolling` took in one close."""
+    ran, previous = [0], sys.gettrace()
+
+    def trace(frame: FrameType, event: str, _arg: Any) -> Any:  # noqa: ANN401 - the tracer's own shape
+        ran[0] += event == "line" and frame.f_code.co_filename == _MODULE
+        return trace
+
+    sys.settrace(trace)
+    try:
+        rolling.add(close)
+    finally:
+        sys.settrace(previous)
+    return ran[0]
+
+
+def test_the_rolling_score_is_the_score_and_a_bar_costs_the_same_whatever_its_window() -> None:
+    rng, ticks, closes = random.Random(5), 1_000_000, []  # noqa: S311 - a test draw
+    for _ in range(1000):
+        ticks += ticks * rng.randint(-118, 126) // 10_000
+        closes.append(Decimal(ticks) / 10_000)
+    cost = {}
+    for n in (10, 90, 200):
+        rolling = RollingScore(n)
+        for i, c in enumerate(closes):
+            if i == n + 5:
+                cost[n] = _lines_run(rolling, c)
+            else:
+                rolling.add(c)
+            if rolling.full:
+                walked = score(closes[i + 1 - n : i + 1])
+                assert abs(rolling.score() - walked) <= Decimal("1E-25")
+                assert (rolling.score() > 0) == (walked > 0)
+    assert len(set(cost.values())) == 1  # the lines run for a bar do not grow with the window
