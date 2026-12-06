@@ -48,7 +48,8 @@ THE RUNG (L17). A cell tried at its settings passes when its own setting is DEPT
 a plateau of its rule's variants (`lab/variants.py`), and fails on a peak or an edge. A rule
 with no settings to try (no ranges) is FIXED: plateau is NOT APPLICABLE to it, said in the
 rung's reason where it is reviewed, and never blocks it (decision a). A cell's own setting
-that failed its first rung is 0 deep whatever its neighbours, so `at` runs no variant for it.
+that failed its first rung is 0 deep whatever its neighbours, so `at` runs no variant for it;
+one THIN there (too few trades) could not have passed, so the rung answers THIN (LAD-06).
 """
 
 from __future__ import annotations
@@ -128,8 +129,8 @@ def at(
 
 
 def judged(surface: Surface | Fixed) -> tuple[Answer, str]:
-    """The plateau rung on a cell: PASS where its own setting is DEPTH deep, else FAIL; a
-    FIXED rule passes as NOT APPLICABLE, its reason saying so for the review."""
+    """The plateau rung on a cell: PASS where its own setting is DEPTH deep, else FAIL; THIN
+    where its own setting is (LAD-06); a FIXED rule passes as NOT APPLICABLE, said for review."""
     if isinstance(surface, Fixed):
         return Answer.PASS, (
             f"NOT APPLICABLE: {surface.rule} carries no settings to choose among, so none was "
@@ -138,6 +139,8 @@ def judged(surface: Surface | Fixed) -> tuple[Answer, str]:
     deep = depths(surface.grid, surface.tried)
     if surface.own not in deep:
         raise ValueError(f"{surface.own!r}: the cell's own setting was not tried")
+    if (own := surface.tried[surface.own]).answer is Answer.THIN:
+        return Answer.THIN, f"THIN: its own setting {surface.own} made {len(own.trades)} trades"
     centre = choose(surface.grid, surface.tried)
     said = (
         f"its setting {deep[surface.own]} steps deep among {len(deep)} tried, the centre "

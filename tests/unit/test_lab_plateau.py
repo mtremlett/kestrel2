@@ -244,7 +244,7 @@ def test_the_verdict_builds_the_plateau_itself_from_the_rules_variants_on_the_ce
     assert [(a.strategy, a.line, a.start, a.end) for a in asked] == [
         (name, isf, c.start, c.end) for name in names
     ]
-    assert passed[0] is Answer.FAIL and passed[1].startswith(_deep(0, 12)), passed
+    assert passed == (Answer.THIN, "THIN: its own setting (20, 20) made 29 trades")  #: LAD-06
     monkeypatch.setattr(verdict, "ready", lambda *_: (_ for _ in ()).throw(ValueError("no bar")))
     assert verdict._plateaued(c, own, {}, won, None) == (
         Answer.FAULT,
@@ -273,3 +273,12 @@ def test_the_plateau_rung_picks_nothing_so_its_variants_cost_no_trial_and_a_lone
         )
         said = verdict._plateaued(c, (), {}, _verdict(PASS, rule), None)
         assert said[0] is answer, said
+
+
+def test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail() -> None:
+    #: LAD-06: too few trades at the cell's own setting could not have passed it, so not fail it
+    tried = _surface(_square, SEVEN, SEVEN) | {(30, 30): _none("(30, 30)")}
+    alone: dict[Setting, Verdict] = {(30, 30): tried[(30, 30)]}  #: as `at` lays a failed own
+    for own in (tried, alone):
+        answer, said = plateau.judged(plateau.Surface((SEVEN, SEVEN), own, (30, 30)))
+        assert answer is Answer.THIN and said.startswith("THIN: its own setting (30, 30) made 1")
