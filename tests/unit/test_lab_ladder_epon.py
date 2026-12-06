@@ -109,7 +109,7 @@ def test_set_lev_judges_its_declared_trend_rules_on_the_leveraged_lines_only_in_
         set(ladder_set_lev.TREND) <= set(ladder_epon.eponymous()) and len(ladder_set_lev.TREND) == 6
     )
     held = ladder_set_lev.leveraged(LINES)
-    assert {line.symbol for line in held} == {"3LGO", "2MU", "5QQQ"}
+    assert {line.symbol for line in held} == {"3LGO", "2MU", "5QQQ", "LQQS"}
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
     rules = ladder_set_lev.TREND[:1]
     said = ladder_set_epon.epon(
