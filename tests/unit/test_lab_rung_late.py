@@ -51,7 +51,7 @@ def test_the_late_trades_are_the_judged_trades_each_made_a_bar_later() -> None:
         return [(n[p.trade.bought], n[p.trade.sold or p.trade.bought]) for p in verdict.trades]
 
     on_time, late = bars_of(first), bars_of(made)
-    assert len(late) >= len(on_time) - 1 >= 30  #: only the last may fall past the shown bars
+    assert len(late) == len(on_time) >= 30  #: one held at the end is marked open on both sides
     assert late == [(b + 1, s + 1) for b, s in on_time[: len(late)]]
     assert all(
         p.held[0] - q.held[0] == timedelta(1)
