@@ -79,6 +79,7 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
         record = life.live(on)  #: the world's own random order faults are not this night's
     finally:
         del broker.place
+    sold = night == 0 and not dict(broker.holdings()).get(symbol)  #: sold: nothing bare
     clear()
     mentions = sum(
         symbol in f"{b.order_id} {b.reason}" for b in halt.morning(life.desk, on)[halt.Blocker.BOOK]
@@ -86,6 +87,6 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
     sent = {i.removesuffix("-r1") for i in broker.submitted()[seen:]}
     others = {i for i in sent if i.rsplit("-", 1)[1] != symbol}
     traded = all(_filled(broker, i) for i in others)
-    named = symbol in record.mismatches if night == 1 else mentions == 1
+    named = symbol in record.mismatches if night == 1 else mentions == 1 or sold
     life.promise(STOPS_FAULTED, record.stopped == 0 and named and traded)
     return symbol
