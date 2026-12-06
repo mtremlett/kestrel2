@@ -787,6 +787,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
+- [ ] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
+      Sun 6 Dec 05:0x, pattern 26). The deep --full night of Sat 5 Dec (23:00, c81f36d5's parent) gave no verdict: it
+      died at its 6 h limit inside `copy.deepcopy` (runner state/job-deep.err), and `desk/strategy.py`'s `_resumed` is
+      main's one `deepcopy` in desk/ and lab/: every line, rule and day it copies the whole rule it keeps for tomorrow, so
+      a rule whose state grows with the bars it has seen costs more each day (#2410 made the day flat; this copy was
+      left). Reproduce first (A2): count the copied size on day 10 and day 1,000 of one fixture line; fix at the source
+      (keep only what the next step reads, or a state that never grows), never a longer timeout. Money path: a blind
+      review. Model: sonnet. Gate, written first, red on main: over a long fixture line the work `_resumed` does to keep
+      a rule for tomorrow on its last day equals its work on day ten (counted, no wall clock)
+      {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
 - [ ] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
       20:2x, from rungs-score-quick's BLOCKED run c7d76c66; A1 one home per rule, B2): `desk/eponymous_clenow_momentum._scored`
       and `lab/blocks_parts.LogSlope.score` are one formula written twice, each walking its whole window in 28-digit
