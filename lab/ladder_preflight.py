@@ -37,8 +37,7 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
         asked.add((one.line, one.start, one.end))
         try:
             c, own, _ = _resolve(one, bars)
-            beside = next(line for line in LINES if line.symbol == MARKETS[c.line.venue])
-            held = bars(beside)
+            beside, held = _market(c, bars)
         except FAILED:
             continue
         if (to := market.reach(own, c.start, c.end)) is None:
@@ -62,10 +61,10 @@ LEFT_OUT = "left out"
 
 
 def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
-    """R-RUNNER-575: each cell whose own line (or its proxy) has a hole in its window that the
-    greenkeeper named (`market.named`), with why: no source holds it, so no fill will open the
-    set, and the line is not whole to judge; the set leaves those cells out, each named, and
-    judges the rest. A hole no one named still refuses the set (`preflight`)."""
+    """R-RUNNER-575: each cell whose own line (or its proxy), or its market, has a hole in its
+    window that the greenkeeper named (`market.named`), with why: no source holds it, so no fill
+    will open the set, and the line is not whole to judge; the set leaves those cells out, each
+    named, and judges the rest. A hole no one named still refuses the set (`preflight`)."""
     said: dict[tuple[Line, date, date], str | None] = {}
     for one in todo:
         if (key := (one.line, one.start, one.end)) not in said:  #: a line's window, read once
@@ -73,20 +72,38 @@ def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
     return {one: why for one in todo if (why := said[(one.line, one.start, one.end)])}
 
 
+def _market(c: Cell, bars: Bars) -> tuple[Line, Sequence[Bar]]:
+    """The market the cell's line is judged beside (`MARKETS`, by its venue), with its bars."""
+    beside = next(line for line in LINES if line.symbol == MARKETS[c.line.venue])
+    return beside, bars(beside)
+
+
 def _named(one: Cell, bars: Bars, known: Named) -> str | None:
-    """The named holes in the bars the cell reads, from its start as the pre-flight reads them
-    (a line listed after its window began, AMCR in June 2019), said; None when it has none."""
+    """The named holes in the bars the cell reads, its own line's (or its proxy's) and then its
+    market's (rungs-market-hole-named), from its start as the pre-flight reads them (a line listed
+    after its window began, AMCR in June 2019) to the day it reads to (`market.reach`), said;
+    None when it has none."""
     try:
         c, own, _ = _resolve(one, bars)
     except FAILED:
         return None  #: its bars cannot be read: its cell's to say, as it does now
-    held = known.get(c.line.symbol, ())  #: the pre-flight's own window (`market.holes`)
-    to = market.reach(own, c.start, c.end)
-    lost = [day for day in market.holes(c.line, own, c.start, to) if day in held] if to else []
-    if not lost:
-        return None
-    said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first {lost[0]}"
-    return f"{one.line.symbol} ({one.line.venue}): {LEFT_OUT}, {said}"
+    if (to := market.reach(own, c.start, c.end)) is None:
+        return None  #: it reads no bar: its cell's to say
+
+    def read() -> Iterator[tuple[Line, Sequence[Bar], str]]:
+        yield c.line, own, ""
+        beside, held = _market(c, bars)  #: read only when its own line has none
+        yield beside, held, f"its market {beside.symbol}'s "
+
+    try:
+        for line, held, whose in read():
+            named = known.get(line.symbol, ())  #: the pre-flight's own window (`market.holes`)
+            if lost := [day for day in market.holes(line, held, c.start, to) if day in named]:
+                said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first "
+                return f"{one.line.symbol} ({one.line.venue}): {LEFT_OUT}, {whose}{said}{lost[0]}"
+    except FAILED:
+        return None  #: its market cannot be read: its cell's to say
+    return None
 
 
 def _unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], pounds: Rates) -> str | None:
