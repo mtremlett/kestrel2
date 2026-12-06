@@ -26,11 +26,11 @@ A line's stated leverage is not that number (five times the market for a fifth o
 the market's own risk), so a leveraged line needs no rule of its own. What is left of a
 day's gain once beta times the other's is taken away is the EXCESS.
 
-JUDGED BY ITS INTERVAL, NOT ITS SIGN. The rung passes a strategy whose mean excess a day is
-at least `rung.T_PASS` standard errors above nothing, the first rung's own bar, against the
-line and against the market: the whole of each confidence interval above nothing, not merely
-a figure that came out positive. A rule that times its line well is in for the rises and out
-for the falls: its excess is real, and it passes.
+JUDGED BY ITS INTERVAL, NOT ITS SIGN. The lesser of its two excesses is banded as the first
+rung bands its t (`rung.band`): PASS at `rung.T_PASS` standard errors above nothing, against
+the line and against the market, the whole of each confidence interval above nothing, not
+merely a figure that came out positive; FAIL at that far below; DOUBT between. A rule that
+times its line well is in for the rises and out for the falls: its excess is real, it passes.
 
 FAILING FAIRLY (LAD-06). Where the first rung found too few trades, or none, this rung has no
 more to judge and gives the first rung's answer, measuring nothing. A trade the first rung
@@ -122,8 +122,8 @@ def judge(
         own = [float(made.get(day, Decimal(0))) for day in days[1:]]
         line = fit(own, _moves(c.line, read, rates, days))
         wide = fit(own, _moves(market, held, rates, days))
-    passed = min(line.t, wide.t) >= rung.T_PASS
-    return Against(verdict, market, len(own), line, wide, Answer.PASS if passed else Answer.FAIL)
+    answer = rung.band(min(line.t, wide.t))  #: near nothing DOUBT, as the first rung bands it
+    return Against(verdict, market, len(own), line, wide, answer)
 
 
 def named(home: Path) -> Named:

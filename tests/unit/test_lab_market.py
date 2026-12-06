@@ -45,29 +45,38 @@ def _t(found: market.Against) -> tuple[float, float]:
     return found.line.t, found.wide.t
 
 
-def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
+def _banded(found: market.Against, seen: set[Answer]) -> Answer:
+    """Never PASS: the lesser t within the first rung's bar of nothing is DOUBT, beyond it FAIL."""
+    seen.add(found.answer)
+    t = min(_t(found))
+    return Answer.DOUBT if abs(t) < rung.T_PASS else Answer.FAIL if t < 0 else Answer.PASS
+
+
+def test_a_rule_that_only_rides_its_market_is_doubted_and_an_edge_of_its_own_passes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    seen = set[Answer]()
     for seed in (1, 2, 4, 5):  #: four markets whose rider the first rung passes
         up = _rising(seed + 100)  #: its own draws: the walks share none with it
         rider = _against(up, up)  #: the breakout on the rising market itself
         assert rider.verdict.passed, "it earned, after costs: the first rung passes it"
-        assert max(_t(rider)) < 1 and rider.answer is Answer.FAIL, (seed, _t(rider))
+        assert max(_t(rider)) < 1 and rider.answer is _banded(rider, seen), (seed, _t(rider))
         assert rider.wide is not None and 0.3 < rider.wide.beta < 0.9, "in it half its days"
         #: a line that climbs of itself beside a flat market: its rider beats the market by
         #: the line's own climb, and has still found nothing
         alone = _against(up, _walk(seed, 0))
-        assert alone.verdict.passed and alone.answer is Answer.FAIL, seed
+        assert alone.verdict.passed and alone.answer is _banded(alone, seen), seed
         assert _t(alone)[0] < 1 and _t(alone)[1] > 2.5, (seed, _t(alone))
         #: a planted edge is its own: in for the line's rises and out for the rest
         edge = _against(_walk(seed, 0.008), up)
         assert edge.answer is Answer.PASS and min(_t(edge)) > 2.5, (seed, _t(edge))
         assert edge.wide is not None and abs(edge.wide.beta) < 0.05 and 4900 < edge.days <= 4999
         none = _against(_walk(seed, 0), up)
-        assert none.answer is Answer.FAIL and max(_t(none)) < 1, (seed, _t(none))
+        assert none.answer is _banded(none, seen) and max(_t(none)) < 1, (seed, _t(none))
         #: too few trades are not enough evidence here either, and nothing is measured
         few = _against(_walk(seed, 0)[:1500], up)
         assert (few.answer, few.line, few.wide, few.days) == (Answer.THIN, None, None, 0)
+    assert seen == {Answer.DOUBT, Answer.FAIL}, "near nothing DOUBT (rung.band), never all FAIL"
     #: the bar sits between these two, and the lesser of the two excesses is the one judged;
     #: their t's, a hair either side of 2, were worked at CALIBRATED_COSTS: judged at them
     rated(monkeypatch, CALIBRATED_COSTS)
@@ -75,7 +84,7 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
         _against(_walk(24, 0.0035), _rising(100)),
         _against(_walk(27, 0.004), _rising(100)),
     )
-    assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.FAIL
+    assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.DOUBT
     assert 2 < min(_t(just)) < max(_t(just)) < 2.05 and just.answer is Answer.PASS
     none = _against(_bars(SHAPE), _rising(0), 20)  #: bought on the last close, never filled
     assert none.answer is Answer.FAULT, "no trade: a fault in the test"
