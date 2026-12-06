@@ -57,10 +57,14 @@ at the night's rate and the open at the morning's, so that night's own move of t
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
-a part of the capital the strategy is given: `Stressed.judged` passes it at or under, fails it
-above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass.
-The figure is for the line alone in the book as the first rung prices it. Five holdings hit
-together lose as much each. A scenario the rule gained in reads as a cost under nothing.
+a part of the capital the strategy is given on the line: a fifth of the account (his words), over
+the line's leverage, as the desk sizes it (`desk/orders.py`). Against the whole account no gap
+could breach it, the whole position being a fifth; so a 3x line, given a third of a plain one's
+pounds, loses thrice the share of them in a gap, and fails where a plain one passes (O314).
+`Stressed.judged` passes it at or under, fails it above, naming the scenario, the pounds and the
+limit. Nothing tested gives THIN, never a pass, and nor does a gap within the limit with every
+episode untested: untested is not survived. Five holdings hit together lose as much each. A
+scenario the rule gained in reads as a cost under nothing.
 """
 
 from __future__ import annotations
@@ -123,7 +127,7 @@ class Gap:
 @dataclass(frozen=True)
 class Stressed:
     verdict: Verdict  #: the first rung's on the whole window, whose trades these are
-    capital: Decimal  #: the one capital number the trades were sized from
+    capital: Decimal  #: pounds the line is given: the account over the holdings and leverage
     episodes: tuple[Replay, ...]  #: every one of EPISODES, in its order
     gap: Gap | None  #: None where no judged trade was held a night
 
@@ -149,8 +153,8 @@ class Stressed:
 
     def judged(self) -> tuple[Answer, str]:
         """PASS when the worst scenario cost no more than STRESS_LIMIT of the capital, FAIL
-        above it; THIN when no scenario was tested. The reason names scenario, pounds, limit,
-        and every episode untested, so a pass never hides one."""
+        above it; THIN when no scenario was tested, or the gap alone within it. The reason names
+        scenario, pounds, limit, and every episode untested, so a pass never hides one."""
         costs = self._costs()
         if not costs:
             return Answer.THIN, "no scenario was tested: the line was not shown through one"
@@ -158,6 +162,8 @@ class Stressed:
         with localcontext(ARITHMETIC):
             limit = STRESS_LIMIT * self.capital
         answer = Answer.PASS if pounds <= limit else Answer.FAIL
+        if answer is Answer.PASS and len(self.untested) == len(self.episodes):
+            answer = Answer.THIN
         why = f"worst: {name} lost {pounds:,.2f} pounds; the limit is {limit:,.2f}"
         return answer, why + (f"; untested: {', '.join(self.untested)}" if self.untested else "")
 
@@ -198,7 +204,8 @@ def judge(
             for episode in EPISODES
         )
         gap = _gap(verdict.trades, read, window.line, rates)
-    return Stressed(verdict, settings.capital, replays, gap)
+        given = settings.capital / settings.holdings / window.line.leverage
+    return Stressed(verdict, given, replays, gap)
 
 
 def _replay(
