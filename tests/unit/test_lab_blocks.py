@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from desk.eponymous_clenow_momentum import RollingScore
+from desk.eponymous_clenow_momentum import score
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab.block_base import Block, Kind
@@ -176,15 +176,16 @@ def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
     cost = {}
     with localcontext(ARITHMETIC):
         for n in (10, 90, 200):
-            slope, desk = LogSlope(n), RollingScore(n)
+            slope = LogSlope(n)
             for i, c in enumerate(closes):
-                desk.add(c)
                 if i == n + 5:
                     cost[n] = _ran(partial(slope.add, c), slope.score)
                 else:
                     slope.add(c)
-                if desk.full:
-                    assert slope.score() == desk.score(), (n, i)  # the desk's own number
+                if i >= n - 1:  # Clenow's regression walked afresh over the window
+                    got, walked = slope.score(), score(closes[i - n + 1 : i + 1])
+                    assert abs(got - walked) <= Decimal("1E-25"), (n, i)
+                    assert (got > 0) == (walked > 0), (n, i)  # the sign the rule fires on
     assert len(set(cost.values())) == 1, cost  # a bar's work does not grow with the window
 
 
