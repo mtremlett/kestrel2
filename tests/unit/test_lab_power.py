@@ -6,12 +6,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+from itertools import pairwise
 
 from test_lab_ladder import AAPL, NOISE, SPY, _door
 from test_lab_rung import _walk
 
 from desk.lines import LINES
-from lab import ladder, power
+from lab import cell, ladder, power
+from lab.cell import Cell
 from lab.power import Control, World
 
 #: the walks moved on to end in 2026, so the folds rung reads its last five whole years
@@ -39,27 +41,39 @@ def test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty() -> None
     assert edge["met"] and noise["met"] and edge["faults"] == noise["faults"] == 0, (edge, noise)
 
 
-def test_a_plant_keeps_each_years_moves_and_pays_its_push_only_inside_a_day_after_a_breakout() -> (
-    None
-):
-    """Noise keeps each year's whole move and its spread, its order the seed's; a push lifts a
-    close only on the day after a breakout of those closes, between that day's open and close."""
+def test_a_plant_keeps_each_years_moves_and_pays_its_push_on_the_rules_own_first_days() -> None:
+    """Noise keeps each year's whole move, its order the seed's; a push lifts a close only on the
+    day a trade the rule makes on those shuffled bars is filled, after that day's open."""
     real = BOOK[AAPL]
-    noise, pushed = power.plant(real, 7, 0), power.plant(real, 7, 0.01)
+    noise, pushed = power.plant(AAPL, real, 7, 0), power.plant(AAPL, real, 7, 0.01)
     ends = {b.day.year: b.close for b in real}
     assert {b.day.year: b.close for b in noise} == ends != {b.day.year: b.close for b in pushed}
-    assert noise != power.plant(real, 8, 0) and noise == power.plant(real, 7, 0)
-    lifted = [
+    assert noise != power.plant(AAPL, real, 8, 0) and noise == power.plant(AAPL, real, 7, 0)
+    trades = cell.run(Cell(power.RULE, AAPL, real[0].day, real[-1].day), noise).trades
+    at = {b.day: n for n, b in enumerate(noise)}
+    paid = {at[t.bought] + 1 for t in trades}  #: the day each is filled
+    move = [b.close / a.close for a, b in pairwise(noise)]
+    lifted = {
         t
         for t in range(1, len(real))
-        if pushed[t].close / pushed[t - 1].close
-        > Decimal("1.0099") * noise[t].close / noise[t - 1].close
-    ]
-    closes = [b.close for b in noise]
-    assert lifted and all(closes[t - 1] >= max(closes[t - 21 : t - 1]) for t in lifted)  #: 4 places
+        if pushed[t].close / pushed[t - 1].close > move[t - 1] * Decimal("1.0099")
+    }
+    assert lifted and lifted <= paid
     gap = [
         pushed[t].open / pushed[t - 1].close - noise[t].open / noise[t - 1].close for t in lifted
     ]
     assert max(map(abs, gap)) < Decimal(
         "0.0001"
     )  #: the push is paid after the open, not in its gap
+
+
+def test_a_delayed_edge_is_lost_to_the_rule_as_its_lag_grows() -> None:
+    """The delayed copies land the same pushes earlier: the realised Sharpe, rungs off, falls at
+    lag 1 under a fifth of the edge's (each push on the day the rule decides, never paid) and at 5
+    and 20 under 70% of it (paid only where a push falls inside the trade before)."""
+    seen = [
+        power.realised(WORLD, power.planted(WORLD.real, WORLD.lines, push, lag, 0))
+        for push, lag in ((0.06, 0), (0.06, 1), (0.06, 5), (0.06, 20))
+    ]
+    edge, *late = seen
+    assert late[0] < 0.2 * edge and max(late) < 0.7 * edge, seen

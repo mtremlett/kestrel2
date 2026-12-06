@@ -1,18 +1,14 @@
 """power - SET POWER (O335): the ladder's power curve, read on real prices at a retail size.
 
-A CONTROL is one rule (`RULE`, the Turtles' breakout, long-only, at the desk's one size and costs)
-on real lines whose days are shuffled within each year (each year's moves and spread kept, their
-order a seed's), with an edge PLANTED in the prices: on the day after each of the shuffled line's
-own breakouts its close is pushed up by `push`, after that day's open, so a rule that buys on the
-next open is paid it. The rule judged is a real one that reads no bar ahead: no code here sees
-tomorrow, so nothing can leak into the desk, whose engine stays future-blind (premortem 1).
-The push is never trusted by its size: it is found by bisection on the calibration seed until
-the pooled basket's after-cost annual Sharpe, rungs off, lies within `WITHIN` of its target, or the
-control is refused (premortem 2). A DELAYED copy lands the same push `lag` days before the rule can
-buy it; NOISE plants none. Each control is judged on its seeds through the whole ladder as set EPON
-runs it, one fresh home a seed, and each record line says the share of seeds whose basket went
-forward (INCUBATE or PASS) and the first rung that stopped the rest, against its bar pre-registered
-in `docs/DECISIONS.md` before the first run (6 Dec).
+A CONTROL is the Turtles' breakout (`RULE`, long-only, the desk's one size and costs) on real lines
+whose moves are shuffled within each year by a seed, with an edge PLANTED in the prices: on the day
+each trade the rule makes there is filled, the close is pushed up after the open, so the rule is
+paid it. No code here reads ahead, so nothing can leak into the desk (premortem 1). The push is
+found by bisection until the pooled basket's after-cost Sharpe, rungs off, lies within `WITHIN` of
+its target, or the control is refused (premortem 2). A DELAYED copy lands its pushes `lag` sessions
+earlier, paid only where the rule already holds; NOISE plants none. Each seed is judged through the
+whole ladder as set EPON runs it; each record line is a control's share of seeds gone forward and
+what held the rest back, against its bar pre-registered in `docs/DECISIONS.md` (6 Dec).
 """
 
 from __future__ import annotations
@@ -26,30 +22,33 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 from functools import partial
-from itertools import accumulate, groupby, pairwise
-from operator import mul
+from itertools import groupby, pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import basket, folds, ladder, ladder_preflight, ladder_set_epon, market, members, verdict
+from lab import basket, cell, ladder, market, members, verdict
 from lab.batch import Bars
 from lab.cell import Cell
+from lab.folds import gaps
 from lab.ladder import END, FOLDER, Plan
+from lab.ladder_preflight import holed, inputs
+from lab.ladder_set_epon import epon, pooled, store
 from lab.ladder_survivors import survivors
 from lab.rung import Rates
 
-RULE, ENTRY = "breakout_20_10", 20  #: the control's rule and its entry's length (`_Breakout`)
+RULE = "breakout_20_10"  #: the control's rule, long-only
 TAG, RECORD = "POWER", "POWER.jsonl"
 CURVE = Plan(TAG, "set POWER: does the ladder pass a planted edge, and refuse noise?", TAG)
 WENT = ("INCUBATE", "PASS")  #: a basket that goes forward
 WITHIN = 0.10  #: how far the realised Sharpe may lie from its target, a part of it
 SESSIONS = 252  #: a year's sessions, to read a daily Sharpe as a yearly one
-FIRST_PUSH, MOST_PUSH, STEPS = 0.0005, 0.05, 20  #: the bisection's start, its cap, its steps
+FIRST_PUSH, MOST_PUSH, STEPS = 0.001, 0.25, 20  #: the bisection's start, its cap, its steps
 CALIBRATION_SEED, NOISE_SEEDS_FROM = 0, 1000  #: never a judged seed: no seed chose its own push
 LINES_LEAST, YEARS_LEAST, VENUE = 40, 15, "US"  #: a retail history: US lines at IBKR's fixed plan
+BESIDE = next(one for one in LINES if one.symbol == ladder.MARKETS[VENUE])  #: the market's line
 
 Make = Callable[[], Bars]
 Go = Callable[[Make], Callable[..., str]]
@@ -61,8 +60,7 @@ class Refused(ValueError):
 
 @dataclass(frozen=True)
 class Control:
-    """A control: its name, the Sharpe its edge is calibrated to (None for noise), its lag, its
-    seeds, and its bar: the share of seeds that must go forward ('least') or may ('most')."""
+    """A control: its edge's Sharpe (None, noise), lag, seeds and bar ('least' or 'most' to go)."""
 
     name: str
     target: float | None
@@ -76,15 +74,14 @@ class Control:
         return range(first, first + self.seeds)
 
 
-#: The pre-registered controls and RETAIL BARS (chat 506, `docs/DECISIONS.md` 6 Dec): Sharpe 1.2
-#: passes at least 80% of seeds, 0.8 at least 50%, 0.5 and 1.8 reported with no bar, the delayed
-#: copies of 1.2 reported (their share must fall as the lag grows), noise at most 5% of 100.
+#: The pre-registered controls and RETAIL BARS (chat 506, `docs/DECISIONS.md` 6 Dec).
+DELAYED = 1.2  #: the edge whose delayed copies are judged, after its own row
 CONTROLS = (
     Control("edge", 0.5),
     Control("edge", 0.8, bar=("least", 0.5)),
     Control("edge", 1.2, bar=("least", 0.8)),
     Control("edge", 1.8),
-    *(Control("delayed", 1.2, lag) for lag in (1, 5, 20)),
+    *(Control("delayed", DELAYED, lag) for lag in (1, 5, 20)),
     Control("noise", None, seeds=100, bar=("most", 0.05)),
 )
 
@@ -110,35 +107,38 @@ def moves(bars: Sequence[Bar], seed: int) -> list[float]:
     return out
 
 
-def plant(bars: Sequence[Bar], seed: int, push: float, lag: int = 0) -> tuple[Bar, ...]:
-    """The line's bars on its moves shuffled by the seed, each close after a breakout of the
-    shuffled closes (over the `ENTRY` before it) pushed up by `push` between its open and its close,
-    `lag` days before the rule's next open; each bar's own range and volume kept around it."""
-    ratios = moves(bars, seed)
-    base = list(accumulate(ratios, mul, initial=float(bars[0].close)))
-    up = range(ENTRY, len(base))
-    pushed = {s + 1 - lag for s in up if base[s] > max(base[s - ENTRY : s])}
+def _priced(bars: Sequence[Bar], ratios: Sequence[float], push: float, on: set[int]) -> list[Bar]:
+    """The bars on the closes the ratios make, each close of a session in `on` pushed up by `push`
+    after its open; each bar's own range and volume kept around its new close."""
     out, close = [], float(bars[0].close)
     for t, bar in enumerate(bars):
-        lift = 1 + push * (t in pushed)
+        lift = 1 + push * (t in on)
         close *= ratios[t - 1] * lift if t else 1
         scale = close / float(bar.close)
         opened = float(bar.open) * scale / lift
         high, low = max(float(bar.high) * scale, opened), min(float(bar.low) * scale, opened)
         o, h, lo, c = (Decimal(f"{x:.4f}") for x in (opened, high, low, close))
         out.append(Bar(bar.day, o, h, lo, c, bar.volume))
-    return tuple(out)
+    return out
+
+
+def plant(line: Line, bars: Sequence[Bar], seed: int, push: float, lag: int = 0) -> tuple[Bar, ...]:
+    """The line's bars on its moves shuffled by the seed, and the push on the day each trade the
+    rule makes there is filled, `lag` sessions earlier."""
+    ratios = moves(bars, seed)
+    base = _priced(bars, ratios, 0, set())
+    at = {bar.day: n for n, bar in enumerate(base)}
+    trades = cell.run(Cell(RULE, line, base[0].day, base[-1].day), base).trades
+    filled = (at[trade.bought] + 1 for trade in trades)  #: bought on the next open
+    on = {t - lag for t in filled if lag < t < len(base)}
+    return tuple(_priced(bars, ratios, push, on))
 
 
 def planted(real: Make, lines: Sequence[Line], push: float, lag: int, seed: int) -> Bars:
     """The door to the world's lines planted by `plant`, and every other line real, as read."""
     door = real()
-    made = {line: plant(door(line), seed, push, lag) for line in lines}
+    made = {line: plant(line, door(line), seed, push, lag) for line in lines}
     return lambda line: made[line] if line in made else door(line)
-
-
-def _market() -> Line:
-    return next(one for one in LINES if one.symbol == ladder.MARKETS[VENUE])
 
 
 def realised(world: World, door: Bars) -> float:
@@ -152,7 +152,7 @@ def realised(world: World, door: Bars) -> float:
             firsts.append(verdict.ready(made, own, world.pounds, ()))
         except verdict.TooYoung:  #: a member window too short to trade, as the ladder leaves it
             continue
-    against = basket.Against(_market(), door(_market()), world.pounds)
+    against = basket.Against(BESIDE, door(BESIDE), world.pounds)
     gains, _ = basket.days(basket.pool(firsts), against)
     return basket.standing(gains).sharpe * math.sqrt(SESSIONS)
 
@@ -167,7 +167,7 @@ def calibrate(world: World, target: float) -> tuple[float, float]:
 
     low, high = 0.0, FIRST_PUSH
     while (at := got(high)) < target:
-        if high >= MOST_PUSH:
+        if high * 2 > MOST_PUSH:
             raise Refused(f"a push of {high} reads Sharpe {at:.2f}, short of {target}")
         low, high = high, high * 2
     for _ in range(STEPS):
@@ -183,18 +183,24 @@ def calibrate(world: World, target: float) -> tuple[float, float]:
 
 def judged(world: World, make: Make, go: Go) -> tuple[str, str]:
     """One seed through the whole ladder as set EPON runs it, in a fresh home of its own (its own
-    register of trials, never charged another seed's): its basket's answer, and the first rung that
-    failed it ('none' when none did)."""
+    register of trials, never charged another seed's): its basket's answer and what held it back."""
     with TemporaryDirectory() as scratch:
         home, pounds = Path(scratch), world.pounds
-        ladder_set_epon.epon(
-            home, make(), pounds, world.lines, rules=[RULE], go=go(make), plan=CURVE
-        )
+        epon(home, make(), pounds, world.lines, rules=[RULE], go=go(make), plan=CURVE)
         said = (home / FOLDER / "sets" / f"{TAG}.json").read_text()  # bounded: one rule's table
         table = json.loads(said)
     row = next(c for c in table["rules"][0]["cells"] if c["cell"][1] == basket.NAME[0])
-    stopped = next((name for name, (said, _) in row["rungs"].items() if said == "FAIL"), "none")
-    return row["answer"], stopped
+    return row["answer"], held_back(row)
+
+
+def held_back(row: dict[str, Any]) -> str:
+    """What kept a basket back, by `verdict.basket_answer`'s rule: each hard gate and the stress
+    short of PASS, joined; where none is, its answer (STOP, FAULT or the scorecard's)."""
+    if row["answer"] in WENT:
+        return "none"
+    said = {name: answer for name, (answer, _) in row["rungs"].items()}
+    short = [name for name in (*verdict.HARD, "stress") if said.get(name, "PASS") != "PASS"]
+    return "+".join(short) or row["answer"].lower()
 
 
 def curve(world: World, controls: Sequence[Control], go: Go) -> list[dict[str, Any]]:
@@ -204,11 +210,24 @@ def curve(world: World, controls: Sequence[Control], go: Go) -> list[dict[str, A
     for control in controls:
         push, seen = 0.0, None
         if control.target is not None:
-            push, seen = found.setdefault(control.target, calibrate(world, control.target))
+            try:  #: a refusal refuses its control, never the set
+                push, seen = found.get(control.target) or calibrate(world, control.target)
+            except Refused as why:
+                rows.append(
+                    {"control": control.name, "target": control.target, "refused": str(why)}
+                )
+                continue
+            found[control.target] = (push, seen)
+            if control.lag:  #: measured at its own lag, never the calibrated figure
+                at = planted(world.real, world.lines, push, control.lag, CALIBRATION_SEED)
+                seen = realised(world, at)
         made = partial(planted, world.real, world.lines, push, control.lag)
         answers = [judged(world, partial(made, seed), go) for seed in control.seeded()]
         rows.append(_row(control, push, seen, answers))
     return rows
+
+
+RECORD_KEYS = "control target realised lag push seeds share bar met held faults".split()
 
 
 def _row(
@@ -217,58 +236,52 @@ def _row(
     """A control's record line: its share gone forward, its bar met or not, the first rungs."""
     share = sum(answer in WENT for answer, _ in answers) / len(answers)
     stopped = Counter(rung for answer, rung in answers if answer not in WENT)
-    met = None
-    if control.bar is not None:
+    faults, met = sum(answer == "FAULT" for answer, _ in answers), None
+    if control.bar is not None and not faults:  #: a FAULT is a broken test: the bar is withheld
         side, bar = control.bar
         met = share >= bar if side == "least" else share <= bar
-    return {
-        "control": control.name,
-        "target": control.target,
-        "realised": None if seen is None else round(seen, 3),
-        "lag": control.lag,
-        "push": push,
-        "seeds": len(answers),
-        "share": share,
-        "bar": control.bar,
-        "met": met,
-        "stopped": dict(stopped.most_common()),
-        "faults": sum(answer == "FAULT" for answer, _ in answers),  #: a broken test, never a no
-    }
+    realised = None if seen is None else round(seen, 3)
+    named = (control.name, control.target, realised, control.lag, push, len(answers), share)
+    held = dict(stopped.most_common())
+    return dict(zip(RECORD_KEYS, (*named, control.bar, met, held, faults), strict=True))
 
 
 def said(rows: Sequence[dict[str, Any]], record: Path) -> str:
-    """The set's lines, one a control, and its closing `SET` line for his phone."""
+    """A line a control, and the closing `SET` line for his phone: the bars met, those a FAULT
+    withheld, and whether every delayed copy's share fell below the edge's own, never on a tie."""
     out = [
-        f"{r['control']} {r['target']} (realised {r['realised']}) lag {r['lag']}: {r['share']:.0%}"
-        f" of {r['seeds']} seeds forward, bar {r['bar'] or 'none'}, met {r['met']}, "
-        f"first stopped by {r['stopped'] or 'none'}, {r['faults']} FAULT"
+        f"{r['control']} {r['target']}: REFUSED, {r['refused']}"
+        if "refused" in r
+        else f"{r['control']} {r['target']} lag {r['lag']} (realised {r['realised']}): "
+        f"{r['share']:.0%} of {r['seeds']} seeds forward, bar {r['bar'] or 'none'}, "
+        f"met {r['met']}, held back by {r['held'] or 'nothing'}, {r['faults']} FAULT"
         for r in rows
     ]
-    delayed = [r["share"] for r in rows if r["target"] == 1.2]  #: lag 0 first, then 1, 5, 20
-    falls = all(a >= b for a, b in pairwise(delayed))
-    bars = [r["met"] for r in rows if r["met"] is not None]
+    delayed = [r["share"] for r in rows if r["target"] == DELAYED and "share" in r]  #: lag order
+    falls = len(delayed) > 1 and all(late < delayed[0] for late in delayed[1:])
+    bars = [r for r in rows if r.get("bar")]
+    met, withheld = (sum(r["met"] is one for r in bars) for one in (True, None))
     out += ["0.5 has no bar: a retail history cannot see so small an edge"]
-    closing = f"{sum(map(bool, bars))} of {len(bars)} retail bars met, delays fall: {falls}"
+    closing = f"{met} of {len(bars)} retail bars met ({withheld} withheld), delays fall: {falls}"
     return "\n".join([*out, f"SET {TAG}: {closing}, record {record}"])
 
 
 def world(home: Path) -> World:
-    """The store's US lines (the market's aside) with `YEARS_LEAST` years of bars and no hole,
-    `LINES_LEAST` of them spread evenly by symbol (never the first letters only); refused when
-    fewer are held."""
-    held = ladder_set_epon.store(home)
-    door, known, since = held.make(), market.named(home), END - timedelta(days=365 * YEARS_LEAST)
+    """`LINES_LEAST` of the store's US lines with no hole and `YEARS_LEAST` years as members (the
+    market's aside), spread evenly by symbol, never the first letters only; refused when fewer."""
+    held = store(home)
+    door, known = held.make(), market.named(home)
     chosen: list[Line] = []
     for line in sorted(held.held, key=lambda one: one.symbol):
-        if line.venue != VENUE or line == _market():
+        if line.venue != VENUE or line == BESIDE:
             continue
         whole = [Cell(RULE, line, ladder.START, END)]
-        try:
-            ladder_preflight.preflight(whole, door)
-        except folds.Gaps:  #: a line with a gap is no control's: the next is taken
-            continue
-        if door(line)[0].day <= since and not ladder_preflight.holed(whole, door, known):
+        if not holed(whole, door, known) and not gaps(inputs(whole, door)):
             chosen.append(line)
+    traded, _ = survivors([RULE], chosen, members.RECORDS)  #: its member days, as EPON trades it
+    years = timedelta(days=round(365.25 * YEARS_LEAST))
+    long = [c.line for c in traded if c.end - max(c.start, door(c.line)[0].day) >= years]
+    chosen = sorted(set(long), key=lambda one: one.symbol)
     if len(chosen) < LINES_LEAST:
         raise Refused(f"{len(chosen)} US lines of {YEARS_LEAST} years held, under {LINES_LEAST}")
     spread = chosen[:: len(chosen) // LINES_LEAST][:LINES_LEAST]
@@ -276,9 +289,8 @@ def world(home: Path) -> World:
 
 
 def judge(home: Path) -> str:
-    """Set POWER on the store's real bars, each seed on the pool: its record written to
-    `ladder/POWER.jsonl`, one line a control, and what it said."""
-    rows = curve(world(home), CONTROLS, ladder_set_epon.pooled)
+    """Set POWER on the store's bars, each seed on the pool, its record `ladder/POWER.jsonl`."""
+    rows = curve(world(home), CONTROLS, pooled)
     (record := home / FOLDER / RECORD).parent.mkdir(parents=True, exist_ok=True)
     record.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return said(rows, record)
