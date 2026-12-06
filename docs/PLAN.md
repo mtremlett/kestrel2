@@ -798,7 +798,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       digit that moves is re-pinned with its reason in DECISIONS (B5, the desk approves). It adds a class and
       changes no member. Money path: a blind review. Model: sonnet. Gate, written first: over a thousand fixture bars
       the rolling score equals `score` of the same window within one unit in the 25th digit and every decision is the
-      same, and adding a bar does no work that grows with n (counted operations, no wall clock)
+      same, and adding a bar does no work that grows with n (counted operations, no wall clock). It waits on no
+      other box: it is the first cure for main's red 80 s parity test (daf52eee, 80.7 s; O310), and
+      money-incident-one-line-stops, failed on that test, waits on it, never the reverse (coordinator 737, 6 Dec)
       {id: money-clenow-rolling-score; files: desk/eponymous_clenow_momentum.py, tests/unit/test_eponymous_clenow_momentum.py; check: tests/unit/test_eponymous_clenow_momentum.py::test_the_rolling_score_is_the_score_and_a_bar_costs_the_same_whatever_its_window}
 - [ ] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: its stop resting only on the other side (IDTL, 4 Dec); two stops resting for it; a fill for a line the book does not know.
