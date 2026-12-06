@@ -25,11 +25,10 @@ out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
 ladder's spec writes it (`lab/ladder.py`). A year is an ordinary cell too: a trade still held at
-31 December is the first rung's, marked open there. A line in dollars with no pound rate on a day
-of a stretch is left out of that stretch alone and named, never the rule's folds stopped (O314;
-DECISIONS 15 Nov: a line with a day with no rate is left out of the pool).
-An author's figure on file is handed on to every cell (`reproduced`), so a rule with one is
-folded like any other.
+31 December is the first rung's, marked open there. A line with a day in its window that has no
+pound rate is left out of the pool and named, never the rule's folds stopped (O314; DECISIONS
+15 Nov). An author's figure on file is handed on to every cell (`reproduced`), so a rule with
+one is folded like any other.
 """
 
 from __future__ import annotations
@@ -161,7 +160,6 @@ class Year:
     t: Decimal | None  #: the mean day in standard errors; None under two days
     before: Decimal | None  #: the same on the history before the year, in-sample
     answer: Answer
-    unrated: tuple[str, ...] = ()  #: the lines left out of the year or its history: no rate
 
 
 @dataclass(frozen=True)
@@ -169,6 +167,7 @@ class Pooled:
     """The rule's years, pooled over its lines, and the one answer on the worst of them."""
 
     years: tuple[Year, ...]  #: oldest first
+    unrated: tuple[str, ...] = ()  #: each line left out of the pool: its first day with no rate
 
     @property
     def worst(self) -> Year:
@@ -188,13 +187,8 @@ class Pooled:
             f"the worst of {len(self.years)} yearly folds, {w.year}: {w.trades} trades pooled "
             f"over {w.lines} lines, their mean day {_t(w.t)} standard errors from nothing; "
             f"on the history before it, {_t(w.before)}"
-            + "".join(f"; left out, {why}" for why in dict.fromkeys(self.unrated))
+            + "".join(f"; left out, {why}" for why in self.unrated)
         )
-
-    @property
-    def unrated(self) -> tuple[str, ...]:
-        """Every line left out of a year or its history for want of a rate, oldest year first."""
-        return tuple(why for y in self.years for why in y.unrated)
 
 
 def _t(t: Decimal | None) -> str:
@@ -209,15 +203,18 @@ def pool(
     reproduced: Sequence[Reproduction] = (),
 ) -> Pooled:
     """One rule's whole-window cells, one a line with its bars (the lines that wait already
-    left out), walked forward over the last `count` whole calendar years before the latest
-    line's end. Each line is folded on its own window: it joins a year only if its end is not
-    before that year's close, and where every day it reads has a rate. In each year every
-    line's trades bought inside it are pooled, and its days summed over the lines as the market
-    rung marks them, so trades held together are not bets apart. With 30 judged trades or more a
-    year passes if its mean day earned after costs, fails at 2 standard errors under nothing and
-    is in doubt between; fewer is THIN, none a FAULT."""
+    left out; here each line with a day of its window no pound rate prices, named), walked
+    forward over the last `count` whole calendar years before the latest line's end. Each line
+    is folded on its own window: it joins a year only if its end is not before that year's
+    close. In each year every line's trades bought inside it are pooled, and its days summed
+    over the lines as the market rung marks them, so trades held together are not bets apart.
+    With 30 judged trades or more a year passes if its mean day earned after costs, fails at 2
+    standard errors under nothing and is in doubt between; fewer is THIN, none a FAULT."""
     if len({c.strategy for c, _ in cells}) != 1:
         raise ValueError("pooled cells must be one rule's")
+    named = {c: why for c, bars in cells if (why := _unrated(c, bars, rates))}
+    if not (cells := [(c, bars) for c, bars in cells if c not in named]):
+        raise ValueError(f"no line of the rule can be priced: {'; '.join(named.values())}")
     last = max(
         c.end.year if c.end >= date(c.end.year, 12, 31) else c.end.year - 1 for c, _ in cells
     )
@@ -228,10 +225,9 @@ def pool(
     def year(y: int) -> Year:
         inside = _stretch(cells, None, date(y - 1, 12, 31), settings, rates, reproduced)
         out = _stretch(cells, date(y, 1, 1), date(y, 12, 31), settings, rates, reproduced)
-        unrated = tuple(dict.fromkeys((*out[4], *inside[4])))
-        return Year(y, out[0], out[1], out[2], inside[2], _answer(*out[1:4]), unrated)
+        return Year(y, out[0], out[1], out[2], inside[2], _answer(out[1], out[2], out[3]))
 
-    return Pooled(tuple(year(y) for y in range(first, last + 1)))
+    return Pooled(tuple(year(y) for y in range(first, last + 1)), tuple(named.values()))
 
 
 def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
@@ -270,24 +266,14 @@ def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
     return Answer.PASS if mean > 0 else rung.band(t)
 
 
-def _unrated(part: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
-    """Why the line cannot be priced over the part: its first day `rung.rate` refuses."""
-    for bar in (b for b in bars if part.start <= b.day <= part.end):
+def _unrated(c: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
+    """Why the line cannot be priced over its window: its first day `rung.rate` refuses."""
+    for bar in (b for b in bars if c.start <= b.day <= c.end):
         try:
-            rung.rate(part.line, rates, bar.day)
-        except ValueError as gap:  #: named, never passed over: the year's and the reason's
+            rung.rate(c.line, rates, bar.day)
+        except ValueError as gap:  #: named, never passed over: the pool's reason
             return str(gap)
     return None
-
-
-def _part(c: Cell, bars: Sequence[Bar], start: date | None, end: date) -> Cell | None:
-    """The line's cell over [start (its own where None), end]; None where it has no bar there,
-    or ends before a year's close."""
-    begin = c.start if start is None else max(start, c.start)
-    stop = min(end, c.end)
-    if (start is not None and stop < end) or not any(begin <= b.day <= stop for b in bars):
-        return None
-    return Cell(c.strategy, c.line, begin, stop)
 
 
 def _stretch(
@@ -297,20 +283,19 @@ def _stretch(
     settings: Settings,
     rates: Rates,
     reproduced: Sequence[Reproduction],
-) -> tuple[int, int, Decimal | None, Decimal, tuple[str, ...]]:
-    """Lines pooled, judged trades, the mean day in standard errors, the mean day, and the lines
-    left out for want of a rate, over [start (each cell's own where None), end], each line cut as
-    an ordinary cell."""
+) -> tuple[int, int, Decimal | None, Decimal]:
+    """Lines pooled, judged trades, the mean day in standard errors, and the mean day, over
+    [start (each cell's own where None), end] with each line cut as an ordinary cell."""
     gains: defaultdict[date, Decimal] = defaultdict(Decimal)
     lines = trades = 0
-    unrated: list[str] = []
     for c, bars in cells:
-        if (part := _part(c, bars, start, end)) is None:
+        begin = c.start if start is None else max(start, c.start)
+        stop = min(end, c.end)
+        if (start is not None and stop < end) or begin > stop:
             continue
-        begin = part.start
-        if why := _unrated(part, bars, rates):
-            unrated.append(why)
+        if not any(begin <= bar.day <= stop for bar in bars):
             continue
+        part = Cell(c.strategy, c.line, begin, stop)
         verdict = rung.judge(cell.run(part, bars), bars, settings, rates, reproduced)
         lines, trades = lines + 1, trades + len(verdict.trades)
         for bar in cell.shown(part, bars):
@@ -321,8 +306,7 @@ def _stretch(
         ).items():
             gains[day] += made
     if not trades:
-        return lines, 0, None, Decimal(0), tuple(unrated)
+        return lines, 0, None, Decimal(0)
     with localcontext(ARITHMETIC):
         days = list(gains.values())
-        mean = sum(days, Decimal(0)) / len(days)
-        return lines, trades, rung.standard_errors(days), mean, tuple(unrated)
+        return lines, trades, rung.standard_errors(days), sum(days, Decimal(0)) / len(days)

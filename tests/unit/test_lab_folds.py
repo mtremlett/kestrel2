@@ -153,15 +153,13 @@ def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None
     """O314: one missing pound rate (2007-04-19) raised through six rules' folds, 4,945 cells."""
     walk = _walk(1, EDGE, days=366 * 3)  #: 2010 to 2 January 2013: 2011 and 2012 the folds
     rates = {bar.day: Decimal("0.8") for bar in walk}
-    hole, held = date(2011, 4, 1), date(2012, 3, 10)  #: days AAPL holds, one in each year
-    pair = [(_window(walk), walk), (Cell("breakout_20_10", AAPL, walk[0].day, walk[-1].day), walk)]
-    whole = folds.pool(pair, TEN_K, rates, 2)
-    for gap in (hole, held):
-        one = folds.pool(pair, TEN_K, {d: r for d, r in rates.items() if d != gap}, 2)
-        said = f"AAPL: no rate of pounds per USD to price {gap} by: None"
-        assert one.unrated == (said,) * (2 if gap == hole else 1) and not whole.unrated
-        assert f"left out, {said}" in one.reason, "named whichever year is the worst"
-        lines = [
-            (y.lines, y.trades == w.trades) for y, w in zip(one.years, whole.years, strict=True)
-        ]
-        assert lines == ([(1, False), (2, True)] if gap == hole else [(2, True), (1, False)])
+    gap = date(2011, 4, 1)  #: a day AAPL holds a trade, before both folds
+    usd = (Cell("breakout_20_10", AAPL, walk[0].day, walk[-1].day), walk)
+    holed = {d: r for d, r in rates.items() if d != gap}
+    alone = folds.pool([(_window(walk), walk)], TEN_K, rates, 2)
+    one = folds.pool([(_window(walk), walk), usd], TEN_K, holed, 2)
+    said = f"AAPL: no rate of pounds per USD to price {gap} by: None"
+    assert one.years == alone.years and one.unrated == (said,) and f"left out, {said}" in one.reason
+    assert folds.pool([(_window(walk), walk), usd], TEN_K, rates, 2).unrated == ()
+    with pytest.raises(ValueError, match=f"^no line of the rule can be priced: {said}$"):
+        folds.pool([usd], TEN_K, holed, 2)
