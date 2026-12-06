@@ -57,14 +57,14 @@ at the night's rate and the open at the morning's, so that night's own move of t
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
-a part of the capital the strategy is given on the line: a fifth of the account (his words), over
-the line's leverage, as the desk sizes it (`desk/orders.py`). Against the whole account no gap
-could breach it, the whole position being a fifth; so a 3x line, given a third of a plain one's
-pounds, loses thrice the share of them in a gap, and fails where a plain one passes (O314).
-`Stressed.judged` passes it at or under, fails it above, naming the scenario, the pounds and the
-limit. Nothing tested gives THIN, never a pass, and nor does a gap within the limit with every
-episode untested: untested is not survived. Five holdings hit together lose as much each. A
-scenario the rule gained in reads as a cost under nothing.
+a part of the capital the strategy is given on the line: a fifth of the account (his words), one
+of its holdings. Against the whole account nothing could breach it, a line's whole position being
+a fifth (O314). A 3x line's gap takes thrice a plain one's share of each pound it holds, but the
+desk holds a third of the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the
+sizing, never twice. `Stressed.judged` passes it at or under, fails it above, naming the scenario,
+the pounds and the limit. Nothing tested gives THIN, never a pass, and nor does a gap within the
+limit with every episode untested: untested is not survived. Five holdings hit together lose as
+much each. A scenario the rule gained in reads as a cost under nothing.
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ class Gap:
 @dataclass(frozen=True)
 class Stressed:
     verdict: Verdict  #: the first rung's on the whole window, whose trades these are
-    capital: Decimal  #: pounds the line is given: the account over the holdings and leverage
+    capital: Decimal  #: pounds the line is given: one of the account's holdings
     episodes: tuple[Replay, ...]  #: every one of EPISODES, in its order
     gap: Gap | None  #: None where no judged trade was held a night
 
@@ -163,7 +163,7 @@ class Stressed:
             limit = STRESS_LIMIT * self.capital
         answer = Answer.PASS if pounds <= limit else Answer.FAIL
         if answer is Answer.PASS and len(self.untested) == len(self.episodes):
-            answer = Answer.THIN
+            answer, name = Answer.THIN, f"only the gap was tested: {name}"
         why = f"worst: {name} lost {pounds:,.2f} pounds; the limit is {limit:,.2f}"
         return answer, why + (f"; untested: {', '.join(self.untested)}" if self.untested else "")
 
@@ -204,7 +204,7 @@ def judge(
             for episode in EPISODES
         )
         gap = _gap(verdict.trades, read, window.line, rates)
-        given = settings.capital / settings.holdings / window.line.leverage
+        given = settings.capital / settings.holdings
     return Stressed(verdict, given, replays, gap)
 
 
