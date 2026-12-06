@@ -166,6 +166,14 @@ def test_a_cancel_not_confirmed_whole_is_an_error(monkeypatch: pytest.MonkeyPatc
     assert sent == [ACCOUNT, CANCELS, ACCOUNT] * 2
 
 
+def test_a_cancel_already_pending_is_named_waiting_never_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pending = _account([HELD], *_order("5", "BUY MKT", "zoo-MSTR", "PendingCancel"))
+    sent = _gateway(monkeypatch, pending)  # asked already: none sent or named
+    assert _paper().cancel() == () and sent == [ACCOUNT]
+
+
 SALE, SOLD, OUT = Sale(ID, IITU, 26, DATED), _but(BOUGHT, 18, "SLD"), replace(FILL, quantity=-26)
 #: A market sale for the day as the published client writes one (ib_insync 0.9.86, its source
 #: read and never imported), under the gateway's next number, 41: the line by the broker's
