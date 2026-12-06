@@ -2746,7 +2746,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       20 of ~30 rules, judged no basket at all and its "0 PASS" counts lines, which decide nothing. A cut-short run
       still writes the basket row of each rule whose lines are all judged. Model: sonnet.
       {id: rungs-basket-each-rule; files: lab/ladder_table.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short}
-- [ ] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
+- [x] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
       `basket.NONE_HANDED`, every rung but the first, the deflated bar and the retail grade unrun, so the unit his
       ruling judges skips folds, market, stress, costs and the rest. Hand it each rung that reads pooled trades.
       Model: sonnet.
