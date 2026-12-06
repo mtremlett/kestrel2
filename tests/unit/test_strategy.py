@@ -253,6 +253,32 @@ def test_today_steps_only_the_bars_since_yesterday_and_answers_as_a_fresh_replay
         assert [replace(d, symbol=d.symbol[0]) for d in fresh] == list(resumed)
 
 
+class _Touched(Sequence[Bar]):
+    """Bars that count each one handed out, by index, slice or iteration."""
+
+    def __init__(self, bars: Sequence[Bar]) -> None:
+        self._bars, self.touched = bars, 0
+
+    def __len__(self) -> int:
+        return len(self._bars)
+
+    def __getitem__(self, at: Any) -> Any:
+        self.touched += len(self._bars[at]) if isinstance(at, slice) else 1
+        return self._bars[at]
+
+
+def test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind() -> None:
+    #: counted, no wall clock: the bars `today` touches on day 1,000 equal those on day 10
+    bars = _walk(7, 1001)
+    work = []
+    for day in (10, 1000):
+        for cut in (day, day + 1):
+            shown = _Touched(bars[:cut])
+            strategy.today({"A": shown}, {})
+        work.append(shown.touched)
+    assert work[1] == work[0], f"bars touched on day 10 and day 1,000: {work}"
+
+
 def test_the_callers_arithmetic_cannot_move_a_decision() -> None:
     bars = {"A": _walk(5, 1200)}
     with localcontext(Context(prec=3, rounding=ROUND_FLOOR)):

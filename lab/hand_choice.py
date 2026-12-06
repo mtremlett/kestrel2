@@ -46,6 +46,7 @@ from lab import (
     history_bars,
     ladder,
     luck,
+    market,
     published,
     reproduce,
     rulebook,
@@ -195,7 +196,8 @@ def choose(
     if not judged:
         raise ValueError(f"{line.symbol}: no rule could be judged: {'; '.join(refused)}")
     start = bars[0].day
-    folds.preflight([(Cell(judged[0], line, start, end), bars)])  #: a hole: refused, by name
+    read = market.reach(bars, start, end) or start  #: the cell reads to its last bar by end
+    folds.preflight([(Cell(judged[0], line, start, read), bars)])  #: a hole: refused, by name
     walked = {
         r: folds.judge(Cell(r, line, start, end), bars, SETTINGS, rates, folds.YEARS)
         for r in judged

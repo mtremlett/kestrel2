@@ -12,10 +12,11 @@ out is a split, fifteen in all. The other four are in-sample, all a chooser is s
 is CHOSEN there when its trades' mean gain after costs is above nothing. The two held out are
 out-of-sample, where the rule earns or LOSES by the same measure.
 
-PURGED. A trade held across a cut stands on both sides of it, and one bought in the embargo
-after a cut (a hundredth of the days, Lopez de Prado's own figure; none on a history under
-a hundred days) follows too closely on the stretch before. Both are in no stretch, in every
-split, so no trade stands on both sides of one.
+PURGED PER SPLIT. A trade held across a cut stands on both sides of it, and one bought in the
+embargo after a cut (a hundredth of the days, Lopez de Prado's own figure; none on a history
+under a hundred days) follows too closely on the stretch before: each spans those stretches.
+A split purges a trade only where it cuts it, one stretch of its span in-sample and another
+held out; a trade whose span is all in-sample is in-sample, all held out is out-of-sample.
 
 THE PROBABILITY OF OVERFITTING is this rung's own figure for one rule, not Bailey's across a
 roster: of the splits the rule was chosen in, the share it then lost out-of-sample. Pooled
@@ -25,11 +26,12 @@ an edge that is there throughout it is nothing.
 THE RUNG PASSES a rule chosen in every split and losing in none: any two stretches of its
 history earn together. A poor stretch fails it only when it loses as much as the next worst
 earns, or more; gains that are all one stretch's always do. Earning on every two held out is being
-chosen on every four (two pairs), so the answer is decided out-of-sample: the choosing is in
-the probability reported, not in the pass.
+chosen on every four (two pairs) where no trade spans a cut, so the answer is decided
+out-of-sample: the choosing is in the probability reported, not in the pass.
 
 ITS STATED RATE (RATE) is 1 in 32, and exact for gains with no edge that are symmetric about
-nothing. It passes only when the two worst stretches sum above nothing; where each
+nothing where no trade spans a cut (one that does weighs in-sample in more splits). It passes
+only when the two worst stretches sum above nothing; where each
 stretch's sum is as likely above as below, whatever its size, and independent of the rest,
 that is all six above (1 in 64) or one below and the smallest of the six (1 in 64).
 IT IS NOT THE RATE OF LOPSIDED GAINS, AND ALONE THIS RUNG PUTS NO CEILING ON THEM. A rule with
@@ -67,7 +69,7 @@ from lab.cell import Key
 from lab.rung import Answer, Priced, Rung, Verdict
 
 STRETCHES, HELD_OUT = 6, 2  #: RATE is this pair's alone: change either and derive it again
-EMBARGO = 100  #: the days after a cut that are no stretch's: one in this many of the history's
+EMBARGO = 100  #: a trade bought this soon after a cut spans back: one in this many of the days
 RATE = Fraction(2, 2**STRETCHES)  #: the share of rules with no edge it passes, two held out
 
 
@@ -95,8 +97,8 @@ class Crossed:
     """A tape crossed: every split, and the rung's one answer on them."""
 
     key: Key  #: the tape's key, made this rung's by its code
-    trades: int  #: the judged trades in the stretches
-    purged: int  #: the judged trades in no stretch
+    trades: int  #: the judged trades each wholly in one stretch
+    purged: int  #: the judged trades spanning a cut, purged only where a split cuts them
     splits: tuple[Split, ...]  #: every split; none where the answer is THIN or FAULT
     answer: Answer  #: PASS, FAIL, THIN or FAULT: this rung never answers DOUBT
 
@@ -136,42 +138,47 @@ class Crossed:
 
 def judge(verdict: Verdict) -> Crossed:
     """The first rung's verdict on a tape, crossed: every split's two means, and the answer."""
-    stretches = _stretches(verdict.trades)
-    kept = sum(map(len, stretches))
+    spans = _spans(verdict.trades)
+    whole = [lo for lo, hi, _ in spans if lo == hi]
     splits: tuple[Split, ...] = ()
     if not verdict.trades:
         answer = Answer.FAULT
-    elif kept < rung.MIN_TRADES or not all(stretches):
+    elif len(whole) < rung.MIN_TRADES or set(whole) != set(range(STRETCHES)):
         answer = Answer.THIN
     else:
         with localcontext(ARITHMETIC):
-            splits = tuple(
-                Split(
-                    out,
-                    _mean([g for n, s in enumerate(stretches) if n not in out for g in s]),
-                    _mean([g for n in out for g in stretches[n]]),
-                )
-                for out in combinations(range(STRETCHES), HELD_OUT)
-            )
+            splits = tuple(_split(out, spans) for out in combinations(range(STRETCHES), HELD_OUT))
         held = all(split.chosen and not split.lost for split in splits)
         answer = Answer.PASS if held else Answer.FAIL
-    return Crossed(verdict.key.rung(__name__), kept, len(verdict.trades) - kept, splits, answer)
+    return Crossed(verdict.key.rung(__name__), len(whole), len(spans) - len(whole), splits, answer)
 
 
-def _stretches(priced: Sequence[Priced]) -> list[list[Decimal]]:
-    """Each stretch's gains, the oldest stretch first; a purged trade's gain is in none."""
-    stretches: list[list[Decimal]] = [[] for _ in range(STRETCHES)]
+def _spans(priced: Sequence[Priced]) -> list[tuple[int, int, Decimal]]:
+    """Each trade's first stretch (its embargo counted back from its buy), its last, its gain."""
     if not priced:
-        return stretches
+        return []
     first = min(p.held[0] for p in priced)
     days = (max(p.held[1] for p in priced) - first).days
     cuts = [first + timedelta(days * n // STRETCHES) for n in range(1, STRETCHES)]
-    for p in priced:
-        bought, sold = (sum(cut <= day for cut in cuts) for day in p.held)
-        embargo = bought > 0 and p.held[0] < cuts[bought - 1] + timedelta(days // EMBARGO)
-        if bought == sold and not embargo:
-            stretches[bought].append(p.gain)
-    return stretches
+    embargo = timedelta(days // EMBARGO)
+    return [
+        (
+            sum(cut <= p.held[0] - embargo for cut in cuts),
+            sum(cut <= p.held[1] for cut in cuts),
+            p.gain,
+        )
+        for p in priced
+    ]
+
+
+def _split(out: tuple[int, ...], spans: Sequence[tuple[int, int, Decimal]]) -> Split:
+    """One split: each side's mean gain, a trade purged only where the split cuts its span."""
+    sides: tuple[list[Decimal], list[Decimal]] = ([], [])
+    for lo, hi, gain in spans:
+        held = {n in out for n in range(lo, hi + 1)}
+        if len(held) == 1:
+            sides[held.pop()].append(gain)
+    return Split(out, _mean(sides[0]), _mean(sides[1]))
 
 
 def _mean(gains: Sequence[Decimal]) -> Decimal:

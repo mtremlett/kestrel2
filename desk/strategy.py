@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import copy
 import inspect
-import operator
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -387,7 +386,7 @@ def _run(
 #: Each rule's replay of each line as it stood before the line's last bar, by rule, line and
 #: settings. SimCity shows `today` each day the bars of the day before and one more, the very
 #: same bars: the rule steps only the new ones, not the whole history again (R-RUNNER-438).
-_REPLAYS: dict[tuple[object, ...], tuple[Sequence[Bar], Rule, bool, int]] = {}
+_REPLAYS: dict[tuple[object, ...], tuple[Bar | None, int, Rule, bool, int]] = {}
 
 
 def _resumed(
@@ -395,17 +394,17 @@ def _resumed(
 ) -> tuple[Rule, tuple[int, bool, int]]:
     """A rule at its settings shown every bar but the last, as `_run` shows them, and `_run`'s
     `begun` after them; picked up from its last replay of the line when today's bars begin with
-    that replay's very bars, else from the first bar."""
+    that replay's very bars (its last bar, by identity, and the count), else from the first bar."""
     key = (name, STRATEGIES.get(name), symbol, repr(given.get(name)))
     rule, upto = _make(name, given), len(bars) - 1
     declared = getattr(rule, "declared", None)
     start, holding, since, limit = 0, False, 0, declared.hold if declared else None
     seen = _REPLAYS.pop(key, None)  #: none kept while it steps: an error leaves none half-done
-    if seen and len(seen[0]) <= upto and all(map(operator.is_, seen[0], bars)):
-        start, rule, holding, since = len(seen[0]), *seen[1:]
+    if seen and seen[1] <= upto and (seen[1] == 0 or bars[seen[1] - 1] is seen[0]):
+        start, rule, holding, since = seen[1], *seen[2:]
     for bar in bars[start:upto]:
         holding, since = _step(rule, bar, holding, since, limit)
-    _REPLAYS[key] = (bars[:upto], copy.deepcopy(rule), holding, since)
+    _REPLAYS[key] = (bars[upto - 1] if upto else None, upto, copy.deepcopy(rule), holding, since)
     return rule, (upto, holding, since)
 
 

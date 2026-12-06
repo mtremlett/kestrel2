@@ -169,22 +169,21 @@ def judge(
     count: int,
     made: Sequence[Reproduction],
     pooled: Callable[[], Pooled],
-    first: Verdict | None = None,
-    surface: plateau.Surface | plateau.Fixed | None = None,
-    among: Deflated | None = None,
+    first: Verdict | None,
+    surface: plateau.Surface | plateau.Fixed | None,
+    among: Deflated | None,
 ) -> dict[str, Any]:
     """Every rung's answer with its reason, the rungs not run with theirs, the verdict's.
     The folds are the rule's, pooled over its lines: `pooled` is asked only when they are read.
     `first` the cell's first rung if run already; `surface` its rule at its settings, or FIXED,
-    else built here (`_plateaued`); `among` it among its rule's family (L18, easing 1), else
-    charged `count`."""
+    else built here (`_plateaued`); `among` its look (`_charged`)."""
     try:
         reproduce.settled(c.strategy, made)
     except ValueError as missed:  #: the rule as coded is not the author's: no verdict on ours
         return {"rungs": {"reproduce": [Answer.FAIL.name, str(missed)]}, "every": False}
     verdict = first or ready(c, own, pounds, made)
     settings = Settings(CAPITAL)
-    (one,) = (among,) if among is not None else deflated.judge([verdict], count - 1)
+    one = _charged(c, verdict, count, among)
     rungs = named(verdict, one, c.strategy if EASED else None)
     if stops(rungs, verdict.t):  #: a hard fail at the first rung: a negative after-cost mean
         return _stopped(verdict, {"first": rungs["first"]}, {}, one)
@@ -357,20 +356,23 @@ class Pool:
         """THE RULE'S FAMILY (L18, easing 1): the cell's line judged among its rule's lines,
         clustered, and charged every trial of the rule the registers hold
         (`deflated.judge_family`), never every line of every rule. A line is one trial under the
-        name it was entered by and the one it is judged by (its first bar, its proxy): a judged
-        name already a trial (the proxy's own line, a set that asked it so) leaves the asked
-        name a look of its own, so the count is never below the registers'."""
+        name it was entered by and the one it is judged by (its first bar, its proxy), one look
+        whatever its window (`trials.look`): a judged line already a trial (the proxy's own line)
+        leaves the asked line a look of its own, so the count is never below the registers'."""
         if self.unlooked is not None:  #: remembered, as `fold` remembers its own
             raise self.unlooked
         try:
             if self.looks is None:  #: a line the sizing refused is no look of the rule's
                 kept = {c: first for c, first in self.firsts.items() if first.refusal is None}
-                asked = {self.entered[c] for c in kept}
-                if strangers := sorted(asked - self.family):
+                looks = {trials.look(t): t for t in self.family}  #: one name a look
+                asked = {c: trials.look(self.entered[c]) for c in kept}
+                if strangers := sorted(set(asked.values()) - set(looks)):
                     raise ValueError(f"{strangers}: judged but never entered in a register")
-                new = {c: trials.name(c) for c in kept if trials.name(c) not in self.family}
-                family = self.family - {self.entered[c] for c in new} | set(new.values())
-                judged = deflated.judge_family(list(kept.values()), family)
+                named = {c: trials.name(c) for c in kept}
+                gone = {trials.look(n) for n in named.values()}  #: each judged under its own name
+                gone |= {asked[c] for c, n in named.items() if trials.look(n) not in looks}
+                family = {t for k, t in looks.items() if k not in gone} | set(named.values())
+                judged = deflated.judge_family(list(kept.values()), frozenset(family))
                 self.looks = dict(zip(kept, judged, strict=True))
         except ValueError as cannot:
             self.unlooked = cannot
@@ -398,6 +400,17 @@ def _folded(pooled: Callable[[], Pooled]) -> Pair:
     except ValueError as cannot:  #: a fault in the test, said as one with its reason
         return Answer.FAULT, f"the folds could not be run: {cannot}"
     return folded.answer, folded.reason
+
+
+def _charged(c: Cell, verdict: Verdict, count: int, among: Deflated | None) -> Deflated:
+    """The look the verdict is charged: among its rule's family (L18, easing 1), always while
+    EASED, a cell with none refused, never charged the whole register in the family's name
+    (O314); not EASED, the question's `count` where no family is given."""
+    if among is not None:
+        return among
+    if EASED:
+        raise ValueError(f"{trials.name(c)}: no look among the {c.strategy} family to charge")
+    return deflated.judge([verdict], count - 1)[0]
 
 
 def ready(c: Cell, own: Sequence[Bar], pounds: Rates, made: Sequence[Reproduction]) -> Verdict:

@@ -2730,7 +2730,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       gap and a planted open box are each named, and no cell runs
       Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
-- [ ] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
+- [x] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
       at its start a ladder run writes its planned cell count beside its results (one line: run id, sha, cells
       planned), so the runner's watch reads cells written against cells planned and an ETA, never a guess. Waits for
       the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
@@ -2741,17 +2741,17 @@ Each box below is one defect a blind Opus audit found, with its evidence in the 
 chat 506, `audit-*.md`). Each builder writes the named test first and sees it fail, then fixes at the source; an Opus
 blind review for each (A6.6, the ladder). The first two come first: EPON wrote 33,703 one-line rows and no basket
 row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is judged.
-- [ ] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
+- [x] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
       `ladder_table.publish` judges baskets only once every cell of the set is kept, so EPON, ended by hand after
       20 of ~30 rules, judged no basket at all and its "0 PASS" counts lines, which decide nothing. A cut-short run
       still writes the basket row of each rule whose lines are all judged. Model: sonnet.
       {id: rungs-basket-each-rule; files: lab/ladder_table.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short}
-- [ ] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
+- [x] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
       `basket.NONE_HANDED`, every rung but the first, the deflated bar and the retail grade unrun, so the unit his
       ruling judges skips folds, market, stress, costs and the rest. Hand it each rung that reads pooled trades.
       Model: sonnet.
       {id: rungs-basket-handed; files: lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_basket.py; after: rungs-basket-each-rule; check: tests/unit/test_lab_basket.py::test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer}
-- [ ] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
+- [x] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
       picked from"): the family register counts old "fold n of 2" entries (about 2,130 a rule) though a fold is
       no trial (his 15 Nov), counts a line asked under two windows as two looks, and an unreachable fallback can
       charge the whole register labelled as the family; `among` is required. Model: sonnet.
@@ -2760,39 +2760,54 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       pre-flight checks the market to the market's own last bar, the rung reads to the line's last bar, so a market
       one session short passes the pre-flight and every cell FAULTs (734 SPY rows of 13 Nov); and a result near
       nothing is FAIL with no DOUBT band, against `rung.band` (5,380 rows). Model: sonnet.
-      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
-- [ ] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
-      rate (2007-04-19) faulted 4,945 cells of six rules; a trade open on 1 January is sold on paper at 31 December
-      with sale costs; the docstring's bar is not the code's. Model: sonnet.
+      Widened by coordinator 753 (Sun 6 Dec 10:2x): its 10:01 run ended BLOCKED, the window check is shared with
+      the hand-choice tool (two of its tests) and the DOUBT band reddens one ladder test; both now claimed.
+      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py, lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
+- [x] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
+      rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
+      by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
+- [ ] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+      open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
+      year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
+      daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
+      hold: the error only over-charges costs, so it can never pass a false edge (coordinator 756). Model: sonnet.
+      {id: rungs-folds-year-end; files: lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_folds_pooled.py, tests/unit/test_lab_rung_golden.py; after: rungs-basket-handed, rungs-market-one-window; check: tests/unit/test_lab_folds_pooled.py::test_a_trade_held_over_new_year_pays_its_sale_costs_once}
 - [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
-      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
+      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
 - [ ] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
-      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
+      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks, rungs-basket-handed, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
 - [ ] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
       first rung's FAIL while its text says the edge holds to 2x or more (5,362 rows); under 600 days CI skips the
       block redraw and its PASS does not say so. Model: haiku.
-      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
+      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
 - [ ] **CPCV claims only what it measures, and purges per split** (O314): no choice is made among trials, so its
       "probability of overfitting" is blind to selection (52% of noise cells picked as first-rung passes pass it);
       luck and deflated already correct for selection (B6), so name it stretch consistency, one claim fewer, and purge
       a trade only where its split cuts it (7.8% of trades thrown away today). Model: sonnet.
-      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
+      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
 - [ ] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
       window answer, not `graded` (a true t=3 edge over 60 trades fails 192 of 300 runs); the `regime` rung asks up
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
       rule, which has no caller; its printed text contradicts its label (754 rows). One home (A1). Model: sonnet.
-      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
+      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin, rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
 - [ ] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
-      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
+      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
 - [ ] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
-      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+- [ ] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+      you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
+      the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
+      edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
+      it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
+      Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
+      {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
 
 ## Phase 5 — the edge
 
@@ -3066,7 +3081,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       worktree pinned at its start sha). Cells written and the ETA move to rungs-epon-planned-cells (the runner reads it once that lands).
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
-- [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
+- [x] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
       for code the mechanical review runs in seconds (the check's invariants, golden, guards and types, plus the diff
       naming only claimed files); a model review runs only for a money-path or ladder diff (canon A6.6), started when
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
@@ -3074,9 +3089,9 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322): set aside after two runs ended BLOCKED (run 5 Dec 17:17: a
       review starts only in runner.landings() once the check is green, runner.py unclaimed, and drive_reviewnow expects a
-      Sonnet review on lab/sweep.py). Now claimed: runner.landings() starts the review while the check is pending and
+      Sonnet review on a grid module). Now claimed: runner.landings() starts the review while the check is pending and
       prices the Ticks check only once it is green; reviewer.review() posts a mechanical 'Blind review: APPROVE <head>'
-      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's lab/sweep.py case follows that rule
+      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's grid-module case follows that rule
       {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
