@@ -2801,7 +2801,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
       {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
-- [ ] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+- [x] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
       you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
       the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
       edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
