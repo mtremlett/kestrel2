@@ -33,9 +33,10 @@ NL = chr(10)
 
 
 def _line_verdict(symbol: str, gains: tuple[Decimal, ...] = SHARP) -> Verdict:
-    """12 trades of a line: `gains` after the (nil) costs."""
+    """12 trades of a line: `gains` after a pound's commission (the costs rung reads costs)."""
+    pound = replace(FREE, commission=Decimal(1))
     priced = tuple(
-        Priced(Trade(DAY, DAY), 1, Decimal(100), 100 * (1 + g), FREE, (DAY, DAY), None)
+        Priced(Trade(DAY, DAY), 1, Decimal(100), 101 + 100 * g, pound, (DAY, DAY), None)
         for g in gains
     )
     line = next(one for one in LINES if one.symbol == symbol)
@@ -122,6 +123,34 @@ def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
     assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
     own = set(basket.asked()) - set(basket.handed())
     assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
+
+
+def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O215, O314: the unit his ruling judges reads off its pooled trades every rung declared on
+    the trades alone (no `redrawn`: costs, cpcv) and is handed the rule's folds, pooled over the
+    same lines, and its lines' least stress; only rungs that read one line's bars stay unrun."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    ladder.run(tmp_path, door, {}, done)
+    lines = _rows(tmp_path)
+    ladder_table.publish(tmp_path, door, {}, (done, [RULE], ()), "n", ladder.FIRST, 2)
+    (mine,) = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))["rules"]
+    pooled = mine["cells"][-1]
+    read = {"first", "luck", "deflated", "yearly", "costs", "cpcv", "folds", "stress", "retail"}
+    assert read <= set(pooled["rungs"]) and not read & set(pooled["unrun"])
+    assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
+    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"market", "shuffle"}
+    assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
+    spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
+    door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
+    rates = {bar.day: Decimal("0.8") for bar in EDGE}
+    once, twice = (
+        ladder_table.baskets(door, rates, _set(*on), [RULE], ladder.FIRST)[0]
+        for on in ((spy,), (spy, vuag))
+    )
+    assert twice["trades"] == once["trades"] and twice["rungs"] == once["rungs"]
 
 
 def test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short(

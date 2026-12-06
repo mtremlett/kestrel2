@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -146,3 +147,23 @@ def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
     left = ladder_preflight.holed(todo, lambda line: door.get(line, week), named)
     said = f"1 sessions no source holds (the greenkeeper's), the first {week[1].day}"
     assert left == {todo[0]: f"AAPL (US): left out, {said}"}, "named by line, the same window"
+
+
+def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None:
+    """O314: one missing pound rate (2007-04-19) raised through six rules' folds, 4,945 cells."""
+    walk = _walk(1, EDGE, days=366 * 3)  #: 2010 to 2 January 2013: 2011 and 2012 the folds
+    rates = {bar.day: Decimal("0.8") for bar in walk}
+    gap = date(2011, 4, 1)  #: a day AAPL holds a trade, in the first fold
+    usd = (Cell("breakout_20_10", AAPL, walk[0].day, walk[-1].day), walk)
+    holed = {d: r for d, r in rates.items() if d != gap}
+    alone = folds.pool([(_window(walk), walk)], TEN_K, rates, 2)
+    one = folds.pool([(_window(walk), walk), usd], TEN_K, holed, 2)
+    said = f"AAPL: no rate of pounds per USD to price {gap} by: None"
+    left = f"1 left out for want of a rate, first {said}"
+    assert one.years == alone.years and one.unrated == (said,) and left in one.reason
+    assert folds.pool([(_window(walk), walk), usd], TEN_K, rates, 2).unrated == ()
+    with pytest.raises(ValueError, match=f"^no line of the rule can be priced: {said}$"):
+        folds.pool([usd], TEN_K, holed, 2)
+    young = walk[400:]  #: from 2011: its years too few once AAPL is left out, and AAPL named
+    with pytest.raises(ValueError, match=f"no 2 whole years of history to fold; {left}$"):
+        folds.pool([(_window(young), young), usd], TEN_K, holed, 2)

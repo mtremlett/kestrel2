@@ -2746,12 +2746,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       20 of ~30 rules, judged no basket at all and its "0 PASS" counts lines, which decide nothing. A cut-short run
       still writes the basket row of each rule whose lines are all judged. Model: sonnet.
       {id: rungs-basket-each-rule; files: lab/ladder_table.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short}
-- [ ] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
+- [x] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
       `basket.NONE_HANDED`, every rung but the first, the deflated bar and the retail grade unrun, so the unit his
       ruling judges skips folds, market, stress, costs and the rest. Hand it each rung that reads pooled trades.
       Model: sonnet.
       {id: rungs-basket-handed; files: lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_basket.py; after: rungs-basket-each-rule; check: tests/unit/test_lab_basket.py::test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer}
-- [ ] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
+- [x] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
       picked from"): the family register counts old "fold n of 2" entries (about 2,130 a rule) though a fold is
       no trial (his 15 Nov), counts a line asked under two windows as two looks, and an unreachable fallback can
       charge the whole register labelled as the family; `among` is required. Model: sonnet.
@@ -2763,10 +2763,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Widened by coordinator 753 (Sun 6 Dec 10:2x): its 10:01 run ended BLOCKED, the window check is shared with
       the hand-choice tool (two of its tests) and the DOUBT band reddens one ladder test; both now claimed.
       {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py, lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
-- [ ] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
-      rate (2007-04-19) faulted 4,945 cells of six rules; a trade open on 1 January is sold on paper at 31 December
-      with sale costs; the docstring's bar is not the code's. Model: sonnet.
+- [x] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
+      rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
+      by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
+- [ ] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+      open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
+      year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
+      daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
+      hold: the error only over-charges costs, so it can never pass a false edge (coordinator 756). Model: sonnet.
+      {id: rungs-folds-year-end; files: lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_folds_pooled.py, tests/unit/test_lab_rung_golden.py; after: rungs-basket-handed, rungs-market-one-window; check: tests/unit/test_lab_folds_pooled.py::test_a_trade_held_over_new_year_pays_its_sale_costs_once}
 - [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.

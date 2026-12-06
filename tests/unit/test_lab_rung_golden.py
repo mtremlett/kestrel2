@@ -136,7 +136,7 @@ GOLDEN = [
 
 #: rung 12, the basket (L18, easing 2): the fixture book's one rule, its two lines pooled
 BASKET = (
-    "PASS",
+    "INCUBATE",
     {
         "first": (
             "PASS",
@@ -146,6 +146,19 @@ BASKET = (
         "luck": ("PASS", "its chance of 7.1e-06, times 1 trials, is 7.1e-06; 0.05 or under asked"),
         "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
         "yearly": ("PASS", "a yearly Sharpe of 1.09; over 2.0 is doubted"),
+        "folds": (
+            "WEAK",
+            "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
+            "0.01 standard errors from nothing; on the history before it, 8.69",
+        ),
+        "stress": ("PASS", "the least of its lines' stress"),
+        "costs": ("PASS", "the edge holds to 10.8 times the costs; needs 2"),
+        "cpcv": (
+            "PASS",
+            "148 trades in 6 stretches, 10 purged at the cuts; of 15 splits with 2 held out, "
+            "chosen in-sample in 15, lost out-of-sample in 0 of those, a probability of "
+            "overfitting of 0.00; chosen in all and lost in none asked",
+        ),
         "retail": (
             "PASS",
             "basket 348.4% return, 4.4% worst fall, Sharpe 0.055; market 32.8%, 33.2%, 0.010; "
