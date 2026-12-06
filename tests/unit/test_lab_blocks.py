@@ -5,13 +5,18 @@ from __future__ import annotations
 
 import ast
 import random
+import sys
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from functools import partial
 from pathlib import Path
+from types import FrameType
+from typing import Any
 
 import pytest
 
-from desk.eponymous_clenow_momentum import score
+from desk.eponymous_clenow_momentum import RollingScore
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab.block_base import Block, Kind
@@ -146,14 +151,41 @@ def test_every_block_has_its_kind_and_parameters_in_range() -> None:
     assert all(p.low < p.high for s in spots for p in s.params.values())
 
 
-def test_the_rolling_log_slope_scores_exactly_as_the_desks_clenow_score() -> None:
-    rng, slope, closes = random.Random(7), LogSlope(90), []  # noqa: S311 - a test draw
+def _ran(*steps: Callable[[], object]) -> int:
+    """How many lines of Python, in any module, ran while `steps` ran one after another."""
+    ran, previous = [0], sys.gettrace()
+
+    def trace(_frame: FrameType, event: str, _arg: Any) -> Any:  # noqa: ANN401 - the tracer's own shape
+        ran[0] += event == "line"
+        return trace
+
+    sys.settrace(trace)
+    try:
+        for step in steps:
+            step()
+    finally:
+        sys.settrace(previous)
+    return ran[0]
+
+
+def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
+    rng, ticks, closes = random.Random(5), 1_000_000, []  # noqa: S311 - a test draw
+    for _ in range(1000):
+        ticks += ticks * rng.randint(-118, 126) // 10_000
+        closes.append(Decimal(ticks) / 10_000)
+    cost = {}
     with localcontext(ARITHMETIC):
-        for _ in range(300):
-            closes.append(Decimal(f"{100 + rng.gauss(0, 5):.4f}"))
-            slope.add(closes[-1])
-            if slope.full:
-                assert slope.score() == score(closes[-90:])
+        for n in (10, 90, 200):
+            slope, desk = LogSlope(n), RollingScore(n)
+            for i, c in enumerate(closes):
+                desk.add(c)
+                if i == n + 5:
+                    cost[n] = _ran(partial(slope.add, c), slope.score)
+                else:
+                    slope.add(c)
+                if desk.full:
+                    assert slope.score() == desk.score(), (n, i)  # the desk's own number
+    assert len(set(cost.values())) == 1, cost  # a bar's work does not grow with the window
 
 
 def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
@@ -173,9 +205,20 @@ def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
         VolatilitySize(1)
 
 
-def test_no_lab_module_imports_the_retiring_clenow_desk_module() -> None:
-    for path in Path("lab").glob("*.py"):
-        assert "desk.eponymous_clenow_momentum" not in path.read_text(encoding="utf-8"), path
+def test_the_lab_takes_only_its_score_from_the_retiring_clenow_desk_module() -> None:
+    """One door, so retiring the module (R-RUNNER-127) moves one class: the score's one home."""
+    takes = {
+        (str(path), line.strip())
+        for path in Path("lab").glob("*.py")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "eponymous_clenow" in line
+    }
+    assert takes == {
+        (
+            str(Path("lab/blocks_parts.py")),
+            "from desk.eponymous_clenow_momentum import RollingScore",
+        )
+    }
 
 
 def test_no_two_rungs_functions_share_one_body() -> None:
