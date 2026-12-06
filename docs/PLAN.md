@@ -2767,7 +2767,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
       by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
-- [ ] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+- [x] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
       open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
       year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
       daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
@@ -2801,14 +2801,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
       {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
-- [ ] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+- [x] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
       you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
       the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
       edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [ ] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
+- [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
       named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
