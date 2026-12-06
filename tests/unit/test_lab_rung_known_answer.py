@@ -83,7 +83,7 @@ KIT = (
     Known(5, "paid", "regimes", "PASS", "it earns in both regime windows"),
     Known(5, "churner", "regimes", "FAIL", "it loses in both", "first window FAIL"),
     Known(6, "paid", "market", "PASS", "beyond its own line's moves", "its own line's"),
-    Known(6, "noise", "market", "FAIL", "noise earns nothing beyond them", "its own line's"),
+    Known(6, "churner", "market", "FAIL", "it loses beyond them too", "its own line's"),
     Known(7, "paid", "deflated", "PASS", "its Sharpe survives the trials it was one of"),
     Known(7, "churner", "deflated", "FAIL", "a Sharpe luck alone gives", "a deflated Sharpe"),
     Known(8, "paid", "cpcv", "PASS", "chosen in-sample and kept out of it"),
