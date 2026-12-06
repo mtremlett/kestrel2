@@ -138,8 +138,10 @@ def _held(row: Spec) -> tuple[variants.Variant, ...]:
     return tuple(v for v, quick in zip(made, sampled, strict=True) if quick or v.setting == own)
 
 
-def _hold(made: tuple[variants.Variant, ...]) -> None:
-    """Each variant held as the desk's engine holds it on every golden series, bar by bar."""
+def _hold(made: tuple[variants.Variant, ...]) -> int:
+    """Each variant held as the desk's engine holds it on every golden series, bar by bar; the
+    desk engine's steps it took, counted."""
+    steps = 0
     for label, raw in _series().items():  # the swinging volume of test_lab_fast, so volume trades
         bars = tuple(
             replace(b, volume=1000 + 900 * (k * 7 % 5 - 2) // 2) for k, b in enumerate(raw)
@@ -149,15 +151,38 @@ def _hold(made: tuple[variants.Variant, ...]) -> None:
             found, desk = fast.held(each.spec, shared).tolist(), _desk(each.spec, bars)
             apart = {k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b}
             assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
+            steps += len(desk)
+    return steps
 
 
-def test_every_variant_matches_the_desk_engine_before_it_is_judged() -> None:
-    begun = time.monotonic()
-    book = {name: Spec.parse({"name": name, **row}) for name, row in BOOK.items()}
-    del book["zweig_breadth_thrust"]  # judged on ratio bars by the desk alone, never the fast grid
-    made = tuple(each for row in book.values() if row.ranges for each in _held(row))
-    _hold(made)
-    assert len(made) > 150 and time.monotonic() - begun < 80, "every variant, quicker than 80 s"
+#: Each ranged row's bound in variants held, each on every golden series (6,160 bars): the desk
+#: steps it may take, counted, never a clock (rungs-variants-per-row, coordinator 743). A row not
+#: named holds at most EACH; all rows at most BOOK_HELD (744 on 6 Dec, 57 s on the PC, 87 s GitHub).
+HELD = {"donchian_channel_breakout": 12, "connors_percent_b": 27, "ema_cross": 55}
+HELD |= {"triple_ema_stack": 165, "price_vs_ema_vs_time": 11, "ema_pullback_reclaim": 135}
+HELD |= {"rsi_trend_50": 33, "rsi_momentum_ema": 135, "donchian_breakout": 27}
+EACH, BOOK_HELD, BARS = 9, 800, sum(len(bars) for bars in _series().values())
+
+
+def _ranged(book: dict[str, dict[str, object]]) -> list[str]:
+    """The rows held to the desk: every one with ranges but Zweig's, judged on ratio bars by the
+    desk alone, never the fast grid."""
+    return [n for n, row in book.items() if "ranges" in row and n != "zweig_breadth_thrust"]
+
+
+@pytest.mark.parametrize("name", _ranged(BOOK))
+def test_every_variant_matches_the_desk_engine_before_it_is_judged(name: str) -> None:
+    made = _held(Spec.parse({"name": name, **BOOK[name]}))
+    steps, bound = _hold(made), HELD.get(name, EACH) * BARS
+    assert steps <= bound, f"{name}: {len(made)} variants took {steps} desk steps, its {bound}"
+
+
+def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
+    (mark,) = vars(test_every_variant_matches_the_desk_engine_before_it_is_judged)["pytestmark"]
+    held, book = list(mark.args[1]), {**BOOK, "planted": BOOK["ema_cross"]}
+    assert held == _ranged(BOOK) and set(_ranged(book)) - set(held) == {"planted"}
+    assert sum(len(_held(Spec.parse({"name": n, **BOOK[n]}))) for n in held) > 150
+    assert sum(HELD.get(n, EACH) for n in _ranged(book)) <= BOOK_HELD and set(HELD) <= set(held)
 
 
 def test_a_big_row_is_held_on_its_corners_and_quick_sample(monkeypatch: pytest.MonkeyPatch) -> None:
