@@ -2814,6 +2814,33 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
+- [ ] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
+      "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ...
+      make sure the tests reflect this and are not too strict ... do it right, with tests ... telegram me when done"). A ladder
+      set `power` (lab/power.py, one module, registered in the lane's manifest as every new module is) judges CONTROLS through the whole ladder as EPON
+      runs it, at basket level, on real bars from the research store, long-only, one fixed size at the desk's paper pot,
+      Interactive Brokers' fixed pricing on, daily bars, at least 40 lines over at least 15 years. The controls: (a) an INJECTED
+      EDGE, a test instrument that sees tomorrow's return and trades on a noisy copy of it, its strength CALIBRATED (not
+      nominal) so the pooled basket's realised after-cost annual Sharpe reads 0.5, 0.8, 1.2 and 1.8, the realised figure printed
+      beside the target; (b) DELAYED copies of the 1.2 edge (signal lagged 1, 5, 20 days: the pass rate must fall as the lag
+      grows); (c) NOISE: the same rule on each line's returns shuffled within the year (vol kept, edge gone); (d) the published
+      reproductions already held (Faber on the S&P total-return line, Clenow), reported, never gating. Each control is run on
+      20 seeds (noise on 100). The output is one record file, `kestrel2_data/ladder/POWER.jsonl`: per control and strength, the
+      share of seeds reaching INCUBATE or PASS and the FIRST rung that stopped the rest, and a closing `SET` line so the
+      ladder's own messenger Telegrams him when it ends (`ladder_sets.told`). RETAIL BARS, PRE-REGISTERED in DECISIONS before
+      the first run (chat 506, under his "I trust your recommendations"): Sharpe 1.2 passes at least 80% of seeds, 0.8 at least
+      50%, 0.5 reported with no bar (a retail history cannot see it: said in the table), noise at most 5%. A bar that fails
+      names its rung and becomes a RUNGS box for that rung, fixed at its SOURCE for the defect it names and test first: never a
+      threshold tuned to hit the table (canon A2, B6: the noise bar is what stops a loosened rung), and a daily Sharpe over 2
+      stays a red flag. PREMORTEM (each a test or a refusal): (1) the instrument must not leak: it lives in lab/power.py,
+      is named a control, no desk/ module imports it (manifest wall), and a test shows the engine's future-blind guard still
+      refuses a real strategy that reads tomorrow; (2) nominal strength is not trusted: calibrate by bisection on the same bars
+      with the rungs off, the realised figure within 10% of the target or the control is refused; (3) a control run on a
+      reduced fixture tells nothing about real data: the unit test uses a committed small fixture, the real run is the
+      set's OUTPUT, read as evidence; (4) the lab is at 19,115 of 20,000 lines: net at most +450, so FIRST delete the lab code
+      a grep proves has no caller (name it in the PR) and say the count; (5) the run takes memory: it starts only after EPON
+      ends (O332 chain), never beside it. Model: opus, blind review (A6.6, the ladder).
+      {id: rungs-power-curve; files: lab/power.py, lab/ladder_sets.py, tests/unit/test_lab_power.py, docs/DECISIONS.md; after: rungs-planted-edge; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty}
 - [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
       named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
