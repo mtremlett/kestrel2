@@ -3066,7 +3066,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       worktree pinned at its start sha). Cells written and the ETA move to rungs-epon-planned-cells (the runner reads it once that lands).
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
-- [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
+- [x] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
       for code the mechanical review runs in seconds (the check's invariants, golden, guards and types, plus the diff
       naming only claimed files); a model review runs only for a money-path or ladder diff (canon A6.6), started when
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
