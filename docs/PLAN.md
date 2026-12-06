@@ -797,7 +797,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       review. Model: sonnet. Gate, written first, red on main: over a long fixture line the work `_resumed` does to keep
       a rule for tomorrow on its last day equals its work on day ten (counted, no wall clock)
       {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
-- [ ] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
+- [x] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
       20:2x, from rungs-score-quick's BLOCKED run c7d76c66; A1 one home per rule, B2): `desk/eponymous_clenow_momentum._scored`
       and `lab/blocks_parts.LogSlope.score` are one formula written twice, each walking its whole window in 28-digit
       decimals on every bar, so the lab's three rows of 135-165 settings take the engine parity test past its 80 s.
