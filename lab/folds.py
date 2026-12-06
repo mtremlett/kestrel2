@@ -7,9 +7,9 @@ by the first rung (`lab/rung.py`), after the broker's costs: out-of-sample, on t
 alone, and in-sample, on everything in the window before it, which is all a chooser could
 have known the day the fold began. The two stand side by side, fold by fold.
 
-Each is an ordinary cell (`lab/cell.py`), so nothing crosses a boundary: the rule is shown
-no bar after its cell's end, and a trade counts only where it was bought and its sale
-filled inside one cell. A trade held across a boundary belongs to neither side of it.
+Each is an ordinary cell (`lab/cell.py`), so the rule is shown no bar after its cell's end and
+a trade bought before its start is not its own. A trade still held at a fold's end is the first
+rung's: marked open, sold at the fold's last close with a sale's costs (`lab/rung.py`).
 
 The verdict is given on the worst fold, and it is that fold's own answer (`rung.Answer`).
 Thirty trades are asked of every fold. A fold with no trade at all is worst: the history
@@ -24,8 +24,12 @@ out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among 
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
-ladder's spec writes it (`lab/ladder.py`). An author's figure on file is handed on to every
-cell (`reproduced`), so a rule with one is folded like any other.
+ladder's spec writes it (`lab/ladder.py`). A year counts only the trades sold inside it: one
+still held at 31 December belongs to no year, never sold there on paper. A line in dollars with
+no pound rate on a day of a stretch is left out of that stretch alone, named, never the rule's
+folds stopped (O314; DECISIONS 15 Nov: a line with a day with no rate is left out of the pool).
+An author's figure on file is handed on to every cell (`reproduced`), so a rule with one is
+folded like any other.
 """
 
 from __future__ import annotations
@@ -157,6 +161,7 @@ class Year:
     t: Decimal | None  #: the mean day in standard errors; None under two days
     before: Decimal | None  #: the same on the history before the year, in-sample
     answer: Answer
+    unrated: tuple[str, ...] = ()  #: the lines left out of the year or its history: no rate
 
 
 @dataclass(frozen=True)
@@ -183,6 +188,7 @@ class Pooled:
             f"the worst of {len(self.years)} yearly folds, {w.year}: {w.trades} trades pooled "
             f"over {w.lines} lines, their mean day {_t(w.t)} standard errors from nothing; "
             f"on the history before it, {_t(w.before)}"
+            + "".join(f"; left out, {why}" for why in w.unrated)
         )
 
 
@@ -217,7 +223,8 @@ def pool(
     def year(y: int) -> Year:
         inside = _stretch(cells, None, date(y - 1, 12, 31), settings, rates, reproduced)
         out = _stretch(cells, date(y, 1, 1), date(y, 12, 31), settings, rates, reproduced)
-        return Year(y, out[0], out[1], out[2], inside[2], _answer(out[1], out[2], out[3]))
+        unrated = tuple(dict.fromkeys((*out[4], *inside[4])))
+        return Year(y, out[0], out[1], out[2], inside[2], _answer(*out[1:4]), unrated)
 
     return Pooled(tuple(year(y) for y in range(first, last + 1)))
 
@@ -258,6 +265,17 @@ def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
     return Answer.PASS if mean > 0 else rung.band(t)
 
 
+def _unrated(part: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
+    """Why a line in dollars cannot be priced over the part: its first day with no rate."""
+    if part.line.currency == "GBP":
+        return None
+    for bar in bars:
+        given = rates.get(bar.day)
+        if part.start <= bar.day <= part.end and not (given and given.is_finite() and given > 0):
+            return f"{part.line.symbol}: no rate of pounds per {part.line.currency} on {bar.day}"
+    return None
+
+
 def _stretch(
     cells: Sequence[tuple[Cell, Sequence[Bar]]],
     start: date | None,
@@ -265,11 +283,13 @@ def _stretch(
     settings: Settings,
     rates: Rates,
     reproduced: Sequence[Reproduction],
-) -> tuple[int, int, Decimal | None, Decimal]:
-    """Lines pooled, judged trades, the mean day in standard errors, and the mean day, over
-    [start (each cell's own where None), end] with each line cut as an ordinary cell."""
+) -> tuple[int, int, Decimal | None, Decimal, tuple[str, ...]]:
+    """Lines pooled, judged trades, the mean day in standard errors, the mean day, and the lines
+    left out for want of a rate, over [start (each cell's own where None), end], each line cut as
+    an ordinary cell and only its trades sold inside it counted."""
     gains: defaultdict[date, Decimal] = defaultdict(Decimal)
     lines = trades = 0
+    unrated: list[str] = []
     for c, bars in cells:
         begin = c.start if start is None else max(start, c.start)
         stop = min(end, c.end)
@@ -278,17 +298,22 @@ def _stretch(
         if not any(begin <= bar.day <= stop for bar in bars):
             continue
         part = Cell(c.strategy, c.line, begin, stop)
+        if why := _unrated(part, bars, rates):
+            unrated.append(why)
+            continue
         verdict = rung.judge(cell.run(part, bars), bars, settings, rates, reproduced)
-        lines, trades = lines + 1, trades + len(verdict.trades)
+        sold = [p for p in verdict.trades if not p.marked]
+        lines, trades = lines + 1, trades + len(sold)
         for bar in cell.shown(part, bars):
             if bar.day >= begin:
                 gains[bar.day] += Decimal(0)
         for day, made in market.daily(
-            verdict.trades, cell.shown(part, bars), c.line, rates
+            sold, cell.shown(part, bars), c.line, rates
         ).items():
             gains[day] += made
     if not trades:
-        return lines, 0, None, Decimal(0)
+        return lines, 0, None, Decimal(0), tuple(unrated)
     with localcontext(ARITHMETIC):
         days = list(gains.values())
-        return lines, trades, rung.standard_errors(days), sum(days, Decimal(0)) / len(days)
+        mean = sum(days, Decimal(0)) / len(days)
+        return lines, trades, rung.standard_errors(days), mean, tuple(unrated)

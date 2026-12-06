@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from test_lab_luck import DAY
 from test_lab_rung import AAPL, FREE, POUND, SHAPE, TEN_K, _bars, _walk
+from test_lab_rung import line_of
 
 from desk.lines import LINES
 from desk.store import Bar
@@ -146,3 +148,24 @@ def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
     left = ladder_preflight.holed(todo, lambda line: door.get(line, week), named)
     said = f"1 sessions no source holds (the greenkeeper's), the first {week[1].day}"
     assert left == {todo[0]: f"AAPL (US): left out, {said}"}, "named by line, the same window"
+
+
+def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None:
+    """O314: one missing pound rate faulted 4,945 cells of six rules; a year counts only the trades
+    sold inside it, never one still held at 31 December sold there on paper."""
+    walk = _walk(1, EDGE, days=366 * 3)  #: 2010 to 2 January 2013: 2012 the fold
+    rates = {bar.day: Decimal("0.8") for bar in walk}
+    hole, held = date(2011, 4, 1), date(2012, 3, 10)  #: days AAPL holds: before the year; in it
+    pair = [(Cell("breakout_20_10", line, walk[0].day, walk[-1].day), walk) for line in (VUSA, AAPL)]
+    whole = folds.pool(pair, TEN_K, rates, 1).worst
+    before = folds.pool(pair, TEN_K, {d: r for d, r in rates.items() if d != hole}, 1).worst
+    assert before.lines == whole.lines == 2 and before.trades == whole.trades, "the year stands"
+    assert before.unrated == (f"AAPL: no rate of pounds per USD on {hole}",) and not whole.unrated
+    inside = folds.pool(pair, TEN_K, {d: r for d, r in rates.items() if d != held}, 1)
+    assert inside.worst.lines == 1 and inside.worst.unrated == (f"AAPL: no rate of pounds per USD on {held}",)
+    assert f"AAPL: no rate of pounds per USD on {held}" in inside.reason
+    #: a breakout bought on 29 December 2010, still held at the year's end: no trade of 2010
+    late = _bars([10] * 342 + SHAPE)
+    late = tuple(replace(b, day=date(2010, 1, 1) + timedelta(n)) for n, b in enumerate(late))
+    year = folds.pool([(Cell("breakout_20_10", VUSA, late[0].day, late[-1].day), late)], TEN_K, POUND, 1)
+    assert [(y.year, y.trades, y.answer) for y in year.years] == [(2010, 0, Answer.FAULT)]
