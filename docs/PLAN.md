@@ -2808,6 +2808,17 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
+- [ ] **The ladder's power curve: a known true edge passes, noise does not, measured** (O333, his Sun 6 Dec 17:4x:
+      'test 1 known answer strategy with proven edge ... not guess if the rungs logic is correct ... best in class'):
+      the planted-edge canary (#3446) is one fixture case. `lab/power.py` plants a drift of a set Sharpe (0, 0.5, 1.0,
+      1.5) on many lines' bars (positive controls) and shuffles their returns (negative controls), runs each through
+      the whole ladder at basket level as EPON runs it, and returns per strength the share that passes and the first
+      rung that stops the rest. The gate runs it on committed synthetic bars with fixed seeds; the same function on real
+      bars runs after EPON in the O332 chain, its table to kestrel2_data/ladder/POWER.jsonl (no new document: the
+      ten-document guard). Done when a true Sharpe 1.0 edge passes at least 80% and noise at most 5%; if the ladder
+      misses, the box reports which rung stops it, never a loosened bar. Model: opus, blind review. Count lab/ room first;
+      lab/power.py is registered in its lane manifest as #3017 did (a hub, never named).
+      {id: rungs-power-curve; files: lab/power.py, tests/unit/test_lab_power.py; after: rungs-planted-edge; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty}
 - [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
       named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
