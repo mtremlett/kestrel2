@@ -58,6 +58,8 @@ from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
 from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
 from desk.incidents.one_line_stops import one_line_stops
+from desk.incidents.one_line_store import STORE_FAULTED as STORED
+from desk.incidents.one_line_store import one_line_store
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -766,3 +768,27 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(STOPPED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: a held line split overnight and one whose history read was cut short are each
+    named once on the morning's list; every other line trades, and without the naming
+    the promise is red."""
+    nights: set[int] = set()
+
+    def lived(life: Any, on: date) -> str | bool:
+        """One night, noting which of the two it was."""
+        hurt = one_line_store(life, on)
+        nights.add((life.seed + on.toordinal()) % 2 if hurt else -1)
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((STORED, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert not any(STORED in broken for broken in run.broken)
+    assert {0, 1} <= nights
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(STORED in broken for broken in red.broken)
