@@ -43,7 +43,7 @@ def _second(life: _Life, symbol: str, zoo: bool) -> Callable[[], None]:
     def clear() -> None:
         if symbol in broker.resting_stops(not zoo):
             broker.cancel_stop(symbol, not zoo)
-            broker.inject(symbol, -SHARES)
+        broker.inject(symbol, -min(SHARES, dict(broker.holdings()).get(symbol, 0)))
 
     return clear
 
