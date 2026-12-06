@@ -186,8 +186,7 @@ class Pooled:
         return (
             f"the worst of {len(self.years)} yearly folds, {w.year}: {w.trades} trades pooled "
             f"over {w.lines} lines, their mean day {_t(w.t)} standard errors from nothing; "
-            f"on the history before it, {_t(w.before)}"
-            + "".join(f"; left out, {why}" for why in self.unrated)
+            f"on the history before it, {_t(w.before)}" + _left(self.unrated)
         )
 
 
@@ -220,7 +219,10 @@ def pool(
     )
     first = last - count + 1
     if count < 1 or min(c.start for c, _ in cells) > date(first, 1, 1):
-        raise ValueError(f"{cells[0][0].strategy}: no {count} whole years of history to fold")
+        raise ValueError(
+            f"{cells[0][0].strategy}: no {count} whole years of history to fold"
+            + _left(tuple(named.values()))
+        )
 
     def year(y: int) -> Year:
         inside = _stretch(cells, None, date(y - 1, 12, 31), settings, rates, reproduced)
@@ -264,6 +266,11 @@ def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
     if t is None or trades < rung.MIN_TRADES:
         return Answer.THIN
     return Answer.PASS if mean > 0 else rung.band(t)
+
+
+def _left(unrated: tuple[str, ...]) -> str:
+    """The lines left out for want of a rate, said in one clause: how many and the first."""
+    return f"; {len(unrated)} left out for want of a rate, first {unrated[0]}" if unrated else ""
 
 
 def _unrated(c: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
