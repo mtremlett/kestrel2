@@ -787,7 +787,17 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: each of the three nights names its line and every other line trades
       Met on main by #3332 (ee20f806): its check passes on origin/main 0439c46d (coordinator 716, Sat 5 Dec 14:3x), so it is ticked and its chain moves.
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
-- [ ] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
+- [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
+      Sun 6 Dec 05:0x, pattern 26). The deep --full night of Sat 5 Dec (23:00, c81f36d5's parent) gave no verdict: it
+      died at its 6 h limit inside `copy.deepcopy` (runner state/job-deep.err), and `desk/strategy.py`'s `_resumed` is
+      main's one `deepcopy` in desk/ and lab/: every line, rule and day it copies the whole rule it keeps for tomorrow, so
+      a rule whose state grows with the bars it has seen costs more each day (#2410 made the day flat; this copy was
+      left). Reproduce first (A2): count the copied size on day 10 and day 1,000 of one fixture line; fix at the source
+      (keep only what the next step reads, or a state that never grows), never a longer timeout. Money path: a blind
+      review. Model: sonnet. Gate, written first, red on main: over a long fixture line the work `_resumed` does to keep
+      a rule for tomorrow on its last day equals its work on day ten (counted, no wall clock)
+      {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
+- [x] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
       20:2x, from rungs-score-quick's BLOCKED run c7d76c66; A1 one home per rule, B2): `desk/eponymous_clenow_momentum._scored`
       and `lab/blocks_parts.LogSlope.score` are one formula written twice, each walking its whole window in 28-digit
       decimals on every bar, so the lab's three rows of 135-165 settings take the engine parity test past its 80 s.
@@ -1523,7 +1533,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [ ] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
+- [x] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
       rehearsal of Sat 5 Dec 11:50 FAILED, `desk.placing.NotCancelled`: the paper broker listed Friday's zoo order
       20261204-zoo_vwap_reversion_5m-MSTR-1555B as PendingCancel and refused a second cancel, 10148). An order in
       PendingCancel has its cancel already asked, so it is not working for the cancel question: the order states'
@@ -1797,8 +1807,8 @@ his PC with the desk's own client id (222), never 4001.
       blocks the desk's sale; a desk or zoo stop is sized from its side (5, not 23). Remains (#3052, route (c) by stops BLOCKED
       again, f16c023a; code reverted): the run's shares from its own fills, collected before every read; claim also
       MONEY's book, restop and day modules, and desk/conformance_parts.py. Re-carded (coordinator 644, 5 Dec 03:4x, on K1 03:30 and test_an_open_box_names_only_files_its_lane_may_change): book.py, restop.py and day.py are MONEY's, so the per-side share counts in MONEY's book ride MONEY's open box zoo-own-side and this box waits on it; it claims desk/conformance_parts.py, its own. A6 blind review (money path)
-      Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks (runner ops 728: `after:` it; placing.py is in 3 open PAPER boxes of 2 slots until then, so K1 names it).
-      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side, paper-pending-cancel-waits; files: desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks (runner ops 728: `after:` it; placing.py is in 3 open PAPER boxes of 2 slots until then, so K1 names it). Returned (runner ops 745, 6 Dec 05:4x): paper-pending-cancel-waits ticked (#3405).
+      {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side, paper-pending-cancel-waits; files: desk/placing.py, desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
@@ -2035,7 +2045,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       looser, A3). Model: sonnet. Gate, written first: a long window's scores over a thousand fixture bars equal the
       desk's to the digit, and adding a bar does no work that grows with n (a counted-operations test, no wall clock)
       {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
-- [ ] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
+- [x] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
       grows with its input): `test_every_variant_matches_the_desk_engine_before_it_is_judged` holds every catalogue
       row's variants in ONE test under a fixed 80 s, and the catalogue grew about 7 rows in 24 h (#3261, #3272, #3351,
       #3356, #3364), so it ran 80.1, 81.2 and 83.5 s on #3358, #3359 and #3377 (34-70 s before) and reddens PRs that
@@ -2044,8 +2054,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       every variant still held (coverage unchanged, B2), and a guard that the parametrized rows equal the catalogue's
       rows with ranges (zweig_breadth_thrust excepted, as today), so a new row is held the day it lands. Model: sonnet.
       Gate, written first: a planted catalogue row missing from the parametrized list fails, and the per-row bounds sum
-      to at most 80 s
-      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; after: rungs-score-quick; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
+      to at most 80 s (coordinator 739, 6 Dec 04:1x: no longer after rungs-score-quick: #3404 itself reds on this test at 91.9 s, so the order deadlocked; this box touches only the test file, O308)
+      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       weekly hand choice tries only the four hand rules, so on 4 Dec it chose a rule for two lines (VUAG, IITU) of 30.
       `lab/hand_choice.py` takes as candidates the four hand rules AND every rule EPON's verdict rows send forward
@@ -2720,69 +2730,123 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       gap and a planted open box are each named, and no cell runs
       Built (#3152); ticked by coordinator 580: its check passes on main 19:2x; the runner's call at each landing is runner-epon-watch
       {id: rungs-epon-preflight-seconds; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_epon_preflight_names_each_refusal_without_running_a_cell}
-- [ ] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
+- [x] **A ladder run says how many cells it plans, so the phone can say how far EPON is** (coordinator 727, O307):
       at its start a ladder run writes its planned cell count beside its results (one line: run id, sha, cells
       planned), so the runner's watch reads cells written against cells planned and an ETA, never a guess. Waits for
       the running EPON to end (a lab/ landing does not end it, but no change to the run it is judging). Model: sonnet.
-      {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; waits: 2026-12-10; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
+      {id: rungs-epon-planned-cells; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_ladder_run_writes_its_planned_cells_at_its_start}
 
-#### The rung audit (his Sat 5 Dec 21:5x via chat 506: "investigate why epon returned no winners. check if the rungs are faulty ... if not then fix")
+**The rung audit** (his Sat 5 Dec 21:5x via chat 506: "investigate why epon returned no winners. check if the rungs are faulty ... if not then fix"; a bold line, never a heading: a lane's book ends at its next `##`, so a `####` here hid these 12 boxes from the runner and test_lanes, O314 735).
 Each box below is one defect a blind Opus audit found, with its evidence in the audit reports (side-session-notes of
 chat 506, `audit-*.md`). Each builder writes the named test first and sees it fail, then fixes at the source; an Opus
 blind review for each (A6.6, the ladder). The first two come first: EPON wrote 33,703 one-line rows and no basket
 row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is judged.
-- [ ] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
+- [x] **A rule's basket is judged as soon as its lines are, not only when the whole set ends** (O314 headline):
       `ladder_table.publish` judges baskets only once every cell of the set is kept, so EPON, ended by hand after
       20 of ~30 rules, judged no basket at all and its "0 PASS" counts lines, which decide nothing. A cut-short run
       still writes the basket row of each rule whose lines are all judged. Model: sonnet.
       {id: rungs-basket-each-rule; files: lab/ladder_table.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short}
-- [ ] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
+- [x] **The basket is handed the rungs its pooled trades can answer** (O215, O314): a basket row carries
       `basket.NONE_HANDED`, every rung but the first, the deflated bar and the retail grade unrun, so the unit his
       ruling judges skips folds, market, stress, costs and the rest. Hand it each rung that reads pooled trades.
       Model: sonnet.
       {id: rungs-basket-handed; files: lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_basket.py; after: rungs-basket-each-rule; check: tests/unit/test_lab_basket.py::test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer}
-- [ ] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
+- [x] **A rule's family counts its looks, not its folds or its windows twice** (O314; B6 "the trials it was
       picked from"): the family register counts old "fold n of 2" entries (about 2,130 a rule) though a fold is
       no trial (his 15 Nov), counts a line asked under two windows as two looks, and an unreachable fallback can
       charge the whole register labelled as the family; `among` is required. Model: sonnet.
       {id: rungs-family-true-looks; files: lab/trials.py, lab/verdict.py, tests/unit/test_lab_trials.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_trials.py::test_a_fold_is_never_a_trial_of_its_rules_family}
-- [ ] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
+- [x] **The market rung reads the window its pre-flight checked, and doubts before it fails** (O314): the
       pre-flight checks the market to the market's own last bar, the rung reads to the line's last bar, so a market
       one session short passes the pre-flight and every cell FAULTs (734 SPY rows of 13 Nov); and a result near
       nothing is FAIL with no DOUBT band, against `rung.band` (5,380 rows). Model: sonnet.
-      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
-- [ ] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
-      rate (2007-04-19) faulted 4,945 cells of six rules; a trade open on 1 January is sold on paper at 31 December
-      with sale costs; the docstring's bar is not the code's. Model: sonnet.
+      Widened by coordinator 753 (Sun 6 Dec 10:2x): its 10:01 run ended BLOCKED, the window check is shared with
+      the hand-choice tool (two of its tests) and the DOUBT band reddens one ladder test; both now claimed.
+      {id: rungs-market-one-window; files: lab/market.py, lab/ladder_preflight.py, tests/unit/test_lab_market.py, tests/unit/test_lab_ladder_preflight.py, lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_market.py::test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell}
+- [x] **One line's missing input faults that line, never the rule's folds** (O314, pattern 20): one missing pound
+      rate (2007-04-19) faulted 4,945 cells of six rules. Landed #3431; its year-end clause split to the box below
+      by coordinator 756 (Sun 6 Dec 12:2x). Model: sonnet.
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
+- [x] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
+      open on 1 January is sold on paper at 31 December with sale costs, so a long-held rule pays a round trip a
+      year it never made; the docstring's bar is not the code's. Each line is judged once over its whole window, its
+      daily marks split by calendar year, the sale's costs on its real day (#3431's option (c)). Not in EPON's
+      hold: the error only over-charges costs, so it can never pass a false edge (coordinator 756). Model: sonnet.
+      {id: rungs-folds-year-end; files: lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_folds_pooled.py, tests/unit/test_lab_rung_golden.py; after: rungs-basket-handed, rungs-market-one-window; check: tests/unit/test_lab_folds_pooled.py::test_a_trade_held_over_new_year_pays_its_sale_costs_once}
 - [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
-      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
-- [ ] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
+      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
+- [x] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
-      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
-- [ ] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
+      {id: rungs-shuffle-thin; files: lab/shuffle.py, lab/verdict.py, tests/unit/test_lab_shuffle.py; after: rungs-family-true-looks, rungs-basket-handed, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_shuffle.py::test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail}
+- [x] **The costs rung answers by its own multiple, and the CI rung says what it skipped** (O314): costs copies the
       first rung's FAIL while its text says the edge holds to 2x or more (5,362 rows); under 600 days CI skips the
       block redraw and its PASS does not say so. Model: haiku.
-      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
+      {id: rungs-costs-own-answer; files: lab/rung_costs.py, lab/rung_ci.py, tests/unit/test_lab_rung_costs.py, tests/unit/test_lab_rung_ci.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_costs.py::test_costs_answers_by_its_own_multiple_never_the_first_rungs}
 - [ ] **CPCV claims only what it measures, and purges per split** (O314): no choice is made among trials, so its
       "probability of overfitting" is blind to selection (52% of noise cells picked as first-rung passes pass it);
       luck and deflated already correct for selection (B6), so name it stretch consistency, one claim fewer, and purge
       a trade only where its split cuts it (7.8% of trades thrown away today). Model: sonnet.
-      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
-- [ ] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
+      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
+- [x] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
       window answer, not `graded` (a true t=3 edge over 60 trades fails 192 of 300 runs); the `regime` rung asks up
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
       rule, which has no caller; its printed text contradicts its label (754 rows). One home (A1). Model: sonnet.
-      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
-- [ ] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
-      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
-- [ ] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
+      {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin, rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
+- [ ] **The windows rung graded, never failed on a raw answer** (O314; rest of rungs-regime-one, #3458): `_cut_at`
+      and `Regimes.answer` in `lab/rung_regimes.py` read the two halves' raw answers, so a true t=3 edge over 60 trades
+      fails 192 of 300 runs; read them through `graded` (FAIL only at -2 standard errors). The golden noise row's
+      "regimes" becomes DOUBT ("first window DOUBT, second DOUBT"); its plain-English reason in DECISIONS (B5).
+      (The unused regime module's deletion needs the manifest hub: not this box.) Model: sonnet; Opus blind review.
+      {id: rungs-regime-graded; files: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-regime-one; check: tests/unit/test_lab_rung_regimes.py::test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail}
+- [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
+      {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
+- [x] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
       held trade's days (a clone reads 0.98, not 1.00); late drops a marked-open trade a bar late, so its two sides
       judge different trades (49 vs 48). Model: haiku.
-      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
+- [x] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
+      you know the updated rungs logic is good?'): EPON's audit found a true edge could not pass, and no test proves
+      the repaired ladder passes one (the canary counts FAULTs only). A synthetic set, one rule with a real planted
+      edge on many lines (pooled basket above the bar) and one pure-noise rule, run through the ladder as EPON runs
+      it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
+      Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
+      {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
+- [ ] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
+      "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ...
+      make sure the tests reflect this and are not too strict ... do it right, with tests ... telegram me when done"). A ladder
+      set `power` (lab/power.py, one module, registered in the lane's manifest as every new module is) judges CONTROLS through the whole ladder as EPON
+      runs it, at basket level, on real bars from the research store, long-only, one fixed size at the desk's paper pot,
+      Interactive Brokers' fixed pricing on, daily bars, at least 40 lines over at least 15 years. The controls: (a) an INJECTED
+      EDGE, a test instrument that sees tomorrow's return and trades on a noisy copy of it, its strength CALIBRATED (not
+      nominal) so the pooled basket's realised after-cost annual Sharpe reads 0.5, 0.8, 1.2 and 1.8, the realised figure printed
+      beside the target; (b) DELAYED copies of the 1.2 edge (signal lagged 1, 5, 20 days: the pass rate must fall as the lag
+      grows); (c) NOISE: the same rule on each line's returns shuffled within the year (vol kept, edge gone); (d) the published
+      reproductions already held (Faber on the S&P total-return line, Clenow), reported, never gating. Each control is run on
+      20 seeds (noise on 100). The output is one record file, `kestrel2_data/ladder/POWER.jsonl`: per control and strength, the
+      share of seeds reaching INCUBATE or PASS and the FIRST rung that stopped the rest, and a closing `SET` line so the
+      ladder's own messenger Telegrams him when it ends (`ladder_sets.told`). RETAIL BARS, PRE-REGISTERED in DECISIONS before
+      the first run (chat 506, under his "I trust your recommendations"): Sharpe 1.2 passes at least 80% of seeds, 0.8 at least
+      50%, 0.5 reported with no bar (a retail history cannot see it: said in the table), noise at most 5%. A bar that fails
+      names its rung and becomes a RUNGS box for that rung, fixed at its SOURCE for the defect it names and test first: never a
+      threshold tuned to hit the table (canon A2, B6: the noise bar is what stops a loosened rung), and a daily Sharpe over 2
+      stays a red flag. PREMORTEM (each a test or a refusal): (1) the instrument must not leak: it lives in lab/power.py,
+      is named a control, no desk/ module imports it (manifest wall), and a test shows the engine's future-blind guard still
+      refuses a real strategy that reads tomorrow; (2) nominal strength is not trusted: calibrate by bisection on the same bars
+      with the rungs off, the realised figure within 10% of the target or the control is refused; (3) a control run on a
+      reduced fixture tells nothing about real data: the unit test uses a committed small fixture, the real run is the
+      set's OUTPUT, read as evidence; (4) the lab is at 19,115 of 20,000 lines: net at most +450, so FIRST delete the lab code
+      a grep proves has no caller (name it in the PR) and say the count; (5) the run takes memory: it starts only after EPON
+      ends (O332 chain), never beside it. Model: opus, blind review (A6.6, the ladder).
+      {id: rungs-power-curve; files: lab/power.py, lab/ladder_sets.py, tests/unit/test_lab_power.py, docs/DECISIONS.md; after: rungs-planted-edge; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty}
+- [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
+      #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
+      named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
+      the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
+      coordinator 758 (Sun 6 Dec 13:3x, swarm rule: RUNGS idle, files free after #3434). Model: sonnet.
+      {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
 
 ## Phase 5 — the edge
 
@@ -3028,14 +3092,25 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
       Drive: three green PRs land in consecutive passes, none waits on a clock
       {id: runner-train-no-wait; files: runner:train.py, drives:drive_approvecarried.py, drives:drive_trainnowait.py; check: drives:drive_trainnowait.py}
-- [ ] **A chained box starts on its predecessor's green branch, and no carry ever starts** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
+- [ ] **A chained box starts on its predecessor's green branch** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
       runner-one-session-landed is ticked, yet on 4 Dec 155 runs ended handed, 3 landed, and carries still start
       (MONEY-s1 carry money-zoo-stops 16:18): the session that opened a PR stays to landed; slots.take never starts a
       carry. Drive: a planted chain of two has its second session within one pass of the first PR going green; a
       handed PR gets no carry
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
-      {id: runner-stacked-no-carry; files: runner:slots.py, runner:runner.py, drives:drive_stacked.py; check: drives:drive_stacked.py}
-- [ ] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
+      Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322, his 08:5x 'focus on ... the speed-up cards'): set aside after
+      three runs ended BLOCKED (run 5 Dec 14:52: the after: test lives in governor.box_why, unclaimed; nothing stopped the
+      train landing a stacked PR before its predecessor). The 'no carry' half is dropped: G46 (coordinator 739, 6 Dec
+      04:1x) rules that a PR back red from the train IS its lane's carry, live since O316/O318. What is left: governor
+      counts a box whose after: names a box with a green handed PR as startable, slots records that PR's branch and the
+      session's worktree starts from it, the train never takes a stacked PR before its predecessor merges, and on that
+      merge the stacked PR is brought up to date with main. runner.py and slots.py are over the 400-line cap: each line
+      added is paid for in the same file. Drive: a planted chain of two has its second session within one pass of the
+      first PR going green, and the train refuses the second while the first is open
+      Check re-pointed by coordinator 758 (Sun 6 Dec 13:2x): drive_stacked.py proves only the dropped no-carry half and
+      already passes, so the runner called this box met and never handed it; drive_stackchain.py plants the chain of two.
+      {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stackchain.py; after: runner-review-seconds; check: drives:drive_stackchain.py}
+- [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
       30 min paged STALL; each pass after a landing calls rungs-epon-preflight-seconds once it lands and pages a
       refusal by name; once EPON runs, cells written and its ETA, and a started EPON run finishes on the commit it
@@ -3047,13 +3122,18 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       worktree pinned at its start sha). Cells written and the ETA move to rungs-epon-planned-cells (the runner reads it once that lands).
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
-- [ ] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
+- [x] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
       for code the mechanical review runs in seconds (the check's invariants, golden, guards and types, plus the diff
       naming only claimed files); a model review runs only for a money-path or ladder diff (canon A6.6), started when
       the PR opens, beside the check, never after it. Drive: a planted desk/ PR has its review started within one pass
       of opening, a planted docs PR none
       Offered again (coordinator 716, Sat 5 Dec 14:3x): set aside since 4 Dec 23:2x for drives red on runner master then (drive_goals, drive_hourly, drive_zerotake), not for this box; those drives are green on runner ea616f5 (chat 505, 311/311, 14:16).
-      {id: runner-review-seconds; files: runner:reviewer.py, drives:drive_reviewseconds.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
+      Re-worded by coordinator 749 (Sun 6 Dec 09:0x, O322): set aside after two runs ended BLOCKED (run 5 Dec 17:17: a
+      review starts only in runner.landings() once the check is green, runner.py unclaimed, and drive_reviewnow expects a
+      Sonnet review on a grid module). Now claimed: runner.landings() starts the review while the check is pending and
+      prices the Ticks check only once it is green; reviewer.review() posts a mechanical 'Blind review: APPROVE <head>'
+      for desk/ or lab/ code that is neither money path nor ladder; drive_reviewnow's grid-module case follows that rule
+      {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       landed 3.5 h of which the model worked 25 min over 3 sessions; waits fill the rest. One function in the one outcome

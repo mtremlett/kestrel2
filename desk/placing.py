@@ -32,8 +32,8 @@ from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
 from desk.paper import Resting
+from desk.placing_parts import ASKED, OVER
 from desk.placing_parts import GONE as GONE
-from desk.placing_parts import OVER
 from desk.placing_parts import Stop as Stop
 
 MARKET = ("MKT", "", "", "DAY")  #: an order's kind: at the market, no price, for the day
@@ -58,7 +58,7 @@ class Unprotected(Exception):
 def _working(order: Resting) -> bool:
     """Whether an order of the desk's own is the kill switch's to cancel: not one that is over,
     nor a stop to sell (reports.stop_to_sell), whose line would be unprotected."""
-    return not reports.stop_to_sell(order) and order.state not in OVER
+    return not reports.stop_to_sell(order) and order.state not in OVER | ASKED
 
 
 def _with(listed: Listing, order: Order) -> Stop:
@@ -422,10 +422,13 @@ class Paper:
         """THE KILL SWITCH'S QUESTION: every order of the desk's own (through the desk's door,
         the zoo's too) still working is sent a cancel, and each the broker then says is
         cancelled is named by the desk's order id, in the order listed; one that filled first
-        is not named, and its fill is in the day's fills. None working: nothing is sent, and
-        none named. A cancel the broker refuses is settled by the account read again: an order
-        no longer working there was over before the cancel reached it; one still working is an
-        error raised."""
+        is not named, and its fill is in the day's fills; one whose cancel the broker holds as
+        pending is not working: sent nothing, never refused, not named, for the broker has not
+        said it cancelled (debt: it may yet fill or be refused, unsaid here).
+        None working: nothing is sent, and none named.
+        A cancel the broker refuses is settled by the account read again:
+        an order no longer working there was over before the cancel reached it; one still
+        working is an error raised."""
         account, named = paper.read(self._door), list[str]()
         sides = (False, True) if self._door.client == paper.DESK else (False,)
         failed: list[NotCancelled] = []

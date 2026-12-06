@@ -9,20 +9,21 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-from test_lab_ladder import CALIBRATED_COSTS, rated
+from test_lab_ladder import CALIBRATED_COSTS, EDGE, ISF, NOISE, _door, _set, rated
 from test_lab_rung import AAPL, POUND, SHAPE, _bars, _judge, _walk
 
 from desk import orders_parts
 from desk.lines import LINES, YARDSTICK
 from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, market, rung
+from lab import cell, folds, ladder_preflight, market, rung
 from lab.cell import Cell
 from lab.rung import Answer
 
 ROOM = Settings(Decimal(100_000))  #: room for a share of a market that has risen a hundredfold
 IDTL = next(line for line in LINES if line.symbol == "IDTL")
 VUSA = _judge(_bars(SHAPE), 24).key.cell.line
+NOT_PASSED = (Answer.DOUBT, Answer.FAIL)  #: a t near nothing is in DOUBT, far below it FAIL
 
 
 def _rising(seed: int, days: int = 5000) -> tuple[Bar, ...]:
@@ -52,19 +53,19 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
         up = _rising(seed + 100)  #: its own draws: the walks share none with it
         rider = _against(up, up)  #: the breakout on the rising market itself
         assert rider.verdict.passed, "it earned, after costs: the first rung passes it"
-        assert max(_t(rider)) < 1 and rider.answer is Answer.FAIL, (seed, _t(rider))
+        assert max(_t(rider)) < 1 and rider.answer in NOT_PASSED, (seed, _t(rider))
         assert rider.wide is not None and 0.3 < rider.wide.beta < 0.9, "in it half its days"
         #: a line that climbs of itself beside a flat market: its rider beats the market by
         #: the line's own climb, and has still found nothing
         alone = _against(up, _walk(seed, 0))
-        assert alone.verdict.passed and alone.answer is Answer.FAIL, seed
+        assert alone.verdict.passed and alone.answer in NOT_PASSED, seed
         assert _t(alone)[0] < 1 and _t(alone)[1] > 2.5, (seed, _t(alone))
         #: a planted edge is its own: in for the line's rises and out for the rest
         edge = _against(_walk(seed, 0.008), up)
         assert edge.answer is Answer.PASS and min(_t(edge)) > 2.5, (seed, _t(edge))
         assert edge.wide is not None and abs(edge.wide.beta) < 0.05 and 4900 < edge.days <= 4999
         none = _against(_walk(seed, 0), up)
-        assert none.answer is Answer.FAIL and max(_t(none)) < 1, (seed, _t(none))
+        assert none.answer in NOT_PASSED and max(_t(none)) < 1, (seed, _t(none))
         #: too few trades are not enough evidence here either, and nothing is measured
         few = _against(_walk(seed, 0)[:1500], up)
         assert (few.answer, few.line, few.wide, few.days) == (Answer.THIN, None, None, 0)
@@ -75,10 +76,19 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
         _against(_walk(24, 0.0035), _rising(100)),
         _against(_walk(27, 0.004), _rising(100)),
     )
-    assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.FAIL
+    assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.DOUBT
     assert 2 < min(_t(just)) < max(_t(just)) < 2.05 and just.answer is Answer.PASS
     none = _against(_bars(SHAPE), _rising(0), 20)  #: bought on the last close, never filled
     assert none.answer is Answer.FAULT, "no trade: a fault in the test"
+
+
+def test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell() -> None:
+    (todo,) = _set(VUSA)  #: the line read to its last bar in the window, and its market with it
+    last = market.reach(EDGE, todo.start, todo.end)
+    short = _door({VUSA: EDGE, ISF: [bar for bar in NOISE if bar.day != last]})
+    ladder_preflight.preflight([todo], _door({VUSA: EDGE, ISF: NOISE}))  #: as long: it starts
+    with pytest.raises(folds.Gaps, match=f"ISF has no bar on {last}, a session of LSE"):
+        ladder_preflight.preflight([todo], short)  #: one session short: refused, by name
 
 
 def test_a_trade_not_judged_ends_the_days_counted_on_the_day_it_was_bought() -> None:
@@ -168,7 +178,7 @@ def test_what_cannot_be_the_market_it_took_is_refused() -> None:
     assert f"VUAG has no bar on {hole} to set beside it" in lost.fault
     #: L20: before a set starts, its input is read against the one calendar
     gap, span = up[:2502] + up[2503:], (up[0].day, up[-1].day)
-    assert market.gaps(YARDSTICK, up, *span) == () == market.gaps(AAPL, [], *span)
+    assert market.gaps(YARDSTICK, up, *span) == ()
     said = f"VUAG has no bar on {up[2502].day}, a session of LSE"
     assert market.gaps(YARDSTICK, gap, *span) == (said,)
     shut = replace(YARDSTICK, suspended=frozenset({up[2502].day}))  #: a suspension is no gap

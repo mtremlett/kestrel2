@@ -186,7 +186,9 @@ def _drawn(first: rung.Verdict, bars: Sequence[Bar], rates: Rates) -> tuple[Answ
     if answer is not Answer.PASS:
         return answer, words
     drawn = bootstrap(first, bars, rates)
-    if drawn.answer is not Answer.FAIL:  #: THIN: too few days to draw, never a fail (LAD-06)
+    if drawn.answer is Answer.THIN:  #: too few days to draw, never a fail (LAD-06), and said
+        return answer, f"{words}; block redraw skipped: {drawn.days} days, under {BLOCKS * BLOCK}"
+    if drawn.answer is not Answer.FAIL:
         return answer, words
     return Answer.DOUBT, f"{words}; but {drawn.share:.3f} of redrawn runs of days made nothing"
 

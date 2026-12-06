@@ -21,10 +21,12 @@ from desk import bars, strategy
 from desk.lines import LINES, POUND
 from desk.store import Bar
 from lab import (
+    cell,
     grid,
     history_bars,
     ladder,
     ladder_epon,
+    ladder_pool,
     ladder_set_epon,
     ladder_set_lev,
     published,
@@ -208,3 +210,18 @@ def test_a_line_only_the_russell_list_holds_is_never_an_epon_cell(tmp_path: Path
             opened.days(line, [Bar(day, one, one, one, one, 0)])
     assert history_bars.lines(tmp_path) == (kept, grids)  #: the research store holds both
     assert ladder_set_epon.store(tmp_path).held == (kept,)
+
+
+def test_a_ladder_run_writes_its_planned_cells_at_its_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before the pool runs a cell, one line beside the results: run id, code sha, cells planned."""
+    began = datetime(2026, 11, 14, tzinfo=UTC)
+    planned = tmp_path / "ladder" / "EPON.planned.json"
+    seen: list[object] = []
+    monkeypatch.setattr(ladder_pool, "run", lambda *_: seen.append(json.loads(planned.read_text())))
+    door, epon = _door({VUSA: EDGE, ISF: NOISE}), ladder_set_epon.EPON
+    two = ladder_set_lev.TREND[:2]
+    todo = [Cell(rule, line, ladder.START, ladder.END) for rule in two for line in (VUSA, ISF)]
+    ladder_set_epon.pooled(lambda: door)(tmp_path, door, {}, todo, lambda: began, epon)
+    assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4}]
