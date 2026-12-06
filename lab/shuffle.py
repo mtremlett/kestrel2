@@ -29,13 +29,12 @@ MOST_AS_GOOD = int(SHARE * (SHUFFLES + 1))  #: the most as good, itself among th
 
 def share(
     c: Cell, bars: Sequence[Bar], settings: Settings, rates: Rates, made: Sequence[Reproduction]
-) -> Decimal | None:
+) -> Decimal:
     """The trial's share among its shuffles, each judged behind the rule's reproductions of its
-    authors' figures; None for a trial of under two trades, which has no standard errors to beat
-    and so no share: no shuffle is run (O314)."""
+    authors' figures; 1 for a trial of under two trades, which has no standard errors to beat."""
     own = _t(c, bars, settings, rates, made)
     if own is None:
-        return None
+        return Decimal(1)
     rng = random.Random(trials.name(c))  # noqa: S311 - a repeatable draw, not a secret
     shown = cell.shown(c, bars)  #: only the cell's own days are drawn: none after its end (B3)
     moves = _moves(shown)
@@ -52,9 +51,12 @@ def share(
 
 def said(share: Decimal) -> str:
     """The share as the rung reports it: a passing one exactly; a failing one as the count at
-    which the shuffles stopped, since the rest were not run (`docs/DECISIONS.md`, S3)."""
+    which the shuffles stopped, since the rest were not run (`docs/DECISIONS.md`, S3); and 1,
+    which no stopped run reaches, as the trial of under two trades it is."""
     if share <= SHARE:
         return f"{share:.3f}"
+    if share == 1:
+        return "1 (under two trades: no shuffle run)"
     return f"at least {share * (SHUFFLES + 1):.0f} of {SHUFFLES + 1}"
 
 

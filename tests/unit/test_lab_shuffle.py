@@ -24,9 +24,7 @@ VUSA = next(line for line in LINES if line.symbol == "VUSA")
 def _share(*pushes: float, made: tuple[Reproduction, ...] = ()) -> Decimal:
     bars = _walk(1, *pushes, days=3000)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
-    got = shuffle.share(c, bars, TEN_K, POUND, made)
-    assert got is not None, "a trial of trades has a share"
-    return got
+    return shuffle.share(c, bars, TEN_K, POUND, made)
 
 
 def test_a_planted_edge_is_in_the_order_of_days_and_the_same_trial_is_shuffled_the_same() -> None:
@@ -109,7 +107,6 @@ def test_a_shuffle_stopped_once_it_cannot_pass_answers_as_the_full_one(
 
     monkeypatch.setattr(shuffle, "_t", counted)
     got = shuffle.share(c, bars, TEN_K, POUND, ())
-    assert got is not None
     passes = Decimal(full) / (shuffle.SHUFFLES + 1) <= shuffle.SHARE
     assert (got <= shuffle.SHARE) == passes
     if passes:
@@ -142,20 +139,27 @@ def test_five_as_good_passes_the_sixth_fails_and_stops_there(
     got = shuffle.share(
         Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day), bars, TEN_K, POUND, ()
     )
-    assert got is not None and shuffle.said(got) == share and asked[0] == runs
+    assert shuffle.said(got) == share and asked[0] == runs
 
 
-def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail() -> None:
-    """O314: a trial of under two trades has no standard errors to beat, so it has no share and
-    no shuffle is run; the rung answers THIN, never the FAIL a share of 1 read as (3,182 cells)."""
+def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O314: a trial of under two trades has no standard errors, so its share reads 1, a FAIL,
+    and the cell took it as its least hard answer (3,182 THIN cells). A trial its first rung
+    finds THIN (or FAULT) is not shuffled, graded or not: the rung keeps that answer."""
     bars = _walk(1, 0.0, days=30)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
-    assert shuffle.share(c, bars, TEN_K, POUND, ()) is None
-    passed = {name: (Answer.PASS, "") for name in verdict.BEFORE_SHUFFLE}
-    for graded in (True, False):
-        got = verdict.shuffled(c, bars, TEN_K, POUND, passed, (), graded)
-        assert got is not None and got[0] is Answer.THIN, got
-        assert got[1].startswith("not run: under two trades"), got[1]
+    assert shuffle.share(c, bars, TEN_K, POUND, ()) == 1, "under two trades: no share to beat"
+    monkeypatch.setattr(shuffle, "share", lambda *_: pytest.fail("a THIN trial shuffled"))
+    for first in verdict.UNSHUFFLED:
+        rungs = {name: (Answer.PASS, "") for name in verdict.BEFORE_SHUFFLE} | {
+            "first": (first, "")
+        }
+        for graded in (True, False):
+            got = verdict.shuffled(c, bars, TEN_K, POUND, rungs, (), graded)
+            assert got is not None and got[0] is first, (first, graded, got)
+            assert got[1].startswith("not run") and f"first answered {first.name}" in got[1]
 
 
 def test_a_cells_shuffles_are_one_tape_read_back_with_no_simulation(
