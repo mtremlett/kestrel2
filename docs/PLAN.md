@@ -2808,7 +2808,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [ ] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
+- [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       #3434's blind review (found, not fixed, 4): `ladder_preflight.holed` reads only the line's own holes, so a
       named hole in the market line (SPY for a US rule) still refuses the whole EPON set; the cells whose window
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
