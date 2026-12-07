@@ -80,7 +80,7 @@ from desk import venues
 from desk.lines import LINES, Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import bills, cell, published, published_epon
+from lab import bills, cell, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
 
@@ -184,6 +184,7 @@ class Reproduction:
         return all(found.same for found in self.found)
 
 
+_FABER = published_epon.TESTED["faber_tactical"]  #: his paper, as read on 22 November 2026
 #: The figures on file, each read from the page that printed it, its nearness fixed then (#141);
 #: those read and waiting are in `docs/DECISIONS.md`, each with the market or rule it waits for.
 FIGURES: tuple[Figure, ...] = (
@@ -202,6 +203,23 @@ FIGURES: tuple[Figure, ...] = (
         ),
         Hand.AUTHOR,
         SPX_LINE,  #: its 200-day average buys from 12 February 1993: warm on SPY's first day
+    ),
+    Figure(
+        "faber_tactical",
+        f"Faber, A Quantitative Approach to Tactical Asset Allocation, {_FABER.page}, "
+        f"{_FABER.period}",
+        shiller.LINE,  #: S&P 500 total return, a bar a month, as the paper's
+        shiller.JANUARY_1901,
+        date(2012, 12, 1),  #: December 2012's bar, its close the month's
+        Fill.CLOSE,
+        (
+            Stated(Measure.CAGR, Decimal("10.18"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal("42.24"), Decimal(3)),
+            Stated(Measure.INVESTED, Decimal(70), Decimal(5)),  #: "approximately 70%"
+        ),
+        Hand.AUTHOR,
+        monthly=True,
+        cash=bills.RATE_LINE,  #: his cash earned bills (R-RUNGS-57)
     ),
 )
 

@@ -22,7 +22,7 @@ from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
 from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.published import Case, Published
-from lab.published_epon import EPONYMOUS_PUBLISHED
+from lab.published_epon import EPONYMOUS_PUBLISHED, TESTED
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
 from lab.rung import Answer
 
@@ -288,12 +288,18 @@ def test_a_rule_with_no_figure_is_judged_on_determinism_and_a_planted_coin_fails
     assert f"another verdict, {len(first.trades) - 1} trades" in why
 
 
-def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism() -> None:
+def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     #: the blind review's finding (26 Nov): determinism stands in only where no author's test
-    #: binds; Faber's binds (`published_epon.TESTED`), so with no figure on file it stays UNRUN
+    #: binds; Faber's binds (`published_epon.TESTED`), so with no figure on file it stays UNRUN,
+    #: and with his figure on file no verdict is given before it is reproduced
     isf = next(line for line in LINES if line.symbol == "ISF")
     own = _walk(3, 0.004, 0.004, days=3100)[-2400:]
     c = Cell("faber_tactical", isf, own[0].day, own[-1].day)
+    with pytest.raises(ValueError, match="faber_tactical: no verdict before its published"):
+        verdict.ready(c, own, {}, ())
+    monkeypatch.setattr(reproduce, "FIGURES", ())
     assert verdict._reproduced(c, own, {}, verdict.ready(c, own, {}, ()), ()) is None
 
 
@@ -333,3 +339,31 @@ def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None
             reproduce.reproduce(wrong, months, cash=cash)
     with pytest.raises(ValueError, match=f"{shiller.LINE.symbol} is not the bills line"):
         reproduce.reproduce(replace(cagr, cash=shiller.LINE), months, cash=rates)
+
+
+def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it() -> None:
+    #: his paper's numbers as `published_epon` read them, the nearness fixed before any run
+    (faber,) = (kept for kept in reproduce.FIGURES if kept.strategy == "faber_tactical")
+    printed = TESTED["faber_tactical"]
+    assert all(said in faber.source for said in (printed.page, printed.period))
+    assert all(said in printed.numbers for said in ("10.18%", "42.24%", "approximately 70%"))
+    nearness = [(s.measure, str(s.value), str(s.within)) for s in faber.stated]
+    cagr, fall = (Measure.CAGR, "10.18", "0.5"), (Measure.DRAWDOWN, "42.24", "3")
+    assert nearness == [cagr, fall, (Measure.INVESTED, "70", "5")]
+    told = (faber.line, faber.start, faber.end, faber.fill, faber.hand, faber.cash)
+    span = (date(1901, 1, 1), date(2012, 12, 1))
+    assert told == (shiller.LINE, *span, Fill.CLOSE, Hand.AUTHOR, RATE_LINE) and faber.monthly
+    #: a planted month line, 1901 to 2012: up 1.23% a month for fifty years, a month's fall that
+    #: sells, 392 months easing out of the market, up again, its last month down a tenth to
+    #: sell; bills at nothing. A fall of 42.24% meets every number; of 45.25%, a hair outside
+    for crash, met in (("0.4224", [True, True, True]), ("0.4525", [True, False, True])):
+        closes, level = [], Decimal(100)
+        for n in range(1344):
+            ups = Decimal("1.0123") if n < 600 or 992 < n < 1343 else Decimal("0.999")
+            level *= {600: 1 - Decimal(crash), 1343: Decimal("0.9")}.get(n, ups)
+            closes.append(level)
+        made = enumerate(Case("", tuple(closes), ()).bars())
+        months = tuple(replace(b, day=date(1901 + n // 12, n % 12 + 1, 1)) for n, b in made)
+        nothing = tuple(replace(bar, close=Decimal(0)) for bar in months)
+        found = reproduce.reproduce(faber, months, cash=nothing).found
+        assert [f.same for f in found] == met, [f.measured for f in found]
