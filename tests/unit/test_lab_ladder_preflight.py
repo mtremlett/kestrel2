@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 
 import pytest
 from test_lab_rung import AAPL, SHAPE, _bars
@@ -68,13 +69,15 @@ def test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set() -> None
 def test_a_cell_finds_its_market_and_proxy_held_only_among_the_reference_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(lines, "LINES", tuple(x for x in LINES if x not in lines.REFERENCE))
-    week, spy = _bars(SHAPE)[3:7], market.line_for("SPY")  #: VUAG's proxy and its market
-    vuag = next(line for line in LINES if line.symbol == "VUAG")
-    held = {vuag: week[2:], spy: week[1:]}  #: SPY longer than VUAG: it stands in, from Tuesday
+    week, vuag = _bars(SHAPE)[3:7], next(line for line in LINES if line.symbol == "VUAG")
+    spx = replace(market.line_for("SPY"), symbol="SPX")  #: a series never traded, only referred to
+    monkeypatch.setattr(lines, "REFERENCE", (spx,))
+    monkeypatch.setitem(ladder_parts.PROXIES, "VUAG", "SPX")  #: VUAG's proxy and its market
+    monkeypatch.setitem(ladder_parts.MARKETS, "US", "SPX")
+    held = {vuag: week[2:], spx: week[1:]}  #: SPX longer than VUAG: it stands in, from Tuesday
     c = Cell("breakout_20_10", vuag, week[0].day, week[-1].day)
     assert ladder_parts._resolve(c, held.__getitem__) == (
-        Cell(c.strategy, spy, week[1].day, c.end),
+        Cell(c.strategy, spx, week[1].day, c.end),
         week[1:],
-        spy,
+        spx,
     )
