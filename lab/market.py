@@ -58,6 +58,7 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from statistics import fmean
 
+from desk import lines
 from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
@@ -124,6 +125,16 @@ def judge(
         line = fit(own, _moves(c.line, read, rates, days))
         wide = fit(own, _moves(market, held, rates, days))
     return Against(verdict, market, len(own), line, wide, rung.band(min(line.t, wide.t)))
+
+
+def line_for(symbol: str) -> Line:
+    """THE ONE HOME OF THE LINE A SYMBOL NAMES (a market, a proxy): a traded line (`LINES`)
+    first, else a reference series never traded (`lines.REFERENCE`, SPY and QQQ), read at the
+    call; a symbol in neither is refused, named, never guessed."""
+    found = next((x for x in (*lines.LINES, *lines.REFERENCE) if x.symbol == symbol), None)
+    if found is None:
+        raise ValueError(f"{symbol}: in neither the desk's lines nor its reference lines")
+    return found
 
 
 def named(home: Path) -> Named:
