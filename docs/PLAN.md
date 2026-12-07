@@ -3270,7 +3270,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       the APPROVE still refuses), and a box PR with no Ticks: line is refused (runner-approve-carried, merged here).
       Drive: three green PRs land in consecutive passes, none waits on a clock
       {id: runner-train-no-wait; files: runner:train.py, drives:drive_approvecarried.py, drives:drive_trainnowait.py; check: drives:drive_trainnowait.py}
-- [ ] **A chained box starts on its predecessor's green branch** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
+- [x] **A chained box starts on its predecessor's green branch** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
       runner-one-session-landed is ticked, yet on 4 Dec 155 runs ended handed, 3 landed, and carries still start
       (MONEY-s1 carry money-zoo-stops 16:18): the session that opened a PR stays to landed; slots.take never starts a
       carry. Drive: a planted chain of two has its second session within one pass of the first PR going green; a
@@ -3287,6 +3287,8 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       first PR going green, and the train refuses the second while the first is open
       Check re-pointed by coordinator 758 (Sun 6 Dec 13:2x): drive_stacked.py proves only the dropped no-carry half and
       already passes, so the runner called this box met and never handed it; drive_stackchain.py plants the chain of two.
+      Ticked by runner ops 804 (Mon 7 Dec 20:5x, O350 (3)): drive_stackchain 7/7 on runner master (df0aac5); live:
+      'stacked on #3443' 6 Dec 15:51, '#3400' 19:36, '#3490' 7 Dec 19:15; the train's 'after unmet' refusal 6 Dec 12:39
       {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stackchain.py; after: runner-review-seconds; check: drives:drive_stackchain.py}
 - [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
       time a card is done ... take seconds". No model: bands.epon_gate, each open box's state and slip, a box unchanged
