@@ -21,7 +21,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor, wait
+from concurrent.futures import BrokenExecutor, Future, ProcessPoolExecutor, wait
 from contextlib import ExitStack
 from datetime import UTC, date, datetime
 from functools import partial
@@ -80,6 +80,11 @@ class Faulted(RuntimeError):
     def __init__(self, why: str, rules: frozenset[str]) -> None:
         super().__init__(why)
         self.rules = rules
+
+
+class Broke(Faulted):
+    """The pool itself broke: every pending future fails with it, so with more than one worker
+    its `rules` are only suspects."""
 
 
 class Watch:
@@ -147,6 +152,7 @@ class Yielding:
         self.beats = SimpleNamespace(value=0) if beats is None else beats
         self.allowed, self.running, self.ended = size, 0, 0
         self.busy: dict[Future[Any], Any] = {}  #: what the workers hold now, by its future
+        self.lost: list[Any] = []  #: what they held when the pool broke
         self.queue: list[tuple[Callable[[Any], Any], Any, Future[Any]]] = []
         self.lock = threading.Lock()
 
@@ -169,7 +175,18 @@ class Yielding:
             try:
                 self.pool.submit(fn, arg).add_done_callback(partial(self._end, mine=mine))
             except BaseException as error:  # noqa: BLE001 - handed on to the waiting future
+                with self.lock:  #: it never reached a worker
+                    self.running -= 1
+                    self.busy.pop(mine, None)
                 mine.set_exception(error)
+                self._fail_queued(error)  #: a pool that takes no task would never end one
+
+    def _fail_queued(self, error: BaseException) -> None:
+        """Tell every queued task why it will never run, so none is left waiting."""
+        with self.lock:
+            waiting, self.queue = self.queue, []
+        for _, _, queued in waiting:
+            queued.set_exception(error)
 
     def _end(self, done: Future[Any], mine: Future[Any]) -> None:
         """One task ended: free its slot, count it as progress, pass its result on, re-read
@@ -178,7 +195,9 @@ class Yielding:
         with self.lock:
             self.running -= 1
             self.ended += 1
-            self.busy.pop(mine, None)
+            arg = self.busy.pop(mine, None)
+            if not done.cancelled() and isinstance(done.exception(), BrokenExecutor):
+                self.lost.append(arg)
         if done.cancelled():
             mine.cancel()
         elif done.exception() is not None:
@@ -188,10 +207,7 @@ class Yielding:
         try:
             total, free = self.memory()
         except Exception as error:  # noqa: BLE001 - told to every queued task, never swallowed
-            with self.lock:
-                waiting, self.queue = self.queue, []
-            for _, _, queued in waiting:
-                queued.set_exception(error)
+            self._fail_queued(error)
             return
         with self.lock:
             self.allowed = min(self.size, fits(total, free))
@@ -202,9 +218,9 @@ class Yielding:
         return self.ended, self.beats.value
 
     def held(self) -> list[Any]:
-        """The arguments of the tasks in the workers now."""
+        """The arguments of the tasks in the workers now, and of those lost to a break."""
         with self.lock:
-            return list(self.busy.values())
+            return [*self.lost, *self.busy.values()]
 
     def kill(self) -> None:
         """End every worker process at once, freeing its memory, and drop what is queued."""
@@ -310,15 +326,18 @@ def _rule(arg: Unit | Task) -> str:
 
 
 def _await(pool: Yielding, watch: Watch, future: Future[Any], rule: str) -> Any:  # noqa: ANN401
-    """A future's result, or `Faulted`: naming the rules the workers hold once nothing has made
-    progress for IDLE, or the waited `rule` when the pool itself broke. Never a longer wait."""
+    """A future's result, or `Faulted`: once nothing has made progress for IDLE, or `Broke` when
+    the pool did, either naming the rules the workers held. Never a longer wait."""
     while not wait([future], timeout=LOOK_EVERY).done:
         if watch.idle():
             stuck = frozenset(map(_rule, pool.held())) or frozenset({rule})
             raise Faulted(f"no progress for {IDLE:g} s, worker idle", stuck)
     try:
         return future.result()
-    except Exception as error:  # noqa: BLE001 - the pool's own break, named with its group
+    except BrokenExecutor as error:
+        lost = frozenset(map(_rule, pool.held())) or frozenset({rule})
+        raise Broke(f"{type(error).__name__}: {error}", lost) from error
+    except Exception as error:  # noqa: BLE001 - the pool's own failure, named with its group
         raise Faulted(f"{type(error).__name__}: {error}", frozenset({rule})) from error
 
 
@@ -362,9 +381,11 @@ def _write(
     tally: Counter[str],
     asking: tuple[Path, float],
     watch: Watch,
+    suspects: frozenset[str],
 ) -> str | None:
     """Write each group's new rows as it ends, taking it off `left`; if the runner has asked,
-    stop after that group, drop the unstarted warm-ups and the STOP file, and say why."""
+    stop after that group, drop the unstarted warm-ups and the STOP file, and say why. A pool
+    narrowed for `suspects` ends once every one of them is settled."""
     for task, rows in _read(pool, list(left), watch):
         _append(out, task, rows, tally)
         left.pop(0)
@@ -373,11 +394,33 @@ def _write(
             pool.shutdown(wait=False, cancel_futures=True)
             asking[0].unlink()
             return why
+        if suspects and not suspects & {_rule(t) for t in left}:
+            pool.kill()
+            break
     return None
 
 
+def _fault(
+    left: list[Task],
+    fault: Faulted,
+    at: datetime,
+    out: BinaryIO,
+    tally: Counter[str],
+) -> list[str]:
+    """The faulted rules' groups taken off `left`, their cells saying why and when; a line each."""
+    said = []
+    for task in [t for t in left if _rule(t) in fault.rules]:
+        lines = ", ".join(sorted({c.line.symbol for c in task[0]}))
+        why = f"{_rule(task)} on {lines}: {fault}"
+        _append(out, task, [_broke(c, task[2], at, why) for c in task[0]], tally)
+        said.append(f"FAULT: {why}")
+        left.remove(task)
+    return said
+
+
 def _judge(
-    fresh: Callable[[], Yielding],
+    fresh: Callable[[int], Yielding],
+    size: int,
     left: list[Task],
     out: BinaryIO,
     tally: Counter[str],
@@ -385,27 +428,30 @@ def _judge(
     clocks: tuple[Callable[[], float], Callable[[], datetime]],
 ) -> tuple[str | None, list[str]]:
     """Every group judged, on as many pools as faults ask (pattern 20: one fault never stops the
-    set). A faulted group's cells say why and when, and it is not asked again this pass. Why the
-    runner stopped the pass, if it did, and a line naming each faulted group."""
+    set). A faulted group is not asked again this pass. A break on more than one worker faults
+    nothing: one worker takes up alone until the suspects are settled, so a break there names its
+    one task. Why the runner stopped the pass, if it did, and a line naming each faulted group."""
     clock, faulted_at = clocks
     faults: list[str] = []
+    suspects: frozenset[str] = frozenset()
     while left:
-        pool = fresh()
+        suspects &= {_rule(t) for t in left}
+        pool = fresh(1 if suspects else size)
         with pool.pool:
             try:
                 watch = Watch(pool.progress, clock)
-                return _write(pool, left, out, tally, asking, watch), faults
+                why = _write(pool, left, out, tally, asking, watch, suspects)
+                if why:
+                    return why, faults
             except Faulted as fault:
                 pool.kill()
                 if not pool.beats.value:  #: no group's fault: no verdict is written over
                     raise RuntimeError(f"no ladder worker could start: {fault}") from fault
-                for task in [t for t in left if _rule(t) in fault.rules]:
-                    lines = ", ".join(sorted({c.line.symbol for c in task[0]}))
-                    why = f"{_rule(task)} on {lines}: {fault}"
-                    at = faulted_at()
-                    _append(out, task, [_broke(c, task[2], at, why) for c in task[0]], tally)
-                    faults.append(f"FAULT: {why}")
-                    left.remove(task)
+                if isinstance(fault, Broke) and pool.size > 1:
+                    suspects = fault.rules
+                else:
+                    faults += _fault(left, fault, faulted_at(), out, tally)
+                    suspects = frozenset()  #: found: the normal size again
     return None, faults
 
 
@@ -421,7 +467,7 @@ def _tasks(todo: Sequence[Cell], last: ladder_kept.Kept, rest: tuple[Any, ...]) 
     return tasks
 
 
-def _pool(size: int, memory: Callable[[], tuple[int, int]], held: Held) -> Yielding:
+def _pool(memory: Callable[[], tuple[int, int]], held: Held, size: int) -> Yielding:
     """A fresh pool of workers, each started by `_begin` with `held`, and its own heartbeat."""
     way = multiprocessing.get_context(START)
     beats = way.RawValue("q", 0)
@@ -457,10 +503,10 @@ def run(
     tally: Counter[str] = Counter()
     size = size or workers(*memory())
     held = (make_bars, pounds, home / ladder.FOLDER / tape.FOLDER)
-    fresh = partial(_pool, size, memory, held)
+    fresh = partial(_pool, memory, held)
     with results.open("ab") as out:
         out.truncate(last.end)
-        why, faults = _judge(fresh, tasks, out, tally, (stop, began), (clock, faulted_at))
+        why, faults = _judge(fresh, size, tasks, out, tally, (stop, began), (clock, faulted_at))
     if why:
         raise Stopped(why)
     return (

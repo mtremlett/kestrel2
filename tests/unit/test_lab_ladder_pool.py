@@ -413,3 +413,58 @@ def test_kill_fails_loudly_when_the_pool_has_no_process_table() -> None:
         pool = ladder_pool.Yielding(inner, 1, PLENTY)  # type: ignore[arg-type]
         with pytest.raises(RuntimeError, match="no process table: its workers were not ended"):
             pool.kill()
+
+
+def _warm_crash_book(once: Path | None) -> Bars:
+    """What each worker makes for itself, planted: warming rule `trend_50_200` ends the worker's
+    process, every time, or only until `once` is written. Only a worker calls this."""
+    warm = ladder_pool._warm
+
+    def planted(unit: ladder_pool.Unit) -> None:
+        if unit[0].strategy == "trend_50_200" and not (once and once.exists()):
+            if once:
+                once.write_text("x")
+            os._exit(1)
+        warm(unit)
+
+    ladder_pool._warm = planted
+    return _book()
+
+
+def _sizes(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The size of each pool the run builds, in order."""
+    sizes = list[int]()
+
+    class Sized(ProcessPoolExecutor):
+        def __init__(self, size: int, **kwargs: Any) -> None:
+            sizes.append(size)
+            super().__init__(size, **kwargs)
+
+    monkeypatch.setattr(ladder_pool, "ProcessPoolExecutor", Sized)
+    return sizes
+
+
+def test_a_worker_dying_in_a_later_rules_warm_up_never_faults_the_group_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A break fails every pending future, so on two workers it names no one: nothing is faulted,
+    one worker takes up alone, and its break names exactly its one task."""
+    sizes, two = _sizes(monkeypatch), _three_groups()[:2]
+    book = partial(_warm_crash_book, None)
+    said = ladder_pool.run(tmp_path, book, {}, two, CLOCK, size=2, memory=PLENTY)
+    rows = {row["cell"][0]: row for row in _rows(tmp_path)}
+    healthy, dead = rows["breakout_20_10"], rows["trend_50_200"]
+    assert "answer" in healthy, healthy.get("error")
+    assert "BrokenProcessPool" in dead["error"]
+    assert "FAULT: trend_50_200 on ISF: " in said and "FAULT: breakout" not in said
+    assert sizes == [2, 1, 2]  #: narrowed to find it, then its normal size again
+
+
+def test_a_break_that_does_not_come_back_faults_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sizes, two = _sizes(monkeypatch), _three_groups()[:2]
+    book = partial(_warm_crash_book, tmp_path / "crashed")
+    said = ladder_pool.run(tmp_path / "run", book, {}, two, CLOCK, size=2, memory=PLENTY)
+    assert all("answer" in row for row in _rows(tmp_path / "run")) and "FAULT" not in said
+    assert sizes[:2] == [2, 1] and "2 judged now" in said
