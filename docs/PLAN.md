@@ -2163,6 +2163,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
       {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
+- [ ] **A code version asked again parses no file again** (O352 'tests in seconds', EPON's runs; card factory 804):
+      `ladder.run` asks `cell.code_version(module=ME)` with no graph on every run, so `reached` re-parses the
+      imports of about 141 files each time: 1.6 to 2 s a run, about 12 runs in one ladder test (rungs-ladder-tests-short's
+      run measured it, 7 Dec 21:06). `code_version` and `reached` keep this process's import graph (`_GRAPH`) by
+      default; every reached file's text is still read and hashed, so an edit on disk is still caught. Gate, written
+      first: a second `code_version` call parses no file (a counted `ast.parse`), and an edited file still changes it
+      {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_code_version_asked_again_parses_no_file_and_an_edit_still_changes_it}
+
 ### The rungs lane's book
 
 - [ ] **The ladder's tests judge on lines a fifth as long** (O352 (3), coordinator 803 Mon 7 Dec 20:2x, his 19:3x
@@ -2174,7 +2182,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       regime's minimums permitting), every assertion kept as it is and none loosened (A3); a case that needs a long
       line says why in its own fixture. Gate, written first: the shared planted lines are at most 620 days (a case
       needing longer builds its own, its reason beside it), and the file's tests run their cases unchanged. Tests only, no product code
-      {id: rungs-ladder-tests-short; files: tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_the_planted_lines_are_the_shortest_that_show_each_case}
+      (card factory 804, 7 Dec 21:2x, from its first run's BLOCKED ending: the planted lines are 6,200 days, and 620 is
+      too short: the folds rung judges 2021 to 2025, about 2,180 days, and the edge needs 30 trades; cut to 2,200 days a
+      run saved only 12%. The time is the code version re-parsed each run, a GRID fix first; then re-measure and cut
+      only lines whose every assertion holds, the 620 replaced by the shortest that does)
+      {id: rungs-ladder-tests-short; files: tests/unit/test_lab_ladder.py; after: grid-code-version-once; check: tests/unit/test_lab_ladder.py::test_the_planted_lines_are_the_shortest_that_show_each_case}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
