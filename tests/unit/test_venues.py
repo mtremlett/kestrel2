@@ -183,10 +183,14 @@ def test_the_calendar_names_an_event_day_and_a_plain_day_apart() -> None:
     assert venues.events("US", date(2026, 9, 15)) == venues.events("US", date(2026, 11, 20)) == ()
 
 
-def test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists() -> None:
-    fed, boe = venues.events("US", date(2027, 3, 17)), venues.events("LSE", date(2027, 2, 4))
-    assert fed == venues.events("US", date(2027, 11, 17)) == ("FOMC",)
-    assert boe == venues.events("LSE", date(2027, 12, 16)) == ("BoE",)
-    assert venues.events("LSE", date(2027, 3, 17)) == venues.events("US", date(2027, 3, 18)) == ()
+def test_each_year_has_eight_decision_days_each_on_its_banks_weekday() -> None:
+    # A misread date leaves the Fed's Wednesday or the BoE's Thursday: caught without a copy
+    for venue, year in venues.DECISIONS:
+        year_days = (date(year, 1, 1) + timedelta(n) for n in range(365))
+        decided = [d for d in year_days if venues.BANKS[venue] in venues.events(venue, d)]
+        assert len(decided) == 8 and {d.weekday() for d in decided} == {2 + (venue == "LSE")}
+    # the Fed's page: 2027 ends on Nov 17, with no December meeting (next: Jan 25-26 2028)
+    assert venues.events("US", date(2027, 11, 17)) == ("FOMC",)
+    assert venues.events("US", date(2027, 12, 15)) == venues.events("LSE", date(2027, 3, 17)) == ()
     with pytest.raises(ValueError, match="no events"):
         venues.events("US", date(2028, 1, 26))
