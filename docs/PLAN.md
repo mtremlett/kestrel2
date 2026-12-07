@@ -1603,7 +1603,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `bar_rounds.py` passes no exposure or moves to the gate, so the daily caps (`risk.fall_limit`,
       `risk.correlated_with`) never meet an intraday buy. Gate, written first
       {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
-- [ ] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
+- [x] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
       804): `watch.look` reads it (`Look.cash`) but says 'NOT DONE: nothing is sold'. On `cash` it calls
       `halt.call(root, now, why, by=goflat.BY)`, his to lift, so the step's go-flat sells everything; its words
       say what was done. Paper only. Gate, written first
