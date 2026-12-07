@@ -159,6 +159,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       naming the broker's own words and since when, and is never green; the alarm speaks once. Gate, written first:
       a planted unreachable broker gives an UNKNOWN line and no green, and a reachable one gives today's line
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
+
+- [ ] **The data hover is never green while the keeper's last round kept no line** (coordinator 787, O347;
+      pattern 10 twin of data-hover-unknown): on 7 Dec from 09:59 the gateway answered but IBKR's history farm was
+      broken ('HMDS data farm connection is broken:ushmds', 10:42); every London five-minute round kept 0 of 13
+      lines, timed out, and the hover still said '100% fresh, 0 faults' at 10:20. A round that kept none of its
+      lines makes the hover's line UNKNOWN, naming the keeper's own words (and the gateway's farm news when it
+      gave one) and since when; never green. Gate, written first: a planted round of 0 of 13 kept with the broker
+      reachable gives UNKNOWN, and a round that kept its lines gives today's line. Model: sonnet.
+      {id: data-hover-round-empty; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_round_that_kept_no_line_makes_the_hover_unknown}
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
       selling in it on every clean line, its UK and US holidays respected; the spoilt line's
@@ -2878,6 +2887,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       planted hung worker and a planted raising end each give the set's end with the group named. A pass the runner
       suspended to yield memory to a trading job (runner 4d23ea1, O342 (3): at most one desk-day or conformance
       run) is paused, never idle: its clock stops while suspended. Model: sonnet, Opus blind review.
+      #3479 (00190e91) landed half of it past a BLOCK (Opus, 10:21 7 Dec); its three blocking findings are this
+      box's rest: (1) `Faulted` escapes `run()`, so the set stops and the same group faults every pass: a fresh
+      pool after the kill, the set goes on, the faulted rows stamped with the fault's time; (2) 'idle' is any pool
+      task ending, so a lone healthy group past 30 min is killed: a heartbeat from inside the worker, per cell;
+      (3) the hung-worker test rests on timing (patience=20): a fixed clock. Each fails first, then passes.
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge

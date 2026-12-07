@@ -59,6 +59,7 @@ _kept = ExitStack()  #: holds the worker's tape context open
 
 STOP = "STOP"  #: the file the runner writes in the ladder's folder to ask a pass to end
 STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its answer
+IDLE = 1800.0  #: seconds with no task of the pool ending before its worker is called idle (O342)
 
 
 class Stopped(Exception):
@@ -67,6 +68,12 @@ class Stopped(Exception):
 
     def __str__(self) -> str:
         return f"{STOPPED}: {self.args[0]}"
+
+
+class Faulted(RuntimeError):
+    """A group whose worker went idle or whose pool broke (O342): its rule, lines and why, in
+    its one argument. The workers are ended and the group's cells say it; the cells judged
+    before it are kept by key, and the next run takes up there."""
 
 
 def _asked(stop: Path, began: float) -> str | None:
@@ -112,6 +119,7 @@ class Yielding:
     ) -> None:
         self.pool, self.size, self.memory = pool, size, memory
         self.allowed, self.running = size, 0
+        self.beat = time.monotonic()  #: when a task last ended: the pool's heartbeat
         self.queue: list[tuple[Callable[[Any], Any], Any, Future[Any]]] = []
         self.lock = threading.Lock()
 
@@ -136,7 +144,12 @@ class Yielding:
                 mine.set_exception(error)
 
     def _end(self, done: Future[Any], mine: Future[Any]) -> None:
-        """One task ended: re-read the memory, set the number allowed, pass its result on."""
+        """One task ended: free its slot, note the pool's heartbeat, pass its result on, re-read
+        the memory and set the number allowed. A callback's own raise is swallowed by the
+        future, so nothing here may leave the slot held or a queued task waiting (O342)."""
+        with self.lock:
+            self.running -= 1
+        self.beat = time.monotonic()
         if done.cancelled():
             mine.cancel()
         elif done.exception() is not None:
@@ -145,16 +158,23 @@ class Yielding:
             mine.set_result(done.result())
         try:
             total, free = self.memory()
-        except OSError as error:  # the queued tasks are told, never left waiting for a read
+        except Exception as error:  # noqa: BLE001 - told to every queued task, never swallowed
             with self.lock:
                 waiting, self.queue = self.queue, []
             for _, _, queued in waiting:
                 queued.set_exception(error)
             return
         with self.lock:
-            self.running -= 1
             self.allowed = min(self.size, fits(total, free))
         self._dispatch()
+
+    def kill(self) -> None:
+        """End every worker process at once, freeing its memory, and drop what is queued."""
+        held = list((getattr(self.pool, "_processes", None) or {}).values())  # 3.11: no public way
+        self.shutdown(wait=False, cancel_futures=True)
+        for proc in held:
+            proc.kill()
+            proc.join()
 
     def shutdown(self, wait: bool = True, cancel_futures: bool = False) -> None:
         """The pool's shutdown; tasks still queued here are dropped when asked to cancel."""
@@ -222,16 +242,35 @@ def _group(task: Task) -> list[verdict.Row]:
         try:
             rows.append(ladder._one(c, _held["bars"], _held["pounds"], tagged, before, shared, now))
         except Exception as error:  # noqa: BLE001 - a cell's break is its row, not the set's end
-            head: dict[str, Any] = {"set": tagged[0], "cell": batch.row(c), "trials": tagged[1]}
-            rows.append(
-                head | {"error": f"{type(error).__name__}: {error}", "tried": now.isoformat()}
-            )
+            rows.append(_broke(c, tagged, now, f"{type(error).__name__}: {error}"))
     return rows
 
 
-def _read(pool: Yielding, tasks: Sequence[Task]) -> Iterator[tuple[Task, list[verdict.Row]]]:
+def _broke(c: Cell, tagged: tuple[int | str, int], now: datetime, why: str) -> verdict.Row:
+    """A cell's row when it could not be judged: the error is tried again next run."""
+    head: dict[str, Any] = {"set": tagged[0], "cell": batch.row(c), "trials": tagged[1]}
+    return head | {"error": why, "tried": now.isoformat()}
+
+
+def _await(pool: Yielding, future: Future[Any], group: str, patience: float) -> Any:  # noqa: ANN401
+    """A future's result, or `Faulted` once no task of the pool has ended for `patience` seconds:
+    a slow worker is not idle while the pool's others end tasks. Never a longer wait."""
+    while True:
+        try:
+            return future.result(timeout=patience)
+        except TimeoutError:
+            if time.monotonic() - pool.beat >= patience:
+                raise Faulted(f"{group}: no task ended for {patience:g} s, worker idle") from None
+        except Exception as error:  # noqa: BLE001 - the pool's own break, named with its group
+            raise Faulted(f"{group}: {type(error).__name__}: {error}") from error
+
+
+def _read(
+    pool: Yielding, tasks: Sequence[Task], patience: float = IDLE
+) -> Iterator[tuple[Task, list[verdict.Row]]]:
     """Each task's rows, in the tasks' order, as its group ends: a rule's units are warmed
-    `AHEAD` rules early, and its group is asked once all of them are done."""
+    `AHEAD` rules early, and its group is asked once all of them are done. A group that
+    faults (O342) ends every worker, gives its cells' error rows, and then raises `Faulted`."""
     warm: dict[int, list[Future[None]]] = {}
 
     def start(n: int) -> None:
@@ -241,11 +280,18 @@ def _read(pool: Yielding, tasks: Sequence[Task]) -> Iterator[tuple[Task, list[ve
     for n in range(AHEAD):
         start(n)
     for n, task in enumerate(tasks):
-        for done in warm.pop(n):
-            done.result()
-        asked = pool.submit(_group, task)
-        start(n + AHEAD)
-        yield task, asked.result()
+        name = f"{task[0][0].strategy} on {', '.join(sorted({c.line.symbol for c in task[0]}))}"
+        try:
+            for done in warm.pop(n):
+                _await(pool, done, name, patience)
+            asked = pool.submit(_group, task)
+            start(n + AHEAD)
+            rows = _await(pool, asked, name, patience)
+        except Faulted as fault:
+            pool.kill()
+            yield task, [_broke(c, task[2], task[4], str(fault)) for c in task[0]]
+            raise
+        yield task, rows
 
 
 def _write(
@@ -254,10 +300,11 @@ def _write(
     out: BinaryIO,
     tally: Counter[str],
     asking: tuple[Path, float],
+    patience: float = IDLE,
 ) -> str | None:
     """Write each group's new rows as it ends; if the runner has asked, stop after that group
     (the rows so far written), drop the unstarted warm-ups and the STOP file, and say why."""
-    for task, rows in _read(pool, tasks):
+    for task, rows in _read(pool, tasks, patience):
         for made, was in zip(rows, task[3], strict=True):
             row = was if made == was else made  #: a row kept comes back a copy: it is `was`
             if row is not was:
@@ -282,6 +329,7 @@ def run(
     plan: Plan = FIRST,
     size: int | None = None,
     memory: Callable[[], tuple[int, int]] = _memory,
+    patience: float = IDLE,
 ) -> str:
     """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
     A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept."""
@@ -309,7 +357,7 @@ def run(
     )
     with inner, results.open("ab") as out:
         out.truncate(last.end)
-        why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began))
+        why = _write(Yielding(inner, size, memory), tasks, out, tally, (stop, began), patience)
     if why:
         raise Stopped(why)
     return (
