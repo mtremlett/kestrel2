@@ -2059,7 +2059,7 @@ his PC with the desk's own client id (222), never 4001.
       agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
       {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
 
-- [ ] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
+- [x] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
       `order_times` writes `order_times.csv` but nothing reads it, so slippage cannot price a fill at its own
       moment (money-slippage-at-the-fill needs it). A reader gives order id to first fill UTC; a row with no
       fill is absent, never a default. Gate, written first
