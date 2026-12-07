@@ -2466,7 +2466,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         (coordinator 539, Fri 4 Dec 09:4x: R-RUNGS-40 MET, EPON's pre-flight passes on the real store, 0 unnamed gaps, 137 lines left out named. No code is left: this box ticks on the runner's EPON rerun under 1% FAULT; job-ladder.hold lifts on rungs-reproduce, his 3 and 4 Dec rulings: EPON after the boxes that judge it)
         (coordinator 557: its check passing on main is right, not a fault: no code is left and it is never handed out; it ticks
         on EPON's real run under 1% FAULT)
-        {id: rungs-faults-not-answers; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
+        {id: rungs-faults-not-answers; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map, rungs-window-too-young; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
   - [x] L20b A NAMED HOLE IS NOT A GAP TO WAIT FOR (card rungs-named-holes, R-RUNNER-575; coordinator 333, Sat 28 Nov;
         pattern 20): the ladder halts on 19,093 pre-flight gaps while the greenkeeper names 22,252 holes no source
         holds, so no fill will ever open the set. Decided first in the RUNGS part of docs/DECISIONS.md (options and
@@ -2637,7 +2637,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       on ours. The bar for twenty-one trials is high and most are expected to fail: that is
       the information (BT-15, STR-14). Step 1 built (#1721): each rule's published test written down in `published_epon.TESTED` (only Faber has an author's own test); Step 2 built (#1804, #1829): Faber's printed figures word for word (compounded 10.18%, drawdown 42.24%, ~70% invested), and `lab/reproduce.py` takes an eponymous rule and measures CAGR, drawdown, time invested (R-RUNGS-37). Remains: Faber's figure on file in `reproduce.FIGURES` (tolerances, fixed before a run: CAGR within 0.5 points, drawdown 3, invested 5), which needs the S&P 500 total-return monthly series from 1901 held through the one writer (R-RUNGS-38, 39, DATA) and a monthly line with its own calendar (the desk's Faber rule judges a month-end on the next bar; desk files, outside this claim)
       (waits on R-RUNGS-38: Faber's reproduction needs the S&P 500 series from 1901, held by DATA)
-      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_table.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-epon-lines, rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing, rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-canary-faults, rungs-family-register, rungs-basket-judged, rungs-incubation-promoted, rungs-scorecard-registered, money-costs-calibrated, money-incubation-wired, rungs-trawl-bars-span, stooq-into-desk, rungs-epon-gaps, rungs-reproduce, rungs-copied-bodies, rungs-double-7, rungs-family-own-trials, paper-capital-234k, money-atr-stop-risk-size, money-drawdown-stop, money-cost-not-below-measured, data-inverse-lines, data-stamp-duty, money-stop-ratchet, money-take-profit-thirds, money-fees-tiered, rungs-cash-hurdle, rungs-total-return; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
+      {id: rungs-epon-first; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/ladder_table.py, lab/published_epon.py, tests/unit/test_lab_published_epon.py; after: rungs-epon-lines, rungs-golden-basket, rungs-plateau-trials, rungs-promotion-figure, rungs-cell-key, rungs-pool-start, rungs-montecarlo-missing, rungs-market-preflight, rungs-market-start, rungs-open-marked, rungs-canary-faults, rungs-family-register, rungs-basket-judged, rungs-incubation-promoted, rungs-scorecard-registered, money-costs-calibrated, money-incubation-wired, rungs-trawl-bars-span, stooq-into-desk, rungs-epon-gaps, rungs-reproduce, rungs-copied-bodies, rungs-double-7, rungs-family-own-trials, paper-capital-234k, money-atr-stop-risk-size, money-drawdown-stop, money-cost-not-below-measured, data-inverse-lines, data-stamp-duty, money-stop-ratchet, money-take-profit-thirds, money-fees-tiered, rungs-cash-hurdle, rungs-total-return, rungs-faber-cash, rungs-faber-figure; check: tests/unit/test_lab_reproduce.py::test_faber_reproduces_his_printed_figures_within_tolerance}
 - [x] The ladder's eponymous test accepts spec-only catalogue rows (R-MONEY-77, #2368; for money-epon-room, which
       deletes seven eponymous Python files once this lands): `both == python` must hold with spec-only rows, so the
       test compares set(both) - set(python) with the catalogue rows of deleted rules; the EPON rule list and its rows
@@ -3072,6 +3072,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       (`bills.RATE_LINE`). Gate, written first: a planted monthly rate line grows a pound out of the market by each
       month's rate
       {id: rungs-faber-cash; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month}
+
+- [ ] **Faber's figure on file, on his own market** (rungs-epon-first's last piece, BT-15, R-RUNGS-37/38/56/57; card
+      factory 804): `reproduce.FIGURES` holds Connors' double 7 only. Faber's `Figure` joins it word for word from
+      `published_epon` ('faber_tactical': compounded 10.18%, drawdown 42.24%, about 70% invested, 1901 to 2012,
+      the month's last close): `shiller.LINE` monthly, cash earning `bills.RATE_LINE` (rungs-faber-cash), the
+      tolerances fixed before any run (CAGR within 0.5 points, drawdown 3, invested 5), `Hand.AUTHOR`. Gate,
+      written first: the figure is on file with those words and tolerances, and a planted monthly line meeting
+      them reproduces it, one a hair outside misses
+      {id: rungs-faber-figure; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; after: rungs-faber-cash; check: tests/unit/test_lab_reproduce.py::test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it}
 
 ## Phase 5 — the edge
 
