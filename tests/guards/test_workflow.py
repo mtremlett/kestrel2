@@ -75,3 +75,30 @@ def test_the_required_check_is_green_only_when_every_step_is() -> None:
         r"^    if: always\(\)$", job, re.MULTILINE
     ), "a failed step must still run the check, red"
     assert 'test "${{ needs.step.result }}" = "success"' in job
+
+
+def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
+    check = _check_py()
+    changed = [
+        "desk/keeper.py",  # its tests: test_keeper*.py
+        "lab/folds.py",  # a lab module's: test_lab_folds*.py
+        "tests/unit/test_paper.py",  # a changed test runs itself
+        "docs/PLAN.md",  # no module: no unit test
+        "desk/gone.py",  # deleted, or no test of its own: none
+    ]
+    got = check.changed_tests(changed)
+    unit = ROOT / "tests" / "unit"
+    want = {
+        *(f.relative_to(ROOT).as_posix() for f in unit.glob("test_keeper*.py")),
+        *(f.relative_to(ROOT).as_posix() for f in unit.glob("test_lab_folds*.py")),
+        "tests/unit/test_paper.py",
+    }
+    assert set(got) == want and len(got) == len(want), got
+    assert "tests/unit/test_lab_ladder.py" not in got  # an unchanged module's tests never run
+    assert check.changed_tests(["docs/PLAN.md"]) == []
+    steps = check.changed_steps(["desk/keeper.py"])
+    assert [name for name, _ in steps] == [name for name, _ in check.FAST] + ["unit"]
+    assert "tests/unit/test_keeper.py" in steps[-1][1] and "tests/unit" not in steps[-1][1]
+    assert [name for name, _ in check.changed_steps(["docs/PLAN.md"])] == [
+        name for name, _ in check.FAST
+    ]

@@ -4,6 +4,8 @@
     python check.py           everything (the gate for a merge)
     python check.py --fast    format, lint and the guards only, for a commit hook
     python check.py --scenes  the north-star scenes alone, in plain English
+    python check.py --changed the fast check, then only the unit tests of the modules
+                              changed against origin/main: a lane's inner loop, in seconds
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
                               side, and the unit tests in parts; its job named "check"
@@ -46,6 +48,45 @@ FULL: list[Step] = [
 ]
 
 UNIT_DIR = "tests/unit"
+#: The unit step of --changed: its files are added; the slowest twenty are named with their seconds.
+CHANGED_UNIT = ["pytest", "-q", "--durations=20", "-n", "auto"]
+PACKAGES = {"desk": "test_", "lab": "test_lab_"}  #: a package's modules, and their tests' prefix
+
+
+def changed_tests(paths: list[str]) -> list[str]:
+    """The unit test files of the changed paths, each once, in order: a module of desk/ or lab/
+    brings tests/unit/test_<stem>*.py (test_lab_<stem>*.py for lab/), a changed unit test file
+    itself; anything else (documents, guards, a module with no test of its own) brings none."""
+    unit, found = ROOT / UNIT_DIR, dict[str, None]()
+    for path in map(Path, paths):
+        prefix = PACKAGES.get(path.parent.as_posix()) if path.suffix == ".py" else None
+        if path.parent.as_posix() == UNIT_DIR and path.name.startswith("test_"):
+            files = [ROOT / path] if (ROOT / path).is_file() else []
+        else:
+            files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
+        found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
+    return list(found)
+
+
+def changed_steps(paths: list[str]) -> list[Step]:
+    """--changed: the fast check, then the unit tests of the changed paths, when there are any."""
+    tests = changed_tests(paths)
+    return [*FAST, *([("unit", [*CHANGED_UNIT, *tests])] if tests else [])]
+
+
+def _git(*args: str) -> list[str]:
+    """A git command's answer, word by word; a git that fails stops the check, never a pass."""
+    command = ["git", *args]  # noqa: S607 - git from PATH, as every session runs it
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S603
+    return done.stdout.split()
+
+
+def changed() -> list[str]:
+    """Every path changed against origin/main: committed since the branch left it, in the
+    working tree, and new files not yet added."""
+    base = _git("merge-base", "origin/main", "HEAD")[0]
+    return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
+
 
 #: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
 #: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
@@ -222,6 +263,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fast", action="store_true", help="format, lint and guards only")
     parser.add_argument("--scenes", action="store_true", help="the north-star scenes only")
     parser.add_argument(
+        "--changed", action="store_true", help="fast check + the changed modules' unit tests"
+    )
+    parser.add_argument(
         "--only", choices=[name for name, _ in FULL], help="one step of the full check"
     )
     parser.add_argument(
@@ -231,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
+    elif args.changed:
+        steps = changed_steps(changed())
     elif args.only:
         steps = [step for step in FULL if step[0] == args.only]
     else:

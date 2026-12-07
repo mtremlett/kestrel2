@@ -628,3 +628,32 @@ def test_one_lines_bad_close_is_named_and_every_other_line_trades(
     assert len(listed) == 1 and "price" in listed[0].reason
     assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
     assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+
+
+def test_the_evenings_36_zoo_refusals_replayed_each_send_one_share(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """23 Nov: 36 zoo buys (AAPL, TSLA, NVDA) were refused 'one share costs more than the room of
+    200 pounds'. Replayed at a share price above that room, each line a round may send
+    (paper.MAX_ORDERS, the rest carried) sends one share, together within the zoo's 5,000 pounds."""
+    from desk import intraday, paper, strategy  # noqa: PLC0415  # only this test patches the rules
+
+    class _In:
+        def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double
+            return True
+
+    dear = Decimal(240)
+    bars = tuple(Bar(d, dear, dear + 1, dear - 1, dear, 10**7) for d in DAYS[20:22])
+    zoo = {Line(f"Z{n}", "LSE", "GBP", 1): bars for n in range(paper.MAX_ORDERS)}
+    broker = Pretend(zoo, {})
+    broker.open(DAYS[21])
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: tuple(zoo))
+    answers = day.trade(
+        tmp_path, {ln: b[:1] for ln, b in zoo.items()}, broker, FIVE, DAYS[21],
+        {"GBP": Decimal(1)}, zoo=True,
+    )  # fmt: skip
+    assert [(a.filled, a.blocker, a.reason) for a in answers] == [
+        (1, None, None)
+    ] * paper.MAX_ORDERS
