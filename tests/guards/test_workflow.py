@@ -102,3 +102,29 @@ def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     assert [name for name, _ in check.changed_steps(["docs/PLAN.md"])] == [
         name for name, _ in check.FAST
     ]
+
+
+def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
+    check = _check_py()
+    claim = ["desk/keeper.py", "tests/unit/test_keeper*.py"]
+    assert check.outside(["desk/keeper.py", "tests/unit/test_keeper_roll.py"], claim) == []
+    assert check.outside(["desk/keeper.py", "desk/book.py"], claim) == ["desk/book.py"]
+    did: list[list[str]] = []
+    green, red = (lambda _steps: 0), (lambda _steps: 1)
+    paths = ["desk/keeper.py"]
+    assert check.ship("fix(keeper): x", claim, paths, green, did.append) == 0
+    assert [c[:2] for c in did] == [
+        ["git", "add"],
+        ["git", "commit"],
+        ["git", "push"],
+        ["gh", "pr"],
+    ]
+    assert did[1][-2:] == ["--", "desk/keeper.py"]  # only the changed paths are committed
+    pr = did[3]
+    assert "train" in pr and any(
+        "Claim: desk/keeper.py, tests/unit/test_keeper*.py" in a for a in pr
+    )
+    did.clear()
+    assert check.ship("fix(keeper): x", claim, [*paths, "desk/book.py"], green, did.append) == 1
+    assert check.ship("fix(keeper): x", claim, paths, red, did.append) == 1
+    assert did == []  # refused: nothing committed, pushed or opened

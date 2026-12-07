@@ -4,7 +4,7 @@ week's 5%, or the day's fourth new line is used (R-RUNNER-156); on paper a drawd
 from __future__ import annotations
 
 import random
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,7 +13,8 @@ import pytest
 from desk import halt, orders
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
-from desk.risk import Standing, fall_limit, open_risk_limit
+from desk.risk import Standing, event_limit, fall_limit, open_risk_limit
+from desk.venues import events
 
 TEN_K = Settings(capital=Decimal(10_000))
 NOW = datetime(2025, 11, 17, 10, tzinfo=UTC)
@@ -148,3 +149,10 @@ def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:
         open_risk_limit({"A": Decimal(-500), "B": Decimal(3_000)}, Decimal(500), capital, cap)
         is not None  #: the gain is no room
     )
+
+
+def test_a_day_with_a_known_event_is_a_limit_named_by_its_event() -> None:
+    assert event_limit(events("US", date(2026, 12, 8))) is None
+    assert "event limit" in str(event_limit(events("US", date(2026, 12, 9))))
+    assert "FOMC" in str(event_limit(events("US", date(2026, 12, 9))))
+    assert "BoE and rebalance" in str(event_limit(("BoE", "rebalance")))
