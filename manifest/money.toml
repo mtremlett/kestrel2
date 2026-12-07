@@ -61,6 +61,7 @@
 "desk/incidents/one_line_prices.py" = "SimCity incident one_line_prices: three nights a line's prices fail (no bar this round, its currency's rate missing, a price of 0, below 0 or tenfold); the line is named once and every other line trades"
 "desk/incidents/one_line_orders.py" = "SimCity incident one_line_orders: three nights a line's order meets the broker's fault (refused, part filled then cancelled, suspended working); it is named once and every other line trades"
 "desk/incidents/one_line_stops.py" = "SimCity incident one_line_stops: three nights a line's stop or fill goes wrong (its stop cancelled, a second stop resting for shares the book lacks, a fill for a line the book does not know); it is named once and every other line trades"
+"desk/incidents/one_line_store.py" = "SimCity incident one_line_store: two nights a held line's reference or history faults (split overnight, history read cut short); it is named once and every other line trades"
 "desk/incidents/outside.py" = "SimCity incident outside: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/parked.py" = "SimCity incident parked: its title and the scenario that puts the desk in that morning with the promise it must keep"
 "desk/incidents/silent.py" = "SimCity incident silent: its title and the scenario that puts the desk in that morning with the promise it must keep"
