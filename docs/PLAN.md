@@ -2163,6 +2163,24 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
       {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
+- [ ] **The rule files are read once per process** (R-RUNGS-64, EPON's pre-flight; card factory 804): `rulebook.eponymous`
+      globs `desk/eponymous_*.py` on every `rule()` call, about 650,000 globs and 110 s of EPON's pre-flight. Kept by
+      folder, as `_SPEC_BOOKS` keeps the spec book. Gate, written first: a thousand `rule(name)` calls on a planted
+      folder glob it once; a second folder is read on its own
+      {id: grid-rulebook-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_lookups_glob_the_eponymous_folder_once}
+- [ ] **The transfer study names its day, code and run** (Phase 5 candidates, canon B5; 804): `transfer.report`
+      writes no date or run id, so a stale study is told again as today's. It adds `made`, `code`
+      (`cell.code_version`) and `run`, as `hand_choice.write` does, the clock handed in by `main`. Gate, written first
+      {id: grid-transfer-dated; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen}
+- [ ] **A finished trawl pass reads back as each row's surface on each line** (Phase 6 more strategies, LAD-04; 804):
+      `trawl_board.surfaces(kept, plan)` gives `{setting: Verdict}` per row and line from a pass's journals, a failed
+      cell named. Gate, written first: a planted pass
+      {id: grid-trawl-surfaces; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line}
+- [ ] **The trawl pass writes the board the ladder reads** (Phase 6 more strategies; 804): set TRAWL reads
+      `trawl-winners.json` but nothing in lab/ calls `trawl_board.write`; `trawl.main` judges each surface
+      (`trawl_board.judge`) and writes it. Gate, written first: a planted pass ends with the board in the data folder
+      {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces; check: tests/unit/test_lab_trawl.py::test_a_finished_pass_writes_the_board_the_ladder_reads}
+
 ### The rungs lane's book
 
 - [ ] **The ladder's tests judge on lines a fifth as long** (O352 (3), coordinator 803 Mon 7 Dec 20:2x, his 19:3x
@@ -3015,9 +3033,24 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       row over an earlier good verdict) are carded only if they block EPON (coordinator 803).
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
+- [ ] **A cell whose window is too short to trade is too young, never a FAULT** (EPON publication, L20; card factory
+      804): `verdict.ready` counts the line's whole history (`len(own) < MIN_BARS`), so a cell survivorship starts
+      late (BE from 2026-09-21 while the store holds BE from 2018) reaches the first rung with no trade and FAULTs:
+      225 of 29,698 judged EPON cells, most of the 1% a publishable table allows. It counts the bars inside
+      [start, end] against MIN_BARS' year; the warm-up may come from before the window. Gate, written first: a
+      planted 8-week window on a 2,000-bar line raises TooYoung, a full window is judged as before
+      {id: rungs-window-too-young; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_whose_window_holds_too_few_bars_is_too_young_however_long_its_line}
+- [ ] **Faber's reproduction earns bills on cash** (rungs-epon-first's rest, R-RUNGS-57; 804): `reproduce._pound`
+      holds cash at nothing (its docstring says so), but Faber's 42.24% drawdown is met with cash earning bills
+      (47.53% at nothing). `Figure` gains `cash: Line | None` beside `warm`, read through the one door
+      (`bills.RATE_LINE`). Gate, written first: a planted monthly rate line grows a pound out of the market by each
+      month's rate
+      {id: rungs-faber-cash; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month}
+
 ## Phase 5 — the edge
 
-- [ ] Candidates through the ladder, leveraged index lines included
+- [ ] Candidates through the ladder, leveraged index lines included (boxes rungs-epon-first, rungs-eponymous,
+      rungs-leveraged, rungs-window-too-young, rungs-faber-cash, grid-transfer-dated)
 - [ ] The operator's hand tickers judged honestly, with their own rules
 - [ ] Small-size paper trading as out-of-sample proof
 - [ ] The stops deferred from the scenes: ratcheting stops, and one protective sell across
@@ -3153,7 +3186,9 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
 - [ ] Q3 survivorship: each list as it stood on each past date
 - [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
   and volatility sizing on main; rests money-heat-cap, money-intraday-caps)
-- [ ] Q6 each strategy beside simply holding its market
+- [x] Q6 each strategy beside simply holding its market (on main: every cell carries `holding`, `verdict._held`
+  -> `holding.beside`, 34,044 EPON rows, e.g. '-4.63% strategy, +139.34% holding SPY'; each basket's retail rung
+  `basket.judge`; the paper-days half is the A-GATE's)
 - [ ] Q7 a one-page runbook: if this happens, do that
 - [ ] Q8 market events in the calendar: no new entry into a known event (boxes data-events-2027,
   data-earnings-as-known, data-events-calendar, money-event-limit, money-no-entry-into-event)
