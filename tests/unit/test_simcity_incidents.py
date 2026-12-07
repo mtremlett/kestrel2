@@ -765,15 +765,15 @@ def _nights(
 
     monkeypatch.setattr(simcity, "EVENTS", ((title, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    simcity.run(tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
+    ran = simcity.run(tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
+    assert not any("the desk stops on no day" in words for words in ran.broken)
     return {met: all(each) for met, each in kept.items()}
 
 
 def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
-    and a fill for a line the book does not know are each named once; the rest trade, or red."""
+    """4 Dec (IDTL): a lost stop, two stops, a stranger's fill: each named once; the rest trade."""
     night = STOPS_FAULTED, one_line_stops, lambda w, on, _hurt: (w.seed + on.toordinal()) % 3
     assert _nights(monkeypatch, tmp_path, night) == {0: True, 1: True, 2: True}
 

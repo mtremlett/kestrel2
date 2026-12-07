@@ -2,7 +2,8 @@
 line once while every other line trades its round (his 4 Dec, O250 (A)): its history read cut
 short (timed out, rows locked). Two nights wait on the desk: a split overnight while held passes
 desk/day.py's tenfold price check whenever the line opens above a tenth of its close, and the line
-gone from LINES while held stops the day in desk/restop.py (`named[symbol]`)."""
+gone from LINES while held stops the day in desk/restop.py (`named[symbol]`). The yardstick is never
+hurt: a cut in its history stops the whole day (day_money's close owed), a fault requested."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Literal
 
 from desk import book, halt, venues
 from desk.incidents.one_line_stops import _filled, _placed
+from desk.lines import YARDSTICK
 from desk.store_parts import upto
 
 if TYPE_CHECKING:
@@ -43,8 +45,9 @@ def one_line_store(life: _Life, on: date) -> str | Literal[False]:
         x
         for x in life.begun(on)
         if x.symbol in held
+        and x != YARDSTICK
         and venues.sessions(x.venue, on, on)
-        and (n := upto(life.market[x], on)) > LOST
+        and (n := upto(life.market[x], on)) > LOST + 1  #: a bar before the cut stays
         and life.market[x][n - 1].day == on
     ]
     if not mine:
