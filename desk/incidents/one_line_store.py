@@ -11,7 +11,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Literal
 
 from desk import book, halt, venues
-from desk.incidents.one_line_stops import _filled, _placed
+from desk.incidents.one_line_stops import _filled
 from desk.lines import YARDSTICK
 from desk.store_parts import upto
 
@@ -39,7 +39,7 @@ def one_line_store(life: _Life, on: date) -> str | Literal[False]:
     has the day's bar, or no other order was sent: the night stays owed, never judged empty.
     Promised: the day was not stopped, the line is named once on the morning's list, its shares
     and stops are as they were with no order sent for it, and every other order sent (or its one
-    re-send) had its fill. The world's own random order faults are not this night's."""
+    re-send) had its fill or, met by the world's own broker fault, is named on the list too."""
     held, broker = book.positions(life.desk), life.pretend
     mine = [
         x
@@ -57,23 +57,19 @@ def one_line_store(life: _Life, on: date) -> str | Literal[False]:
     whole, money, seen = life.market[line], _money(life, line.symbol), len(broker.submitted())
     at = upto(whole, on) - 1  #: the day's own bar, whose open is the live price
     life.market[line] = (*whole[: at - LOST], *whole[at:])  #: the read timed out before its last
-    broker.place = _placed(broker)  # type: ignore[method-assign, assignment]
     try:
         record = life.live(on)
     finally:
         life.market[line] = whole
-        del broker.place
-        broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
     sent = {i.removesuffix("-r1") for i in broker.submitted()[seen:]}
     others = {i for i in sent if _symbol(i) != line.symbol}
     if not others:
         return False
-    named = sum(
-        _symbol(b.order_id) == line.symbol
-        for listed in halt.morning(life.desk, on).values()
-        for b in listed
-    )
+    listed = [
+        b.order_id.removesuffix("-r1") for x in halt.morning(life.desk, on).values() for b in x
+    ]
+    named = sum(_symbol(i) == line.symbol for i in listed)
     untouched = _money(life, line.symbol) == money and others == sent
-    traded = all(_filled(broker, i) for i in others)
+    traded = all(_filled(broker, i) or i in listed for i in others)
     life.promise(STORE_FAULTED, record.stopped == 0 and named == 1 and untouched and traded)
     return line.symbol
