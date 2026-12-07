@@ -235,7 +235,7 @@ def test_a_black_swan_is_his_alone_to_lift_and_is_read_twice_before_any_sale(
     assert _names(tmp_path) == [
         "watch 2025-11-12 10:00 CRASH",
         "watch 2025-11-12 10:05 BLACK_SWAN",
-        "watch 2025-11-12 BLACK_SWAN twice",
+        "watch 2025-11-12 10:20 BLACK_SWAN twice",
         "watch 2025-11-12 THREE EMERGENCY",
     ]
     assert "Nothing is sold on one reading" in once.text and "go flat is called" in twice.text
@@ -256,7 +256,7 @@ def test_a_black_swan_is_his_alone_to_lift_and_is_read_twice_before_any_sale(
     assert (fresh.his, flat.by, again.his, again.at) == (False, goflat.BY, True, _at("08:18", THU))
     assert _names(tmp_path)[5:] == [
         "watch 2025-11-13 08:05 CRASH",
-        "watch 2025-11-13 BLACK_SWAN twice",
+        "watch 2025-11-13 08:15 BLACK_SWAN twice",
         "watch 2025-11-13 08:18 BLACK_SWAN",
     ]
     _trade(tmp_path, YARDSTICK, {"16:25": 99}, THU)  #: the day ends clear: now his lift holds
@@ -278,8 +278,11 @@ def test_a_black_swan_read_twice_calls_go_flat_and_says_the_sale_is_owed(tmp_pat
     assert flat is not None and (flat.at, flat.his) == (_at("10:10"), True)
     assert "BLACK SWAN" in flat.why and [h.by for h in halt.kept(root)].count(goflat.BY) == 1
     twice = messenger.deliveries(root)[-1]
-    assert twice.name == "watch 2025-11-12 BLACK_SWAN twice" and "NOT DONE" not in twice.text
+    assert twice.name == "watch 2025-11-12 10:10 BLACK_SWAN twice" and "NOT DONE" not in twice.text
     assert "DONE: go flat is called" in twice.text and "the sale is owed" in twice.text
+    halt.lift(root, flat, _at("10:16"), "his word")  #: while it reads so: called, and told, again
+    _look(tmp_path, "10:20", post)
+    assert _names(tmp_path)[-1] == "watch 2025-11-12 10:20 BLACK_SWAN twice"
 
 
 def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never_calm(

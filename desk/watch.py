@@ -291,9 +291,11 @@ def look(
     cash = seen.cash and any(called.his for called in standing)
     for fall in sorted(seen.falls, key=lambda fall: not fall.market):
         if fall.market and cash:
-            if goflat.called(root) is None:
-                halt.call(root, now, f"{WATCH}, read twice: {fall.words()}", by=goflat.BY)
-            owed.append((f"watch {fall.on} BLACK_SWAN twice", TWICE.format(fall.words())))
+            why = f"{WATCH}, read twice: {fall.words()}"
+            flat = goflat.called(root) or halt.call(root, now, why, by=goflat.BY)
+            owed.append(
+                (f"watch {flat.at:%Y-%m-%d %H:%M} BLACK_SWAN twice", TWICE.format(fall.words()))
+            )
         elif not fall.market and fall.level is not None:
             name = f"watch {fall.on} {fall.line.symbol} EMERGENCY"
             handpark.park(root, fall.line.symbol, WATCH, f"{now:{PARK_STAMP}} {fall.words()}")
