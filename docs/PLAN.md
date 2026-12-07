@@ -2219,7 +2219,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       folder, as `_SPEC_BOOKS` keeps the spec book. Gate, written first: a thousand `rule(name)` calls on a planted
       folder glob it once; a second folder is read on its own
       {id: grid-rulebook-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_lookups_glob_the_eponymous_folder_once}
-- [ ] **The transfer study names its day, code and run** (Phase 5 candidates, canon B5; 804): `transfer.report`
+- [x] **The transfer study names its day, code and run** (Phase 5 candidates, canon B5; 804): `transfer.report`
       writes no date or run id, so a stale study is told again as today's. It adds `made`, `code`
       (`cell.code_version`) and `run`, as `hand_choice.write` does, the clock handed in by `main`. Gate, written first
       {id: grid-transfer-dated; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen}
