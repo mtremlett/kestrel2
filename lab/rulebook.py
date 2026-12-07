@@ -32,16 +32,25 @@ DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
 
 
+#: The eponymous rules read once per folder per process (R-RUNGS-64: every `rule()` globbed the
+#: folder, 650,000 times in EPON's pre-flight); the files are code, fixed while a process runs.
+_FOLDERS: dict[Path, dict[str, type[Rule]]] = {}
+
+
 def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
-    """Every rule of every eponymous file in the folder, by name; a name twice is refused."""
-    found: dict[str, type[Rule]] = {}
-    for path in sorted((folder or DESK).glob("eponymous_*.py")):
-        module = importlib.import_module(f"{desk.__name__}.{path.stem}")
-        for name, make in getattr(module, "EPONYMOUS", {}).items():
-            if name in found or name in STRATEGIES or name in VARIANTS:
-                raise ValueError(f"{module.__name__}: the rule {name!r} is named twice")
-            found[name] = make
-    return found
+    """Every rule of every eponymous file in the folder, by name, the folder read once per
+    process; a name twice is refused."""
+    at = folder or DESK
+    if at not in _FOLDERS:
+        found: dict[str, type[Rule]] = {}
+        for path in sorted(at.glob("eponymous_*.py")):
+            module = importlib.import_module(f"{desk.__name__}.{path.stem}")
+            for name, make in getattr(module, "EPONYMOUS", {}).items():
+                if name in found or name in STRATEGIES or name in VARIANTS:
+                    raise ValueError(f"{module.__name__}: the rule {name!r} is named twice")
+                found[name] = make
+        _FOLDERS[at] = found
+    return dict(_FOLDERS[at])
 
 
 #: The book read once per text of the file: its rows as written and as proven specs, keyed
