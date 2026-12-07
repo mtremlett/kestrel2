@@ -1,6 +1,6 @@
-"""orders_parts2 - the pre-trade gate's helper checks (loss limits, underlying cap, correlation),
-the daily returns the correlation gate reads, and the refusal they raise; desk.orders gives
-them to its callers."""
+"""orders_parts2 - the pre-trade gate's helper checks (loss limits, the order's day, underlying
+cap, correlation), the daily returns the correlation gate reads, and the refusal they raise;
+desk.orders gives them to its callers."""
 
 from __future__ import annotations
 
@@ -23,10 +23,13 @@ class Refused(Exception):
 def _within_limits(
     order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
 ) -> None:
-    """Refuses a buy past a loss limit, or a new line past the day's count, naming the limit."""
+    """Refuses a buy past a loss limit, one dated no session (the event limit reads its day, Q8),
+    or a new line past the day's count, naming the limit."""
     reached = loss_limit(standing, settings.capital, settings.day_loss, settings.week_loss)
     if reached is not None:
         raise Refused(f"{order.order_id}: no buy past {reached}")
+    if order.session is None:
+        raise Refused(f"{order.order_id}: no session: the event limit will read its day")
     if order.line.symbol not in held and standing.new_lines >= settings.new_lines:
         raise Refused(
             f"{order.order_id}: {standing.new_lines} new lines entered today, the limit is "
