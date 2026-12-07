@@ -81,24 +81,31 @@ def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holde
 def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp(
     tmp_path: Path,
 ) -> None:
-    """Of 95 lines in session the first STREAMS (90) are streamed; each one's trades build its
-    ended one-minute bars (the forming minute waits); a pacing refusal is counted and halves."""
+    """Of 95 lines in session the first STREAMS (90) are streamed, the five left counted; each
+    one's trades build its ended one-minute bars; the forming minute's trades are asked again the
+    next round from the newest kept bar's end, never lost; a pacing refusal halves the ramp."""
     hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, 2, 30, tzinfo=UTC)
     lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(95)]
-    at, streamed = now.replace(second=0) - timedelta(minutes=2), []
+    at, asked = now.replace(second=0) - timedelta(minutes=2), []
+    trades = [(0, 5), (20, 7), (40, 4), (60, 6), (130, 9)]  # 10:02:10's minute still forms
 
-    def stream(one: Line, _: datetime) -> tuple[keeper_live.Quote, ...]:
-        streamed.append(one.symbol)
+    def stream(one: Line, since: datetime) -> tuple[keeper_live.Quote, ...]:
+        asked.append((one.symbol, since))
         if one.symbol == "S1":
             raise ValueError("420 pacing violation")
-        trades = ((0, 5), (20, 7), (40, 4), (60, 6), (130, 9))  # 10:02:10's minute still forms
-        return tuple((at + timedelta(seconds=s), Decimal(p), 10) for s, p in trades)
+        tape = ((at + timedelta(seconds=s), Decimal(p), 10) for s, p in trades)
+        return tuple(quote for quote in tape if quote[0] >= since)
 
     words, streams, refusals = keeper_live.streamed_round(hot, lines, now, stream)
-    assert (streams, refusals, len(streamed)) == (90, 1, 90) and "1 pacing refusals" in words
-    kept = bars.timed(hot, lines[0], "1m", at, now)
+    assert (streams, refusals, len(asked)) == (90, 1, 90) and "1 pacing refusals" in words
+    assert "5 in session not streamed" in words
+    trades += [(170, 11), (190, 3)]  # the stream's next trades: 10:02:50, and 10:03:10 forming
+    keeper_live.streamed_round(hot, lines, now + timedelta(minutes=1), stream)
+    kept = bars.timed(hot, lines[0], "1m", at, now + timedelta(minutes=1))
+    assert asked[90] == ("S0", at + timedelta(minutes=2))
     assert [(int(b.open), int(b.high), int(b.low), int(b.close), b.volume) for b in kept] == [
         (5, 7, 4, 4, 30),
         (6, 6, 6, 6, 10),
+        (9, 11, 9, 11, 20),
     ]
     assert keeper.pace(5, 100, refusals) == 50
