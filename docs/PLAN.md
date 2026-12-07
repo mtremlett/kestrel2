@@ -3076,6 +3076,35 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       row over an earlier good verdict) are carded only if they block EPON (coordinator 803).
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
+- [ ] **EPON never judges a ratio-bar rule on share prices** (FAILURE_PATTERNS 14's 5 Dec twin, B3: a rule sees only the
+      bars it declares; card factory 804): `ladder_epon.eponymous` drops only rules needing an argument and QUARRY rows,
+      so Mansfield (no Python twin, built by `rulebook._made(spec)`) is fed the line's own prices; `spec.ratio_bars` has
+      no caller. It leaves out every catalogue spec whose `reads` is not `Reads.OWN`, as `hand_choice` already refuses
+      one. Gate, written first: a book with an own-bars row and a `reads = "ratio"` row lists only the first
+      {id: rungs-epon-own-bars-only; files: lab/ladder_epon.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_row_that_reads_ratio_or_breadth_bars_is_left_out_of_epon_never_fed_share_prices}
+- [ ] **One home for a block's days range** (STATUS RUNGS found-not-fixed, Blocks 3 Dec; A4 one home per number; 804):
+      `Param(int, 2, 400)` is written at block_stops.py, block_oscillators.py and blocks.py. `DAYS` moves into
+      `lab/block_base.py`, the stops and oscillators import it (blocks.py's copy follows once holding-overnight-row101
+      frees it). Gate, written first: every `"n"` param of `WALKED_STOPS` and `OSCILLATOR_BLOCKS` is `block_base.DAYS`
+      {id: rungs-days-one-home; files: lab/block_base.py, lab/block_stops.py, lab/block_oscillators.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_every_block_s_days_range_is_the_one_in_the_block_base}
+- [ ] **Two hours that finish before one round are both told** (STATUS 'Hand hours (#2960)', Phase 6 hand signals;
+      804): `hand_signals.newest` keeps only the newest hour's events (`s.day == last`), so an earlier finished hour's
+      BUY or STOP is lost; it keeps each finished hour's since the last round (`tell` already drops one told before).
+      Gate, written first: two finished 1h bars, a BUY on the earlier, a round after the later: the message carries it
+      {id: rungs-hand-two-hours; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_two_hours_finished_before_one_round_both_reach_the_message}
+- [ ] **The ladder's reader refuses spans under five minutes** (STATUS Blocks: `history_bars` admits 1m and 2m against its
+      own '5m to 1wk', B3, LAD-13; 804): `reader` refuses a span shorter than `FIVE`, naming the spans it reads, at the
+      door rather than as a cell fault later. Gate, written first: `reader(home, "1m")` raises naming 1m
+      {id: rungs-history-five-up; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_a_span_under_five_minutes_is_refused_by_the_ladders_reader}
+- [ ] **A folded window hands out no trials** (STATUS Variants: Folds (#2670) asks to delete `Folded.trials`; his ruling, a
+      fold is never a trial, pattern 14; 804): `Folded.trials` has no caller but its own test, whose comment still calls
+      each fold a trial. Both deleted (about -8 lines of lab/). Gate, written first: a `Folded` offers the luck rung no trials
+      {id: rungs-folded-no-trials; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_folded_window_hands_the_luck_rung_no_trials}
+- [ ] **One rule is charged to one family only** (STATUS 'Families (#3081)', B6 every winner corrected for its own trials;
+      804): `trials.ask` discards the register's families (`entered, _, text = _read(register)`), so two families opened
+      before any trial may share a rule. It refuses a family rule another registered family holds, in the same lines
+      (lab/trials.py is 405: net zero). Gate, written first: question A with [x, y], then B with [y, z]: B refused naming y
+      {id: rungs-family-once; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_rule_in_one_family_is_refused_a_second_family}
 - [ ] **A cell whose window is too short to trade is too young, never a FAULT** (EPON publication, L20; card factory
       804): `verdict.ready` counts the line's whole history (`len(own) < MIN_BARS`), so a cell survivorship starts
       late (BE from 2026-09-21 while the store holds BE from 2018) reaches the first rung with no trade and FAULTs:
