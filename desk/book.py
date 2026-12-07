@@ -474,39 +474,49 @@ def dealt(
 
 
 def _moved(
-    pounds: Callable[[Fill, int], tuple[Decimal, Charges]],
+    pounds: Callable[[Fill, int], tuple[Decimal, Charges] | None],
     ledger: Iterable[Fill],
     cash: Decimal,
     costs: Charges,
 ) -> tuple[Decimal, Charges]:
-    """The fills' sales less buys and every cost, in pounds, added to cash and costs so far."""
+    """The fills' sales less buys and every cost, in pounds, added to cash and costs so far; a
+    fill owed its rate is left out (rate_owed names it), never priced at a guess."""
     for fill in ledger:
-        value, fee = pounds(fill, abs(fill.quantity))
+        if (priced := pounds(fill, abs(fill.quantity))) is None:
+            continue
+        value, fee = priced
         cash, costs = cash + (value if fill.quantity < 0 else -value), costs + fee
     return cash, costs
 
 
 def _priced(
     root: Path, lines: Iterable[Line], ledger: Iterable[Fill] | None = None
-) -> Callable[[Fill, int], tuple[Decimal, Charges]]:
+) -> Callable[[Fill, int], tuple[Decimal, Charges] | None]:
     """How the ledger's fills are priced in pounds: at the day's kept rate, by the cost model;
-    a fill of a line the desk was not given, of the ledger's or of those named, is refused."""
+    None for a fill on a day with no rate kept (owed, 7 Dec: it never stops the book); a fill of a
+    line the desk was not given, of the ledger's or of those named, is refused."""
     known, rates = {line.symbol: line for line in lines}, rates_kept(root)
     asked = fills(root) if ledger is None else ledger
     if unknown := sorted({fill.symbol for fill in asked} - set(known)):
         raise ValueError(f"the ledger trades lines the desk was not given: {unknown}")
 
-    def pounds(fill: Fill, shares: int) -> tuple[Decimal, Charges]:
+    def pounds(fill: Fill, shares: int) -> tuple[Decimal, Charges] | None:
         """The fill's value and its share of the fill's costs, both for shares, in pounds."""
         line = known[fill.symbol]
-        fx = rates.get((fill.day, line.currency))
-        if fx is None:
-            raise ValueError(f"{fill.execution_id}: no {line.currency} rate kept for {fill.day}")
+        if (fx := rates.get((fill.day, line.currency))) is None:
+            return None
         leg, whole = leg_of(fill.order_id, fill.quantity), abs(fill.quantity)
         fee = charges(line, leg, whole, fill.price, fx).part(shares, whole)
         return fill.price * shares * fx, fee
 
     return pounds
+
+
+def rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
+    """The execution ids of the fills on a day with no rate kept for their currency: booked in
+    their own currency and priced the day its rate is kept; every other fill is counted."""
+    pounds = _priced(root, lines)
+    return tuple(f.execution_id for f in fills(root) if pounds(f, abs(f.quantity)) is None)
 
 
 #: EACH SUM OVER THE LEDGER as it was last asked, by its kind and terms, for the asking desk alone
@@ -565,7 +575,11 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
                 if open_shares > shares:
                     lots.appendleft((buy, open_shares - shares))
                 left -= shares
-                (paid, bought), (got, sold) = pounds(buy, shares), pounds(fill, shares)
+                if (paid_for := pounds(buy, shares)) is None or (
+                    sold_for := pounds(fill, shares)
+                ) is None:
+                    continue  #: a leg owed its rate: no trip until it is kept (rate_owed)
+                (paid, bought), (got, sold) = paid_for, sold_for
                 gross, costs = got - paid, bought + sold
                 bought_leg, sold_leg = (
                     replace(buy, quantity=shares),
@@ -577,7 +591,9 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
     def fresh(ledger: tuple[Fill, ...]) -> tuple[Lots, list[RoundTrip]]:
         return more((Lots(), list[RoundTrip]()), ledger)
 
-    return tuple(_summed(("trips", root, known), fills(root), fresh, more)[1])
+    return tuple(
+        _summed(("trips", root, known, len(rates_kept(root))), fills(root), fresh, more)[1]
+    )
 
 
 Rate = Callable[[str, date], Decimal]
@@ -668,7 +684,7 @@ def interest(
             return summed
         return replace(begun, due={f.day: tuple(g for g in due if g.day == f.day) for f in due})
 
-    key = ("interest", root, known, capital, annual, first)
+    key = ("interest", root, known, capital, annual, first, len(rates_kept(root)))
     return _summed(key, fills(root), fresh, more).total
 
 
