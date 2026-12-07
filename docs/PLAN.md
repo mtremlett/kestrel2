@@ -2317,7 +2317,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         (coordinator 539, Fri 4 Dec 09:4x: R-RUNGS-40 MET, EPON's pre-flight passes on the real store, 0 unnamed gaps, 137 lines left out named. No code is left: this box ticks on the runner's EPON rerun under 1% FAULT; job-ladder.hold lifts on rungs-reproduce, his 3 and 4 Dec rulings: EPON after the boxes that judge it)
         (coordinator 557: its check passing on main is right, not a fault: no code is left and it is never handed out; it ticks
         on EPON's real run under 1% FAULT)
-        {id: rungs-faults-not-answers; waits: 2026-12-10; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
+        {id: rungs-faults-not-answers; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
   - [x] L20b A NAMED HOLE IS NOT A GAP TO WAIT FOR (card rungs-named-holes, R-RUNNER-575; coordinator 333, Sat 28 Nov;
         pattern 20): the ladder halts on 19,093 pre-flight gaps while the greenkeeper names 22,252 holes no source
         holds, so no fill will ever open the set. Decided first in the RUNGS part of docs/DECISIONS.md (options and
@@ -2627,22 +2627,22 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         claims it, its test is test_lab_block_trend.py, already claimed: claimed)
         (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
         (coordinator 704, 5 Dec: set aside BLOCKED on lab/block_oscillators.py, the variants test 111 s of 80 with the sixth row; now after rungs-rsi-shared)
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; waits: 2026-12-10; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
         (#3356: DONCHIAN_BREAKOUT and BB_SQUEEZE_BREAKOUT landed, the latter at k 2 only. Remains: SUPER_TREND needs `lab/fast_trend.py`'s `_supertrend` sure of its bands at 14/2.5 on the golden 'jumpy' series; KELTNER_BREAKOUT needs a block in `lab/block_bands.py` with its fast twin; BB_SQUEEZE_BREAKOUT's k needs a `k` on `close_over_band_after_squeeze`)
-        {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_bands.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; waits: 2026-12-10; check: tests/unit/test_lab_catalogue.py::test_his_breakout_rows_trade_their_cases}
+        {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_bands.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; check: tests/unit/test_lab_catalogue.py::test_his_breakout_rows_trade_their_cases}
   - [ ] TRAWL, his MACD, CCI and distance rows: MACD_ZERO_CROSS, CCI_TREND, CCI_MEAN_REVERT and EMA_DISTANCE_REVERT.
         Gate: the four rows parse and trade their cases
-        {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout; waits: 2026-12-10; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
+        {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
   - [ ] TRAWL, his mean-revert rows: RSI_MEAN_REVERT, RSI_RANGE_GRID, BBANDS_MEAN_REVERT, Z_SCORE_MEAN_REVERT,
         STOCH_RSI_MEAN_REVERT, WILLIAMS_R_MEAN_REVERT and MFI_MEAN_REVERT. Gate: the seven rows parse and trade
         their cases
-        {id: rungs-trawl-rows-revert; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-macd-cci; waits: 2026-12-10; check: tests/unit/test_lab_catalogue.py::test_his_mean_revert_rows_trade_their_cases}
+        {id: rungs-trawl-rows-revert; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-macd-cci; check: tests/unit/test_lab_catalogue.py::test_his_mean_revert_rows_trade_their_cases}
   - [ ] TRAWL, his VWAP rows: VWAP_MEAN_REVERT (session, intraday spans only) and AVWAP_MEAN_REVERT (session, week,
         swing high and low anchors). Gate: the rows parse and trade their cases, and a daily span is refused
-        {id: rungs-trawl-rows-vwap; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-vwap, rungs-trawl-rows-revert; waits: 2026-12-10; check: tests/unit/test_lab_catalogue.py::test_his_vwap_rows_trade_their_cases}
+        {id: rungs-trawl-rows-vwap; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-block-vwap, rungs-trawl-rows-revert; check: tests/unit/test_lab_catalogue.py::test_his_vwap_rows_trade_their_cases}
   - [x] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
         is a row like any other. A single `filter` reads as before. Gate: a three-filter row buys only when all three hold
         {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
