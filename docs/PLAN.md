@@ -3229,7 +3229,8 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
 - [ ] R5 the READY gate on dependencies: a card starts only when what it needs is on main
 - [ ] R7 a Stop hook with nested goals, one lane first, then every lane and every card
 - [ ] G1 health rules blocking: duplicate bodies, a number with two homes, lines per box
-- [ ] G2 suppressions: never rising from 80, each with its reason; no skip or xfail
+- [x] G2 suppressions: never rising (168 in desk/ and lab/ on 7 Dec, not 80), the reasonless only falling; no skip or xfail (chat 507)
+      check: tests/guards/test_ratchets.py::test_suppressions_never_rise_and_never_without_a_reason; tests/guards/test_guards.py::test_no_test_is_skipped_or_expected_to_fail
 - [ ] G3 the repository root holds only its fixed set
 - [ ] G4 no status-only commits; state lives outside git
 - [ ] G5 the runner into this repository as `ops/`, under its own ceiling (7,668, only down)
