@@ -62,6 +62,14 @@ def fall_limit(standing: Standing, capital: Decimal, share: Decimal) -> str | No
     return None
 
 
+def event_limit(events: tuple[str, ...]) -> str | None:
+    """Which known market events fall on the day (venues.events names them), in words: the
+    desk enters nothing new into one (Q8). None on a plain day."""
+    if events:
+        return f"the event limit: no new entry on a day of {' and '.join(events)}"
+    return None
+
+
 def underlying_limit(
     exposure: Exposure, underlying: str, added: Decimal, capital: Decimal, cap: Decimal
 ) -> str | None:
