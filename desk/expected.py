@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from desk import book, day
+from desk import book, day, halt
 from desk.book_parts import keep
 from desk.broker import Pretend
 from desk.lines import Line
@@ -29,19 +29,32 @@ def lived(
 ) -> day.Record:
     """The record the engine expected of the day `on`, the real folder `root` only read: a scratch
     folder is given the ledger's fills, records and rates from before the day, and the day is run
-    whole (day.run) at the pretend broker on the same bars, settings and rates. A day that opens
-    holding lines is refused, named: the desk keeps each buy's stop undated (book.levels, a
-    history that moves), so the stop resting at that day's open is not known, and a day lived
-    under a later stop, or none, would be a guess."""
+    whole (day.run) at the pretend broker on the bars up to its end, never later, and the same
+    settings and rates. Refused, named, a day the engine alone cannot live as it was: one that
+    opens holding lines (the desk keeps each buy's stop undated, book.levels, so the stop resting
+    at that open is not known), or one with a halt or the kill switch on at any moment of it."""
+    if why := _unlived(root, on):
+        raise NotImplementedError(f"{on}: {why}")
+    known = {line: tuple(bar for bar in bars if bar.day <= on) for line, bars in archive.items()}
     with TemporaryDirectory() as scratch:
         again = Path(scratch) / root.name
         _before(root, again, on)
         if held := sorted(book.positions(again)):
-            words = f"{on}: opens holding {held}, whose stops as they rested then are not kept"
-            raise NotImplementedError(words)
-        broker = Pretend(archive, {})
+            raise NotImplementedError(f"{on}: opens holding {held}, its stops then not kept")
+        broker = Pretend(known, {})
         broker.open(on)
-        return day.run(again, archive, broker, settings, on, rates)
+        return day.run(again, known, broker, settings, on, rates)
+
+
+def _unlived(root: Path, on: date) -> str:
+    """What of the day the scratch folder would not carry: a halt or the kill switch on in it."""
+    if halts := halt.on(root, on):
+        return f"a halt in force, called {[h.at.isoformat() for h in halts]}"
+    turns = [(at, to) for at, to, _ in book.switch(root) if at.date() <= on]
+    before = [to for at, to in turns if at.date() < on][-1:]
+    if book.Switch.ON in before + [to for at, to in turns if at.date() == on]:
+        return "the kill switch on"
+    return ""
 
 
 def _before(root: Path, lived: Path, on: date) -> None:
