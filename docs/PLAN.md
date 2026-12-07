@@ -160,7 +160,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a planted unreachable broker gives an UNKNOWN line and no green, and a reachable one gives today's line
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
 
-- [ ] **The data hover is never green while the keeper's last round kept no line** (coordinator 787, O347;
+- [x] **The data hover is never green while the keeper's last round kept no line** (coordinator 787, O347;
       pattern 10 twin of data-hover-unknown): on 7 Dec from 09:59 the gateway answered but IBKR's history farm was
       broken ('HMDS data farm connection is broken:ushmds', 10:42); every London five-minute round kept 0 of 13
       lines, timed out, and the hover still said '100% fresh, 0 faults' at 10:20. A round that kept none of its
