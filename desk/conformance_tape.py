@@ -45,7 +45,7 @@ def share(
     raw: paper.Account, mine: Mapping[str, int]
 ) -> tuple[dict[str, Decimal], set[str], tuple[str, ...]]:
     """The desk's share of the account, read whole before the run: what it holds, by the
-    broker's name for each, and the lines (contracts) its own client has an order working on.
+    broker's name for each, and the lines (contracts) its own clients have an order working on.
     mine is the run's own book by the broker's name (an earlier run's holding is its own, not the
     desk's, so it is no part of the share); a name both hold, in different shares, is named."""
     held = {h.name: h.shares for h in raw.holdings if h.shares and h.name not in mine}
@@ -55,7 +55,11 @@ def share(
         for h in raw.holdings
         if h.name in mine and h.shares != mine[h.name]
     )
-    return held, {o.contract for o in raw.orders if o.client == str(paper.DESK)}, overlap
+    return (
+        held,
+        {o.contract for o in raw.orders if o.client in map(str, paper.DESK_CLIENTS)},
+        overlap,
+    )
 
 
 def moved(held: Mapping[str, Decimal]) -> str:

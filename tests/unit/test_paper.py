@@ -15,7 +15,7 @@ from typing import BinaryIO
 
 import pytest
 
-from desk import paper
+from desk import conformance_tape, paper
 from desk.lines import NO_TAX, Line
 from desk.paper import Account, Holding, Resting
 
@@ -313,12 +313,18 @@ def test_a_process_apart_from_the_desk_reads_the_account_less_the_desks_holdings
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     desks, mine = (replace(AAPL_STOP, client=str(paper.DESK + n)) for n in (0, 1))
-    account = Account((SMGB, replace(SMGB, symbol="XYZ")), (desks, mine))
+    zoo = replace(
+        AAPL_STOP, client=str(paper.ZOO_CLIENT), broker_id="zoo", contract="777"
+    )  #: the desk's too
+    account = Account((SMGB, replace(SMGB, symbol="XYZ")), (desks, mine, zoo))
     monkeypatch.setattr(paper, "dial", lambda _talk: account)
     assert paper.read(paper.Door(paper.DESK)) == account  # every other door sees the whole
     apart = paper.Door(paper.DESK + 1, paper.Apart(frozenset({SMGB.name})))
     assert paper.read(apart) == Account((replace(SMGB, symbol="XYZ"),), (mine,))
     assert paper.whole(apart) == account
+    #: and the contracts the desk's clients have an order working on are the run's to leave be
+    _, busy, _ = conformance_tape.share(account, {})
+    assert busy == {desks.contract, "777"}
 
 
 def test_two_stops_on_one_ticker_rest_apart_by_side() -> None:

@@ -182,7 +182,7 @@ def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = 
     desk, another program."""
     if door.apart and symbol in {name.split()[0] for name in door.apart.holdings}:
         return False
-    side = {paper.DESK, paper.ZOO_CLIENT}
+    side = set(paper.DESK_CLIENTS)
     own = side if zoo and door.client in side else {door.client}
     return client in map(str, own) and bool(ref.strip())
 

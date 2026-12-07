@@ -1832,6 +1832,14 @@ his PC with the desk's own client id (222), never 4001.
       Never a symbol special case; the check's per-line findings typed, not text. Opus blind review (money path).
       Built by chat 505's order (his Mon 7 Dec 07:3x "Fix at root now ... I approve"; the token governor allowed no PAPER session). Claim widened to desk/command.py (the preflight, where 07:15 failed), desk/placing.py (the one door that asks `clearance.require`, now with the order's line) and tests/unit/test_command.py, test_placing.py: the preflight and the order door refused every line too. The desk's own waiting order (a market buy of 1, PreSubmitted) is consistent when its resting stop is sized for it (VHYG: stop 25, book 24), named nowhere; a still-named line is parked alone by `clearance.line_of`; only an order not the desk's own (`account_wide`) stops all.
       {id: paper-one-line-account; files: desk/running.py, desk/clearance.py, desk/command.py, desk/placing.py, tests/unit/test_running.py, tests/unit/test_clearance.py, tests/unit/test_command.py, docs/PLAN.md; check: tests/unit/test_running.py::test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades}
+- [x] **Conformance leaves the zoo's orders in the desk's share** (his Mon 7 Dec 09:5x "Yes fix now"; pattern 20, twin of paper-one-line-account).
+      conformance-london FAILED 3 in a row: "the paper account is not quiet: VHYG: an order resting at the broker to SELL 1 (STP,
+      PreSubmitted, client 224), not the desk's own". Client 224 is the ZOO's, part of the desk, but the desk's share kept apart for the
+      run (`paper.Apart.without`, `conformance_tape.share`) knew only client 222, so the zoo's stop on a line it held was judged a
+      stranger's and the run never began. The desk's clients now have one home (`paper.DESK_CLIENTS`), read by Apart, the share's busy
+      contracts and `reports.ours`; a stranger's order still stops the run.
+      {id: paper-conformance-zoo-share; files: desk/paper.py, desk/conformance_tape.py, desk/reports.py, tests/unit/test_paper.py, docs/PLAN.md;
+      check: tests/unit/test_paper.py::test_a_process_apart_from_the_desk_reads_the_account_less_the_desks_holdings_and_orders}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
