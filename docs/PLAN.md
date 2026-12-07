@@ -2875,8 +2875,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       and on 5 Dec from 12:51 with the tree at 0 CPU (#3380: `Yielding._end` runs as a future callback, so what it
       raises is swallowed and its slot never frees). A worker idle or past its budget is ended, its group named in
       the set's table as a fault, its memory freed, and the set goes on (pattern 20); never a longer timeout. A
-      planted hung worker and a planted raising end each give the set's end with the group named. Model: sonnet,
-      Opus blind review.
+      planted hung worker and a planted raising end each give the set's end with the group named. A pass the runner
+      suspended to yield memory to a trading job (runner 4d23ea1, O342 (3): at most one desk-day or conformance
+      run) is paused, never idle: its clock stops while suspended. Model: sonnet, Opus blind review.
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge
