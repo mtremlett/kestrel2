@@ -70,7 +70,8 @@ def _pretend(shares: int) -> dict[str, str]:
         f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
         "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
         f"{ID.format(2)} -1 at 110; held: none; stops: none",
-        parts.ZOO_STEP: f"{ID.format(4)}: 1 of 1 shares done; restopped to 104.50; "
+        parts.RESTOP_STEP: f"{ID.format(4)}: 1 of 1 shares done; restopped to 104.50: the "
+        "desk's side rests VUAG 1, the zoo's none; "
         f"{ID.format(5)}: 1 of 1 shares done; fills: {ID.format(4)} +1 at 110, "
         f"{ID.format(5)} -1 at 110; held: none; stops: none",
         "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "

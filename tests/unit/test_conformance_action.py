@@ -10,7 +10,9 @@ from test_conformance import ID, MON, PRETEND, _plan, _run, _world
 
 from desk import conformance, ended
 from desk import conformance_parts as parts
+from desk.broker import Pretend
 
+RESTS = "the desk's side rests none, the zoo's none"  # what a bare share reads
 SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
 TAPE = (  # step 5 of the 16 November US tape, sized at his pot (18 shares then): fill and reason
@@ -63,8 +65,11 @@ def test_a_stop_that_rests_unsold_at_the_real_broker_rests_at_the_pretend_one_an
 def test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    run = _plan(monkeypatch)  # IDTL, 4 Dec: the zoo's buy rested its stop on the desk's side
-    assert run.zoo.quantity == 1 and run.zoo.stop < run.restop < run.zoo.price
-    said = conformance.pretend(run)[parts.ZOO_STEP]
+    run = _plan(monkeypatch)  # IDTL, 4 Dec: a share's stop on the desk's side, then moved
+    assert run.guarded.quantity == 1 and run.guarded.stop < run.restop < run.guarded.price
+    said = conformance.pretend(run)[parts.RESTOP_STEP]
     assert f"{ID.format(4)} +1 at 110" in said and f"{ID.format(5)} -1 at 110" in said
-    assert f"restopped to {run.restop}" in said and "held: none; stops: none" in said
+    assert f"restopped to {run.restop}: the desk's side rests VUAG 1, the zoo's none" in said
+    monkeypatch.setattr(Pretend, "restop", lambda self, symbol, *_: self.cancel_stop(symbol))
+    lost = conformance.pretend(run)[parts.RESTOP_STEP]  # a restop that left the share bare
+    assert lost == f"{parts.FAILED}ValueError: VUAG: after the restop {RESTS}"

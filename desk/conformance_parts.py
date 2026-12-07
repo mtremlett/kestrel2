@@ -11,7 +11,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
@@ -36,7 +35,7 @@ FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
-ZOO_STEP = "a zoo line's buy under a desk-side stop, restopped, sold"
+RESTOP_STEP = "a buy under a desk-side stop, restopped, sold"  #: IDTL, 4 Dec: a stop moved
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
 
@@ -49,9 +48,9 @@ class Plan:
     first: Order  #: one share of the line
     sale: Sale  #: of that share
     second: Order  #: the line at the desk's own size
-    zoo: Order  #: one share more, the zoo's buy: its stop rests on the desk's side (IDTL, 4 Dec)
+    guarded: Order  #: one share more, its stop resting on the desk's side, as IDTL's was (4 Dec)
     restop: Decimal  #: the level that stop is moved to, between the stop and the price
-    unzoo: Sale  #: the sale that ends it
+    unguarded: Sale  #: the sale that ends it
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
 
 
@@ -60,7 +59,7 @@ class Side:
     """One broker a run trades at, on a record of its own, and its two doors."""
 
     root: Path
-    broker: Broker
+    broker: Restopping  #: it moves a side's stop, as the desk's day asks of it
     check: Callable[[], Sequence[str] | None]  #: the day's check, run now: what it names
     fall: Fall
 
@@ -194,11 +193,11 @@ def plan(
         return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, found[line][1])
 
     first = replace(sized("conf1"), quantity=1)
-    zoo = replace(sized("conf4"), quantity=1)
+    guarded = replace(sized("conf4"), quantity=1)
     refusal = _named(refused, today, "conf0" + its)
-    middle = ((zoo.stop + zoo.price) / 2).quantize(Decimal("0.01"))
+    middle = ((guarded.stop + guarded.price) / 2).quantize(Decimal("0.01"))
     return Plan(
-        today, refusal, first, _one(line, today, "conf2" + its), sized("conf3"), zoo, middle,
+        today, refusal, first, _one(line, today, "conf2" + its), sized("conf3"), guarded, middle,
         _one(line, today, "conf5" + its), stamp,
     )  # fmt: skip
 
@@ -209,13 +208,17 @@ def _one(line: Line, today: date, name: str) -> Sale:
     return Sale(order_id_of(named), line, 1, session=named.day)
 
 
-def _send(side: Side, order: Order | Sale) -> str:
-    """An order through the desk's send path, only on a clean check; and its answer."""
+def _send(side: Side, order: Order | Sale, whole: bool = False) -> str:
+    """An order through the desk's send path, only on a clean check; and its answer. A step that
+    needs it whole (whole) is an error if any share of it is left undone."""
     if found := side.check():
         raise Refused(f"{order.order_id}: not sent, the day's check named: {'; '.join(found)}")
     sent = book.send(side.root, side.broker, order, ROOM)
     done = f"{order.order_id}: {sent.filled} of {order.quantity} shares done"
-    return done + f" ({sent.reason})" * bool(sent.reason)
+    done += f" ({sent.reason})" * bool(sent.reason)
+    if whole and sent.filled != order.quantity:
+        raise ValueError(f"{done}; the step needs every share")
+    return done
 
 
 def _gate(side: Side, run: Plan) -> str:
@@ -243,10 +246,20 @@ def _leave(side: Side, run: Plan) -> str:
 
 
 def _restopped(side: Side, run: Plan) -> str:
-    """THE ZOO LINE'S BUY, its desk-side stop moved, then sold: each answer, in the order given."""
-    done = [_send(side, run.zoo)]
-    cast(Restopping, side.broker).restop(run.zoo.line.symbol, run.restop)
-    return "; ".join([*done, f"restopped to {run.restop}", _send(side, run.unzoo)])
+    """THE IDTL STEP (4 Dec): one share bought whole under a stop on the desk's side, that stop
+    moved to the plan's level, the share sold whole: each answer, in the order given. After the
+    move the desk's side alone must rest the line's stop, for the share; else an error."""
+    buy, symbol = run.guarded, run.guarded.line.symbol
+    if not buy.stop < run.restop < buy.price:
+        raise ValueError(f"{symbol}: {run.restop} is not between {buy.stop} and {buy.price}")
+    done = _send(side, buy, whole=True)
+    side.broker.restop(symbol, run.restop)
+    mine, zoos = (dict(stops).get(symbol) for stops in side.broker.sides())
+    rests = f"the desk's side rests {f'{symbol} {mine}' if mine else 'none'}"
+    if mine != buy.quantity or zoos:
+        raise ValueError(f"{symbol}: after the restop {rests}, the zoo's {zoos or 'none'}")
+    moved = f"restopped to {run.restop}: {rests}, the zoo's none"
+    return "; ".join([done, moved, _send(side, run.unguarded, whole=True)])
 
 
 def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
@@ -255,7 +268,7 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
         ("a refusal", lambda side: _gate(side, run)),
         ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
         ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
-        (ZOO_STEP, lambda side: _restopped(side, run)),
+        (RESTOP_STEP, lambda side: _restopped(side, run)),
         ("a buy of the desk's size, a part fill if given", lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
