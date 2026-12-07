@@ -3123,7 +3123,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       before any trial may share a rule. It refuses a family rule another registered family holds, in the same lines
       (lab/trials.py is 405: net zero). Gate, written first: question A with [x, y], then B with [y, z]: B refused naming y
       {id: rungs-family-once; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_rule_in_one_family_is_refused_a_second_family}
-- [ ] **A cell whose window is too short to trade is too young, never a FAULT** (EPON publication, L20; card factory
+- [x] **A cell whose window is too short to trade is too young, never a FAULT** (EPON publication, L20; card factory
       804): `verdict.ready` counts the line's whole history (`len(own) < MIN_BARS`), so a cell survivorship starts
       late (BE from 2026-09-21 while the store holds BE from 2018) reaches the first rung with no trade and FAULTs:
       225 of 29,698 judged EPON cells, most of the 1% a publishable table allows. It counts the bars inside
