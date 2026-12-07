@@ -159,6 +159,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       naming the broker's own words and since when, and is never green; the alarm speaks once. Gate, written first:
       a planted unreachable broker gives an UNKNOWN line and no green, and a reachable one gives today's line
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
+
+- [ ] **The data hover is never green while the keeper's last round kept no line** (coordinator 787, O347;
+      pattern 10 twin of data-hover-unknown): on 7 Dec from 09:59 the gateway answered but IBKR's history farm was
+      broken ('HMDS data farm connection is broken:ushmds', 10:42); every London five-minute round kept 0 of 13
+      lines, timed out, and the hover still said '100% fresh, 0 faults' at 10:20. A round that kept none of its
+      lines makes the hover's line UNKNOWN, naming the keeper's own words (and the gateway's farm news when it
+      gave one) and since when; never green. Gate, written first: a planted round of 0 of 13 kept with the broker
+      reachable gives UNKNOWN, and a round that kept its lines gives today's line. Model: sonnet.
+      {id: data-hover-round-empty; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_round_that_kept_no_line_makes_the_hover_unknown}
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
       selling in it on every clean line, its UK and US holidays respected; the spoilt line's
