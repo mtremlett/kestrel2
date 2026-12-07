@@ -28,6 +28,7 @@
 "desk/grimes.py" = "Adam Grimes's ten setups (AG-01 to AG-10) from the reviewed catalogue, at its defaults, long only, on the daily bar under the one engine: the with-trend leg into its pullback (PQ), its one management module MGMT, the template and the ten by name; a paper MACHINERY TEST, never evidence, never a candidate"
 "desk/grimes_chart.py" = "Grimes's chart read once a bar, at the catalogue's defaults: each bar's K, ATRb, M and MX, the swings and their pivots, and the reads the setups share (CLX, DIV, CoC, a level's tests)"
 "desk/day.py" = "the desk's day: run once for a date, publish one record, replay it"
+"desk/expected.py" = "each paper day lived again at the pretend broker from the ledger's holdings before it: the record the engine expected of it"
 "desk/day_money.py" = "the day's money read at its end: what the book is worth, its heat, and the pounds it controls per underlying market"
 "desk/day_parts.py" = "the day's published record: its fields and verdict, and the records file that keeps it, read and written; desk.day gives them to its callers"
 "desk/day_send.py" = "the day's one send: an order's answer on the morning's list, a buy's refusals before sizing, the round's one cap, the lines one side sold today and each line's last buyer; desk.day gives them to its callers"
