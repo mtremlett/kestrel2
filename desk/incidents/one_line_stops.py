@@ -64,7 +64,8 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
     """One night's fault in one line's stop or fill. Returns the line hurt; False when no line
     rests a stop today, or the line was sold whole: the night stays owed, never judged empty.
     Promised: the day was not stopped, the line is named (once on the morning's list under the
-    book; the second night's as a line the book and the broker differ on) and every other order sent had its fill."""
+    book; the second night's as a line the book and the broker differ on) and every other order
+    sent had its fill."""
     broker, stops = life.pretend, life.pretend.stops()
     night = (life.seed + on.toordinal()) % 3
     if night < 2 and not stops:
