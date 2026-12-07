@@ -715,7 +715,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       days from each bank's published 2027 calendar, the source and the day read in a comment, never from memory.
       Gate, written first: a 2027 FOMC day and a 2027 BoE day are named; 2028 still raises
       {id: data-events-2027; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists}
-- [ ] **Each line's earnings dates as the collector knew them at a moment** (Q8, BIC-06 point in time; 804):
+- [x] **Each line's earnings dates as the collector knew them at a moment** (Q8, BIC-06 point in time; 804):
       `collector.known(root, symbol, moment)` returns the earnings dates from the `raw` answers fetched at or
       before that moment, re-read through each source's own `read`; a date first told later is never seen
       before it. Gate, written first: two planted runs a week apart, the second adding a date; asked between
