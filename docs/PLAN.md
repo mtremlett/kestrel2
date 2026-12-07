@@ -2863,6 +2863,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
       coordinator 758 (Sun 6 Dec 13:3x, swarm rule: RUNGS idle, files free after #3434). Model: sonnet.
       {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
+- [ ] **An idle or overrun ladder worker is a named fault that frees its memory, never a stall** (O342, his Mon 7
+      Dec 08:0x 'Yes. Fix epon'): EPON stalled from 23:52 Sun with one idle 4.3 GB worker while memory read 95%,
+      and on 5 Dec from 12:51 with the tree at 0 CPU (#3380: `Yielding._end` runs as a future callback, so what it
+      raises is swallowed and its slot never frees). A worker idle or past its budget is ended, its group named in
+      the set's table as a fault, its memory freed, and the set goes on (pattern 20); never a longer timeout. A
+      planted hung worker and a planted raising end each give the set's end with the group named. Model: sonnet,
+      Opus blind review.
+      {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge
 
