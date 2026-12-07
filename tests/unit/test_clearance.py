@@ -232,3 +232,47 @@ def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_f
     assert clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found == (STOP.format(0, 10),)
     wrong = clearance.check(tmp_path, NOW + timedelta(hours=2), mine).found
     assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named
+
+
+PENDING = replace(BUYING, state="PreSubmitted", shares=Decimal(1), left=Decimal(1))
+BIGGER = replace(OURS, shares=Decimal(11), left=Decimal(11))
+
+
+def test_the_desks_own_pending_order_is_no_difference_when_its_stop_is_sized_for_it() -> None:
+    """7 Dec, VHYG: a desk-own market BUY 1 waiting for the open, its stop already for 25 against
+    a book of 24, stopped the 07:15 preflight. The order and its stop are consistent: named
+    nowhere. Without that stop the pending order is still named (it protects nothing)."""
+    held = {"AAPL": 10}
+    account = Account((TEN,), (BIGGER, PENDING))
+    assert clearance.differences(account, LISTED, held, (AAPL, IITU), DOOR) == ()
+    unsized = clearance.differences(Account((TEN,), (OURS, PENDING)), LISTED, held, (AAPL,), DOOR)
+    assert len(unsized) == 1 and "no stop the broker is holding" in unsized[0]
+    wrong = replace(BIGGER, shares=Decimal(12), left=Decimal(12))
+    named = clearance.differences(Account((TEN,), (wrong, PENDING)), LISTED, held, (AAPL,), DOOR)
+    assert [clearance.line_of(f) for f in named] == ["AAPL", "AAPL"]
+
+
+def test_a_finding_names_its_line_and_one_of_anyone_elses_orders_names_none() -> None:
+    """A line's findings park that line alone; a foreign order is the account's, so no line's."""
+    held = {"AAPL": 10}
+    stray = clearance.differences(Account((TEN,), (OURS, AAPL_STOP)), LISTED, held, (AAPL,), DOOR)
+    assert stray == (THEIRS,) and clearance.line_of(THEIRS) is None
+    assert clearance.line_of(STOP.format(0, 10)) == "AAPL"
+    assert clearance.line_of(HOLDS.format(10, 0)) == "AAPL"
+
+
+def test_a_line_the_check_names_is_refused_alone_and_the_account_wide_stop_every_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _check(
+        monkeypatch, tmp_path, NOW, Account((TEN,), ())
+    )  # the broker holds AAPL the book lacks: AAPL's
+    with pytest.raises(Refused, match="AAPL-1: not sent, .*AAPL STK USD: the broker holds 10"):
+        clearance.require(tmp_path, NOW, "AAPL-1", "AAPL")
+    clearance.require(tmp_path, NOW, "IITU-1", "IITU")  # the other lines' orders go
+    with pytest.raises(Refused, match="not sent"):  # an order that names no line stays whole
+        clearance.require(tmp_path, NOW, "today's orders")
+    later = NOW + timedelta(hours=1)
+    _check(monkeypatch, tmp_path, later, Account((TEN,), (OURS, AAPL_STOP)))  # anyone else's
+    with pytest.raises(Refused, match="IITU-2: not sent, .*not the desk's own"):
+        clearance.require(tmp_path, later, "IITU-2", "IITU")
