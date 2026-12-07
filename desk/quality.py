@@ -521,38 +521,46 @@ class Emptied(NamedTuple):
     why: str
 
 
-ROUND = re.compile(
-    r"(\w+): five-minute round: (\d+) of \d+ lines kept.*?refused by the broker \((.*?)\);"
-)
+ROUND = re.compile(r"(\w+): five-minute round: (\d+) of \d+ lines kept")
+BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
 FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
 
 
-def emptied(home: Path, now: datetime) -> Emptied | None:
-    """The venue whose newest five-minute round, in the keeper's receipt, kept no line, and when
-    its run of such rounds began; None when that round kept lines or none ran within FRESH."""
+def _rounds(home: Path) -> dict[str, list[tuple[datetime, int, str]]]:
+    """Each venue's five-minute rounds in the newest keeper receipt: when, lines kept, the broker's
+    words. A round line in words it cannot read is a fault."""
     days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
-    rounds: list[tuple[datetime, str, int, str]] = []
-    for row in reversed(_tail(days[0]).decode("utf-8").splitlines() if days else []):
+    seen: dict[str, list[tuple[datetime, int, str]]] = {}
+    for row in _tail(days[0]).decode("utf-8").splitlines() if days else []:
         try:
             call = json.loads(row)
-        except json.JSONDecodeError:  # a row torn by a kill: the one before it speaks
+        except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
             continue
         at = datetime.fromisoformat(call["at"])
-        rounds += [
-            (at, m[1], int(m[2]), m[3]) for words in call["done"] if (m := ROUND.match(words))
-        ]
-    if not rounds or now - rounds[0][0] > FRESH:
-        return None
-    at, venue, kept, why = rounds[0]
-    if kept:
-        return None
-    began = at
-    for before, there, count, _ in rounds[1:]:
-        if there == venue:
-            if count:
+        for words in (w for w in call["done"] if "five-minute round" in w):
+            if (m := ROUND.match(words)) is None:
+                raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
+            why = BROKER_WORDS.search(words)
+            seen.setdefault(m[1], []).append((at, int(m[2]), why[1] if why else words))
+    return seen
+
+
+def emptied(home: Path, now: datetime) -> Emptied | None:
+    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
+    such venue if several), and when its run of empty rounds began; None when every venue's newest
+    round kept lines or none ran within FRESH."""
+    found = []
+    for venue, rounds in _rounds(home).items():
+        newest = max(rounds)
+        if now - newest[0] > FRESH or newest[1]:
+            continue
+        began = newest[0]
+        for at, kept, _ in sorted(rounds, reverse=True):
+            if kept:
                 break
-            began = before
-    return Emptied(began, venue, why)
+            began = at
+        found.append(Emptied(began, venue, newest[2]))
+    return max(found, key=lambda e: e.since) if found else None
 
 
 def hover(
