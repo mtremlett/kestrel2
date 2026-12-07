@@ -6,9 +6,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from test_conformance import ID, MON, PRETEND, _run, _world
+from test_conformance import ID, MON, PRETEND, _plan, _run, _world
 
 from desk import conformance, ended
+from desk import conformance_parts as parts
 
 SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
@@ -57,3 +58,13 @@ def test_a_stop_that_rests_unsold_at_the_real_broker_rests_at_the_pretend_one_an
         conformance, "_raised", lambda *_: lambda _: conformance.STILL.format(name, 30)
     )
     assert _run(tmp_path, MON, "london") == 0
+
+
+def test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _plan(monkeypatch)  # IDTL, 4 Dec: the zoo's buy rested its stop on the desk's side
+    assert run.zoo.quantity == 1 and run.zoo.stop < run.restop < run.zoo.price
+    said = conformance.pretend(run)[parts.ZOO_STEP]
+    assert f"{ID.format(4)} +1 at 110" in said and f"{ID.format(5)} -1 at 110" in said
+    assert f"restopped to {run.restop}" in said and "held: none; stops: none" in said

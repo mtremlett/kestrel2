@@ -70,6 +70,9 @@ def _pretend(shares: int) -> dict[str, str]:
         f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
         "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
         f"{ID.format(2)} -1 at 110; held: none; stops: none",
+        parts.ZOO_STEP: f"{ID.format(4)}: 1 of 1 shares done; restopped to 104.50; "
+        f"{ID.format(5)}: 1 of 1 shares done; fills: {ID.format(4)} +1 at 110, "
+        f"{ID.format(5)} -1 at 110; held: none; stops: none",
         "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "
         f"shares done; fills: {ID.format(3)} +{shares} at 110; held: VUAG {shares}; "
         f"stops: VUAG {shares}",
@@ -355,7 +358,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     )
     assert _run(tmp_path, MON, "london") == 0
     record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
-    assert f"6 of 6 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
+    assert f"7 of 7 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
         capsys.readouterr().out
     )
     with record.open(newline="", encoding="utf-8") as kept:
@@ -441,7 +444,7 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
 ) -> None:
     _world(monkeypatch, sells=False)
     assert _run(tmp_path, MON, "london") == 1
-    assert "5 of 6 steps done on VUAG" in (said := capsys.readouterr().out)
+    assert "6 of 7 steps done on VUAG" in (said := capsys.readouterr().out)
     assert "A later day tries again; the account left as found." in said
     root = tmp_path / "conformance"
     with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
@@ -462,6 +465,8 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
         "conf1lse1005-ISF",
         "conf2lse1005-ISF",
         "conf3lse1005-ISF",
+        "conf4lse1005-ISF",
+        "conf5lse1005-ISF",
     }
     assert (broker.holdings(), book.positions(tmp_path / "conformance")) == ((), {})
     monkeypatch.setattr(paper, "whole", _desk(moves=True, stops=False))  # held; moved at the end
@@ -577,4 +582,4 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
+    assert "7 of 7 steps done on VUAG" in capsys.readouterr().out

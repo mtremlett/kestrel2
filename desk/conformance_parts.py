@@ -11,10 +11,11 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
-from desk.broker import Broker, Pretend
+from desk.broker import Broker, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
@@ -35,6 +36,7 @@ FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
+ZOO_STEP = "a zoo line's buy under a desk-side stop, restopped, sold"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
 
@@ -47,6 +49,9 @@ class Plan:
     first: Order  #: one share of the line
     sale: Sale  #: of that share
     second: Order  #: the line at the desk's own size
+    zoo: Order  #: one share more, the zoo's buy: its stop rests on the desk's side (IDTL, 4 Dec)
+    restop: Decimal  #: the level that stop is moved to, between the stop and the price
+    unzoo: Sale  #: the sale that ends it
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
 
 
@@ -189,10 +194,19 @@ def plan(
         return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, found[line][1])
 
     first = replace(sized("conf1"), quantity=1)
-    named = _named(line, today, f"conf2{its}")
-    sale = Sale(order_id_of(named), line, 1, session=named.day)
+    zoo = replace(sized("conf4"), quantity=1)
     refusal = _named(refused, today, "conf0" + its)
-    return Plan(today, refusal, first, sale, sized("conf3"), stamp)
+    middle = ((zoo.stop + zoo.price) / 2).quantize(Decimal("0.01"))
+    return Plan(
+        today, refusal, first, _one(line, today, "conf2" + its), sized("conf3"), zoo, middle,
+        _one(line, today, "conf5" + its), stamp,
+    )  # fmt: skip
+
+
+def _one(line: Line, today: date, name: str) -> Sale:
+    """The sale of one share of the line, named and dated as its buys are."""
+    named = _named(line, today, name)
+    return Sale(order_id_of(named), line, 1, session=named.day)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -228,12 +242,20 @@ def _leave(side: Side, run: Plan) -> str:
     return "; ".join(did) or PUT_BACK
 
 
+def _restopped(side: Side, run: Plan) -> str:
+    """THE ZOO LINE'S BUY, its desk-side stop moved, then sold: each answer, in the order given."""
+    done = [_send(side, run.zoo)]
+    cast(Restopping, side.broker).restop(run.zoo.line.symbol, run.restop)
+    return "; ".join([*done, f"restopped to {run.restop}", _send(side, run.unzoo)])
+
+
 def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
     """The run's steps, each with its name: what it answers, or nothing beyond having been done."""
     return (
         ("a refusal", lambda side: _gate(side, run)),
         ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
         ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
+        (ZOO_STEP, lambda side: _restopped(side, run)),
         ("a buy of the desk's size, a part fill if given", lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
