@@ -10,14 +10,28 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from desk import halt
-from desk.broker import Pretend
+from desk.broker import Pretend, Report
+from desk.orders import Order, Sale
 
 if TYPE_CHECKING:
     from desk.simcity import _Life
+    from desk.simcity_world import _Counted
 
 STOPS_FAULTED = "a line whose stop or fill is faulty is named once and every other line trades"
 STRANGER = "ZZZZ"  #: a name in no line of the desk's
 SHARES = 7  #: what the broker holds beyond the book, in the second and third nights
+
+
+def _placed(broker: _Counted) -> Callable[[Order | Sale], Report]:
+    """The door without the world's own random order fault, buys counted as the world counts."""
+
+    def place(order: Order | Sale) -> Report:
+        broker._faults.clear()  # noqa: SLF001 - the world's own broker: no fault is left waiting
+        broker.buys += isinstance(order, Order)
+        broker.bought[order.line.symbol] += isinstance(order, Order)
+        return Pretend.place(broker, order)
+
+    return place
 
 
 def _filled(broker: Pretend, order_id: str) -> bool:
@@ -75,11 +89,12 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
     zoo = symbol not in dict(broker.sides()[0])
     clear = _unknown(life) if night == 2 else (_lost, _second)[night](life, symbol, zoo)
     seen = len(broker.submitted())
-    broker.place = lambda order: Pretend.place(broker, order)  # type: ignore[method-assign]
+    broker.place = _placed(broker)  # type: ignore[method-assign, assignment]
     try:
         record = life.live(on)  #: the world's own random order faults are not this night's
     finally:
         del broker.place
+        broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
     if night == 0 and not dict(broker.holdings()).get(symbol):
         clear()  #: sold whole that day: no stop was left to name, the night stays owed
         return False
