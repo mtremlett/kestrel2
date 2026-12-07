@@ -5,6 +5,7 @@ forward while a rung is unrun."""
 from __future__ import annotations
 
 import json
+import random
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
@@ -13,10 +14,11 @@ from typing import Any
 
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, ROOM, VUSA, eased_off  # noqa: F401 - used by name
+from test_lab_rung_regimes import CUT, KEY, _priced
 
 from desk.command import CAPITAL
 from desk.store import Bar
-from lab import deflated, ladder, market, shuffle, verdict
+from lab import deflated, ladder, market, rung_regimes, shuffle, verdict
 from lab.cell import Cell
 from lab.folds import Pooled
 from lab.rung import Answer, Rates
@@ -332,6 +334,26 @@ def test_one_weak_soft_rung_no_longer_kills_a_cell_and_one_failed_hard_gate_alwa
     assert verdict.answered({"first": Answer.THIN}, 2.5, stop=True) == "THIN"
     monkeypatch.setattr(verdict, "one_answer", lambda *_: "WIRED")
     assert _judge()["answer"] == "WIRED", "judge answers by the one rule"
+
+
+def test_a_one_window_edge_is_a_weak_the_scorecard_counts_never_one_counted_nowhere() -> None:
+    #: O314 (#3477's review): an edge in the first window, the second too thin to say, is the
+    #: two-windows rung's WEAK; `gates` leaves a WEAK to the scorecard, so the scorecard counts it
+    #: (SCORED, MAX_WEAK) like the weather rung's: a third WEAK fails the one rule
+    rng = random.Random(5)  # noqa: S311 - a repeatable test sample, not a secret
+    split = rung_regimes.apart(KEY, _priced(rng, 1.0, 40, 10), CUT)
+    assert (split.first.answer, split.second.answer, split.answer) == (
+        Answer.PASS,
+        Answer.THIN,
+        Answer.THIN,
+    )
+    two = dict.fromkeys(verdict.HARD + verdict.SCORED, (Answer.PASS, "")) | {
+        "market": (Answer.THIN, ""),
+        "regime": (Answer.DOUBT, ""),
+    }
+    rungs = two | {rung_regimes.RUNG.name: (split.answer, "")}
+    assert verdict.answered(_said(two), 1.0) == "PASS" and verdict.gates(rungs)
+    assert verdict.answered(_said(rungs), 1.0) == "FAIL", "the third WEAK, over MAX_WEAK"
 
 
 def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyPatch) -> None:
