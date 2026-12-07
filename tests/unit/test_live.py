@@ -3,6 +3,7 @@ silence said in words."""
 
 from __future__ import annotations
 
+import inspect
 import io
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import listing, live, paper
+from desk import conformance, history, listing, live, paper
 from desk.bars import Five
 from desk.lines import Line
 from desk.spans import Timed
@@ -92,3 +93,19 @@ def test_one_minute_bars_off_a_five_minute_mark_are_kept_and_the_five_minute_ask
     monkeypatch.setattr(paper, "dial", lambda talk: talk(_answer(30, 31), lambda _: None))
     with pytest.raises(ValueError, match="five-minute mark"):
         paper.newest(UK, "123", "LSE", 2, paper.Door(live.CLIENT))
+
+
+def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
+    """The five-minute round and the minute round once shared 226 and refused each other
+    ('326: client id already in use'): each caller's id is read and no two are alike."""
+    default = inspect.signature(live.minutes).parameters["client"].default
+    ids = {
+        "desk": paper.DESK,
+        "zoo": paper.ZOO_CLIENT,
+        "conformance": conformance.CLIENT,
+        "history": history.CLIENT,
+        "five-minute round": live.CLIENT,
+        "minute round": default,
+        **{f"polled {m}": c for m, c in live.POLLED_CLIENTS.items()},
+    }
+    assert len(set(ids.values())) == len(ids), ids

@@ -18,7 +18,10 @@ from desk.bars import Five
 from desk.lines import TRADED, Line
 from desk.spans import Timed
 
-CLIENT = 226  #: the live reader's own client id at the gateway
+#: THE TABLE OF GATEWAY CLIENT IDS beside paper.DESK 222, conformance 223, ZOO 224 and history 225:
+#: two jobs on one id are refused ('326'), so each job here takes its own
+CLIENT = 226  #: the keeper's five-minute round's own client id at the gateway
+MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
 POLLED_CLIENTS = {5: 227, 15: 228, 60: 229}
 PACING = (
@@ -129,7 +132,7 @@ def minutes(
     wait: Wait = time.sleep,
     newest: NewestMinutes = newest_minutes,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
-    client: int = CLIENT,
+    client: int = MINUTE_CLIENT,
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
     none), in the line's own currency. Refusals are worded as the five-minute question's."""
