@@ -303,6 +303,25 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       or a sleep. A third fix on `keeper_live.roll` (G13): the session records the mechanism in FAILURE_PATTERNS 13
       Done in #3146 (roll searches hot bars by key, 65 s to 14 s) and #3156 (second-writer check). Watch for 'no end after 240 seconds'; a smaller roll window is next if 14 s under load is too slow.
       {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
+- [ ] **The keeper's five-minute round never touches the long database** (O349 desk faults, chat 507 21:1x): the keeper
+      FAILED 81 times on 7 Dec; 5 were its 240 s kill inside `keeper_live.roll`'s NEW query on the long database while the
+      greenkeeper held it (the greenkeeper itself died at 3,300 s in `bars.daily`, 18:36 and 20:52). A third fix on the
+      roll after #2934/#2959 and #3146/#3156 (pattern 13), so the mechanism moves: the round (`keeper.keep`) stops calling
+      `keeper_live.roll`; only `--roll` copies the short database to the long one, and it copies from the oldest day the
+      long database lacks (O333's rule), never from 1970, so it can run every five minutes (runner ops sets the
+      keeper-roll job's cadence). Never a longer timeout and never a skip when locked: readers of the long database lag
+      one roll. Two steps, each its gate written first. Model: opus.
+  - [ ] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
+      {id: data-roll-from-lacking; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
+  - [ ] The round never rolls: a planted held write lock on the long database never stops a keeper round, and the
+      round's bars still land in the short database.
+      {id: data-round-no-roll; after: data-roll-from-lacking; files: desk/keeper.py, tests/unit/test_keeper_round_lock.py; check: tests/unit/test_keeper_round_lock.py::test_a_held_lock_on_the_long_database_never_stops_a_keeper_round}
+- [ ] **The greenkeeper never holds the long database across a pass** (pattern 26, chat 507 21:1x): it ran 3,300 s
+      and died in `bars.daily` (bars.py:306, a line's whole daily history) at 18:36 and 20:52 while keeper rounds queued
+      behind it. Reproduce first (A2): name, from the code, what the greenkeeper holds open across lines. Then each
+      line's read and write ends before the next line's begins, so a writer waits at most one line, never a pass.
+      Never a longer timeout. Model: opus.
+      {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
@@ -690,12 +709,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a table each id's trace to a box or a refusal, read by a test that fails on any untraced id; a privacy review
       of the copy first; no eleventh document
       {id: data-v2-trace; files: tests/guards/test_requirements_trace.py, tests/guards/requirements_v2.tsv; check: tests/guards/test_requirements_trace.py::test_every_v2_requirement_is_traced}
-- [ ] **Every O231 build-speed item is acted on** (O232 (a), his 4 Dec 11:4x, "how can we make sure we act on all? can we
-      add them into code? a gate?"; tightening): a register lists items (a) to (i) of O231, each beside the PLAN box id
-      or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
-      items still to be carded by the coordinator as their runner files free are (a), (c), (e), (f), (h). Gate, written first:
-      a register row with no id is refused
-      {id: data-o231-register; files: tests/guards/test_o231_register.py, tests/guards/o231.tsv; after: runner-ready-from-plan, runner-train-no-wait, runner-card-hourly; check: tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row}
 
 - [ ] **The 2027 central-bank decision days in the one calendar** (Q8, BIC-06; card factory 804): `venues.events`
       holds 2026 only, so from 1 January any new-entry check on events raises. Add 2027's FOMC and BoE decision
@@ -2038,6 +2051,15 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
+      to take seconds"; replaces rungs-ladder-tests-short, coordinator 803 21:2x): its RUNGS session measured (21:06, no
+      PR) that shorter planted lines save 12% and break pinned answers, while every `ladder.run` re-reads and re-hashes the
+      141 files `cell.code_version` reaches, and re-parses their imports (no graph handed), at 1.6 to 2 s a run: one test of
+      about 12 runs took 258 s. `code_version` keeps each file's digest by its size and modified time, read again only
+      when either moves, so an unchanged tree is checked in milliseconds and an edited file is still caught (the guard
+      at lab/ladder.py:158 is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
+      bytes, and one edited file changes the version. Then the 20 slowest unit tests are measured again. Model: opus.
+      {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
       runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
       index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
@@ -2161,16 +2183,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **The ladder's tests judge on lines a fifth as long** (O352 (3), coordinator 803 Mon 7 Dec 20:2x, his 19:3x
-      "I need the tests to take seconds"): main's GitHub check (run 47907852521) spent 1,214 s in unit tests and the
-      ten slowest are all ladder tests, about 400 s, seven of them in `tests/unit/test_lab_ladder.py` (91 s, 58 s, 47 s,
-      41 s, 33 s, 33 s, 29 s), each judging its planted `EDGE` and `NOISE` lines of 3,100 days through every rung,
-      several runs a test. Every case they prove (kept, judged again, proxied, trials counted) shows on far shorter
-      lines. The planted lines are cut to the shortest that still show each case (at most 620 days, the folds' and
-      regime's minimums permitting), every assertion kept as it is and none loosened (A3); a case that needs a long
-      line says why in its own fixture. Gate, written first: the shared planted lines are at most 620 days (a case
-      needing longer builds its own, its reason beside it), and the file's tests run their cases unchanged. Tests only, no product code
-      {id: rungs-ladder-tests-short; files: tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_the_planted_lines_are_the_shortest_that_show_each_case}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
@@ -3137,6 +3149,14 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   74.0 s known answers) fails the step above it, only lowered. Then RUNGS cards cut each test over 20 s, each
   lowering the ceiling. Owner: an operator seat (check.py and BUDGET.json are guards: tightening only).
   check: tests/guards/test_workflow.py::test_changed_runs_only_the_tests_of_the_changed_modules
+- [ ] **Every O231 build-speed item is acted on** (O232 (a), his 4 Dec 11:4x, "how can we make sure we act on all? can we
+  add them into code? a gate?"; tightening): a register lists items (a) to (i) of O231, each beside the PLAN box id
+  or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
+  items still to be carded by the coordinator as their runner files free are (a), (c), (e), (f), (h). Gate, written first:
+  a register row with no id is refused
+  Not a lane card (coordinator 803, 7 Dec 21:2x): its files are guards, which no lane may change; DATA ended BLOCKED on
+  tests/guards/test_o231_register.py twice. An operator seat builds it (O353), check:
+  tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row
 - [ ] **A lane ships in one command** (O352, his 'I need commits to be easy'): `python check.py --ship "<title>"`
   runs `--changed`, refuses red, commits only the paths changed against origin/main, refuses any path outside
   the session's Claim, pushes with its errors shown, and opens the PR with its Claim line and the `train`
