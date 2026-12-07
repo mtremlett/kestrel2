@@ -1,9 +1,10 @@
 """hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
 (`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
-newest finished bar of each span read, daily and 1h (so a day like 3ANT's +43% is seen inside
-the day). Each round's new events go to him by Telegram in ONE message through `messenger.send`
-(O239, his 4 Dec "option c."): a line per ticker, its action, symbol and price alone, each event
-told once. An hour is said only once it is over, from the bars closed by then (B3).
+bars of each span read, daily and 1h, over since the last round (`ROUND_REACH`): a day like
+3ANT's +43% is seen inside the day. Each round's new events go to him by Telegram in ONE
+message through `messenger.send` (O239, his 4 Dec "option c."): a line per ticker, its action,
+symbol and price alone, each event told once. An hour is said only once it is over, from the
+bars closed by then (B3).
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
 TP2, TP3 at 1R, 2R and 3R. While the trade is open the stop is a chandelier trail: the highest
@@ -28,7 +29,7 @@ import os
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, localcontext
 from enum import Enum
 from pathlib import Path
@@ -51,6 +52,7 @@ Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
 UNJUDGED = "🧪 Signals"  #: a round's first line: no rule here has passed the ladder (B6)
 CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
 ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
+ROUND_REACH = timedelta(days=1)  #: a round tells the bars over this long ago: rounds are hourly
 
 
 def _made(rule: str) -> Callable[[], Rule]:
@@ -254,7 +256,7 @@ def finished(line: Line, series: Sequence[Candle], now: datetime) -> list[Candle
     """The bars closed by now: an hour's once its hour is over, a bar of today only once its
     venue's closing auction is over."""
     if _span(series) != bars.DAILY:
-        return [b for b in series if isinstance(b, Timed) and _end(b) <= now]
+        return [b for b in series if isinstance(b, Timed) and _over(b) <= now]
     today = now.astimezone(UTC).date()
     shut = venues.sessions(line.venue, today, today) == (today,)
     done = shut and now >= venues.hours(line.venue, today).auction
@@ -262,22 +264,26 @@ def finished(line: Line, series: Sequence[Candle], now: datetime) -> list[Candle
     return [bar for bar in days if bar.day < today or (bar.day == today and done)]
 
 
-def _end(bar: Timed) -> datetime:
-    """The moment a timed bar is over."""
+def _over(bar: Candle) -> datetime:
+    """The moment a timed bar is over; a day's, at the latest, the midnight (UTC) after it."""
+    if isinstance(bar, Bar):
+        return datetime.combine(bar.day + timedelta(days=1), time(), UTC)
     return bar.start + timedelta(seconds=SPANS[bar.span].seconds)
 
 
 def newest(
     line: Line, series: Sequence[Candle], now: datetime, chosen: Chosen = ALL_RULES
 ) -> Found:
-    """The events and refusals of the newest bar closed by now, and of no older one."""
+    """The events and refusals of each bar over within `ROUND_REACH` before now, so two hours over
+    before one round are both said, and of the newest bar closed by now; never an older one's."""
     shown = finished(line, series, now)
     if not shown:
         return Found((), ())
-    every, last = signals(line, shown, chosen), _when(shown[-1])
+    every = signals(line, shown, chosen)
+    since = min((_when(b) for b in shown if _over(b) > now - ROUND_REACH), default=_when(shown[-1]))
     return Found(
-        tuple(s for s in every.signals if s.day == last),
-        tuple(r for r in every.refused if r.day == last),
+        tuple(s for s in every.signals if s.day >= since),
+        tuple(r for r in every.refused if r.day >= since),
     )
 
 
