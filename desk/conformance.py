@@ -117,7 +117,6 @@ ABOVE, WAITS = Decimal("1.05"), 30  #: a stop this far above the price paid; its
 Wait = Callable[[float], None]  #: what lets a second pass
 DONE = "CONFORMANCE {}: {} of {} steps done on {}, each recorded beside the pretend broker's in {}."
 GIVEN = "the broker gave no reason"  #: an order it cancelled is never recorded with none
-ROUNDS = tape.ROUNDS  #: a desk round's hours, where history.py reads them
 #: Seen 16 November 2026 at the paper broker: a stop put above the market rests PreSubmitted
 #: and does not sell; only a fall to its level fires one. The step records that, it does not fail.
 RESTED = "it rested PreSubmitted"

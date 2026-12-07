@@ -1,7 +1,7 @@
 """conformance_tape - what the conformance run needs to know of the desk beside it: a desk
 round's hours (no run begins within LEAD minutes of one), the desk's own share of the account read
-before a run, whether a holding of the desk's moved while the run was made, and the soak: one
-conformance round, its line kept in the soak ledger (`soak.csv`, R-RUNNER-223), whatever ended it.
+before a run, and the soak: one conformance round, its line kept in the soak ledger (`soak.csv`,
+R-RUNNER-223), whatever ended it.
 THE GOAL AS A NUMBER (his Thu 3 Dec, "a consistent run of green trades"): each market's runs done
 clean in a row, read from that ledger by one function (streaks), told in his hourly (told)."""
 
@@ -57,17 +57,6 @@ def share(
         if h.name in mine and h.shares != mine[h.name]
     )
     return held, {o.contract for o in raw.orders if o.client in paper.SIDE}, overlap
-
-
-def moved(held: Mapping[str, Decimal]) -> str:
-    """Said when a desk holding, as the run began, is not as it was: a FIRST-LIGHT FAULT."""
-    now = {h.name: h.shares for h in paper.whole().holdings}
-    moved = [
-        f"{name} {was} -> {now.get(name, 0)}"
-        for name, was in held.items()
-        if now.get(name, 0) != was
-    ]
-    return f" FIRST-LIGHT FAULT: the desk's holdings changed: {'; '.join(moved)}." * bool(moved)
 
 
 Round = Callable[[Path, str, Callable[[], datetime]], tuple[bool, str]]  #: conformance.trade
