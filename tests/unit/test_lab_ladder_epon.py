@@ -189,7 +189,7 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
 
 
 def test_a_row_that_reads_ratio_or_breadth_bars_is_left_out_of_epon_never_fed_share_prices(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """B3: a cell serves a line its own prices, so a book of Mansfield's row read on own bars, on
     ratio bars and Zweig's on breadth lists the first alone; with no eponymous file in the folder
@@ -205,6 +205,12 @@ def test_a_row_that_reads_ratio_or_breadth_bars_is_left_out_of_epon_never_fed_sh
     )
     assert ladder_epon.eponymous(tmp_path, book) == ("planted_own",)
     assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs()) - _left()
+    twin = tmp_path / "twin"  #: a Python rule beside its ratio row is left out by its row too
+    twin.mkdir()
+    (twin / "eponymous_twin.py").write_text("class X: ...\nEPONYMOUS = {'planted_ratio': X}")
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(twin)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))  #: the planted file leaves no trace
+    assert ladder_epon.eponymous(twin, book) == ("planted_own",)
 
 
 def _left() -> set[str]:
