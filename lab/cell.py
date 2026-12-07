@@ -27,19 +27,19 @@ from __future__ import annotations
 
 import ast
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import localcontext
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from desk.lines import Line
 from desk.spans import DAILY, SPANS
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, STRATEGIES, Action, _run
+from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import grid, rulebook
-from lab.spec import Holding
+from lab.spec import Holding, Reads, SpecRule
 
 ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
@@ -225,6 +225,15 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     return version
 
 
+def _rule(cell: Cell) -> Callable[[], Rule]:
+    """The rule a cell runs. A row declared on ratio bars runs as its spec reads them, even
+    where a Python port of the author's rule (one that needs the counts itself) shares the name."""
+    spec = rulebook.specs().get(cell.strategy)
+    if spec is None or spec.reads is Reads.OWN:
+        return rulebook.rule(cell.strategy)
+    return lambda: SpecRule(spec)
+
+
 def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
@@ -234,7 +243,7 @@ def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
             return held
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
-    make = STRATEGIES.get(cell.strategy) or rulebook.rule(cell.strategy)
+    make = STRATEGIES.get(cell.strategy) or _rule(cell)
     held = []
     with localcontext(ARITHMETIC):
         for decision in _run(cell.strategy, make(), cell.line.symbol, bars):
@@ -272,15 +281,45 @@ def shown(cell: Cell, bars: Sequence[Bar]) -> tuple[Bar, ...]:
     return tuple(bar for bar in bars if bar.day <= cell.end)
 
 
-def key(cell: Cell, bars: Sequence[Bar]) -> Key:
+def _decided(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None) -> tuple[Bar, ...]:
+    """The bars the rule decides on, up to the window's end: the line's own, or for a row
+    declared on ratio bars the line's close over the feed's (its named index line's bars, day
+    by day), or the feed itself (`lab.spec.ratio_bars` of the breadth counts). Trades are days,
+    so they land at the line's own prices whichever bars decided them."""
+    reads = (spec := rulebook.specs().get(cell.strategy.partition("[")[0])) and spec.reads
+    if (reads in (None, Reads.OWN)) != (feed is None):
+        raise ValueError(f"{cell}: a feed is given to a ratio row only, and always to it")
+    own = shown(cell, bars)
+    if feed is None or reads is Reads.BREADTH:
+        return own if feed is None else shown(cell, feed)
+    index = {bar.day: bar.close for bar in shown(cell, feed)}
+    return tuple(_over(bar, index[bar.day]) for bar in own if bar.day in index)
+
+
+def _over(bar: Bar, divisor: Decimal) -> Bar:
+    """The bar's close over the divisor, as every price of a bar."""
+    ratio = bar.close / divisor
+    return replace(bar, open=ratio, high=ratio, low=ratio, close=ratio)
+
+
+def key(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None = None) -> Key:
     """The key the cell's record from these bars would carry, without running the rule."""
-    return Key(cell, LOADED, _version(cell, bars, shown(cell, bars)))
+    return _keyed(cell, bars, feed, _decided(cell, bars, feed))
 
 
-def run(cell: Cell, bars: Sequence[Bar]) -> Record:
-    """The cell's record from the line's bars, oldest first; bars after its end are not read."""
-    read = shown(cell, bars)
+def _keyed(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None, read: Sequence[Bar]) -> Key:
+    """The key for the bars the rule decided on: hashed once per line while they are the line's
+    own, anew while they are a ratio's."""
+    return Key(
+        cell, LOADED, _data_version(read) if feed is not None else _version(cell, bars, read)
+    )
+
+
+def run(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None = None) -> Record:
+    """The cell's record from the line's bars, oldest first; bars after its end are not read.
+    A ratio row also takes its feed (see `_decided`) and its key carries the feed's data."""
+    read = _decided(cell, bars, feed)
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
-    return Record(Key(cell, LOADED, _version(cell, bars, read)), inside, _trades(cell, read))
+    return Record(_keyed(cell, bars, feed, read), inside, _trades(cell, read))
