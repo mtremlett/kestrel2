@@ -798,7 +798,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       kept; every other line's money is counted. Also judge "a line with no bar this round is named once and every other
       line trades" (BROKEN in 2 worlds, first world 31, same night): this fault or its own; if its own, say so and stop.
       Opus blind review (money path).
-      {id: money-fill-no-rate; files: desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book}
+      REST (#3480 landed the book half; coordinator 797, 7 Dec): `desk/day.py` publish and `desk/day_parts.py` still count
+      the owed fill (`counted`, `dealt` beside `worth`): the day's record is withheld while `book._rate_owed` is non-empty,
+      and the owed fill is named to him once. Opus blind review (money path).
+      {id: money-fill-no-rate; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it}
 - [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
       SimCity's 20-world night on 1d8773f3 (17:01 UTC) was RED in world 5 only: one_line_prices drew its no-bar and bad-price
       nights on Easter Monday 2020 and 3 May 2021, London shut, the US open: no sterling line to hurt, read as a broken promise.
