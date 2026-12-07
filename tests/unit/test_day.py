@@ -18,7 +18,7 @@ from desk import book, day, day_money, halt, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
-from desk.orders import Charges, Order, Refused, Sale, Settings
+from desk.orders import Charges, Order, Refused, Sale, Settings, pennies
 from desk.store import Bar
 
 #: the days' figures were worked by hand at IBKR's fixed London plan (3 pounds an order), so
@@ -287,6 +287,16 @@ def _run(root: Path, broker: Pretend, on: date) -> day.Record:
     """The day whole, handed every bar there is: it must use none after the day's own."""
     broker.open(on)
     return day.run(root, MARKET, broker, FIVE, on, {"GBP": Decimal(1)})
+
+
+def test_interest_is_its_own_column_beside_profit_at_risk_free(tmp_path: Path) -> None:
+    broker = Pretend(MARKET, {})
+    first, last = _run(tmp_path, broker, DAYS[21]), _run(tmp_path, broker, DAYS[22])
+    lines = tuple(MARKET)
+    owed = book.interest(tmp_path, lines, FIVE.capital, day.RISK_FREE, DAYS[21], DAYS[22])
+    assert (first.interest, last.interest) == (Decimal("0.00"), Decimal("1.06"))
+    assert last.interest == pennies(owed) > 0, "interest not told at RISK_FREE"
+    assert last.profit == Decimal("-264.20"), "the interest leaked into the profit"
 
 
 def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
