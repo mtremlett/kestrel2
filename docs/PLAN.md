@@ -2878,6 +2878,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       planted hung worker and a planted raising end each give the set's end with the group named. A pass the runner
       suspended to yield memory to a trading job (runner 4d23ea1, O342 (3): at most one desk-day or conformance
       run) is paused, never idle: its clock stops while suspended. Model: sonnet, Opus blind review.
+      #3479 (00190e91) landed half of it past a BLOCK (Opus, 10:21 7 Dec); its three blocking findings are this
+      box's rest: (1) `Faulted` escapes `run()`, so the set stops and the same group faults every pass: a fresh
+      pool after the kill, the set goes on, the faulted rows stamped with the fault's time; (2) 'idle' is any pool
+      task ending, so a lone healthy group past 30 min is killed: a heartbeat from inside the worker, per cell;
+      (3) the hung-worker test rests on timing (patience=20): a fixed clock. Each fails first, then passes.
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge
