@@ -628,3 +628,37 @@ def test_one_lines_bad_close_is_named_and_every_other_line_trades(
     assert len(listed) == 1 and "price" in listed[0].reason
     assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
     assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+
+
+def test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it(tmp_path: Path) -> None:
+    """7 Dec, SimCity world 35: a sale on a day no dollar rate was kept was left out of the day's
+    money yet counted as dealt: its pounds were lost to every later record (money-fill-no-rate)."""
+    dollar, capital, (fri, mon, tue) = (
+        Line("U", "US", "USD", 1),
+        Settings(Decimal(10_000)),
+        DAYS[19:22],
+    )
+    held = tuple(
+        Bar(on, Decimal(50), Decimal(52), Decimal(49), Decimal(51), 10**7) for on in DAYS[18:22]
+    )
+    archive = {dollar: held, YARDSTICK: tuple(replace(bar, close=Decimal(10)) for bar in held)}
+    broker, at = Pretend(archive, {}), {"USD": Decimal("0.8"), "GBP": Decimal(1)}
+    broker.open(fri)
+    book.send(
+        tmp_path, broker, Order("1-r-U", dollar, 10, Decimal(50), at["USD"], Decimal(45)), capital
+    )
+    first = day.run(tmp_path, archive, broker, capital, fri, at)
+    broker.open(mon)  #: the morning's rates keep no dollar, and U is sold that day
+    book.record_rates(tmp_path, mon, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Sale("2-r-U", dollar, 10, session=mon), capital)
+    sold = book.fills(tmp_path)[-1]
+    owed = day.publish(tmp_path, archive, broker, capital, mon)
+    named = f"U {sold.execution_id}{day_money.NO_RATE_OWED}"
+    assert (owed.profit, owed.mismatches, owed.own, owed.own_worth) == (None, (named,), None, None)
+    book.record_rates(tmp_path, mon, {"USD": Decimal("0.8")})  #: kept late: Tuesday counts it
+    broker.open(tue)
+    late = day.publish(tmp_path, archive, broker, capital, tue)
+    #: bought and sold at 50 dollars, 400 pounds: Friday's 8 gained less 1.80 of costs, given back
+    #: on Tuesday less the sale's 1.81: the two lose their costs, 3.61, and no more
+    assert (first.profit, late.profit, late.own) == (Decimal("6.20"), *[Decimal("-9.81")] * 2)
+    assert late.mismatches == () and late.costs.total == Decimal("1.81")
