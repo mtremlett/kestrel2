@@ -9,8 +9,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
+from importlib import import_module
 from pathlib import Path
 
+import desk
 from desk import book, strategy, trend
 from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
@@ -25,6 +27,8 @@ from desk.strategy import Action, Decision, Rule
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
 MOST_OPEN = 2  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
+#: the paper switch, a file in the desk's root: a line a rule, its name then its symbols
+INCUBATE_ON = "INCUBATE"
 
 
 @dataclass(frozen=True)
@@ -34,6 +38,31 @@ class Incubated:
     name: str  #: as the ladder's verdict names it; its book line is INC and this
     rule: type[Rule]
     symbols: frozenset[str]  #: the lines of its basket
+
+
+def rules() -> dict[str, type[Rule]]:
+    """The rules a ladder's INCUBATE may name, as lab/promotion.py's RULES: the desk's five and
+    every eponymous file's; never the zoo's machinery (Grimes's, the wiring rule), never judged."""
+    files = sorted(Path(desk.__file__).parent.glob("eponymous_*.py"))
+    found = (import_module(f"desk.{path.stem}").EPONYMOUS for path in files)
+    return {**strategy.STRATEGIES, **{name: rule for one in found for name, rule in one.items()}}
+
+
+def handed(root: Path) -> tuple[Incubated, ...]:
+    """THE INCUBATION'S PAPER SWITCH (B6: off by default): each line of the INCUBATE_ON file, a
+    rule's name then its symbols, resolved through the desk's rule tables (rules); a name they
+    lack, one named twice or with no symbol is refused by name. No file: nothing is incubated."""
+    path, known, made = root / INCUBATE_ON, rules(), dict[str, Incubated]()
+    if not path.exists():
+        return ()
+    text = path.read_text(encoding="utf-8")  # bounded: his hand-written list of a few rules
+    for name, *symbols in (line.split() for line in text.splitlines() if line.strip()):
+        if name not in known:
+            raise ValueError(f"{path}: {name!r} is no rule of the desk's")
+        if name in made or not symbols:
+            raise ValueError(f"{path}: {name!r} is named twice or with no symbol")
+        made[name] = Incubated(name, known[name], frozenset(symbols))
+    return tuple(made.values())
 
 
 def is_incubating(order_id: str) -> bool:
