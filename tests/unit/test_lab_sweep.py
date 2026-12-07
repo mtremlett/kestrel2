@@ -4,6 +4,7 @@ auto-tune, each cell kept by its code and its bars, and only what changed run ag
 from __future__ import annotations
 
 import itertools
+import json
 import os
 import subprocess
 import sys
@@ -194,6 +195,24 @@ def test_a_week_is_pass_after_pass_and_its_log_shows_how_long_without_stopping(
     assert sweep.unbroken(clean) == timedelta(days=7)
     late = sweep.fresh(clean, clean, clean, timedelta(milliseconds=1))  # a pass past its limit
     assert late == {"error": "TimeoutExpired: ended at its limit of 0:00:00.001000"}
+
+
+def test_unbroken_reads_seven_days_from_the_weeks_journal(tmp_path: Path) -> None:
+    def journal(*hours: int) -> None:  # one ten-minute pass at each hour, as the job writes
+        rows = [
+            {"started": (SATURDAY + timedelta(hours=h)).isoformat(), "ran": 1, "kept": 0,
+             "ended": (SATURDAY + timedelta(hours=h, minutes=10)).isoformat()}
+            for h in hours
+        ]  # fmt: skip
+        text = "".join(json.dumps(row) + chr(10) for row in rows)
+        (tmp_path / sweep.WEEK).write_text(text, encoding="utf-8")
+
+    journal(*range(7 * 24))  # a pass an hour for seven days: first start to last end
+    assert sweep.unbroken(tmp_path) == timedelta(days=6, hours=23, minutes=10)
+    journal(
+        *range(100), *range(102, 168)
+    )  # an hour missed breaks it: the longer part, the first, stands
+    assert sweep.unbroken(tmp_path) == timedelta(hours=99, minutes=10)
 
 
 def test_held_is_every_ticker_the_store_has_bars_for_the_list_or_not(tmp_path: Path) -> None:
