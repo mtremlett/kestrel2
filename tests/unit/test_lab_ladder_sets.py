@@ -27,6 +27,7 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
+    ladder_set_lev,
     ladder_set_var,
     ladder_sets,
     ladder_survivors,
@@ -86,6 +87,16 @@ def _door(
     (home / "ladder" / "EPON.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
     return ladder.door({"KESTREL2_DATA": str(home)}, argv)
+
+
+def test_set_lev_holds_inverse_leveraged_lines() -> None:
+    def fund(symbol: str, factor: int) -> Line:
+        return Line(symbol, "US", "USD", abs(factor), stated=factor, cited=factor, source="page")
+
+    lines = (STAYS, fund("UP3", 3), fund("DN3", -3), fund("DN2", -2), fund("SH1", -1))
+    held = ladder_set_lev.leveraged(lines)
+    #: long and inverse alike; a plain or a 1x inverse fund is no leveraged line
+    assert [(line.symbol, line.inverse) for line in held] == [("UP3", 0), ("DN3", 1), ("DN2", 1)]
 
 
 def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end_green(
