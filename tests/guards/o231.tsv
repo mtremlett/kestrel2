@@ -1,0 +1,8 @@
+item	carrier	O231's build-speed item (his 4 Dec 11:1x review, agreed at 11:4x), and how its carrier acts on it
+a	runner-ready-from-plan	the cure inside the claim: a box whose change has a caller outside its files is never READY
+b	runner-one-session-landed	delete the scribe: a box's own PR ticks it, no scribe or carry session starts
+c	G22	train batches everywhere: the train lands batches, each under 300 net lines (G23, drive_batchcap.py)
+d	runner-ready-from-plan	slots take disjoint READY claims: a box is READY only with its files free of every open claim
+f	G01	a box already met on main is closed at once, never handed again (G35)
+g	runner-set-aside	a box ending twice with no new green test is set aside
+i	runner-worktree-clean	no stale worktree: a session's worktree is removed at its end, what is left counted hourly
