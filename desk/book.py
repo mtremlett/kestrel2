@@ -512,6 +512,14 @@ def _priced(
     return pounds
 
 
+def _unrated(root: Path, lines: Iterable[Line]) -> frozenset[tuple[date, str]]:
+    """The (day, currency) pairs the ledger's fills stand on with no rate kept: a sum carried on
+    is stamped with them, so a rate kept later has it summed afresh, and only then."""
+    money, rates = {line.symbol: line.currency for line in lines}, rates_kept(root)
+    stood = {(f.day, money[f.symbol]) for f in fills(root) if f.symbol in money}
+    return frozenset(stood - rates.keys())
+
+
 def rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
     """The execution ids of the fills on a day with no rate kept for their currency: booked in
     their own currency and priced the day its rate is kept; every other fill is counted."""
@@ -592,7 +600,7 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
         return more((Lots(), list[RoundTrip]()), ledger)
 
     return tuple(
-        _summed(("trips", root, known, len(rates_kept(root))), fills(root), fresh, more)[1]
+        _summed(("trips", root, known, _unrated(root, known)), fills(root), fresh, more)[1]
     )
 
 
@@ -684,7 +692,7 @@ def interest(
             return summed
         return replace(begun, due={f.day: tuple(g for g in due if g.day == f.day) for f in due})
 
-    key = ("interest", root, known, capital, annual, first, len(rates_kept(root)))
+    key = ("interest", root, known, capital, annual, first, _unrated(root, known))
     return _summed(key, fills(root), fresh, more).total
 
 
