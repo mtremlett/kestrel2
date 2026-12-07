@@ -718,3 +718,26 @@ entry = { look = { from = 10, to = 40, step = 15 } }
 [[bb_squeeze_breakout.cases]]
 bars = [[10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [12, 10, 12], [10, 9, 9]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[super_trend]
+entry = "supertrend_up"
+exit = "supertrend_down"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, SUPER_TREND: buy a close over the day before's upper Supertrend band, sell a close under its lower; the average true range 7 to 21 days at mult 2, 2.5, 3 or 3.5 (held at 2 to 3: his 3.5 makes twelve variants, past the nine a row is held to the desk on)"
+
+[super_trend.params]
+entry = { n = 14, mult = "2.5" }
+exit = { n = 14, mult = "2.5" }
+
+# the entry and the exit read one pair of bands, so both settings range in both at once: 9
+# trials, each range at its ends and its middle, the plateau's centre
+[super_trend.ranges]
+"entry+exit" = { n = { from = 7, to = 21, step = 7 }, mult = ["2", "2.5", "3"] }
+
+# 14 bars of 99 to 101: true ranges of 2, bands 100 +- 2.5 x 2; 110 is over the upper 105 (buy);
+# its true range 11 makes the average 37/14, the lower band 110 - 2.5 x 2.64 = 103.39 (over 95,
+# so kept); 102 is under it (sell)
+[[super_trend.cases]]
+bars = [[101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [111, 109, 110], [103, 101, 102]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
