@@ -590,6 +590,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a ramp measured against the paper port (4002) allows, every request counted with its error codes; a pacing
       refusal halves the rate. Measured on a trading day, never guessed. Not on EPON's gate
       {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: data-ibkr-capacity; waits: 2026-12-10; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
+- [ ] **The keeper's five-minute round and the minute round never share a gateway client id** (coordinator 785,
+      Mon 7 Dec, a trading day): both open the paper gateway as `live.CLIENT` 226 (`keeper.keep` through
+      `live.ibkr`, `keeper --live` through `live.minutes`), so when they overlap, or a minute round hangs on its
+      socket, the other is refused '326: client id already in use': 08:03-09:05 London's five-minute round kept 0
+      of 13 lines and keeper-live halted. Each job that talks to the gateway takes its own id from the one table in
+      `desk/live.py` (beside 222-229), and a test reads every caller's id and refuses two alike. Model: sonnet.
+      {id: data-keeper-own-client; files: desk/live.py, desk/keeper.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_every_job_that_talks_to_the_gateway_has_its_own_client_id}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
