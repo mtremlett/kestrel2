@@ -3266,7 +3266,7 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   against main (stale facts, lengths, rules with no check); a missed week is a fault
 - [ ] Card time: median under 10 minutes and the slowest tenth under 25, measured in the
   hourly report; a week above it is a fault with its causes named
-- [ ] **A lane's inner loop takes seconds** (O352, his Mon 7 Dec 19:3x 'I need the tests to take seconds'):
+- [x] **A lane's inner loop takes seconds** (O352, his Mon 7 Dec 19:3x 'I need the tests to take seconds'):
   `python check.py --changed` runs the fast check, then only the unit tests of the modules changed against
   origin/main (`tests/unit/test_<stem>*.py`, `test_lab_<stem>*.py`), across all cores; the unit step names its
   slowest 20 tests with their seconds, and a `BUDGET.json` ceiling on the slowest one (100 s on 7 Dec: GitHub
@@ -3274,6 +3274,8 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   74.0 s known answers) fails the step above it, only lowered. Then RUNGS cards cut each test over 20 s, each
   lowering the ceiling. Owner: an operator seat (check.py and BUDGET.json are guards: tightening only).
   check: tests/guards/test_workflow.py::test_changed_runs_only_the_tests_of_the_changed_modules
+  Done (chat 507): #3528 --changed (two modules' tests in 5 s), #3532 the ceiling (its first figure set above
+  GitHub's measured swing of one test, 83.7 s to 128.8 s), in the lane brief by runner ops 808 (1882050).
 - [ ] **Every O231 build-speed item is acted on** (O232 (a), his 4 Dec 11:4x, "how can we make sure we act on all? can we
   add them into code? a gate?"; tightening): a register lists items (a) to (i) of O231, each beside the PLAN box id
   or agreements G-row that carries it; the guard fails while an item has neither, or names an id not in PLAN. The
