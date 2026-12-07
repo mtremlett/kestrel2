@@ -480,7 +480,7 @@ def _moved(
     costs: Charges,
 ) -> tuple[Decimal, Charges]:
     """The fills' sales less buys and every cost, in pounds, added to cash and costs so far; a
-    fill owed its rate is left out (rate_owed names it), never priced at a guess."""
+    fill owed its rate is left out (_rate_owed names it), never priced at a guess."""
     for fill in ledger:
         if (priced := pounds(fill, abs(fill.quantity))) is None:
             continue
@@ -520,7 +520,7 @@ def _unrated(root: Path, lines: Iterable[Line]) -> frozenset[tuple[date, str]]:
     return frozenset(stood - rates.keys())
 
 
-def rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
+def _rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
     """The execution ids of the fills on a day with no rate kept for their currency: booked in
     their own currency and priced the day its rate is kept; every other fill is counted."""
     pounds = _priced(root, lines)
@@ -586,7 +586,7 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
                 if (paid_for := pounds(buy, shares)) is None or (
                     sold_for := pounds(fill, shares)
                 ) is None:
-                    continue  #: a leg owed its rate: no trip until it is kept (rate_owed)
+                    continue  #: a leg owed its rate: no trip until it is kept (_rate_owed)
                 (paid, bought), (got, sold) = paid_for, sold_for
                 gross, costs = got - paid, bought + sold
                 bought_leg, sold_leg = (
