@@ -13,8 +13,9 @@ them from where each is declared: those read off the trades (`deflated.OWN`), th
 (`verdict.HARD`, `SCORED`, the retail rung among them), the hard fails (`verdict.HARD_FAILS`), the
 plateau and each rung module's (`rung.found`, as `ladder_parts._declared` adds them). The basket
 reads its own from its pooled trades and its market; the rest (`handed`) only the ladder runs, and
-hands it in a `LadderRungs`, which can name no other. One not said is listed unrun, so the basket
-goes nowhere; a hard fail stops it by the one rule (`verdict.stops`).
+hands it in a `LadderRungs`, which can name no other (a declared rung that reads the trades alone
+it reads on the pooled trades, `read_off`). One not said is listed unrun, so the basket goes
+nowhere; a hard fail stops it by the one rule (`verdict.stops`).
 
 THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market,
 on risk, as one retail trader would feel it?
@@ -180,6 +181,14 @@ def handed() -> tuple[str, ...]:
     """The rungs asked that only the ladder runs: all but those read off the pooled trades and
     the retail rung, read off its market."""
     return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL))
+
+
+def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], ...]:
+    """Each declared rung that reads the priced trades alone (no `redrawn`, the bars and rates of
+    one line), read on the lines' pooled trades, for the ladder to hand its basket (O215)."""
+    pooled = pool(lines)
+    declared = rung.found(ladder_parts.RUNGS)[0]
+    return tuple((one.name, one.read(pooled)) for one in declared if one.redrawn is None)
 
 
 @dataclass(frozen=True)

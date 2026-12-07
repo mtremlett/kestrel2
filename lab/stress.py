@@ -58,7 +58,10 @@ is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
 a part of the capital the strategy is given: `Stressed.judged` passes it at or under, fails it
-above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass.
+above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass,
+and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
+line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
+the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
 The figure is for the line alone in the book as the first rung prices it. Five holdings hit
 together lose as much each. A scenario the rule gained in reads as a cost under nothing.
 """
@@ -149,8 +152,8 @@ class Stressed:
 
     def judged(self) -> tuple[Answer, str]:
         """PASS when the worst scenario cost no more than STRESS_LIMIT of the capital, FAIL
-        above it; THIN when no scenario was tested. The reason names scenario, pounds, limit,
-        and every episode untested, so a pass never hides one."""
+        above it; THIN when no scenario was tested, or the gap alone within it. The reason names
+        scenario, pounds, limit, and every episode untested, so a pass never hides one."""
         costs = self._costs()
         if not costs:
             return Answer.THIN, "no scenario was tested: the line was not shown through one"
@@ -158,6 +161,8 @@ class Stressed:
         with localcontext(ARITHMETIC):
             limit = STRESS_LIMIT * self.capital
         answer = Answer.PASS if pounds <= limit else Answer.FAIL
+        if answer is Answer.PASS and len(self.untested) == len(self.episodes):
+            answer, name = Answer.THIN, f"only the gap was tested: {name}"
         why = f"worst: {name} lost {pounds:,.2f} pounds; the limit is {limit:,.2f}"
         return answer, why + (f"; untested: {', '.join(self.untested)}" if self.untested else "")
 

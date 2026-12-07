@@ -102,7 +102,7 @@ def test_the_old_audits_defects_must_fail() -> None:
 
 def test_the_bootstrap_is_on_the_judges_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """R-RUNNER-503: `Rung.judge` is given the bars and the rates and calls the bootstrap; an
-    interval's PASS stands unless the redrawn blocks FAIL (then DOUBT) and is no fail on THIN."""
+    interval's PASS stands unless the redrawn blocks FAIL (then DOUBT); a THIN says it skipped."""
     first, seen = _first(1, 0.02), []
     for answer, held in (
         (Answer.PASS, Answer.PASS),
@@ -112,10 +112,11 @@ def test_the_bootstrap_is_on_the_judges_path(monkeypatch: pytest.MonkeyPatch) ->
 
         def drawn(*given: object, answer: Answer = answer) -> rung_ci.Redrawn:
             seen.append(given)
-            return rung_ci.Redrawn(900, 0.3, answer)
+            return rung_ci.Redrawn(599, 0.3, answer)
 
         monkeypatch.setattr(rung_ci, "bootstrap", drawn)
-        assert rung_ci.RUNG.judge(first, [], {date(2020, 1, 1): Decimal(1)})[0] is held
+        given, words = rung_ci.RUNG.judge(first, [], {date(2020, 1, 1): Decimal(1)})
+        assert given is held and (answer is Answer.THIN) == ("skipped: 599 days" in words), words
     assert seen == [(first, [], {date(2020, 1, 1): Decimal(1)})] * 3
 
 

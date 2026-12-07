@@ -594,6 +594,30 @@ def test_a_fill_the_broker_reports_and_the_send_path_never_recorded_is_booked_by
     assert _send(tmp_path, broker, "o-3", n=1).filled == 1, "the next send is not refused"
 
 
+def test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book(tmp_path: Path) -> None:
+    """7 Dec, SimCity world 35: a fill booked on a day with no kept rate refused every later day."""
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    _send(tmp_path, broker, "o-1", n=4)
+    broker.place(Order("o-2", A, 6, *map(Decimal, (50, 1, 45))))  #: booked by reconcile, no rate
+    book.reconcile(tmp_path, broker)
+    assert len(book.fills(tmp_path)) == 2 and book._rate_owed(tmp_path, SIX) == ()
+    broker.open(TUE)  #: TUE's stop fill lands on a day with no rate kept
+    book.reconcile(tmp_path, broker)
+    stop = book.fills(tmp_path)[-1]
+    assert stop.day == TUE and book._rate_owed(tmp_path, SIX) == (stop.execution_id,)
+    moved, costs = book.dealt(tmp_path, SIX, TUE, MON, 0)
+    assert moved == -10 * 50 and costs.total > 0, "the counted fills' money; the owed one apart"
+    assert book.round_trips(tmp_path, SIX) == ()
+    owed = book.interest(tmp_path, SIX, Decimal(1000), Decimal("0.01"), MON, TUE)
+    book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})  #: kept later, priced in this process
+    assert book._rate_owed(tmp_path, SIX) == ()
+    trips = book.round_trips(tmp_path, SIX)
+    assert len(trips) == 2 and {t.sell.execution_id for t in trips} == {stop.execution_id}
+    assert book.interest(tmp_path, SIX, Decimal(1000), Decimal("0.01"), MON, TUE) != owed
+
+
 class _Gapped:
     def __init__(self, *told: Fill) -> None:
         self.told = told

@@ -704,3 +704,6 @@ Options: (c) as carded, each side's shares read from its own resting stops (buil
 
 ### 2026-12-04 — the pre-flight reads deep and quality records from two plain files (#3162)
 Options: a new file each job writes in the desk folder, or parse the jobs' logs. Took two plain record files, `desk/deep.record` and `desk/quality.record`, last line judged (a line starting RED turns the morning NO-GO, missing = "not run"; recommended, his standing ruling). Unbuilt items never turn the line NOT READY. Remains: the jobs write the files (R-PAPER-52 DATA, R-PAPER-53 MONEY).
+
+### 2026-12-05 — a line held by both desk and zoo is left as it was (#3365)
+Options: per-side share accounting now (`_before`/`settle` sized per side, a both-sides test), or a later box. Chose later (blind review finding 1): it needs the per-side sizing and its own test, beyond this card's claim. The line stays as before this change (one door saw both). Recorded as R-PAPER-54.

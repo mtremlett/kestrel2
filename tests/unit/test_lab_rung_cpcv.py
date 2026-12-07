@@ -31,10 +31,10 @@ EDGE = [0.02, 0.02, -0.01] * 20  #: planted: two wins to a smaller loss, the who
 #: THE POWER CURVE, recorded: of 500 cells whose true edge stands this many standard errors
 #: above nothing over their 60 trades, how many pass. One draw, give or take 11; of 20,000
 #: drawn outside the repository 14%, 39% and 88% pass (the first rung: 17%, 51% and 98%)
-POWER = {1: 60, 2: 194, 4: 438}
+POWER = {1: 58, 2: 189, 4: 437}
 #: THE RATE EXCEEDED, recorded: of 500 cells with no edge and 36 trades, nine small wins to
 #: each loss nine times the size, how many pass; of even noise, 8 to 24 do
-LOPSIDED = 47
+LOPSIDED = 48
 
 
 def _tape(trades: Sequence[Days], name: str = "a") -> Verdict:
@@ -148,11 +148,16 @@ def test_each_split_is_counted_as_it_is_known_to_fall() -> None:
     assert "chosen in-sample in 10, lost out-of-sample in 10 of those" in said
 
 
-def test_a_trade_across_a_cut_or_in_its_embargo_is_in_no_stretch() -> None:
-    #: a loss held across the cut on day 100, and one bought on it: either would sink a stretch
+def test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample() -> None:
+    #: a loss held across the cut on day 100, and one bought on it in its embargo: each spans
+    #: stretches 0 and 1, purged only where a split holds one of the two out (O314)
     sunk = [(94, 100, -0.9), (100, 102, -0.9)]
     got = rung_cpcv.judge(_tape(_even(3, 3, 3, 3, 3, 3) + sunk))
-    assert (got.trades, got.purged, got.answer, len(got.splits)) == (30, 2, Answer.PASS, 15)
+    means = {split.out: (split.inside, split.outside) for split in got.splits}
+    assert means[(0, 2)] == means[(1, 5)] == (Decimal("0.03"), Decimal("0.03")), "purged: cut"
+    assert means[(4, 5)][0] == (Decimal("0.6") - Decimal("1.8")) / 22, "both kept in-sample"
+    assert means[(0, 1)][1] == (Decimal("0.3") - Decimal("1.8")) / 12, "both kept held out"
+    assert (got.trades, got.purged, got.answer, got.chosen, got.lost) == (30, 2, Answer.FAIL, 9, 1)
 
 
 def test_it_fails_fairly_too_few_trades_or_an_empty_stretch_is_thin_and_none_a_fault() -> None:

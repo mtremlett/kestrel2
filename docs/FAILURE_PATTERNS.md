@@ -97,10 +97,10 @@ counts, keeps tapes and writes the table; no rung had a golden verdict pinned, s
 drift until a reviewer read the code. → *Caught by:* the rung registry, the module split, the churn
 guard. Twins: `lab/ladder_sets.py` (#1992, 9db3dee8, #2218), 'stopped part-way' reached the table as
 text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
-rewritten per kind of row, each short a gate (→ one `verdict.answered`); `lab/folds.py` (#2488, #2518),
+rewritten per kind of row, each short a gate (→ one `verdict.answered`; #3443, #3458 no trades read as an answer: `test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail`, `test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days`); `lab/folds.py` (#2488, #2518),
 a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
 `lab/market.py` (#405, #2613, #2741), its pre-flight counted holes from a line's first held bar, the cell
-from its window's start: two homes for one window (→ rungs-canary-faults' late market; *Debt:* `lab/ladder_preflight.py`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed.
+from its window's start: two homes for one window (→ rungs-canary-faults' late market; #3434 one window, #3447 a named hole drops its cells only: `test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell`, `test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set`). Twin, 5 Dec: Mansfield and Zweig, declared 'on ratio bars', were fed share prices (`lab.spec.ratio_bars` has no caller); a RUNGS box owed. Twin: `lab/trials.py` (#1507 variants, #2262 the catalogue row, #3420 folds and two windows): what one 'trial' is had no single definition, so each register's row shape was counted its own way and a family was charged for folds (→ one look per rule, line and window: `test_a_fold_is_never_a_trial_of_its_rules_family`).
 
 **15. The broker the pretend never met.** `desk/conformance.py` is the only code that
 cancels, re-sends and trades beside the desk's book at the real broker, so each live run
@@ -133,9 +133,9 @@ trading-path merge hold missed `desk/bars.py`, which the trading day imports (16
 conformance was scheduled inside the desk's rounds; a job pointed at a moved function; the hourly
 report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353);
 `desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
-hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov).
+hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov); `desk/live.py`'s gateway client ids, picked by hand per job, met two jobs on one id live (#2321; 7 Dec 226: London 0 of 13 kept, #3476).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans; Unlisted holes named (O142). *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv said OWED for G46/G47 after their boxes were ticked (5 Dec).
+edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`. *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv said OWED for G46/G47 after their boxes were ticked (5 Dec).
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
@@ -207,7 +207,7 @@ old Cancelled state: London's 09:00 round sent nothing (20 November).
 start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
 Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
 `desk/orders.py`: every fill re-priced), deep 2.8 h (27 Nov); `desk/history_write.py` rolled each
-line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's).
+line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's). `desk/strategy.py` kept each rule's replay for tomorrow by copying every bar it had seen (#1687, #2410, #3415; the Sat deep night timed out in its deepcopy): its state is now the last bar and a count, `test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind`.
 → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
 (grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
 stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule).

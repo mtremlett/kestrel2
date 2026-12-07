@@ -37,6 +37,19 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none() -> Non
     assert lost.words.startswith("no rule earns its costs on ISF")
 
 
+def test_an_epon_survivor_is_a_candidate_and_counted_a_trial() -> None:
+    rules = hand_choice.candidates(RULES, RULES[1:])
+    assert rules == (*RULES[1:], "breakout_20_10"), "his first, then EPON's, each once"
+    assert hand_choice.candidates((), RULES[1:]) == RULES[1:], "no EPON rule: his alone"
+    alone = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, RULES[1:])
+    tried = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, rules)
+    assert tried.tried == alone.tried + 1 and tried.rule == "breakout_20_10" != alone.rule
+    owed = ("connors_double_7", "mansfield_rs_momentum")  #: a figure owed; ratio bars unserved
+    more = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, (*rules, *owed))
+    assert (more.tried, more.rule) == (4, tried.rule), "each refused by name, a trial, none stops"
+    assert [w.partition(":")[0] for w in more.refused] == list(owed)
+
+
 def test_the_choice_at_a_day_never_reads_a_later_bar() -> None:
     end = EARNS[1200].day
     seen = hand_choice.choose(VUSA, EARNS[:1201], POUND, end, RULES)

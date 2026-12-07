@@ -66,6 +66,7 @@ from desk.orders import (
     thin,
     traded_value,
 )
+from desk.risk import Exposure
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import Action, Decision
@@ -416,7 +417,7 @@ def _buy(
     settings: Settings,
     day: date,
     tell: book.Tell | None,
-    watch: Callable[[str], tuple[dict[str, Decimal], dict[str, tuple[float, ...]]]] | None = None,
+    watch: Callable[[str], tuple[Exposure, dict[str, tuple[float, ...]]]] | None = None,
     bars: Sequence[Bar] = (),
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,

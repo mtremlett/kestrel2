@@ -75,6 +75,7 @@ import hashlib
 import inspect
 import json
 import os
+import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -96,6 +97,10 @@ HEAD = b'{"register": "trials"}\n'  #: a register's first line: an empty file is
 #: no nearer to strangers than to copies. FEWEST days are asked so that no two strangers reach
 #: LINK by chance, however many pairs a set holds.
 LINK, FEWEST = 0.75, 60
+FOLD = re.compile(r", fold \d+ of \d+$")  #: how old registers named a fold: no trial (his 15 Nov)
+WINDOWED = re.compile(
+    r", \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$"
+)  #: a cell's window, as `name` says it
 
 
 def name(cell: Cell) -> str:
@@ -188,11 +193,21 @@ def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
     in these registers under any question: the rule at any code (its hash in the name) and each
     variant of its grid (`rule[...]`), abandoned sets included, for no trial is ever taken out.
     A variant's family is its row's. The caller hands every register the desk keeps; a rule's
-    lines alone hide its failed grids."""
+    lines alone hide its failed grids. ITS LOOKS, ONE NAME EACH (O314): an old register's folds
+    are no trials, and a line entered under two windows is one look, named by the first."""
     if not registers or not rule.strip():
         raise ValueError(f"{rule!r} in {len(registers)} registers: no family to count")
-    rule = rule.partition("[")[0]
-    return frozenset(t for r in registers for t in _all(_read(r)[0]) if _of(t, rule))
+    rule, named = rule.partition("[")[0], dict[str, str]()
+    for trial in sorted(t for r in registers for t in _all(_read(r)[0]) if _of(t, rule)):
+        if not FOLD.search(trial):  #: a fold is no trial (his 15 Nov): nothing is picked from it
+            named.setdefault(look(trial), trial)
+    return frozenset(named.values())
+
+
+def look(trial: str) -> str:
+    """The trial as one look at its line: its name without its window, so a line asked from the
+    set's start and judged from its first bar is one look, never two. Any other name is its own."""
+    return WINDOWED.sub("", trial)
 
 
 def correct(register: Path, question: str, verdicts: Sequence[Verdict]) -> tuple[Corrected, ...]:

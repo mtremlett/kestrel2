@@ -3,6 +3,7 @@ its retail rung beside the market, on known answers worked by hand (R-RUNNER-229
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -14,7 +15,7 @@ from test_lab_rung import FREE, POUND, _bars
 
 from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK
-from lab import basket, ladder, rung, verdict
+from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict
@@ -28,12 +29,14 @@ SHARP = (Decimal("0.05"), Decimal("0.01")) * 6
 #: 12 gains alternating 5% and -1%: pooled, a yearly Sharpe of 1.25 and a deflated one of 0.95
 CALM = (Decimal("0.05"), Decimal("-0.01")) * 6
 RULE = "breakout_20_10"
+NL = chr(10)
 
 
 def _line_verdict(symbol: str, gains: tuple[Decimal, ...] = SHARP) -> Verdict:
-    """12 trades of a line: `gains` after the (nil) costs."""
+    """12 trades of a line: `gains` after a pound's commission (the costs rung reads costs)."""
+    pound = replace(FREE, commission=Decimal(1))
     priced = tuple(
-        Priced(Trade(DAY, DAY), 1, Decimal(100), 100 * (1 + g), FREE, (DAY, DAY), None)
+        Priced(Trade(DAY, DAY), 1, Decimal(100), 101 + 100 * g, pound, (DAY, DAY), None)
         for g in gains
     )
     line = next(one for one in LINES if one.symbol == symbol)
@@ -120,6 +123,57 @@ def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
     assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
     own = set(basket.asked()) - set(basket.handed())
     assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
+
+
+def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O215, O314: the unit his ruling judges reads off its pooled trades every rung declared on
+    the trades alone (no `redrawn`: costs, cpcv) and is handed the rule's folds, pooled over the
+    same lines, and its lines' least stress; only rungs that read one line's bars stay unrun."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    ladder.run(tmp_path, door, {}, done)
+    lines = _rows(tmp_path)
+    ladder_table.publish(tmp_path, door, {}, (done, [RULE], ()), "n", ladder.FIRST, 2)
+    (mine,) = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))["rules"]
+    pooled = mine["cells"][-1]
+    read = {"first", "luck", "deflated", "yearly", "costs", "cpcv", "folds", "stress", "retail"}
+    assert read <= set(pooled["rungs"]) and not read & set(pooled["unrun"])
+    assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
+    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"market", "shuffle"}
+    assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
+    spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
+    door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
+    rates = {bar.day: Decimal("0.8") for bar in EDGE}
+    once, twice = (
+        ladder_table.baskets(door, rates, _set(*on), [RULE], ladder.FIRST)[0]
+        for on in ((spy,), (spy, vuag))
+    )
+    assert twice["trades"] == once["trades"] and twice["rungs"] == once["rungs"]
+
+
+def test_a_rule_whose_lines_are_all_judged_gets_its_basket_row_though_the_set_is_cut_short(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O314: EPON, ended after 20 of ~30 rules, judged no basket; a set cut short still writes
+    the table of each rule whose lines are all judged, its basket charged a look for each rule
+    not yet judged (B6), the rest named; a rule with no cell is never the whole of a cut set."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    ladder.run(tmp_path, door, {}, done)
+    cut = [*done, *(replace(c, strategy="trend_50_200") for c in done)]
+    rules = [RULE, "trend_50_200"]
+    said = ladder_table.publish(tmp_path, door, {}, (cut, rules, ()), "n", ladder.FIRST, 2)
+    short = "CUT SHORT: 1 of 2 rules judged whole, trend_50_200 not yet"
+    assert short + NL + "SET 1: 1 rules" in said
+    sets = tmp_path / "ladder" / "sets"
+    assert f"## {short}" in (sets / "1.md").read_text("utf-8")
+    (mine,) = json.loads((sets / "1.json").read_text("utf-8"))["rules"]
+    pooled = mine["cells"][-1]
+    assert mine["rule"] == RULE and (pooled["cell"][1], pooled["trials"]) == ("BASKET", 2)
+    none = (cut[2:], ["trend_50_200", "no_cell"], ())
+    assert ladder_table.publish(tmp_path, door, {}, none, "n", ladder.FIRST, 2) == "n"
 
 
 @pytest.fixture

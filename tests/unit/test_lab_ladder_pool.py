@@ -3,7 +3,9 @@ worker's break is that cell's row, and the set goes on."""
 
 from __future__ import annotations
 
+import multiprocessing
 import os
+import time
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -220,13 +222,12 @@ def test_a_change_re_runs_only_its_own_specs_and_the_set_table_says_rungs_built(
 
 
 def test_a_stale_market_publishes_a_named_gap_never_a_crash(tmp_path: Path) -> None:
-    """ISF's bars end before VUSA's last sale: the basket's retail rung names the gap, and the
-    set's table is written all the same (#2293)."""
+    """ISF's bars end before VUSA's last sale: the pre-flight reads the market to the line's
+    last bar (one window), so the set refuses to start naming ISF's first missing session;
+    a market the keeper never held is named in the set's table (#2293)."""
     stale, rule = _door({VUSA: EDGE, ISF: NOISE[:-400]}), ["breakout_20_10"]
-    said = ladder_set_epon.epon(tmp_path, stale, {}, [VUSA], CLOCK, rule, ladder.run)
-    table = next((tmp_path / ladder.FOLDER / "sets").glob("*.md")).read_text("utf-8")
-    assert "rungs built:" in table and "1 judged now" in said
-    assert f"ISF's bars end {NOISE[-401].day}" in table
+    with pytest.raises(folds.Gaps, match=f"first ISF has no bar on {NOISE[-400].day}"):
+        ladder_set_epon.epon(tmp_path, stale, {}, [VUSA], CLOCK, rule, ladder.run)
     ladder_set_epon.epon(tmp_path / "no", _door({VUSA: EDGE}), {}, [VUSA], CLOCK, rule, ladder.run)
     table = next((tmp_path / "no" / ladder.FOLDER / "sets").glob("*.md")).read_text("utf-8")
     assert "ISF's bars end nowhere, none held" in table  #: a market the keeper refuses
@@ -248,3 +249,74 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
     monkeypatch.setattr(ladder_pool, "ProcessPoolExecutor", Seen)
     said = ladder_pool.run(tmp_path, _book, {}, _cells(VUSA), CLOCK, size=1, memory=PLENTY)
     assert started == ["spawn"] and "1 judged now" in said
+
+
+def _hung_book(marker: Path) -> Bars:
+    """What each worker makes for itself: once the marker is planted, ISF's bars never come
+    (a worker parked at 0 CPU); until then they do."""
+    held = _door({VUSA: EDGE, ISF: NOISE})
+
+    def bars(line: Line) -> Sequence[Bar]:
+        if line == ISF and marker.exists():
+            time.sleep(600)  #: the plant: parked here until the pool ends it
+        return held(line)
+
+    return bars
+
+
+def _two_rules() -> list[Any]:
+    """Rule one on VUSA (judged at once), rule two on ISF (the hung group)."""
+    (vusa,), (isf,) = _cells(VUSA), _cells(ISF)
+    return [vusa, vusa.__class__("trend_50_200", isf.line, isf.start, isf.end)]
+
+
+def test_a_planted_hung_worker_ends_the_set_naming_its_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hypothesis (#3380, O342): a worker that never answers leaves `_read` waiting for its
+    future for ever, the slot and its 4.3 GB held. Idle is no task ended for `patience`."""
+    marker, count = tmp_path / "parked", ladder._count
+    monkeypatch.setattr(ladder, "_count", lambda *a: (marker.write_text("x"), count(*a))[1])
+    with pytest.raises(ladder_pool.Faulted, match=r"trend_50_200 on ISF: no task ended"):
+        ladder_pool.run(
+            tmp_path / "run",
+            partial(_hung_book, marker),
+            {},
+            _two_rules(),
+            CLOCK,
+            size=2,
+            memory=PLENTY,
+            patience=20,
+        )
+    vusa, isf = _rows(tmp_path / "run")  #: the group judged before the end is kept by its key
+    assert "answer" in vusa and "no task ended" in isf["error"] and isf["cell"][1] == "ISF"
+    assert multiprocessing.active_children() == []  #: every worker ended: its memory is freed
+
+
+def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path) -> None:
+    """`Yielding._end` runs as a future callback, so what it raised was swallowed and its slot
+    never freed: a pool of one waited on a queue nothing dispatched."""
+    reads = iter(range(99))
+
+    def memory() -> tuple[int, int]:
+        if next(reads) >= 1:
+            raise RuntimeError("the memory read broke")
+        return 2**36, 2**36
+
+    with pytest.raises(ladder_pool.Faulted, match="the memory read broke"):
+        ladder_pool.run(
+            tmp_path, _book, {}, _two_rules(), CLOCK, size=1, memory=memory, patience=60
+        )
+    assert multiprocessing.active_children() == []
+
+
+def test_a_busy_slow_worker_is_not_idle_while_the_pool_ends_tasks() -> None:
+    with ThreadPoolExecutor(2) as inner:
+        pool = ladder_pool.Yielding(inner, 2, PLENTY)  # type: ignore[arg-type]
+        slow = pool.submit(time.sleep, 2.5)  #: past `patience`, but others end meanwhile
+        for _ in range(8):
+            pool.submit(time.sleep, 0.3).result()
+        ladder_pool._await(pool, slow, "group", 1.0)  #: ended by now: no fault
+        parked = pool.submit(time.sleep, 3)  #: nothing else ends: idle
+        with pytest.raises(ladder_pool.Faulted, match="no task ended for 1"):
+            ladder_pool._await(pool, parked, "group", 1.0)

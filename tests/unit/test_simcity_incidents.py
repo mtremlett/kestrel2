@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -56,6 +57,8 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
+from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
+from desk.incidents.one_line_stops import one_line_stops
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -332,7 +335,15 @@ def test_a_session_the_store_withdrew_is_a_still_day_the_world_lives_past() -> N
     assert day_money.close({YARDSTICK: world}, YARDSTICK, sessions[-1]) == bars_[-1].close
 
 
-@pytest.mark.parametrize("incident", [unbarred, gateway_silent])
+@pytest.mark.parametrize(
+    "incident",
+    [
+        unbarred,
+        gateway_silent,
+        one_line_prices_module._no_bar,
+        one_line_prices_module._bad_price,
+    ],
+)
 def test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_lived(
     incident: Callable[[simcity._Life, date], bool | None], tmp_path: Path
 ) -> None:
@@ -641,6 +652,23 @@ def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that
     assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
 
 
+def test_a_cancel_refused_on_a_working_order_is_named_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """5 Dec, rehearsal: 10148 on a zoo order still listed working ended the drill."""
+    event = ((simcity_incidents.REFUSED_CANCEL, simcity_incidents.refused_cancel),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.REFUSED_CANCEL not in str(result.broken)
+    assert simcity_incidents.REFUSED_CANCEL in result.census["day.run"]
+    monkeypatch.setattr(
+        placing.Paper, "_cancelled", lambda _self, working: dict.fromkeys(working, "x")
+    )
+    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.REFUSED_CANCEL in broken for broken in result.broken)
+
+
 def test_the_locked_store_promise_holds_in_world_13(tmp_path: Path) -> None:
     """A world whose night falls on a day London keeps shut still has its round refused."""
     told: list[tuple[str, bool]] = []
@@ -665,7 +693,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
     spoiled: set[str] = set()
     lived = one_line_prices_module._lived
 
-    def seen(life: Any, on: date, promise: str, named: set[Any]) -> None:
+    def seen(life: Any, on: date, promise: str, named: set[Any], money: str) -> bool | None:
         """Note which price a night of the price kind planted before it is lived."""
         for line in named if promise == NO_PRICE else ():
             bar = next(b for b in life.market[line] if b.day == on)
@@ -673,7 +701,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
             spoiled.add(
                 "zero" if bar.open == 0 else "below" if bar.open < 0 else str(bar.open / close)
             )
-        lived(life, on, promise, named)
+        return lived(life, on, promise, named, money)
 
     monkeypatch.setattr(one_line_prices_module, "_lived", seen)
     run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
@@ -715,3 +743,38 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
+    and a fill for a line the book does not know are each named once; every other line trades.
+    Each of the three nights is kept when the desk names it, and red when it does not."""
+    kept: dict[int, bool] = {}
+    blind = False
+
+    def lived(life: Any, on: date) -> str | bool:
+        """One night, noting which of the three it was and whether its promise stood."""
+        real = life.live
+        if blind:  # the desk names no mismatch: its record says the book is the broker's
+            life.live = lambda d: replace(real(d), mismatches=(), profit=Decimal(0))
+        life.kept.pop(STOPPED, None)
+        try:
+            hurt = one_line_stops(life, on)
+        finally:
+            vars(life).pop("live", None)
+        if hurt:
+            night = (life.seed + on.toordinal()) % 3
+            kept[night] = life.kept[STOPPED] and kept.get(night, True)
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((STOPPED, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert kept == {0: True, 1: True, 2: True}
+    kept.clear()
+    blind = True
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert kept == {0: False, 1: False, 2: False}

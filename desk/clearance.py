@@ -27,6 +27,8 @@ CHECKS = "checks.csv"
 COLUMNS = ("at", "result", "found")
 BESIDE, CONFORMANCE = "conformance", "223"  #: its folder beside the desk, its client id
 BEGUN, CLEAN, DIFFERS = "begun", "clean", "differs"  #: a check's result, as the record words it
+NOT_OURS = "not the desk's own"  #: how a finding words an order of anyone else's: the account's
+WORKING = frozenset({"MKT", "LMT"})  #: the kinds of own order that wait for a fill, not a stop
 
 
 def _utc(moment: datetime) -> datetime:
@@ -78,10 +80,50 @@ def differences(
     told = reports.orders(ours, listings, door, zoo=True)
     stops_by_side = _by_side(ours, listings, door)
     stopped = {name for name, _ in stops_by_side}
-    kept = {s: n for s, n in held.items() if s not in settling or s in stopped}
+    waiting = _waiting(told.unsettled, stops_by_side, held)
+    kept = {s: n + waiting.get(s, 0) for s, n in held.items() if s not in settling or s in stopped}
     stops = paper.named(kept, stops_by_side, "the desk's own stop resting at the broker is for")
-    idle = (_order(o, "the desk's own, and no stop the broker is holding") for o in told.unsettled)
-    return (*holdings, *stops, *idle, *(_order(o, "not the desk's own") for o in told.others))
+    idle = (
+        _order(o, "the desk's own, and no stop the broker is holding")
+        for o in told.unsettled
+        if not (_working(o) and o.symbol in waiting)
+    )
+    return (*holdings, *stops, *idle, *(_order(o, NOT_OURS) for o in told.others))
+
+
+def _working(order: Resting) -> bool:
+    """An own order the broker is holding for a fill: a buy or sell at the market or a limit."""
+    return order.state in reports.HELD and order.kind in WORKING and order.action in ("BUY", "SELL")
+
+
+def _waiting(
+    unsettled: Iterable[Resting], stops: Iterable[tuple[str, Decimal]], held: Mapping[str, int]
+) -> dict[str, int]:
+    """The shares the desk's own waiting orders will add (buys less sells), for each line whose
+    resting stop is already sized for them: the book plus those shares equal the stop, so the
+    order and its stop are consistent, and neither is a difference (7 Dec, VHYG: a market buy of 1
+    waiting for the open, its stop for 25 against a book of 24). A line whose stop is not so
+    sized is left out, and its waiting order is named as ever."""
+    net: dict[str, int] = {}
+    for order in filter(_working, unsettled):
+        change = int(order.left) * (1 if order.action == "BUY" else -1)
+        net[order.symbol] = net.get(order.symbol, 0) + change
+    given: dict[str, Decimal] = {}
+    for name, shares in stops:
+        given[name] = given.get(name, Decimal(0)) + shares
+    return {s: n for s, n in net.items() if s in held and given.get(s) == held[s] + n}
+
+
+def line_of(finding: str) -> str | None:
+    """The line a finding names (its first word, the symbol); None for an order of anyone
+    else's, which is the account's, not any one line's."""
+    return None if finding.endswith(NOT_OURS) else finding.partition(":")[0].split()[0]
+
+
+def account_wide(found: Iterable[str]) -> tuple[str, ...]:
+    """The findings that stop the whole desk: an order that is not the desk's own. Every other
+    finding names a line, and parks that line alone (require)."""
+    return tuple(f for f in found if line_of(f) is None)
 
 
 def _by_side(
@@ -179,17 +221,18 @@ def _keep(root: Path, record: tuple[Check, ...]) -> None:
     book._write(path, [COLUMNS, *(check.row() for check in _ordered(path, record))])
 
 
-def require(root: Path, now: datetime, order_id: str) -> None:
+def require(root: Path, now: datetime, order_id: str, symbol: str | None = None) -> None:
     """Asked before an order goes: Refused, in the check's own words, unless the newest check
-    was begun today (UTC), came back, and named nothing."""
+    was begun today (UTC), came back, and named nothing: or, for an order of the line symbol,
+    nothing of that line's nor of the account's (one line's findings park that line alone)."""
     today, record = _utc(now).date(), checks(root)
     last = record[-1] if record else None
     if last is None or last.at.date() != today:
         why = f"the paper account has not been checked today, {today}"
     elif last.found is None:
         why = f"the check begun at {last.at:%H:%M} UTC today has not come back"
-    elif last.found:
-        why = f"the check at {last.at:%H:%M} UTC today named: {'; '.join(last.found)}"
+    elif named := [f for f in last.found if symbol is None or line_of(f) in (None, symbol)]:
+        why = f"the check at {last.at:%H:%M} UTC today named: {'; '.join(named)}"
     else:
         return
     raise Refused(f"{order_id}: not sent, {why}")
