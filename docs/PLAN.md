@@ -3100,7 +3100,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       no caller. It leaves out every catalogue spec whose `reads` is not `Reads.OWN`, as `hand_choice` already refuses
       one. Gate, written first: a book with an own-bars row and a `reads = "ratio"` row lists only the first
       {id: rungs-epon-own-bars-only; files: lab/ladder_epon.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_row_that_reads_ratio_or_breadth_bars_is_left_out_of_epon_never_fed_share_prices}
-- [ ] **One home for a block's days range** (STATUS RUNGS found-not-fixed, Blocks 3 Dec; A4 one home per number; 804):
+- [x] **One home for a block's days range** (STATUS RUNGS found-not-fixed, Blocks 3 Dec; A4 one home per number; 804):
       `Param(int, 2, 400)` is written at block_stops.py, block_oscillators.py and blocks.py. `DAYS` moves into
       `lab/block_base.py`, the stops and oscillators import it (blocks.py's copy follows once holding-overnight-row101
       frees it). Gate, written first: every `"n"` param of `WALKED_STOPS` and `OSCILLATOR_BLOCKS` is `block_base.DAYS`
