@@ -288,17 +288,22 @@ def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     )  #: its opening failed
 
 
-def rate_owed(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> dict[str, book.Side]:
-    """THE FILLS BY THE DAY OWED THEIR RATE (book._rate_owed), each named once (NO_RATE_OWED) with
-    the side that holds it: book.dealt leaves its money out, so a record counting it would lose it
-    for good: that record is withheld, and the first made once the rate is kept counts it."""
+def rate_owed(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, since: date, counted: int
+) -> dict[str, book.Side]:
+    """THE FILLS THIS RECORD COUNTS OWED THEIR RATE (book._rate_owed): by the day, past the counted
+    first of those by since (as book.dealt), each named once (NO_RATE_OWED) with the side holding
+    it. book.dealt leaves its money out, so a record counting it would lose it for good: that
+    record is withheld, and the first made once the rate is kept counts it."""
     if not book._unrated(root, archive):  #: none owed: no fill priced again each day (pattern 26)
         return {}
-    ids = set(book._rate_owed(root, archive))
+    held = book.holders(root)
+    settled = [f.execution_id for f, _ in held if f.day <= since][:counted]  #: a record counted
+    owed = set(book._rate_owed(root, archive)).difference(settled)
     return {
         f"{f.symbol} {f.execution_id}{day_money.NO_RATE_OWED}": side
-        for f, side in book.holders(root)
-        if f.execution_id in ids and f.day <= day
+        for f, side in held
+        if f.execution_id in owed and f.day <= day
     }
 
 
