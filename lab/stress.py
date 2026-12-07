@@ -57,8 +57,10 @@ at the night's rate and the open at the morning's, so that night's own move of t
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
-a part of the capital the strategy is given: `Stressed.judged` passes it at or under, fails it
-above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass,
+a part of the capital the strategy is given: one line's share, the capital over its holdings,
+the room the first rung sized its trades from (a whole position lost is past it, never within).
+`Stressed.judged` passes it at or under, fails it above, naming the scenario, the pounds and the
+limit. Nothing tested gives THIN, never a pass,
 and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
 line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
 the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
@@ -126,7 +128,7 @@ class Gap:
 @dataclass(frozen=True)
 class Stressed:
     verdict: Verdict  #: the first rung's on the whole window, whose trades these are
-    capital: Decimal  #: the one capital number the trades were sized from
+    share: Decimal  #: the line's own room the trades were sized from: capital over holdings
     episodes: tuple[Replay, ...]  #: every one of EPISODES, in its order
     gap: Gap | None  #: None where no judged trade was held a night
 
@@ -144,14 +146,14 @@ class Stressed:
 
     @property
     def worst(self) -> Decimal | None:
-        """The most a scenario cost, as a part of the capital, on this line alone in the
+        """The most a scenario cost, as a part of the line's share, on this line alone in the
         book: under nothing where it gained in every one; None when nothing was tested."""
         costs = self._costs()
         with localcontext(ARITHMETIC):
-            return max(pounds for _, pounds in costs) / self.capital if costs else None
+            return max(pounds for _, pounds in costs) / self.share if costs else None
 
     def judged(self) -> tuple[Answer, str]:
-        """PASS when the worst scenario cost no more than STRESS_LIMIT of the capital, FAIL
+        """PASS when the worst scenario cost no more than STRESS_LIMIT of the share, FAIL
         above it; THIN when no scenario was tested, or the gap alone within it. The reason names
         scenario, pounds, limit, and every episode untested, so a pass never hides one."""
         costs = self._costs()
@@ -159,7 +161,7 @@ class Stressed:
             return Answer.THIN, "no scenario was tested: the line was not shown through one"
         name, pounds = max(costs, key=lambda cost: cost[1])
         with localcontext(ARITHMETIC):
-            limit = STRESS_LIMIT * self.capital
+            limit = STRESS_LIMIT * self.share
         answer = Answer.PASS if pounds <= limit else Answer.FAIL
         if answer is Answer.PASS and len(self.untested) == len(self.episodes):
             answer, name = Answer.THIN, f"only the gap was tested: {name}"
@@ -203,7 +205,7 @@ def judge(
             for episode in EPISODES
         )
         gap = _gap(verdict.trades, read, window.line, rates)
-    return Stressed(verdict, settings.capital, replays, gap)
+    return Stressed(verdict, settings.capital / settings.holdings, replays, gap)
 
 
 def _replay(
