@@ -83,12 +83,13 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
 ) -> None:
     """Of 95 lines in session the first STREAMS (90) are streamed, the five left counted; each
     one's trades build its ended one-minute bars; the forming minute's trades are asked again the
-    next round from the newest kept bar's end, never lost; a trade out of session (here the
-    evening before and before the open, from the first ask's EPOCH) is never kept as a bar."""
+    next round from the newest kept bar's end, never lost; a trade out of session (in the
+    evening's auction and before the open, from the first ask's EPOCH) is never kept as a bar;
+    New York's last minute, with no auction to wait in, is kept STRAGGLE after its close."""
     hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, 2, 30, tzinfo=UTC)
     lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(95)]
     at, asked = now.replace(second=0) - timedelta(minutes=2), []
-    trades = [(-62400, 99), (-7230, 99), (20, 7), (0, 5), (40, 4), (60, 6), (130, 9)]  # 10:02 forms
+    trades = [(-62880, 99), (-7230, 99), (20, 7), (0, 5), (40, 4), (60, 6), (130, 9)]  # 10:02 forms
 
     def stream(one: Line, since: datetime) -> tuple[keeper_live.Quote, ...]:
         asked.append((one.symbol, since))
@@ -110,3 +111,8 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
         (9, 11, 9, 11, 20),
     ]
     assert keeper.pace(5, 100, refusals) == 50
+    us, close = Line("US1", "US", "USD", 1), datetime(2026, 11, 17, 21, tzinfo=UTC)
+    trades[:] = [(39570, 40)]  # 20:59:30, New York's last minute
+    for wait, held in ((keeper_live.STRAGGLE - timedelta(seconds=1), 0), (keeper_live.STRAGGLE, 1)):
+        keeper_live.streamed_round(hot, [us], close + wait, stream)
+        assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held

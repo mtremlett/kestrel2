@@ -179,12 +179,16 @@ def built(line: Line, quotes: Sequence[Quote], now: datetime) -> tuple[Timed, ..
 def streamed_round(
     hot: Path, lines: Sequence[Line], now: datetime, stream: Stream
 ) -> tuple[str, int, int]:
-    """One minute of the live streams: the first STREAMS lines in session, each asked for its
+    """One minute of the live streams: the first STREAMS lines in session (or whose last minute
+    is still settling: New York has no closing auction to wait in), each asked for its
     trades from its newest kept minute's end (all it holds if none), so a forming minute's trades
     are asked again when it has ended, never lost; built into ended one-minute bars kept as IBKR's.
     The words (naming how many in session were not streamed), the streams and the pacing refusals
     among them, which keeper.pace reads as a polled round's (a refusal halves)."""
-    session = [line for line in lines if venues.open_at(line.venue, now)]
+    settled = now - live.MINUTE - STRAGGLE
+    session = [
+        ln for ln in lines if venues.open_at(ln.venue, now) or venues.open_at(ln.venue, settled)
+    ]
     mine = session[:STREAMS]
 
     def ask(line: Line, when: datetime) -> tuple[Timed, ...]:
