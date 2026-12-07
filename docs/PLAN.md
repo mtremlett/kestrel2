@@ -774,6 +774,14 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
+- [ ] **A five-minute zoo fill replays from its own bars** (desk fault, chat 507 22:3x; B5 every order traceable): fills-replay
+      FAILED 22:30:50 on 4f40cdfa, 'fill 00025b45.6b177da3.01.01: rule recorded zoo_micro_pullback_5m, replayed no decision
+      from today()'. Read on main: `simcity_fills._one` asks `strategy.today` (the daily rules, from daily bars before the
+      fill's day) for every fill, while an intraday zoo rule is decided by `intraday.today` from five-minute candles, so
+      none of its fills can replay. A fill whose rule is intraday is decided again by `intraday.today` from that line's
+      five-minute bars before the fill's moment, read from the one store; a daily fill as now. Never skip an intraday
+      fill (pattern 10). Gate written first, with a planted 5m zoo buy. Model: opus; Fable blind review (money path).
+      {id: money-replay-intraday-fills; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_an_intraday_zoo_fill_replays_from_its_own_five_minute_bars_before_its_moment}
 - [x] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
       the desk's supertrend_10_3, trend_50_200 and breakout_20_10 enter the zoo as daily MACHINERY TESTS (one share,
       one switch, off by default, canon B6: never evidence) on the desk's own lines, each with its source; a read-only
