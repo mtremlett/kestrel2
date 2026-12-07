@@ -8,8 +8,9 @@ MIN_TRADES and its own T_PASS standard errors. A trade held across the cut belon
 window it was bought in.
 THE RULE: a rule passes only when BOTH windows pass. One strong window is not enough: an
 edge that earned in one stretch alone, and bled in the other, is a stretch's luck. Otherwise
-the answer is the first rung's least of the two, so a window too thin to say holds the whole
-at THIN and never fails it.
+the answer is the least of the two GRADED answers (`graded`, O314): a window short of T_PASS
+is DOUBT and only one T_PASS standard errors below nothing FAILS, so a true t=3 edge over 60
+trades is never failed; a window too thin to say holds the whole at THIN and never fails it.
 
 THE TAPE. It reads the tape of R-RUNNER-118 (`lab/tape.py`) through `cell.run`, and its result
 is keyed by that tape's key plus this module's code (`Key.rung`), so a rung edited prices
@@ -58,8 +59,8 @@ class Regimes:
 
     @property
     def answer(self) -> Answer:
-        """The one rule over the two windows' answers."""
-        return decide(self.first.answer, self.second.answer)
+        """The one rule over the two windows' graded answers (`graded`)."""
+        return decide(graded(self.first), graded(self.second))
 
     @property
     def passed(self) -> bool:
@@ -191,12 +192,13 @@ def _own_end(first: Verdict, bars: Sequence[Bar]) -> date:
 
 def _cut_at(first: Verdict, end: date) -> tuple[Answer, str]:
     """The window cut at its middle day to `end`, each half judged apart by the first rung's
-    rule; a half that traded not at all is too thin to say (never a FAULT) when the whole traded."""
+    rule, GRADED (`graded`); a half that traded not at all is too thin to say (never a FAULT) when
+    the whole traded."""
     start = first.key.cell.start
     cut = start + (end - start) / WINDOWS
     split = apart(first.key, first.trades, cut, first.reproduced)
     halves = [
-        Answer.THIN if first.trades and not v.trades else v.answer
+        Answer.THIN if first.trades and not v.trades else graded(v)
         for v in (split.first, split.second)
     ]
     words = f"first window {halves[0].name}, second {halves[1].name}"
