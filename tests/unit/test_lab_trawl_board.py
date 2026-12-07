@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import date
 from itertools import product
 from pathlib import Path
 
@@ -17,13 +18,15 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
     _verdict,
 )
 
-from lab import trawl_board
+from desk.lines import Line
+from lab import batch, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
 from lab.plateau import Setting
 from lab.rung import Verdict
 from lab.trawl_board import Refused, Winner
 
 TEN_YEARS = (0, 3650)
+TEN_YEARS_FROM_2010 = (date(2010, 1, 1), date(2019, 12, 31))
 GRID = (SEVEN, SEVEN)
 SEVEN_AND_FORTY = 49  #: the grid's settings, each a trial
 STRONG = "0.02"
@@ -112,3 +115,31 @@ def test_a_setting_winning_on_one_line_is_never_generic() -> None:
         trawl_board.generic("row", GRID, both, 3, _walk, lambda v: v)
     with pytest.raises(ValueError, match="1 lines pooled"):
         trawl_board.generic("row", GRID, {"VUSA": _tried()}, 49, _walk, lambda v: v)
+
+
+def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: Path) -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    one, two = Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)
+    cells = trawl.plan(book, presets.Preset.QUICK, (one, two), *TEN_YEARS_FROM_2010).cells
+    (tmp_path / "US").mkdir()
+    rows = [
+        {"cell": batch.row(c), "code": "c", "data": "d", "bars": 9, "trades": []}
+        for c in cells[one]
+    ]
+    rows[2] = {"cell": batch.row(cells[one][2]), "code": "c", "error": "ValueError: no bar"}
+    text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
+    (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
+    read = trawl_board.surfaces(
+        lambda line: sweep.journal(tmp_path, line),
+        cells,
+        book,
+        lambda r: _verdict(PASS, r.key.cell.strategy),
+    )
+    assert list(read.tried) == [("faber_tactical", "AAA.US")]
+    surface = read.tried["faber_tactical", "AAA.US"]
+    assert {s: v.key.cell.strategy for s, v in surface.items()} == {
+        (8,): "faber_tactical[entry+exit.n=8]",
+        (10,): "faber_tactical[entry+exit.n=10]",
+    }
+    assert read.failed[0] == "faber_tactical[entry+exit.n=12] on AAA.US: ValueError: no bar"
+    assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
