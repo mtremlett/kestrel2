@@ -12,6 +12,10 @@ entered once for each stop overlay laid over it (`presets.Overlay`), so the corr
 the stops tried; the cell is run once for the setting, the overlay's own run being the
 engine's to come. A row with no ranges is run as written, one trial. A row trades the span its
 rule declares (`Declared.bar`): today the daily one, the only one the cell can run.
+
+THE BOARD (LAD-04, B6). A finished pass is read back as each row's surface on each line
+(`trawl_board.surfaces`), each surface judged after costs against its row's whole trial count
+(`trawl_board.judge`), and the board written beside the register, where set TRAWL reads it.
 """
 
 from __future__ import annotations
@@ -28,14 +32,31 @@ from functools import partial
 from pathlib import Path
 
 from desk import archive, bars
+from desk.command import CAPITAL
 from desk.lines import Line
+from desk.orders import Settings
 from desk.spans import DAILY
-from lab import batch, presets, rulebook, sweep, trials, tune, variants
-from lab.cell import Cell
+from lab import (
+    batch,
+    folds,
+    history_bars,
+    presets,
+    rulebook,
+    rung,
+    sweep,
+    trawl_board,
+    trials,
+    tune,
+    variants,
+)
+from lab.cell import Cell, Record
+from lab.cell import run as replay
+from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.spec import Spec, SpecRule
 
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
+Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun]
 
 
 @dataclass(frozen=True)
@@ -163,6 +184,51 @@ def run(
         return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
+def board(
+    book: Mapping[str, Spec],
+    cells: Mapping[Line, Sequence[Cell]],
+    register: Path,
+    kept: Path,
+    judging: Judging,
+) -> str:
+    """The pass's board written beside its register: each row's surface on each line judged
+    after costs, its family the row's every trial; a line its judging refuses by its own words
+    (too few bars to fold, a grid of no parameters) is a refused row, never the end of the
+    board (pattern 20). Its one line of counts is returned."""
+    judge, walk, rerun = judging
+    read = trawl_board.surfaces(partial(sweep.journal, kept), cells, book, judge)
+    made: list[trawl_board.Winner | trawl_board.Refused] = []
+    for (row, line), tried in read.tried.items():
+        grid = tuple(book[row].ranges.values())
+        family = trials.count(register, f"trawl {row}")
+        try:
+            made.append(trawl_board.judge(row, grid, tried, family, walk, rerun))
+        except (ValueError, folds.Gaps) as why:  #: a refusal by its own words: the line's row
+            made.append(trawl_board.Refused(line, row, str(why)))
+    trawl_board.write(register.parent / BOARD, made)
+    won = sum(isinstance(one, trawl_board.Winner) for one in made)
+    return f"trawl board: {won} winners, {len(made) - won} refused, {len(read.failed)} cells failed"
+
+
+def judging(path: Path, rates: rung.Rates) -> Judging:
+    """The desk's judging of a kept cell on the bars that made it (the workers' own door), at
+    the desk's one capital: the first rung after costs, the ladder's folds, and the engine run
+    again on the same cell."""
+    read, settings = sweep.reader(path), Settings(CAPITAL)
+
+    def first(record: Record) -> rung.Verdict:
+        return rung.judge(record, read(record.key.cell.line), settings, rates)
+
+    def walk(verdict: rung.Verdict) -> folds.Folded:
+        made = verdict.key.cell
+        return folds.judge(made, read(made.line), settings, rates, folds.YEARS)
+
+    def rerun(verdict: rung.Verdict) -> rung.Verdict:
+        return first(replay(verdict.key.cell, read(verdict.key.cell.line)))
+
+    return first, walk, rerun
+
+
 def main(argv: Sequence[str]) -> None:
     """One pass at the preset over the archive's first day to today, its count written out."""
     parser = argparse.ArgumentParser(description="the trawl's pass")
@@ -170,7 +236,7 @@ def main(argv: Sequence[str]) -> None:
     for name in ("store", "kept", "data"):  # absolute: a worker's process starts elsewhere
         parser.add_argument(name, type=lambda folder: Path(folder).resolve())
     args = parser.parse_args(argv)
-    register = args.data / "trawl.trials.jsonl"
+    register = args.data / TRIALS
     if not register.exists():
         if held := [
             h for p in presets.Preset if (h := home(args.kept, p)).exists() and any(h.iterdir())
@@ -184,18 +250,14 @@ def main(argv: Sequence[str]) -> None:
     def go(todo: Sequence[Line], each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
         return tune.run(todo, each, machine, args.data, threads)
 
-    report = run(
-        rulebook.specs(),
-        presets.Preset[args.preset.upper()],
-        lines,
-        (archive.SINCE, now.date()),
-        register,
-        args.data / bars.LIVE,
-        args.kept,
-        go,
-    )
+    book, preset = rulebook.specs(), presets.Preset[args.preset.upper()]
+    path, window = args.data / bars.LIVE, (archive.SINCE, now.date())
+    report = run(book, preset, lines, window, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     sys.stdout.write(json.dumps({"preset": args.preset, "died": died}) + "\n")
+    made = plan(book, preset, lines, *window).cells
+    judged = judging(path, history_bars.pounds(args.data))
+    sys.stdout.write(board(book, made, register, home(args.kept, preset), judged) + "\n")
 
 
 if __name__ == "__main__":
