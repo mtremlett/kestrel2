@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,3 +45,13 @@ def test_the_worlds_phase_is_allowed_time_for_each_world_it_was_asked_to_live(
         )
     assert limits["the worlds"] == simcitycmd.PER_WORLD * worlds
     assert limits["reading the price store"] == simcitycmd.LIMIT
+
+
+def test_the_full_run_ends_inside_its_time_and_the_limit_still_names_a_hang() -> None:
+    """A phase that ends is answered whole; one that does not is a TimeoutError naming the
+    phase and its limit, never an endless wait."""
+    assert simcitycmd.within(5.0, "a quick phase", lambda: 7) == 7
+    release = threading.Event()
+    with pytest.raises(TimeoutError, match="stuck in a hung phase: no end in 0.05 s"):
+        simcitycmd.within(0.05, "a hung phase", lambda: release.wait(30))
+    release.set()
