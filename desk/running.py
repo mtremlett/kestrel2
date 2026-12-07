@@ -73,6 +73,10 @@ from desk.running_parts import PUT_RIGHT
 from desk.running_parts import recover as recover
 
 NOT_THE_BOOK = "The paper account is not the desk's book, so no order goes. Its check named: {}."
+LINES_PARKED = (
+    "The paper account differs from the desk's book on {}: those lines are parked and no order "
+    "goes for them; every other line trades. Its check named: {}."
+)
 FAILED = (
     "A step of the desk failed; the next tries again: {}: {} (in {}). Its like today is not told."
 )
@@ -98,17 +102,20 @@ def _clean(
 ) -> bool:
     """The day's check, run now: is the paper account the desk's book? What it names is put
     right (recover) and checked again; what it still names he is told, and no order goes."""
-    found = clearance.check(desk.root, now, desk.door).found
+    found = clearance.check(desk.root, now, desk.door).found or ()
     if found and (
         did := recover(
             desk.root, broker, listings, now.date(), desk.door, lambda: _collect(desk, broker, now)
         )
     ):
         _note(desk.root, now, RECOVERED, PUT_RIGHT.format("; ".join(did)))
-        found = clearance.check(desk.root, now, desk.door).found
-    if found:
+        found = clearance.check(desk.root, now, desk.door).found or ()
+    if wide := clearance.account_wide(found):
         _note(desk.root, now, UNCLEAN, NOT_THE_BOOK.format("; ".join(found)))
-    return not found
+    elif found:
+        parked = ", ".join(sorted({line for f in found if (line := clearance.line_of(f))}))
+        _note(desk.root, now, UNCLEAN, LINES_PARKED.format(parked, "; ".join(found)))
+    return not wide
 
 
 def down_since(root: Path, known: Known, now: datetime) -> datetime | None:

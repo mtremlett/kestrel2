@@ -153,9 +153,11 @@ def _switch(root: Path, now: datetime) -> str:
 
 
 def _account(root: Path, now: datetime, door: paper.Door) -> str:
-    if found := clearance.check(root, now, door).found:
-        raise ValueError(f"it is not the desk's book: {'; '.join(found)}")
-    return "it is the desk's book"
+    found = clearance.check(root, now, door).found or ()
+    if wide := clearance.account_wide(found):
+        raise ValueError(f"it is not the desk's book: {'; '.join(wide)}")
+    parked = sorted({line for f in found if (line := clearance.line_of(f))})
+    return "it is the desk's book" + (f", but {', '.join(parked)} parked alone" if parked else "")
 
 
 def _prices(desk: Desk, today: date) -> str:
