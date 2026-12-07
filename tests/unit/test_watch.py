@@ -16,7 +16,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import bars, halt, handpark, keeper, messenger, venues, watch
+from desk import bars, goflat, halt, handpark, keeper, messenger, venues, watch
 from desk.bars import Five
 from desk.emergency import Level
 from desk.lines import YARDSTICK, Line
@@ -238,11 +238,13 @@ def test_a_black_swan_is_his_alone_to_lift_and_is_read_twice_before_any_sale(
         "watch 2025-11-12 BLACK_SWAN twice",
         "watch 2025-11-12 THREE EMERGENCY",
     ]
-    assert all("NOT DONE: nothing is sold" in told.text for told in (once, twice))
+    assert "Nothing is sold on one reading" in once.text and "go flat is called" in twice.text
     assert twice.text.startswith("BLACK SWAN, READ TWICE") and "12.0% below" in twice.text
     _look(tmp_path, "16:36", post)  #: the day ended clear: the crash's is lifted, never his
-    assert halt.in_force(root) == (hand, swan) and post.call_count == 5  #: and he is told so
-    assert messenger.deliveries(root)[-1].text.count("HALT IN FORCE, day 1") == 2
+    *standing, flat = halt.in_force(root)  #: go flat, called on the reading twice, is his
+    assert standing == [hand, swan] and flat.by == goflat.BY and post.call_count == 5
+    assert messenger.deliveries(root)[-1].text.count("HALT IN FORCE, day 1") == 3
+    halt.lift(root, flat, _at("16:40"), "his word, once all is sold")
     #: next day his halt stands, and a crash is raised on its own; then a black swan, twice
     _trade(tmp_path, YARDSTICK, {"08:00": 94}, THU)
     assert not _look(tmp_path, "08:05", post, THU, after).cash
@@ -250,8 +252,8 @@ def test_a_black_swan_is_his_alone_to_lift_and_is_read_twice_before_any_sale(
     assert _look(tmp_path, "08:15", post, THU, after).cash
     halt.lift(root, swan, _at("08:17", THU), "his word")  #: while it reads so: called again
     _look(tmp_path, "08:18", post, THU, after)
-    _, fresh, again = halt.in_force(root)
-    assert (fresh.his, again.his, again.at) == (False, True, _at("08:18", THU))
+    _, fresh, flat, again = halt.in_force(root)  #: read twice once more: go flat again
+    assert (fresh.his, flat.by, again.his, again.at) == (False, goflat.BY, True, _at("08:18", THU))
     assert _names(tmp_path)[5:] == [
         "watch 2025-11-13 08:05 CRASH",
         "watch 2025-11-13 BLACK_SWAN twice",
@@ -261,7 +263,23 @@ def test_a_black_swan_is_his_alone_to_lift_and_is_read_twice_before_any_sale(
     _look(tmp_path, "07:00", post, FRI, (*after, 99))
     halt.lift(root, halt.in_force(root)[-1], _at("07:05", FRI), "his word")
     _look(tmp_path, "07:10", post, FRI, (*after, 99))
-    assert halt.in_force(root) == (hand,), "a halt he lifted after a clear end was called again"
+    assert halt.in_force(root) == (
+        hand,
+        flat,
+    ), "a halt he lifted after a clear end was called again"
+
+
+def test_a_black_swan_read_twice_calls_go_flat_and_says_the_sale_is_owed(tmp_path: Path) -> None:
+    root, post = tmp_path / "desk", Mock(side_effect=count(1))
+    _trade(tmp_path, YARDSTICK, {"09:55": 95, "10:00": 89, "10:05": 88})
+    assert not _look(tmp_path, "10:05", post).cash and goflat.called(root) is None
+    assert all(_look(tmp_path, clock, post).cash for clock in ("10:10", "10:15"))
+    flat = goflat.called(root)  #: called once, his alone to lift, so the step's go-flat sells
+    assert flat is not None and (flat.at, flat.his) == (_at("10:10"), True)
+    assert "BLACK SWAN" in flat.why and [h.by for h in halt.kept(root)].count(goflat.BY) == 1
+    twice = messenger.deliveries(root)[-1]
+    assert twice.name == "watch 2025-11-12 BLACK_SWAN twice" and "NOT DONE" not in twice.text
+    assert "DONE: go flat is called" in twice.text and "the sale is owed" in twice.text
 
 
 def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never_calm(
