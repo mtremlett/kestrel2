@@ -83,11 +83,12 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
 ) -> None:
     """Of 95 lines in session the first STREAMS (90) are streamed, the five left counted; each
     one's trades build its ended one-minute bars; the forming minute's trades are asked again the
-    next round from the newest kept bar's end, never lost; a pacing refusal halves the ramp."""
+    next round from the newest kept bar's end, never lost; a trade out of session (here the
+    evening before and before the open, from the first ask's EPOCH) is never kept as a bar."""
     hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, 2, 30, tzinfo=UTC)
     lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(95)]
     at, asked = now.replace(second=0) - timedelta(minutes=2), []
-    trades = [(0, 5), (20, 7), (40, 4), (60, 6), (130, 9)]  # 10:02:10's minute still forms
+    trades = [(-62400, 99), (-7230, 99), (20, 7), (0, 5), (40, 4), (60, 6), (130, 9)]  # 10:02 forms
 
     def stream(one: Line, since: datetime) -> tuple[keeper_live.Quote, ...]:
         asked.append((one.symbol, since))
@@ -101,7 +102,7 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
     assert "5 in session not streamed" in words
     trades += [(170, 11), (190, 3)]  # the stream's next trades: 10:02:50, and 10:03:10 forming
     keeper_live.streamed_round(hot, lines, now + timedelta(minutes=1), stream)
-    kept = bars.timed(hot, lines[0], "1m", at, now + timedelta(minutes=1))
+    kept = bars.timed(hot, lines[0], "1m", at - timedelta(days=1), now + timedelta(minutes=1))
     assert asked[90] == ("S0", at + timedelta(minutes=2))
     assert [(int(b.open), int(b.high), int(b.low), int(b.close), b.volume) for b in kept] == [
         (5, 7, 4, 4, 30),

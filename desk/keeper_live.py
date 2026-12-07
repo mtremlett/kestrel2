@@ -27,7 +27,8 @@ LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
 STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
-Quote = tuple[datetime, Decimal, int]  #: a streamed trade: its moment, price and size
+Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
+STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
 Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
@@ -151,12 +152,15 @@ def polled_round(
     return words, len(mine), refusals
 
 
-def built(quotes: Sequence[Quote], now: datetime) -> tuple[Timed, ...]:
-    """A line's one-minute bars built from its streamed trades: each ended minute's first,
-    highest, lowest and last price and its summed size, oldest first; the forming minute waits."""
+def built(line: Line, quotes: Sequence[Quote], now: datetime) -> tuple[Timed, ...]:
+    """A line's one-minute bars built from its streamed trades: each minute ended STRAGGLE ago and
+    inside its venue's session (as live.minutes keeps one), its first, highest, lowest and last
+    price and summed size, oldest first; the forming minute, or one out of session, is not kept."""
     minutes: dict[datetime, list[Quote]] = {}
     for quote in sorted(quotes, key=lambda q: q[0]):  # stable: equal moments keep their order
-        if (start := quote[0].replace(second=0, microsecond=0)) + live.MINUTE <= now:
+        start = quote[0].replace(second=0, microsecond=0)
+        session = venues.open_at(line.venue, start)
+        if start + live.MINUTE + STRAGGLE <= now and session and start < session.close:
             minutes.setdefault(start, []).append(quote)
     return tuple(
         Timed(
@@ -186,7 +190,7 @@ def streamed_round(
     def ask(line: Line, when: datetime) -> tuple[Timed, ...]:
         held = bars.newest(hot, line, MINUTES)
         since = EPOCH + timedelta(seconds=held[0]) + live.MINUTE if held else EPOCH
-        return built(stream(line, since), when)
+        return built(line, stream(line, since), when)
 
     stale, _ = _asked(hot, mine, now, ask)
     refusals = sum("pacing" in words.lower() for words in stale)
