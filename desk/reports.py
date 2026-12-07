@@ -182,9 +182,8 @@ def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = 
     desk, another program."""
     if door.apart and symbol in {name.split()[0] for name in door.apart.holdings}:
         return False
-    side = {paper.DESK, paper.ZOO_CLIENT}
-    own = side if zoo and door.client in side else {door.client}
-    return client in map(str, own) and bool(ref.strip())
+    own = paper.SIDE if zoo and str(door.client) in paper.SIDE else {str(door.client)}
+    return client in own and bool(ref.strip())
 
 
 def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: object) -> Listing:

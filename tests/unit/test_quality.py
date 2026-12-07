@@ -366,6 +366,40 @@ def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Pat
     assert quality.silent_since(state, Known(State.READY, "ready"), NOW) is None
 
 
+def test_a_round_that_kept_no_line_makes_the_hover_unknown(tmp_path: Path) -> None:
+    path = seeded(tmp_path, set())
+    farm = "HMDS data farm connection is broken:ushmds"
+    ask = [
+        (
+            NOW - timedelta(minutes=m),
+            f"London: five-minute round: {k} of 13 lines kept, 0 of "
+            f"them with faults listed, {13 - k} refused by the broker ({farm}); late",
+        )
+        for m, k in ((15, 13), (10, 0), (5, 0), (0, 0))
+    ]
+    folder = tmp_path / "receipts"
+    folder.mkdir()
+    rows = [
+        json.dumps({"at": at.isoformat(), "done": [said], "missed": [], "pad": "x" * 40000})
+        for at, said in ask
+    ]
+    other = "New: five-minute round: 9 of 9 lines kept, 0 of them with faults listed, 0 refused"
+    rows.append(json.dumps({"at": NOW.isoformat(), "done": [other], "missed": []}))
+    (folder / f"{TODAY}.jsonl").write_text("".join(f"{r}\n" for r in rows), "utf-8")
+    empty = quality.emptied(tmp_path, NOW)
+    assert empty is not None and empty[0] == NOW - timedelta(minutes=10)  # since the first empty
+    said, ok = quality.hover({"live": path}, [SPY], NOW, emptied=empty)
+    assert not ok and "fresh" not in said
+    assert said == (
+        f"data quality UNKNOWN: London round kept no line since {empty[0].isoformat()}: {farm}"
+    )
+    (folder / f"{TODAY}.jsonl").write_text(f"{rows[0]}\n", "utf-8")
+    assert quality.emptied(tmp_path, NOW) is None  # a round that kept its lines
+    assert quality.hover({"live": path}, [SPY], NOW, emptied=None) == quality.hover(
+        {"live": path}, [SPY], NOW
+    )
+
+
 def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_not(
     tmp_path: Path,
 ) -> None:

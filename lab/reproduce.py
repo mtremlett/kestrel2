@@ -35,7 +35,9 @@ AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its a
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
 period, out of the market earning nothing (an author's cash that earned bills is another
-arithmetic, and its figure says so in its tolerance).
+arithmetic, and its figure says so in its tolerance). A month's bar is its last close: a line
+of monthly averages, as Shiller's is, is not an author's month-end market, and falls 47.5% under
+Faber's rule where his month-end closes fall 42.2% (1937-41: cash earned too little to matter).
 
 NOTHING IS CALLED A REPRODUCTION THAT COULD NOT BE ONE. Refused loudly: bars that miss a
 session, or hold a bar on a day that is none, from the first bar the rule is shown to the
