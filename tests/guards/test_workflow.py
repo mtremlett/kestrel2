@@ -9,9 +9,13 @@ unit tests missing, or a "check" that could be green without its steps, is red h
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
+import subprocess
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
@@ -128,3 +132,24 @@ def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
     assert check.ship("fix(keeper): x", claim, [*paths, "desk/book.py"], green, did.append) == 1
     assert check.ship("fix(keeper): x", claim, paths, red, did.append) == 1
     assert did == []  # refused: nothing committed, pushed or opened
+
+
+def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls() -> None:
+    spec = importlib.util.spec_from_file_location("unit_conftest", ROOT / "tests/unit/conftest.py")
+    assert spec is not None and spec.loader is not None
+    conftest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conftest)
+    slow = pytest.TestReport("t::slow", ("t", 1, "slow"), {}, "passed", None, "call", [], 101.0)
+    assert conftest.judged(slow, 100.0).outcome == "failed"
+    assert "101.0 s, over the unit test ceiling of 100 s" in str(slow.longrepr)
+    quick = pytest.TestReport("t::quick", ("t", 1, "quick"), {}, "passed", None, "call", [], 99.0)
+    assert conftest.judged(quick, 100.0).outcome == "passed"
+    main = subprocess.run(  # noqa: S603
+        ["git", "show", "origin/main:BUDGET.json"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    was = json.loads(main).get("max_seconds_per_unit_test", float("inf"))
+    assert was >= conftest.CEILING, f"the unit test ceiling rose: {was} -> {conftest.CEILING}"
