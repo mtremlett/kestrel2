@@ -2902,7 +2902,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
       coordinator 758 (Sun 6 Dec 13:3x, swarm rule: RUNGS idle, files free after #3434). Model: sonnet.
       {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
-- [ ] **An idle or overrun ladder worker is a named fault that frees its memory, never a stall** (O342, his Mon 7
+- [x] **An idle or overrun ladder worker is a named fault that frees its memory, never a stall** (O342, his Mon 7
       Dec 08:0x 'Yes. Fix epon'): EPON stalled from 23:52 Sun with one idle 4.3 GB worker while memory read 95%,
       and on 5 Dec from 12:51 with the tree at 0 CPU (#3380: `Yielding._end` runs as a future callback, so what it
       raises is swallowed and its slot never frees). A worker idle or past its budget is ended, its group named in
@@ -2915,6 +2915,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       pool after the kill, the set goes on, the faulted rows stamped with the fault's time; (2) 'idle' is any pool
       task ending, so a lone healthy group past 30 min is killed: a heartbeat from inside the worker, per cell;
       (3) the hung-worker test rests on timing (patience=20): a fixed clock. Each fails first, then passes.
+      Done in #3491 (298813ca, 7 Dec 19:59); its check passes on main a4578e63 (GitHub run 47907852521, and the
+      file's tests on the PC, 20:2x). Its review's two non-blocking points (one cell over 30 min reads idle; a fault
+      row over an earlier good verdict) are carded only if they block EPON (coordinator 803).
       {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge
@@ -3035,6 +3038,19 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   against main (stale facts, lengths, rules with no check); a missed week is a fault
 - [ ] Card time: median under 10 minutes and the slowest tenth under 25, measured in the
   hourly report; a week above it is a fault with its causes named
+- [ ] **A lane's inner loop takes seconds** (O352, his Mon 7 Dec 19:3x 'I need the tests to take seconds'):
+  `python check.py --changed` runs the fast check, then only the unit tests of the modules changed against
+  origin/main (`tests/unit/test_<stem>*.py`, `test_lab_<stem>*.py`), across all cores; the unit step names its
+  slowest 20 tests with their seconds, and a `BUDGET.json` ceiling on the slowest one (100 s on 7 Dec: GitHub
+  run 47907852521 read 91.6 s, `test_lab_ladder.py::test_a_run_skips_what_is_kept...`; then 74.3 s EPON files,
+  74.0 s known answers) fails the step above it, only lowered. Then RUNGS cards cut each test over 20 s, each
+  lowering the ceiling. Owner: an operator seat (check.py and BUDGET.json are guards: tightening only).
+  check: tests/guards/test_workflow.py::test_changed_runs_only_the_tests_of_the_changed_modules
+- [ ] **A lane ships in one command** (O352, his 'I need commits to be easy'): `python check.py --ship "<title>"`
+  runs `--changed`, refuses red, commits only the paths changed against origin/main, refuses any path outside
+  the session's Claim, pushes with its errors shown, and opens the PR with its Claim line and the `train`
+  label; the runner's lane brief names it as the one way to ship. Owner: an operator seat, then runner ops
+  for the brief. check: tests/guards/test_workflow.py::test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
 - [ ] Q1 each paper day's expected result against the real one, the gap tracked
