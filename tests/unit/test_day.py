@@ -691,3 +691,29 @@ def test_the_evenings_36_zoo_refusals_replayed_each_send_one_share(
     assert [(a.filled, a.blocker, a.reason) for a in answers] == [
         (1, None, None)
     ] * paper.MAX_ORDERS
+
+
+def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """money-thirds-backtest: day.run hands restop the bars before the day, the room, the day's
+    answers and its decision session, as the round does: a holding bought at 40, its stop 36
+    (R 4), sells a third at the open after a close at 44 or more, dated the session it closed,
+    never on the day's own close; the rest's stop is raised to the buy price."""
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    line, bars = _line("T", [40] * 21 + [45, 45])
+    archive = {line: bars, YARDSTICK: MARKET[YARDSTICK]}
+    broker, buy = Pretend(archive, {}), "20250204-bollinger-T"
+    broker.open(DAYS[20])
+    book.record_rates(tmp_path, DAYS[20], {"GBP": Decimal(1)})
+    order = Order(buy, line, 9, Decimal(40), Decimal(1), Decimal(36), session=DAYS[19])
+    book.send(tmp_path, broker, order, FIVE)
+    held = []
+    for on in DAYS[20:]:
+        broker.open(on) if on > DAYS[20] else None
+        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
+        day.run(tmp_path, archive, broker, FIVE, on, {"GBP": Decimal(1)})
+        held.append(book.positions(tmp_path)["T"])
+    assert held == [9, 9, 6], "a third not sold at +1R, or sold on the day's own close"
+    assert f"{buy}-tp1-d{DAYS[21]:%Y%m%d}" in [f.order_id for f in book.fills(tmp_path)]
+    assert broker.resting_stops()["T"] == (6, Decimal(40)), "the rest's stop not at the buy"

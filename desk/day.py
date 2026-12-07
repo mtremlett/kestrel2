@@ -82,13 +82,15 @@ def run(
     strangers: bool = False,
 ) -> Record:
     """A whole day from the data saved by its end, the day's own bars in it: its orders are
-    decided on the bars before the day alone, each stop is moved under its fill (restop), and
-    then its record is published."""
-    before = day - timedelta(days=1)
+    decided on the bars before the day alone; then, as the rounds do (canon B2), each stop is moved
+    under its fill and trailed, and each holding's thirds sold at 1R and 2R (restop), judged on the
+    same bars, dated their newest session and counted in the day's one cap; then its record."""
+    before, placed = day - timedelta(days=1), list[book.Sent]()
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens)
-    restop.move(root, broker, archive)  #: each fill's stop, under the fill (R-RUNNER-220)
+    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens, step=placed)
+    last = max((bars[-1].day for bars in seen.values() if bars), default=before)
+    restop.move(root, broker, archive, seen, settings, placed, last)
     return publish(root, archive, broker, settings, day)
 
 
