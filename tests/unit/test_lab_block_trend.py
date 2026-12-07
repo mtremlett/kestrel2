@@ -68,6 +68,9 @@ GOLDEN: tuple[tuple[str, Params], ...] = (
     ("rsi_cross_under", {"n": 14, "pct": 50}),
     ("rsi_at_or_under", {"n": 14, "pct": 40}),
     ("close_reclaims_ema", {"n": 50, "fast": 10}),
+    #: his SUPER_TREND's centre: 'jumpy 332' closes at 139 exactly on its upper band (bar 24)
+    ("supertrend_up", {"n": 14, "mult": Decimal("2.5")}),
+    ("supertrend_down", {"n": 14, "mult": Decimal("2.5")}),
 )
 
 

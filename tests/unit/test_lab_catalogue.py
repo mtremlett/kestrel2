@@ -76,6 +76,7 @@ PINNED: dict[str, str] = {
     "raschke_swing": "a90ea8d722dbccf4",
     "rsi_momentum_ema": "463765bc097330a3",
     "rsi_trend_50": "ef1c8ac7e9b5c824",
+    "super_trend": "86bdc1836ffa17bd",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -136,9 +137,9 @@ HIS_TREND = (
 )
 
 
-#: His breakout rows; KELTNER_BREAKOUT waits for a block of an average plus `mult` true ranges,
-#: SUPER_TREND for the fast engine sure of its bands at all his settings (14 and 2.5 is not).
-HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout")
+#: His breakout rows; KELTNER_BREAKOUT waits for a block of an average plus `mult` true ranges
+#: and BB_SQUEEZE_BREAKOUT's k for a `k` on its block, both in `lab.blocks`' one list.
+HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout", "super_trend")
 
 
 def test_his_six_trend_rows_trade_their_cases() -> None:

@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, book_parts2, halt, orders
+from desk import book, book_parts, book_parts2, day, halt, orders
 from desk.broker import Broker, Crash, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -629,16 +629,29 @@ class _Gapped:
         return ()
 
 
+def _into(told: list[str], *words: str) -> None:
+    told.extend(words)
+
+
+def _stood_down(root: Path, stub: Broker, tell: Callable[..., None]) -> None:
+    day._stand_down(root, {line: () for line in SIX}, stub, Settings(Decimal(1000)), tell)
+
+
+@pytest.mark.parametrize("caller", ["collect", "stand_down"])
 @pytest.mark.parametrize(("price", "stands_down"), [(45, False), (44, True)])
-def test_a_stop_filled_past_its_level_beyond_the_gap_loss_stands_the_desk_down_at_collect(
-    tmp_path: Path, price: int, stands_down: bool
+def test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller(
+    tmp_path: Path, caller: str, price: int, stands_down: bool
 ) -> None:
     buy = Fill("1.1.01", "o-1", "A", 10, Decimal(50), MON)
     sale = Fill("2.1.01", "o-1-stop", "A", -10, Decimal(price), TUE)  #: limit 5% of 1,000 = 50
     told: list[str] = []
     book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
     stub: Broker = _Gapped(buy, sale)  # type: ignore[assignment]  # a stub broker
-    book.collect(tmp_path, stub, SIX, Settings(Decimal(1000)), lambda *w: told.extend(w))
+    tell = partial(_into, told)
+    if caller == "collect":
+        book.collect(tmp_path, stub, SIX, Settings(Decimal(1000)), tell)
+    else:
+        _stood_down(tmp_path, stub, tell)
     assert bool(halt.in_force(tmp_path)) is stands_down and bool(told) is stands_down
 
 

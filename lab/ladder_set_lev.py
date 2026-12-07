@@ -26,7 +26,7 @@ TREND = (
 
 
 def leveraged(lines: Sequence[Line]) -> tuple[Line, ...]:
-    """The lines that make more than their market's daily move."""
+    """The lines that make more than their market's daily move, long or inverse (its magnitude)."""
     return tuple(line for line in lines if line.leverage > 1)
 
 
