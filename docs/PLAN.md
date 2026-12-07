@@ -798,7 +798,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       kept; every other line's money is counted. Also judge "a line with no bar this round is named once and every other
       line trades" (BROKEN in 2 worlds, first world 31, same night): this fault or its own; if its own, say so and stop.
       Opus blind review (money path).
-      {id: money-fill-no-rate; files: desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book}
+      REST (#3480 landed the book half; coordinator 797, 7 Dec): `desk/day.py` publish and `desk/day_parts.py` still count
+      the owed fill (`counted`, `dealt` beside `worth`): the day's record is withheld while `book._rate_owed` is non-empty,
+      and the owed fill is named to him once. Opus blind review (money path).
+      {id: money-fill-no-rate; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it}
 - [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
       SimCity's 20-world night on 1d8773f3 (17:01 UTC) was RED in world 5 only: one_line_prices drew its no-bar and bad-price
       nights on Easter Monday 2020 and 3 May 2021, London shut, the US open: no sterling line to hurt, read as a broken promise.
@@ -2808,7 +2811,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
-      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_stress.py::test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones}
+      REST (#3419 landed the THIN half; coordinator 797, 7 Dec): the limit's denominator, capital / holdings in `lab/stress.py`
+      `judge`, so a line's gap past its own share can fail; the golden stress row moves, its plain-English reason in DECISIONS (B5).
+      {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-regime-graded; check: tests/unit/test_lab_stress.py::test_the_gap_limit_is_capital_over_holdings_so_a_gap_past_a_lines_share_fails}
 - [x] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
       'not run' branch is dead while EASED. Model: sonnet.
@@ -2821,7 +2826,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       "probability of overfitting" is blind to selection (52% of noise cells picked as first-rung passes pass it);
       luck and deflated already correct for selection (B6), so name it stretch consistency, one claim fewer, and purge
       a trade only where its split cuts it (7.8% of trades thrown away today). Model: sonnet.
-      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_cpcv.py::test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample}
+      REST (#3428 landed the purge per split; coordinator 797, 7 Dec): name the figure stretch consistency and drop the
+      'probability of overfitting' claim (`Crossed.overfit`, the reason's words, the golden cpcv reasons; the manifest line waits for its hub).
+      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-stress-bites; check: tests/unit/test_lab_rung_cpcv.py::test_cpcv_names_stretch_consistency_never_a_probability_of_overfitting}
 - [x] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
       window answer, not `graded` (a true t=3 edge over 60 trades fails 192 of 300 runs); the `regime` rung asks up
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
