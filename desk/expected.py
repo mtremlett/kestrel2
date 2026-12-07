@@ -16,7 +16,7 @@ from desk import book, day
 from desk.book_parts import keep
 from desk.broker import Pretend
 from desk.lines import Line
-from desk.orders import Settings, is_zoo
+from desk.orders import Settings
 from desk.store import Bar
 
 
@@ -28,32 +28,29 @@ def lived(
     rates: Mapping[str, Decimal],
 ) -> day.Record:
     """The record the engine expected of the day `on`, the real folder `root` only read: a scratch
-    folder is given the ledger's fills, stop levels, records and rates from before the day; the
-    pretend broker holds what that ledger holds, each line under the stop its newest buy rested;
-    then the day is run whole (day.run) on the same bars, settings and rates."""
+    folder is given the ledger's fills, records and rates from before the day, and the day is run
+    whole (day.run) at the pretend broker on the same bars, settings and rates. A day that opens
+    holding lines is refused, named: the desk keeps each buy's stop undated (book.levels, a
+    history that moves), so the stop resting at that day's open is not known, and a day lived
+    under a later stop, or none, would be a guess."""
     with TemporaryDirectory() as scratch:
         again = Path(scratch) / root.name
+        _before(root, again, on)
+        if held := sorted(book.positions(again)):
+            words = f"{on}: opens holding {held}, whose stops as they rested then are not kept"
+            raise NotImplementedError(words)
         broker = Pretend(archive, {})
-        _before(root, again, on, broker)
         broker.open(on)
         return day.run(again, archive, broker, settings, on, rates)
 
 
-def _before(root: Path, lived: Path, on: date, broker: Pretend) -> None:
-    """The ledger as it stood when the day opened, in `lived` and at the broker."""
+def _before(root: Path, lived: Path, on: date) -> None:
+    """The ledger, records and rates as they stood when the day opened, in `lived`."""
     fills = [fill for fill in book.fills(root) if fill.day < on]
     #: the real broker's ids kept apart from the ones the pretend broker gives from X00001
     book._record(lived, [replace(fill, execution_id=f"real-{fill.execution_id}") for fill in fills])
-    kept = book.levels(root)
-    levels = {f"{f.order_id}-stop": f for f in fills if f.quantity > 0}
-    keep(lived / book.STOPS, [book.LEVELS, *((k, v) for k, v in kept.items() if k in levels)])
     rows = [day._row(record) for record in day.records(root) if record.day < on]
     keep(lived / day.RECORDS, [day.HEADER, *rows])
     for (rated, currency), rate in sorted(book.rates_kept(root).items()):
         if rated < on:
             book.record_rates(lived, rated, {currency: rate})
-    newest = {levels[k].symbol: k for k in levels if k in kept}  #: fills in the order made
-    for symbol, shares in book.positions(lived).items():
-        broker.inject(symbol, shares)
-        if shares > 0 and symbol in newest:
-            broker.put_stop_back(symbol, kept[newest[symbol]], is_zoo(newest[symbol]))
