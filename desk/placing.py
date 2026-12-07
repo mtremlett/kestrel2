@@ -273,7 +273,7 @@ class Paper:
         if not kill.drilled(self._root, now.date()):
             why = f"the kill switch was not drilled in the last {kill.DRILL_DAYS} days"
             raise Refused(f"{order.order_id}: not sent, {why}")
-        clearance.require(self._root, now, order.order_id)
+        clearance.require(self._root, now, order.order_id, order.line.symbol)
         if not (known := gateway.known(now, door=self._door)):
             raise Disconnected(f"{order.order_id}: not sent, {known.words}")
         return listed, new

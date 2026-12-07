@@ -41,6 +41,7 @@ from desk import (
     running_notes,
     venues,
 )
+from desk.clearance import Check
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
@@ -183,7 +184,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     line = capsys.readouterr().out
     assert line.startswith("PREFLIGHT Mon 16 Nov: NOT READY. his phone: ValueError: no TELEGRAM")
     assert "the kill switch: ValueError: the kill switch is on, pulled at" in line
-    assert "the paper account: ValueError: it is not the desk's book: IITU" in line
+    assert "the paper account: it is the desk's book, but IITU parked alone" in line
     assert ". Ready: the email: no SMTP_ setting, his phone alone; the Gateway: it answered" in line
     assert "prices: 22 lines to trade on; the pound" in line
 
@@ -259,7 +260,7 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     assert code == 1 and line.startswith("REHEARSAL NO-GO: New York's round of orders was not")
     for said in ("FILLED, the markets shut: ['20261113-bollinger", "account is not as found"):
         assert said in line
-    assert "The paper account is not the desk's book, so no order goes." in line
+    assert "The paper account differs from the desk's book on IITU: those lines are parked" in line
     # orders of the desk's own still working at its end are cancelled, and named: NO-GO
     code, line = rehearse(4, _2200={tp.ACCOUNT: tp.WORKING, tp.CANCELS: tp.GONE})
     assert code == 1 and "not as found; left working, now cancelled: ('a', 'f')" in line
@@ -510,3 +511,26 @@ def test_the_paper_capital_is_his_pot_of_234000() -> None:
     """His ruling of 4 Dec (DECISIONS, O233): the paper desk trades his pot, 234,000 pounds."""
     assert Decimal(234_000) == command.CAPITAL
     assert Decimal(9_360) == command.CAPITAL * Settings(command.CAPITAL).day_loss
+
+
+def test_the_preflight_parks_a_line_the_account_differs_on_and_stops_only_for_a_stranger(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """7 Dec, VHYG stopped the 07:15 preflight (and every other line with it): one line's
+    difference is named, parked alone, and the preflight goes on; an order of anyone else's, the
+    account's fault, is still NOT READY."""
+    door = paper.Door(paper.DESK)
+    line = "VHYG: the desk's own stop resting at the broker is for 25, the desk's book 24"
+    stranger = f"VHYG: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
+    for found in ((line,), (line, stranger)):
+        monkeypatch.setattr(clearance, "check", lambda *_, f=found: Check(MON, f))
+        if found == (line,):
+            assert (
+                command._account(tmp_path, MON, door)
+                == "it is the desk's book, but VHYG parked alone"
+            )
+        else:
+            with pytest.raises(
+                ValueError, match="it is not the desk's book: VHYG: an order resting"
+            ):
+                command._account(tmp_path, MON, door)

@@ -590,6 +590,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a ramp measured against the paper port (4002) allows, every request counted with its error codes; a pacing
       refusal halves the rate. Measured on a trading day, never guessed. Not on EPON's gate
       {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: data-ibkr-capacity; waits: 2026-12-10; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
+- [ ] **The keeper's five-minute round and the minute round never share a gateway client id** (coordinator 785,
+      Mon 7 Dec, a trading day): both open the paper gateway as `live.CLIENT` 226 (`keeper.keep` through
+      `live.ibkr`, `keeper --live` through `live.minutes`), so when they overlap, or a minute round hangs on its
+      socket, the other is refused '326: client id already in use': 08:03-09:05 London's five-minute round kept 0
+      of 13 lines and keeper-live halted. Each job that talks to the gateway takes its own id from the one table in
+      `desk/live.py` (beside 222-229), and a test reads every caller's id and refuses two alike. Model: sonnet.
+      {id: data-keeper-own-client; files: desk/live.py, desk/keeper.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_every_job_that_talks_to_the_gateway_has_its_own_client_id}
 - [x] **A free collector, started now, before anything uses it:** once a day, about 300 calls
       across the free tiers he already has, each response kept raw and timestamped: a US
       second opinion on every bar (Massive's whole-market daily), a third (Tiingo), a rotating
@@ -774,6 +781,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       total (`day_zoo._zoo_full`) refuses alike; the record names the line (NO_RATE_OWED) and withholds that day's profit. Never a default rate. Opus blind review (money path).
       {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md;
       check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
+- [ ] **A fill on a day with no rate never stops the book** (coordinator 783, deep RED 7 Dec 04:28 on aaaf42e1; O302's
+      twin, pattern 20). SimCity's world 35 stopped on day 35: "X00020: no USD rate kept for 2019-07-05": `desk/book.py`'s
+      fill pricing raises when a fill lands on a day its currency has no kept rate, and since the fill stays in the ledger
+      every later day is refused too. money-no-rate-held fixed the gate and the record; the book is the third place. The
+      fill is booked in its own currency, named once as owed (no pounds, no default rate) and priced the day its rate is
+      kept; every other line's money is counted. Also judge "a line with no bar this round is named once and every other
+      line trades" (BROKEN in 2 worlds, first world 31, same night): this fault or its own; if its own, say so and stop.
+      Opus blind review (money path).
+      {id: money-fill-no-rate; files: desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book}
 - [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
       SimCity's 20-world night on 1d8773f3 (17:01 UTC) was RED in world 5 only: one_line_prices drew its no-bar and bad-price
       nights on Easter Monday 2020 and 3 May 2021, London shut, the US open: no sterling line to hurt, read as a broken promise.
@@ -1809,6 +1825,13 @@ his PC with the desk's own client id (222), never 4001.
       MONEY's book, restop and day modules, and desk/conformance_parts.py. Re-carded (coordinator 644, 5 Dec 03:4x, on K1 03:30 and test_an_open_box_names_only_files_its_lane_may_change): book.py, restop.py and day.py are MONEY's, so the per-side share counts in MONEY's book ride MONEY's open box zoo-own-side and this box waits on it; it claims desk/conformance_parts.py, its own. A6 blind review (money path)
       Claim lent (coordinator 718, 5 Dec 15:5x): desk/placing.py goes to T0 paper-pending-cancel-waits (PAPER has 2 slots); it returns here when that box ticks (runner ops 728: `after:` it; placing.py is in 3 open PAPER boxes of 2 slots until then, so K1 names it). Returned (runner ops 745, 6 Dec 05:4x): paper-pending-cancel-waits ticked (#3405).
       {id: paper-conformance-beside-zoo; waits: 2026-12-10; after: zoo-own-side, paper-pending-cancel-waits; files: desk/placing.py, desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+- [x] **One line's account difference never stops the desk** (coordinator 783, Mon 7 Dec 07:15 preflight NOT READY; pattern
+      20, third time: 24 Nov VHYG, 4 Dec 12:31 IDTL, 7 Dec VHYG). `desk/running.py`'s day check refuses EVERY order when
+      the paper account differs from the desk's book on one line ("so no order goes"). After the desk's own put-right, a
+      line the check still names is refused alone, named once with the check's words; every other line's round goes.
+      Never a symbol special case; the check's per-line findings typed, not text. Opus blind review (money path).
+      Built by chat 505's order (his Mon 7 Dec 07:3x "Fix at root now ... I approve"; the token governor allowed no PAPER session). Claim widened to desk/command.py (the preflight, where 07:15 failed), desk/placing.py (the one door that asks `clearance.require`, now with the order's line) and tests/unit/test_command.py, test_placing.py: the preflight and the order door refused every line too. The desk's own waiting order (a market buy of 1, PreSubmitted) is consistent when its resting stop is sized for it (VHYG: stop 25, book 24), named nowhere; a still-named line is parked alone by `clearance.line_of`; only an order not the desk's own (`account_wide`) stops all.
+      {id: paper-one-line-account; files: desk/running.py, desk/clearance.py, desk/command.py, desk/placing.py, tests/unit/test_running.py, tests/unit/test_clearance.py, tests/unit/test_command.py, docs/PLAN.md; check: tests/unit/test_running.py::test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       conformance-london runs today FAILED 'the emergency rule: IB1T trades at 4.0324, at or under the stop of
       4.109940': `plan` sizes the buy's stop from the session-before close while IB1T trades 12% under it, so the
@@ -2035,7 +2058,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
+- [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
       so the engine parity test ran 55 to 84 s on GitHub and its 80 s bound reddens PRs that never touched it. The
@@ -2814,7 +2837,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       it: the edge reaches INCUBATE or PASS, the noise stays FAIL. Tokens on it rank with the gating five (his 10:5x).
       Model: opus, blind review. Held behind the gating boxes so it judges the repaired ladder.
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [ ] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
+- [x] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
       "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ...
       make sure the tests reflect this and are not too strict ... do it right, with tests ... telegram me when done"). A ladder
       set `power` (lab/power.py, one module, registered in the lane's manifest as every new module is) judges CONTROLS through the whole ladder as EPON
@@ -2847,6 +2870,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the market hole cuts are left out, each named, and the rest judged; an unnamed hole still refuses. Carded by
       coordinator 758 (Sun 6 Dec 13:3x, swarm rule: RUNGS idle, files free after #3434). Model: sonnet.
       {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
+- [ ] **An idle or overrun ladder worker is a named fault that frees its memory, never a stall** (O342, his Mon 7
+      Dec 08:0x 'Yes. Fix epon'): EPON stalled from 23:52 Sun with one idle 4.3 GB worker while memory read 95%,
+      and on 5 Dec from 12:51 with the tree at 0 CPU (#3380: `Yielding._end` runs as a future callback, so what it
+      raises is swallowed and its slot never frees). A worker idle or past its budget is ended, its group named in
+      the set's table as a fault, its memory freed, and the set goes on (pattern 20); never a longer timeout. A
+      planted hung worker and a planted raising end each give the set's end with the group named. A pass the runner
+      suspended to yield memory to a trading job (runner 4d23ea1, O342 (3): at most one desk-day or conformance
+      run) is paused, never idle: its clock stops while suspended. Model: sonnet, Opus blind review.
+      {id: rungs-pool-idle-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_planted_hung_worker_ends_the_set_naming_its_group}
 
 ## Phase 5 — the edge
 

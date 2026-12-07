@@ -204,7 +204,9 @@ def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
     desk, _ = _desk(tmp_path)
     seen = Mock()
     monkeypatch.setattr(book, "collect", seen)
-    monkeypatch.setattr(clearance, "check", lambda *_: Mock(found=("a stranger",)))
+    monkeypatch.setattr(
+        clearance, "check", lambda *_: Mock(found=(f"a stranger, {clearance.NOT_OURS}",))
+    )
     monkeypatch.setattr(running, "recover", lambda *args: (args[-1](), ("put right",))[1])
     broker = Mock()
     running._collect(desk, broker, MON)  # the step's own ledger read
@@ -466,3 +468,19 @@ def test_the_fixtures_buys_clear_twice_their_round_trip_cost() -> None:
     """The fixtures' dip gives a buy a real expected gain: no fixture buy is flagged thin."""
     order = Order(ID, IITU, 26, Decimal(36), Decimal(1), Decimal("32.4"))
     assert not orders.thin(order, orders.expected_gain(DIP, order))
+
+
+def test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """7 Dec 07:15, VHYG: one line's difference refused every order. It is named once with the
+    check's words and parked; the day's check is clean enough for the rest (_clean), the line's
+    own orders are refused at the door (clearance.require); anyone else's order still stops all."""
+    desk, _ = _desk(tmp_path)
+    mine = "IITU: the desk's own stop resting at the broker is for 25, the desk's book 24"
+    strange = f"IITU: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
+    monkeypatch.setattr(running, "recover", lambda *_: ())
+    for found, goes in (((mine,), True), ((mine, strange), False)):
+        monkeypatch.setattr(clearance, "check", lambda *_, f=found: Mock(found=f))
+        assert running._clean(desk, Mock(), LISTED, MON) is goes
+    assert running_notes.notes(tmp_path)[0].words.startswith("The paper account differs")
