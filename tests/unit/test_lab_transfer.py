@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from test_lab_sweep import BAE, _keep
 
 from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
-from lab import batch, history_bars, ladder_parts, rung, sweep, transfer
+from lab import batch, cell, history_bars, ladder_parts, rung, sweep, transfer
 from lab.rung import Answer, Verdict
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
@@ -61,7 +61,7 @@ def test_a_rule_with_only_its_published_setting_is_scored_as_published_on_every_
     assert transfer.counts(done, 2).startswith("grid transfer study PRE-REVIEW: 2 lines, 10 scores")
 
 
-def test_the_command_writes_the_labelled_page_and_data_and_a_second_run_gives_the_same(
+def test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     homes: list[Path] = []
@@ -75,15 +75,23 @@ def test_the_command_writes_the_labelled_page_and_data_and_a_second_run_gives_th
     for line, lift in ((BAE, 0), (other, 5)):
         _keep(tmp_path / "store", line, lift)
     argv = [str(tmp_path / "store"), str(tmp_path / "kept"), str(tmp_path)]
-    transfer.main(argv)
+    noon = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    transfer.main(argv, lambda: noon)
     assert homes == [tmp_path.resolve()]  # the pound from the one door, the data folder
     first = (tmp_path / transfer.FOLDER / "grid-transfer.json").read_text(encoding="utf-8")
     held = len(bars.daily(tmp_path / bars.LIVE, BAE))  # the CSV holds one bar more, never read
     assert {row["bars"] for row in batch.rows(sweep.journal(tmp_path / "kept", BAE))} == {held}
-    transfer.main(argv)
+    transfer.main(argv, lambda: noon)
     sets = tmp_path / transfer.FOLDER
     assert (sets / "grid-transfer.json").read_text(encoding="utf-8") == first
-    assert transfer.LABEL in (sets / "grid-transfer.md").read_text(encoding="utf-8")
+    stamp = json.loads(first)
+    code = cell.code_version(module="lab.transfer")
+    assert (stamp["made"], stamp["code"]) == (noon.isoformat(), code) and len(stamp["run"]) == 64
+    page = (sets / "grid-transfer.md").read_text(encoding="utf-8")
+    assert transfer.LABEL in page and all(f in page for f in (noon.isoformat(), code, stamp["run"]))
+    transfer.main(argv, lambda: datetime(2026, 12, 8, tzinfo=UTC))  #: a day on: a new day and run
+    later = json.loads((sets / "grid-transfer.json").read_text(encoding="utf-8"))
+    assert later["made"].startswith("2026-12-08") and later["run"] != stamp["run"]
     assert len(json.loads(first)["rows"]) == len(strategy.STRATEGIES) * 2
     assert (
         capsys.readouterr()

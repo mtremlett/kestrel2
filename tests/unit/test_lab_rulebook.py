@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import sys
+from collections.abc import Iterator
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -34,11 +35,6 @@ def test_the_book_has_the_five_and_a_planted_files_rules_and_refuses_the_unknown
     importlib.invalidate_caches()
     book = rulebook.rules(tmp_path)
     assert set(book) == {*STRATEGIES, *VARIANTS, "planted_rule", *rulebook.specs()}
-    clash = next(iter(VARIANTS))
-    (tmp_path / "eponymous_clash.py").write_text(PLANTED.replace("planted_rule", clash))
-    with pytest.raises(ValueError, match="named twice"):
-        rulebook.eponymous(tmp_path)
-    (tmp_path / "eponymous_clash.py").unlink()
     assert rulebook.rule("planted_rule", tmp_path) is STRATEGIES["breakout_20_10"]
     with pytest.raises(ValueError, match="no strategy is called 'best_ever'"):
         rulebook.rule("best_ever", tmp_path)
@@ -47,6 +43,33 @@ def test_the_book_has_the_five_and_a_planted_files_rules_and_refuses_the_unknown
     assert Cell("planted_rule", line, day, day).strategy == "planted_rule"
     with pytest.raises(ValueError, match="no strategy"):
         Cell("best_ever", line, day, day)
+
+
+def test_a_thousand_rule_lookups_glob_the_eponymous_folder_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-RUNGS-64: the rule files are read once per folder per process, not on every `rule()`
+    (EPON's pre-flight globbed 650,000 times); a second folder is read on its own, its clash
+    refused."""
+    one, two, globbed, real = tmp_path / "one", tmp_path / "two", [0], Path.glob
+
+    def counted(folder: Path, pattern: str) -> Iterator[Path]:
+        globbed[0] += 1
+        return real(folder, pattern)
+
+    for folder, name in ((one, "planted_once"), (two, next(iter(VARIANTS)))):
+        folder.mkdir()
+        (folder / f"eponymous_{folder.name}.py").write_text(PLANTED.replace("planted_rule", name))
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(one), str(two)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))  #: the planted files leave no trace
+    monkeypatch.setattr(Path, "glob", counted)
+    importlib.invalidate_caches()
+    assert all(
+        rulebook.rule("planted_once", one) is STRATEGIES["breakout_20_10"] for _ in range(1000)
+    )
+    assert globbed[0] == 1, f"the folder globbed {globbed[0]} times for a thousand lookups"
+    with pytest.raises(ValueError, match="named twice"):
+        rulebook.eponymous(two)
 
 
 def test_the_catalogue_names_rules_each_proven_and_a_row_without_python_is_served(

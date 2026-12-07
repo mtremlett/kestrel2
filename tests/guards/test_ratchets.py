@@ -460,3 +460,34 @@ def test_every_new_ruling_names_its_check() -> None:
         "(a test that fails if the ruling is broken), `Check: gate: <box-id>` (a docs/PLAN.md "
         "box the runner holds work behind) or `Check: drive: <name>` (a runner drive)."
     )
+
+
+#: a check switched off on one line: a lint rule, a type error, or coverage left out (G2)
+SUPPRESS = re.compile(r"#\s*(noqa\b|type:\s*ignore\b|pragma:\s*no cover\b)")
+#: a lint suppression that names its rules and says why after a dash
+REASONED = re.compile(r"#\s*noqa:\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*\s+-\s*\S")
+
+
+def _suppressions(source: str) -> list[int]:
+    """Each line that switches a check off: `# noqa`, `# type: ignore`, `# pragma: no cover`."""
+    return [n for n, line in enumerate(source.splitlines(), 1) if SUPPRESS.search(line)]
+
+
+def _reasonless(source: str) -> list[int]:
+    """Each suppressing line with no reason on it: anything but a noqa naming its rules - why."""
+    lines = source.splitlines()
+    return [n for n in _suppressions(source) if not REASONED.search(lines[n - 1])]
+
+
+def test_suppressions_never_rise_and_never_without_a_reason() -> None:
+    """G2: A CHECK SWITCHED OFF IS A CHECK NOBODY RUNS. Each `# noqa`, `# type: ignore` or
+    `# pragma: no cover` in desk/ and lab/ hides one finding from the gates; a change may remove
+    them, never add to them, and the ones without a reason on their line only fall."""
+    for measure, what in ((_suppressions, "suppressions"), (_reasonless, "reasonless ones")):
+        before, now = _count(_base(), measure), _count_tree(measure)
+        grown = {p: (before.get(p, 0), n) for p, n in now.items() if n > before.get(p, 0)}
+        assert sum(now.values()) <= sum(before.values()), (
+            f"{what} rise from {sum(before.values())} on main to {sum(now.values())}; files "
+            f"that grew (main, now): {grown}. Fix the finding instead of switching its check "
+            "off; a suppression that must stay names its rules and why: `# noqa: S603 - why`."
+        )
