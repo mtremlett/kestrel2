@@ -701,7 +701,7 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(
     (R 4), sells a third at the open after a close at 44 or more, dated the session it closed,
     never on the day's own close; the rest's stop is raised to the buy price."""
     monkeypatch.setattr(day, "trade", lambda *_, **__: ())
-    line, bars = _line("T", [40] * 21 + [45, 45])
+    line, bars = _line("T", [*[40] * 21, 45, 45])
     archive = {line: bars, YARDSTICK: MARKET[YARDSTICK]}
     broker, buy = Pretend(archive, {}), "20250204-bollinger-T"
     broker.open(DAYS[20])
