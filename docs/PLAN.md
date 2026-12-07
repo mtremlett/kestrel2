@@ -1574,7 +1574,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       orders split. Gate: the book's fills live in their own module
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
-- [ ] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
+- [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       `risk.event_limit(events)` gives the refusal's words for a non-empty tuple of named events, None for none.
       Gate, written first
       {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
