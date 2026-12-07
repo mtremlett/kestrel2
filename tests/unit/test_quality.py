@@ -379,7 +379,10 @@ def test_a_round_that_kept_no_line_makes_the_hover_unknown(tmp_path: Path) -> No
     ]
     folder = tmp_path / "receipts"
     folder.mkdir()
-    rows = [json.dumps({"at": at.isoformat(), "done": [said], "missed": []}) for at, said in ask]
+    rows = [
+        json.dumps({"at": at.isoformat(), "done": [said], "missed": [], "pad": "x" * 40000})
+        for at, said in ask
+    ]
     other = "New: five-minute round: 9 of 9 lines kept, 0 of them with faults listed, 0 refused"
     rows.append(json.dumps({"at": NOW.isoformat(), "done": [other], "missed": []}))
     (folder / f"{TODAY}.jsonl").write_text("".join(f"{r}\n" for r in rows), "utf-8")

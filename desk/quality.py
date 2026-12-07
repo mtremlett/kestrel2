@@ -25,7 +25,7 @@ from typing import NamedTuple, cast
 from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
 from desk.bars import Source
 from desk.gateway import Known
-from desk.keeper_receipt import RECEIPTS, _tail
+from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Bar, Refused
@@ -526,12 +526,14 @@ BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
 FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
 
 
-def _rounds(home: Path) -> dict[str, list[tuple[datetime, int, str]]]:
-    """Each venue's five-minute rounds in the newest keeper receipt: when, lines kept, the broker's
-    words. A round line in words it cannot read is a fault."""
+def emptied(home: Path, now: datetime) -> Emptied | None:
+    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
+    such venue if several), and when its run of empty rounds began; None when every venue's newest
+    round kept lines or none ran within FRESH. The day's file is streamed whole, so the run's start
+    is never cut by a window; a round line in words it cannot read is a fault."""
     days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
-    seen: dict[str, list[tuple[datetime, int, str]]] = {}
-    for row in _tail(days[0]).decode("utf-8").splitlines() if days else []:
+    state: dict[str, tuple[datetime, int, str, datetime]] = {}  # newest round and its run's start
+    for row in days[0].open(encoding="utf-8") if days else []:
         try:
             call = json.loads(row)
         except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
@@ -541,25 +543,13 @@ def _rounds(home: Path) -> dict[str, list[tuple[datetime, int, str]]]:
             if (m := ROUND.match(words)) is None:
                 raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
             why = BROKER_WORDS.search(words)
-            seen.setdefault(m[1], []).append((at, int(m[2]), why[1] if why else words))
-    return seen
-
-
-def emptied(home: Path, now: datetime) -> Emptied | None:
-    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
-    such venue if several), and when its run of empty rounds began; None when every venue's newest
-    round kept lines or none ran within FRESH."""
-    found = []
-    for venue, rounds in _rounds(home).items():
-        newest = max(rounds)
-        if now - newest[0] > FRESH or newest[1]:
-            continue
-        began = newest[0]
-        for at, kept, _ in sorted(rounds, reverse=True):
-            if kept:
-                break
-            began = at
-        found.append(Emptied(began, venue, newest[2]))
+            run = state[m[1]][3] if m[1] in state and not int(m[2]) and not state[m[1]][1] else at
+            state[m[1]] = (at, int(m[2]), why[1] if why else words, run)
+    found = [
+        Emptied(run, venue, said)
+        for venue, (at, kept, said, run) in state.items()
+        if not kept and now - at <= FRESH
+    ]
     return max(found, key=lambda e: e.since) if found else None
 
 
