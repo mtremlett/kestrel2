@@ -20,11 +20,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
 from desk.bars import Source
 from desk.gateway import Known
+from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Bar, Refused
@@ -512,20 +513,65 @@ def silent_since(state: Path, broker: Known, now: datetime) -> datetime | None:
     return datetime.fromisoformat(held) if held else now
 
 
+class Emptied(NamedTuple):
+    """A venue whose five-minute round kept no line: since when, and the broker's words."""
+
+    since: datetime
+    venue: str
+    why: str
+
+
+ROUND = re.compile(r"(\w+): five-minute round: (\d+) of \d+ lines kept")
+BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
+FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
+
+
+def emptied(home: Path, now: datetime) -> Emptied | None:
+    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
+    such venue if several), and when its run of empty rounds began; None when every venue's newest
+    round kept lines or none ran within FRESH. The day's file is streamed whole, so the run's start
+    is never cut by a window; a round line in words it cannot read is a fault."""
+    days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
+    state: dict[str, tuple[datetime, int, str, datetime]] = {}  # newest round and its run's start
+    for row in days[0].open(encoding="utf-8") if days else []:
+        try:
+            call = json.loads(row)
+        except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
+            continue
+        at = datetime.fromisoformat(call["at"])
+        for words in (w for w in call["done"] if "five-minute round" in w):
+            if (m := ROUND.match(words)) is None:
+                raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
+            why = BROKER_WORDS.search(words)
+            run = state[m[1]][3] if m[1] in state and not int(m[2]) and not state[m[1]][1] else at
+            state[m[1]] = (at, int(m[2]), why[1] if why else words, run)
+    found = [
+        Emptied(run, venue, said)
+        for venue, (at, kept, said, run) in state.items()
+        if not kept and now - at <= FRESH
+    ]
+    return max(found, key=lambda e: e.since) if found else None
+
+
 def hover(
     paths: dict[str, Path],
     lines: Iterable[Line],
     now: datetime,
     broker: Known | None = None,
     since: datetime | None = None,
+    emptied: Emptied | None = None,
 ) -> tuple[str, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
     saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
     whether it is green: every golden line fresh at every span its venue supplies. When the broker
-    could not be reached the line says UNKNOWN, in its words and since when, never green."""
+    could not be reached, or the keeper's last round kept no line, the line says UNKNOWN, in the
+    words given and since when, never green."""
     if broker is not None and not broker.ready:
         began = (since or now).isoformat()
         return f"data quality UNKNOWN: broker unreachable since {began}: {broker.words}", False
+    if emptied is not None:
+        gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
+        return f"data quality UNKNOWN: {gone}: {emptied.why}", False
     held = list(lines)
     cells = [
         (f"{db}/{name}", line, why)
@@ -641,7 +687,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["hover"]:
         alarmed, broker = home / "hover_alarm.json", gateway.known(now)
         silent = silent_since(alarmed, broker, now)
-        said, ok = hover(databases(home), LINES, now, broker, silent)
+        said, ok = hover(databases(home), LINES, now, broker, silent, emptied(home, now))
         told = watch(alarmed, said, ok, now, silent)
         sys.stdout.write(announce(said, told))
         sys.exit(0 if ok else 1)
