@@ -13,8 +13,9 @@ import pytest
 from test_strategy import _jumpy
 
 from desk.store import Bar
-from lab import fast, grid
-from lab.block_oscillators import RsiValue, Unsure, _Rsi
+from lab import block_base, fast, grid
+from lab.block_oscillators import OSCILLATOR_BLOCKS, RsiValue, Unsure, _Rsi
+from lab.block_stops import WALKED_STOPS
 from lab.blocks import BLOCKS
 
 #: n = 3 from bar 2: a flat window, then CCI +100, -50, -50, -100 and z +1.41, -0.71, -0.71, -1.41.
@@ -196,3 +197,9 @@ def test_the_rsi_stays_bounded_in_size_and_sure_of_every_decision() -> None:
             assert block.see(bar, False) == right, (bar.day, name, pct)
     with pytest.raises(Unsure):
         RsiValue(Decimal(1), Decimal(1), Decimal("1E-30"), Decimal(0), 0).side(50)
+
+
+def test_every_block_s_days_range_is_the_one_in_the_block_base() -> None:
+    """A block's days range has one home (A4): each stop's and oscillator's `n` is it."""
+    spots = [*WALKED_STOPS.values(), *OSCILLATOR_BLOCKS.values()]
+    assert all(s.params["n"] is block_base.DAYS_RANGE for s in spots if "n" in s.params)
