@@ -743,8 +743,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the sessions missing, typed (`venues.sessions` from its last ready to the day), its words unchanged. Gate written first.
       Why (desk-day 21:39 7 Dec FAILED 'Stale: AAPL: no US bars before 2026-12-08 are held: last readied for 2026-12-07',
       done at 21:47: the day rolled to tomorrow before the keeper readied today's US close; a false DESK DOWN on his phone).
-      Next, PAPER's caller in desk/command.py: a step lacking only the session that closed today waits for the keeper's
-      close and ends ok, an older gap still fails; carded when one of command.py's two open PAPER boxes lands (slots).
+      Next, PAPER's caller in the desk's command: a step lacking only the session that closed today waits for the keeper's
+      close and ends ok, an older gap still fails; carded when one of that file's two open PAPER boxes lands (slots).
       {id: data-stale-sessions; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_stale_names_each_session_the_store_lacks}
 ## Phase 2 — the money path, in simulation
 
@@ -2089,8 +2089,8 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       PR) that shorter planted lines save 12% and break pinned answers, while every `ladder.run` re-reads and re-hashes the
       141 files `cell.code_version` reaches, and re-parses their imports (no graph handed), at 1.6 to 2 s a run: one test of
       about 12 runs took 258 s. `code_version` keeps each file's digest by its size and modified time, read again only
-      when either moves, so an unchanged tree is checked in milliseconds and an edited file is still caught (the guard
-      at lab/ladder.py:158 is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
+      when either moves, so an unchanged tree is checked in milliseconds and an edited file is still caught (the ladder's
+      own guard on it is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
       bytes, and one edited file changes the version. Then the 20 slowest unit tests are measured again. Model: opus.
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
