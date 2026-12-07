@@ -2064,7 +2064,7 @@ his PC with the desk's own client id (222), never 4001.
       moment (money-slippage-at-the-fill needs it). A reader gives order id to first fill UTC; a row with no
       fill is absent, never a default. Gate, written first
       {id: paper-fill-moments; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_each_orders_first_fill_moment_is_read_back_from_the_kept_times}
-- [ ] **A NO-GO pre-flight halts buying for the day, and the next READY one lifts it** (Phase 3 pre-flight,
+- [x] **A NO-GO pre-flight halts buying for the day, and the next READY one lifts it** (Phase 3 pre-flight,
       OPS-04; 804): today `command.preflight` returns False and halts nothing. A NO-GO calls
       `halt.call(..., by="pre-flight", his=False)`; a later READY pre-flight lifts only its own halt. Gate, written first
       {id: paper-preflight-no-go-halts; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt}
