@@ -18,7 +18,7 @@ from desk.broker import Broker, Pretend
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
-from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.orders import ZOO, Order, Refused, Sale, Settings, order_id_of, size
 from desk.placing_parts import OVER, cancel
 from desk.running_notes import DAY
 from desk.store import Bar
@@ -48,6 +48,8 @@ class Plan:
     sale: Sale  #: of that share
     second: Order  #: the line at the desk's own size
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
+    zoo: Order  #: one share, a zoo rule's, its stop on the desk's side
+    restop: Decimal  #: where that stop is moved to: above its first level, under the price
 
 
 @dataclass(frozen=True)
@@ -192,7 +194,8 @@ def plan(
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
-    return Plan(today, refusal, first, sale, sized("conf3"), stamp)
+    zoo = replace(sized(f"{ZOO}conf4"), quantity=1)
+    return Plan(today, refusal, first, sale, sized("conf3"), stamp, zoo, (zoo.stop + zoo.price) / 2)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
