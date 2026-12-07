@@ -2214,7 +2214,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       rule with its sweeps, each entered in the trial register first (B6), so no line he holds goes unjudged
       {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
-- [ ] **The rule files are read once per process** (R-RUNGS-64, EPON's pre-flight; card factory 804): `rulebook.eponymous`
+- [x] **The rule files are read once per process** (R-RUNGS-64, EPON's pre-flight; card factory 804): `rulebook.eponymous`
       globs `desk/eponymous_*.py` on every `rule()` call, about 650,000 globs and 110 s of EPON's pre-flight. Kept by
       folder, as `_SPEC_BOOKS` keeps the spec book. Gate, written first: a thousand `rule(name)` calls on a planted
       folder glob it once; a second folder is read on its own
