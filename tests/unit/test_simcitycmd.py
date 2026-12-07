@@ -181,19 +181,23 @@ def test_a_stuck_phase_names_every_threads_whole_stack() -> None:
 def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Each deep night appends its words as one dated line, `RED: ` first when its code is 1:
-    the pre-flight reads the last line, and a red one is its NO-GO. The night is made green
-    (every part ran, nothing broke) so the stress pass alone decides."""
-    lived = simcity.run
-    monkeypatch.setattr(simcity, "run", lambda *a: replace(lived(*a), census={}, broken=()))
+    """Each deep night appends its words as exactly one dated line, `RED: ` first when its code
+    is 1, whichever part made it red (a broken promise, an order stuck working, the stress pass):
+    the pre-flight reads the last line, and a red one is its NO-GO. The promise's words carry a
+    line break, which must never split the record and leave a last line with no `RED: `."""
+    lived, record, codes = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD, []
     monkeypatch.setattr(simcity, "WORLDS", range(1))
-    record, codes = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD, []
-    for stressed in ("Stress: all kept.", "Stress: BROKEN: a planted day."):
-        kept = (stressed, simcitycmd.Lifecycle(1, 0, 0, 0))
-        monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)  # noqa: B023 - run before the next turn
+    kept, broke = "Stress: all kept.", "Stress: BROKEN: a planted day."
+    nights = (((), kept, 0), (("a promise\nbroken",), kept, 0), ((), kept, 1), ((), broke, 0))
+    for turn, (broken, stressed, stuck) in enumerate(nights, 1):
+        deep = (stressed, simcitycmd.Lifecycle(1, 0, 0, stuck))
+        monkeypatch.setattr(
+            simcity, "run", lambda *a, b=broken: replace(lived(*a), census={}, broken=b)
+        )
+        monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
         codes.append(simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW))
-        said = " ".join(capsys.readouterr().out.splitlines())
-        last = record.read_text(encoding="utf-8").splitlines()[-1]
-        assert last == ("RED: " if codes[-1] else "") + said and "SIMCITY" in said
-        assert "2025-11-17 22:00 UTC" in last
-    assert codes == [0, 1] and len(record.read_text(encoding="utf-8").splitlines()) == 2
+        said = " ".join(capsys.readouterr().out.split())
+        lines = record.read_text("utf-8").splitlines()
+        assert lines[-1] == ("RED: " if codes[-1] else "") + said and len(lines) == turn
+        assert "SIMCITY" in said and "2025-11-17 22:00 UTC" in lines[-1]
+    assert codes == [0, 1, 1, 1]

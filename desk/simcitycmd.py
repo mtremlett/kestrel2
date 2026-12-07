@@ -9,8 +9,9 @@ It lives the saved lines of the desk's price store (the keeper's door), in the f
 environment names (KESTREL2_DATA), with the desk's own capital and the pound's rate of the
 day, and adds the night's one record to the desk's folder. Its answer is the night in
 words, one message, and the code is 0 for a green night, 1 for a red
-one: the night is kept either way. A deep run appends its words as one line to the deep
-record the pre-flight reads (`DEEP_RECORD`), `RED: ` first when it is red.
+one: the night is kept either way. A deep run appends its words as one line (each break
+in them a space) to the deep record the pre-flight reads (`DEEP_RECORD`), `RED: ` first
+when it is red.
 
 THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`).
 STRESS: the saved history lived
@@ -209,5 +210,6 @@ def main(
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
     red = not night.green or "BROKEN" in deep or census.stuck > 0
     with (root / DEEP_RECORD).open("a", encoding="utf-8") as kept:
-        kept.write(f"{'RED: ' * red}{' '.join((night.words() + block, *lines))}\n")
+        said = " ".join(" ".join((night.words() + block, *lines)).split())  #: never two lines
+        kept.write(f"{'RED: ' * red}{said}\n")
     return int(red)
