@@ -1517,6 +1517,49 @@ day's trading and reconciliation are built, and any broker can stand behind them
       orders split. Gate: the book's fills live in their own module
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
+- [ ] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
+      `risk.event_limit(events)` gives the refusal's words for a non-empty tuple of named events, None for none.
+      Gate, written first
+      {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
+- [ ] **The pre-trade gate refuses a new buy on a known event day** (Q8; 804): `orders_parts2._within_limits`
+      raises `Refused` naming the event, the day from `order.session`; an order with no session is refused by
+      name, never passed; sells and stops untouched. It reads `venues.events` now, `events.ahead` once
+      data-events-calendar lands. Gate, written first
+      {id: money-no-entry-into-event; files: desk/orders_parts2.py, tests/unit/test_orders_parts2.py; after: money-event-limit; check: tests/unit/test_orders_parts2.py::test_a_buy_dated_on_an_fomc_day_is_refused_naming_it}
+- [ ] **Each paper day lived again at the pretend broker gives its expected profit** (Q1; 804): a new module
+      `desk/expected.py`: the day's bars and the ledger's holdings before it, run through `day.run` against
+      `Pretend` in a scratch root, give the profit the engine expected. Gate, written first: a day whose buy
+      filled above the close expects more than its record, by the slip
+      {id: money-expected-day; files: desk/expected.py, tests/unit/test_expected.py; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
+- [ ] **The gap between the real and the expected day, tracked** (Q1; 804): for each record, real less expected,
+      with its running sum and the worst day, in pounds. Gate, written first
+      {id: money-expected-gap; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-day; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
+- [ ] **An intraday buy meets the exposure and correlation caps** (Q4 desk-wide risk, R-PAPER-36; 804):
+      `bar_rounds.py` passes no exposure or moves to the gate, so the daily caps (`risk.fall_limit`,
+      `risk.correlated_with`) never meet an intraday buy. Gate, written first
+      {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
+- [ ] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
+      804): `watch.look` reads it (`Look.cash`) but says 'NOT DONE: nothing is sold'. On `cash` it calls
+      `halt.call(root, now, why, by=goflat.BY)`, his to lift, so the step's go-flat sells everything; its words
+      say what was done. Paper only. Gate, written first
+      {id: money-swan-goes-flat; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_black_swan_read_twice_calls_go_flat_and_says_the_sale_is_owed}
+- [ ] **The INCUBATE file names the rules incubation trades** (Phase 5 small-size paper, B6 machinery: one share,
+      off by default; 804): `incubation.handed(root)` reads a file in the desk folder (name and symbols) into
+      `Incubated`, names resolved through the desk's own rule tables, an unknown name refused by name; no file
+      is off. Gate, written first
+      {id: money-incubate-file; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one}
+- [ ] **A round hands the day its incubated rules** (Phase 5 small-size paper; 804): `rounds._trade` passes no
+      `incubating=` to `day.trade`, so incubation never trades. Gate, written first
+      {id: money-incubate-handed; files: desk/rounds.py, tests/unit/test_rounds_incubated.py; after: money-incubate-file; check: tests/unit/test_rounds_incubated.py::test_a_round_hands_the_day_the_rules_the_incubate_file_names_and_none_without_it}
+- [ ] **The deep run writes its verdict on deep.record** (Phase 3 deep run, R-PAPER-53, TST-22; 804): nothing writes
+      `desk/deep.record`, which the pre-flight reads. A `--full` night appends a dated line, `RED: ` first when red.
+      Gate, written first
+      {id: money-deep-record; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words}
+- [ ] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
+      a buy, a rested stop, a moved stop, a triggered stop, a sale and a cancel on a fresh `Pretend`; an order
+      type ending otherwise is named. Gate, written first
+      {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -3027,10 +3070,11 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   hourly report; a week above it is a fault with its causes named
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
-- [ ] Q1 each paper day's expected result against the real one, the gap tracked
-- [ ] Q2 trading costs measured from real paper fills against the model
+- [ ] Q1 each paper day's expected result against the real one, the gap tracked (boxes money-expected-day, money-expected-gap)
+- [ ] Q2 trading costs measured from real paper fills against the model (boxes money-slippage-at-the-fill, paper-fill-moments)
 - [ ] Q3 survivorship: each list as it stood on each past date
-- [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility
+- [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
+  and volatility sizing on main; rests money-heat-cap, money-intraday-caps)
 - [ ] Q6 each strategy beside simply holding its market
 - [ ] Q7 a one-page runbook: if this happens, do that
 - [ ] Q8 market events in the calendar: no new entry into a known event
