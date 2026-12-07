@@ -2921,7 +2921,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       each leaves with SPY. One home first, then its callers in pairs, then this box's own check. lab/ladder.py:205 is the
       hub's own copy: an operator seat moves it (no lane names the hub). desk/simcity_incidents.py's copies are MONEY's,
       for data-isa-twins. Model: opus.
-  - [ ] One home for the line a symbol names: `market.line_for(symbol)` reads `LINES`, then `lines.REFERENCE`, and refuses
+  - [x] One home for the line a symbol names: `market.line_for(symbol)` reads `LINES`, then `lines.REFERENCE`, and refuses
       a symbol in neither, naming it.
       {id: rungs-line-for; files: lab/market.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_a_symbol_out_of_lines_is_found_among_the_reference_lines}
   - [ ] The pre-flight and the cell's parts find their market and proxy through `market.line_for`.
