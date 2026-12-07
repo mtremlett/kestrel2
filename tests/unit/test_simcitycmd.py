@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -175,3 +176,24 @@ def test_a_stuck_phase_names_every_threads_whole_stack() -> None:
     gate.set()
     words = str(stuck.value)
     assert "outermost_work" in words and "innermost_wait" in words and "MainThread" in words
+
+
+def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each deep night appends its words as one dated line, `RED: ` first when its code is 1:
+    the pre-flight reads the last line, and a red one is its NO-GO. The night is made green
+    (every part ran, nothing broke) so the stress pass alone decides."""
+    lived = simcity.run
+    monkeypatch.setattr(simcity, "run", lambda *a: replace(lived(*a), census={}, broken=()))
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    record, codes = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD, []
+    for stressed in ("Stress: all kept.", "Stress: BROKEN: a planted day."):
+        kept = (stressed, simcitycmd.Lifecycle(1, 0, 0, 0))
+        monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)  # noqa: B023 - run before the next turn
+        codes.append(simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW))
+        said = " ".join(capsys.readouterr().out.splitlines())
+        last = record.read_text(encoding="utf-8").splitlines()[-1]
+        assert last == ("RED: " if codes[-1] else "") + said and "SIMCITY" in said
+        assert "2025-11-17 22:00 UTC" in last
+    assert codes == [0, 1] and len(record.read_text(encoding="utf-8").splitlines()) == 2

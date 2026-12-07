@@ -9,7 +9,8 @@ It lives the saved lines of the desk's price store (the keeper's door), in the f
 environment names (KESTREL2_DATA), with the desk's own capital and the pound's rate of the
 day, and adds the night's one record to the desk's folder. Its answer is the night in
 words, one message, and the code is 0 for a green night, 1 for a red
-one: the night is kept either way.
+one: the night is kept either way. A deep run appends its words as one line to the deep
+record the pre-flight reads (`DEEP_RECORD`), `RED: ` first when it is red.
 
 THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`).
 STRESS: the saved history lived
@@ -57,6 +58,7 @@ NO_ROUND_TRIP = "Round trip: not built - each order type through the pretend bro
 NO_BREAKS = "Breaks: not built - the money path's deliberate breaks are owed."
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
+DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
 
 
 @dataclass(frozen=True)
@@ -205,4 +207,7 @@ def main(
     breaks = NO_BREAKS if now.weekday() >= 5 else OFF_DAY
     lines = (deep, NO_CALIBRATION, NO_ROUND_TRIP, breaks, census.words())
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
-    return int(not night.green or "BROKEN" in deep or census.stuck > 0)
+    red = not night.green or "BROKEN" in deep or census.stuck > 0
+    with (root / DEEP_RECORD).open("a", encoding="utf-8") as kept:
+        kept.write(f"{'RED: ' * red}{' '.join((night.words() + block, *lines))}\n")
+    return int(red)
