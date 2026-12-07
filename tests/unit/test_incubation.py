@@ -11,6 +11,7 @@ from typing import ClassVar
 import pytest
 
 from desk import book, book_parts, day, day_parts, day_send, incubation, strategy
+from desk import eponymous_breakouts as breakouts
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Refused, Sale, Settings, is_zoo, size
@@ -154,3 +155,19 @@ def test_an_incubations_own_loss_is_judged_on_its_own_standing(tmp_path: Path) -
     assert incubation.standing(tmp_path, date(2025, 11, 17)) == Standing(
         Decimal(0), Decimal(0), 0
     )  # a new week
+
+
+def test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one(
+    tmp_path: Path,
+) -> None:
+    """No file is the switch off; each line names a rule of the desk's and its symbols."""
+    assert incubation.handed(tmp_path) == ()
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A B\n\ndarvas_box C\n")
+    rsi2, darvas = strategy.STRATEGIES["rsi2_pullback"], breakouts.EPONYMOUS["darvas_box"]
+    assert incubation.handed(tmp_path) == (
+        incubation.Incubated("rsi2_pullback", rsi2, frozenset("AB")),
+        incubation.Incubated("darvas_box", darvas, frozenset("C")),
+    )
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A\nzoo_orb A\n")
+    with pytest.raises(ValueError, match="'zoo_orb' is no rule of the desk's"):
+        incubation.handed(tmp_path)
