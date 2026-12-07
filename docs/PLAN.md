@@ -2070,6 +2070,16 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **The ladder's tests judge on lines a fifth as long** (O352 (3), coordinator 803 Mon 7 Dec 20:2x, his 19:3x
+      "I need the tests to take seconds"): main's GitHub check (run 47907852521) spent 1,214 s in unit tests and the
+      ten slowest are all ladder tests, about 400 s, seven of them in `tests/unit/test_lab_ladder.py` (91 s, 58 s, 47 s,
+      41 s, 33 s, 33 s, 29 s), each judging its planted `EDGE` and `NOISE` lines of 3,100 days through every rung,
+      several runs a test. Every case they prove (kept, judged again, proxied, trials counted) shows on far shorter
+      lines. The planted lines are cut to the shortest that still show each case (at most 620 days, the folds' and
+      regime's minimums permitting), every assertion kept as it is and none loosened (A3); a case that needs a long
+      line says why in its own fixture. Gate, written first: the shared planted lines are at most 620 days (a case
+      needing longer builds its own, its reason beside it), and the file's tests run their cases unchanged. Tests only, no product code
+      {id: rungs-ladder-tests-short; files: tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_the_planted_lines_are_the_shortest_that_show_each_case}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
