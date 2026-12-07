@@ -19,7 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from desk.store import Bar
 from desk.strategy import _Wilder
-from lab.block_base import Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 
 
 class _Walked(Block):
@@ -132,11 +132,11 @@ class AtrRatchet(_Walked):
 
 
 _PLACE = Decimal("0.0001")  #: the ATR fixed at the buy to a price's places: a decayed one is 0
-_DAYS, _PCT = Param(int, 2, 400), Param(Decimal, 0, 50)
+_BELOW = Param(Decimal, 0, 50)
 _ATRS = Param(Decimal, 0, 10)
 #: His three stops by name, with their parameters' ranges, for `lab.blocks.BLOCKS`.
 WALKED_STOPS: Mapping[str, Spot] = {
-    "fixed_stop": Spot(Kind.STOP, FixedStop, {"pct": _PCT}),
-    "support_trail": Spot(Kind.STOP, SupportTrail, {"n": _DAYS, "pct": _PCT}),
-    "atr_ratchet": Spot(Kind.STOP, AtrRatchet, {"n": _DAYS, "k": _ATRS, "step": _ATRS}),
+    "fixed_stop": Spot(Kind.STOP, FixedStop, {"pct": _BELOW}),
+    "support_trail": Spot(Kind.STOP, SupportTrail, {"n": DAYS_RANGE, "pct": _BELOW}),
+    "atr_ratchet": Spot(Kind.STOP, AtrRatchet, {"n": DAYS_RANGE, "k": _ATRS, "step": _ATRS}),
 }
