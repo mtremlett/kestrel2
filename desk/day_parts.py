@@ -292,6 +292,8 @@ def rate_owed(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> d
     """THE FILLS BY THE DAY OWED THEIR RATE (book._rate_owed), each named once (NO_RATE_OWED) with
     the side that holds it: book.dealt leaves its money out, so a record counting it would lose it
     for good: that record is withheld, and the first made once the rate is kept counts it."""
+    if not book._unrated(root, archive):  #: none owed: no fill priced again each day (pattern 26)
+        return {}
     ids = set(book._rate_owed(root, archive))
     return {
         f"{f.symbol} {f.execution_id}{day_money.NO_RATE_OWED}": side
