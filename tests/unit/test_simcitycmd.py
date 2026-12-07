@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
@@ -181,23 +182,33 @@ def test_a_stuck_phase_names_every_threads_whole_stack() -> None:
 def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Each deep night appends its words as exactly one dated line, `RED: ` first when its code
-    is 1, whichever part made it red (a broken promise, an order stuck working, the stress pass):
-    the pre-flight reads the last line, and a red one is its NO-GO. The promise's words carry a
-    line break, which must never split the record and leave a last line with no `RED: `."""
-    lived, record, codes = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD, []
+    """Each deep night appends its words as exactly one dated line, `RED: ` first and code 1
+    whichever part made it red (a broken promise, an order stuck working, the stress pass), and
+    a night that dies keeps a red line naming why: the pre-flight reads the last line, and a
+    red one is its NO-GO. A line break in the words never splits the record."""
+    lived, record = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     kept, broke = "Stress: all kept.", "Stress: BROKEN: a planted day."
-    nights = (((), kept, 0), (("a promise\nbroken",), kept, 0), ((), kept, 1), ((), broke, 0))
-    for turn, (broken, stressed, stuck) in enumerate(nights, 1):
+    nights = (((), kept, 0, 0), (("a\npromise",), kept, 0, 1), ((), kept, 1, 1), ((), broke, 0, 1))
+    for turn, (broken, stressed, stuck, red) in enumerate(nights, 1):
         deep = (stressed, simcitycmd.Lifecycle(1, 0, 0, stuck))
         monkeypatch.setattr(
             simcity, "run", lambda *a, b=broken: replace(lived(*a), census={}, broken=b)
         )
         monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
-        codes.append(simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW))
-        said = " ".join(capsys.readouterr().out.split())
-        lines = record.read_text("utf-8").splitlines()
-        assert lines[-1] == ("RED: " if codes[-1] else "") + said and len(lines) == turn
-        assert "SIMCITY" in said and "2025-11-17 22:00 UTC" in lines[-1]
-    assert codes == [0, 1, 1, 1]
+        code = simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+        said, lines = (
+            " ".join(capsys.readouterr().out.split()),
+            record.read_text("utf-8").splitlines(),
+        )
+        assert (code, lines[-1], len(lines)) == (red, "RED: " * red + said, turn), turn
+        assert said.startswith("SIMCITY") and "2025-11-17 22:00 UTC" in lines[-1]
+
+    def dies(*_: object) -> NoReturn:
+        raise RuntimeError("planted\nfault")
+
+    monkeypatch.setattr(simcitycmd, "stress", dies)
+    with pytest.raises(RuntimeError, match="planted"):
+        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+    died = "RED: SIMCITY DIED, 2025-11-17 22:00 UTC: RuntimeError: planted fault"
+    assert record.read_text("utf-8").splitlines()[4:] == [died]
