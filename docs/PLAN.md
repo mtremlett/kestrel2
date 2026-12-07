@@ -1555,7 +1555,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       restop.move its bars, the room, its answers and the decision session, so the backtest trades as paper does (canon B2);
       SimCity's world (`desk/simcity*.py`) is lived with the thirds' sales and the trail, its promises re-pinned with their reason.
       Gate, written first: a backtest day sells a holding's third at +1R as the round does; the golden re-pinned with its reason
-      {id: money-thirds-backtest; files: desk/day.py, desk/simcity.py, desk/simcity_incidents.py, desk/simcity_checks.py, tests/unit/test_simcity.py, tests/unit/test_day.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: money-take-profit-thirds; check: tests/unit/test_day.py::test_a_backtest_day_sells_a_third_at_1r_as_the_round_does}
+      Claim widened (coordinator 809, 7 Dec 23:3x, pattern 21): set aside 23:29 after two runs, the last BLOCKED on desk/restop.py and tests/unit/test_simcity_fills.py; both claimed
+      {id: money-thirds-backtest; files: desk/day.py, desk/simcity.py, desk/simcity_incidents.py, desk/simcity_checks.py, desk/restop.py, tests/unit/test_simcity.py, tests/unit/test_day.py, tests/unit/test_simcity_fills.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: money-take-profit-thirds; check: tests/unit/test_day.py::test_a_backtest_day_sells_a_third_at_1r_as_the_round_does}
 - [x] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
       charges 0.05% spread and 0.05% slippage (desk/orders_parts.py) while paper fills measured 0.27% (#2842). Gate,
       written first: the model's round-trip cost on the measured fills is at least what they cost
