@@ -62,7 +62,7 @@ def _unknown(life: _Life) -> Callable[[], None]:
 
 def one_line_stops(life: _Life, on: date) -> str | bool:
     """One night's fault in one line's stop or fill. Returns the line hurt; False when no line
-    rests a stop today: the night stays owed, never judged empty. Promised: the day was not
+    rests a stop today, or the line was sold whole: the night stays owed, never judged empty. Promised: the day was not
     stopped, the line is named (once on the morning's list under the book; the second night's
     as a line the book and the broker differ on) and every other order sent had its fill."""
     broker, stops = life.pretend, life.pretend.stops()
@@ -79,6 +79,9 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
         record = life.live(on)  #: the world's own random order faults are not this night's
     finally:
         del broker.place
+    if night == 0 and not dict(broker.holdings()).get(symbol):
+        clear()  #: sold whole that day: no stop was left to name, the night stays owed
+        return False
     clear()
     mentions = sum(
         symbol in f"{b.order_id} {b.reason}" for b in halt.morning(life.desk, on)[halt.Blocker.BOOK]

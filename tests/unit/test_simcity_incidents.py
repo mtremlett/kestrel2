@@ -765,7 +765,8 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
         finally:
             vars(life).pop("live", None)
         if hurt:
-            kept[(life.seed + on.toordinal()) % 3] = life.kept[STOPPED]
+            night = (life.seed + on.toordinal()) % 3
+            kept[night] = life.kept[STOPPED] and kept.get(night, True)
         return hurt
 
     monkeypatch.setattr(simcity, "EVENTS", ((STOPPED, lived),))
