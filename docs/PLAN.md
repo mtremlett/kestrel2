@@ -1616,7 +1616,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `halt.call(root, now, why, by=goflat.BY)`, his to lift, so the step's go-flat sells everything; its words
       say what was done. Paper only. Gate, written first
       {id: money-swan-goes-flat; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_black_swan_read_twice_calls_go_flat_and_says_the_sale_is_owed}
-- [ ] **The INCUBATE file names the rules incubation trades** (Phase 5 small-size paper, B6 machinery: one share,
+- [x] **The INCUBATE file names the rules incubation trades** (Phase 5 small-size paper, B6 machinery: one share,
       off by default; 804): `incubation.handed(root)` reads a file in the desk folder (name and symbols) into
       `Incubated`, names resolved through the desk's own rule tables, an unknown name refused by name; no file
       is off. Gate, written first
