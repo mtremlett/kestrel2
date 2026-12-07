@@ -346,8 +346,6 @@ def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
     zweig = Cell("zweig_breadth_thrust", AAPL, _day(0), _day(23))
     for share in (_bars([100] * 24), _bars(range(100, 124))):
         assert cell.run(zweig, share, spec.ratio_bars(counts)).trades == (Trade(_day(23), None),)
-    #: a feed is given to a ratio row only, and always to it
+    #: a feed is given to a ratio row only
     with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
         cell.run(_cell(0, 24), _bars(SHAPE), steady)
-    with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
-        cell.run(mansfield, flat)

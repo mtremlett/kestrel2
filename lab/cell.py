@@ -225,16 +225,16 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     return version
 
 
-def _rule(cell: Cell) -> Callable[[], Rule]:
-    """The rule a cell runs. A row declared on ratio bars runs as its spec reads them, even
+def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
+    """The rule a cell runs. A ratio row given its feed runs as its spec reads it, even
     where a Python port of the author's rule (one that needs the counts itself) shares the name."""
     spec = rulebook.specs().get(cell.strategy)
-    if spec is None or spec.reads is Reads.OWN:
+    if not fed or spec is None or spec.reads is Reads.OWN:
         return rulebook.rule(cell.strategy)
     return lambda: SpecRule(spec)
 
 
-def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
+def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
     if cell.strategy in STRATEGIES:
@@ -243,7 +243,7 @@ def _held(cell: Cell, bars: Sequence[Bar]) -> list[bool]:
             return held
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
-    make = STRATEGIES.get(cell.strategy) or _rule(cell)
+    make = STRATEGIES.get(cell.strategy) or _rule(cell, fed)
     held = []
     with localcontext(ARITHMETIC):
         for decision in _run(cell.strategy, make(), cell.line.symbol, bars):
@@ -262,11 +262,11 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
     return tuple(Trade(day, after.get(day)) for day in wanted if day >= cell.start)
 
 
-def _trades(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
+def _trades(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
     if spec is not None and spec.holding is Holding.OVERNIGHT:
         return _nights(cell, bars)
-    held = _held(cell, bars)
+    held = _held(cell, bars, fed)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
     before = [False, *held[:-1]]
     turns = [bar.day for bar, now, was in zip(bars, held, before, strict=True) if now != was]
@@ -287,11 +287,13 @@ def _decided(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None) -> tup
     by day), or the feed itself (`lab.spec.ratio_bars` of the breadth counts). Trades are days,
     so they land at the line's own prices whichever bars decided them."""
     reads = (spec := rulebook.specs().get(cell.strategy.partition("[")[0])) and spec.reads
-    if (reads in (None, Reads.OWN)) != (feed is None):
-        raise ValueError(f"{cell}: a feed is given to a ratio row only, and always to it")
+    if feed is not None and reads in (None, Reads.OWN):
+        raise ValueError(f"{cell}: a feed is given to a ratio row only")
     own = shown(cell, bars)
-    if feed is None or reads is Reads.BREADTH:
-        return own if feed is None else shown(cell, feed)
+    if feed is None:
+        return own
+    if reads is Reads.BREADTH:
+        return shown(cell, feed)
     index = {bar.day: bar.close for bar in shown(cell, feed)}
     return tuple(_over(bar, index[bar.day]) for bar in own if bar.day in index)
 
@@ -322,4 +324,4 @@ def run(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None = None) -> R
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
-    return Record(_keyed(cell, bars, feed, read), inside, _trades(cell, read))
+    return Record(_keyed(cell, bars, feed, read), inside, _trades(cell, read, feed is not None))
