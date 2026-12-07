@@ -3278,7 +3278,12 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   runs `--changed`, refuses red, commits only the paths changed against origin/main, refuses any path outside
   the session's Claim, pushes with its errors shown, and opens the PR with its Claim line and the `train`
   label; the runner's lane brief names it as the one way to ship. Owner: an operator seat, then runner ops
-  for the brief. check: tests/guards/test_workflow.py::test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check
+  for the brief. Built in #3530 (458b7408). Rest (runner ops 808, 7 Dec 22:5x, held from the brief): its PR body is the
+  Claim line and title alone, and a lane PR without its `Ticks:` line never lands; and it adds the `train` label
+  itself, where a lane opens its PR and the runner arms it (CLAUDE.md, a lane session's step 3). So `--ship` takes
+  `--body <file>`, the session's own Ticks, Status, Scoreboard and Decisions, puts the Claim line from `--claim` first,
+  refuses a body with no `Ticks:` line, and adds no label. Then runner ops names it in the lane brief (O352 (4)).
+  check: tests/guards/test_workflow.py::test_ship_opens_its_pr_with_the_sessions_body_and_no_label
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
 - [ ] Q1 each paper day's expected result against the real one, the gap tracked (boxes money-expected-day, money-expected-gap)
