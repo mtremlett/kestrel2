@@ -57,9 +57,8 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
-from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
-from desk.incidents.one_line_stops import one_line_stops
-from desk.incidents.one_line_store import STORE_FAULTED, night_of, one_line_store
+from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
+from desk.incidents.one_line_store import STORE_FAULTED, one_line_store
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -775,7 +774,7 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
 ) -> None:
     """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
     and a fill for a line the book does not know are each named once; the rest trade, or red."""
-    night = STOPPED, one_line_stops, lambda w, on, _hurt: (w.seed + on.toordinal()) % 3
+    night = STOPS_FAULTED, one_line_stops, lambda w, on, _hurt: (w.seed + on.toordinal()) % 3
     assert _nights(monkeypatch, tmp_path, night) == {0: True, 1: True, 2: True}
 
     def blind(_w: Any, m: pytest.MonkeyPatch, record: Any) -> Any:  #: names no line, no mismatch
@@ -788,13 +787,14 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
 def test_one_lines_store_fault_is_named_and_the_rest_trade(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """4 Dec: a held line split, or its history cut short, is named once, untouched; others fill."""
-    night = STORE_FAULTED, one_line_store, lambda _w, _on, hurt: night_of(hurt)
-    assert _nights(monkeypatch, tmp_path, night) == {0: True, 1: True}  #: worlds 1 and 3
+    """4 Dec: a held line's history cut short is named once, its money untouched; the rest fill."""
+    night = STORE_FAULTED, one_line_store, lambda w, _on, _hurt: w.seed
+    assert _nights(monkeypatch, tmp_path, night) == {1: True, 2: True, 3: True}
     for broken in (
         lambda _w, _m, r: replace(r, stopped=1),
         lambda _w, m, r: m.setattr(halt, "morning", lambda *_a: {}) or r,
         lambda w, m, r: m.setattr(w.pretend, "holdings", tuple) or r,
+        lambda w, m, r: m.setattr(w.pretend, "resting_stops", lambda _zoo: {}) or r,
         lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r,
     ):
-        assert _nights(monkeypatch, tmp_path, night, broken, (3,)) == {1: False}
+        assert _nights(monkeypatch, tmp_path, night, broken, (3,)) == {3: False}
