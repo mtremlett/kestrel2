@@ -774,6 +774,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       total (`day_zoo._zoo_full`) refuses alike; the record names the line (NO_RATE_OWED) and withholds that day's profit. Never a default rate. Opus blind review (money path).
       {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md;
       check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
+- [ ] **A fill on a day with no rate never stops the book** (coordinator 783, deep RED 7 Dec 04:28 on aaaf42e1; O302's
+      twin, pattern 20). SimCity's world 35 stopped on day 35: "X00020: no USD rate kept for 2019-07-05": `desk/book.py`'s
+      fill pricing raises when a fill lands on a day its currency has no kept rate, and since the fill stays in the ledger
+      every later day is refused too. money-no-rate-held fixed the gate and the record; the book is the third place. The
+      fill is booked in its own currency, named once as owed (no pounds, no default rate) and priced the day its rate is
+      kept; every other line's money is counted. Also judge "a line with no bar this round is named once and every other
+      line trades" (BROKEN in 2 worlds, first world 31, same night): this fault or its own; if its own, say so and stop.
+      Opus blind review (money path).
+      {id: money-fill-no-rate; files: desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book}
 - [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
       SimCity's 20-world night on 1d8773f3 (17:01 UTC) was RED in world 5 only: one_line_prices drew its no-bar and bad-price
       nights on Easter Monday 2020 and 3 May 2021, London shut, the US open: no sterling line to hurt, read as a broken promise.
