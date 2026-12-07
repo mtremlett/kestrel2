@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -56,6 +57,8 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
+from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
+from desk.incidents.one_line_stops import one_line_stops
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -740,3 +743,38 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
     red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
+
+
+def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
+    and a fill for a line the book does not know are each named once; every other line trades.
+    Each of the three nights is kept when the desk names it, and red when it does not."""
+    kept: dict[int, bool] = {}
+    blind = False
+
+    def lived(life: Any, on: date) -> str | bool:
+        """One night, noting which of the three it was and whether its promise stood."""
+        real = life.live
+        if blind:  # the desk names no mismatch: its record says the book is the broker's
+            life.live = lambda d: replace(real(d), mismatches=(), profit=Decimal(0))
+        life.kept.pop(STOPPED, None)
+        try:
+            hurt = one_line_stops(life, on)
+        finally:
+            vars(life).pop("live", None)
+        if hurt:
+            night = (life.seed + on.toordinal()) % 3
+            kept[night] = life.kept[STOPPED] and kept.get(night, True)
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((STOPPED, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert kept == {0: True, 1: True, 2: True}
+    kept.clear()
+    blind = True
+    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+    simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert kept == {0: False, 1: False, 2: False}
