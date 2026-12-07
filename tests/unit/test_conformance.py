@@ -267,14 +267,19 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
 
 
 def _desk(
-    shares: int = 5, *, moves: bool = False, stops: bool = True, holds: bool = True
+    shares: int = 5,
+    *,
+    moves: bool = False,
+    stops: bool = True,
+    holds: bool = True,
+    client: int = paper.DESK,
 ) -> Callable[[paper.Door], paper.Account]:
-    """The account as the gateway gives it: the desk holds VUAG, and its
+    """The account as the gateway gives it: the desk holds VUAG, and its (or the zoo's)
     stop rests; read again after the run, a holding of the desk's has moved, or not."""
     held = [paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares))][: int(holds)]
     left, at = Decimal(shares), Decimal(100)
     stop = paper.Resting(
-        "1", "9", "222", "DU1", "VUAG", "SELL", left, "STP", "3", "d", "P", left, at
+        "1", "9", str(client), "DU1", "VUAG", "SELL", left, "STP", "3", "d", "P", left, at
     )
     reads = iter(
         [
@@ -468,6 +473,17 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
     assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
+
+
+def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 7 Dec 18:57-19:16, VHYG: the zoo's own stop (client 224) was never the desk's side
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(paper, "whole", _desk(holds=False, client=paper.ZOO_CLIENT))
+    assert _run(tmp_path, MON, "london") == 0
+    assert "on ISF" in capsys.readouterr().out  # the zoo's line is busy: the run trades another
+    assert all(i.endswith("-ISF") for i in broker.submitted())
 
 
 def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
