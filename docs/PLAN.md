@@ -1772,6 +1772,34 @@ day's trading and reconciliation are built, and any broker can stand behind them
       and the row.
       {id: money-parked-row-named; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named}
 
+- [ ] A buy whose venue's index line is missing from the day's prices is refused naming the index, never passed by the
+      market filter without a word (his 26 Nov ruling R-RUNNER-544; canon A2): trend.py:34 `_under(archive.get(index,
+      ()))` reads a missing ISF or SPY as too young and refuses nothing, for the day, zoo and incubation rounds alike.
+      Root: `trend.refusal` tells an index absent from the archive apart from one too young, and refuses with a GATE
+      reason naming it.
+      {id: money-trend-index-absent; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_a_buy_with_its_venues_index_line_missing_from_the_archive_is_refused_naming_the_index}
+- [ ] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
+      every other line still decides (pattern 20, one line never stops the desk): strategy.py:231-233 raises
+      RuntimeError("holding with no lower band") whenever `holding` is true with no band; `strategy.today` runs every line
+      in one tuple and day.py:208 calls it outside any per-line guard, so one held line read short ends the round for all.
+      Root: with no band `_Supertrend.step` keeps the position it is given, as `WilliamsR` does with no range.
+      {id: money-supertrend-held-no-band; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides}
+- [ ] The zoo's VWAP scalp buys nothing in a session whose first held bar is not the venue's opening bar, so its VWAP
+      never leaves out the opening volume (canon B3): `_VwapReversion.step` (intraday.py:262-270) builds `_paid` and
+      `_volume` from whatever bars arrive and never reads `self.whole`, which the open-dependent rules (`_OpeningRange`,
+      `_Rsi2Scalp`, the gap rules) do check. Root: `_VwapReversion` answers False while `not self.whole`.
+      {id: money-vwap-whole-session; after: money-zoo-his-ten; files: desk/intraday.py, tests/unit/test_intraday.py; check: tests/unit/test_intraday.py::test_the_vwap_scalp_buys_nothing_in_a_session_whose_opening_bar_is_missing}
+- [ ] Grimes's wide bar needs the 10 bars before it with some range among them; with fewer, or all ranges zero, it is no
+      reading, never the bar's range divided by 1 against 1.25 (catalogue AG setups, canon A2): grimes.py:388 `/
+      (_mean(...) or Decimal(1))`, and `_mean` returns ZERO for no bars (grimes_chart.py:42); read at grimes.py:406 and
+      :615. Root: `_wide` returns None when it cannot read, and its two callers treat None as neither wide nor narrow.
+      {id: money-grimes-wide-unread; files: desk/grimes.py, tests/unit/test_grimes.py; check: tests/unit/test_grimes.py::test_a_bar_with_fewer_than_ten_bars_before_it_or_none_with_a_range_is_never_read_as_wide}
+- [ ] The emergencies' ranking has one home, the crash watch's own (canon A1.3, pattern 8): `emergency.alarms`
+      (emergency.py:197) has no caller in the product, only its own tests, and keeps a second unused ordering of the
+      falls; the watch calls `emergency.measure` and orders the falls itself. Root: `alarms` and its test go, and a test
+      pins that the module offers only what the watch reads.
+      {id: money-alarms-one-home; files: desk/emergency.py, tests/unit/test_emergency.py; check: tests/unit/test_emergency.py::test_emergency_offers_only_what_the_crash_watch_reads}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -2467,6 +2495,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       lab/tune.py:84-96 (`_last_sunday`, `spare`) works out BST by hand beside venues.py:265-275 `uk_time`, the one
       home. Root: `spare` reads `venues.uk_time(now)` and `_last_sunday` goes.
       {id: grid-tune-one-uk-clock; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_the_threads_left_free_read_the_desks_one_uk_clock}
+
+- [ ] The batch's resume holds only records the loaded code can reuse (speed-up and memory; STATUS GRID found, not fixed,
+      results grow ~9 MB a day, R-GRID-1): `cell.key` stamps every key with `cell.LOADED`, so a record under other code
+      never matches, yet `_resume` (batch.py:104-110) builds a dated record for every record ever written: the held
+      journals hold 731,927 lines under 90 code versions for 154,565 cells (1.4 GB), all parsed by every ticker's run.
+      Root: `_resume` builds a record only for rows whose code is `cell.LOADED`, still keeping each cell's last line; the
+      journal itself is untouched (the sweep counts its lines).
+      {id: grid-resume-loaded-only; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_the_resume_holds_only_records_the_loaded_code_can_reuse}
 
 ### The rungs lane's book
 
@@ -3470,6 +3506,31 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `register` refuses by name a missing register beside an earlier table, as trawl.py:300-306 does, and starts one
       only on a true first run.
       {id: rungs-intraday-register-once; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again}
+
+- [ ] The Calibration line measures every declared rung on noise, never on a flat fixture (R-MONEY-43; pattern 10, a check
+      that cannot fail): every world is priced on one fixed set of bars whose every price is 1000 and volume 1
+      (calibration.py:24-26), so fit answers THIN, late, liquidity and regimes FAIL on worlds the first rung passes, and
+      `python -m lab.calibration 60` prints them at 0.0%: the 10%-or-under test cannot fail on them. Root: each world's
+      bars are made with the world, a seeded driftless walk with volume far above any leg, its trades and key from those
+      bars.
+      {id: rungs-calibration-moving-bars; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_every_rung_reading_the_bars_judges_noise_worlds_on_bars_that_move}
+- [ ] A pre-registered family names its rules as single words, so a rule already tried can never open a new family (canon
+      B6; STATUS RUNGS found, not fixed, #3081): `trials.ask(r, "q3", ["turtle_soup extra"])` is admitted where
+      `["turtle_soup"]` is refused as tried before, the trailing word escaping the match against `turtle_soup <hash> on
+      ...`, so the rule's luck count starts again at nothing. Root: the family check in `ask` (trials.py:160-166) refuses
+      any family rule holding whitespace.
+      {id: rungs-family-one-word; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_family_rule_is_one_word_or_refused}
+- [ ] The EPON table's survivorship line counts a line it left out as left out only, never also as not corrected
+      (R-RUNNER-575; STATUS RUNGS found, not fixed): with AEP (NYSE) and VOD (LSE) uncorrected and AEP left out for a
+      hole, `survivorship_said` gives "2 of 2 lines not corrected, none guessed; 1 left out", AEP counted twice. Root:
+      `survivorship_said` (ladder_survivors.py:88-94) counts not corrected only for lines with no left-out note, over the
+      lines judged.
+      {id: rungs-survivors-left-out-once; files: lab/ladder_survivors.py, tests/unit/test_lab_ladder_survivors.py; check: tests/unit/test_lab_ladder_survivors.py::test_a_left_out_line_is_counted_left_out_never_also_not_corrected}
+- [ ] The set table's "rungs built: n of m" counts both sides in rows of the rung map (printed at the head of every set
+      table by verdict_parts.py:92): `ladder_map.rungs_built()` gives (7, 15) because its top is a set of distinct
+      modules, so rows 3 and 11, both rung_ci.py, count once. Root: `rungs_built` (ladder_map.py:48-51) counts each row
+      whose module declares a RUNG, 8 of 15; the pin of (7, 15) in its test moves with its reason said.
+      {id: rungs-built-counts-rows; files: lab/ladder_map.py, tests/unit/test_lab_ladder_map.py; check: tests/unit/test_lab_ladder_map.py::test_rungs_built_counts_each_row_whose_module_declares_a_rung}
 
 ## Phase 5 — the edge
 
