@@ -29,7 +29,7 @@ def _buy(symbol: str) -> Order:
 
 
 def _standing(day: int = 0, week: int = 0, lines: int = 0, fall: int = 0) -> Standing:
-    return Standing(Decimal(day), Decimal(week), lines, Decimal(fall))
+    return Standing(Decimal(day), Decimal(week), lines, Decimal(fall), session=PLAIN_DAY)
 
 
 def test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not() -> (
@@ -75,7 +75,7 @@ def test_no_sequence_of_fills_lets_a_fifth_new_line_or_a_buy_past_a_loss_limit_t
                 held.pop(symbol, None)  #: sold
                 day, week = day + rng.randint(0, 90), week + rng.randint(0, 90)
                 continue
-            standing = Standing(day, week, lines)
+            standing = Standing(day, week, lines, session=PLAIN_DAY)
             try:
                 orders.gate(_buy(symbol), TEN_K, held, standing)
             except Refused:

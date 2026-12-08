@@ -6,7 +6,8 @@ The pre-trade gate refuses a new entry past either, and the paper desk alerts on
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 
@@ -18,6 +19,8 @@ class Standing:
     week_loss: Decimal  #: since the week's open
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
+    #: The session it stands at: the day a buy sent under it enters, whatever day it was dated (Q8).
+    session: date = field(kw_only=True)
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:

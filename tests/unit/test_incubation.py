@@ -146,17 +146,17 @@ def test_a_trip_lost_two_sessions_ago_counts_in_the_week_never_the_day(tmp_path:
     broker.open(MON)
     buy = incubation.buy(tmp_path, _decision("r", "VUAG"), YARDSTICK, Decimal(10), Decimal(1), None)
     book.send(tmp_path, broker, buy, incubation.SMALL)
-    assert incubation.standing(tmp_path, tue) == Standing(Decimal(0), Decimal(0), 0)
+    assert incubation.standing(tmp_path, tue) == Standing(Decimal(0), Decimal(0), 0, session=tue)
     broker.open(tue)
     sale = Sale("20251111-inc_r-VUAG", YARDSTICK, buy.quantity)
     book.send(tmp_path, broker, sale, incubation.SMALL)
     lost = incubation.standing(tmp_path, wed)
     assert lost.day_loss == lost.week_loss > 0 and lost.new_lines == 0
-    assert day_parts.standing(tmp_path, wed) == Standing(Decimal(0), Decimal(0), 0)
+    assert day_parts.standing(tmp_path, wed) == Standing(Decimal(0), Decimal(0), 0, session=wed)
     thu = incubation.standing(tmp_path, date(2025, 11, 13))
     assert thu.day_loss == 0 and thu.week_loss == lost.week_loss
     assert incubation.standing(tmp_path, date(2025, 11, 17)) == Standing(
-        Decimal(0), Decimal(0), 0
+        Decimal(0), Decimal(0), 0, session=date(2025, 11, 17)
     )  # a new week
 
 

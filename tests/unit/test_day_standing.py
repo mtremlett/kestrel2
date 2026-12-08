@@ -72,7 +72,7 @@ def _keep(root: Path, *records: day.Record) -> None:
 def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_path: Path) -> None:
     _keep(tmp_path, _rec(MON, -500))
     standing = day.standing(tmp_path, TUE)
-    assert standing == Standing(Decimal(500), Decimal(500), 0, Decimal(500))
+    assert standing == Standing(Decimal(500), Decimal(500), 0, Decimal(500), session=TUE)
     broker, order = Pretend(BARS, {}), Order("o-1", A, 1, *map(Decimal, (50, 1, 45)))
     broker.open(TUE)
     try:
@@ -486,10 +486,14 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     crosses into a new week, as the week's own loss does not; within the week it stands."""
     lost = _rec(MON - timedelta(days=3), "-386.17")
     _keep(tmp_path, lost)
-    assert day.standing(tmp_path, MON) == Standing(Decimal(0), Decimal(0), 0, Decimal("386.17"))
+    assert day.standing(tmp_path, MON) == Standing(
+        Decimal(0), Decimal(0), 0, Decimal("386.17"), session=MON
+    )
     today = replace(lost, day=MON, profit=Decimal(-300))
     _keep(tmp_path, lost, today)
-    assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0, Decimal("686.17"))
+    assert day.standing(tmp_path, MON) == Standing(
+        Decimal(300), Decimal(300), 0, Decimal("686.17"), session=MON
+    )
 
 
 def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(

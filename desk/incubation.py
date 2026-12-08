@@ -98,7 +98,7 @@ def standing(root: Path, day: date) -> Standing:
         for f in book.fills(root)
         if f.day == day and f.quantity > 0 and is_incubating(f.order_id)
     }
-    return Standing(max(-last, Decimal(0)), max(-week, Decimal(0)), len(new))
+    return Standing(max(-last, Decimal(0)), max(-week, Decimal(0)), len(new), session=day)
 
 
 def buy(

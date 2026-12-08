@@ -31,19 +31,20 @@ class Refused(Exception):
 def _within_limits(
     order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
 ) -> None:
-    """Refuses a buy past a loss limit, a new line past the day's count, or a buy dated on a
-    known market event day of its venue or on no day at all (Q8), naming the limit."""
+    """Refuses a buy past a loss limit, a new line past the day's count, or a buy entering on a
+    known market event day of its venue (Q8: the session the book stands at, never the signal's
+    day, which a daily order is dated) or dated no session at all, naming the limit."""
     reached = loss_limit(standing, settings.capital, settings.day_loss, settings.week_loss)
     if reached is not None:
         raise Refused(f"{order.order_id}: no buy past {reached}")
     if order.session is None:
-        raise Refused(f"{order.order_id}: no session dated, so no event day is ruled out")
+        raise Refused(f"{order.order_id}: no session dated, so never sent")
     try:
-        event = event_limit(venues.events(order.line.venue, order.session))
+        event = event_limit(venues.events(order.line.venue, standing.session))
     except ValueError as unknown:  #: a year with no calendar refuses the buy, never the day
         raise Refused(f"{order.order_id}: {unknown}") from unknown
     if event is not None:
-        raise Refused(f"{order.order_id}: {event} ({order.session})")
+        raise Refused(f"{order.order_id}: {event} ({standing.session})")
     if order.line.symbol not in held and standing.new_lines >= settings.new_lines:
         raise Refused(
             f"{order.order_id}: {standing.new_lines} new lines entered today, the limit is "
