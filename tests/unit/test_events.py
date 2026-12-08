@@ -27,5 +27,5 @@ def test_a_day_with_earnings_and_a_bank_decision_names_both_as_known_then(tmp_pa
     before = TOLD - timedelta(seconds=1)  # the date was not yet told: the decision alone
     assert events.ahead(tmp_path, NVDA, FOMC, before) == ("FOMC",)
     assert events.ahead(tmp_path, NVDA, date(2026, 12, 8), TOLD) == ()  # a plain day
-    with pytest.raises(ValueError, match="no events for venue 'US' in 2027"):
-        events.ahead(tmp_path, NVDA, date(2027, 1, 6), TOLD)  # no calendar: never an empty answer
+    with pytest.raises(ValueError, match="no events for venue 'US' in 2028"):
+        events.ahead(tmp_path, NVDA, date(2028, 1, 6), TOLD)  # no calendar: never an empty answer
