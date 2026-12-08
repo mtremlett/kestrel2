@@ -48,6 +48,10 @@ nothing ending the row. Both read only what cannot change afterwards, so a later
 unmakes a kill. Only sales are read: what a held share has lost is the stop's to bound, and is
 seen here when it sells.
 
+NAMED IN THE PLAN. A graduate goes onto paper only as `docs/PLAN.md` names it, once, with the day
+its condition was written and the condition itself (`{graduate: <rule>; declared: <YYYY-MM-DD>;
+fall: <pounds>; losers: <n>}`): the plan is the condition's one home, read whole or refused.
+
 INCUBATION (easing 3, R-RUNNER-225). A rule whose pooled basket the ladder calls INCUBATE is no
 candidate and no pass. It trades small on its own line of the book (`desk/incubation.py`), and is
 promoted only on that line's paper record, read as any standing is, and his yes: his own words,
@@ -56,6 +60,7 @@ for that rule, given once the record he said them to stood at PASS; and never on
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -150,6 +155,35 @@ class Candidate(_OnPaper):
                 f"{self.strategy} has not passed the ladder: its rungs give {verdict}, "
                 f"its line says {said}, every rung {self.ladder.get('every')}"
             )
+
+
+#: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
+GRADUATE, MEANT = (
+    re.compile(r"\{graduate: (\w+); declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"),
+    re.compile(r"\{graduate:[^}]*\}"),
+)
+
+
+def named(plan: str) -> dict[str, tuple[date, Kill]]:
+    """The graduates the plan names, each once, with the day and kill condition written there."""
+    found: dict[str, tuple[date, Kill]] = {}
+    for meant in MEANT.findall(plan):
+        if not (said := GRADUATE.fullmatch(meant)):
+            raise ValueError(f"{meant}: a graduate is named as {GRADUATE.pattern}")
+        rule, day, fall, losers = said.groups()
+        if rule in found or rule not in RULES:
+            raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
+        found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
+    return found
+
+
+def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
+    """The candidate for the ladder's row on the day and kill condition the plan names it with:
+    a rule the plan does not name has no paper day."""
+    rule = str((row.get("cell") or [""])[0])
+    if rule not in (graduates := named(plan)):
+        raise ValueError(f"{rule} is not named in the plan with its kill condition: no paper day")
+    return Candidate(row, *graduates[rule], register)
 
 
 def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
