@@ -3597,7 +3597,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       bars are made with the world, a seeded driftless walk with volume far above any leg, its trades and key from those
       bars.
       {id: rungs-calibration-moving-bars; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_every_rung_reading_the_bars_judges_noise_worlds_on_bars_that_move}
-- [ ] A pre-registered family names its rules as single words, so a rule already tried can never open a new family (canon
+- [x] A pre-registered family names its rules as single words, so a rule already tried can never open a new family (canon
       B6; STATUS RUNGS found, not fixed, #3081): `trials.ask(r, "q3", ["turtle_soup extra"])` is admitted where
       `["turtle_soup"]` is refused as tried before, the trailing word escaping the match against `turtle_soup <hash> on
       ...`, so the rule's luck count starts again at nothing. Root: the family check in `ask` (trials.py:160-166) refuses
