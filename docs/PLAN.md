@@ -3129,7 +3129,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       fold is never a trial, pattern 14; 804): `Folded.trials` has no caller but its own test, whose comment still calls
       each fold a trial. Both deleted (about -8 lines of lab/). Gate, written first: a `Folded` offers the luck rung no trials
       {id: rungs-folded-no-trials; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_folded_window_hands_the_luck_rung_no_trials}
-- [ ] **One rule is charged to one family only** (STATUS 'Families (#3081)', B6 every winner corrected for its own trials;
+- [x] **One rule is charged to one family only** (STATUS 'Families (#3081)', B6 every winner corrected for its own trials;
       804): `trials.ask` discards the register's families (`entered, _, text = _read(register)`), so two families opened
       before any trial may share a rule. It refuses a family rule another registered family holds, in the same lines
       (lab/trials.py is 405: net zero). Gate, written first: question A with [x, y], then B with [y, z]: B refused naming y
