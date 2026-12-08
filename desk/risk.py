@@ -34,6 +34,8 @@ class Unrated:
 
 #: the pounds the book controls per underlying market, or why they cannot be counted today
 Exposure = Mapping[str, Decimal | Unrated]
+#: the pounds at risk of each line held, to its stop, or why they cannot be counted today
+AtRisk = Mapping[str, Decimal | Unrated]
 
 
 def loss_limit(standing: Standing, capital: Decimal, day: Decimal, week: Decimal) -> str | None:
@@ -92,14 +94,16 @@ def underlying_limit(
     return None
 
 
-def open_risk_limit(
-    held: Mapping[str, Decimal], added: Decimal, capital: Decimal, cap: Decimal
-) -> str | None:
+def open_risk_limit(held: AtRisk, added: Decimal, capital: Decimal, cap: Decimal) -> str | None:
     """Whether a new entry would take the book's open risk past its share of the capital, in
     words, or None. held is the pounds at risk per position (shares x (price - resting stop));
-    added is the entry's own. A stop above its price counts nothing, never room.
+    added is the entry's own. A stop above its price counts nothing, never room; a position
+    whose pounds cannot be counted (Unrated) refuses the entry, saying so.
     Stops and sales add no risk and never come here."""
-    total = sum((max(r, Decimal(0)) for r in held.values()), Decimal(0)) + max(added, Decimal(0))
+    if unrated := [f"{s} ({r.currency})" for s, r in held.items() if isinstance(r, Unrated)]:
+        return f"open risk that cannot be counted, no rate in pounds for {', '.join(unrated)}"
+    counted = (max(r, Decimal(0)) for r in held.values() if not isinstance(r, Unrated))
+    total = sum(counted, Decimal(0)) + max(added, Decimal(0))
     if total > capital * cap:
         return (
             f"{total} pounds of open risk, over {cap:.0%} of "

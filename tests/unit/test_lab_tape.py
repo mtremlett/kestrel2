@@ -208,3 +208,16 @@ def test_a_rule_made_from_a_catalogue_row_is_keyed_by_its_row(tmp_path: Path) ->
     edited.write_text(text.replace("filter = { n = 200 }", "filter = { n = 150 }", 1), "utf-8")
     assert tape.code_of_rule(variant, book=edited) != tape.code_of_rule(variant)
     assert tape.code_of_rule(python, book=edited) == tape.code_of_rule(python)
+
+
+def test_a_catalogue_rule_is_keyed_by_the_spec_rule_class_that_runs_it(tmp_path: Path) -> None:
+    """Every row's rule is a class named `SpecRule`: an edit to `spec.SpecRule`, which runs each
+    row, is a new key for a row's rule, never cut from its text as a sibling's class."""
+    for path in cell.reached(cell.ROOT, "lab.spec"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cell.ROOT / path, tmp_path / path)
+    before = tape.code_of_rule("connors_double_7", tmp_path)
+    spec = tmp_path / "lab" / "spec.py"
+    text = spec.read_text(encoding="utf-8")
+    spec.write_text(text.replace("return not leave if", "return (not leave) if", 1), "utf-8")
+    assert tape.code_of_rule("connors_double_7", tmp_path) != before

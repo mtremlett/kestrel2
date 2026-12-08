@@ -29,7 +29,7 @@ import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 
 from desk import archive, bars
@@ -219,10 +219,12 @@ def board(
         else (0, {spec.name})
         for row, spec in book.items()
     }
-    for line, planned in cells.items():  # a line's rows together: its bars read once
+    for line, planned in cells.items():  # a line's rows together: its bars and journal read once
+        # its journal read at its first row; a refused read is each row's own FAULT
+        read = cache(partial(trawl_board.outcomes, journal(line)))
         for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy in names]
-            one, short = judged(row, book[row], line, todo, journal, family, judging)
+            one, short = judged(row, book[row], line, todo, read, family, judging)
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
             made.append(one)
@@ -241,13 +243,13 @@ def judged(
     spec: Spec,
     line: Line,
     todo: Sequence[Cell],
-    journal: Callable[[Line], Path],
+    read: Callable[[], trawl_board.Outcomes],
     family: int,
     judging: Judging,
 ) -> tuple[trawl_board.Winner | trawl_board.Refused, int]:
     """One row on one line, and its cells that failed or never ran. Refused in words: a row with
     no ranges, a rule the first rung cannot judge (`published.proven`), a surface short of a
-    setting. A row whose judging raises (its bars' read refused or locked, bars changed under a
+    setting. A row whose judging raises (its journal or bars refused or locked, bars changed under a
     kept cell, too few to fold) is a FAULT row naming the error, counted apart, never a refusal
     and never the end of the board (pattern 20)."""
     on, (judge, walk, rerun) = f"{line.symbol}.{line.venue}", judging
@@ -258,11 +260,11 @@ def judged(
     except ValueError as why:  #: the first rung's own refusal of the rule, before any cell
         return trawl_board.Refused(on, row, f"the first rung cannot judge it: {why}"), 0
     try:
-        read = trawl_board.surfaces(journal, {line: todo}, {row: spec}, judge)
-        tried = read.tried.get((row, on), {})
+        laid = trawl_board.laid(lambda _: read(), {line: todo}, {row: spec}, judge)
+        tried = laid.tried.get((row, on), {})
         if short := len(todo) - len(tried):
             said = f"{short} of {len(todo)} settings failed or never ran: no whole surface"
-            return trawl_board.Refused(on, row, said), len(read.failed)
+            return trawl_board.Refused(on, row, said), len(laid.failed)
         grid = tuple(spec.ranges.values())
         return trawl_board.judge(row, grid, tried, family, walk, rerun), 0
     except JUDGING_FAULTS as why:  #: a line's fault: a named row, counted apart

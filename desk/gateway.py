@@ -23,12 +23,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time
 from enum import Enum
 from functools import partial
 
 from desk import paper
-from desk.venues import CLOCKS, _sunday
+from desk.venues import uk_time
 
 #: The gateway's own daily restart, on a UK clock (its setting on his PC), and the time
 #: `known` gives it either side: an order sent into it could be lost, and the runner's own
@@ -93,14 +93,8 @@ class Reminder:
 
 
 def _uk(moment: datetime) -> datetime:
-    """A moment on a UK clock, by the one calendar's rule for London's. The clocks change at
-    01:00 UTC on their two Sundays; taken here from that whole day, which moves neither the
-    restart nor the hour he wakes."""
-    if moment.tzinfo is None:
-        raise ValueError(f"{moment} has no time zone: the desk cannot place it on a UK clock")
-    clock, day = CLOCKS["LSE"], moment.astimezone(UTC).date()
-    forward, back = (_sunday(date(day.year, month, n)) for month, n in clock.summer)
-    return moment.astimezone(timezone(timedelta(hours=clock.winter + (forward <= day < back))))
+    """A moment on a UK clock: the one calendar's (venues.uk_time), never a copy of its own."""
+    return uk_time(moment)
 
 
 def knock(door: paper.Door | None = None) -> None:

@@ -119,8 +119,8 @@ def test_a_crash_halts_all_buying_at_once_tells_him_once_and_the_halt_says_why(
 ) -> None:
     root, post = tmp_path / "desk", Mock(side_effect=count(1))
     _trade(tmp_path, YARDSTICK, {"10:00": 95, "10:05": 97, "11:00": 94, "16:25": 94})
-    with pytest.raises(messenger.Undelivered):  #: his phone's door is down: halted all the same
-        _look(tmp_path, "10:05", Mock(side_effect=messenger.Undelivered("no line")))
+    down = _look(tmp_path, "10:05", Mock(side_effect=messenger.Undelivered("no line")))
+    assert down.unsent == {"watch 2025-11-12 10:05 CRASH": "no line"}, "door down: halted, named"
     (called,) = halt.in_force(root)
     fall = watch.read(tmp_path / keeper.HOT, _daily(), _at("10:05")).falls[0]
     assert (called.at, called.why) == (_at("10:05"), fall.words())
@@ -139,6 +139,19 @@ def test_a_crash_halts_all_buying_at_once_tells_him_once_and_the_halt_says_why(
     (again,) = halt.in_force(root)
     assert again.at == _at("11:05") and (again.by, again.his) == (watch.WATCH, False)
     assert _names(tmp_path) == [told.name, "watch 2025-11-12 11:05 CRASH"]
+
+
+def test_a_message_his_phone_did_not_take_still_returns_the_look_so_the_rounds_go(
+    tmp_path: Path,
+) -> None:
+    root, post = tmp_path / "desk", Mock(side_effect=[messenger.Undelivered("no line"), 7])
+    _trade(tmp_path, YARDSTICK, {"10:00": 95})
+    _trade(tmp_path, TRIPLE, {"10:00": 70})
+    seen = _look(tmp_path, "10:05", post)  #: a crash, and one line's emergency: two owed
+    assert seen.unsent == {"watch 2025-11-12 10:05 CRASH": "no line"} and halt.in_force(root)
+    assert _names(tmp_path) == ["watch 2025-11-12 THREE EMERGENCY"], "the later one untried"
+    assert not _look(tmp_path, "10:10", Mock(side_effect=count(1))).unsent
+    assert _names(tmp_path) == ["watch 2025-11-12 10:05 CRASH", "watch 2025-11-12 THREE EMERGENCY"]
 
 
 def test_a_crash_halt_cancels_the_working_buys_at_the_broker_once(tmp_path: Path) -> None:
