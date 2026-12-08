@@ -237,6 +237,14 @@ def open_at(venue: str, moment: datetime) -> Hours | None:
 #: Scheduled central-bank decision days, as the banks publish them: the Fed for New York, the
 #: Bank of England for London. A year not listed is refused, never guessed.
 DECISIONS = {
+    #: federalreserve.gov/monetarypolicy/fomccalendars.htm, read 8 Dec 2026: each meeting's day
+    #: two; 2025's 22 Aug notation vote (the strategy statement) is not a decision day.
+    ("US", 2024): "01-31 03-20 05-01 06-12 07-31 09-18 11-07 12-18",
+    ("US", 2025): "01-29 03-19 05-07 06-18 07-30 09-17 10-29 12-10",
+    #: bankofengland.co.uk/monetary-policy-summary-and-minutes/<year>/<month>-<year>, each
+    #: Monetary Policy Summary's "published on" day, read 8 Dec 2026.
+    ("LSE", 2024): "02-01 03-21 05-09 06-20 08-01 09-19 11-07 12-19",
+    ("LSE", 2025): "02-06 03-20 05-08 06-19 08-07 09-18 11-06 12-18",
     ("US", 2026): "01-28 03-18 04-29 06-17 07-29 09-16 10-28 12-09",
     ("LSE", 2026): "02-05 03-19 04-30 06-18 07-30 09-17 11-05 12-17",
     #: federalreserve.gov/monetarypolicy/fomccalendars.htm, updated 18 Nov 2026, read 8 Dec 2026:
