@@ -1759,7 +1759,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       type ending otherwise is named. Gate, written first
       {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
 
-- [ ] A crash-watch look whose message his phone did not take still hands back what it read, so a phone door that is down
+- [x] A crash-watch look whose message his phone did not take still hands back what it read, so a phone door that is down
       never holds a trading round (R-PAPER-26): `watch.look` sends what he is owed last and `messenger.send` raises
       `Undelivered` (desk/watch.py:305-306), so `running.step` has no look and `rounds._pending` holds every round
       (running.py:258-267, rounds.py:38); one refused message also leaves the later ones untried. Root: `look`
