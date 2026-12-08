@@ -9,9 +9,13 @@ unit tests missing, or a "check" that could be green without its steps, is red h
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
+import subprocess
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
@@ -104,6 +108,10 @@ def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     ]
 
 
+#: a session's own pull request text: what the runner's landing reads, Ticks first among it
+BODY = "Ticks: money-x\nStatus: built\nScoreboard: MONEY +1\nDecisions: none\n"
+
+
 def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
     check = _check_py()
     claim = ["desk/keeper.py", "tests/unit/test_keeper*.py"]
@@ -112,7 +120,7 @@ def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
     did: list[list[str]] = []
     green, red = (lambda _steps: 0), (lambda _steps: 1)
     paths = ["desk/keeper.py"]
-    assert check.ship("fix(keeper): x", claim, paths, green, did.append) == 0
+    assert check.ship("fix(keeper): x", claim, paths, BODY, green, did.append) == 0
     assert [c[:2] for c in did] == [
         ["git", "add"],
         ["git", "commit"],
@@ -120,11 +128,46 @@ def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
         ["gh", "pr"],
     ]
     assert did[1][-2:] == ["--", "desk/keeper.py"]  # only the changed paths are committed
-    pr = did[3]
-    assert "train" in pr and any(
-        "Claim: desk/keeper.py, tests/unit/test_keeper*.py" in a for a in pr
-    )
     did.clear()
-    assert check.ship("fix(keeper): x", claim, [*paths, "desk/book.py"], green, did.append) == 1
-    assert check.ship("fix(keeper): x", claim, paths, red, did.append) == 1
+    stray = [*paths, "desk/book.py"]
+    assert check.ship("fix(keeper): x", claim, stray, BODY, green, did.append) == 1
+    assert check.ship("fix(keeper): x", claim, paths, BODY, red, did.append) == 1
     assert did == []  # refused: nothing committed, pushed or opened
+
+
+def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls() -> None:
+    spec = importlib.util.spec_from_file_location("unit_conftest", ROOT / "tests/unit/conftest.py")
+    assert spec is not None and spec.loader is not None
+    conftest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conftest)
+    slow = pytest.TestReport("t::slow", ("t", 1, "slow"), {}, "passed", None, "call", [], 101.0)
+    assert conftest.judged(slow, 100.0).outcome == "failed"
+    assert "101.0 s, over the unit test ceiling of 100 s" in str(slow.longrepr)
+    quick = pytest.TestReport("t::quick", ("t", 1, "quick"), {}, "passed", None, "call", [], 99.0)
+    assert conftest.judged(quick, 100.0).outcome == "passed"
+    main = subprocess.run(  # noqa: S603
+        ["git", "show", "origin/main:BUDGET.json"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    was = json.loads(main).get("max_seconds_per_unit_test", float("inf"))
+    assert was >= conftest.CEILING, f"the unit test ceiling rose: {was} -> {conftest.CEILING}"
+
+
+def test_ship_opens_its_pr_with_the_sessions_body_and_no_label() -> None:
+    check = _check_py()
+    claim, paths, did = ["desk/keeper.py"], ["desk/keeper.py"], list[list[str]]()
+    green = lambda _steps: 0  # noqa: E731 - a stand-in for the check
+    assert check.ship("fix(keeper): x", claim, paths, BODY, green, did.append) == 0
+    pr = did[-1]
+    assert pr[:3] == ["gh", "pr", "create"] and "--label" not in pr  # the runner arms it
+    body = pr[pr.index("--body") + 1]
+    assert body.startswith("Claim: desk/keeper.py\n") and "Ticks: money-x" in body
+    assert body.count("Claim:") == 1  # a body that names its Claim is not doubled
+    assert check.ship("t", claim, paths, "Claim: desk/keeper.py\n" + BODY, green, did.append) == 0
+    assert did[-1][did[-1].index("--body") + 1].count("Claim:") == 1
+    did.clear()
+    assert check.ship("t", claim, paths, "Status: built\n", green, did.append) == 1
+    assert did == []  # no Ticks: line, so a landing could tick nothing: refused, nothing done

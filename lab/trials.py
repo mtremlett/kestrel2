@@ -27,7 +27,7 @@ A PRE-REGISTERED FAMILY (O231 (2); canon B6) is a question opened with its rules
 ten, before any of them was run: no trial of any of them is in the register yet. Its trials are
 its rules' alone, and its winner is charged its own count, never the whole register's: the
 family was fixed before a result could choose it, so the other questions' trials are no looks
-at it. A rule named after it was tried is no family, but one more look at a question asked.
+at it. A rule tried, or another family's, is no family: one more look at a question asked.
 
 The register holds one JSON line per question and per trial, appended and forced to disk
 before `enter` returns. A line a stop cut short is an entry that never finished: it is cut
@@ -153,17 +153,17 @@ def start(register: Path) -> None:
 
 def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
     """The question opened, with no trial yet; refused if it has been asked before. Given a
-    family, its trials are those rules' alone, each never tried before in the register."""
-    entered, _, text = _read(register)
+    family, its trials are those rules' alone, each never tried nor another family's (B6)."""
+    entered, held, text = _read(register)
     if not question or question != question.strip() or question in entered:
         raise ValueError(f"{question!r}: asked already, or not a plain question")
     if isinstance(family, str) or (
         family and not (0 < len(set(family)) == len(family) <= 10 and all(map(_plain, family)))
     ):
         raise ValueError(f"{question!r}: a family is 1 to 10 plain rules, each once: {family}")
-    #: a variant is tried before when its row is, as `family` counts it
-    if tried := sorted({r for t in _all(entered) for r in family if _of(t, r.partition("[")[0])}):
-        raise ValueError(f"{question!r}: {tried} tried before: a family is registered first")
+    #: a variant is tried, or another family's, when its row is, as `family` counts it
+    if met := sorted({r for t in _all(entered, held) for r in family if _of(t, r.split("[")[0])}):
+        raise ValueError(f"{question!r}: {met} tried before, or another family's: one each")
     _append(register, text, [{"question": question} | ({"family": [*family]} if family else {})])
 
 
@@ -348,8 +348,8 @@ def _plain(text: object) -> bool:
     return isinstance(text, str) and bool(text) and text == text.strip()
 
 
-def _all(entered: dict[str, set[str]]) -> set[str]:
-    return set().union(*entered.values())
+def _all(*books: Mapping[str, Iterable[str]]) -> set[str]:
+    return set().union(*(rows for book in books for rows in book.values()))
 
 
 def _asked(entered: dict[str, set[str]], question: str) -> set[str]:

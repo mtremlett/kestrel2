@@ -192,6 +192,7 @@ UNBUILT = (
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 
 
 def _record(root: Path, file: str) -> str:
@@ -210,7 +211,9 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the
     next. The drill and the day's check go on the desk's record, as a step's would. No order
-    is sent, and nothing is put right: that is a step's."""
+    is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
+    own checks, which no step asks again) halts buying under the pre-flight's name; the next
+    READY one lifts that halt, and no other. NOT READY halts nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         ("his phone", lambda: _phone(env)),
@@ -232,9 +235,14 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
     head = f"PREFLIGHT {today:%a %d %b}: "
     red = any(w.startswith(name) for w in wrong for name, _ in JOB_RECORDS)
+    if red:  # the desk's own checks are red: no buy today, until a READY pre-flight
+        halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
     if wrong:
         fine = "; ".join(ready) or "nothing"
         return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+        halt.lift(root, own, now, "the pre-flight is READY", PREFLIGHT)
+        ready.append(f"lifted the halt it {own.since}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 

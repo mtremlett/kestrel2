@@ -87,24 +87,30 @@ def ship(
     title: str,
     claim: list[str],
     paths: list[str],
+    said: str,
     check: Callable[[list[Step]], int],
     do: Callable[[list[str]], object],
 ) -> int:
-    """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim
-    or the --changed check is red; else the changed paths alone are committed, pushed with
-    their errors shown, and the pull request opened with its Claim line and the train label."""
+    """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
+    the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
+    check is red; else the changed paths alone are committed, pushed with their errors shown,
+    and the pull request opened with its Claim line first, then the session's own text (Ticks,
+    Status, Scoreboard, Decisions). No label: the runner arms a lane's pull request."""
     if stray := outside(paths, claim):
         print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
+        return 1
+    lines = [x for x in said.splitlines() if not x.startswith("Claim:")]
+    if not any(x.startswith("Ticks:") for x in lines):
+        print("\nSHIP REFUSED: the body has no 'Ticks:' line; nothing committed")
         return 1
     if check(changed_steps(paths)):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = f"Claim: {', '.join(claim)}\n\n{title}\n"
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "-u", "origin", "HEAD"])
-    pr = ["gh", "pr", "create", "--base", "main", "--title", title, "--body", body]
-    do([*pr, "--label", "train"])
+    do(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body])
     return 0
 
 
@@ -313,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ship", metavar="TITLE", help="--changed, then commit, push and open")
     parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
     parser.add_argument(
+        "--body", type=Path, help="with --ship: the session's Ticks, Status, Scoreboard, Decisions"
+    )
+    parser.add_argument(
         "--only", choices=[name for name, _ in FULL], help="one step of the full check"
     )
     parser.add_argument(
@@ -321,9 +330,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.ship:
-        if not args.claim:
-            parser.error("--ship needs --claim: the card's files, paths or globs")
-        return ship(args.ship, args.claim, changed(), _check, _do)
+        if not args.claim or args.body is None:
+            parser.error("--ship needs --claim (the card's files) and --body (the session's text)")
+        said = args.body.read_text(encoding="utf-8")  # bounded: one pull request's text
+        return ship(args.ship, args.claim, changed(), said, _check, _do)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:

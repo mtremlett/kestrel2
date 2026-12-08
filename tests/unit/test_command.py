@@ -219,6 +219,29 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert "the quality record: not run" in line
 
 
+def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A red record of the desk's own checks is a NO-GO: buying halts for the day under the
+    pre-flight's name, his to lift too; NOT READY halts nothing (each step asks those again).
+    The next READY pre-flight lifts the pre-flight's halt alone, never his."""
+    _world(monkeypatch)
+    desk, record = tmp_path / "desk", tmp_path / "desk" / "deep.record"
+    his = halt.call(desk, MON, "his word")
+    assert _run(tmp_path, MON, "--preflight") == 1 and halt.in_force(desk) == (his,)  # NOT READY
+    desk.mkdir(exist_ok=True)
+    record.write_text("RED: BROKEN", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    assert "NO-GO" in capsys.readouterr().out
+    (own,) = (h for h in halt.in_force(desk) if h.by == command.PREFLIGHT)
+    assert not own.his and "RED: BROKEN" in own.why
+    record.unlink()
+    tue = MON + timedelta(days=1)
+    assert _run(tmp_path, tue, "--preflight", **KEYS) == 0
+    assert "READY, BUT NO BUY GOES" in capsys.readouterr().out and halt.in_force(desk) == (his,)
+    assert halt.kept(desk)[-1].lifted == (tue, "the pre-flight is READY", command.PREFLIGHT)
+
+
 def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_market_trading(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
