@@ -584,7 +584,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       coordinator 579, #3155's own Remains): the twelve London notes seen at nil on a broker contract note, the research
       list's London shares each named with its 0.5%, and Ireland's 1%. Gate, written first: a London share and an Irish
       line with no named duty are refused by the table's test
-      {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; waits: operator; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
+      (coordinator 837, 8 Dec: the wait lifted by his 8 Dec 'nothing waits on a person': no hard line here; the rates are
+      the law's, the notes the paper account's)
+      {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
 - [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
       guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
       {id: data-stamp-duty-default; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
@@ -1462,7 +1464,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       GO before the zoo returns (waits: operator)
       (hub split, 28 Nov: the daily rounds and the round owed again left the step's file for desk/rounds.py, MONEY's,
       so this box is back in MONEY's book, its check beside the resend's tests)
-      {id: money-round-cap; waits: operator; files: desk/rounds.py, tests/unit/test_rounds*.py;
+      (coordinator 837, 8 Dec: the wait lifted by his 8 Dec 'nothing waits on a person': no hard line here, paper only; the
+      rehearsal's own GO is the gate, never a person)
+      {id: money-round-cap; files: desk/rounds.py, tests/unit/test_rounds*.py;
       check: tests/unit/test_rounds_again.py::test_carried_orders_are_resent_once_at_the_next_step}
 - [ ] His ten London lines trade in the zoo (his words, Mon 30 Nov 09:5x: "Please add the other ten into the zoo
       please"). `zoo_lines()` takes each studied line the master marks ISA (DATA's data-ibkr-capacity records
