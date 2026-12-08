@@ -10,6 +10,7 @@ from pathlib import Path
 
 from desk import book, kill, paper, placing
 from desk.listing import Listing, Unlisted
+from desk.orders import is_zoo
 from desk.paper import Resting
 from desk.reports import HELD
 
@@ -32,7 +33,9 @@ def recover(
     a buy's stop with the buy), if its shares at the broker are the book's, is left under the one
     stop due (_due, Paper.settle). A line whose shares are not the book's is left as it is,
     for the day's check to name; so is one held under no stop at all and no level
-    kept in the book; one with a level kept is given its newest buy's stop back. Nothing is
+    kept in the book; one with a level kept is given its newest buy's stop back. The zoo's
+    shares, under stops of its own (paper.ZOO_CLIENT), are no part of the desk's: never given a
+    second stop, and the desk's is for the shares those stops do not cover. Nothing is
     done while the kill switch is on, or undrilled: the desk sends nothing then."""
     if book.killed(root) or not kill.drilled(root, today):
         return ()
@@ -40,7 +43,9 @@ def recover(
     did = [f"cancelled {name}, left working" for name in book.cancel_all(root, broker, today)]
     collect()
     held, account = book.positions(root), paper.read(door)
-    newest = {f.symbol: f.order_id for f in book.fills(root) if f.quantity > 0}
+    newest = {  #: the desk's own newest buys: the zoo's stops are its own side's, never re-made
+        f.symbol: f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)
+    }
     bought, kept = set(newest.values()), book.levels(root)
     for listed in listings.values():
         if isinstance(listed, Listing):
@@ -50,6 +55,7 @@ def recover(
             lost = f"{newest.get(symbol)}-stop"  #: the stop the book kept a level for (R-MONEY-30)
             back = placing.Stop(shares, listed.floor(kept[lost]), lost) if lost in kept else None
             mine = (stops or was or back) and shares == held.get(symbol, 0)
+            shares -= paper.covered(account, listed.contract, paper.ZOO_CLIENT, HELD)  #: the zoo's
             for due in _due(shares, stops, was, bought, back) if mine else ():
                 broker.settle(listed, shares, stops, due)
                 under = f"one stop for {shares} shares" if due else "no stop, none of it held"
