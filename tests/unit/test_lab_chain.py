@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from desk.lines import LINES
 from lab import (
     chain,
     history_bars,
@@ -187,9 +188,9 @@ def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
 
     from lab import universe
 
-    research = next(line for line in universe.UNIVERSE if line.symbol == "MMM")
+    research = next(line for line in universe.UNIVERSE if line.symbol == "AZN")
     rule = "donchian_channel_breakout"
-    rows = [{"rule": rule, "cells": [{"cell": [rule, s, "US", *WINDOW]} for s in ("MMM", "ZZZ9")]}]
+    rows = [{"rule": rule, "cells": [{"cell": [rule, s, "LSE", *WINDOW]} for s in ("AZN", "ZZZ9")]}]
     ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
     made = chain.cells({"rules": rows})
@@ -199,5 +200,11 @@ def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
     (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 9}))
     chain.report(tmp_path, _door({research: EDGE}), {}, "EPON")
     said = json.loads((sets / "EPON-chain.json").read_text())["rows"]
-    assert [r["line"] for r in said] == [["MMM", "US"], ["ZZZ9", "US"]]
-    assert said[1]["why"] == "unjudged: ZZZ9 (US) is in no master the set judged from"
+    assert [r["line"] for r in said] == [["AZN", "LSE"], ["ZZZ9", "LSE"]]
+    assert said[0]["centre"].startswith(rule) and "depth" in said[0]  # judged, never unjudged
+    assert not said[0]["why"].startswith("unjudged")
+    assert said[1]["why"] == "unjudged: ZZZ9 (LSE) is in no master the set judged from"
+    desk = next(line for line in LINES if line.symbol == "AAPL")
+    assert chain.MASTER["AAPL", "US"] == desk == chain.masters([desk], [desk])["AAPL", "US"]
+    with pytest.raises(ValueError, match="AAPL"):
+        chain.masters([desk], [replace(desk, leverage=3)])

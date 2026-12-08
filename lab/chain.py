@@ -17,14 +17,14 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from desk.lines import LINES
+from desk.lines import LINES, Line
 from lab import (
     basket,
     history_bars,
@@ -42,9 +42,20 @@ from lab.cell import Cell
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
 
+
+def masters(desk: Iterable[Line], research: Iterable[Line]) -> dict[tuple[str, str], Line]:
+    """Each line by symbol and venue; a key both lists hold as different lines is refused by
+    name, so a desk line is never judged on a research line's bars or costs."""
+    made = {(line.symbol, line.venue): line for line in research}
+    for line in desk:
+        if made.setdefault((line.symbol, line.venue), line) != line:
+            raise ValueError(f"{line.symbol} ({line.venue}) is two different lines in the masters")
+    return made
+
+
 #: The masters a set judged its lines from: the desk's own and the research list EPON and LEV read
 #: through `history_bars.lines`, so a research line is chained like the desk's 22 (pattern 20).
-MASTER = {(line.symbol, line.venue): line for line in (*LINES, *universe.UNIVERSE)}
+MASTER = masters(LINES, universe.UNIVERSE)
 
 
 def _walk(table: Mapping[str, Any]) -> Iterator[tuple[Spec, tuple[str, str], tuple[date, date]]]:
