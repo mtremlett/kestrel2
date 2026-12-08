@@ -730,6 +730,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       days from each bank's published 2027 calendar, the source and the day read in a comment, never from memory.
       Gate, written first: a 2027 FOMC day and a 2027 BoE day are named; 2028 still raises
       {id: data-events-2027; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists}
+- [ ] **The 2024 and 2025 central-bank decision days in the one calendar** (Q8, BIC-06; re-cut by chat 507, 8 Dec, for
+      money-no-entry-into-event, whose rule turns the desk's 2025 test days red while `venues.events` raises for a year not
+      listed): add 2024's and 2025's FOMC and BoE decision days from each bank's published calendar, the source and the
+      day read in a comment, never from memory. Gate, written first: a 2025 FOMC day and a 2024 BoE day are named; 2023
+      still raises
+      {id: data-events-2024-2025; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_calendar_names_2024s_and_2025s_decision_days_from_the_banks_published_lists}
 - [x] **Each line's earnings dates as the collector knew them at a moment** (Q8, BIC-06 point in time; 804):
       `collector.known(root, symbol, moment)` returns the earnings dates from the `raw` answers fetched at or
       before that moment, re-read through each source's own `read`; a date first told later is never seen
@@ -1273,23 +1279,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       hub-split, 28 Nov): `orders.thin` is on main (#1891) and called in the day's buy with `orders.expected_gain` (#2591); it flags and still sends
       {id: money-thin-gain; waits: 2026-11-29; after: money-small; files: desk/strategy.py, tests/unit/test_strategy.py, desk/orders.py,
       tests/unit/test_orders.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_buy_whose_expected_gain_is_under_twice_its_round_trip_cost_is_flagged}
-- [ ] Time and gaps: a time stop after the strategy's declared holding period; a gap that
-      jumps the stop held against the loss limit; a hold limit and gap sizing for the
-      leveraged lines (STP-11, STP-10, SIZ-09). Step 5 on main (#2555): `book.send` passes line, settings, tell to `collect`, so a same-day stop sale past GAP_LOSS halts buying at the send; remains running_parts.py's collect passing them (PAPER), then delete `day._stand_down`'s body. Step 1 on main (#845): time stop in `strategy._run`, `orders.gap_loss`/`gapped`. Step 2 on main (#1449): the time stop ages from the book's fill date. Step 3 on main (#1504): a gapped stop halts buying (`day._stand_down`). Step 4 in #2363: `book.collect` takes lines, settings and tell and halts buying on a stop sold past GAP_LOSS (callers still pass none: day._stand_down, running.py, running_parts.py, send). Remains: those callers pass them, then delete `day._stand_down`'s body; each rule's hold limit from its own sell logic (his ruling Sat 21 Nov 21:33; moves golden days, strategy files outside the 17-file claim, B5; eight more rules declared none in #2224, #2276, #2288; re-card only with a narrowed claim per rule), then `orders.gapped` at `book.collect`.
-      (plan steward, 27 Nov, builders lead's order: desk/ and test globs narrowed to the modules the Remains name: book.collect's callers in day.py, gap_loss in orders.py and simcity.py, the time stop in strategy.py; the rules' own sell logic keeps eponymous_*.py and grimes)
-      (hub-split, 28 Nov, O79/O77 A5's split (1): the 20-file claim clashed with 7 of MONEY's 9 startable boxes; split
-      by file family, each part its own box and check: this box keeps the callers and `day._stand_down`;
-      money-hold-limits takes each rule's hold limit; money-gapped-collect takes `orders.gapped` at `book.collect`)
-      (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
-      `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged; so `_stand_down` is deleted
-      only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
-      (coordinator 809, 8 Dec 01:2x, chat 507's find: the old check passed on main since 20:57 while `day._stand_down` stood
-      (desk/day.py:187 call, :286 def), so the box was never handed out nor ticked. running_parts' collect already passes
-      lines, settings and tell. Remains: delete `day._stand_down`; its gap is judged once, at `book.collect`, which stays. Gate, written
-      first: a gapped stop sale halts buying and is told once, by collect, never a second time by the day)
-      {id: money-time-gaps; after: money-gapped-collect; files: desk/day.py,
-      tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
-      desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
+- [ ] **`day._stand_down` deleted: a gapped stop sale is judged once, at `book.collect`** (STP-10; re-cut by chat 507,
+      8 Dec, from "Time and gaps", whose other parts landed as money-hold-limits and money-gapped-collect): every
+      collecting path passes lines, settings and tell (#2555, #2788; running_parts' collect passes them), so `day.trade`
+      calls `book.collect(root, broker, archive, settings, tell)` itself and `_stand_down` (desk/day.py:196 call, :295 def)
+      and its second gap judgement go. Its five endings never reached this work: two waited on money-gapped-collect (since
+      ticked), one on conformance_parts' bare collect (its own records, never the desk's), two ran other cards' carried
+      branches. Gate, written first: a gapped stop sale halts buying and is told once, by collect, and `desk.day` holds
+      no `_stand_down`
+      {id: money-time-gaps; after: money-gapped-collect; files: desk/day.py, tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py, desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
 - [x] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
       his ruling Sat 21 Nov 21:33; moves golden days (his yes recorded, R-MONEY-62), B5; eight more rules declared none
       in #2224, #2276, #2288; the Grimes rules' hold limits move what they need into its parts file (runner ops 168, below)
@@ -1322,11 +1320,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       tests/unit/test_story*.py, tests/unit/test_book*.py, tests/unit/test_day*.py,
       desk/simcity*.py, tests/unit/test_simcity*.py, manifest.toml; after: money-fills, money-limits}
       (coordinator 54, 22 Nov: settled: its Remains were rewritten to name the real jobs, #1573)
-- [ ] Money honestly counted: interest on idle cash, with the risk-free rate in every
+- [x] Money honestly counted: interest on idle cash, with the risk-free rate in every
       Sharpe; currency gains and losses on dollar holdings reported apart from trading
-      profit; a fall from the book's highest point alerted on paper (BIC-03, BIC-04, BIC-05). BIC-05 on main (#1516); BIC-04 on main for closed trades (#1542, #1569) and open holdings (#1596); BIC-03 interest told daily at `RISK_FREE` beside profit (#1560, #1584). Remains: `RISK_FREE` in every Sharpe (lab, R-MONEY-65), then drop "interest inside the day's profit" from the box: interest stays beside profit as its own column and daily line, since profit must equal the ledger (#1861, decided). `RISK_FREE` in every Sharpe is RUNGS's request R-MONEY-65; the saved record is money-saved-fx, done
+      profit; a fall from the book's highest point alerted on paper (BIC-03, BIC-04, BIC-05). BIC-05 on main (#1516); BIC-04 on main for closed trades (#1542, #1569) and open holdings (#1596); BIC-03 interest told daily at `RISK_FREE` beside profit (#1560, #1584), its own column beside profit (#1861, #3488); `RISK_FREE` in every Sharpe is R-MONEY-65, ticked; the saved record is money-saved-fx. Ticked by chat 507, 8 Dec: its check passes on main
       (plan steward, 27 Nov, builders lead's order: SimCity globs dropped, the box names no SimCity work; interest is the day's column, its check in test_day.py)
-      (hub-split, 28 Nov, O79/O77 A5's split (3): the book's file and test dropped: the Remains name the day's column and lab/'s Sharpe, no book work)
+      (hub-split, 28 Nov, O79/O77 A5's split (3): the book's file and test dropped: its last steps named the day's column and lab/'s Sharpe, no book work)
       (hub-split 3, 29 Nov, O79: the day's module split; RISK_FREE and the told drawdown, currency and interest are desk/day_told.py)
       {id: money-honest; waits: R-MONEY-65; files: desk/day_told.py, tests/unit/test_day.py,
       tests/scenes/test_scenes.py; check: tests/unit/test_day.py::test_interest_is_its_own_column_beside_profit_at_risk_free}
@@ -1341,14 +1339,20 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] **ONE DOOR FOR PRICES, slippage** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `lab/slippage.py:104` reads `bars.daily(home / keeper.HOT, line)`,
       not the `daily/*.csv` files nothing writes any more; wire: its study; gate: its contract test on a database fixture
       {id: money-door-slippage; files: lab/slippage.py, tests/unit/test_lab_slippage*.py}
-- [ ] One door, the desk's pound: the day, its money, the book and SimCity take the rate from `keeper.pound`
-      (desk/day.py:201, 241, 274; day_money.py:23; book.py:318; simcitycmd.py:176; simcity_fills.py:111);
-      `rates.csv` stays an audit record and is never read as a source; wire: the trading day and SimCity;
-      gate: a test where `rates.csv` disagrees with the database and the database wins
-      (#2149 step 1: currency maths takes its rate source, SimCity off rates.csv. Remains: the trading day, day_money.worth/heat, day._gap, book._priced, book.rate and fills pricing, with `home` threaded through day.run, then the command and the paper round (PAPER's files: a PAPER box after this one); then the gate test)
-      (runner ops 108, 23 Nov, stall watch 01:31: claim adds desk/book_parts.py, where the rates record is read, and SimCity's, which then read it through `book.pounds_per`; two sessions stopped at that wall; since hub-split 3, 29 Nov, SimCity's world holding the night's rates is desk/simcity_world.py)
-      {id: money-door-pound; files: tests/unit/test_day_standing.py, desk/day.py, desk/rounds.py, desk/day_money.py, desk/book.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, desk/book_parts.py, desk/simcity_world.py; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
-      (plan steward, 27 Nov, builders lead's order: test globs narrowed to the tests of the modules it names)
+- [ ] **The day's money prices at the rate it is handed** (one door for the pound, step 1 of 2; re-cut by chat 507, 8 Dec:
+      money-door-pound ended six times BLOCKED, each run threading `home` through callers outside its claim):
+      `day_money.worth`, `heat`, `fx_split` and `idle_interest` take `rate: book.Rate` from their caller in place of
+      `book.rate(root, ...)` and `book.rates_kept`, a day with no rate still that rate's ValueError (NO_RATE_OWED, the heat
+      None, the split and the interest None); day.py's record, `beside`, day_parts' two calls and day_told's `_currency`
+      and `_interest` hand `book.pounds_per(root)`, so only where the read is made moves. Gate, written first: a planted
+      rates file says one rate and the handed rate another; the worth, heat, split and interest use the handed one
+      {id: money-pound-day-money; files: desk/day_money.py, desk/day.py, desk/day_parts.py, desk/day_told.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_days_money_prices_at_the_rate_it_is_handed_never_the_rates_file}
+- [ ] **One door, the desk's pound** (step 2 of 2; his 22 Nov "paramount": every price from the databases alone): the rate
+      the day hands down comes from the database (`keeper.pound`, the Desk's `rates` door), never `rates.csv`, which stays
+      an audit record: `day.run` and `day.trade` take `rate: book.Rate` from their callers (rounds, SimCity's world and
+      command, the scenes) and hand it to step 1's readers and the book's priced fills. SimCity's own rates already
+      come from `keeper.pound` (#2149). Gate, written first: rates.csv disagreeing with the database loses
+      {id: money-door-pound; after: money-pound-day-money, money-time-gaps; files: desk/day.py, desk/day_parts.py, desk/day_told.py, desk/book.py, desk/book_parts.py, desk/rounds.py, desk/simcity_world.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/scenes/test_scenes.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
 - [x] **Fault, the deep run (A3: a red deep test is a fault):** (#1813: ledger opened once per change, 50,412 -> 228 opens on the fixture night) deep SimCity on 067062cd ended 22 Nov 22:37
       "stuck in the worlds: no end in 7200 s" at `desk/book_parts2.py:48` (`_ledger`). The ledger file is read and
       parsed whole on every `book.fills` and `book.found` call, and the day and the book call them about twenty
@@ -1707,14 +1711,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is RED by name. Gate, written first: a planted world with one unreconciled day in ten is red
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
 - [ ] **desk/orders.py split by concept: sizing, costs, stop levels** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
-      chain queues one box at a time. After EPON's gate, so tonight's chain keeps its files. Pure restructuring:
+      chain queues one box at a time (chat 507, 8 Dec: its `after: rungs-epon-first` dropped, as coordinator 668 ruled for
+      the ladder's speed-up: it shares no file with EPON, which is held). Pure restructuring:
       behaviour pinned by the tests that exist, each new module registered first. Gate, written first: every caller
       imports sizing, costs and stop levels from the concept's own module
-      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; after: rungs-epon-first; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
+      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
 - [ ] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
-      orders split. Gate: the book's fills live in their own module
-      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
+      orders split (chat 507, 8 Dec: its `after: money-split-orders` dropped, the two share no file). Gate: the book's
+      fills live in their own module
+      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       `risk.event_limit(events)` gives the refusal's words for a non-empty tuple of named events, None for none.
@@ -1723,8 +1729,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **The pre-trade gate refuses a new buy on a known event day** (Q8; 804): `orders_parts2._within_limits`
       raises `Refused` naming the event, the day from `order.session`; an order with no session is refused by
       name, never passed; sells and stops untouched. It reads `venues.events` now, `events.ahead` once
-      data-events-calendar lands. Gate, written first
-      {id: money-no-entry-into-event; files: desk/orders_parts2.py, tests/unit/test_orders_parts2.py; after: money-event-limit; check: tests/unit/test_orders_parts2.py::test_a_buy_dated_on_an_fomc_day_is_refused_naming_it}
+      data-events-calendar lands. Gate, written first (chat 507, 8 Dec: its 00:44 run built the rule on its branch; it waits
+      on data-events-2024-2025, since the desk's tests trade 2025 days, which `venues.events` refuses)
+      {id: money-no-entry-into-event; files: desk/orders_parts2.py, tests/unit/test_orders_parts2.py; after: money-event-limit, data-events-2024-2025; check: tests/unit/test_orders_parts2.py::test_a_buy_dated_on_an_fomc_day_is_refused_naming_it}
 - [ ] **Each paper day lived again at the pretend broker gives its expected profit** (Q1; 804): a new module
       `desk/expected.py`: the day's bars and the ledger's holdings before it, run through `day.run` against
       `Pretend` in a scratch root, give the profit the engine expected. Gate, written first: a day whose buy
@@ -1803,6 +1810,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       RuntimeError("holding with no lower band") whenever `holding` is true with no band; `strategy.today` runs every line
       in one tuple and day.py:208 calls it outside any per-line guard, so one held line read short ends the round for all.
       Root: with no band `_Supertrend.step` keeps the position it is given, as `WilliamsR` does with no range.
+      (chat 507 re-cut, 8 Dec: both its endings ran other cards' carried branches, money-heat-cap's and the zoo's #3649;
+      this box's own work was never started, so it is offered again in its own claim)
       {id: money-supertrend-held-no-band; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides}
 - [ ] The zoo's VWAP scalp buys nothing in a session whose first held bar is not the venue's opening bar, so its VWAP
       never leaves out the opening volume (canon B3): `_VwapReversion.step` (intraday.py:262-270) builds `_paid` and
@@ -3052,15 +3061,16 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
       same holding model: decided before the open on data up to close[t-1], bought at open[t], sold at close[t],
       costs whole, daily bars only. Gate, written first: hand-worked prices; future-blind (the day-t decision
-      identical without bars from t on)
-      {id: holding-same-day; after: holding-overnight-row101, rungs-epon-first; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close}
+      identical without bars from t on) (chat 507, 8 Dec: its afters dropped: row 101 shares no file with it, and a new
+      holding value leaves every row that names none, EPON's among them, unmoved)
+      {id: holding-same-day; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close}
 - [ ] His own tickers, overnight against same-day (his 'Yes, card it' Sun 29 Nov 12:3x, O158): set GAP on his
       22 lines (3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG ICDU IUSU ICSU
       IESU PLTR, each the store holds), row 101's overnight baseline and the same-day holding judged on each, after
       costs, in-sample and out-of-sample side by side, by weekday and by ADX regime, its trial count kept. Research
       only: a stop never guards the night's gap; leveraged lines decay. A pre-run read of the store (29 Nov) found
       overnight losing after costs on 3LGO and 5QQQ and a thin edge on NVDA, MU and AMD; unjudged, never evidence
-      {id: rungs-his-gap-set; files: lab/ladder_set_gap.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; after: holding-same-day, rungs-epon-first; check: tests/unit/test_lab_ladder_sets.py::test_set_gap_judges_overnight_and_same_day_on_his_lines}
+      {id: rungs-his-gap-set; files: lab/ladder_set_gap.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; after: holding-same-day; check: tests/unit/test_lab_ladder_sets.py::test_set_gap_judges_overnight_and_same_day_on_his_lines}
 - [ ] **TRAWL, the rungs lane's part** (his backtest ask, 29 Nov 18:3x; map `kestrel2_notes/backtest-gap-map.md`).
       His missing indicators and rules come into the spec book, each block known-answer tested (STR-14) and
       fired by the fast engine, matched to the desk's engine (B2). Every row is a trial family. None is
@@ -3137,7 +3147,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         (coordinator 643, 5 Dec: its check passed over the three landed rows, so the runner called it met and never handed it (02:37); the check is now the six-row test)
         (coordinator 704, 5 Dec: set aside BLOCKED on lab/block_oscillators.py, the variants test 111 s of 80 with the sixth row; now after rungs-rsi-shared)
         {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
-  - [ ] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
+  - [x] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         KELTNER_BREAKOUT, BB_SQUEEZE_BREAKOUT and SUPER_TREND, beside the published rows, never replacing them.
         Gate: the four rows parse and trade their cases
         (#3356: DONCHIAN_BREAKOUT and BB_SQUEEZE_BREAKOUT landed, the latter at k 2 only. Remains: SUPER_TREND needs `lab/fast_trend.py`'s `_supertrend` sure of its bands at 14/2.5 on the golden 'jumpy' series; KELTNER_BREAKOUT needs a block in `lab/block_bands.py` with its fast twin; BB_SQUEEZE_BREAKOUT's k needs a `k` on `close_over_band_after_squeeze`)
