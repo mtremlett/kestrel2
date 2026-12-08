@@ -2535,7 +2535,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       tape.py:58. Root: the made classes are kept in `_SPEC_BOOKS` beside the parsed specs under the same file and
       sha256 key.
       {id: grid-rulebook-one-class; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_catalogue_rule_asked_twice_is_one_class_read_once}
-- [ ] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
+- [x] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
       lab/trawl.py:222-261 says "a line's rows together: its bars read once" yet `judged` calls `trawl_board.surfaces` per
       row, each reading and parsing the line's whole journal (lab/trawl_board.py:105, batch.py:97-104), about 37 times
       a line. Root: `board` reads a line's journal rows once and lays every row's surface from them; a fault in one row
