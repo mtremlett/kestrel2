@@ -157,11 +157,13 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
     assert _judge(bars, 24).key == cell_key.rung("lab.rung") != cell_key, "stamped by this rung"
 
 
-def _nights(bars: Sequence[Bar], *nights: int) -> tuple[rung.Priced, ...]:
-    """A hand-worked record: one buy on each named bar's close, its rule's spec held one night."""
+def _nights(
+    bars: Sequence[Bar], *nights: int, held: Holding = Holding.OVERNIGHT
+) -> tuple[rung.Priced, ...]:
+    """A hand-worked record: one decision on each named bar's close, its rule's spec so held."""
     record = cell.run(Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day), bars)
     hand = replace(record, trades=tuple(Trade(bars[n].day, None) for n in nights))
-    night = replace(next(iter(rulebook.specs().values())), holding=Holding.OVERNIGHT)
+    night = replace(next(iter(rulebook.specs().values())), holding=held)
     published.proven("breakout_20_10")  #: proved, and cached, on its own spec, never the night's
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(rulebook, "specs", lambda: {"breakout_20_10": night})
@@ -191,6 +193,29 @@ def test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open() -> 
     gap = replace(bars[20], open=Decimal("8.5"), low=Decimal("8.4"))
     (stopped,) = _nights((*bars[:20], gap, *bars[21:]), 19)
     assert stopped.costs == _charged(Decimal(1990), Decimal("1691.5"), stopped=True)
+
+
+def test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close() -> None:
+    bars, day = _bars(SHAPE), Holding.SAME_DAY
+    #: decided at bar 19's close of 10.00: 199 shares bought at bar 20's open of 10.20, sold at
+    #: its close of 10.40; its stop rests at 9.00 from the buy, under the day's low of 9.95
+    (one,) = _nights(bars, 19, held=day)
+    assert (one.shares, one.paid, one.received) == (199, Decimal("2029.8"), Decimal("2069.6"))
+    assert one.held == (bars[20].day, bars[20].day) and not one.marked
+    assert one.costs == _charged(Decimal("2029.8"), Decimal("2069.6"))
+    #: a low through the stop sells at its level; an open under it, at that open: slipping thrice
+    for low, opened, sold in ((Decimal("8.5"), Decimal("10.2"), 1791), (8, 8.5, "1691.5")):
+        down = replace(bars[20], open=Decimal(opened), low=Decimal(low))
+        (stopped,) = _nights((*bars[:20], down, *bars[21:]), 19, held=day)
+        assert stopped.costs == _charged(199 * Decimal(opened), Decimal(sold), stopped=True)
+    #: future-blind: the day-21 decision is made without bar 21, and its price reads no bar after
+    whole, short = (
+        cell.run(Cell("breakout_20_10", VUSA, b[0].day, b[-1].day), b) for b in (bars, bars[:21])
+    )
+    assert whole.trades[0].bought == short.trades[0].bought == bars[20].day
+    later = (replace(bars[22], open=Decimal(1), low=Decimal(1), close=Decimal(1)),)
+    assert _nights((*bars[:22], *later), 20, held=day) == _nights(bars[:22], 20, held=day)
+    assert _nights(bars[:21], 20, held=day) == ()
 
 
 def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:

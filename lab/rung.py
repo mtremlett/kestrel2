@@ -9,7 +9,9 @@ every cost, unless its stop sold it first; the verdict counts them. ONE HOLDING 
 (`lab.spec.Holding`): an OVERNIGHT trade is sized and bought at the close it was decided on and
 sold at the next bar's open (Friday's close to Monday's open is one trade), the rule's own sell
 unread; no stop rests while the market is shut, so an open at or under its level is the stop's
-sale at that open.
+sale at that open. A SAME_DAY trade is sized on the close it was decided on, bought at the next
+open and sold at that day's close, the rule's own sell unread; its stop rests from the buy, so a
+low at or under its level is the stop's sale there, or at the open when the day opened under it.
 
 ITS COSTS WHOLE, by the desk's one cost model (`orders.charges`), none worked out here: commission,
 a sale's fees, half the spread and slippage on both legs (a stop's sale slips further), the
@@ -153,8 +155,7 @@ def judge(
     read = cell.shown(record.key.cell, bars)
     at = {bar.day: n for n, bar in enumerate(read)}
     spec = rulebook.specs().get(record.key.cell.strategy.partition("[")[0])
-    night = spec is not None and spec.holding is Holding.OVERNIGHT
-    price = _overnight if night else _price
+    price = _PRICE[Holding.NEXT_OPEN if spec is None else spec.holding]
     done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
         try:
@@ -258,6 +259,25 @@ def _overnight(
     return _priced(line, rates, order, trade, buy, _at_open(morning, order.stop))
 
 
+def _same_day(
+    c: Cell,
+    trade: Trade,
+    read: Sequence[Bar],
+    at: Mapping[date, int],
+    settings: Settings,
+    rates: Rates,
+) -> Priced:
+    """Sized at the close it was decided on, bought at the next open and sold at that day's
+    close, unless the stop resting from the buy sold it first, as the desk's broker sells it."""
+    line, close, day = c.line, read[at[trade.bought]], read[at[trade.bought] + 1]
+    decision = Decision(c.strategy, line.symbol, trade.bought, Action.BUY)
+    order = orders.size(decision, line, close.close, rate(line, rates, day.day), settings, {})
+    stop = (Leg.STOP, min(day.open, order.stop), day.day)
+    sale = stop if day.low <= order.stop else (Leg.SALE, day.close, day.day)
+    return _priced(line, rates, order, trade, (Leg.BUY, day.open, day.day), sale)
+
+
+_PRICE = {Holding.NEXT_OPEN: _price, Holding.OVERNIGHT: _overnight, Holding.SAME_DAY: _same_day}
 Fill = tuple[Leg, Decimal, date]  #: a leg, its price and its day
 
 
