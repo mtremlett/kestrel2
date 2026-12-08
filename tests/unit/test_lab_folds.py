@@ -13,7 +13,7 @@ from test_lab_rung import AAPL, FREE, POUND, SHAPE, TEN_K, _bars, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, folds, ladder_preflight, luck, rung
+from lab import cell, folds, ladder_preflight, rung
 from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Folded
 from lab.rung import Answer, Priced, Verdict
@@ -68,7 +68,7 @@ def test_a_window_is_cut_into_equal_parts_and_a_trade_across_a_boundary_is_in_ne
     assert all(fold.inside.trades == fold.outside.trades == () for fold in split.folds)
 
 
-def test_an_edge_passes_every_fold_a_dead_one_is_caught_and_each_fold_is_a_luck_trial() -> None:
+def test_an_edge_passes_every_fold_and_a_dead_one_is_caught() -> None:
     for seed in range(3):
         alive, none = _judge(_walk(seed, EDGE, EDGE, EDGE)), _judge(_walk(seed, 0, 0, 0))
         assert alive.passed and all(f.inside.passed and f.outside.passed for f in alive.folds)
@@ -85,10 +85,11 @@ def test_an_edge_passes_every_fold_a_dead_one_is_caught_and_each_fold_is_a_luck_
         gap = _judge(_walk(seed, EDGE, 0, EDGE))  #: one bad fold in the middle fails it
         assert not gap.passed and gap.worst is gap.folds[0] and gap.folds[1].outside.passed
         assert gap.folds[1].inside.passed, "and its in-sample alone would not have said so"
-        #: each fold is a luck trial, four here, and the living edge's folds all survive luck
-        assert alive.trials == tuple(f.outside for f in alive.folds) and len(alive.trials) == 2
-        judged = luck.correct([*alive.trials, *died.trials], 0)
-        assert [(j.trials, j.passed) for j in judged] == [(4, True)] * 3 + [(4, False)], seed
+
+
+def test_a_folded_window_hands_the_luck_rung_no_trials() -> None:
+    folded = _judge(_walk(0, EDGE, EDGE, EDGE))  #: a fold is never a trial: nothing is picked
+    assert folded.passed and not hasattr(folded, "trials"), "the luck rung is handed none"
 
 
 def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_lowest() -> None:

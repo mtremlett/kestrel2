@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO
 
@@ -82,3 +82,18 @@ class _Watched:
             if len(data) == size:
                 self._times.heed(data.decode().split("\0")[:-1] or [""])
         return data
+
+
+def first_fills(root: Path) -> dict[str, datetime]:
+    """Each order's first fill moment, UTC, read back from the day's record under the desk's
+    root; an order with no fill is absent, never given a moment. No record raises."""
+    firsts: dict[str, datetime] = {}
+    with (root / TIMES).open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            if row["event"] == "fill":
+                at = datetime.fromisoformat(row["at"])
+                if at.utcoffset() is None:
+                    raise ValueError(f"order {row['order_id']}: fill at {row['at']} has no zone")
+                at = at.astimezone(UTC)
+                firsts[row["order_id"]] = min(at, firsts.get(row["order_id"], at))
+    return firsts

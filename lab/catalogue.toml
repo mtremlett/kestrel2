@@ -289,7 +289,7 @@ filter = "no_filter"
 source = "Bollinger, Bollinger on Bollinger Bands (2001), the squeeze: buy a close over the upper band (20 sessions, 2 deviations) the day after the bands were their narrowest of six months (126); sell a close under the 20-day average. The book gives no tested figure; the exit and the six months are this port's reading"
 
 [bollinger_squeeze.params]
-entry = { n = 20, look = 126 }
+entry = { n = 20, look = 126, k = "2" }
 exit = { n = 20 }
 
 [bollinger_squeeze.ranges]
@@ -701,17 +701,17 @@ entry = "close_over_band_after_squeeze"
 exit = "close_below_average"
 stop = "no_stop"
 filter = "no_filter"
-source = "QUARRY: the operator's backtest spec, 29 Nov, BB_SQUEEZE_BREAKOUT: buy a close over the upper band the bar after the band width was the narrowest of the last look; sell a close under the band's average; the band 10 to 40 at k 1.5, 2 or 2.5 deviations, look 10 to 40 (the block's k is 2: his 1.5 and 2.5 wait for a k on it)"
+source = "QUARRY: the operator's backtest spec, 29 Nov, BB_SQUEEZE_BREAKOUT: buy a close over the upper band the bar after the band width was the narrowest of the last look; sell a close under the band's average; the band 10 to 40 at k 1.5, 2 or 2.5 deviations, look 10 to 40 (the look held at 25, its range's middle: a third range makes 27 variants, past the nine a row is held to the desk on)"
 
 [bb_squeeze_breakout.params]
-entry = { n = 25, look = 25 }
+entry = { n = 25, look = 25, k = "2" }
 exit = { n = 25 }
 
-# the entry and the exit read one band, so its length ranges in both at once: 9 trials, each
-# range at its ends and its middle (each setting costs the variants test 0.3 s, its deviations)
+# the entry and the exit read one band, so its length ranges in both at once, its width in
+# deviations in the entry: 9 trials, each range at its ends and its middle
 [bb_squeeze_breakout.ranges]
 "entry+exit" = { n = { from = 10, to = 40, step = 15 } }
-entry = { look = { from = 10, to = 40, step = 15 } }
+entry = { k = ["1.5", "2", "2.5"] }
 
 # 50 flat sessions (width 0, the narrowest, ties counted); 12 is over the upper band's 10.86
 # (25 closes averaging 10.08, 2 deviations of 0.39) (buy); 9 is under the average's 10.04 (sell)

@@ -8,6 +8,7 @@ import json
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -137,9 +138,15 @@ def test_every_judged_cell_says_what_simply_holding_its_market_made() -> None:
     assert "% strategy, " in said and " holding ISF, " in said and said.endswith(" difference")
 
 
-def test_a_line_too_young_to_have_traded_is_too_young_and_no_fault() -> None:
+def test_a_cell_whose_window_holds_too_few_bars_is_too_young_however_long_its_line() -> None:
+    """A young line, or a long line's late window (survivorship's late start), has made no trade
+    yet: TOO YOUNG, never a FAULT; a full window on the same line is judged as before."""
     with pytest.raises(verdict.TooYoung, match="waits on 452"):
         _judge(EDGE[:100])
+    late = Cell(CELL.strategy, VUSA, ladder.END - timedelta(weeks=8), ladder.END)
+    with pytest.raises(verdict.TooYoung, match="57 bars in its window"):
+        verdict.ready(late, EDGE, {}, ())
+    assert verdict.ready(CELL, EDGE, {}, ()).trades
     assert not issubclass(verdict.TooYoung, ArithmeticError)
 
 
