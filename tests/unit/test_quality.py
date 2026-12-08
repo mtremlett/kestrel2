@@ -87,6 +87,9 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
         return []
 
     path = seeded(tmp_path / "a", {DAYS[1], DAYS[3], DAYS[5]})
+    at, price = datetime.combine(DAYS[0], time(15), UTC), Decimal(609)
+    with bars.writing(path, bars.Source.IBKR) as held:  # five-minute bars held, none on a hole
+        held.five(SPY, [Five(at, price, price, price, price, 10)])
     said = quality.monitor(path, [SPY], empty, empty, NOW)
     words = "asked 2026-11-17 of IBKR paper / archive, backfilled / rollup:5m"
     assert "RED" in said and "SPY: 1 sessions missing, the first 2026-11-16" in said

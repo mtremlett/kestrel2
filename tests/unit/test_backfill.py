@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import backfill, bars, history, keeper, paper, venues
+from desk import archive, backfill, bars, history, keeper, paper, venues
 from desk.bars import Source
 from desk.lines import LINES, POUND, Line
 from desk.store import Answer, Bar, Refused
@@ -50,6 +50,25 @@ def test_the_broker_first_the_archive_for_the_rest_a_second_run_nothing(tmp_path
         backfill.fill(path, wanted, backfill.ordered(broker, archived), TODAY) == ([], [])
         and not asked
     )
+
+
+def test_the_archive_is_asked_afresh_each_day_never_by_the_night_afters_kept_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A session's empty answer kept the night after is never the one a settled ask reads: each
+    day asks the archive afresh; a second ask the same day reads the answer kept."""
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    asked: list[str] = []
+
+    def ask(address: str) -> bytes:
+        asked.append(address)
+        return b"{}"
+
+    monkeypatch.setattr(archive, "_ask", ask)
+    monkeypatch.setattr(archive, "parse", lambda _line, _raw: ())
+    for today in (date(2026, 11, 14), date(2026, 11, 14), TODAY):
+        assert backfill.archived(today)(SPY, FRIDAY) == ()
+    assert len(asked) == 2
 
 
 def test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty(
