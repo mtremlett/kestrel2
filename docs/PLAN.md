@@ -322,7 +322,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line's read and write ends before the next line's begins, so a writer waits at most one line, never a pass.
       Never a longer timeout. Model: opus.
       {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
-- [ ] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
+- [x] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
       11 and 26: data-greenkeeper-line-at-a-time ticked #3588, yet the greenkeeper still died at 3,300 s in `bars._read`
       at 23:40, 02:29 and 04:18). Found from the code: `history_write._held` reads a line's WHOLE daily history through
       `bars.daily` for every roll and keeps only the days since its start, so each line's read grows with its years.
