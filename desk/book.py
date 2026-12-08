@@ -172,16 +172,22 @@ def side_of(order_id: str) -> Side:
     return Side(kind(order_id))
 
 
-_Held = tuple[dict[str, Side], Counter[str], list[tuple[Fill, Side]]]
+_Held = tuple[dict[str, Side], Counter[tuple[str, Side]], list[tuple[Fill, Side]]]
 
 
 def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
-    """The holders' state carried on over fills: each line's side and shares, each fill's side."""
+    """The holders' state carried on over fills: each line's side, each side's own shares of it (a
+    fill's by its id, a stop's sale by its buy's; a sale past its side's shares takes the others',
+    as go flat's), and each fill's side."""
     held, shares, out = state
     for f in new:
-        if f.quantity > 0 and shares[f.symbol] <= 0:
+        if f.quantity > 0 and sum(shares[f.symbol, s] for s in Side) <= 0:
             held[f.symbol] = side_of(f.order_id)
-        shares[f.symbol] += f.quantity
+        own, left = side_of(f.order_id), -f.quantity
+        for s in sorted(Side, key=lambda s: s is not own) if left > 0 else ():
+            took = min(left, max(shares[f.symbol, s], 0))
+            shares[f.symbol, s], left = shares[f.symbol, s] - took, left - took
+        shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
         out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return state
 
@@ -192,11 +198,12 @@ def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
     its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
     adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's.
     Carried on over the fills new since the last asking, never read again from the first."""
+    return _holding(root)[2]
 
-    def fresh(ledger: tuple[Fill, ...]) -> _Held:
-        return _hold(({}, Counter[str](), []), ledger)
 
-    return _summed(("holders", root), fills(root), fresh, _hold)[2]
+def _holding(root: Path) -> _Held:
+    """The holders' state over the whole ledger (_hold), carried on from its last asking."""
+    return _summed(("holders", root), fills(root), lambda f: _hold(({}, Counter(), []), f), _hold)
 
 
 def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
@@ -208,11 +215,11 @@ def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dic
 
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
     """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; incubation): of the lines held, those of
-    the order's own side (kind). The gate counts a buy's holdings and room by it; a sale (its
-    rule's, a stop's or go flat's) meets the whole book, so every share can be sold. The zoo's
-    lines are the holders' (holders): each line's side is its opening buy's."""
-    owner = {f.symbol: on.value for f, on in holders(root)}
-    return {symbol: n for symbol, n in held.items() if owner.get(symbol, "desk") == kind(order_id)}
+    the order's own side (kind), each its side's own shares (_hold), so a line the desk and the zoo
+    both hold counts apart on each. The gate counts a buy's holdings and room by it; a sale (its
+    rule's, a stop's or go flat's) meets the whole book, so every share can be sold."""
+    own, shares = side_of(order_id), _holding(root)[1]
+    return {symbol: shares[symbol, own] for symbol in held if shares[symbol, own] > 0}
 
 
 def send(
