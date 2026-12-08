@@ -31,14 +31,12 @@ on it, warm the rule; the calendar is held to the market's own bars, the warm li
 entry; a trade the warm bars open is the market's from its first day. Double 7's on SPY so
 make Connors' 153 trades; unwarmed, 140 (4 Dec).
 
-AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
-what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
-and the time in the market, each on the counted trades' pound marked at every close of the
-period, out of the market earning nothing, or where a figure names the one bills line
-(`lab/bills.py`) as its CASH (Faber's cash earned bills, R-RUNGS-57), a
-twelfth of each month's rate for each month held, each day its share. A month's bar is its last
-close: a line of monthly averages, as Shiller's is, is not an author's month-end market, and falls
-47.5% under Faber's rule where his month-end closes fall 42.2%.
+AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`): one pound through the
+counted trades, marked at every close of the period, compounded a year, its deepest fall from a high
+and its time in the market. Out of the market it earns nothing or, where the figure names the one
+bills line (`lab/bills.py`) as its CASH (Faber's, R-RUNGS-57), each day its share of a twelfth of
+its month's rate. A month's bar is its last close: Shiller's line of monthly averages is not an
+author's month-end market, and falls 47.5% under Faber's rule where his month-end closes fall 42.2%.
 
 NOTHING IS CALLED A REPRODUCTION THAT COULD NOT BE ONE. Refused loudly: bars that miss a
 session, or hold a bar on a day that is none, from the first bar the rule is shown to the
@@ -136,9 +134,7 @@ class Figure:
     fill: Fill
     stated: tuple[Stated, ...]
     hand: Hand  #: the author's own table, or a replication standing in for it
-    warm: Line | None = (
-        None  #: the line whose history the author's averages had before his market's
-    )
+    warm: Line | None = None  #: the line that warmed the author's averages before his market began
     monthly: bool = False  #: the author's market is a bar a month, each on its month's first day
     cash: Line | None = None  #: the bills line the author's cash earned, or None: it earned nothing
 
