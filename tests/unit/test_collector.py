@@ -178,3 +178,25 @@ def test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment(tmp_path
     assert collector.known(tmp_path, "AAPL", NOW + week) == ()  # another line's dates are not its
     with pytest.raises(ValueError, match="no time zone"):
         collector.known(tmp_path, "NVDA", NOW.replace(tzinfo=None))
+
+
+def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_still_land(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bars, "WAIT", 0.01)
+    file, env = tmp_path / bars.HISTORY, {"FRED_API_KEY": HIDDEN, "GNEWS_API_KEY": HIDDEN}
+    holder = sqlite3.connect(file, isolation_level=None)
+    holder.execute("BEGIN EXCLUSIVE")  # held before the run: its start names the wait, loudly
+    with pytest.raises(bars.StoreWait, match="waited 0.01 seconds for .*holder unknown"):
+        collector.run(tmp_path, env, NOW, _ask)
+    holder.execute("COMMIT")
+
+    def ask(address: str) -> bytes:  # held while FRED answers, let go before GNEWS asks
+        if holder.in_transaction != ("stlouisfed" in address):
+            holder.execute("COMMIT" if holder.in_transaction else "BEGIN EXCLUSIVE")
+        return _ask(address)
+
+    assert collector.run(tmp_path, env, NOW, ask) == 0  # GNEWS was kept
+    err = capsys.readouterr().err
+    assert "fred: pid " in err and f"waited 0.01 seconds for {file}" in err and HIDDEN not in err
+    assert ("news", "gnews") in _held(tmp_path) and ("macro", "DGS10") not in _held(tmp_path)

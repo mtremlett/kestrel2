@@ -33,6 +33,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from desk import bars
+from desk.bars_parts import named
 from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
@@ -312,7 +313,8 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     failed: list[str] = []
     kept = 0
     told: list[tuple[str, Fact]] = []
-    with closing(sqlite3.connect(root / bars.HISTORY, timeout=bars.WAIT)) as store:
+    file = root / bars.HISTORY  # a wait for its lock ends in StoreWait: who, which, how long
+    with named(file, bars.WAIT), closing(sqlite3.connect(file, timeout=bars.WAIT)) as store:
         for table in SCHEMA:
             store.execute(table)
         for source in SOURCES:
@@ -321,8 +323,11 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
             try:
-                told += _keep(store, source, day, key, ask, at)
+                with named(file, bars.WAIT):
+                    told += _keep(store, source, day, key, ask, at)
                 kept += 1
+            except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
+                failed.append(f"{source.name}: {wait}")
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
             except (
