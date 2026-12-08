@@ -553,7 +553,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       DAT-07, DAT-01, DAT-02)
       Built (#1658, #1699): the staleness alarm is read by the monitor; `quality.register` names each line's newest-bar source (a report, not a red). Built (#1826): `quality.against_record(path, line, record)` reds a close more than store.AGREE (2%) from the broker's, or a missing day; `quality.check_records` and `python -m desk.quality record` ask the broker for each line's last ended session and judge it (#1834; kept in quality.py, not the monitor, to dial the broker once). Remains: the runner scheduling `record` daily after the close, PAPER answering with broker bars for the twenty lines (a request to PAPER in STATUS), a ranked second source beyond the three.
       {id: data-second-source; files: desk/archive.py, tests/unit/test_archive*.py, desk/quality.py, tests/unit/test_quality*.py; after: data-polite; check: tests/unit/test_quality.py::test_a_failing_feed_is_replaced_from_the_ranked_second_source}
-- [ ] The broker's replaced days are found by key, never by walking every correction (O367, Fable audit 8 Dec: desk/bars.py
+- [x] The broker's replaced days are found by key, never by walking every correction (O367, Fable audit 8 Dec: desk/bars.py
       OFF_IBKR, run by moved_off for each daily cell, walks the whole 164,484-row `correction` table, no key or index, twice
       a line: it kills the keeper at 240 s in trading hours, data-hover, and the greenkeeper's last share()). Root: an index
       on correction's lookup columns, made once by the store's one writer; the query plan reads it, never SCAN.
@@ -788,7 +788,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Done in #3642 (ace169c5): its check passes on main (coordinator 821, Tue 8 Dec 06:2x, run on origin/main).
       {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 
-- [ ] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
+- [x] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
       already answered (O370: the keeper killed at its 240 s limit, 8 Dec 06:22 and 06:31, inside socket readinto while
       the US history farm was broken): desk/history.py:191-198 reads with no deadline of its own; each piece of feed news
       passed by (`paper.other`, :198) restarts paper.dial's 30 s per-read wait (paper.py:321), so a broken farm keeps
@@ -2553,14 +2553,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `cells` and `report` find each cell's line through the master the set judged from; a line in neither is that row's
       named `unjudged`, never a KeyError.
       {id: grid-chain-research-lines; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set}
-- [ ] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
+- [x] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
       stops building about 23 new classes (speed-up, R-RUNGS-64): lab/rulebook.py:103 calls `_made(s)` (:90) for every
       catalogue-only row on every `rules()` call and `rule()` (:106) calls `rules()`; `rule('connors_double_7') is
       rule('connors_double_7')` is False, 1,000 calls 0.46 s, called per cell from cell.py:278, :290 and
       tape.py:58. Root: the made classes are kept in `_SPEC_BOOKS` beside the parsed specs under the same file and
       sha256 key.
       {id: grid-rulebook-one-class; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_catalogue_rule_asked_twice_is_one_class_read_once}
-- [ ] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
+- [x] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
       lab/trawl.py:222-261 says "a line's rows together: its bars read once" yet `judged` calls `trawl_board.surfaces` per
       row, each reading and parsing the line's whole journal (lab/trawl_board.py:105, batch.py:97-104), about 37 times
       a line. Root: `board` reads a line's journal rows once and lays every row's surface from them; a fault in one row
@@ -3554,7 +3554,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       them reproduces it, one a hair outside misses
       {id: rungs-faber-figure; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; after: rungs-faber-cash; check: tests/unit/test_lab_reproduce.py::test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it}
 
-- [ ] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
+- [x] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
       review of #3574, finding 2): `ladder_parts._made` hands `reproduce` the market's and warm line's bars but
       none of the figure's `cash` line, so with Faber's figure on file every Faber cell's reproduction reads
       "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market

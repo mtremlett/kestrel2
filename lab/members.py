@@ -26,15 +26,19 @@ securities, so two classes of one company's shares count twice. Four rules name 
   days out, and now and then weeks;
 - changes of one day are undone in the order written.
 
-Still owed: the FTSE 350 and the funds, a list this desk measured itself on one day. Asked
-for either, `on` refuses. The FTSE's free route is two sources joined by `reconcile`: a
-quarterly review's announced joiners and leavers, and the members of the page's revision
-either side of it; where they differ the fault is named, never guessed.
-The MediaWiki side is read by `lab/members_feed.py` (fixtures only, no review fetched yet;
-FTSE Russell's announcement text has no reader). No free source is known for the funds'
-past members (an ETF publishes today's holdings, not its history) nor for a second
-2010-2014 record of the S&P 500 and Nasdaq 100 (the index owners' archives are paid): both
-stay unmeasured."""
+The FTSE 350 is recorded from 5 October 2018, the first day both of Wikipedia's pages,
+the FTSE 100's and the FTSE 250's, carry a ticker table: the members each day are the two
+pages' last revisions of that day together, a change the pages undid within 14 days is not
+one, and a ticker the pages changed for one company (RBS to NWG, BTEM written for Brewin
+Dolphin) is that company's, corrected by hand (the data lane's decisions). Its members
+quoted in euros, and two trusts the broker cannot name (`universe`), are left out of its past
+too, under every ticker they carried. Before that day the record does not reach, and
+`bias` says so. Still owed: the funds, a list this desk measured itself on one day: asked
+for them, `on` refuses. The FTSE reviews' announcements have no reader (`reconcile` joins one
+to the pages, `lab/members_feed.py`). No free source is known for the funds' past members
+(an ETF publishes today's holdings, not its history), for the FTSE 350 before 2018 by
+ticker, nor for a second 2010-2014 record of the S&P 500 and Nasdaq 100 (the index owners'
+archives are paid): all stay unmeasured."""
 
 from __future__ import annotations
 
@@ -48,7 +52,7 @@ from lab import universe
 #: gives for today's lists.
 FIRST, LAST = date(2010, 1, 1), date(2026, 11, 13)
 #: The lists of `universe` whose past members are not recorded yet.
-OWED = ("FTSE350", "ETFS")
+OWED = ("ETFS",)
 
 
 @dataclass(frozen=True)
@@ -76,12 +80,13 @@ class Members:
 
 @dataclass(frozen=True)
 class Record:
-    """Today's list and every change that made it, newest first. One that contradicts the
-    list, or itself, cannot be made: a member cannot join twice running or leave when out, and
-    no change is later than the one before it, or than today's list."""
+    """Today's list and every change that made it since first, newest first. One that
+    contradicts the list, or itself, cannot be made: a member cannot join twice running or
+    leave when out, and no change is later than the one before it, or than today's list."""
 
     today: tuple[Line, ...]
     changes: tuple[Change, ...]
+    first: date = FIRST  #: the first day the record reaches
 
     def __post_init__(self) -> None:
         self.symbols(date.min)
@@ -279,6 +284,77 @@ RECORDS = {
             """
         ),
     ),
+    "FTSE350": Record(
+        universe.FTSE350,
+        changes(
+            """
+            2026-10-19 +ENQ -HWG 2026-10-08 +YNGA -PINE 2026-10-07 +AMRQ -SNR 2026-09-30
+            +ASC +MNO -BEZ -SDR 2026-09-18 +PINE +VLX -AML -GBG 2026-08-19 +NAIT -JTC
+            2026-08-03 +ATG +HFD -BSIF -IPF 2026-06-19 +BMY +CORD +DATA +HANA +ROSE
+            +SSIT -CCR -CHRY -IBST -IEM -MSLH 2026-06-10 -JII 2026-05-05 +XPP -CCL
+            2026-04-21 +JCH -THRG 2026-03-31 +HFEL -JUST 2026-03-20 +CVSG +MNTN -FUTR
+            -PINE 2026-02-27 +COST -AHT 2026-02-06 +PINE -SSON 2026-02-02 +JEMI -DWL
+            2026-01-28 +FCH -ESP 2026-01-09 +SAGA -BAKK 2025-12-19 +APN +GBG +PAF +PRN
+            +SHAW -EOT -FSFL -PAY -PINE -PRSR 2025-12-03 +RTW +UEM -PHLL -SXS 2025-11-21
+            +PCGH -DEC 2025-10-29 +CWR -ALPH 2025-10-15 +IPF -SPT 2025-10-01 +ATR -ROO
+            2025-09-30 +GFRD -HET 2025-09-23 +THG -OCN 2025-09-19 +BPCR +JSG +OCI +OXB
+            -ASC -ATG -BMY -CRST -NESF -PCFT 2025-09-16 +AEP -APAX 2025-09-15 +PINE -WHR
+            2025-08-15 +CSN -AGR 2025-07-01 +WHR -DLG 2025-06-20 +AAS +AIE +GAMA +PINT
+            +WIX -BBH -FXPO -MCG -SHED -THG 2025-06-05 +AVON -RWI 2025-05-22 +RNK -BBGI
+            2025-05-06 +ATYM -IDS 2025-04-14 +OCN -TIFS 2025-03-21 +CBG +CCEP +JEGI +THG
+            -ESNT -HL -STEM -WG 2025-02-11 +ASL +FGEN -JLEN 2025-01-31 +ASC -SMDS
+            2025-01-16 +POLN -BVIC 2024-12-20 +DEC +FXPO +ONT +ROO -CBG -CWR -PRTC -PZC
+            2024-12-09 +MCG -EBOX 2024-11-21 +MTRO -CEY 2024-11-14 +PAY -BCPT 2024-10-13
+            -APEO 2024-10-11 +CWR -WTAN 2024-10-08 +CHRY -ASCL 2024-09-30 +NCC -DARK
+            2024-09-27 +PRSR -VMUK 2024-09-20 +RPI -DEC 2024-09-16 +HWG -NETW 2024-08-22
+            +PCFT -RDW 2024-08-01 +BMY +HET -SONG -TYMN 2024-07-05 +GDWN -SKG 2024-06-21
+            +ALFA +ALPH +RWI +XPS -FXPO -INDV -MCG -ORIT 2024-05-31 +BUT -TUI 2024-05-30
+            +GROW +PPET -ASL -FLTR 2024-05-24 +ZIG -REDD 2024-05-15 +GNC -UKCM
+            2024-04-26 +CMCX -WIN 2024-03-15 +KIE +WIN -FDM -TLW 2024-03-04 +BOWL -LXI
+            2024-01-15 +USA -DPH 2023-12-15 +AO +HOC +PPH +TLW +TRST -888 -CABP -CLI
+            -CWR -DGI9 -LIO 2023-09-22 +HTG -CRH 2023-09-15 +888 +BREE +CABP +CWR +FSG
+            +MOON -CMCX -CPI -GROW -SYNT -VANQ -WHR 2023-06-16 +CPI +ESP +MEGP +NAS
+            +TYMN -ASC -CNE -HTG -TLW -VID 2023-05-24 +BRGE -MDC 2023-04-25 +DWL -NCC
+            2023-03-19 +ITH +VANQ -888 -MOON 2023-03-05 +STEM -SHB 2023-01-31 +HTG -MCRO
+            2023-01-27 +PHI -BIFF 2023-01-20 +BAKK -RPS 2023-01-18 +SNR -AVV 2023-01-03
+            +KLR -HSV 2022-12-17 +BAG +DGI9 +ESCT -GLO -HOME -PFC 2022-11-23 +ORIT -ERM
+            2022-11-10 +RPS -CSP 2022-09-26 +JII -BRW 2022-09-17 +BSIF +GSCT +NESF +PRTC
+            +TFIF +WHR -BGSC -CHRY -GNC -PFG -TYMN -XPP 2022-09-12 +EWG -MGGT 2022-09-09
+            +VID -AVST 2022-08-04 +JGGI -SNN 2022-07-29 +FSFL -ULE 2022-07-22 +HOME -VVO
+            2022-07-20 -HOC 2022-07-17 +HLN 2022-06-17 +ASC +BGEO +MRCH +SUPR +THRL -OXB
+            -PRTC -RNK -TRST -USA 2022-05-24 +JLEN -CLG 2022-05-13 +PFC -FERG 2022-03-18
+            +APEO +CLG +FEML +NBPE +RICA +SHED +TLW +TMPL -BGS -CINE -CPI -EVR -GSS -POG
+            -POLY -RCH 2022-01-27 +BCPT -BHP 2021-12-21 +PFG 2021-12-18 +CGT -DIGS
+            2021-12-17 +PHLL -AO -RTN 2021-10-26 +TBCG -MRW 2021-09-30 +EBOX -GYS
+            2021-09-21 +SEIT -JLG 2021-09-20 +BHMG -VEC 2021-09-17 +BPT +DARK +EDV +GROW
+            +THRG -AVON -CSH -JET -TLW -TMPL -WIX 2021-08-09 +DSCV -AGK 2021-08-06 +HBR
+            +RCH -SMP -UDG 2021-06-21 +ATG +MOON +SPI +TRST -FSFL -JLEN -PFG -SBRE
+            2021-05-28 +FAN +TYMN -RSA -SIG 2021-05-03 -TBCG 2021-04-29 +GEN +NCC -JII
+            -PLP -PSSL 2021-04-28 +WIX 2021-04-14 +REDD -KAZ 2021-04-08 +RTN -GFS
+            2021-03-31 +MTO -WMH 2021-03-19 +BYIT +CHRY +DOCS -BCPT -NESF -PFC
+            2021-03-12 +TLW +TMPL -CLSN -TALK 2020-12-18 +ELM +HMSO -FSJ -SCIN
+            2020-11-26 +MUT -PLI 2020-11-16 +JTC -HSTG 2020-11-14 +BGS -SDL 2020-09-18
+            +CMCX +DEC +INDV +JEDT +PFD +SDL +USA +VEC -BAG -BGEO -EQN -GOG -HMSO -PAY
+            -PPH -TMPL 2020-06-29 +IHP 2020-06-20 +888 +AO +BBH +CLSN +CSH +JLEN +LIO
+            +OXB +SAIN -BAKK -ELM -FORT -HYVE -MARS -MCS -SGC -SNR 2020-05-06 +EWI -DJAN
+            2020-04-24 +ATT -NMC 2020-03-20 +BIFF +CHG +FORT +GYS +IEM +POG +SONG +XPP
+            -888 -FIN -GFRD -HTG -IHP -NRR -RTN -SHI -TLW 2020-03-17 +N91 -PMO
+            2020-03-02 +AVON -EIG 2020-02-26 +MGNS -SOPH 2020-01-17 +HYVE -COB
+            2020-01-06 +VTY -BVS 2020-01-03 +JUST -ETO 2019-12-21 +CCR +HTWS +LXI -CARD
+            -NBLS -RSE 2019-12-05 +BRWM -ISAT 2019-11-06 +PSSL -BCA 2019-11-03 +888
+            +BCPT +HSL -FCPT -MERL 2019-10-30 +ICGT -GNK 2019-10-21 +MNG -SXX 2019-10-04
+            -CCFS 2019-09-20 +AAF +DIGS +FIN +FSFL +SOI +SRE +TRN +WOSG -ACA -AMGO -FCH
+            -INTU -MLC -MTRO -TED -WPCT 2019-08-16 +PRTC -BTG 2019-06-28 +OXIG -RPC
+            2019-06-22 +FOUR +FUTR +KNOS +MARS +NETW +PAY +PPH -888 -CSH -INDV -JUST
+            -KIE -SAGA -STOB 2019-04-19 +NESF -DCG 2019-04-02 -FCS 2019-04-01 +LWDB +RTN
+            -JLT 2019-03-16 +AJB +KIE +PETS -EFM -HFD -SDRY 2019-01-24 +APAX -SHP
+            2018-12-31 +SBRE -RRS 2018-12-21 +ACA +AML +FCH +MCS +SSON +WPCT -AA -KIE
+            -KLR -OTB -SPI -TCG 2018-12-20 +BGSC -ESUR 2018-11-14 +CSH 2018-11-06 -NXG
+            2018-10-15 +HGT -VM 2018-10-12 +BBGI -SKY
+            """
+        ),
+        date(2018, 10, 5),
+    ),
 }
 
 
@@ -287,8 +363,8 @@ def on(name: str, day: date) -> Members:
     if name in OWED:
         raise NotImplementedError(f"{name}: its past members are not recorded yet")
     record = RECORDS[name]
-    if not FIRST <= day <= LAST:
-        raise ValueError(f"{name} on {day}: no record before {FIRST} or after {LAST}")
+    if not record.first <= day <= LAST:
+        raise ValueError(f"{name} on {day}: no record before {record.first} or after {LAST}")
     names = record.symbols(day)
     listed = tuple(line for line in record.today if line.symbol in names)
     return Members(day, listed, tuple(sorted(names - {line.symbol for line in listed})))
@@ -296,11 +372,14 @@ def on(name: str, day: date) -> Members:
 
 def bias(name: str, day: date) -> str:
     """The survivorship bias of a study of today's list from day on, as a verdict's line. A
-    list whose past is not recorded says so: the bias is stated unmeasured, never left out."""
+    list whose past is not recorded says so: the bias is stated unmeasured, never left out; a
+    day before its record reaches is measured from the record's first day, and says so."""
     if name in OWED:
         return f"survivorship: {name} on {day}: past members not recorded, bias unmeasured"
-    found = on(name, day)
+    first = RECORDS[name].first
+    found = on(name, max(day, first))
+    since = f" (recorded from {first} only, unmeasured before)" if day < first else ""
     return (
-        f"survivorship: {name} on {day}: {len(found.listed)} of "
+        f"survivorship: {name} on {day}{since}: {len(found.listed)} of "
         f"{len(found.listed) + len(found.left)} members still listed, {len(found.left)} left"
     )
