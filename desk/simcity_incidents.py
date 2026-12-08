@@ -17,12 +17,13 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from desk import (
     bars,
     book,
     book_parts,
+    clearance,
     command,
     conformance,
     conformance_parts,
@@ -31,6 +32,7 @@ from desk import (
     history_write,
     keeper,
     keeper_live,
+    listing,
     live,
     paper,
     placing,
@@ -41,7 +43,7 @@ from desk import (
     store_parts,
     venues,
 )
-from desk.broker import Disconnected, Fill
+from desk.broker import Broker, Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
 from desk.listing import Listing
@@ -562,4 +564,44 @@ def refused_cancel(life: _Life, on: date) -> None:
         and sorted(asked) == [paper.DESK, paper.ZOO_CLIENT]
         and len(life.pretend.submitted()) == sent,
     )
+    life.live(on)
+
+
+WAITING_BUY = (
+    "the desk's own buy waiting for the open, its stop already sized for it, is no difference:"
+    " the day's check names nothing and that line's order goes"
+)
+
+
+def waiting_buy(life: _Life, on: date) -> None:
+    """7 December, 07:15: the pre-flight was NOT READY on VHYG. The book held 24, a market buy
+    of 1 of the desk's own waited for London's open, and the desk's own stop already rested for
+    25. The day's check must name nothing, and an order of that line must not be refused."""
+    line, home = next(x for x in LINES if x.symbol == "VHYG"), life.desk / "vhyg" / "desk"
+    now = datetime.combine(on, time(7, 15), UTC)
+    bought = Fill("vhyg-24", f"{on:%Y%m%d}-vhyg", line.symbol, 24, Decimal(70), on)
+    book.collect(home, cast("Broker", SimpleNamespace(fills=lambda: (bought,))))
+
+    def resting(number: str, action: str, shares: int, kind: str) -> Resting:
+        return Resting(
+            "b" + number, number, str(paper.DESK), "DU1", line.symbol, action, Decimal(shares),
+            kind, "1", f"{on:%Y%m%d}-vhyg", "PreSubmitted", Decimal(shares), None,
+        )  # fmt: skip
+
+    held = paper.Holding("DU1", line.symbol, "STK", line.currency, Decimal(24))
+    account = paper.Account(
+        (held,), (resting("7", "SELL", 25, "STP"), resting("8", "BUY", 1, "MKT"))
+    )
+    listed = {line.symbol: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    real = vars(paper)["read"], vars(listing)["kept"]
+    vars(paper)["read"], vars(listing)["kept"] = lambda _door: account, lambda *_a: listed
+    try:
+        found = clearance.check(home, now, paper.Door(paper.DESK)).found
+        clearance.require(home, now, f"{on:%Y%m%d}-vhyg", line.symbol)
+        goes = True
+    except Refused:  #: the line parked on its own waiting order: the morning of 7 December
+        goes = False
+    finally:
+        vars(paper)["read"], vars(listing)["kept"] = real
+    life.promise(WAITING_BUY, goes and found == ())
     life.live(on)
