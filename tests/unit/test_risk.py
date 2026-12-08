@@ -18,12 +18,12 @@ from desk.venues import events
 
 TEN_K = Settings(capital=Decimal(10_000))
 NOW = datetime(2025, 11, 17, 10, tzinfo=UTC)
+PLAIN_DAY = date(2026, 12, 8)  #: no known market event at either venue
 
 
 def _buy(symbol: str) -> Order:
-    return Order(
-        f"o-{symbol}", Line(symbol, "LSE", "GBP", 1), 10, Decimal(50), Decimal(1), Decimal(45)
-    )
+    line = Line(symbol, "LSE", "GBP", 1)
+    return Order(f"o-{symbol}", line, 10, Decimal(50), Decimal(1), Decimal(45), session=PLAIN_DAY)
 
 
 def _standing(day: int = 0, week: int = 0, lines: int = 0, fall: int = 0) -> Standing:
