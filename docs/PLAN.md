@@ -1796,7 +1796,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       tries every owed message, names the ones not taken in a typed `Look.unsent` (each stays asked on the messenger's
       record) and returns the look; PAPER's paper-running-tells-unsent raises it after the rounds.
       {id: money-watch-phone-down; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_message_his_phone_did_not_take_still_returns_the_look_so_the_rounds_go}
-- [ ] An intraday buy of a line whose currency has no rate in pounds today is refused by name and the venue's other lines
+- [x] An intraday buy of a line whose currency has no rate in pounds today is refused by name and the venue's other lines
       still trade, as the daily round does with `day.Fault` (#3136, pattern 20): `bar_rounds._order` indexes
       `desk.rates(today)[line.currency]` (desk/bar_rounds.py:195), so a missing rate raises a bare KeyError out of
       `_rule_round` and ends that rule's whole bar round. Root: `_order` returns the refusal "no rate in pounds for
