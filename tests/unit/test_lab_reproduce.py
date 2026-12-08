@@ -361,3 +361,31 @@ def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None
             (found,) = reproduce.reproduce(replace(daily, cash=RATE_LINE), bars, cash=month).found
             ratio = ((100 + found.measured) / (100 + still.measured)) ** years
             assert round(ratio, 12) == round(grows, 12), (jan, feb)
+
+
+def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it() -> None:
+    #: his paper's numbers as `published_epon` read them, the nearness fixed before any run
+    (faber,) = (kept for kept in reproduce.FIGURES if kept.strategy == "faber_tactical")
+    printed = TESTED["faber_tactical"]
+    assert all(said in faber.source for said in (printed.page, printed.period))
+    assert all(said in printed.numbers for said in ("10.18%", "42.24%", "approximately 70%"))
+    nearness = [(s.measure, str(s.value), str(s.within)) for s in faber.stated]
+    cagr, fall = (Measure.CAGR, "10.18", "0.5"), (Measure.DRAWDOWN, "42.24", "3")
+    assert nearness == [cagr, fall, (Measure.INVESTED, "70", "5")]
+    told = (faber.line, faber.start, faber.end, faber.fill, faber.hand, faber.cash)
+    span = (date(1901, 1, 1), date(2012, 12, 1))
+    assert told == (shiller.LINE, *span, Fill.CLOSE, Hand.AUTHOR, RATE_LINE) and faber.monthly
+    #: a planted month line, 1901 to 2012: up 1.23% a month for fifty years, a month's fall that
+    #: sells, 392 months easing out of the market, up again, its last month down a tenth to
+    #: sell; bills at nothing. A fall of 42.24% meets every number; of 45.25%, a hair outside
+    for crash, met in (("0.4224", [True, True, True]), ("0.4525", [True, False, True])):
+        closes, level = [], Decimal(100)
+        for n in range(1344):
+            ups = Decimal("1.0123") if n < 600 or 992 < n < 1343 else Decimal("0.999")
+            level *= {600: 1 - Decimal(crash), 1343: Decimal("0.9")}.get(n, ups)
+            closes.append(level)
+        made = enumerate(Case("", tuple(closes), ()).bars())
+        months = tuple(replace(b, day=date(1901 + n // 12, n % 12 + 1, 1)) for n, b in made)
+        nothing = tuple(replace(bar, close=Decimal(0)) for bar in months)
+        found = reproduce.reproduce(faber, months, cash=nothing).found
+        assert [f.same for f in found] == met, [f.measured for f in found]
