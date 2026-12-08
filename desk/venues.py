@@ -239,11 +239,13 @@ def open_at(venue: str, moment: datetime) -> Hours | None:
 DECISIONS = {
     ("US", 2026): "01-28 03-18 04-29 06-17 07-29 09-16 10-28 12-09",
     ("LSE", 2026): "02-05 03-19 04-30 06-18 07-30 09-17 11-05 12-17",
-    #: federalreserve.gov/monetarypolicy/fomccalendars.htm, read 7 Dec 2026 (updated 18 Nov 2026):
-    #: each two-day meeting's second day; "tentative until confirmed at the meeting before it".
-    #: 2027 has no December meeting: Nov 16-17 is its last, the next is Jan 25-26 2028.
+    #: federalreserve.gov/monetarypolicy/fomccalendars.htm ("Last Update: November 18, 2026"),
+    #: read 7 and 8 Dec 2026: "2027 FOMC Meetings" lists Jan 26-27, Mar 16-17, Apr 27-28, Jun 8-9,
+    #: Jul 27-28, Sep 14-15, Oct 26-27, Nov 16-17 (no December), then "Note: A two-day meeting is
+    #: scheduled for January 25-26, 2028. Each meeting date is tentative until confirmed at the
+    #: meeting immediately preceding it." Each meeting's second day:
     ("US", 2027): "01-27 03-17 04-28 06-09 07-28 09-15 10-27 11-17",
-    #: bankofengland.co.uk/monetary-policy/upcoming-mpc-dates, read 7 Dec 2026: "2027 confirmed".
+    #: bankofengland.co.uk/monetary-policy/upcoming-mpc-dates, "2027 confirmed dates", read 8 Dec:
     ("LSE", 2027): "02-04 03-18 04-29 06-17 07-29 09-16 11-04 12-16",
 }
 BANKS = {"US": "FOMC", "LSE": "BoE"}

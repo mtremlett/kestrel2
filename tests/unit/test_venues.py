@@ -190,7 +190,7 @@ def test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists()
         year_days = (date(year, 1, 1) + timedelta(n) for n in range(span))
         decided = [d for d in year_days if venues.BANKS[venue] in venues.events(venue, d)]
         assert len(decided) == 8 and {d.weekday() for d in decided} == {2 + (venue == "LSE")}
-    # the Fed's page, read 7 and 8 Dec 2026: no December 2027 meeting (Nov 16-17 the last)
+    # the Fed's page (desk/venues.py quotes it) lists Nov 16-17 as 2027's last: no December
     december = [date(2027, 12, day) for day in range(1, 32)]
     assert not [d for d in december if "FOMC" in venues.events("US", d)]
     assert venues.events("LSE", date(2027, 3, 17)) == ()
