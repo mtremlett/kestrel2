@@ -111,6 +111,12 @@ def test_two_threads_are_left_free_in_market_hours_and_one_otherwise(
     assert tune.spare(now) == left
 
 
+def test_the_threads_left_free_read_the_desks_one_uk_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    friday_ten = datetime(2026, 11, 13, 10, tzinfo=UTC)  # the clock's answer, whatever it is asked
+    monkeypatch.setattr("desk.venues.uk_time", lambda _moment: friday_ten)
+    assert tune.spare(SATURDAY) == 2
+
+
 @pytest.mark.parametrize(
     ("allowed", "most", "free", "busy", "ours", "then"),
     [
