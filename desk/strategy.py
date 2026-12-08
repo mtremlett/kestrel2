@@ -230,10 +230,8 @@ class _Supertrend:
 
     def step(self, bar: Bar, holding: bool) -> bool:
         last, upper, lower = self._last, self._upper, self._lower
-        if holding:
-            if lower is None:
-                raise RuntimeError("supertrend: holding with no lower band, yet it bought")
-            wants = bar.close >= lower
+        if holding:  #: no band yet, too few bars: keep the position, as Williams %R does
+            wants = lower is None or bar.close >= lower
         else:
             wants = upper is not None and bar.close > upper
         spread = bar.high - bar.low
