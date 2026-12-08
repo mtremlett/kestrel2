@@ -3138,7 +3138,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       own '5m to 1wk', B3, LAD-13; 804): `reader` refuses a span shorter than `FIVE`, naming the spans it reads, at the
       door rather than as a cell fault later. Gate, written first: `reader(home, "1m")` raises naming 1m
       {id: rungs-history-five-up; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_a_span_under_five_minutes_is_refused_by_the_ladders_reader}
-- [ ] **A folded window hands out no trials** (STATUS Variants: Folds (#2670) asks to delete `Folded.trials`; his ruling, a
+- [x] **A folded window hands out no trials** (STATUS Variants: Folds (#2670) asks to delete `Folded.trials`; his ruling, a
       fold is never a trial, pattern 14; 804): `Folded.trials` has no caller but its own test, whose comment still calls
       each fold a trial. Both deleted (about -8 lines of lab/). Gate, written first: a `Folded` offers the luck rung no trials
       {id: rungs-folded-no-trials; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_folded_window_hands_the_luck_rung_no_trials}
