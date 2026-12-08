@@ -3616,29 +3616,25 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 
 ## Phase 7 — going live
 
-- [ ] The go-live requirements, and his one signature
-- [ ] Before any real money: hard limits, and daily and weekly loss breakers that act; caps
-      by name, sector, correlated group and total leverage; only strategies through every
-      rung; a fall from the high point stops new entries; no open serious fault (MIG-06,
-      EMG-04, SIZ-08, MIG-07, BIC-05, MIG-01)
-- [ ] The ISA made real: its rules, the currency, the Trading 212 transfer, the yearly
-      subscription limit, and paper re-scored at the size real money can reach (MIG-05,
-      BIC-07)
-- [ ] A ramp, not a switch: live compared with paper every day, a gap pausing the ramp
-      (MIG-03, MIG-04)
-- [ ] **Off the single PC:** the desk packaged and moved to a cloud server with a cloud
-      database, so his desktop is no longer a single point of failure; the runner's
-      Windows-only parts (scheduled tasks, the memory ceiling) kept behind one door so they
-      can be swapped; IB Gateway and the secrets on the server; the move drilled before any
-      real money (OPS-15)
-- [ ] The desk rebuilt on a clean PC within two hours, its stops resting at the broker
-      meanwhile (OPS-15)
-- [ ] Records kept for their statutory years and reconciled each year to the broker's
-      statements; if he does not acknowledge for a set number of days, no new positions,
-      and a named second person can sell everything (BIC-08, BIC-09)
-- [ ] Beyond: a thousand pounds a day net, money in any weather with cash a valid
-      position, and the size at which each strategy's costs erase its edge (NS-03, NS-07,
-      BIC-10)
+- [ ] The go-live requirements, and his one signature. Going live is his hard line: no lane
+      builds any of it and nothing here is carded (O387, coordinator 834, 8 Dec: the eight
+      boxes folded into this one). What it covers, in his words when he rules: before any
+      real money, hard limits and daily and weekly loss breakers that act; caps by name,
+      sector, correlated group and total leverage; only strategies through every rung; a
+      fall from the high point stops new entries; no open serious fault (MIG-06, EMG-04,
+      SIZ-08, MIG-07, BIC-05, MIG-01). The ISA made real: its rules, the currency, the
+      Trading 212 transfer, the yearly subscription limit, and paper re-scored at the size
+      real money can reach (MIG-05, BIC-07). A ramp, not a switch: live compared with paper
+      every day, a gap pausing the ramp (MIG-03, MIG-04). Off the single PC: the desk
+      packaged and moved to a cloud server with a cloud database; the runner's Windows-only
+      parts behind one door; IB Gateway and the secrets on the server; the move drilled
+      before any real money; the desk rebuilt on a clean PC within two hours, its stops
+      resting at the broker meanwhile (OPS-15). Records kept for their statutory years and
+      reconciled each year to the broker's statements; if he does not acknowledge for a set
+      number of days, no new positions, and a named second person can sell everything
+      (BIC-08, BIC-09). Beyond: a thousand pounds a day net, money in any weather with cash
+      a valid position, and the size at which each strategy's costs erase its edge (NS-03,
+      NS-07, BIC-10)
 
 ---
 
