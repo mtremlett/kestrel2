@@ -138,16 +138,20 @@ def _declared(
         first = pool.firsts.get(c) or verdict.ready(c, own, pounds, made)
         added[one.name] = one.judge(first, own, pounds)
         rungs[one.name] = [added[one.name][0].name, added[one.name][1]]
-    said = _answered(rungs) if "answer" in judged else None
+    said = _answered(judged.get("answer"), rungs)
     every = judged["every"] and said == Answer.PASS.name and verdict.gates(added)
     answer = {} if said is None else {"answer": said}
     return judged | {"rungs": rungs, "unrun": unrun, "every": every} | answer
 
 
-def _answered(rungs: dict[str, list[str]]) -> str:
-    """The row's one answer by the one rule (`verdict.answered`) over its rungs as written: a
-    WEAK is weak to the scorecard (`verdict.reported`), a doubted yearly Sharpe is its stop, and
-    a row short of a HARD or SOFT rung stopped at a hard fail (`verdict.one_answer`)."""
+def _answered(was: str | None, rungs: dict[str, list[str]]) -> str | None:
+    """The row's one answer by the one rule (`verdict.answered`) over its rungs as written. A row
+    unanswered, or short at a HARD gate, keeps the answer judged: no declared rung is HARD, and
+    a HARD gate's WEAK (`verdict.reported`) does not say THIN or DOUBT. Past them a WEAK is weak
+    to the scorecard, a doubted yearly Sharpe is its stop, and a row short of a HARD or SOFT rung
+    stopped at a hard fail (`verdict.one_answer`)."""
+    if was is None or any(rungs[n][0] != Answer.PASS.name for n in verdict.HARD if n in rungs):
+        return was
     said = {name: Answer.DOUBT if a == "WEAK" else Answer[a] for name, (a, _) in rungs.items()}
     stopped = not set(verdict.HARD + verdict.SOFT) <= set(said)
     yearly = math.inf if said.get("yearly") is Answer.DOUBT else None
