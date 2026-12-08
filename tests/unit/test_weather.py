@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -50,7 +51,8 @@ def test_index_trend_and_breadth_are_recorded_each_day_from_the_desks_bars(tmp_p
     down = _bars([200 - n for n in range(80)])
     lines = {"INDEX": up, "DOWN": down}
     shares = weather.breadth(lines)
-    assert set(shares) == set(weather.above_trend(up)) and set(shares.values()) == {Decimal("0.5")}
+    assert set(shares) == set(weather.above_trend(up))
+    assert {s.share for s in shares.values()} == {Decimal("0.5")}
     assert all(weather.above_trend(up).values()) and not any(weather.above_trend(down).values())
     assert weather.record_market(tmp_path, "INDEX", lines) == len(shares)
     assert weather.record_market(tmp_path, "INDEX", lines) == 0
@@ -58,3 +60,16 @@ def test_index_trend_and_breadth_are_recorded_each_day_from_the_desks_bars(tmp_p
     assert cut and all(weather.above_trend(up)[day] == above for day, above in cut.items())
     with pytest.raises(ValueError, match="oldest first"):
         weather.above_trend(up[::-1])
+
+
+def test_each_days_breadth_names_how_many_of_the_lines_given_it_was_read_on(tmp_path: Path) -> None:
+    late = _bars([200 - n for n in range(80)])[30:]  # its first trend reading is the last day
+    lines = {"INDEX": _bars([100 + n for n in range(80)]), "LATE": late}
+    shares = weather.breadth(lines)
+    assert shares[min(shares)] == (Decimal(1), 1) and shares[late[-1].day] == (Decimal("0.5"), 2)
+    weather.record_market(tmp_path, "INDEX", lines)
+    rows = [json.loads(row) for row in (tmp_path / "market.jsonl").read_text().splitlines()]
+    assert [(rows[n]["read"], rows[n]["of"], rows[n]["breadth"]) for n in (0, -1)] == [
+        ("1", "2", "1.0000"),
+        ("2", "2", "0.5000"),
+    ]
