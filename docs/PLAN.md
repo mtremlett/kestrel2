@@ -932,7 +932,7 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
-- [ ] **A five-minute zoo fill replays from its own bars** (desk fault, chat 507 22:3x; B5 every order traceable): fills-replay
+- [x] **A five-minute zoo fill replays from its own bars** (desk fault, chat 507 22:3x; B5 every order traceable): fills-replay
       FAILED 22:30:50 on 4f40cdfa, 'fill 00025b45.6b177da3.01.01: rule recorded zoo_micro_pullback_5m, replayed no decision
       from today()'. Read on main: `simcity_fills._one` asks `strategy.today` (the daily rules, from daily bars before the
       fill's day) for every fill, while an intraday zoo rule is decided by `intraday.today` from five-minute candles, so
