@@ -1846,7 +1846,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (_mean(...) or Decimal(1))`, and `_mean` returns ZERO for no bars (grimes_chart.py:42); read at grimes.py:406 and
       :615. Root: `_wide` returns None when it cannot read, and its two callers treat None as neither wide nor narrow.
       {id: money-grimes-wide-unread; files: desk/grimes.py, tests/unit/test_grimes.py; check: tests/unit/test_grimes.py::test_a_bar_with_fewer_than_ten_bars_before_it_or_none_with_a_range_is_never_read_as_wide}
-- [ ] The emergencies' ranking has one home, the crash watch's own (canon A1.3, pattern 8): `emergency.alarms`
+- [x] The emergencies' ranking has one home, the crash watch's own (canon A1.3, pattern 8): `emergency.alarms`
       (emergency.py:197) has no caller in the product, only its own tests, and keeps a second unused ordering of the
       falls; the watch calls `emergency.measure` and orders the falls itself. Root: `alarms` and its test go, and a test
       pins that the module offers only what the watch reads.
