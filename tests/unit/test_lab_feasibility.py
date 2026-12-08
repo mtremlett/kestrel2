@@ -34,6 +34,16 @@ def test_the_agate_is_judged_in_percent_of_the_capital() -> None:
     assert short.short == ("1 rules passed, 3 asked", "0.0400% a day, 0.0427% asked")
 
 
+def test_three_ladder_passed_rules_give_a_feasibility_number() -> None:
+    rows = [row("a"), row("a", "SPY"), row("b"), row("c", passed=False)]
+    pays = Earned("a", Decimal(6000), 30, CAPITAL)  # £200 a day, twice the ask
+    two = feasibility.measure(rows, [pays])  # a rule passed on two lines counts once
+    assert (two.passed, two.short) == (("a", "b"), ("2 rules passed, 3 asked",))
+    three = feasibility.measure([*rows, row("c")], [pays])
+    assert three.feasible and three.passed == ("a", "b", "c")
+    assert f"{three.per_day:.4f}" == "0.0855"  # £200 a day of the desk's 234,000
+
+
 def test_a_rule_with_a_rung_unrun_is_not_passed() -> None:
     open_rung = row("a") | {"unrun": {"regimes": "no weather"}}
     assert feasibility.passed_rules([open_rung]) == ()
