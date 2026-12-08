@@ -82,13 +82,17 @@ def run(
     strangers: bool = False,
 ) -> Record:
     """A whole day from the data saved by its end, the day's own bars in it: its orders are
-    decided on the bars before the day alone, each stop is moved under its fill (restop), and
-    then its record is published."""
+    decided on the bars before the day alone, each stop is moved under its fill and a desk
+    holding's thirds sold as the rounds sell them (restop), and then its record is published."""
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens)
-    restop.move(root, broker, archive)  #: each fill's stop, under the fill (R-RUNNER-220)
+    step: list[book.Sent] = []  #: the day's orders and its thirds: the one cap, as the rounds'
+    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens, step=step)
+    last = max((bars[-1].day for bars in seen.values() if bars), default=before)
+    #: each fill's stop under the fill (R-RUNNER-220), then its thirds at 1R and 2R on the
+    #: closes of the session decided on, as the rounds sell them (money-thirds-backtest, B2)
+    restop.move(root, broker, archive, seen, settings, step, last)
     return publish(root, archive, broker, settings, day)
 
 

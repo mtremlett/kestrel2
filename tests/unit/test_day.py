@@ -547,6 +547,29 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     assert [b.order_id for b in halt.morning(tmp_path, shut)[Blocker.UNREAD]] == [YARDSTICK.symbol]
 
 
+def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) -> None:
+    """money-thirds-backtest (canon B2): a desk holding of 9 bought at 40, its stop at 36 (R 4),
+    closes at 45 on Friday: Monday's backtest day sells a third at its open, the sale dated the
+    session it was decided on as the rounds date it, and raises the rest's stop to the buy price,
+    which Monday's low of 39 reaches."""
+    line, (thu, fri, mon), at = Line("U", "LSE", "GBP", 1), DAYS[18:21], {"GBP": Decimal(1)}
+    closes = zip(DAYS[17:21], (40, 40, 45, 45), strict=True)
+    bars = tuple(
+        Bar(on, Decimal(40), Decimal(46), Decimal(39), Decimal(c), 10**7) for on, c in closes
+    )
+    archive, capital = {line: bars, YARDSTICK: bars}, Settings(Decimal(10_000))
+    broker = Pretend(archive, {})
+    broker.open(thu)
+    book.send(tmp_path, broker, Order("1-r-U", line, 9, *map(Decimal, (40, 1, 36))), capital)
+    day.run(tmp_path, archive, broker, capital, thu, at)
+    for on in (fri, mon):
+        broker.open(on)
+        day.run(tmp_path, archive, broker, capital, on, at)
+    sold = [(f.order_id, f.quantity) for f in book.fills(tmp_path) if f.quantity < 0]
+    assert sold == [(f"1-r-U-tp1-d{fri:%Y%m%d}", -3), ("1-r-U-stop", -6)]
+    assert book.levels(tmp_path)["1-r-U-stop"] == 40, "the rest's stop not raised to the buy"
+
+
 def test_a_holding_whose_stop_was_lost_is_on_that_days_list_with_the_stop_to_put_back(
     tmp_path: Path,
 ) -> None:
