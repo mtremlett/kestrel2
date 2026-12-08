@@ -35,9 +35,7 @@ from desk.book_parts import (
     retry_id,
     switch,
 )
-from desk.book_parts import (
-    rates_kept as rates_kept,
-)
+from desk.book_parts import rates_kept as rates_kept
 from desk.book_parts import (
     unless_killed as _unless_killed,
 )
@@ -49,6 +47,7 @@ from desk.book_parts2 import (
     _record,
     _revision,
     adopt,
+    at_risk,
     fills,
     found,
     levels,
@@ -258,7 +257,8 @@ def send(
             raise Stopped(Blocker.BOOK, words)
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
-            gate(order, settings, mine, standing, exposure, moves)
+            risked = at_risk(root, mine, order, kind)
+            gate(order, settings, mine, standing, exposure, moves, None, risked)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
@@ -276,7 +276,8 @@ def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -
     going = root / GOING
     name, kept = f"{order.order_id}-stop", levels(root)  #: the broker may lose a buy's stop
     if isinstance(order, Order) and name not in kept:
-        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop)])
+        fx = (f"{order.order_id}-fx", order.fx)  #: its rate, for its pounds at risk (at_risk)
+        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop), fx])
     keep(going, [(order.order_id,)])
     try:
         report = broker.place(order)

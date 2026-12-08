@@ -94,6 +94,23 @@ def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: 
         book.positions(tmp_path)
 
 
+def test_a_buy_past_three_percent_open_risk_never_reaches_the_broker(tmp_path: Path) -> None:
+    """money-heat-cap: each line held risks its shares x (buy - its resting stop); a fourth buy
+    past 3% of the capital (300 of 10,000) is refused at the gate, a stop raised makes room."""
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+    for n, line in enumerate(SIX[:3]):  #: 18 shares, 5 a share down to the stop: 270 at risk
+        _send(tmp_path, broker, f"o-{n}", line, 18)
+    with pytest.raises(Stopped, match="305.* of open risk, over 3%"):
+        _send(tmp_path, broker, "o-3", SIX[3], 7)
+    assert "o-3" not in broker.submitted(), "a buy past the cap reached the broker"
+    book.keep(
+        tmp_path / book.STOPS, [book.LEVELS, *{**book.levels(tmp_path), "o-0-stop": 50}.items()]
+    )
+    assert _send(tmp_path, broker, "o-3", SIX[3], 7).filled == 7, "a raised stop left no room"
+    assert book.send(tmp_path, broker, Sale("s-1", A, 18), ROOM).filled == 18, "a sale refused"
+
+
 def test_the_ledger_is_opened_once_until_it_is_written_never_twice_a_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -591,7 +608,10 @@ def test_a_fill_the_broker_reports_and_the_send_path_never_recorded_is_booked_by
     assert book.positions(tmp_path) == {}, "nothing booked before the reconcile"
     assert book.reconcile(tmp_path, broker) == (), "the book is the broker's once it has collected"
     assert book.positions(tmp_path) == {"A": 10} and book.fills(tmp_path) == broker.fills()
-    assert _send(tmp_path, broker, "o-3", n=1).filled == 1, "the next send is not refused"
+    with pytest.raises(Stopped, match="505 pounds of open risk"):  #: no stop kept: its whole price
+        _send(tmp_path, broker, "o-3", n=1)
+    order, room = Order("o-3", A, 1, *map(Decimal, (50, 1, 45))), Settings(Decimal(40_000))
+    assert book.send(tmp_path, broker, order, room).filled == 1, "refused as not the broker's"
 
 
 def test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles(

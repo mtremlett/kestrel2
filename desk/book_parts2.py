@@ -5,7 +5,7 @@ these to its callers under the same names."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from operator import attrgetter
@@ -15,6 +15,7 @@ from desk.book_parts import Rows, add, keep, read_once
 from desk.broker import Fill
 from desk.handpark import is_foreign
 from desk.lines import Line
+from desk.orders import Order, Refused, Sale
 
 LEDGER = "ledger.csv"
 STOPS, LEVELS = "stops.csv", ("stop", "level")  #: each buy's stop level, kept as the buy goes
@@ -30,6 +31,29 @@ def levels(root: Path) -> dict[str, Decimal]:
     if rows[:1] != [list(LEVELS)]:
         raise ValueError(f"{path}: not the desk's stop levels")
     return {name: Decimal(level) for name, level in rows[1:]}
+
+
+def at_risk(
+    root: Path, held: Mapping[str, int], order: Order | Sale, kind: Callable[[str], str]
+) -> dict[str, Decimal] | None:
+    """THE POUNDS AT RISK OF EACH LINE HELD, for a buy's open-risk cap (orders.gate; None for a
+    sale): its shares x (its side's (kind) newest buy's price - the stop kept for that buy, as
+    raised), at the rate kept with that buy. No stop kept: its whole price is at risk; no rate
+    kept (bought before money-heat-cap): a pound a unit, the dearest of the desk's currencies,
+    so never less than it is. Shares with no buy of their side are refused: their risk unknown."""
+    if isinstance(order, Sale):
+        return None
+    ours = kind(order.order_id)
+    buys = {f.symbol: f for f in fills(root) if f.quantity > 0 and kind(f.order_id) == ours}
+    if unknown := sorted(set(held) - set(buys)):
+        raise Refused(f"{order.order_id}: no buy of its side gives the risk of {unknown}")
+    kept, name = levels(root), {s: buys[s].order_id for s in held}
+    return {
+        s: n
+        * (buys[s].price - kept.get(f"{name[s]}-stop", Decimal(0)))
+        * kept.get(f"{name[s]}-fx", Decimal(1))
+        for s, n in held.items()
+    }
 
 
 def fills(root: Path) -> tuple[Fill, ...]:
