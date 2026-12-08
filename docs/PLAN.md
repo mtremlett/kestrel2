@@ -153,6 +153,25 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
+- [ ] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+      first'; the probe evidence is on paper-us-rtvolume-door): every US five-minute round since 23 Nov kept 0 of 9
+      lines because the gateway's US history farm is broken, while RTVolume streams every trade. `keeper_live.built`
+      folds trades into one-minute bars and `streamed_round` takes a `Stream`, but nothing in desk/ supplies one, and
+      the keeper is a short process (killed at 240 s / 55 s), so it cannot hold a stream. `keeper --stream` is a
+      resident process on its own gateway client id (a new row of `live.py`'s id table, 231, free on main), holding
+      RTVolume through the paper door for each US line in session and, each minute, calling `streamed_round` with an
+      in-memory `Stream` of the trades held since. One path for live US minutes. Gate, written first: a fake door
+      streams trades for two US lines; each ended minute is kept as a one-minute bar, the forming one is not, and the
+      stream asks on its own client id
+      {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
+- [ ] **In session a US line's five-minute bars come from its streamed minutes** (O404; after the stream keeper): in a
+      US session the keeper's five-minute round asks the broken history farm and keeps 0 of 9. In session, a US line's
+      five-minute bars are folded through `rollup` at the one writer from its streamed one-minute bars, never asked
+      of the history farm; after the close and for backfill the history path is unchanged. Gate, written first: a
+      planted US session where every history ask times out and the stream has trades keeps every line's five-minute
+      bars, marked rollup:1m; out of session the history path is asked as today
+      {id: data-us-five-from-stream; files: desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper_live_rounds.py; after: data-us-stream-keeper; check: tests/unit/test_keeper_live_rounds.py::test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed_minutes}
+
 - [x] **The data hover says UNKNOWN when the broker cannot be reached** (O296 row 33, chat 505 Sat 5 Dec 12:5x;
       pattern 10, a check that cannot fail): on 5 Dec the Gateway was down 09:18-12:40 and the hover still said
       "100% fresh, 0 gaps". When the keeper's last round could not reach the broker, the hover's line says UNKNOWN,
@@ -1904,6 +1923,20 @@ then placing. It sends no order until that day's read-only check (`clearance.che
 come back clean, and the check has been taught the desk's own resting stops. The account is
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
+
+- [ ] **The paper door reads a US line's every trade, read-only** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+      first'; the first of three, DATA's data-us-stream-keeper and data-us-five-from-stream follow; PAPER's because
+      `desk/paper.py` is PAPER's file): probes on paper port 4002, 8 Dec 20:4x-21:05, found the gateway's US history
+      farm broken (2105 'ushmds broken', euhmds OK, so London works), AAPL's five-minute history timing out (162
+      'query cancelled') and real-time bars silent; so every US five-minute round 14:30-21:00 UK since 23 Nov kept 0
+      of 9 lines and US conformance trades nothing. Market data with generic tick 233 (RTVolume) streamed every US
+      trade with its millisecond moment ('353.06;20;1796763864310;...'), empty-price entries among them
+      (';0E-16;...'). `paper.READ_ONLY` and `other()` refuse tick message kinds 1, 2 and 46 today. The door gains one
+      read-only market-data question for RTVolume, each tick parsed into a `keeper_live.Quote` (moment UTC, price in
+      the line's unit, size); an empty-price entry is skipped by rule, never a zero price; the gateway's refusal is a
+      named fault in its own words, never silence. Gate, written first: a fake gateway sends RTVolume ticks, an
+      empty-price one among them, and a refusal: the door yields the priced trades only, and the refusal by name
+      {id: paper-us-rtvolume-door; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named}
 
 - [ ] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
       money-short-line-fault; O394, coordinator 837, 8 Dec 15:3x; pattern 20): at 12:23 `running_parts.recover` read only
