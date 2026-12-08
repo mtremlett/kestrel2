@@ -48,7 +48,8 @@ def test_a_fills_stop_rests_ten_percent_under_the_fill_and_is_moved_once(
     restop.move(tmp_path, broker, before)
     level = Decimal(due or first)
     assert broker.resting_stops()["A"][1] == level and book.positions(tmp_path)["A"] > 0
-    assert list(book.levels(tmp_path).values()) == [level], "the level is kept as it was set"
+    kept = [v for name, v in book.levels(tmp_path).items() if name.endswith("-stop")]
+    assert kept == [level], "the level is kept as it was set"
     sends = []
     broker.restop = lambda *a: sends.append(a)  # type: ignore[method-assign]
     restop.move(tmp_path, broker, before)  #: the step run again

@@ -34,7 +34,7 @@ from desk.orders_parts import (
 )
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
-from desk.risk import Exposure, Standing, fall_limit, open_risk_limit
+from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -457,7 +457,7 @@ def gate(
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
-    at_risk: Mapping[str, Decimal] | None = None,
+    at_risk: AtRisk | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
     held is the book (book.positions): a sale needs the shares in it, for the desk is long
@@ -500,9 +500,7 @@ def gate(
     _within_open_risk(order, settings, at_risk)
 
 
-def _within_open_risk(
-    order: Order, settings: Settings, at_risk: Mapping[str, Decimal] | None
-) -> None:
+def _within_open_risk(order: Order, settings: Settings, at_risk: AtRisk | None) -> None:
     """Refuses a buy whose own pounds at risk, quantity x (price - stop), take the book's past
     settings.open_risk of the capital; None checks nothing. Stops and sales never come here."""
     added = order.quantity * (order.price - order.stop) * order.fx

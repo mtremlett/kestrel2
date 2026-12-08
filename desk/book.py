@@ -15,7 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType
 
-from desk import halt
+from desk import book_parts2, halt
 from desk.book_fills import (
     _NONE,
     INC,
@@ -213,7 +213,8 @@ def send(
             raise Stopped(Blocker.BOOK, words)
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
-            gate(order, settings, mine, standing, exposure, moves)
+            risk = book_parts2.at_risk(root, mine, order, kind)
+            gate(order, settings, mine, standing, exposure, moves, at_risk=risk)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
@@ -229,9 +230,8 @@ def send(
 def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -> Report:
     """The order goes to the broker, the desk's note of it kept until it has the last answer."""
     going = root / GOING
-    name, kept = f"{order.order_id}-stop", levels(root)  #: the broker may lose a buy's stop
-    if isinstance(order, Order) and name not in kept:
-        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop)])
+    if isinstance(order, Order):  #: the broker may lose a buy's stop; its rate prices its risk
+        book_parts2.rest(root, order)
     keep(going, [(order.order_id,)])
     try:
         report = broker.place(order)
