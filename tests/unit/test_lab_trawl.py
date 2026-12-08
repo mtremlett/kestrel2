@@ -105,7 +105,7 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
     assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
-    later = (window[0], window[1] + timedelta(1))  # a second day's pass, its trials entered
+    later = (window[0], window[1] + timedelta(1))  # a pass over a later end, its trials entered
     trawl.run(book, Preset.QUICK, lines, later, register, tmp_path, tmp_path, lambda *_: done)
 
     def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
@@ -114,5 +114,5 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trawl.board(
         book, made, register, kept, (passes, lambda v: Walked((Fold(v, v),)), lambda v: v), ()
     )
-    won = ladder_set_trawl.winners(tmp_path)  # a second day's pass: set TRAWL takes its board
+    won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0

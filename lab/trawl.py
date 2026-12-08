@@ -41,6 +41,7 @@ from lab import (
     batch,
     folds,
     history_bars,
+    ladder,
     presets,
     published,
     rulebook,
@@ -274,7 +275,9 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
 
 
 def main(argv: Sequence[str]) -> None:
-    """One pass at the preset over the archive's first day to today, its count written out."""
+    """One pass at the preset over the archive's first day to the ladder's end (`ladder.END`:
+    the pound's rates reach no further, so a dollar line's trade is priced, and every day's pass
+    is the same cells, the same looks), its count and its board written out."""
     parser = argparse.ArgumentParser(description="the trawl's pass")
     parser.add_argument("preset", choices=[p.name.lower() for p in presets.Preset])
     for name in ("store", "kept", "data"):  # absolute: a worker's process starts elsewhere
@@ -295,7 +298,7 @@ def main(argv: Sequence[str]) -> None:
         return tune.run(todo, each, machine, args.data, threads)
 
     book, preset = rulebook.specs(), presets.Preset[args.preset.upper()]
-    path, window = args.data / bars.LIVE, (archive.SINCE, now.date())
+    path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
     report = run(book, preset, lines, window, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     made = plan(book, preset, lines, *window).cells
