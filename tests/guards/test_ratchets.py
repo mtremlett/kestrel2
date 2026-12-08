@@ -340,6 +340,30 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
     )
 
 
+#: a remainder written as prose: `Remains:`, or `Remains (#640):` with its pull request
+REMAINS = re.compile(r"\bRemains(?: \([^)]*\))?:")
+
+
+def test_the_plans_prose_remainders_never_rise() -> None:
+    """NOT ENOUGH CARDS, at its source (8 December: every lane at 0 READY with 74 boxes open).
+    The runner hands a box out only while its check fails and ticks it only when its note says
+    nothing remains, so work written as `Remains:` in a box is no card: once the box's check
+    passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines;
+    rungs-faults-not-answers shut since 28 November, two boxes waiting after it). What remains
+    is its own box with its own failing check. Counted over the whole plan, so a box may be
+    unticked with its remainder and a remainder carded; none may be added."""
+    before = len(REMAINS.findall(_git("show", f"{_base()}:docs/PLAN.md")))
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    diff = _git("diff", "-U0", _base(), "--", "docs/PLAN.md").splitlines()
+    new = [n[:99] for n in diff if n[:1] == "+" and REMAINS.search(n)]
+    assert len(REMAINS.findall(plan)) <= before, (
+        f"remainders written as prose in docs/PLAN.md rise from {before} on main to "
+        f"{len(REMAINS.findall(plan))}: {new}. "
+        "Give what remains its own box in the lane's book, with its files and a check that "
+        "fails on main; the runner then ticks this box when its check passes."
+    )
+
+
 #: the carriage return, built from its code so this source never holds the byte it hunts
 CR = chr(13)
 

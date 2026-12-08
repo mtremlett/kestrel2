@@ -134,11 +134,19 @@ def test_no_sequence_of_buys_takes_an_underlying_over_40_percent() -> None:
 
 
 def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
-    capital, cap = Decimal(100_000), Decimal("0.03")
+    capital, cap = Decimal(100_000), TEN_K.open_risk
     held = {"A": Decimal(1_000), "B": Decimal(1_000)}
     assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
     refused = open_risk_limit(held, Decimal(1_001), capital, cap)
     assert refused is not None and "3%" in refused
+    three, shares = (
+        {"A": Decimal(100), "B": Decimal(100), "C": Decimal(50)},
+        dict.fromkeys("ABC", 10),
+    )
+    orders.gate(_buy("D"), TEN_K, shares, at_risk=three)  #: 250 held + a fourth's 50: 300, at 3%
+    with pytest.raises(Refused, match="no buy past 301 pounds of open risk, over 3%"):
+        orders.gate(_buy("D"), TEN_K, shares, at_risk={**three, "C": Decimal(51)})
+    orders.gate(Sale("s-A", _buy("A").line, 10), TEN_K, shares, at_risk={"A": Decimal(9_999)})
 
 
 def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:

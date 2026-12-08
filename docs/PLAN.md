@@ -785,8 +785,25 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
       a night) lives a night whose record is never kept, and every later day refuses (pattern 20). Gate, written first:
       world 1's seed lived to day 252 with every session recorded; find where the missing record is lost and fix it there,
-      never by loosening `_kept` (one record per session). If not GREEN by the next deep, revert #3468 (canon A8). Model: opus.
-      {id: money-deep-every-session; files: desk/incidents/one_line_store.py, tests/unit/test_simcity_incidents.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_simcity_incidents.py::test_a_cut_history_night_leaves_its_record_and_the_next_day_trades}
+      never by loosening `_kept` (one record per session). Model: opus.
+      (coordinator 821, Tue 8 Dec 06:4x, O364 from chat 507's Fable audit: the cause is NOT #3468 (one_line_store is in neither
+      incidents.DRAWN nor simcity.EVENTS, so it never ran: do NOT revert it). `desk/simcity_checks.py:36` `_through` returns
+      'still owed' WITHOUT living the day when no resting stop is on a line with a bar that day: world 1's gap event drawn on
+      Fri 2020-05-08 (LSE shut for VE Day, US open), stops resting on London lines only, so no record for 05-08 and
+      2020-05-11 `day._kept` refuses. Every other event lives the day before saying False; this one must too. Re-claimed.)
+      {id: money-deep-every-session; files: desk/simcity_checks.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record}
+
+- [ ] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
+      O366, coordinator 821 Tue 8 Dec 06:4x from chat 507's root cause): 7 Dec published no profit, 'book differs from
+      broker on VHYG', yet book and broker both hold 25: the pretend broker's stops() (and PAPER's door, alike)
+      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and the book's
+      differences name any line seen twice, while the clearance sums the sides by its own rule: one rule,
+      two homes (pattern 8). Fix at the source: one helper in `desk/broker.py` sums each line's stops ACROSS the two sides
+      (a side's own two stops on one line stay two entries, still a fault), used by the pretend broker's stops(); PAPER's
+      door and clearance take it next (a PAPER card when its slot frees; coordinator 823: K1 refused the words naming them). Never summing inside the book's differences (hides two desk stops).
+      Model: opus. Gate, written first: on the pretend broker the desk buys 24 and the zoo 1 of one line, each stop resting
+      on its own side, and the book's reconcile against that broker is empty (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
+      {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
 
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
 > door and cancels working buys through `halt.stop` on a crash halt. Remains: PAPER passes the
@@ -2137,6 +2154,14 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       own guard on it is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
       bytes, and one edited file changes the version. Then the 20 slowest unit tests are measured again. Model: opus.
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
+- [ ] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
+      card factory, Tue 8 Dec): `test_a_set_chains_into_its_variants_through_the_tapes` still swaps `published.proven`
+      for a stand-in that proves a variant by its base rule, which the real door has done itself since #2302; a stand-in
+      for a door that works hides the day it stops working (canon A3: fakes only at adapter boundaries). The stand-in
+      goes and the test runs through the real door under the name below; nothing else changes. If the real door refuses
+      a chain variant, that is the finding: end `Waits:` naming the request to RUNGS, never a new stand-in. Test only,
+      no line of the lab. Gate: the renamed test passes with no `setattr` on `published`.
+      {id: grid-chain-real-door; files: tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_real_published_door}
 - [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
       runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
       index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
@@ -2181,9 +2206,17 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       lab/sweep.py, lab/batch.py, lab/tune.py, tests/unit/test_lab_sweep.py,
       tests/unit/test_lab_batch.py, tests/unit/test_lab_tune.py, manifest.toml; after:
       grid-venue, grid-tune, grid-key}
-- [ ] Runs seven days without stopping. Remains: the week's clone runs pre-#1210 code against the new-format store (2,810 cells fail each hour since 21 Nov 03:21 UTC: #1370, and stale `.faults` notes swept as phantom tickers, filter restored in #1612 and again in #2021 after #2007 dropped it), so the seven days restart unbroken once runner ops restart the job's clone on current main; seven days must pass after that, so no code change in the lane's claim can tick it before 6 Dec; then read `sweep.unbroken` and tick if 7 days. A pass that raises is now logged and the week carries on (#1562); each pass line names its commonest failure causes (`why`, #1563; the log line carries them, #1748); the 2,810 failures were one cause, `ValueError: Invalid isoformat string: ''` from the clone's pre-#1210 code reading the new-format store (current main reads the same cell clean, 29 Nov); the week's log shows no pass between 15 Nov 11:22 and 21 Nov 00:21 UTC and none after 21 Nov 22:25 (log and err files empty, so the 15 Nov stop's trigger is unproven and the job needs restarting from current main); old failed journals under kept/ heal when a pass reruns them (#2007) {id: grid-week; files: lab/batch.py, lab/sweep.py,
-      lab/tune.py, tests/unit/test_lab_batch.py, tests/unit/test_lab_sweep.py,
-      tests/unit/test_lab_tune.py; check: tests/unit/test_lab_sweep.py::test_unbroken_reads_seven_days_from_the_weeks_journal}
+- [ ] Runs seven days without stopping. Remains: the week's clone runs pre-#1210 code against the new-format store (2,810 cells fail each hour since 21 Nov 03:21 UTC: #1370, and stale `.faults` notes swept as phantom tickers, filter restored in #1612 and again in #2021 after #2007 dropped it), so the seven days restart unbroken once runner ops restart the job's clone on current main; seven days must pass after that, so no code change in the lane's claim can tick it before 6 Dec; then read `sweep.unbroken` and tick if 7 days. A pass that raises is now logged and the week carries on (#1562); each pass line names its commonest failure causes (`why`, #1563; the log line carries them, #1748); the 2,810 failures were one cause, `ValueError: Invalid isoformat string: ''` from the clone's pre-#1210 code reading the new-format store (current main reads the same cell clean, 29 Nov); the week's log shows no pass between 15 Nov 11:22 and 21 Nov 00:21 UTC and none after 21 Nov 22:25 (log and err files empty, so the 15 Nov stop's trigger is unproven and the job needs restarting from current main); old failed journals under kept/ heal when a pass reruns them (#2007) (card factory, Tue 8 Dec: claim cut to the sweep and its test, pattern 21. No code is left, only the seven days and the read of `sweep.unbroken`; its six files held the batch and the auto-tune behind a week.)
+      {id: grid-week; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_unbroken_reads_seven_days_from_the_weeks_journal}
+- [ ] **The pass runs his 22 held lines, each cell a trial first** (O157, O158 b; card factory, Tue 8 Dec; pattern 3):
+      grid-his-22 is ticked on `rulebook.held_cells` (his 22 lines by every daily rule, 616 cells), but nothing calls
+      it: no pass has run one of those cells, so every line he holds still goes unjudged by the grid. The pass in
+      `lab/sweep.py` takes those cells beside its declared ones, through the same batch and the same journals, each
+      cell's name entered in the trial register before any runs (B6); one path, no second pass and no new command. After
+      rungs-lab-room: the lab has 15 lines of room until it lands. Title it `feat`. Gate, written first: a pass over a
+      planted store runs a held line's cell by a daily rule it does not declare, and its trial is in the register before
+      the cell's journal line.
+      {id: grid-held-pass; files: lab/sweep.py, tests/unit/test_lab_sweep.py; after: rungs-lab-room; check: tests/unit/test_lab_sweep.py::test_a_pass_runs_each_held_line_by_every_daily_rule_entered_as_a_trial_first}
 - [x] The week's clone runs current main's code, not pre-#1210: a pass runs the code at its own home
       (`lab/sweep.py`, `Path(__file__).parents[1]`), so the week's clone kept pre-#1210 code and failed 2,810 cells
       an hour; a pass whose home is behind main's code is refused by name, never run (builders lead, 27 Nov)
@@ -2278,7 +2311,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
+- [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       rank 1; pattern 26): at 04:29 one EPON ladder worker (pid 31764 under job 46452) held 16.9 GB, the PC fell to
       4% free, lanes starved, and the desk's 08:00 open was at risk; it fell to 8.0 GB by itself (a peak, not a leak).
       Find, from the worker's cell and the code, what builds the frame (A2), then stream it. Never a memory cap. If the
@@ -2287,6 +2320,37 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       does not rise with the variant count (tracemalloc, no wall clock)
       (coordinator 821, Tue 8 Dec 06:2x: #3647 wrote the old gate, green, and found the frame outside the claim: `lab/folds.py` `pool` builds `marked` for EVERY line of the rule at once, a Decimal per day each (clenow_momentum 1,079 lines, connors_rsi2 1,921: about 13 million day entries). Re-claimed there. Stream it: fold year by year, one line's marks at a time (or a running sum per year), the verdict unchanged. Gate, written first: a planted rule of many long lines pools under a named ceiling that does not rise with the line count (tracemalloc, no wall clock), and its Pooled equals the current one on the same fixture. Model: opus.)
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_whatever_its_line_count}
+- [ ] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
+      A4): the lab stands at 19,985 lines of its 20,000 ceiling, so Faber's figure (#3574, 55 lines, EPON's last piece)
+      and the ratio rows (#3500, 41 lines) go red at the train, and every RUNGS box that adds a block is blocked before
+      it starts. `lab/regime.py` (186 lines) has had no caller since #3458, and `lab/weather_intraday.py` (218 lines)
+      says of itself that no layer feeds any verdict; no module of the desk or the lab imports either. Both go with
+      their own test files and their two lines of the lane's manifest file (a lane removes its own module's line outside
+      any claim, the lanes guard); the two lines of the weather's test that read `regime._named` go with them. Git is
+      the archive. Nothing is rewritten and no number moves. Title it `refactor`. Gate, written first: every module of
+      the lab whose name holds regime or weather is imported by another module of the lab; red today naming both.
+      {id: rungs-lab-room; files: lab/regime.py, lab/weather_intraday.py, tests/unit/test_lab_regime.py, tests/unit/test_lab_weather_intraday.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_every_regime_and_weather_module_is_read_by_the_ladder}
+- [ ] **A declared soft rung's WEAK counts in the row's one answer** (card factory, Tue 8 Dec; the mechanism under
+      rungs-regime-graded, closed unlanded twice, #3477 and #3563; its Fable blind review, read against main):
+      `_declared` in `lab/ladder_parts.py` adds each declared rung AFTER the row's one answer is fixed, and takes
+      `every` from `verdict.gates(added)`, which drops a graded rung's WEAK. So the scorecard (`SCORED`, MAX_WEAK,
+      #3518) counts a regimes DOUBT or THIN only in a hand-built dict, never on a real row: hard gates PASS, market
+      THIN, regime DOUBT, regimes DOUBT reads PASS and goes forward, though `verdict.answered` over the same rungs says
+      FAIL (three WEAK). Fix where the answer is produced: `_declared` re-reads the row's answer through
+      `verdict.answered` with the declared rungs present, and `every` comes from that answer; no second rule. A golden
+      row that moves names its reason in the pull request for the lane's DECISIONS; if one moves, end `Waits:` naming
+      the golden test's file, never widen the claim. Model: opus; Fable blind review. Gate, written first: a row driven
+      through `verdict.judge` then `_declared` with three WEAK marks, the third a declared rung's, does not go forward,
+      and with two it does.
+      {id: rungs-declared-one-answer; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer}
+- [ ] **The A-GATE's target is compared exactly** (STATUS Found, not fixed, 5 Dec, #3246's review; card factory, Tue 8
+      Dec): `measure` in `lab/feasibility.py` divides the summed pounds a day by CAPITAL into a 28-digit percent and
+      then compares it with TARGET, itself a division, so a sum exactly at the hundred pounds a day can read short by
+      the last digit ("0.0427% a day, 0.0427% asked"). Compare the pounds with the pounds (the sum against POUNDS_A_DAY,
+      both on the desk's one CAPITAL), and divide only for the figure shown; no tolerance, no rounding before the
+      comparison. Net lines nought or fewer. Gate, written first: records summing to exactly the target are not short,
+      and one penny under is, at a capital whose division does not end.
+      {id: rungs-agate-exact; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
@@ -2595,7 +2659,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] At least three ladder-passed strategies and a feasibility number before A-GATE paper
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
-      {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
+      {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous, rungs-agate-exact; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
 - [x] **The A-GATE judged in percent** (O237 (4), his ruling O233 Fri 4 Dec 11:5x, "measure each strategy by its
       percentage return"): lab/feasibility.py's TARGET (£100 a day) becomes the A-GATE's percent a day, 100 over
       `desk.command.CAPITAL` (read, never a second number: 0.0427% a day on £234,000), and each rule's record states its
@@ -3074,7 +3138,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       a trade only where its split cuts it (7.8% of trades thrown away today). Model: sonnet.
       REST (#3428 landed the purge per split; coordinator 797, 7 Dec): name the figure stretch consistency and drop the
       'probability of overfitting' claim (`Crossed.overfit`, the reason's words, the golden cpcv reasons; the manifest line waits for its hub).
-      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-stress-bites; check: tests/unit/test_lab_rung_cpcv.py::test_cpcv_names_stretch_consistency_never_a_probability_of_overfitting}
+      (card factory, Tue 8 Dec: its `after:` on the stress box only ordered two edits of the golden file, and held a
+      renaming behind a box the churn guard stops; the claim on the golden file orders them, so the link is gone.)
+      {id: rungs-cpcv-honest; files: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_cpcv.py::test_cpcv_names_stretch_consistency_never_a_probability_of_overfitting}
 - [x] **One regime rung, graded, and one regime is enough for a long-only rule** (O314): `rung_regimes` uses the raw
       window answer, not `graded` (a true t=3 edge over 60 trades fails 192 of 300 runs); the `regime` rung asks up
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
@@ -3089,7 +3155,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the regimes rung in `GRADED` but not in `SCORED`, so a regimes DOUBT counts nowhere and a rule that lost 1.9 errors
       in one window goes forward. The regimes DOUBT is counted on the scorecard (`SCORED`, MAX_WEAK) like the weather
       rung, a test driving a one-window edge through `gates` in `tests/unit/test_lab_verdict.py`; #3477's branch is the start.
-      {id: rungs-regime-graded; files: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_rung_golden.py, lab/verdict.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-regime-one; check: tests/unit/test_lab_rung_regimes.py::test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail}
+      RE-CUT (card factory, Tue 8 Dec; closed unlanded twice, #3477, #3563): its mechanism is rungs-declared-one-answer's,
+      a real row never counting a declared rung's WEAK; this box goes after it, and #3563's branch then lands as it is.
+      {id: rungs-regime-graded; files: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_rung_golden.py, lab/verdict.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-regime-one, rungs-declared-one-answer; check: tests/unit/test_lab_rung_regimes.py::test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail}
 - [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
       {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
 - [x] **Fit and late count a trade still held as the first rung does** (O314; his 29 Nov MARKED OPEN): fit drops a
@@ -3173,6 +3241,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **The ladder's reader refuses spans under five minutes** (STATUS Blocks: `history_bars` admits 1m and 2m against its
       own '5m to 1wk', B3, LAD-13; 804): `reader` refuses a span shorter than `FIVE`, naming the spans it reads, at the
       door rather than as a cell fault later. Gate, written first: `reader(home, "1m")` raises naming 1m
+      (card factory, Tue 8 Dec: never built. Its two endings, 02:09 and 03:38, were other boxes' work riding its
+      slot, the trawl's rows, O363; the set-aside was not this card's. The work and the gate are unchanged.)
       {id: rungs-history-five-up; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_a_span_under_five_minutes_is_refused_by_the_ladders_reader}
 - [x] **A folded window hands out no trials** (STATUS Variants: Folds (#2670) asks to delete `Folded.trials`; his ruling, a
       fold is never a trial, pattern 14; 804): `Folded.trials` has no caller but its own test, whose comment still calls
@@ -3205,6 +3275,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       written first: the figure is on file with those words and tolerances, and a planted monthly line meeting
       them reproduces it, one a hair outside misses
       {id: rungs-faber-figure; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; after: rungs-faber-cash; check: tests/unit/test_lab_reproduce.py::test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it}
+
+- [ ] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
+      review of #3574, finding 2): `ladder_parts._made` hands `reproduce` the market's and warm line's bars but
+      none of the figure's `cash` line, so with Faber's figure on file every Faber cell's reproduction reads
+      "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market
+      and the warm line. Gate, written first: a figure naming the bills line, run through `_made` with a
+      planted door, is handed that line's bars and earns their rate out of the market
+      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; after: rungs-faber-figure; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
 
 ## Phase 5 — the edge
 
