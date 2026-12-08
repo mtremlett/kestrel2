@@ -3129,7 +3129,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `lab/block_base.py`, the stops and oscillators import it (blocks.py's copy follows once holding-overnight-row101
       frees it). Gate, written first: every `"n"` param of `WALKED_STOPS` and `OSCILLATOR_BLOCKS` is `block_base.DAYS`
       {id: rungs-days-one-home; files: lab/block_base.py, lab/block_stops.py, lab/block_oscillators.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_every_block_s_days_range_is_the_one_in_the_block_base}
-- [ ] **Two hours that finish before one round are both told** (STATUS 'Hand hours (#2960)', Phase 6 hand signals;
+- [x] **Two hours that finish before one round are both told** (STATUS 'Hand hours (#2960)', Phase 6 hand signals;
       804): `hand_signals.newest` keeps only the newest hour's events (`s.day == last`), so an earlier finished hour's
       BUY or STOP is lost; it keeps each finished hour's since the last round (`tell` already drops one told before).
       Gate, written first: two finished 1h bars, a BUY on the earlier, a round after the later: the message carries it
