@@ -1642,7 +1642,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       take the book's open risk past 3% of CAPITAL; stops and sales still go through. Gate, written first: a fourth
       position that takes open risk past 3% is refused, one that stays under is not
       (coordinator 686, Sat 5 Dec 07:1x: #3278 met the old check with `risk.open_risk_limit` alone; the cap is live only when `book.send` passes each held line's pounds at risk from its resting stop, so that is now the check, desk/orders.py and desk/book.py claimed (#3310's gate argument), after money-zoo-stops which holds desk/book.py)
-      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py, desk/orders.py, desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; after: money-atr-stop-risk-size, money-zoo-stops; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
+      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py, desk/orders.py, desk/book.py, desk/book_parts2.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py, desk/incubation.py, tests/unit/test_incubation.py, desk/restop.py, tests/unit/test_restop.py; after: money-atr-stop-risk-size, money-zoo-stops; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
 - [x] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
       take-profits", DECLINED 29 Nov "needs risk-based sizing first" and never re-carded; coordinator 553): no code in
       desk/ takes a profit; the levels live only as messages to him (the hand signals). With R the buy price less its
