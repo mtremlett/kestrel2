@@ -2191,6 +2191,15 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       grid-venue, grid-tune, grid-key}
 - [ ] Runs seven days without stopping. Remains: the week's clone runs pre-#1210 code against the new-format store (2,810 cells fail each hour since 21 Nov 03:21 UTC: #1370, and stale `.faults` notes swept as phantom tickers, filter restored in #1612 and again in #2021 after #2007 dropped it), so the seven days restart unbroken once runner ops restart the job's clone on current main; seven days must pass after that, so no code change in the lane's claim can tick it before 6 Dec; then read `sweep.unbroken` and tick if 7 days. A pass that raises is now logged and the week carries on (#1562); each pass line names its commonest failure causes (`why`, #1563; the log line carries them, #1748); the 2,810 failures were one cause, `ValueError: Invalid isoformat string: ''` from the clone's pre-#1210 code reading the new-format store (current main reads the same cell clean, 29 Nov); the week's log shows no pass between 15 Nov 11:22 and 21 Nov 00:21 UTC and none after 21 Nov 22:25 (log and err files empty, so the 15 Nov stop's trigger is unproven and the job needs restarting from current main); old failed journals under kept/ heal when a pass reruns them (#2007) (card factory, Tue 8 Dec: claim cut to the sweep and its test, pattern 21. No code is left, only the seven days and the read of `sweep.unbroken`; its six files held the batch and the auto-tune behind a week.)
       {id: grid-week; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_unbroken_reads_seven_days_from_the_weeks_journal}
+- [ ] **The pass runs his 22 held lines, each cell a trial first** (O157, O158 b; card factory, Tue 8 Dec; pattern 3):
+      grid-his-22 is ticked on `rulebook.held_cells` (his 22 lines by every daily rule, 616 cells), but nothing calls
+      it: no pass has run one of those cells, so every line he holds still goes unjudged by the grid. The pass in
+      `lab/sweep.py` takes those cells beside its declared ones, through the same batch and the same journals, each
+      cell's name entered in the trial register before any runs (B6); one path, no second pass and no new command. After
+      rungs-lab-room: the lab has 15 lines of room until it lands. Title it `feat`. Gate, written first: a pass over a
+      planted store runs a held line's cell by a daily rule it does not declare, and its trial is in the register before
+      the cell's journal line.
+      {id: grid-held-pass; files: lab/sweep.py, tests/unit/test_lab_sweep.py; after: rungs-lab-room; check: tests/unit/test_lab_sweep.py::test_a_pass_runs_each_held_line_by_every_daily_rule_entered_as_a_trial_first}
 - [x] The week's clone runs current main's code, not pre-#1210: a pass runs the code at its own home
       (`lab/sweep.py`, `Path(__file__).parents[1]`), so the week's clone kept pre-#1210 code and failed 2,810 cells
       an hour; a pass whose home is behind main's code is refused by name, never run (builders lead, 27 Nov)
