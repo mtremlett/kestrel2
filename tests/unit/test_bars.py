@@ -146,6 +146,21 @@ def test_a_store_made_before_withdrawals_is_read_and_gains_the_table(tmp_path: P
         assert raw.execute("SELECT count(*) FROM withdrawn").fetchone() == (0,)
 
 
+def test_the_broker_replaced_days_are_read_by_the_corrections_index_never_a_scan(
+    tmp_path: Path,
+) -> None:
+    store, days = tmp_path / "bars.db", _days(3)
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.daily(US, days)
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as old:  # made before the index
+        old.execute("DROP INDEX IF EXISTS correction_key")
+    assert bars.moved_off(store, US) == []  # the first open gains it
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
+        plan = [row[-1] for row in raw.execute("EXPLAIN QUERY PLAN " + bars.OFF_IBKR, (0,) * 5)]
+    assert plan[0].startswith("SEARCH k USING INDEX correction_key"), plan
+    assert not [step for step in plan if step.startswith("SCAN")], plan
+
+
 def test_a_bar_is_kept_with_its_source_and_only_a_fresh_source_restates(tmp_path: Path) -> None:
     store, fives, one = tmp_path / "bars.db", _fives(2), ("1",) * 4
     with closing(sqlite3.connect(store)) as before:  # a store made before sources were kept
