@@ -7,8 +7,9 @@ The bars were cleaned by the store when the CSV was written, so they are not jud
 days the database holds no bar for are written, so a second run adds nothing and a bar already
 in is never restated. A session with no bar is named, for quality-backfill, never invented.
 `python -m lab.universe history` names the research list's missing sessions;
-`python -m lab.universe_history shiller|bills|index <table.csv>` lets in Shiller's 1901 line, the
-short rate, or the S&P 500 index's daily closes from 1983."""
+`python -m lab.universe_history shiller|monthend|bills|index <table.csv>` lets in Shiller's 1901
+line, the month-end one (Welch-Goyal), the short rate, or the S&P 500 index's daily closes
+from 1983."""
 
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from urllib.request import urlopen
 from desk import bars, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
+from desk.rollup import Candle
 from desk.store import Bar
 from lab import bills, shiller
 
@@ -67,15 +69,19 @@ def noon(path: Path) -> str:
 def enter_shiller(path: Path, table: str) -> int:
     """The S&P 500 total-return line from January 1901 (lab.shiller) kept as a bar on the first
     day of each month, source Shiller; only months the database holds none for; how many."""
-    return fill(
-        path,
-        shiller.LINE,
-        Source.SHILLER,
-        (
-            Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume)
-            for c in shiller.total_return(table)
-        ),
-    )
+    return _months(path, shiller.LINE, Source.SHILLER, shiller.total_return(table))
+
+
+def enter_month_end(path: Path, table: str) -> int:
+    """The same line on each month's last close (Welch-Goyal's table, lab.shiller.month_end), kept
+    as a bar on the first day of each month under the archive; only months none is held for."""
+    return _months(path, shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end(table))
+
+
+def _months(path: Path, line: Line, source: Source, candles: Iterable[Candle]) -> int:
+    """The monthly candles kept as the line's first-day bars under the source; how many new."""
+    given = (Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume) for c in candles)
+    return fill(path, line, source, given)
 
 
 def enter_bills(path: Path, table: str) -> int:
@@ -134,16 +140,19 @@ def enter_index(path: Path, table: str) -> int:
 
 
 def main(args: Sequence[str], data: Path) -> str:
-    """`shiller`, `bills` or `index <table.csv>`: the table let into the store under data, then
-    read back from it; one line saying the rows added and held, the first and the last."""
+    """`shiller`, `monthend`, `bills` or `index <table.csv>`: the table let into the store under
+    data, then read back from it; one line saying the rows added and held, the first and the
+    last."""
     lines = {
         "shiller": (enter_shiller, shiller.LINE, "months"),
+        "monthend": (enter_month_end, shiller.MONTH_END_LINE, "months"),
         "bills": (enter_bills, bills.RATE_LINE, "months"),
         "index": (enter_index, SPX_LINE, "days"),
     }
     if len(args) != 2 or args[0] not in lines:
         raise ValueError(
-            "universe_history: shiller <table.csv> | bills <table.csv> | index <table.csv>"
+            "universe_history: shiller <table.csv> | monthend <table.csv> | bills <table.csv>"
+            " | index <table.csv>"
         )
     enter, line, unit = lines[args[0]]
     path = data / bars.LIVE

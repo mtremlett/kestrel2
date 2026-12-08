@@ -146,3 +146,21 @@ def test_the_index_command_puts_the_sp500_from_1983_in_the_store(tmp_path: Path)
     assert date(1985, 9, 27) not in universe_history._us_sessions(
         date(1985, 9, 24), date(1985, 9, 30)
     )
+
+
+def test_the_month_end_command_puts_its_line_from_january_1901_in_the_store(
+    tmp_path: Path,
+) -> None:
+    given = tmp_path / "welch_goyal.csv"
+    rows = [f"{ym},6.10,0.24" for ym in (190012, 190101, 190102)]
+    given.write_text(chr(10).join(["yyyymm,Index,D12", *rows]), encoding="utf-8")
+    said = universe_history.main(["monthend", str(given)], tmp_path)
+    symbol = shiller.MONTH_END_LINE.symbol
+    assert said == f"{symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
+    held = bars.daily(tmp_path / bars.LIVE, shiller.MONTH_END_LINE)
+    assert held[1].close == Decimal("6.1200")
+    assert bars.sources(tmp_path / bars.LIVE, shiller.MONTH_END_LINE, bars.DAILY) == {
+        Source.ARCHIVE: 2
+    }
+    again = universe_history.main(["monthend", str(given)], tmp_path)
+    assert again == f"{symbol}: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
