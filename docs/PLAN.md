@@ -2019,7 +2019,9 @@ his PC with the desk's own client id (222), never 4001.
       US conformance at 20:42 BEGAN, no longer refused 'not quiet' on the zoo's VHYG and MSTR stops (soak.csv); it then
       stopped on a gateway read timeout ('read waited 30 s', as desk-day 18:30 and the US keeper, O347). Remains: #2912's
       four findings above, unchanged (coordinator 803).
-      {id: paper-conformance-beside-zoo; after: zoo-own-side, paper-pending-cancel-waits; files: desk/placing.py, desk/conformance.py, desk/conformance_tape.py, desk/conformance_parts.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
+      Claim lent (coordinator 827, 8 Dec 09:2x): desk/conformance_parts.py goes to paper-conformance-unpriced (PAPER has 2 slots;
+      this box waits on zoo-own-side anyway); it returns here when that box ticks (`after:` it).
+      {id: paper-conformance-beside-zoo; after: zoo-own-side, paper-pending-cancel-waits, paper-conformance-unpriced; files: desk/placing.py, desk/conformance.py, desk/conformance_tape.py, desk/reports.py, desk/clearance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py, tests/unit/test_reports.py, tests/unit/test_placing.py, tests/unit/test_clearance.py, docs/DECISIONS.md; check: tests/unit/test_conformance.py::test_a_run_trades_beside_a_desk_that_holds_every_plain_line}
 - [x] **One line's account difference never stops the desk** (coordinator 783, Mon 7 Dec 07:15 preflight NOT READY; pattern
       20, third time: 24 Nov VHYG, 4 Dec 12:31 IDTL, 7 Dec VHYG). `desk/running.py`'s day check refuses EVERY order when
       the paper account differs from the desk's book on one line ("so no order goes"). After the desk's own put-right, a
@@ -2121,6 +2123,17 @@ his PC with the desk's own client id (222), never 4001.
       buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
       agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
       {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
+
+- [ ] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
+      827): at 08:42 and 08:57 Tue 8 Dec conformance-london raised 'SGLN: the store holds no price of today' and
+      the runner sent DESK DOWN twice, because IBKR refused the keeper's London five-minute rounds (its farm, O347,
+      outside the desk) so no London line had a price of today, and `plan` raises the first refusal when every
+      line is left out. A data outage is said once by data-hover; conformance cannot size without today's price,
+      so the run's right answer is 'nothing done: no line has a price of today' (as 'London is shut' is), with
+      no order sent and the lines named. A line missing only its bar of the session before is still a fault, as
+      today. Gate, written first: every plain line lacks today's five-minute bars; the run sends nothing,
+      returns True and names each line; one line priced still trades. No catch-all; a typed refusal
+      {id: paper-conformance-unpriced; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line}
 
 - [x] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
       `order_times` writes `order_times.csv` but nothing reads it, so slippage cannot price a fill at its own
