@@ -4,11 +4,12 @@ the day's pounds per dollar, with the archive and the Gateway played at their ow
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import count
 from pathlib import Path
 from typing import BinaryIO
 from unittest.mock import Mock
@@ -100,6 +101,13 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
     patch.setattr(keeper, "pound", lambda _home, _day: Decimal("0.800000"))
     patch.setattr(paper, "dial", dial)
     patch.setattr(listing, "read", lambda _, _door: LISTED)
+    real = messenger.telegram
+
+    def phone(env: Mapping[str, str]) -> messenger.Post:
+        real(env)  #: his key read as the real door reads it; Telegram played
+        return Mock(side_effect=count(1))
+
+    patch.setattr(messenger, "telegram", phone)
     return answers
 
 
@@ -161,7 +169,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     answers, desk = _world(monkeypatch), tmp_path / "desk"
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert capsys.readouterr().out == (
-        "PREFLIGHT Mon 16 Nov: READY. his phone: its key is set; "
+        "PREFLIGHT Mon 16 Nov: READY. his phone: 'pre-flight 2026-11-16' delivered, number 1; "
         "the email: no SMTP_ setting, his phone alone; the Gateway: it answered; "
         "the kill switch: off, and drilled today; the paper account: it is the desk's book; "
         "prices: "
@@ -217,6 +225,31 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     line = capsys.readouterr().out
     assert "NO-GO. the last deep run: ValueError: RED: BROKEN" in line
     assert "the quality record: not run" in line
+
+
+def test_the_preflight_proves_his_phone_by_a_delivered_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One named message through the one door, read back from the delivery record: a door that
+    refuses it, or a record without it, is NO-GO by name; a delivered one is not sent again."""
+    _world(monkeypatch)
+    desk, name = tmp_path / "desk", "'pre-flight 2026-11-16'"
+    refused = Mock(side_effect=messenger.Undelivered("refused, 403"))
+    monkeypatch.setattr(messenger, "telegram", lambda _env: refused)
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1 and not messenger.deliveries(desk)
+    assert "NO-GO. his phone: Undelivered: refused, 403" in capsys.readouterr().out
+    assert [h.by for h in halt.in_force(desk)] == [command.PREFLIGHT]
+    monkeypatch.setattr(messenger, "telegram", lambda _env: Mock(return_value=7))
+    monkeypatch.setattr(messenger, "deliveries", lambda _root: ())  # taken, but not on record
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    said = capsys.readouterr().out
+    assert f"NO-GO. his phone: Undelivered: no {name} on the delivery record" in said
+    monkeypatch.undo()
+    _world(monkeypatch)
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0 and not halt.in_force(desk)
+    assert f"READY. his phone: {name} delivered, number 7;" in capsys.readouterr().out
+    (told,) = messenger.deliveries(desk)
+    assert told.name == name.strip("'") and "his phone" in told.text
 
 
 def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
