@@ -90,8 +90,9 @@ def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: 
     (tmp_path / book.LEDGER).write_text(
         ",".join(book.COLUMNS) + "\nX,o,A,-1,5,2025-11-10\n", "utf-8"
     )
-    with pytest.raises(ValueError, match="A"):
-        book.positions(tmp_path)
+    #: a line sold short is held at none, never a ValueError that stops every line (8 Dec, MSTR):
+    #: its shortfall kept in the sum, for the day to name and park that line alone (day.short)
+    assert (book.positions(tmp_path), book.summed(tmp_path)) == ({}, {"A": -1})
 
 
 def test_the_ledger_is_opened_once_until_it_is_written_never_twice_a_call(

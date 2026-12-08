@@ -456,15 +456,17 @@ def differences(
     )
 
 
-def positions(root: Path, upto: date = date.max, *, counted: int | None = None) -> dict[str, int]:
-    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line;
-    given counted, only the first of those dated by the day (what a record then counted)."""
-    held: dict[str, int] = {}
+def summed(root: Path, upto: date = date.max, counted: int | None = None) -> Counter[str]:
+    """Each line's shares by the ledger's fills, below none if sold short; of counted, the first."""
+    held = Counter[str]()
     for fill in [f for f in fills(root) if f.day <= upto][:counted]:
-        held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
-    if short := sorted(symbol for symbol, shares in held.items() if shares < 0):
-        raise ValueError(f"the ledger sells more than it bought of {short}: the desk is long only")
-    return {symbol: shares for symbol, shares in sorted(held.items()) if shares}
+        held[fill.symbol] += fill.quantity
+    return held
+
+
+def positions(root: Path, upto: date = date.max, *, counted: int | None = None) -> dict[str, int]:
+    """What the desk holds, or held at a day's end (summed); one sold short is day.short's fault."""
+    return {s: n for s, n in sorted(summed(root, upto, counted).items()) if n > 0}
 
 
 def dealt(
@@ -573,8 +575,8 @@ Lots = dict[str, deque[tuple[Fill, int]]]
 
 
 def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
-    """Each sale matched with the buys it closes, oldest first, in pounds after every cost; the
-    matching carried on from the last asking over the fills since (_summed)."""
+    """Each sale matched with the buys it closes, oldest first, in pounds after every cost (shares
+    sold past them close none: day.short's fault), carried on over the fills since (_summed)."""
     known = tuple(lines)
 
     def more(
@@ -587,7 +589,7 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
             if fill.quantity > 0:
                 lots.append((fill, fill.quantity))
             left = -fill.quantity
-            while left > 0:
+            while left > 0 and lots:
                 buy, open_shares = lots.popleft()
                 shares = min(open_shares, left)
                 if open_shares > shares:

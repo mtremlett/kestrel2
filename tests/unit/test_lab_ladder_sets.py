@@ -261,12 +261,13 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     with pytest.raises(SystemExit, match="lab.transfer"):  #: set 2 before its study: refused
         ladder_sets.main(env, ["transfer"], door, lambda: noon)
     scored = [transfer.Row(r, None, (), "X on US", None, a) for r, a in TRANSFERRED]
-    page = transfer.report(transfer.Study(tuple(scored), 0, 0), 2)[1]
+    page = transfer.dated(*transfer.report(transfer.Study(tuple(scored), 0, 0), 2), noon)[1]
     (tmp_path / transfer.FOLDER).mkdir(parents=True)
     (study := tmp_path / transfer.FOLDER / f"{transfer.NAME}.json").write_text(json.dumps(page))
     for _ in range(2):  #: set 2 told once, its counts and its table said
         assert ladder_sets.main(env, ["transfer"], door, lambda: noon) == 0
-    assert len(phone) == 3 and phone[-1].startswith("set TRANSFER (PRE-REVIEW): 2 lines, 4 scores")
+    assert len(phone) == 3 and phone[-1].startswith("set TRANSFER (PRE-REVIEW, made ")
+    assert "2 lines, 4 scores" in phone[-1]
     assert (
         "SET TRANSFER: 3 rules, 1 scored PASS on a line, none goes forward (PRE-REVIEW"
         in (phone[-1])

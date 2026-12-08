@@ -235,6 +235,25 @@ def test_a_zoo_buy_is_refused_by_name_while_a_zoo_line_held_has_no_rate(
     assert why is not None and "no rate in pounds for USD" in why
 
 
+def test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the_others_trade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dollar line on a day the dollar has no rate in pounds is refused by name, as the daily
+    round's Fault (#3136, pattern 20); the venue's other line still trades, never a KeyError."""
+    desk, at = _desk(tmp_path, Mock(return_value={"GBP": Decimal(1)}))[0], MON
+    usd, sent = Line("Z", "LSE", "USD", 1), Mock(return_value=book.Sent("VUAG", 1, None, None))
+    buys = [intraday.IntradayDecision("zoo_flip", s, at, Action.BUY) for s in ("Z", "VUAG")]
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, YARDSTICK))
+    bar = [Mock(close=Decimal(40))]
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(("Z", "VUAG"), bar))
+    monkeypatch.setattr(intraday, "today", lambda *_: buys)
+    monkeypatch.setattr(day, "_send", sent)
+    words = bar_rounds._rule_round(desk, Mock(), "LSE", at, "zoo_flip", _Flip, [])
+    assert "no rate in pounds for USD today" in words[0] and "VUAG" in words[1], words
+    assert [c.args[2].line for c in sent.call_args_list] == [YARDSTICK]
+
+
 def test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -382,10 +382,12 @@ def thrust(chart: Chart, side: int, mark: Mark) -> Decimal | None:
     return None if _x(before[0].bar.close, side) > _x(found[0], side) else found[0]
 
 
-def _wide(chart: Chart, mark: Mark) -> Decimal:
-    """The bar's range over the mean range of the 10 bars before it."""
+def _wide(chart: Chart, mark: Mark) -> Decimal | None:
+    """The bar's range over the mean range of the 10 bars before it; None (no reading, neither wide
+    nor narrow) with fewer than 10 before it or no range among them."""
     before = chart.since(mark.n - 11, mark.n - 1)
-    return mark.range() / (_mean(m.range() for m in before) or Decimal(1))
+    mean = _mean(m.range() for m in before)
+    return mark.range() / mean if len(before) == 10 and mean else None
 
 
 class _Ag04(Grimes):
@@ -403,7 +405,7 @@ class _Ag04(Grimes):
     def arm(self, mark: Mark) -> tuple[Decimal, Decimal] | None:
         """The breakout's first reaction's buy-stop."""
         k = self.chart.last(-1)
-        wide = _wide(self.chart, mark) >= Decimal("1.25")
+        wide = (ratio := _wide(self.chart, mark)) is not None and ratio >= Decimal("1.25")
         if thrust(self.chart, 1, mark) and wide and k is not None:
             self._run = (self.chart.pivots[k].price, mark.bar.low, mark.n)
             return None
@@ -612,7 +614,8 @@ class _Ag09(Grimes):
                 return self.open(self.stop(bar.low, mark))
             self._fall = (top, min(low, bar.low), weak, n)
         elif thrust(self.chart, -1, mark):
-            self._fall = (bar.high, bar.low, _wide(self.chart, mark) < 1, mark.n)
+            weak = (ratio := _wide(self.chart, mark)) is not None and ratio < 1
+            self._fall = (bar.high, bar.low, weak, mark.n)
         return None
 
 

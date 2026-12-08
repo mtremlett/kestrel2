@@ -138,3 +138,24 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
 
 def _raise(error: Exception, _: object) -> NoReturn:
     raise error
+
+
+def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}  #: two rows the first rung judges
+    lines, register = UNIVERSE[:2], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    judging, read, rows = trawl.judging(lambda _line: (), POUND), list[Path](), batch.rows
+    trials.start(register)
+
+    def counted(journal: Path) -> list[dict[str, Any]]:
+        read.append(journal)
+        return rows(journal)
+
+    monkeypatch.setattr(batch, "rows", counted)
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert len(read) == len(lines) and said.startswith("trawl board: 0 winners, 4 refused")
+    monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert said == "trawl board: 0 winners, 0 refused, 4 faulted, 0 cells failed"

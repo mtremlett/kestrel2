@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -113,6 +114,26 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     ), "the day it sold is not after"
     with pytest.raises(ValueError, match="more shares sold than the fills given bought"):
         promotion.standing(ON_PAPER, [], _run("50"))
+
+
+def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
+    plan = f"- [ ] its box {{graduate: {RULE}; declared: {DAY}; fall: 300; losers: 4}}\n"
+    assert promotion.graduate(plan, _row(), SET) == ON_PAPER, "the plan's day and condition"
+    with pytest.raises(ValueError, match=f"{RULE} is not named in the plan with its kill"):
+        promotion.graduate(plan.replace(RULE, "trend_50_200"), _row(), SET)
+    with pytest.raises(ValueError, match="has not passed the ladder"):
+        promotion.graduate(plan, _row(answer="THIN"), SET)  #: named is no pass
+    for wrong, said in (
+        (plan * 2, "named twice"),
+        (plan.replace(RULE, "a_hunch"), "no strategy of the desk's"),
+        (plan.replace("300", "9" * 9), "a fall of"),
+        (plan.replace("; losers: 4", ""), "a graduate is named as"),
+        (plan.replace(f"{DAY}", "1 Jan"), "a graduate is named as"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            promotion.named(wrong)
+    desk = (Path(__file__).parents[2] / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    assert set(promotion.named(desk)) <= promotion.RULES, "the desk's own plan reads whole"
 
 
 def test_promoted_only_on_thirty_effective_paper_trades_net_positive() -> None:

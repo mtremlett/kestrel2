@@ -313,35 +313,40 @@ def _pulled(line: Line, span: str) -> bool:
     )
 
 
+def _wants(why: str | None) -> bool:
+    """Whether a cell asks a pull: a gap or a stale span; a hole or a fault is not a pull's."""
+    return why is not None and kind(why) in ("gap", "stale")
+
+
+def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Timed | Five]) -> None:
+    """A pull's bars of one span written through the one writer under their source."""
+    with bars.writing(path, source) as opened:
+        if span == "5m":
+            opened.five(
+                line, [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got]
+            )
+        else:
+            opened.timed(line, span, cast(Sequence[Timed], got))  # only 5m comes as Five
+
+
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
-    pulls in order, the broker first and the free archives behind it, the first answer written
-    through the one writer under its own source; a fresh cell asks
-    nothing. What was written, in words."""
+    pulls in their rank, the broker first and the free archives behind it, each answer written
+    through the one writer under its own source until the cell is fresh: a feed that refuses
+    or answers behind is replaced by the next. A fresh cell asks nothing. What was written."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
-            if not _pulled(line, span):
-                continue
-            why = cell(path, line, span, now)
-            if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
+            if not _pulled(line, span) or not _wants(cell(path, line, span, now)):
                 continue
             for source, pull in pulls:
                 got = pull(line, span)
                 if isinstance(got, Refused) or not got:
                     continue
-                with bars.writing(path, source) as opened:
-                    if span == "5m":
-                        opened.five(
-                            line,
-                            [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got],
-                        )
-                    else:
-                        opened.timed(
-                            line, span, cast(Sequence[Timed], got)
-                        )  # only 5m comes as Five
+                _write(path, source, line, span, got)
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
-                break
+                if not _wants(cell(path, line, span, now)):
+                    break
     return wrote
 
 
