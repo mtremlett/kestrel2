@@ -62,6 +62,7 @@ def differences(
     door: paper.Door,
     beside: Mapping[str, int] = MappingProxyType({}),
     settling: frozenset[str] = frozenset(),
+    sides: Mapping[str, Mapping[book.Side, int]] = MappingProxyType({}),
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -73,9 +74,11 @@ def differences(
     that share are left out. A share its ledger lacks, or any other order of its, is named.
     settling is the conformance door's own held lines, which its next step sells: one of them
     with no stop at all is not named as unstopped (the sale that clears it needs this check
-    clean); a stop of other shares, or two, still is."""
+    clean); a stop of other shares, or two, still is. sides is the book's lines by side (_sides):
+    a holding gap of a line it or beside holds names each side's shares, so a gap is laid at one
+    book's door."""
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
-    holdings = paper.differences(account, sums, lines)
+    holdings = tuple(_by_book(f, sides, beside) for f in paper.differences(account, sums, lines))
     ours = tuple(o for o in account.orders if not _its_stop(o, beside))
     told = reports.orders(ours, listings, door, zoo=True)
     stops_by_side = _by_side(ours, listings, door)
@@ -89,6 +92,30 @@ def differences(
         if not (_working(o) and o.symbol in waiting)
     )
     return (*holdings, *stops, *idle, *(_order(o, NOT_OURS) for o in told.others))
+
+
+def _by_book(
+    finding: str, sides: Mapping[str, Mapping[book.Side, int]], beside: Mapping[str, int]
+) -> str:
+    """A holding finding with each side's shares of its line beside it: the desk's, the zoo's,
+    the incubation's, and the conformance desk's when its ledger holds some."""
+    symbol = line_of(finding)
+    if symbol is None or (symbol not in sides and symbol not in beside):
+        return finding
+    each = [f"{s.value} {sides.get(symbol, {}).get(s, 0)}" for s in book.Side]
+    there = [f"{BESIDE} {beside[symbol]}"] if symbol in beside else []
+    return f"{finding}; {', '.join((*each, *there))}"
+
+
+def _sides(root: Path) -> dict[str, dict[book.Side, int]]:
+    """The ledger's shares of each line by the side of the order that filled them (book.side_of);
+    a line no side holds any of is left out."""
+    sides: dict[str, dict[book.Side, int]] = {}
+    for fill in book.fills(root):
+        line = sides.setdefault(fill.symbol, {})
+        on = book.side_of(fill.order_id)
+        line[on] = line.get(on, 0) + fill.quantity
+    return {symbol: line for symbol, line in sides.items() if any(line.values())}
 
 
 def _working(order: Resting) -> bool:
@@ -207,7 +234,8 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
     held = book.positions(root)
     settling = frozenset(held) if str(door.client) == CONFORMANCE else frozenset()
-    found = differences(paper.read(door), listings, held, TRADED, door, theirs, settling)
+    account = paper.read(door)
+    found = differences(account, listings, held, TRADED, door, theirs, settling, _sides(root))
     record = checks(root)
     if record[-1:] != (begun,):
         raise ValueError(f"{root / CHECKS}: another check ran beside the one begun at {now}")

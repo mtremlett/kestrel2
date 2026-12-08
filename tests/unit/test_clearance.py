@@ -141,8 +141,26 @@ def test_the_check_reads_the_desks_own_ledger(
     (tmp_path / book.LEDGER).write_text("\n".join(rows), encoding="utf-8")
     assert _check(monkeypatch, tmp_path, NOW, Account((TEN,), (OURS,))).found == ()
     later = NOW + timedelta(hours=1)
-    gone = (HOLDS.format(0, 10), STOP.format(0, 10))
+    gone = (HOLDS.format(0, 10) + "; desk 10, zoo 0, inc 0", STOP.format(0, 10))
     assert _check(monkeypatch, tmp_path, later, QUIET).found == gone
+
+
+def test_a_holding_gap_names_each_sides_shares_beside_the_brokers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gap is laid at each book's door: the desk's, the zoo's and the incubation's shares of
+    the line, and the conformance desk's beside them when its ledger holds some."""
+    sides = (("rsi2", 30), ("zoo_rsi2", 3), ("inc_x", 2), ("inc_x", -2))
+    rows = [
+        f"X{n},20261113-{rule}-AAPL,AAPL,{n_},1,2026-11-13" for n, (rule, n_) in enumerate(sides)
+    ]
+    (tmp_path / book.LEDGER).write_text("\n".join((",".join(book.COLUMNS), *rows)), "utf-8")
+    more = Account(
+        (replace(TEN, shares=Decimal(34)),), (replace(OURS, shares=Decimal(33), left=Decimal(33)),)
+    )
+    gap = HOLDS.format(34, 33) + "; desk 30, zoo 3, inc 0"
+    assert _check(monkeypatch, tmp_path, NOW, more).found == (gap,)
+    assert clearance.line_of(gap) == "AAPL"  # the gap still parks its line alone
 
 
 @pytest.mark.parametrize(
@@ -200,7 +218,7 @@ def test_the_conformance_desks_share_is_set_apart_by_its_ledger_for_any_line(
     assert _check(monkeypatch, desk, later, held).found == ()  # its 25 and its stop: clean
     thin = replace(held, holdings=(replace(TEN, shares=Decimal(20)),))  # unlike its ledger
     found = _check(monkeypatch, desk, later + timedelta(hours=1), thin).found
-    assert found == (HOLDS.format(20, 25),)
+    assert found == (HOLDS.format(20, 25) + "; desk 0, zoo 0, inc 0, conformance 25",)
     big = replace(held.orders[0], shares=Decimal(26))  # a stop for more than its ledger holds
     assert (
         len(
