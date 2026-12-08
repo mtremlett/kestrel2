@@ -502,8 +502,13 @@ def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fort
         assert quality.cell(path, SPY, "1wk", NOW) == why
 
 
-def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_gap_asks_nothing(
-    tmp_path: Path,
+P = Decimal(600)
+BEHIND = [Timed("15m", datetime(2026, 11, 13, 15, tzinfo=UTC), P, P, P, P, 5)]
+
+
+@pytest.mark.parametrize("broker", [Refused("no"), BEHIND])  # refusing, or answering behind
+def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
+    tmp_path: Path, broker: object
 ) -> None:
     path, asked = seeded(tmp_path, set()), []
     start = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
@@ -518,12 +523,12 @@ def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_ga
 
     here = [Timed("15m", start, one, one, one, one, 5)]
     pulls = (
-        (bars.Source.IBKR, pull("broker", Refused("no"))),
+        (bars.Source.IBKR, pull("broker", broker)),
         (bars.Source.BACKFILL, pull("archive", here)),
     )
     wrote = quality.fill_cells(path, [SPY], pulls, NOW)
     assert ("broker", "15m") in asked and ("archive", "15m") in asked
-    assert "SPY/15m: archive, backfilled" in wrote
+    assert "SPY/15m: archive, backfilled" in wrote and quality.cell(path, SPY, "15m", NOW) is None
     asked.clear()
     quality.fill_cells(path, [SPY], pulls, NOW)
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked
