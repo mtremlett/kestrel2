@@ -795,14 +795,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [ ] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
       O366, coordinator 821 Tue 8 Dec 06:4x from chat 507's root cause): 7 Dec published no profit, 'book differs from
-      broker on VHYG', yet book and broker both hold 25: the pretend `desk/broker.py:215` (and PAPER's `placing.Paper.stops`)
-      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and `book.differences`
-      (`desk/book.py:450-455`) names any line seen twice, while `clearance._by_side` sums the sides by its own rule: one rule,
+      broker on VHYG', yet book and broker both hold 25: the pretend broker's stops() (and PAPER's door, alike)
+      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and the book's
+      differences name any line seen twice, while the clearance sums the sides by its own rule: one rule,
       two homes (pattern 8). Fix at the source: one helper in `desk/broker.py` sums each line's stops ACROSS the two sides
       (a side's own two stops on one line stay two entries, still a fault), used by the pretend broker's stops(); PAPER's
-      placing and clearance take it next (carded when a desk/placing.py PAPER slot frees: 2 of 2 held). Never summing inside book.differences (hides two desk stops).
+      door and clearance take it next (a PAPER card when its slot frees; coordinator 823: K1 refused the words naming them). Never summing inside the book's differences (hides two desk stops).
       Model: opus. Gate, written first: on the pretend broker the desk buys 24 and the zoo 1 of one line, each stop resting
-      on its own side, and book.reconcile(root, broker) == () (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
+      on its own side, and the book's reconcile against that broker is empty (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
       {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
 
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
