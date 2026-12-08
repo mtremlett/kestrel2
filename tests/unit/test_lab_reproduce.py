@@ -3,6 +3,8 @@ as the author counted, and set beside the figure the author printed."""
 
 from __future__ import annotations
 
+import importlib
+import sys
 from collections import Counter
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
@@ -13,7 +15,8 @@ from typing import cast
 import pytest
 from test_lab_rung import _walk
 
-from desk import venues
+import lab
+from desk import lines, venues
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
@@ -305,3 +308,15 @@ def test_a_cell_counts_behind_an_authors_result_only_when_it_reproduced_one() ->
     for row in (determined, made):
         ladder_parts._count(tally, cast(verdict.Row, row), None)
     assert (tally["every"], tally["behind"]) == (2, 1)
+
+
+def test_the_power_study_finds_spy_held_only_among_the_reference_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SPY out of the traded lines, read as a reference series only, is still the market the power
+    study sets its baskets beside, the study imported afresh beside it."""
+    spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
+    monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
+    monkeypatch.delitem(sys.modules, "lab.power", raising=False)
+    monkeypatch.setattr(lab, "power", getattr(lab, "power", None), raising=False)  #: restored
+    assert spy == importlib.import_module("lab.power").BESIDE
