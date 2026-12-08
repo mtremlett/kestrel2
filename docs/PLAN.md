@@ -2528,7 +2528,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `cells` and `report` find each cell's line through the master the set judged from; a line in neither is that row's
       named `unjudged`, never a KeyError.
       {id: grid-chain-research-lines; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set}
-- [ ] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
+- [x] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
       stops building about 23 new classes (speed-up, R-RUNGS-64): lab/rulebook.py:103 calls `_made(s)` (:90) for every
       catalogue-only row on every `rules()` call and `rule()` (:106) calls `rules()`; `rule('connors_double_7') is
       rule('connors_double_7')` is False, 1,000 calls 0.46 s, called per cell from cell.py:278, :290 and
