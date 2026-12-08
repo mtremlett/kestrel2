@@ -158,7 +158,7 @@ whose promises pin a refusal's wording or re-sum the book (a gap's loss from an 
 outside it instead of stopping (#857 rewrote a lab test, #902 took another lane's test name).
 Twin: a claim too narrow from the start (#2608 changed the Broker interface, its caller unclaimed).
 → *Caught by:* the runner disarms a PR whose Claim line is not its card's (runner ops alone fix a
-card's files); K1 holds an interface box until it names each `Class.member` and claims its callers.
+card's files); K1 holds an interface box until it names each `Class.member` and claims its callers. Twin: per-card file lists were guessed (22% of runs stopped on one, 8 Dec), so the lane wall replaced them: `test_a_lane_changes_only_its_own_files`.
 
 **22. The done request handed out again.** A request found already met on main is left
 open in the lane's list, so every later session checks it again and lands an empty change:
