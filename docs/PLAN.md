@@ -788,7 +788,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line is a Refused naming it and the wait, and the call's unasked lines are refused by name; never a longer job
       timeout.
       {id: data-history-ask-deadline; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault}
-- [ ] Backfill's broker ask refuses that line and day, and the next source fills it, whenever the broker cannot be asked,
+- [x] Backfill's broker ask refuses that line and day, and the next source fills it, whenever the broker cannot be asked,
       not only when it is silent (pattern 15 twin, #3039): desk/backfill.py:155-160 catches only TimeoutError, so a closed
       Gateway (ConnectionRefusedError) or a desk round (history.Busy, history.py:65) ends the whole fill with no archive
       asked. Root: catch (history.Busy, OSError) as history.daily does at :303.
