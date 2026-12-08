@@ -3324,7 +3324,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] One home for the line a symbol names: `market.line_for(symbol)` reads `LINES`, then `lines.REFERENCE`, and refuses
       a symbol in neither, naming it.
       {id: rungs-line-for; files: lab/market.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_a_symbol_out_of_lines_is_found_among_the_reference_lines}
-  - [ ] The pre-flight and the cell's parts find their market and proxy through `market.line_for`.
+  - [x] The pre-flight and the cell's parts find their market and proxy through `market.line_for`.
       Its two BLOCKED endings asked FAILURE_PATTERNS to name lab/ladder_preflight.py for the churn guard; #3659 did
       (coordinator 831, 8 Dec), so it is offered again as it stands.
       {id: rungs-line-for-parts; after: rungs-line-for; files: lab/ladder_parts.py, lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_the_preflight_finds_a_market_held_only_among_the_reference_lines}
