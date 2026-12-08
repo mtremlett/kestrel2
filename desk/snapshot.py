@@ -1,9 +1,11 @@
 """snapshot - the nightly backup copy (R-RUNNER-13, DAT-11): one consistent copy of each price
-database and of the ledger, written into the `backup` folder of the data folder, for his own
-backup of the PC to pick up. A database is copied by SQLite's own backup, so a copy taken while a
-keeper writes is whole; the ledger is a file swapped in whole, so a plain copy is whole too. A
-snapshot is built in a folder of its own and named only when complete, so a stopped run leaves no
-half snapshot among the kept ones. The last few are kept. Nothing is ever written elsewhere."""
+database and of every record the desk keeps in its folder (the ledger, records, stops, switch,
+halts, checks, order times: each `desk/*.csv`, never a rehearsal's folder), written into the
+`backup` folder of the data folder, for his own backup of the PC to pick up. A database is
+copied by SQLite's own backup, so a copy taken while a keeper writes is whole; a record is a
+file swapped in whole, so a plain copy is whole too. A snapshot is built in a folder of its own
+and named only when complete, so a stopped run leaves no half snapshot among the kept ones. The
+last few are kept. Nothing is ever written elsewhere."""
 
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from pathlib import Path
 BACKUP, KEEP = "backup", 7  #: the folder inside the data folder; how many snapshots stay
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
-LEDGER = Path("desk") / "ledger.csv"
+RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
 STAMP = "%Y%m%dT%H%M%SZ"
 
 
@@ -48,8 +50,8 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     building.mkdir()
     for path in held:
         _copy_database(path, building / path.name)
-    if (data / LEDGER).is_file():
-        shutil.copy2(data / LEDGER, building / LEDGER.name)
+    for record in sorted((data / RECORDS).glob("*.csv")):
+        shutil.copy2(record, building / record.name)
     if (data / DAILY).is_dir():
         shutil.copytree(data / DAILY, building / DAILY)
     building.rename(final)
