@@ -785,8 +785,25 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
       a night) lives a night whose record is never kept, and every later day refuses (pattern 20). Gate, written first:
       world 1's seed lived to day 252 with every session recorded; find where the missing record is lost and fix it there,
-      never by loosening `_kept` (one record per session). If not GREEN by the next deep, revert #3468 (canon A8). Model: opus.
-      {id: money-deep-every-session; files: desk/incidents/one_line_store.py, tests/unit/test_simcity_incidents.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_simcity_incidents.py::test_a_cut_history_night_leaves_its_record_and_the_next_day_trades}
+      never by loosening `_kept` (one record per session). Model: opus.
+      (coordinator 821, Tue 8 Dec 06:4x, O364 from chat 507's Fable audit: the cause is NOT #3468 (one_line_store is in neither
+      incidents.DRAWN nor simcity.EVENTS, so it never ran: do NOT revert it). `desk/simcity_checks.py:36` `_through` returns
+      'still owed' WITHOUT living the day when no resting stop is on a line with a bar that day: world 1's gap event drawn on
+      Fri 2020-05-08 (LSE shut for VE Day, US open), stops resting on London lines only, so no record for 05-08 and
+      2020-05-11 `day._kept` refuses. Every other event lives the day before saying False; this one must too. Re-claimed.)
+      {id: money-deep-every-session; files: desk/simcity_checks.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record}
+
+- [ ] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
+      O366, coordinator 821 Tue 8 Dec 06:4x from chat 507's root cause): 7 Dec published no profit, 'book differs from
+      broker on VHYG', yet book and broker both hold 25: the pretend `desk/broker.py:215` (and PAPER's `placing.Paper.stops`)
+      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and `book.differences`
+      (`desk/book.py:450-455`) names any line seen twice, while `clearance._by_side` sums the sides by its own rule: one rule,
+      two homes (pattern 8). Fix at the source: one helper in `desk/broker.py` sums each line's stops ACROSS the two sides
+      (a side's own two stops on one line stay two entries, still a fault), used by the pretend broker's stops(); PAPER's
+      placing and clearance take it next (carded when a desk/placing.py PAPER slot frees: 2 of 2 held). Never summing inside book.differences (hides two desk stops).
+      Model: opus. Gate, written first: on the pretend broker the desk buys 24 and the zoo 1 of one line, each stop resting
+      on its own side, and book.reconcile(root, broker) == () (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
+      {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
 
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
 > door and cancels working buys through `halt.stop` on a crash halt. Remains: PAPER passes the
