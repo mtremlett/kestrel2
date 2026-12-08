@@ -1183,7 +1183,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
   - [x] Per-side shares: `book.side` counts a line held by the desk and the zoo at once as each side's own shares
       (from each fill's side, a stop's sale on the side that left it), never the opening buy's side for all of them.
       {id: zoo-own-side-counts; files: desk/book.py, tests/unit/test_book_side.py; check: tests/unit/test_book_side.py::test_a_line_held_by_the_desk_and_the_zoo_counts_each_sides_own_shares}
-  - [ ] The zoo's sale sells the zoo's shares only: a zoo rule's or stop's sale of a line the desk also holds is sized
+  - [x] The zoo's sale sells the zoo's shares only: a zoo rule's or stop's sale of a line the desk also holds is sized
       from the zoo's side (`book.side`), never `held[symbol]`; the desk's shares and stop are untouched.
       {id: zoo-own-side-sale; after: zoo-own-side-counts; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share}
   - [ ] The zoo's buy is judged on the zoo's holding: 'held already' for a zoo buy reads the zoo's own shares, so the
