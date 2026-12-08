@@ -181,8 +181,8 @@ def main(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
     """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep
-    run keeps one line on the deep record however it ends: one that dies keeps a red one
-    naming why, never leaving the night before's line last for the pre-flight."""
+    run keeps one line on the deep record, and one that dies by an error keeps a red one
+    naming it, never leaving the night before's line last for the pre-flight."""
     if argv not in ([], ["--full"], ["--soak"]):
         raise SystemExit(USAGE)
     root, now = Path(env["KESTREL2_DATA"]) / command.ROOT, clock()
@@ -202,6 +202,7 @@ def main(
 
 def _keep(root: Path, *, red: bool, said: str) -> None:
     """The deep run's one line on the deep record: every break in its words a space."""
+    root.mkdir(parents=True, exist_ok=True)  #: a night dead before the folder is made says so
     with (root / DEEP_RECORD).open("a", encoding="utf-8") as kept:
         kept.write(f"{'RED: ' if red else ''}{' '.join(said.split())}\n")
 

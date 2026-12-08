@@ -185,8 +185,10 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     """Each deep night appends its words as exactly one dated line, `RED: ` first and code 1
     whichever part made it red (a broken promise, an order stuck working, the stress pass), and
     a night that dies keeps a red line naming why: the pre-flight reads the last line, and a
-    red one is its NO-GO. A line break in the words never splits the record."""
+    red one is its NO-GO. A line break in the words never splits the record; a soak is a deep
+    night too, and the weekday night keeps nothing there to lift a deep one's NO-GO."""
     lived, record = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    env = {"KESTREL2_DATA": str(tmp_path)}
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     kept, broke = "Stress: all kept.", "Stress: BROKEN: a planted day."
     nights = (((), kept, 0, 0), (("a\npromise",), kept, 0, 1), ((), kept, 1, 1), ((), broke, 0, 1))
@@ -196,19 +198,23 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
             simcity, "run", lambda *a, b=broken: replace(lived(*a), census={}, broken=b)
         )
         monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
-        code = simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
-        said, lines = (
-            " ".join(capsys.readouterr().out.split()),
-            record.read_text("utf-8").splitlines(),
-        )
+        code = simcitycmd.main(["--full"], env, lambda: NOW)
+        said = " ".join(capsys.readouterr().out.split())
+        lines = record.read_text("utf-8").splitlines()
         assert (code, lines[-1], len(lines)) == (red, "RED: " * red + said, turn), turn
         assert said.startswith("SIMCITY") and "2025-11-17 22:00 UTC" in lines[-1]
+    monkeypatch.setattr(simcitycmd, "QUICK", range(1))
+    monkeypatch.setattr(simcitycmd, "BLOCK", 1)
+    for argv, kept_lines in (([], 4), (["--soak"], 5)):  #: the weekday night keeps none
+        simcitycmd.main(argv, env, lambda: NOW)
+        assert len(record.read_text("utf-8").splitlines()) == kept_lines, argv
 
     def dies(*_: object) -> NoReturn:
         raise RuntimeError("planted\nfault")
 
     monkeypatch.setattr(simcitycmd, "stress", dies)
     with pytest.raises(RuntimeError, match="planted"):
-        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+        simcitycmd.main(["--full"], env, lambda: NOW)
     died = "RED: SIMCITY DIED, 2025-11-17 22:00 UTC: RuntimeError: planted fault"
-    assert record.read_text("utf-8").splitlines()[4:] == [died]
+    soaked, last = record.read_text("utf-8").splitlines()[4:]
+    assert soaked.startswith("RED: SIMCITY") and "Soak: seeds 100-100." in soaked and last == died
