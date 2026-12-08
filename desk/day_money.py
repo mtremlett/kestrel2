@@ -152,7 +152,7 @@ def fx_split(
     trips = book.round_trips(root, lines)
     gain = book.currency_gain(lines, trips, rate)
     last = {line.symbol: bars[-1].close for line, bars in archive.items()}
-    today = _rated(rate, lines, ((line.symbol, day) for line in lines))
+    today = _rated(rate, {(line.currency, day) for line in lines})
     held = book.open_currency_gain(root, lines, last, day, rate) if today else Decimal(0)
     return gain, sum((t.gross for t in trips), Decimal(0)) - gain, held
 
@@ -176,21 +176,20 @@ def idle_interest(
 def _all_rated(
     root: Path, rate: book.Rate, lines: tuple[Line, ...], ledger: Sequence[Fill]
 ) -> bool:
-    """Whether something traded and every fill has its day's rate: the caller's, and the one the
-    book still prices its trips and interest by (book._unrated) until it takes the rate too."""
-    asked = ((f.symbol, f.day) for f in ledger)
-    return bool(ledger) and not book._unrated(root, lines) and _rated(rate, lines, asked)
-
-
-def _rated(rate: book.Rate, lines: Iterable[Line], asked: Iterable[tuple[str, date]]) -> bool:
-    """Whether each (symbol, day) asked is of a line given and its currency has a rate that day:
-    the rate's ValueError is a day with none."""
+    """Whether something traded, each fill of a line given, and every fill's day has its rate: the
+    caller's, and the one the book still prices its trips and interest by (book._unrated) until
+    it takes the rate too. Each (currency, day) is asked once: a day's work stays flat."""
     money = {line.symbol: line.currency for line in lines}
-    for symbol, on in asked:
-        if symbol not in money:
-            return False
-        try:
-            rate(money[symbol], on)
-        except ValueError:  #: the rate's own word: none for that day, so not known
-            return False
+    if not ledger or not {f.symbol for f in ledger} <= money.keys() or book._unrated(root, lines):
+        return False
+    return _rated(rate, {(money[f.symbol], f.day) for f in ledger})
+
+
+def _rated(rate: book.Rate, asked: Iterable[tuple[str, date]]) -> bool:
+    """Whether the rate answers each (currency, day) asked: its ValueError is a day with none."""
+    try:
+        for currency, on in asked:
+            rate(currency, on)
+    except ValueError:  #: the rate's own word: none for that day, so not known
+        return False
     return True
