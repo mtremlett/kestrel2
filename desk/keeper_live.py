@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from desk import archive, bars, live, venues
@@ -25,6 +26,10 @@ PER_RUN = (
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
+STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
+Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
+STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
+Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
 def recent(line: Line, now: datetime) -> tuple[Five, ...]:
@@ -143,6 +148,59 @@ def polled_round(
     words = (
         f"polled {minutes}-minute round: {len(mine)} requests, {len(stale)} stale, "
         f"{refusals} pacing refusals, rate {rate}"
+    )
+    return words, len(mine), refusals
+
+
+def built(line: Line, quotes: Sequence[Quote], now: datetime) -> tuple[Timed, ...]:
+    """A line's one-minute bars built from its streamed trades: each minute ended STRAGGLE ago and
+    inside its venue's session (as live.minutes keeps one), its first, highest, lowest and last
+    price and summed size, oldest first; the forming minute, or one out of session, is not kept."""
+    minutes: dict[datetime, list[Quote]] = {}
+    for quote in sorted(quotes, key=lambda q: q[0]):  # stable: equal moments keep their order
+        start = quote[0].replace(second=0, microsecond=0)
+        session = venues.open_at(line.venue, start)
+        if start + live.MINUTE + STRAGGLE <= now and session and start < session.close:
+            minutes.setdefault(start, []).append(quote)
+    return tuple(
+        Timed(
+            MINUTES,
+            start,
+            q[0][1],
+            max(t[1] for t in q),
+            min(t[1] for t in q),
+            q[-1][1],
+            sum(t[2] for t in q),
+        )
+        for start, q in minutes.items()
+    )
+
+
+def streamed_round(
+    hot: Path, lines: Sequence[Line], now: datetime, stream: Stream
+) -> tuple[str, int, int]:
+    """One minute of the live streams: the first STREAMS lines in session (or whose last minute
+    is still settling: New York has no closing auction to wait in), each asked for its
+    trades from its newest kept minute's end (all it holds if none), so a forming minute's trades
+    are asked again when it has ended, never lost; built into ended one-minute bars kept as IBKR's.
+    The words (naming how many in session were not streamed), the streams and the pacing refusals
+    among them, which keeper.pace reads as a polled round's (a refusal halves)."""
+    settled = now - live.MINUTE - STRAGGLE
+    session = [
+        ln for ln in lines if venues.open_at(ln.venue, now) or venues.open_at(ln.venue, settled)
+    ]
+    mine = session[:STREAMS]
+
+    def ask(line: Line, when: datetime) -> tuple[Timed, ...]:
+        held = bars.newest(hot, line, MINUTES)
+        since = EPOCH + timedelta(seconds=held[0]) + live.MINUTE if held else EPOCH
+        return built(line, stream(line, since), when)
+
+    stale, _ = _asked(hot, mine, now, ask)
+    refusals = sum("pacing" in words.lower() for words in stale)
+    words = (
+        f"streamed: {len(mine)} lines, {len(session) - len(mine)} in session not streamed "
+        f"(over {STREAMS}), {len(stale)} stale, {refusals} pacing refusals"
     )
     return words, len(mine), refusals
 

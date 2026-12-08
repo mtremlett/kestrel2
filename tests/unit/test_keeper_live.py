@@ -97,3 +97,43 @@ def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: P
     long = bars.files(hot)[bars.DAILY]
     got = [(f.start, f.volume) for ln in (a, b) for f in bars.five(long, ln, old, old + 2 * day)]
     assert got == [(old, 1), (old + day, 2), (old, 1), (old + day, 1)]
+
+
+def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp(
+    tmp_path: Path,
+) -> None:
+    """Of 95 lines in session the first STREAMS (90) are streamed, the five left counted; each
+    one's trades build its ended one-minute bars; the forming minute's trades are asked again the
+    next round from the newest kept bar's end, never lost; a trade out of session (in the
+    evening's auction and before the open, from the first ask's EPOCH) is never kept as a bar;
+    New York's last minute, with no auction to wait in, is kept STRAGGLE after its close."""
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, 2, 30, tzinfo=UTC)
+    lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(95)]
+    at, asked = now.replace(second=0) - timedelta(minutes=2), []
+    trades = [(-62880, 99), (-7230, 99), (20, 7), (0, 5), (40, 4), (60, 6), (130, 9)]  # 10:02 forms
+
+    def stream(one: Line, since: datetime) -> tuple[keeper_live.Quote, ...]:
+        asked.append((one.symbol, since))
+        if one.symbol == "S1":
+            raise ValueError("420 pacing violation")
+        tape = ((at + timedelta(seconds=s), Decimal(p), 10) for s, p in trades)
+        return tuple(quote for quote in tape if quote[0] >= since)
+
+    words, streams, refusals = keeper_live.streamed_round(hot, lines, now, stream)
+    assert (streams, refusals, len(asked)) == (90, 1, 90) and "1 pacing refusals" in words
+    assert "5 in session not streamed" in words
+    trades += [(170, 11), (190, 3)]  # the stream's next trades: 10:02:50, and 10:03:10 forming
+    keeper_live.streamed_round(hot, lines, now + timedelta(minutes=1), stream)
+    kept = bars.timed(hot, lines[0], "1m", at - timedelta(days=1), now + timedelta(minutes=1))
+    assert asked[90] == ("S0", at + timedelta(minutes=2))
+    assert [(int(b.open), int(b.high), int(b.low), int(b.close), b.volume) for b in kept] == [
+        (5, 7, 4, 4, 30),
+        (6, 6, 6, 6, 10),
+        (9, 11, 9, 11, 20),
+    ]
+    assert keeper.pace(5, 100, refusals) == 50
+    us, close = Line("US1", "US", "USD", 1), datetime(2026, 11, 17, 21, tzinfo=UTC)
+    trades[:] = [(39570, 40)]  # 20:59:30, New York's last minute
+    for wait, held in ((keeper_live.STRAGGLE - timedelta(seconds=1), 0), (keeper_live.STRAGGLE, 1)):
+        keeper_live.streamed_round(hot, [us], close + wait, stream)
+        assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held
