@@ -167,6 +167,27 @@ def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_pa
     assert (record.profit, "Z" in record.mismatches) == (None, True)
 
 
+def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
+    tmp_path: Path,
+) -> None:
+    """One execution booked twice: the ledger reads short while the broker is flat, so reckon sees
+    no difference and only the ledger's own short (day.short) names the line and withholds the
+    record's profit."""
+    short = Line("Z", "LSE", "GBP", 1)
+    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
+    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})
+    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21])])
+    with (tmp_path / "ledger.csv").open("a", encoding="utf-8", newline="") as ledger:
+        ledger.write(f"z2.01,{buy}-stop,Z,-1,9,{DAYS[21]}\n" * 2)  #: one execution, booked twice
+    broker = Pretend(market, {})  #: the account flat: the broker made one sale
+    broker.open(DAYS[21])
+    record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "one booked twice" in listed[0].reason
+    assert (record.profit, "Z" in record.mismatches) == (None, True)
+
+
 def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     tmp_path: Path,
 ) -> None:
