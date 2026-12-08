@@ -46,12 +46,13 @@ the one number the desk has already set beyond every day of its history
 (`desk/emergency.py`), and the line opens that far below its last close TIMES ITS LEVERAGE,
 read from the instrument master: a line of three times opens three tenths down, one of five
 times at half. It is tried on every night each judged trade was held, the shares sold at that
-open, as the desk sells everything in a black swan. Its cost is the night's own: what the
-shares were worth at the close, less what they brought at the open after the costs of a
-sale that slips as a stop's sale does; what the trade had made or lost before that night is
-not the gap's. The worst of those nights is what a black swan's night, in its market's
-terms, would take from this rule on this line. It is not the most a night can take: one
-company's shares have fallen further in a night than the whole market ever has, and those
+open, as the desk sells everything in a black swan. Its cost is the night's own, below the
+capital the trade was given: what the shares were worth at the close, or what they cost if
+less, less what they brought at the open after the costs of a sale that slips as a stop's sale
+does. Open profit given back is not a loss of the capital given, and what the trade had lost
+before that night is not the gap's. The worst of those nights is what a black swan's night,
+in its market's terms, would take from this rule on this line. It is not the most a night can
+take: one company's shares have fallen further in a night than the whole market ever has, and those
 nights are in the bars only where an episode holds them. On a line not in pounds the close is
 at the night's rate and the open at the morning's, so that night's own move of the currency
 is in the figure, as it would be in the money.
@@ -122,7 +123,7 @@ class Gap:
     morning: date  #: the worst morning to have woken to it
     open: Decimal  #: the price it opened at, in the line's currency
     trade: Priced  #: the trade held that night
-    lost: Decimal  #: pounds the night took: the close's worth, less the sale's after its costs
+    lost: Decimal  #: pounds the night took below the trade's cost, less the sale's after costs
 
 
 @dataclass(frozen=True)
@@ -240,7 +241,8 @@ def _gap(trades: Sequence[Priced], read: Sequence[Bar], line: Line, rates: Rates
             opened = night.close * (1 - FALL * line.leverage)
             rate = rung.rate(line, rates, morning.day)
             sold = orders.charges(line, Leg.STOP, p.shares, opened, rate)
-            lost = _worth(p, night, line, rates) + sold.total - p.shares * opened * rate
+            held = min(_worth(p, night, line, rates), p.paid)  #: never open profit
+            lost = held + sold.total - p.shares * opened * rate
             if worst is None or lost > worst.lost:
                 worst = Gap(morning.day, opened, p, lost)
     return worst

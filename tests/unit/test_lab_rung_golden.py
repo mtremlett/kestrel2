@@ -87,7 +87,7 @@ GOLDEN = [
             ),
             "stress": (
                 "PASS",
-                "worst: a black swan's night, waking 2016-07-08 lost 345.99 pounds; the limit is "
+                "worst: a black swan's night, waking 2020-07-29 lost 208.40 pounds; the limit is "
                 "400.00; untested: the 2008 crash",
             ),
             "yearly": ("PASS", "a yearly Sharpe of 1.24; over 2.0 is doubted"),
