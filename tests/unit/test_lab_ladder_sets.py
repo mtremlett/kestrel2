@@ -111,28 +111,38 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
         assert "FAULT" not in capsys.readouterr().out
 
 
-def test_a_basket_row_carries_the_market_its_lines_venue_is_set_beside(
-    monkeypatch: pytest.MonkeyPatch,
+def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from test_lab_ladder import EDGE, ISF, VUSA, _door
+    from test_lab_ladder import AAPL, EDGE, ISF, VUSA, _door
 
-    from lab import basket
-    from lab.cell import Cell
+    from desk import lines
+    from lab import basket, weather
 
-    seen: list[basket.Against | None] = []
-    row = basket.row
+    traded = tuple(x for x in LINES if x not in lines.REFERENCE)
+    for bound in (lines, ladder_table, ladder_set_epon):  #: SPY moved out of LINES for this box
+        monkeypatch.setattr(bound, "LINES", traded, raising=False)  #: the cell's own: its box's
+    spy, seen, asked = market.line_for("SPY"), list[basket.Against | None](), list[Line]()
+    row, pounds = basket.row, {bar.day: Decimal("0.8") for bar in EDGE}
 
-    def spy(*a: Any) -> Any:
+    def spied(*a: Any) -> Any:
         seen.append(a[5])
         return row(*a)
 
-    monkeypatch.setattr(basket, "row", spy)
-    todo = [Cell("breakout_20_10", VUSA, START, END)]
-    door = _door({VUSA: EDGE, ISF: EDGE})
-    ladder_table.baskets(door, {}, todo, ["breakout_20_10"], ladder_set_epon.EPON)
-    (against,) = seen
-    assert against is not None
-    assert (against.line, against.bars, against.rates) == (ISF, EDGE, {})
+    def read(one: Line) -> tuple[Bar, ...]:
+        asked.append(one)
+        return ()
+
+    monkeypatch.setattr(basket, "row", spied)
+    for line, beside in ((VUSA, ISF), (AAPL, spy)):  #: each basket beside its venue's market
+        todo = [Cell("breakout_20_10", line, START, END)]
+        door = _door({line: EDGE, beside: EDGE})
+        ladder_table.baskets(door, pounds, todo, ["breakout_20_10"], ladder_set_epon.EPON)
+        against = seen.pop()
+        assert against is not None and (against.line, against.bars) == (beside, EDGE)
+    monkeypatch.setattr(weather, "contest", lambda *_: ())
+    ladder_set_epon.weather_line(tmp_path, read, [])
+    assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
 def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
