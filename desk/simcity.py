@@ -99,6 +99,7 @@ MORNINGS = (
     (simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),
     (simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),
     (simcity_incidents.REFUSED_CANCEL, simcity_incidents.refused_cancel),
+    (simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),
 )
 
 
