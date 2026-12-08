@@ -275,7 +275,7 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
     assert halt.kept(desk)[-1].lifted == (tue, command.CLEARED, command.PREFLIGHT)
 
 
-def test_a_preflight_lifts_its_halt_once_each_no_go_probe_passes_though_another_is_not_ready(
+def test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """O365: a NO-GO since cleared held every buy while one other probe alone was NOT READY.
