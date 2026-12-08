@@ -11,7 +11,19 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
+from desk import (
+    bar_rounds,
+    bars,
+    book,
+    conformance_tape,
+    day,
+    halt,
+    incubation,
+    placing,
+    restop,
+    venues,
+    watch,
+)
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
@@ -97,11 +109,27 @@ def _trade(
     tell: book.Tell,
     step: list[book.Sent] | None,
 ) -> Sequence[book.Sent]:
-    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74)."""
+    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
+    and the rules the INCUBATE file names (incubation.handed; no file: none, the switch off). A file
+    it refuses is told and incubates nothing: machinery never stops the desk's day (pattern 20)."""
     today, live = now.date(), _live(desk.hot, saved, now)
-    rates = desk.rates(today)
+    rates, incubating = desk.rates(today), tuple[incubation.Incubated, ...]()
+    try:
+        incubating = incubation.handed(desk.root)
+    except ValueError as refused:  #: his file names a rule wrongly: told, the desk's day goes on
+        tell(f"{incubation.INCUBATE_ON} refused", f"{refused}; nothing incubates today.")
     return day.trade(
-        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step, live=live
+        desk.root,
+        saved,
+        broker,
+        desk.room,
+        today,
+        rates,
+        tell,
+        zoo=desk.zoo,
+        step=step,
+        live=live,
+        incubating=incubating,
     )
 
 
