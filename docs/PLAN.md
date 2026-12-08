@@ -1661,7 +1661,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `desk/deep.record`, which the pre-flight reads. A `--full` night appends a dated line, `RED: ` first when red.
       Gate, written first
       {id: money-deep-record; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words}
-- [ ] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
+- [x] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
       a buy, a rested stop, a moved stop, a triggered stop, a sale and a cancel on a fresh `Pretend`; an order
       type ending otherwise is named. Gate, written first
       {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
