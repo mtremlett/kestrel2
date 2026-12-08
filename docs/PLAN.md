@@ -322,6 +322,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line's read and write ends before the next line's begins, so a writer waits at most one line, never a pass.
       Never a longer timeout. Model: opus.
       {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
+- [ ] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
+      11 and 26: data-greenkeeper-line-at-a-time ticked #3588, yet the greenkeeper still died at 3,300 s in `bars._read`
+      at 23:40, 02:29 and 04:18). Found from the code: `history_write._held` reads a line's WHOLE daily history through
+      `bars.daily` for every roll and keeps only the days since its start, so each line's read grows with its years.
+      Profile one pass from outside the repository first (A2); then each read asks the store for the days it needs
+      only. Never a longer timeout. Model: opus. Gate, written first: a long-database-sized fixture line's roll reads
+      only the bars from its start, counted at the store's door (no wall clock)
+      {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
@@ -1653,7 +1661,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `desk/deep.record`, which the pre-flight reads. A `--full` night appends a dated line, `RED: ` first when red.
       Gate, written first
       {id: money-deep-record; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words}
-- [ ] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
+- [x] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
       a buy, a rested stop, a moved stop, a triggered stop, a sale and a cancel on a fresh `Pretend`; an order
       type ending otherwise is named. Gate, written first
       {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
@@ -2259,6 +2267,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
+      rank 1; pattern 26): at 04:29 one EPON ladder worker (pid 31764 under job 46452) held 16.9 GB, the PC fell to
+      4% free, lanes starved, and the desk's 08:00 open was at risk; it fell to 8.0 GB by itself (a peak, not a leak).
+      Find, from the worker's cell and the code, what builds the frame (A2), then stream it. Never a memory cap. If the
+      frame is built outside these files, end `Waits:` naming the file, never widen the claim (pattern 21). Model:
+      opus. Gate, written first: a planted cell of a long line with many variants peaks under a named ceiling that
+      does not rise with the variant count (tracemalloc, no wall clock)
+      {id: rungs-epon-cell-memory; files: lab/fast.py, lab/fast_parts.py, lab/ladder_pool.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_fast.py::test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,

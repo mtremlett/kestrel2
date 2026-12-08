@@ -222,3 +222,21 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     assert (tmp_path / "new" / command.ROOT / simcitycmd.DEEP_RECORD).read_text(
         "utf-8"
     ) == died + "\n"
+
+
+def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A buy, a rested stop, a moved stop, a sale, a triggered stop and a cancel on a fresh
+    pretend broker each end where sent; a broker whose stop is never cancelled is named and
+    makes the deep night red, its words on the deep record."""
+    trip = simcitycmd.round_trip(SHORT)
+    assert trip.startswith("Round trip: 6 order types") and trip.endswith("each ended as sent.")
+    monkeypatch.setattr(Pretend, "cancel_stop", lambda *_, **__: None)
+    assert simcitycmd.round_trip(SHORT).endswith("BROKEN: a cancel ended otherwise.")
+    lived, kept = simcity.run, ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, 0))
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    monkeypatch.setattr(simcity, "run", lambda *a: replace(lived(*a), census={}, broken=()))
+    monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)
+    assert simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
+    assert "BROKEN: a cancel" in capsys.readouterr().out

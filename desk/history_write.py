@@ -98,9 +98,9 @@ def _held(path: Path, line: Line, span: str, now: datetime, since: datetime) -> 
     none if the store never held the span."""
     try:
         if span == "1d":
+            days = bars.daily(path, line, since=since.date())  # its days from since alone
             return [Candle(datetime.combine(b.day, time(), UTC), b.open, b.high, b.low, b.close,
-                           b.volume, "ibkr") for b in bars.daily(path, line)
-                    if b.day >= since.date()]  # fmt: skip
+                           b.volume, "ibkr") for b in days]  # fmt: skip
         got = bars.five(path, line, since, now) if span == "5m" else bars.timed(
             path, line, span, since, now)  # fmt: skip
     except LookupError:  # the store never held this span for the line: none to build from
