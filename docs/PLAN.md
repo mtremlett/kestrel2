@@ -2257,7 +2257,7 @@ his PC with the desk's own client id (222), never 4001.
       agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
       {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
 
-- [ ] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
+- [x] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
       827): at 08:42 and 08:57 Tue 8 Dec conformance-london raised 'SGLN: the store holds no price of today' and
       the runner sent DESK DOWN twice, because IBKR refused the keeper's London five-minute rounds (its farm, O347,
       outside the desk) so no London line had a price of today, and `plan` raises the first refusal when every
@@ -2267,6 +2267,14 @@ his PC with the desk's own client id (222), never 4001.
       today. Gate, written first: every plain line lacks today's five-minute bars; the run sends nothing,
       returns True and names each line; one line priced still trades. No catch-all; a typed refusal
       {id: paper-conformance-unpriced; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line}
+- [ ] **A part fill at the broker is the same step at the pretend** (pattern 15, coordinator 829 Tue 8 Dec): London's 10:15
+      run on IDTL bought 1,292 of 20,004 shares before the desk withdrew the rest at 120 s; the pretend filled all 20,004,
+      so 'a buy of the desk's size, a part fill if given' and 'the account left as found' read THE TWO SIDES DID
+      DIFFERENT THINGS, though the real account was put back clean (conf9 sold 1,292, held none). The pretend is given
+      the real side's fill of that buy, as it is given the real stop's price, and fills that many (13:16 the same on a
+      stop: IB1T's sold 50 of 12,828 in 30 s, the pretend all). Gate, written first:
+      a planted real part fill (a buy's and a stop's) and its withdrawn rest make both sides name the same shares at each step
+      {id: paper-conformance-part-fill; after: paper-conformance-unpriced; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend}
 
 - [x] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
       `order_times` writes `order_times.csv` but nothing reads it, so slippage cannot price a fill at its own
