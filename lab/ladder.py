@@ -96,11 +96,13 @@ FOLDER, RESULTS = "ladder", "set1.jsonl"
 
 @dataclass(frozen=True)
 class Plan:
-    """A set: its name in its rows, its trials' question, its files' name."""
+    """A set: its name in its rows, its trials' question, its files' name, and whether its table
+    publishes only behind the known answer reproduced (`reproduce.KNOWN`)."""
 
     tag: int | str
     question: str
     stem: str
+    known: bool = False
 
 
 FIRST = Plan(1, QUESTION, "set1")
@@ -240,7 +242,8 @@ def _one(
 
 def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     """The command: the set run, then each rung any cell FAULTed on said on its own line with its
-    share and reason; 1, and NOT PUBLISHED said, when over 1% of its cells FAULTed (L20).
+    share and reason; 1, and NOT PUBLISHED said, when over 1% of its cells FAULTed (L20) or the
+    set's known answer is not reproduced from its bars (`ladder_table.known`).
     The intraday and scalping sets keep no results file (their table is all), so none is read."""
     from lab import ladder_sets
 
@@ -253,6 +256,11 @@ def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     kept = Kept(Path(env["KESTREL2_DATA"]) / FOLDER / f"{plan.stem}.jsonl")
     kept.compact()  #: once the set is judged, never while a run holds the file
     said, shown = faults(kept.rows())
+    if plan.known:
+        from lab import history_bars, ladder_table
+
+        line, met = ladder_table.known(history_bars.reader(Path(env["KESTREL2_DATA"])))
+        said, shown = [*said, *([] if met else [line])], shown and met
     sys.stdout.write("".join(f"{line}" + chr(10) for line in said))
     return code or int(not shown)
 

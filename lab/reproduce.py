@@ -223,6 +223,11 @@ FIGURES: tuple[Figure, ...] = (
 )
 
 
+#: EPON's verified known answer (chat 507, 8 Dec): its figure on file, made afresh from the set's
+#: own door, stands behind every EPON table (`ladder_table.publish`); Faber's waits for paid data
+KNOWN = "connors_double_7"
+
+
 def reproduce(
     figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = (), cash: Sequence[Bar] = ()
 ) -> Reproduction:
