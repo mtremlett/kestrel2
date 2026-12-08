@@ -57,6 +57,8 @@ SCHEMA = (
     " span TEXT NOT NULL, at INTEGER NOT NULL, open TEXT NOT NULL, high TEXT NOT NULL,"
     " low TEXT NOT NULL, close TEXT NOT NULL, volume INTEGER NOT NULL, source TEXT NOT NULL,"
     " replaced_by TEXT NOT NULL)",
+    # a line's broker-replaced days found by key, never a walk of every correction (O367)
+    "CREATE INDEX IF NOT EXISTS correction_key ON correction (venue, symbol, span, at)",
     "CREATE TABLE IF NOT EXISTS withdrawn (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT"
     " NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, at)) WITHOUT ROWID",
     # the short database's days a writer changed, each given a fresh random 64-bit stamp at its
