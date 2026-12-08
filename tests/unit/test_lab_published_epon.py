@@ -1,5 +1,6 @@
-"""The eponymous rules' publications: each of the twenty-one the ladder can judge is held to its
-known answers by `proven`, and code that does not give them, or a rule not on file, is refused."""
+"""The eponymous rules' publications: each of the twenty-one on file, the twenty the ladder judges
+and Mansfield's (read on ratio bars, which no cell serves), is held to its known answers by
+`proven`, and code that does not give them, or a rule not on file, is refused."""
 
 from __future__ import annotations
 
@@ -25,11 +26,11 @@ def _fresh() -> None:
 
 def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None:
     names = ladder_epon.eponymous()
-    assert len(names) == 21 and set(EPONYMOUS_PUBLISHED) == set(names)
+    assert len(names) == 20 and set(EPONYMOUS_PUBLISHED) == {*names, "mansfield_rs_momentum"}
     for name in EPONYMOUS_PUBLISHED:
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
-    assert set(TESTED) == set(names)  #: every rule's published test written down, or where looked
+    assert set(TESTED) == set(EPONYMOUS_PUBLISHED)  #: each one's published test, or where looked
     assert [n for n, t in TESTED.items() if t.candidate] == ["connors_rsi2", "faber_tactical"]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):

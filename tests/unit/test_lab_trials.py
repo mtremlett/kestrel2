@@ -191,17 +191,17 @@ def test_a_stop_part_way_loses_no_whole_line_and_damage_is_refused(register: Pat
 
 
 def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> None:
-    trials.enter(register, ASKED, [f"rule {n} on a line" for n in range(400)])
-    six = (*(c.strategy for c in FIVE[1:]), "hand drawn", "hand_drawn[n=2]")
+    trials.enter(register, ASKED, [f"rule{n} on a line" for n in range(400)])
+    six = (*(c.strategy for c in FIVE[1:]), "hand_drawn", "hand_drawn[n=2]")
     trials.ask(register, LONDON, family=six)
-    assert trials.enter(register, LONDON, [*NAMES[1:], "hand drawn on VUAG", six[5]]) == 6
+    assert trials.enter(register, LONDON, [*NAMES[1:], "hand_drawn on VUAG", six[5]]) == 6
     (charged,) = trials.correct(register, LONDON, [_on(FIVE[1], 9, 0.008)])
     assert charged.trials == 6 and trials.count(register, ASKED) == 400
     #: a rule outside the family is never entered under it, and the family is fixed once
     with pytest.raises(ValueError, match="not of the family"):
         trials.enter(register, LONDON, [NAMES[0]])
     eleven = [f"r{n}" for n in range(11)]
-    for late, why in ((["new", "rule 3[n=9]"], "tried before"), (eleven, "1 to"), ("xyz", "1 to")):
+    for late, why in ((["new", "rule3[n=9]"], "tried before"), (eleven, "1 to"), ("xyz", "1 to")):
         with pytest.raises(ValueError, match=why):
             trials.ask(register, "a family registered after its run", family=late)
 
@@ -212,6 +212,14 @@ def test_a_rule_in_one_family_is_refused_a_second_family(register: Path) -> None
     with pytest.raises(ValueError, match=r"\['y'\] tried before, or another family's"):
         trials.ask(register, "B", family=["y", "z"])
     trials.ask(register, "B", family=["z"])
+
+
+def test_a_family_rule_is_one_word_or_refused(register: Path) -> None:
+    #: B6: a rule tried before never escapes its luck count by a trailing word in a new family
+    trials.enter(register, ASKED, ["turtle_soup 1a2b on VUAG"])
+    for rules, why in ((["turtle_soup"], "tried before"), (["turtle_soup extra"], "one-word")):
+        with pytest.raises(ValueError, match=why):
+            trials.ask(register, "q3", family=rules)
 
 
 def test_a_fold_is_never_a_trial_of_its_rules_family(register: Path) -> None:

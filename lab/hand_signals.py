@@ -1,7 +1,8 @@
 """hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
 (`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
-newest finished bar of each span read, daily and 1h (so a day like 3ANT's +43% is seen inside
-the day). Each round's new events go to him by Telegram in ONE message through `messenger.send`
+newest finished bar of each span read, daily and 1h, and of each hour over within `ROUND_REACH`
+(so a day like 3ANT's +43% is seen inside the day, and two hours before one round are both
+told). Each round's new events go to him by Telegram in ONE message through `messenger.send`
 (O239, his 4 Dec "option c."): a line per ticker, its action, symbol and price alone, each event
 told once. An hour is said only once it is over, from the bars closed by then (B3).
 
@@ -51,6 +52,7 @@ Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
 UNJUDGED = "🧪 Signals"  #: a round's first line: no rule here has passed the ladder (B6)
 CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
 ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
+ROUND_REACH = timedelta(hours=2)  #: an hour is told this long after it is over: two hourly rounds
 
 
 def _made(rule: str) -> Callable[[], Rule]:
@@ -270,14 +272,18 @@ def _end(bar: Timed) -> datetime:
 def newest(
     line: Line, series: Sequence[Candle], now: datetime, chosen: Chosen = ALL_RULES
 ) -> Found:
-    """The events and refusals of the newest bar closed by now, and of no older one."""
+    """The events and refusals of the newest bar closed by now, and of each hour over within
+    `ROUND_REACH` before now (two hours over before one round are both said); never an older
+    bar's, so a first round, with nothing told before, says nothing stale. A day: its newest."""
     shown = finished(line, series, now)
     if not shown:
         return Found((), ())
-    every, last = signals(line, shown, chosen), _when(shown[-1])
+    every = signals(line, shown, chosen)
+    hours = (_when(b) for b in shown if isinstance(b, Timed) and _end(b) > now - ROUND_REACH)
+    since = min(hours, default=_when(shown[-1]))
     return Found(
-        tuple(s for s in every.signals if s.day == last),
-        tuple(r for r in every.refused if r.day == last),
+        tuple(s for s in every.signals if s.day >= since),
+        tuple(r for r in every.refused if r.day >= since),
     )
 
 

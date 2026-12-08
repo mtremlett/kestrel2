@@ -4,16 +4,18 @@ week's 5%, or the day's fourth new line is used (R-RUNNER-156); on paper a drawd
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import halt, orders
+from desk import book, book_parts2, halt, orders
+from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
-from desk.risk import Standing, event_limit, fall_limit, open_risk_limit
+from desk.risk import Standing, Unrated, event_limit, fall_limit, open_risk_limit
 from desk.venues import events
 
 TEN_K = Settings(capital=Decimal(10_000))
@@ -134,11 +136,43 @@ def test_no_sequence_of_buys_takes_an_underlying_over_40_percent() -> None:
 
 
 def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
-    capital, cap = Decimal(100_000), Decimal("0.03")
+    capital, cap = Decimal(100_000), TEN_K.open_risk
     held = {"A": Decimal(1_000), "B": Decimal(1_000)}
     assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
     refused = open_risk_limit(held, Decimal(1_001), capital, cap)
     assert refused is not None and "3%" in refused
+    three, shares = (
+        {"A": Decimal(100), "B": Decimal(100), "C": Decimal(50)},
+        dict.fromkeys("ABC", 10),
+    )
+    orders.gate(_buy("D"), TEN_K, shares, at_risk=three)  #: 250 held + a fourth's 50: 300, at 3%
+    with pytest.raises(Refused, match="no buy past 301 pounds of open risk, over 3%"):
+        orders.gate(_buy("D"), TEN_K, shares, at_risk={**three, "C": Decimal(51)})
+    orders.gate(Sale("s-A", _buy("A").line, 10), TEN_K, shares, at_risk={"A": Decimal(9_999)})
+
+
+def test_each_held_line_is_at_risk_its_shares_times_buy_less_kept_stop(tmp_path: Path) -> None:
+    usd, day = Line("B", "US", "USD", 1), date(2025, 11, 17)
+    a = Order("20251117-trend-A", _buy("A").line, 117, Decimal(60), Decimal(1), Decimal(50))
+    b = Order("20251117-trend-B", usd, 100, Decimal(30), Decimal("0.8"), Decimal(5))
+    for order in (a, b, a):  #: a buy's stop and rate are kept once
+        book_parts2.rest(tmp_path, order)
+    bought = [
+        Fill(f"x{o.line.symbol}", o.order_id, o.line.symbol, o.quantity, o.price, day)
+        for o in (a, b)
+    ]
+    book._record(tmp_path, [*bought, Fill("xC", "20251117-trend-C", "C", 10, Decimal(9), day)])
+    held, c = (
+        {"A": 117, "B": 100},
+        Order("20251118-trend-C", replace(usd, symbol="C"), 1, Decimal(9), Decimal(1), Decimal(8)),
+    )
+    risk = book_parts2.at_risk(tmp_path, held, c, book.kind)
+    assert risk == {"A": Decimal(1_170), "B": Decimal(2_000)}  #: 117 x 10 and 100 x 25 x 0.8
+    assert sum(r for r in risk.values() if not isinstance(r, Unrated)) == 3_170
+    unrated = book_parts2.at_risk(tmp_path, {**held, "C": 10}, c, book.kind)
+    assert unrated is not None and unrated["C"] == Unrated("USD"), "no rate kept: never guessed"
+    assert open_risk_limit(unrated, Decimal(1), Decimal(1e6), Decimal("0.03")) is not None
+    assert book_parts2.at_risk(tmp_path, held, Sale("s-A", a.line, 1), book.kind) is None
 
 
 def test_a_stop_above_its_price_never_makes_room_for_an_entry() -> None:

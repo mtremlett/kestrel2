@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,6 +12,7 @@ import pytest
 from desk import bars, keeper, orders, orders_parts
 from desk.broker import Fill
 from desk.lines import LINES
+from desk.spans import Five
 from desk.store import Bar
 from lab import slippage
 
@@ -19,24 +20,41 @@ DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
 LINE = LINES[0]
 DAY = date(2026, 11, 10)
 CLOSE = Decimal(100)
+AT = datetime(2026, 11, 10, 14, 30, tzinfo=UTC)
+MOMENTS = {"o-x-1": AT, "o-x-1-stop": AT, "o-x-2": AT + timedelta(days=1)}
 
 
-def _fill(n: str, shares: int, price: str, order: str = "o-x-1", day: date = DAY) -> Fill:
-    return Fill(n, order, LINE.symbol, shares, Decimal(price), day)
+def _fill(n: str, shares: int, price: str, order: str = "o-x-1") -> Fill:
+    return Fill(n, order, LINE.symbol, shares, Decimal(price), DAY)
 
 
-def _bars(_line: object) -> list[Bar]:
-    return [Bar(DAY, CLOSE, CLOSE, CLOSE, CLOSE, 1)]
+def _prices(_line: object, moment: datetime) -> Decimal | None:
+    return CLOSE if moment.date() == DAY else None
+
+
+def _entry(key: str) -> str:
+    """The one DECISIONS entry whose heading names key."""
+    (text,) = [e for e in DECISIONS.read_text("utf-8").split("\n## ") if key in e.splitlines()[0]]
+    return text
+
+
+def _gap(text: str) -> Decimal:
+    """The gap of the ledger's 'all lines' line an entry quotes, its measure less its model."""
+    got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)% gap ([+-][\d.]+)%", text)
+    assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
+    measured, modelled, gap = (Decimal(n) for n in got.groups())
+    assert measured - modelled == gap
+    return gap
 
 
 def test_known_slips_are_measured_beside_the_models_charge() -> None:
     fills = [
         _fill("a", 10, "100.20"),  # bought 0.2% over the close
         _fill("b", -10, "99.90", "o-x-1-stop"),  # stop sold 0.1% under
-        _fill("c", 5, "100", day=date(2026, 11, 11)),  # no bar yet
+        _fill("c", 5, "100", "o-x-2"),  # no bar yet
     ]
-    rows, waiting = slippage.measure(fills, _bars)
-    assert waiting == 1
+    rows, waiting, untimed = slippage.measure(fills, MOMENTS, _prices)
+    assert waiting == 1 and untimed == ()
     (row,) = rows
     assert row.fills == 2 and row.measured == Decimal("0.0015")
     model = [
@@ -48,19 +66,35 @@ def test_known_slips_are_measured_beside_the_models_charge() -> None:
     assert model[0] * 10 * Decimal("100.20") == buy.spread + buy.slippage
     assert model[1] > model[0] * 3 / 2  # a stop slips further than a buy
     assert row.gap == row.measured - row.model
-    assert "1 waiting" in slippage.report(rows, waiting)
+    assert "1 waiting" in slippage.report(rows, waiting, untimed)
 
 
 def test_a_fill_of_no_line_is_refused() -> None:
     odd = Fill("z", "o-x-1", "NOSUCH", 1, CLOSE, DAY)
     with pytest.raises(ValueError, match="NOSUCH"):
-        slippage.measure([odd], _bars)
+        slippage.measure([odd], MOMENTS, _prices)
 
 
-def test_the_closes_are_read_from_the_daily_database(tmp_path: Path) -> None:
+def test_each_fill_is_measured_at_its_own_moment(tmp_path: Path) -> None:
+    """money-slippage-at-the-fill: each fill is set against the open of the store's five-minute
+    bar holding its order's first fill moment, never its day's close (105 here); an order with
+    no kept moment is named and left out; DECISIONS quotes the ledger's figure so measured."""
+    opens = (CLOSE, Decimal(101))
+    held = [Five(AT + timedelta(minutes=5 * n), p, p, p, p, 1) for n, p in enumerate(opens)]
     with bars.writing(tmp_path / keeper.HOT) as round_:
-        round_.daily(LINE, _bars(LINE))
-    assert slippage.stored(tmp_path)(LINE) == tuple(_bars(LINE))
+        round_.daily(LINE, [Bar(DAY, CLOSE, CLOSE, CLOSE, Decimal(105), 1)])
+        round_.five(LINE, held)
+    fills = [_fill("a", 10, "100.20", "o-a"), _fill("b", -10, "100.899", "o-b-stop")]
+    fills += [_fill("c", 5, "1", "o-c"), _fill("d", 5, "1", "o-d")]
+    moments = {"o-a": AT + timedelta(seconds=4.5), "o-b-stop": AT + timedelta(seconds=599)}
+    moments["o-d"] = AT + timedelta(minutes=10)  # its bar not yet held
+    rows, waiting, untimed = slippage.measure(fills, moments, slippage.stored(tmp_path))
+    (row,) = rows
+    assert (row.measured, waiting, untimed) == (Decimal("0.0015"), 1, ("o-c",))
+    said = slippage.report(rows, waiting, untimed)
+    assert "no kept fill moment, left out: o-c" in said.splitlines()
+    assert "gap spread" in (text := _entry("(MONEY lane, money-slippage-at-the-fill)"))
+    _gap(text)
 
 
 def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
@@ -68,12 +102,12 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     DECISIONS quotes that line from the paper ledger, with the model's assumed rates as the
     code holds them; a measured slip over the model names the MONEY box that follows it up."""
     fills = [_fill("a", 10, "100.20"), _fill("b", 10, "100")]
-    said = slippage.report(*slippage.measure(fills, _bars)).splitlines()[-1]
+    said = slippage.report(*slippage.measure(fills, MOMENTS, _prices)).splitlines()[-1]
     model = slippage.charge(LINE, fills[0]) / 2 + slippage.charge(LINE, fills[1]) / 2
     gap = (Decimal("0.001") - model) * 100
     assert said == f"all lines: measured 0.1000% model {model * 100:.4f}% gap {gap:+.4f}%"
-    rows = slippage.measure(fills, _bars)[0]
-    (own,) = slippage.measure([fills[0]], _bars)[0]
+    rows = slippage.measure(fills, MOMENTS, _prices)[0]
+    (own,) = slippage.measure([fills[0]], MOMENTS, _prices)[0]
     assert slippage.spread(rows) is not None and slippage.spread((own,)) is None
     gaps = [Decimal("0.002") - slippage.charge(LINE, fills[0]), -slippage.charge(LINE, fills[1])]
     assert rows[0].gaps == tuple(gaps)
@@ -81,14 +115,9 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     assert slippage.spread(rows) == (sd, sd / Decimal(2).sqrt())
     assert f"gap spread {sd * 100:.4f}% standard error" in slippage.report(rows, 0)
     assert slippage.report((), 2).splitlines()[-1] == "all lines: no fill measured, 2 waiting"
-    entries = DECISIONS.read_text("utf-8").split("\n## ")
-    (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
-    got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)% gap ([+-][\d.]+)%", text)
-    assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
-    measured, modelled, gap = (Decimal(n) for n in got.groups())
-    assert measured - modelled == gap
+    gap = _gap(text := _entry("money-costs-calibrated"))
     assert "HALF_SPREAD 0.05%" in text and "SLIPPAGE 0.05%" in text, "the rates of that day"
-    (now,) = [e for e in entries if "money-cost-not-below-measured" in e.splitlines()[0]]
+    now = _entry("money-cost-not-below-measured")
     assert f"HALF_SPREAD {orders_parts.HALF_SPREAD * 100:.2f}%" in now
     assert f"SLIPPAGE {orders_parts.SLIPPAGE * 100:.2f}%" in now
     if gap > 0:

@@ -37,19 +37,20 @@ class Kept:
 
     def compact(self) -> None:
         """When superseded lines outnumber live cells, the file is rewritten once with each cell's
-        last line only: a temp file beside it, then replaced: a stop leaves it whole."""
+        last line only, read through one open handle: a temp file beside it, then replaced: a stop
+        leaves it whole. The index is rebuilt from what was written, never by reading it again."""
         if self.lines - len(self.at) <= len(self.at):
             return
-        fresh = self.path.with_suffix(".compact")
-        with fresh.open("wb") as out:
-            for offset, size in sorted(self.at.values()):
-                with self.path.open("rb") as file:
-                    file.seek(offset)
-                    out.write(file.read(size))
+        fresh, at, end = self.path.with_suffix(".compact"), {}, 0
+        with self.path.open("rb") as file, fresh.open("wb") as out:
+            for key, (offset, size) in sorted(self.at.items(), key=lambda item: item[1]):
+                file.seek(offset)
+                out.write(file.read(size))
+                at[key], end = (end, size), end + size
             out.flush()
             os.fsync(out.fileno())
         fresh.replace(self.path)
-        self._read()
+        self.at, self.end, self.lines = at, end, len(at)
 
     def get(self, key: tuple[str, ...]) -> verdict.Row | None:
         """The cell's last line, read back from the file, or None."""
@@ -61,5 +62,10 @@ class Kept:
             return cast(verdict.Row, json.loads(file.read(size)))
 
     def rows(self) -> Iterator[verdict.Row]:
-        """Every cell's last line, one at a time."""
-        return (cast(verdict.Row, self.get(key)) for key in self.at)
+        """Every cell's last line, one at a time, through one open handle."""
+        if not self.at:
+            return
+        with self.path.open("rb") as file:
+            for offset, size in self.at.values():
+                file.seek(offset)
+                yield cast(verdict.Row, json.loads(file.read(size)))

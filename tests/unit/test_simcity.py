@@ -25,6 +25,7 @@ import pytest
 
 from desk import (
     book,
+    clearance,
     day,
     history_write,
     orders,
@@ -242,12 +243,12 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "kill.pull": simcity.KILLED,
         "kill.Killed.words": simcity.KILLED,
         "orders.Charges.total": simcity.DAY,  #: a property is a part as a method is
-        "book.round_trips": simcity.TRIPS,
-        "book.conformance_cost": simcity.TRIPS,
-        "book.told": simcity.TRIPS,
-        "book.attributed": simcity.TRIPS,
+        "book_fills.round_trips": simcity.TRIPS,
+        "book_fills.conformance_cost": simcity.TRIPS,
+        "book_fills.told": simcity.TRIPS,
+        "book_fills.attributed": simcity.TRIPS,
         "book.chains": simcity.TRIPS,
-        "book.currency_gain": simcity.TRIPS,
+        "book_fills.currency_gain": simcity.TRIPS,
         **{f"broker.Fault.{fault.name}": simcity.FAULTS for fault in Fault},
     }
     for part, scenario in ran.items():
@@ -416,9 +417,9 @@ def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_
     buy = orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1))
     rested = door.place(buy) and door.resting_stops()
     monkeypatch.setattr(life, "live", lambda _: seen.append(door.stops()))
+    monkeypatch.setattr(simcity, "FORGOTTEN", 1)  #: every one forgotten, but the world's first
     hand()
     assert seen == [()] and door.resting_stops() == rested, "not lost for its day, or not put back"
-    monkeypatch.setattr(simcity, "FORGOTTEN", 1)
     hand()
     assert not door.stops(), "forgotten, and put back"
     monkeypatch.setattr(simcity, "FORGOTTEN", 10**9)
@@ -546,3 +547,18 @@ def test_the_nights_events_live_the_four_data_faults(
     result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
         assert any(words in broken for broken in result.broken), f"RED without: {words}"
+
+
+def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """7 Dec, preflight NOT READY: VHYG's stop for 25, the book 24, a buy of 1 waiting (#3472)."""
+    event = ((simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.SIZED_STOP not in str(result.broken)
+    assert simcity_incidents.SIZED_STOP in result.census["day.run"]
+    monkeypatch.setattr(clearance, "_waiting", lambda *_: {})  #: the waiting buy weighed by no rule
+    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.SIZED_STOP in broken for broken in result.broken)

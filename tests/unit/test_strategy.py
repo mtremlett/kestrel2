@@ -209,6 +209,18 @@ def test_supertrend_buys_a_close_over_its_upper_band_and_sells_one_under_its_low
     assert _trades("supertrend_10_3", bars) == [(10, Action.BUY), (12, Action.SELL)]
 
 
+def test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides() -> (  # noqa: E501
+    None
+):
+    #: three bars, no band yet: the held line keeps its position (its stop guards it), as
+    #: Williams %R does with no range, and the round still decides the breakout's new high
+    short, up = _bars([100, 101, 102]), _bars([10] * 20 + [10.4, 11, 12])
+    today = strategy.today({"S": short, "U": up}, {"S": "supertrend_10_3"})
+    acts = {(d.symbol, d.strategy): d.action for d in today}
+    assert acts["S", "supertrend_10_3"] is Action.HOLD
+    assert acts["U", "breakout_20_10"] is Action.BUY
+
+
 def test_rsi2_does_not_buy_a_close_exactly_on_its_200_day_average() -> None:
     #: a climb, then a fall of 300 to 110: RSI(2) 2.2, but the 200 days to day 209 sum to
     #: 22,000, so the average is 110 too, and "above" is not met

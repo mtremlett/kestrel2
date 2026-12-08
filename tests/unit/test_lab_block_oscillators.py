@@ -58,6 +58,18 @@ def test_cci_and_zscore_known_answers(
     assert "".join("1" if f else "0" for f in fired) == answer
 
 
+def test_a_line_crossing_its_cci_level_up_buys_on_that_bar_alone() -> None:
+    """CCI at 3 of 10, 9, 8, 9, 11, 13, 15 is -100, 50, then 100 three times: it crosses 99 up
+    on bar 4 alone and 40 on bar 3 alone, and the cross is a buy (his CCI_TREND)."""
+    bars = _bars((10, 9, 8, 9, 11, 13, 15))
+    for level, answer in ((99, "0000100"), (40, "0001000")):
+        block = BLOCKS["cci_cross_over"].make(n=3, level=level)
+        assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
+        fired = fast.Shared(bars).fires("cci_cross_over", {"n": 3, "level": level}).tolist()
+        assert "".join("1" if f else "0" for f in fired) == answer
+    assert BLOCKS["cci_cross_over"].kind is block_base.Kind.ENTRY
+
+
 @pytest.mark.parametrize(
     ("name", "params", "closes"),
     [  # n = 400 near 2e13: a true CCI gap of 1 the float sum loses

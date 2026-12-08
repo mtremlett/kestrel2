@@ -5,16 +5,18 @@ these to its callers under the same names."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from operator import attrgetter
 from pathlib import Path
 
-from desk.book_parts import Rows, add, keep, read_once
+from desk.book_parts import Rows, add, keep, pounds_per, read_once
 from desk.broker import Fill
 from desk.handpark import is_foreign
-from desk.lines import Line
+from desk.lines import TRADED, Line
+from desk.orders import Order, Sale
+from desk.risk import AtRisk, Unrated
 
 LEDGER = "ledger.csv"
 STOPS, LEVELS = "stops.csv", ("stop", "level")  #: each buy's stop level, kept as the buy goes
@@ -115,3 +117,58 @@ def adopt(root: Path, line: Line, shares: int, price: Decimal, on: date) -> None
     the broker's and a sale of them can be sent."""
     order_id = f"{on:%Y%m%d}-stranger-{line.symbol}"
     _record(root, [Fill(f"stranger-{on}-{line.symbol}", order_id, line.symbol, shares, price, on)])
+
+
+def rest(root: Path, order: Order) -> None:
+    """A buy's stop level and the rate it was sized at ("<buy>-fx"), kept once as it goes: the
+    broker may lose the stop, and the rate prices the line's open risk (at_risk)."""
+    name, kept = f"{order.order_id}-stop", levels(root)
+    if name not in kept:
+        fx = (f"{order.order_id}-fx", order.fx)
+        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop), fx])
+
+
+def at_risk(
+    root: Path, held: Mapping[str, int], order: Order | Sale, kind: Callable[[str], str]
+) -> AtRisk | None:
+    """THE POUNDS AT RISK OF EACH LINE THE DESK HOLDS, for a buy's open-risk cap (orders.gate,
+    O236 (d)): held is the desk's shares (book.side), each line's at risk its shares x (the price
+    of the desk's newest buy of it - the stop kept for that buy; none kept, nothing under it),
+    in pounds (_fx). None for a sale, which adds none, and for the zoo's and the incubation's
+    buys: each side its own room (his 22 Nov ruling), the cap is the desk's own book's."""
+    if isinstance(order, Sale) or kind(order.order_id) != "desk":
+        return None
+    kept, rate = levels(root), pounds_per(root)
+    buys = {f.symbol: f for f in fills(root) if f.quantity > 0 and kind(f.order_id) == "desk"}
+    money = {line.symbol: line.currency for line in (*TRADED, order.line)}
+    risk = dict[str, Decimal | Unrated]()
+    for symbol, shares in held.items():
+        buy = buys.get(symbol)
+        fx = _fx(buy, money.get(symbol, UNLISTED), kept, rate)
+        if buy is None or isinstance(fx, Unrated):
+            risk[symbol] = fx if isinstance(fx, Unrated) else Unrated(UNLISTED)
+        else:
+            risk[symbol] = shares * (buy.price - kept.get(f"{buy.order_id}-stop", Decimal(0))) * fx
+    return risk
+
+
+UNLISTED = "a line the desk bought none of, or the master does not list"
+
+
+def _fx(
+    buy: Fill | None,
+    currency: str,
+    kept: Mapping[str, Decimal],
+    rate: Callable[[str, date], Decimal],
+) -> Decimal | Unrated:
+    """Pounds per unit of a held line's currency: the rate its buy was sized at (rest); a pound's,
+    one; else, a buy made before rates were kept, the rate kept for its day. Unrated if none is
+    known (no buy, no listed currency, no rate kept), never guessed."""
+    if buy is not None and f"{buy.order_id}-fx" in kept:
+        return kept[f"{buy.order_id}-fx"]
+    if currency == "GBP":
+        return Decimal(1)
+    try:
+        return Unrated(currency) if buy is None else rate(currency, buy.day)
+    except ValueError:  #: pounds_per's own word: no rate kept for that day
+        return Unrated(currency)

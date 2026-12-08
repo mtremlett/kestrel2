@@ -16,7 +16,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
 from lab import folds, market, progress, rung
 from lab.batch import Bars
@@ -74,7 +74,7 @@ def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
 
 def _market(c: Cell, bars: Bars) -> tuple[Line, Sequence[Bar]]:
     """The market the cell's line is judged beside (`MARKETS`, by its venue), with its bars."""
-    beside = next(line for line in LINES if line.symbol == MARKETS[c.line.venue])
+    beside = market.line_for(MARKETS[c.line.venue])
     return beside, bars(beside)
 
 

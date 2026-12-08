@@ -594,3 +594,40 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
     assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
+def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str
+) -> None:
+    """IDTL, 8 Dec 10:15: the real buy filled 1,292 of 20,004 before the desk withdrew the rest;
+    IB1T's stop, 13:16, sold 50 of 12,828 in 30 s. The pretend is given each real fill, as it is
+    the real stop's price, and fills that many: both sides name the same shares at each step."""
+    run, steps = _plan(monkeypatch), list(PRETEND)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    beside = conformance.pretend(run)
+    _, differ, note = conformance._noted(
+        tmp_path, tmp_path / "r.csv", run, beside, _at(MON), paper.Door(0)
+    )
+    buy, stop, back, wanted = (
+        ID.format(3),
+        f"{ID.format(3)}-stop",
+        ID.format(9),
+        run.second.quantity,
+    )
+    real = {  # the real side's words, its fills planted in the run's book as the broker gave them
+        steps[3]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
+        steps[4]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
+        steps[5]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
+    }
+    for n, step in enumerate(steps):
+        if step not in real:
+            note(step, beside[step])
+            continue
+        order_id, shares, price, said = real[step]
+        book._record(
+            tmp_path, [Fill(f"{n:04}", order_id, "VUAG", shares, Decimal(price), MON.date())]
+        )
+        note(step, f"{said}; fills: {order_id} {shares:+} at {price}; held: whatever")
+        assert f"{order_id} {shares:+} at " in beside[step]
+    assert differ == []

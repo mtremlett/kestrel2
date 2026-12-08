@@ -132,20 +132,27 @@ def test_no_edge_in_many_small_wins_passes_more_often_than_stated_and_it_is_reco
 def test_each_split_is_counted_as_it_is_known_to_fall() -> None:
     def crossed(*sums: int) -> tuple[Answer, int, int, Fraction | None]:
         got = rung_cpcv.judge(_tape(_even(*sums)[::-1]))  #: newest first: the order is not read
-        return got.answer, got.chosen, got.lost, got.overfit
+        return got.answer, got.chosen, got.lost, got.consistency
 
     #: thirty trades are enough, and a poor stretch losing less than the next worst earns passes
-    assert crossed(3, 3, 3, 3, 3, -1) == (Answer.PASS, 15, 0, Fraction(0))
+    assert crossed(3, 3, 3, 3, 3, -1) == (Answer.PASS, 15, 0, Fraction(1))
     #: the two worst earn exactly nothing together: chosen in every split, lost on that pair
-    assert crossed(2, 2, 2, 2, 1, -1) == (Answer.FAIL, 15, 1, Fraction(1, 15))
+    assert crossed(2, 2, 2, 2, 1, -1) == (Answer.FAIL, 15, 1, Fraction(14, 15))
     #: exactly nothing in-sample is not chosen: chosen only with the bad stretch out, lost there
-    assert crossed(1, 1, 1, 1, 1, -3) == (Answer.FAIL, 5, 5, Fraction(1))
+    assert crossed(1, 1, 1, 1, 1, -3) == (Answer.FAIL, 5, 5, Fraction(0))
     assert crossed(-1, -1, -1, -1, -1, -1) == (Answer.FAIL, 0, 0, None), "never chosen"
     #: every gain made in one stretch: the first rung passes the total, and this rung fails it
     lucky = _tape(_even(-1, -1, -1, -1, -1, 100))
-    assert lucky.passed and crossed(-1, -1, -1, -1, -1, 100) == (Answer.FAIL, 10, 10, Fraction(1))
+    assert lucky.passed and crossed(-1, -1, -1, -1, -1, 100) == (Answer.FAIL, 10, 10, Fraction(0))
     said = rung_cpcv.judge(lucky).reason
     assert "chosen in-sample in 10, lost out-of-sample in 10 of those" in said
+
+
+def test_cpcv_names_stretch_consistency_never_a_probability_of_overfitting() -> None:
+    #: no choice is made among trials, so the share is named for what it measures (O314)
+    got = rung_cpcv.judge(_tape(_even(2, 2, 2, 2, 1, -1)))
+    assert (got.consistency, hasattr(got, "overfit")) == (Fraction(14, 15), False)
+    assert "a stretch consistency of 0.93" in got.reason and "overfit" not in got.reason
 
 
 def test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample() -> None:
@@ -163,7 +170,7 @@ def test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample(
 def test_it_fails_fairly_too_few_trades_or_an_empty_stretch_is_thin_and_none_a_fault() -> None:
     assert rung_cpcv.judge(_tape([])).answer is Answer.FAULT
     few = rung_cpcv.judge(_tape(_monthly(EDGE[:29])))
-    assert (few.answer, few.splits, few.overfit) == (Answer.THIN, (), None)
+    assert (few.answer, few.splits, few.consistency) == (Answer.THIN, (), None)
     #: thirty judged, one bought on the embargo's last day: twenty-nine are left, too few
     short = _even(3, 3, 3, 3, 3, 3)
     short[5] = (105, 107, 0.01)

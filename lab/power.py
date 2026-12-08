@@ -27,7 +27,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
 from lab import basket, cell, ladder, market, members, verdict
 from lab.batch import Bars
@@ -48,7 +48,7 @@ SESSIONS = 252  #: a year's sessions, to read a daily Sharpe as a yearly one
 FIRST_PUSH, MOST_PUSH, STEPS = 0.001, 0.25, 20  #: the bisection's start, its cap, its steps
 CALIBRATION_SEED, NOISE_SEEDS_FROM = 0, 1000  #: never a judged seed: no seed chose its own push
 LINES_LEAST, YEARS_LEAST, VENUE = 40, 15, "US"  #: a retail history: US lines at IBKR's fixed plan
-BESIDE = next(one for one in LINES if one.symbol == ladder.MARKETS[VENUE])  #: the market's line
+BESIDE = market.line_for(ladder.MARKETS[VENUE])  #: the market's line
 
 Make = Callable[[], Bars]
 Go = Callable[[Make], Callable[..., str]]

@@ -141,8 +141,29 @@ def test_the_check_reads_the_desks_own_ledger(
     (tmp_path / book.LEDGER).write_text("\n".join(rows), encoding="utf-8")
     assert _check(monkeypatch, tmp_path, NOW, Account((TEN,), (OURS,))).found == ()
     later = NOW + timedelta(hours=1)
-    gone = (HOLDS.format(0, 10), STOP.format(0, 10))
+    gone = (HOLDS.format(0, 10) + "; desk 10, zoo 0, inc 0", STOP.format(0, 10))
     assert _check(monkeypatch, tmp_path, later, QUIET).found == gone
+
+
+def test_a_holding_gap_names_each_sides_shares_beside_the_brokers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gap is laid at the door of the line's one owner (book.owners): a sale under another
+    side's id (go flat) is its holder's, and the line's next opening buy hands it on; a line
+    no side holds keeps its words."""
+    sides = (("rsi2", 30), ("zoo_rsi2", 3), ("goflat", -33), ("zoo_rsi2", 3))
+    rows = [f"X{n},20261113-{rule}-AAPL,AAPL,{q},1,2026-11-13" for n, (rule, q) in enumerate(sides)]
+    (tmp_path / book.LEDGER).write_text("\n".join((",".join(book.COLUMNS), *rows)), "utf-8")
+    three = replace(OURS, shares=Decimal(3), left=Decimal(3))
+    four = Account((replace(TEN, shares=Decimal(4)),), (three,))
+    gap = HOLDS.format(4, 3) + "; desk 0, zoo 3, inc 0"
+    assert _check(monkeypatch, tmp_path, NOW, four).found == (gap,)
+    assert clearance.line_of(gap) == "AAPL"  # the gap still parks its line alone
+    with (tmp_path / book.LEDGER).open("a", encoding="utf-8") as ledger:
+        ledger.write("\nX9,20261113-zoo_rsi2-AAPL,AAPL,-3,1,2026-11-13")
+    sold = replace(four, orders=())
+    later = _check(monkeypatch, tmp_path, NOW + timedelta(hours=1), sold).found
+    assert later == (HOLDS.format(4, 0),)
 
 
 @pytest.mark.parametrize(
@@ -200,7 +221,7 @@ def test_the_conformance_desks_share_is_set_apart_by_its_ledger_for_any_line(
     assert _check(monkeypatch, desk, later, held).found == ()  # its 25 and its stop: clean
     thin = replace(held, holdings=(replace(TEN, shares=Decimal(20)),))  # unlike its ledger
     found = _check(monkeypatch, desk, later + timedelta(hours=1), thin).found
-    assert found == (HOLDS.format(20, 25),)
+    assert found == (HOLDS.format(20, 25) + "; desk 0, zoo 0, inc 0, conformance 25",)
     big = replace(held.orders[0], shares=Decimal(26))  # a stop for more than its ledger holds
     assert (
         len(
