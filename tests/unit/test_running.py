@@ -303,16 +303,17 @@ def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_r
     bought = Fill("e2", zoo, "IITU", 1, Decimal(36), MON.date())
     desk = Fill("e1", ID, "IITU", 24, Decimal(36), MON.date())
     # the zoo's one share under its own stop; and 24 of the desk's beside the zoo's one
-    for name, held, fills, stops in (
-        ("zoo", 1, [bought], zoo_stop),
-        ("both", 25, [desk, bought], (*desk_stop, *zoo_stop)),
+    for name, held, fills, stops, rests in (
+        ("zoo", 1, [bought], zoo_stop, []),
+        ("both", 25, [desk, bought], (*desk_stop, *zoo_stop), []),
+        ("lost", 25, [desk, bought], zoo_stop, [tp.RESTS]),
     ):
         root = tmp_path / name
         kill.drill(root, MON)
         book._record(root, fills)
-        keep(root / book.STOPS, [book.LEVELS, (f"{fills[-1].order_id}-stop", Decimal("324"))])
+        keep(root / book.STOPS, [book.LEVELS, (f"{fills[0].order_id}-stop", Decimal("324"))])
         account = _account([_but(tp.HELD, 14, str(held))], *stops)
-        sent = _gateway(monkeypatch, account, account, [END], account)
+        sent = _gateway(monkeypatch, account, account, [END], account, *rests)
         broker = tp._paper(root)
         did = running.recover(
             root,
@@ -322,7 +323,11 @@ def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_r
             paper.Door(paper.DESK),
             partial(book.collect, root, broker),
         )
-        assert did == () and sent[1:] == [ACCOUNT, FILLS, ACCOUNT]
+        if rests:  # the desk's lost stop is given back for its own 24, never the zoo's one too
+            want = tp._msg(tp.AT_STOP | {17: "24", 20: "32400.00", 26: f"{ID}-stop"})
+            assert did == ("IITU left under one stop for 24 shares",) and want in sent
+        else:
+            assert did == () and sent[1:] == [ACCOUNT, FILLS, ACCOUNT]
 
 
 def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_right(
