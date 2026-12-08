@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date
 from functools import partial
@@ -33,6 +33,7 @@ from lab import (
     ladder_sets,
     plateau,
     rulebook,
+    universe,
     variants,
     verdict,
 )
@@ -41,24 +42,31 @@ from lab.cell import Cell
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
 
+#: The masters a set judged its lines from: the desk's own and the research list EPON and LEV read
+#: through `history_bars.lines`, so a research line is chained like the desk's 22 (pattern 20).
+MASTER = {(line.symbol, line.venue): line for line in (*LINES, *universe.UNIVERSE)}
 
-def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
-    """Every variant of each catalogued rule of the set's table on each of its lines."""
+
+def _walk(table: Mapping[str, Any]) -> Iterator[tuple[Spec, tuple[str, str], tuple[date, date]]]:
+    """Each catalogued, ranged rule of the table, with each of its cells' line and window."""
     book = rulebook.specs()
-    lines = {(line.symbol, line.venue): line for line in LINES}
-    made = []
     for rule in table["rules"]:
         spec = book.get(rule["rule"])
-        if spec is None or not (tried := rulebook.ranges(spec)):
+        if spec is None or not rulebook.ranges(spec):
             continue
-        found = variants.variants(replace(spec, ranges=tried))
         for row in rule["cells"]:
             _, symbol, venue, start, end = row["cell"]
-            if (symbol, venue) == basket.NAME:
-                continue  # the pooled line is no line to run a variant on
-            line = lines[symbol, venue]
-            window = date.fromisoformat(start), date.fromisoformat(end)
-            made += [Cell(v.spec.name, line, *window) for v in found]
+            if (symbol, venue) != basket.NAME:  # the pooled line is no line to run a variant on
+                yield spec, (symbol, venue), (date.fromisoformat(start), date.fromisoformat(end))
+
+
+def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
+    """Every variant of each catalogued rule of the set's table on each of its known lines."""
+    made = []
+    for spec, key, window in _walk(table):
+        if key in MASTER:
+            found = variants.variants(replace(spec, ranges=rulebook.ranges(spec)))
+            made += [Cell(v.spec.name, MASTER[key], *window) for v in found]
     return tuple(made)
 
 
@@ -109,21 +117,13 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
     of its variants' plateau, PRE-REVIEW, with the set's trial count."""
     folder = home / ladder.FOLDER / "sets"
     table = json.loads((folder / f"{tag}.json").read_text("utf-8"))  # bounded: one set table
-    book = rulebook.specs()
-    lines = {(line.symbol, line.venue): line for line in LINES}
-    rows = []
-    for rule in table["rules"]:
-        spec = book.get(rule["rule"])
-        if spec is None or not rulebook.ranges(spec):
+    rows: list[dict[str, Any]] = []
+    for spec, (symbol, venue), window in _walk(table):
+        if (symbol, venue) not in MASTER:
+            why = f"unjudged: {symbol} ({venue}) is in no master the set judged from"
+            rows.append({"rule": spec.name, "line": [symbol, venue], "plateau": False, "why": why})
             continue
-        for row in rule["cells"]:
-            _, symbol, venue, start, end = row["cell"]
-            if (symbol, venue) == basket.NAME:
-                continue
-            window = date.fromisoformat(start), date.fromisoformat(end)
-            rows.append(
-                {"rule": spec.name} | _line(spec, lines[symbol, venue], window, bars, pounds)
-            )
+        rows.append({"rule": spec.name} | _line(spec, MASTER[symbol, venue], window, bars, pounds))
     data = {"set": tag, "status": "PRE-REVIEW", "trials": table["trials"], "rows": rows}
     out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Judged against {table['trials']} trials.", ""]
     out += ["| rule | line | centre | depth | note |", "|---|---|---|---|---|"]
