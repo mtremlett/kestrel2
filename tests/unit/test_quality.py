@@ -74,6 +74,30 @@ def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
     )
 
 
+def empty(_line: object, _day: date) -> list[Bar]:
+    return []
+
+
+def test_a_hole_every_source_answered_empty_is_named_never_red(tmp_path: Path) -> None:
+    """A session every source in rank answered empty is kept with the sources and the day asked,
+    named once and never red (O231 (4)); a hole a source refused, or one asked before a source
+    was added, stays red."""
+    path = seeded(tmp_path / "a", {DAYS[1], DAYS[3]})
+    said = quality.monitor(path, [SPY], empty, empty, NOW)
+    asked = "asked 2026-11-17 of IBKR paper / archive, backfilled / rollup:5m"
+    assert said.startswith("quality: green, 1 lines, 0 bars backfilled")
+    assert said.endswith(f"; answered empty: SPY 2 sessions, the first 2026-11-10, {asked}")
+    assert quality.monitor(path, [SPY], empty, empty, NOW) == said  # never asked again
+    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
+    assert "RED" in added and "SPY: 2 sessions missing, the first 2026-11-10" in added
+    half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
+    said = quality.monitor(
+        half, [SPY], lambda _l, d: [] if d == DAYS[1] else refuse(_l, d), empty, NOW
+    )
+    assert "SPY: 1 sessions missing, the first 2026-11-12" in said
+    assert "answered empty: SPY 1 sessions, the first 2026-11-10" in said
+
+
 def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Path) -> None:
     """The hover, the greenkeeper and the ladder's pre-flight read one rule of a hole: a session
     of the line's venue between two days, with no bar and no suspension (R-RUNGS-40)."""
