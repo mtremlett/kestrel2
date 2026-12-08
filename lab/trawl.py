@@ -13,9 +13,9 @@ the stops tried; the cell is run once for the setting, the overlay's own run bei
 engine's to come. A row with no ranges is run as written, one trial. A row trades the span its
 rule declares (`Declared.bar`): today the daily one, the only one the cell can run.
 
-THE BOARD (LAD-04, B6). A finished pass is read back as each row's surface on each line
-(`trawl_board.surfaces`), each surface judged after costs against its row's whole trial count
-(`trawl_board.judge`), and the board written beside the register, where set TRAWL reads it.
+THE BOARD (LAD-04, B6). A pass whose every line finished is read back as each row's surface on
+each line (`trawl_board.surfaces`), each surface judged after costs against its row's whole trial
+count (`trawl_board.judge`), and the board written beside the register, where set TRAWL reads it.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import json
 import shutil
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -36,6 +37,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.spans import DAILY
+from desk.store import Bar
 from lab import (
     batch,
     folds,
@@ -190,31 +192,54 @@ def board(
     register: Path,
     kept: Path,
     judging: Judging,
+    died: Sequence[Line],
 ) -> str:
-    """The pass's board written beside its register: each row's surface on each line judged
-    after costs, its family the row's every trial; a line its judging refuses by its own words
-    (too few bars to fold, a grid of no parameters) is a refused row, never the end of the
-    board (pattern 20). Its one line of counts is returned."""
+    """The pass's board written beside its register, only when every line finished, so a pass
+    cut short never replaces the last whole board: each row's surface on each line judged after
+    costs, its family the row's every trial. A surface short of a setting (a cell failed or
+    never ran) or a row with no ranges is refused in words; a line whose judging raises is a
+    fault on the board and counted apart, never a refusal, and never the end of the board
+    (pattern 20). Its one line of counts is returned."""
+    if died:
+        return f"trawl board: not written, {len(died)} lines died; the last board stands"
     judge, walk, rerun = judging
     read = trawl_board.surfaces(partial(sweep.journal, kept), cells, book, judge)
+    row_of = {v.spec.name: s.name for s in book.values() if s.ranges for v in variants.variants(s)}
+    planned = Counter(
+        (row_of[c.strategy], f"{line.symbol}.{line.venue}")
+        for line, made in cells.items()
+        for c in made
+        if c.strategy in row_of
+    )
+    family = {row: trials.count(register, f"trawl {row}") for row in book}  # one read a row
     made: list[trawl_board.Winner | trawl_board.Refused] = []
+    faults = 0
     for (row, line), tried in read.tried.items():
-        grid = tuple(book[row].ranges.values())
-        family = trials.count(register, f"trawl {row}")
-        try:
-            made.append(trawl_board.judge(row, grid, tried, family, walk, rerun))
-        except (ValueError, folds.Gaps) as why:  #: a refusal by its own words: the line's row
-            made.append(trawl_board.Refused(line, row, str(why)))
+        if not book[row].ranges:
+            made.append(trawl_board.Refused(line, row, "a row with no ranges has no surface"))
+        elif short := planned[row, line] - len(tried):
+            said = f"{short} of {planned[row, line]} settings failed or never ran: no whole surface"
+            made.append(trawl_board.Refused(line, row, said))
+        else:
+            grid = tuple(book[row].ranges.values())
+            try:
+                made.append(trawl_board.judge(row, grid, tried, family[row], walk, rerun))
+            except ValueError as why:  #: a fault on the line's row, named and counted apart
+                faults += 1
+                made.append(trawl_board.Refused(line, row, f"fault: {type(why).__name__}: {why}"))
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
-    return f"trawl board: {won} winners, {len(made) - won} refused, {len(read.failed)} cells failed"
+    return (
+        f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
+        f"{len(read.failed)} cells failed"
+    )
 
 
-def judging(path: Path, rates: rung.Rates) -> Judging:
-    """The desk's judging of a kept cell on the bars that made it (the workers' own door), at
-    the desk's one capital: the first rung after costs, the ladder's folds, and the engine run
-    again on the same cell."""
-    read, settings = sweep.reader(path), Settings(CAPITAL)
+def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging:
+    """The desk's judging of a kept cell on the bars read for its line (the workers' own door,
+    `sweep.reader`), at the desk's one capital: the first rung after costs, which refuses a
+    record those bars did not make, the ladder's folds, and the engine run again on the cell."""
+    settings = Settings(CAPITAL)
 
     def first(record: Record) -> rung.Verdict:
         return rung.judge(record, read(record.key.cell.line), settings, rates)
@@ -254,10 +279,10 @@ def main(argv: Sequence[str]) -> None:
     path, window = args.data / bars.LIVE, (archive.SINCE, now.date())
     report = run(book, preset, lines, window, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
-    sys.stdout.write(json.dumps({"preset": args.preset, "died": died}) + "\n")
     made = plan(book, preset, lines, *window).cells
-    judged = judging(path, history_bars.pounds(args.data))
-    sys.stdout.write(board(book, made, register, home(args.kept, preset), judged) + "\n")
+    judged = judging(sweep.reader(path), history_bars.pounds(args.data))
+    said = board(book, made, register, home(args.kept, preset), judged, report.died)
+    sys.stdout.write(json.dumps({"preset": args.preset, "died": died, "board": said}) + "\n")
 
 
 if __name__ == "__main__":
