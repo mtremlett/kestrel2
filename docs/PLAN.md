@@ -2331,7 +2331,7 @@ his PC with the desk's own client id (222), never 4001.
       account probe alone is NOT READY. Root: the lift reads `red` alone: no red job record and his phone heard lift the
       pre-flight's halt, whatever a NOT READY probe says.
       {id: paper-preflight-halt-lifts; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready}
-- [ ] Go flat sells every held line it can, and a line it cannot sell is named, never ending the sales of the rest
+- [x] Go flat sells every held line it can, and a line it cannot sell is named, never ending the sales of the rest
       (pattern 20, one line never stops the desk; card factory 8 Dec): desk/goflat.py:98 catches only Stopped and Refused,
       but book.send raises placing.Unprotected for one line's disagreement (book.py:308-310), and goflat.py:91
       `lines[symbol]` raises KeyError for a held line no longer in TRADED; either ends the step with the other lines
