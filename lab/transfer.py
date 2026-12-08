@@ -11,17 +11,20 @@ every line, and is named so.
 
 The cells are run by the batch service into the sweep's own journals, so a stopped study
 resumes at the first cell not kept. Nothing is chosen by eye and nothing is promoted: the
-study writes `ladder/sets/grid-transfer.md` and `.json` in the data folder and ends with one
-line of counts. `python -m lab.transfer STORE KEPT DATA`.
+study writes `ladder/sets/grid-transfer.md` and `.json` in the data folder, each naming the day
+it was made, the code version and a run id, and ends with one line of counts.
+`python -m lab.transfer STORE KEPT DATA`.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import product
 from pathlib import Path
@@ -32,7 +35,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, history_bars, ladder, ladder_parts, plateau, rung, sweep
+from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rung, sweep
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
@@ -168,8 +171,19 @@ def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
     return "\n".join([*head, *table, ""]), data
 
 
-def main(argv: Sequence[str]) -> None:
-    """The study over every line the store holds, written under DATA, its counts printed."""
+def dated(page: str, data: dict[str, Any], made: datetime) -> tuple[str, dict[str, Any]]:
+    """The study named by the day it was made, the code that made it and a run id, so a stale
+    study is never told again as today's (canon B5)."""
+    code = cell.code_version(module="lab.transfer")  #: by name: as a command it is __main__
+    run = hashlib.sha256(json.dumps([made.isoformat(), code, data]).encode()).hexdigest()
+    stamp = {"made": made.isoformat(), "code": code, "run": run}
+    title, rest = page.split("\n", 1)
+    return f"{title}\n\nMade {made.isoformat()}, code {code}, run {run}\n{rest}", stamp | data
+
+
+def main(argv: Sequence[str], now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+    """The study over every line the store holds, written under DATA, dated by `now` when it
+    ends, its counts printed."""
     root, kept, data = (Path(folder).resolve() for folder in argv[:3])
     lines = sweep.held(root)
     with sweep.alone(kept):
@@ -178,7 +192,7 @@ def main(argv: Sequence[str]) -> None:
             lines,
             scorer(data / LIVE, kept, history_bars.pounds(data), history_bars.reader(data)),
         )
-    page, rows = report(done, len(lines))
+    page, rows = dated(*report(done, len(lines)), now())
     (data / FOLDER).mkdir(parents=True, exist_ok=True)
     for suffix, text in ((".md", page), (".json", json.dumps(rows, indent=1))):
         made = data / FOLDER / (NAME + suffix + ".new")

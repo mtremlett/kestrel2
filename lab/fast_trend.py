@@ -129,6 +129,27 @@ def adx_over(p: Prices, params: Params) -> Bools:
     return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
 
 
+def _true_range(p: Prices) -> Floats:
+    """Each bar's true range: its own high less its low, or further from the close before."""
+    high, low, close = p.high, p.low, p.close
+    spread = high - low
+    gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
+    spread[1:] = np.maximum(spread[1:], gap)
+    return spread
+
+
+def close_over_keltner_atr(p: Prices, params: Params) -> Bools:
+    """Whether the close is over its `n`-bar exponential average plus `mult` of Wilder's
+    `atr`-bar average true range, bar by bar, from the bar that seeds both."""
+    n, atr, mult = int(params["n"]), int(params["atr"]), float(params["mult"])
+    first = max(n, atr) - 1
+    band = (
+        _ema(p.close, n)[first - n + 1 :] + mult * _wilder(_true_range(p), atr)[first - atr + 1 :]
+    )
+    close = p.close[first:]
+    return _late(first, _sure(p, close - band, close + band, np.inf) > 0, len(p.close))
+
+
 def _supertrend(p: Prices, params: Params) -> tuple[Bools, Bools]:
     """Whether each close from bar `n` is over the day before's upper band of Seban's Supertrend
     at `n` days and `mult` average true ranges, and under its lower, carried as the desk carries
@@ -136,10 +157,7 @@ def _supertrend(p: Prices, params: Params) -> tuple[Bools, Bools]:
     called by the blocks' own bands while the prices are whole, and refused (TooClose) if not."""
     n, mult = int(params["n"]), float(params["mult"])
     high, low, close = p.high, p.low, p.close
-    spread = high - low
-    gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
-    spread[1:] = np.maximum(spread[1:], gap)
-    width, middle = _wilder(spread, n), (high[n - 1 :] + low[n - 1 :]) / 2
+    width, middle = _wilder(_true_range(p), n), (high[n - 1 :] + low[n - 1 :]) / 2
     upper = _carried(middle + mult * width, close[n - 1 :])
     lower = -_carried(mult * width - middle, -close[n - 1 :])
     #: whether each band was carried (a close against its own day's), then each close against
@@ -196,6 +214,7 @@ TABLE: Mapping[str, Fire] = {
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,
     "adx_over": adx_over,
+    "close_over_keltner_atr": close_over_keltner_atr,
     "supertrend_up": supertrend_up,
     "supertrend_down": supertrend_down,
 }

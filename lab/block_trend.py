@@ -72,16 +72,35 @@ class StackBroken(Stack):
         super().__init__(a, b, c, broken=True)
 
 
-class CloseOverEma(Block):
-    """Fires on a close over its `n`-bar exponential average, this bar's included."""
+class _TrueRange:
+    """Wilder's `n`-bar average of the true range: each bar's high less its low, or further
+    from the close before; None until its first `n` bars are seen."""
 
     def __init__(self, n: int) -> None:
-        self._ema = _Exponential(n)
+        self._range = _Wilder(n)
+        self._last: Decimal | None = None
+
+    def add(self, bar: Bar) -> Decimal | None:
+        """Takes in the bar; the average true range, this bar's included."""
+        spread = bar.high - bar.low
+        if self._last is not None:
+            spread = max(spread, abs(bar.high - self._last), abs(bar.low - self._last))
+        self._last = bar.close
+        return self._range.add(spread)
+
+
+class CloseOverEma(Block):
+    """Fires on a close over its `n`-bar exponential average plus `mult` of Wilder's `atr`-bar
+    average true range, this bar's included, not before both are seeded: Keltner's upper band
+    as it is drawn today; at `mult` 0, the average itself. A close on the band is not over."""
+
+    def __init__(self, n: int, atr: int = 1, mult: Decimal = ZERO) -> None:
+        self._ema, self._range, self._mult = _Exponential(n), _TrueRange(atr), mult
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        ema = self._ema.add(bar.close)
-        return ema is not None and bar.close > ema
+        ema, width = self._ema.add(bar.close), self._range.add(bar)
+        return ema is not None and width is not None and bar.close > ema + self._mult * width
 
 
 class CloseOffEma(Block):
@@ -229,6 +248,9 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
         "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
+        "close_over_keltner_atr": Spot(
+            Kind.ENTRY, CloseOverEma, {"n": days, "atr": days, "mult": _MULT}
+        ),
         "supertrend_up": Spot(Kind.ENTRY, SupertrendUp, {"n": days, "mult": _MULT}),
         "supertrend_down": Spot(Kind.EXIT, SupertrendDown, {"n": days, "mult": _MULT}),
     }

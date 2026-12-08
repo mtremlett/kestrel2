@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from desk import keeper
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
-from lab import cell, folds, reproduce, trials, verdict
+from lab import cell, folds, market, reproduce, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.reproduce import Reproduction
@@ -52,7 +52,7 @@ def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
     try:
-        beside = bars(next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+        beside = bars(market.line_for(MARKETS[c.line.venue]))
     except keeper.Stale:  #: named where the market is judged, never here (#2293)
         beside = ()
     start = max([c.start, *(bar.day for bar in [*own[:1], *beside[:1]])])
@@ -139,7 +139,7 @@ def _declared(
 
 def _proxy(line: Line, own: Sequence[Bar], bars: Bars) -> Line | None:
     """The line named to stand in for this one, when its bars begin earlier than the line's own."""
-    stand = next((one for one in LINES if one.symbol == PROXIES.get(line.symbol)), None)
+    stand = market.line_for(name) if (name := PROXIES.get(line.symbol)) else None
     longer = bars(stand) if stand else ()
     return stand if longer and (not own or longer[0].day < own[0].day) else None
 

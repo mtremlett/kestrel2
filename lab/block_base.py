@@ -42,6 +42,9 @@ class Param:
     high: int
 
 
+DAYS_RANGE = Param(int, 2, 400)  #: the one range of a block's days (`n`), 2 to 400 bars
+
+
 @dataclass(frozen=True)
 class Spot:
     """A block as the registry holds it: the kind of place it fits, its class, its parameters
