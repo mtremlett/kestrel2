@@ -691,7 +691,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2023 (his file's last month with a dividend), converted once from `ie_data.xls` beside it. Gate: the command puts
       the line from January 1901 in the store, and a second run adds nothing
       {id: data-shiller-line; files: lab/shiller.py, tests/unit/test_lab_shiller.py, lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_command_puts_the_line_from_january_1901_in_the_store}
-- [ ] **The S&P 500 total-return line on month-end closes from 1901** (R-RUNGS-38, BT-15; coordinator 839, O398): Faber judged
+- [x] **The S&P 500 total-return line on month-end closes from 1901** (R-RUNGS-38, BT-15; coordinator 839, O398): Faber judged
       each month's last close, but `shiller.LINE` holds Shiller's monthly AVERAGES of daily closes, so Faber's reproduction misses
       (11.40% and 47.40% against 10.18% and 42.24%). A second research line beside it, each month's LAST close with a twelfth
       of the yearly dividend reinvested, from free sources only (Welch-Goyal's monthly table, fetched by chat 507; no paid
