@@ -20,7 +20,7 @@ from desk.store import Bar
 from desk.strategy import Action, Decision, Rule, _run
 from lab import rulebook
 from lab.blocks import BLOCKS
-from lab.spec import Spec, SpecRule
+from lab.spec import Holding, Spec, SpecRule
 
 DAYS = 330  #: long enough for the year-long rules (Minervini, Weinstein)
 CUTS = 6  #: random T per rule
@@ -124,7 +124,9 @@ def test_a_rule_that_peeks_one_bar_ahead_is_caught() -> None:
 @pytest.mark.parametrize("name", sorted(rulebook.specs()))
 def test_every_catalogue_row_decides_as_its_python_rule(name: str) -> None:
     """On the fixture and on the row's own cases (R-MONEY-45); a breadth rule's row reads
-    ratio bars (close = the day's advances over advances plus declines), its file the breadth."""
+    ratio bars (close = the day's advances over advances plus declines), its file the breadth.
+    An overnight row is sold by its holding at the next open, never here: compared with no sale
+    (its nights: `test_the_overnight_baseline_buys_every_close_and_holds_one_night`)."""
     spec, python = rulebook.specs()[name], rulebook.rules()[name]
     if _breadth(python):
         walks = [[_case_bar(k, r, r, r) for k, r in enumerate(_ratios())]]
@@ -133,7 +135,9 @@ def test_every_catalogue_row_decides_as_its_python_rule(name: str) -> None:
         walks = [list(_bars()), *cases]
     said = [_decisions(_spec_rule(spec), walk) for walk in walks]
     assert [_decisions(_rule(python), walk) for walk in walks] == said
-    assert {d.action for d in chain(*said)} == set(Action), f"{name}: no buy and sale compared"
+    night = spec.holding is Holding.OVERNIGHT
+    wanted = set(Action) - ({Action.SELL} if night else set())
+    assert {d.action for d in chain(*said)} == wanted, f"{name}: no buy and sale compared"
 
 
 def _ratios() -> list[Decimal]:
