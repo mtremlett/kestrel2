@@ -90,6 +90,7 @@ def ship(
     said: str,
     check: Callable[[list[Step]], int],
     do: Callable[[list[str]], object],
+    branch: str,
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
     the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
@@ -109,8 +110,8 @@ def ship(
     body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
-    do(["git", "push", "-u", "origin", "HEAD"])
-    do(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body])
+    do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
+    do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
     return 0
 
 
@@ -333,7 +334,8 @@ def main(argv: list[str] | None = None) -> int:
         if not args.claim or args.body is None:
             parser.error("--ship needs --claim (the card's files) and --body (the session's text)")
         said = args.body.read_text(encoding="utf-8")  # bounded: one pull request's text
-        return ship(args.ship, args.claim, changed(), said, _check, _do)
+        branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
+        return ship(args.ship, args.claim, changed(), said, _check, _do, branch)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:
