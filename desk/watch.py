@@ -28,6 +28,8 @@ name: each halt of the watch's while it stands, in the fall's own words (the hal
 and so the record of why) with what was done and what was not; its lift, with every halt
 still in force; each line's emergency, once a day. A standing halt is owed its message
 whatever the market reads now, so one his phone's door did not take goes at the next look.
+A message not taken stops nothing: every one owed is tried, the look is given back all the
+same and names those not taken (Look.unsent), so a door that is down never holds a round.
 
 THE CLOCK. A bar is read once it has ended. Five minutes in which a line did not trade have
 no bar, so a line's newest bar of the session is its price for as long as its venue is heard
@@ -40,7 +42,7 @@ remembers nothing, and is one of the desk's steps: one process at a time."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -101,6 +103,7 @@ class Look:
     falls: tuple[Fall, ...]
     unread: Mapping[Line, str]  #: why no fall was read of a line: that line is not calm
     cash: bool = False  #: a black swan read twice while its halt stands: the sale's signal
+    unsent: Mapping[str, str] = field(default_factory=dict)  #: owed, not taken: name, door's why
 
     @property
     def blind(self) -> str | None:
@@ -278,8 +281,9 @@ def look(
     """ONE LOOK, AND WHAT IT CALLS FOR, DONE AT ONCE: the desk's records at root, the fast
     store at hot, each line's daily bars, the moment in UTC and the door to his phone. The
     halts are lifted and called before he is told anything, so a door that is down stops no
-    halt; a message it did not take is an error raised. A door to the broker, if given, lets a
-    halt called cancel the buys working there."""
+    halt; every message owed is tried, and one it did not take stays asked on the record and
+    is named in the look given back. A door to the broker, if given, lets a halt called cancel
+    the buys working there."""
     seen = read(hot, daily, now)
     owed = _halts(root, hot, daily[YARDSTICK], now, door)
     standing = [called for called in halt.in_force(root) if called.by == WATCH]
@@ -302,6 +306,10 @@ def look(
             owed.append((name, f"{fall.words()} {PARK}"))
     if seen.blind:
         owed.append((f"watch {now:%Y-%m-%d %H}h blind", BLIND.format(seen.blind)))
+    unsent = {}
     for name, words in owed:
-        messenger.send(root, now, name, words, post)
-    return replace(seen, cash=cash)
+        try:
+            messenger.send(root, now, name, words, post)
+        except messenger.Undelivered as refused:  #: asked again at the next look, and named
+            unsent[name] = str(refused)
+    return replace(seen, cash=cash, unsent=unsent)
