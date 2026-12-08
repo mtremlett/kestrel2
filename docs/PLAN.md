@@ -858,7 +858,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
-- [ ] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
+- [x] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
       "this must never happen again"; pattern 20): desk-day failed every round from 14:52 'the ledger sells more than it
       bought of [MSTR]: the desk is long only' (`book.positions`), so ALL paper trading stopped for one line. The ledger
       holds two sells for one one-share stop, `20261207-zoo_micro_pullback_5m-MSTR-1920B-stop`, at 64.04 and 64.06, two
