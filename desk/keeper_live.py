@@ -155,18 +155,39 @@ NEW = (  #: every span the short database holds, its bars from a moment on that 
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
     " (b.open, b.high, b.low, b.close, b.volume, b.source))"
 )
+BY_KEY = " AND h.venue = ? AND h.symbol = ? AND h.span = ?"  #: NEW narrowed to one line and span
 NEW_HELD = (
     "SELECT h.* FROM hot.held h WHERE NOT EXISTS (SELECT 1 FROM main.held d WHERE"
     " d.venue = h.venue AND d.symbol = h.symbol AND d.span = h.span)"
 )
+ONE = "SELECT {} FROM {}.bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
+
+
+def lacked(dst: sqlite3.Connection, key: tuple[str, str, str], first: int) -> int:
+    """The oldest day of one line and span, from first, that the hot database holds and the
+    long one lacks: its newest day at the latest, which a roll may have left part-way. Each day
+    is reached by key, one seek each, never a scan (failure pattern 26)."""
+    length = 1 if key[2] == bars.DAILY else int(timedelta(days=1).total_seconds())
+    newest: int | None = dst.execute(ONE.format("MAX(at)", "main"), (*key, 0, 2**62)).fetchone()[0]
+    if newest is None:
+        return first
+    held = newest - newest % length
+    at: int | None = dst.execute(ONE.format("MIN(at)", "hot"), (*key, first, held)).fetchone()[0]
+    while at is not None:
+        day = at - at % length
+        if dst.execute(ONE.format("1", "main"), (*key, day, day + length)).fetchone() is None:
+            return max(first, day)
+        at = dst.execute(ONE.format("MIN(at)", "hot"), (*key, day + length, held)).fetchone()[0]
+    return max(first, held)
 
 
 def roll(hot: Path, since: datetime = EPOCH) -> str:
-    """The short database's bars of every span it holds, from since (all, by default: the nightly
-    `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing changed,
-    into the long one, which keeps every timeframe; in words. Only a bar the long one lacks or
-    holds differently is written, so its lock is taken for what is new, never for the week (the
-    greenkeeper writes it all day: O205). No list of spans is kept here (failure pattern 18)."""
+    """The short database's bars of every span it holds, from since (all, by default: `--roll`;
+    a keeper round gives the week kept hot) and from the oldest day the long one lacks of each
+    line and span, copied, source kept and nothing changed, into the long one, which keeps every
+    timeframe; in words. Only a bar the long one lacks or holds differently is written, so its
+    lock is taken for what is new, never for the week (the greenkeeper writes it all day: O205),
+    and a day it holds is never read again. No list of spans is kept here (failure pattern 18)."""
     if not hot.is_file():
         raise FileNotFoundError(f"{hot}: no live day to roll")
     with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=bars.WAIT)) as dst:
@@ -175,7 +196,9 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
                 for table in bars.SCHEMA:
                     dst.execute(table)
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
-        rows = dst.execute(NEW, (int((since - EPOCH).total_seconds()),)).fetchall()
+        first, rows = int((since - EPOCH).total_seconds()), []
+        for key in dst.execute("SELECT * FROM hot.held").fetchall():
+            rows += dst.execute(NEW + BY_KEY, (lacked(dst, key, first), *key)).fetchall()
         held = dst.execute(NEW_HELD).fetchall()
         if rows or held:
             with dst:
