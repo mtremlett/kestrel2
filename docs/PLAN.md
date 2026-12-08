@@ -1814,7 +1814,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       which `risk.loss_limit` reads as the loss "in the last session" (risk.py:43). Root: the day loss sums only the trips
       closed on the session before the day; the week keeps every trip.
       {id: money-incubation-day-loss; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_a_trip_lost_two_sessions_ago_counts_in_the_week_never_the_day}
-- [ ] A blank line in his hand-kept parked.csv is no row, and a row not of three fields (symbol, who, why) is refused
+- [x] A blank line in his hand-kept parked.csv is no row, and a row not of three fields (symbol, who, why) is refused
       naming the file and the row, never a bare unpacking error that stops every buy (R-RUNNER-397, canon A4):
       `handpark.parked` unpacks every csv row into three (desk/handpark.py:39); a trailing blank line raises "not enough
       values to unpack (expected 3, got 0)", and every buy's refusal passes through it (day_send.py:49). Root: `_rows`,
