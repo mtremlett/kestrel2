@@ -894,7 +894,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a ledger short one MSTR share gives one gated buy of one share, recorded, and no second buy the next round. Opus
       build, A6 blind review (money path)
       {id: money-short-buyback; after: money-short-line-fault, money-recover-per-side; files: desk/day.py, desk/book.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
-- [ ] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
+- [x] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
       chat 507's find): the deep run went RED on 9db84590 (01:52), 'the desk stops on no day' in world 1, day 252: '2020-05-11:
       no record yet for [2020-05-08], and each session has its own' (`day._kept`); GREEN at 00:33 on 6941344d. #3535 is in
       the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
@@ -1938,7 +1938,7 @@ his PC with the desk's own client id (222), never 4001.
       empty-price one among them, and a refusal: the door yields the priced trades only, and the refusal by name
       {id: paper-us-rtvolume-door; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named}
 
-- [ ] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
+- [x] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
       money-short-line-fault; O394, coordinator 837, 8 Dec 15:3x; pattern 20): at 12:23 `running_parts.recover` read only
       client 222's stops but all shares held, so each zoo-only share (stops under 224 since #3365) got a second stop:
       checks.csv 'stop for 2, book 1' on MSTR and NVDA, 26 for 25 on VHYG, and MSTR's two stops both sold. Fix: recover
