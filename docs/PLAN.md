@@ -3302,7 +3302,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market
       and the warm line. Gate, written first: a figure naming the bills line, run through `_made` with a
       planted door, is handed that line's bars and earns their rate out of the market
-      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; after: rungs-faber-figure; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
+      Parallel (coordinator 827, 8 Dec 09:5x, chat 507's 'pieces in parallel'): its test plants its own figure naming
+      the bills line, so it needs nothing of rungs-faber-figure's code and shares no file with it: no `after:`
+      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
 
 ## Phase 5 — the edge
 
