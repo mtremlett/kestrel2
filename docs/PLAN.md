@@ -2333,7 +2333,7 @@ his PC with the desk's own client id (222), never 4001.
       at one book's door. Gate, written first
       {id: paper-gap-by-side; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_holding_gap_names_each_sides_shares_beside_the_brokers}
 
-- [ ] The pre-flight lifts its own NO-GO halt once that halt's cause is gone, even while another probe is NOT READY (O365,
+- [x] The pre-flight lifts its own NO-GO halt once that halt's cause is gone, even while another probe is NOT READY (O365,
       Fable audit 8 Dec, pattern 20): desk/command.py:246-253 returns early on any wrong probe before the lift loop at
       :251, so yesterday's NO-GO (deep.record RED, since cleared) still holds every buy on every line while today's paper-
       account probe alone is NOT READY. Root: the lift reads `red` alone: no red job record and his phone heard lift the
