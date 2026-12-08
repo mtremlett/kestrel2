@@ -3397,7 +3397,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       BUY or STOP is lost; it keeps each finished hour's since the last round (`tell` already drops one told before).
       Gate, written first: two finished 1h bars, a BUY on the earlier, a round after the later: the message carries it
       {id: rungs-hand-two-hours; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_two_hours_finished_before_one_round_both_reach_the_message}
-- [ ] **The ladder's reader refuses spans under five minutes** (STATUS Blocks: `history_bars` admits 1m and 2m against its
+- [x] **The ladder's reader refuses spans under five minutes** (STATUS Blocks: `history_bars` admits 1m and 2m against its
       own '5m to 1wk', B3, LAD-13; 804): `reader` refuses a span shorter than `FIVE`, naming the spans it reads, at the
       door rather than as a cell fault later. Gate, written first: `reader(home, "1m")` raises naming 1m
       (card factory, Tue 8 Dec: never built. Its two endings, 02:09 and 03:38, were other boxes' work riding its
