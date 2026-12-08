@@ -1,5 +1,6 @@
 """Contract of lab/feasibility.py: the count of passed rules and the percent-a-day number."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -47,3 +48,12 @@ def test_records_must_match_passed_rules_once_each() -> None:
         Earned("a", Decimal(1), 0, CAPITAL)
     with pytest.raises(ValueError, match="capital"):
         Earned("a", Decimal(1), 1, Decimal(0))
+
+
+def test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit() -> None:
+    third = Earned("a", Decimal(1000), 30, CAPITAL)  # £33.33... a day, a division that never ends
+    rows, under = [row("a"), row("b"), row("c")], Earned("c", Decimal("999.99"), 30, CAPITAL)
+    at = feasibility.measure(rows, [third, replace(third, rule="b"), replace(third, rule="c")])
+    assert (at.feasible, f"{at.per_day:.4f}") == (True, "0.0427")  # £100 a day exactly
+    penny = feasibility.measure(rows, [third, replace(third, rule="b"), under])
+    assert penny.short == ("0.0427% a day, 0.0427% asked",)  # £99.99... a day: a penny short
