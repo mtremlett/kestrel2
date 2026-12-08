@@ -894,7 +894,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       a ledger short one MSTR share gives one gated buy of one share, recorded, and no second buy the next round. Opus
       build, A6 blind review (money path)
       {id: money-short-buyback; after: money-short-line-fault, money-recover-per-side; files: desk/day.py, desk/book.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
-- [ ] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
+- [x] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
       chat 507's find): the deep run went RED on 9db84590 (01:52), 'the desk stops on no day' in world 1, day 252: '2020-05-11:
       no record yet for [2020-05-08], and each session has its own' (`day._kept`); GREEN at 00:33 on 6941344d. #3535 is in
       the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
