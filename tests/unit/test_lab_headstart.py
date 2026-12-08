@@ -105,11 +105,11 @@ def test_the_old_database_is_read_and_nothing_is_written_to_it_or_beside_it(
 def test_an_old_bar_enters_only_vouched_for_and_checked_and_a_fresh_bar_wins(
     tmp_path: Path,
 ) -> None:
-    store, fresh = tmp_path / "bars.db", [_at(0), _at(20, "10 11 9 9.5")]
+    store, fresh = tmp_path / "bars.db", [_at(0), _at(15), _at(20, "10 11 9 9.5")]
     with bars.writing(store) as round_:
         round_.five(UK, fresh)
     yesterday = _five(NOON - timedelta(1))
-    given = [_at(0), _at(5, PENCE), _at(10, "10 12 9 10"), yesterday, _at(20), _at(-300)]
+    given = [_at(0), _at(5, PENCE), _at(10, "10 12 9 10"), yesterday, _at(15), _at(20), _at(-300)]
     faults = (
         "1 bars on a day with no fresh daily bar to vouch for them",
         "1 bars outside their day's fresh high and low",
@@ -125,13 +125,13 @@ def test_an_old_bar_enters_only_vouched_for_and_checked_and_a_fresh_bar_wins(
         }
         nothing = "old desk: Stooq matrices gave nothing: FileNotFoundError: x"
         assert headstart.adopt(store, Source.MATRICES, answers, daily) == {
-            UK: Adopted(filled, 2, 1, faults),
+            UK: Adopted(filled, 3, 1, faults),  # under half differ
             US: Adopted(0, 0, 0, (faults[1], unproven)),  # dollars are never read as cents
             LINES[0]: Adopted(0, 0, 0, (nothing,)),
         }
-    held = (fresh[0], _at(5), fresh[1])
+    held = (fresh[0], _at(5), *fresh[1:])
     assert bars.five(store, UK, bars.EPOCH, NOON + timedelta(1)) == held
-    assert bars.sources(store, UK, bars.FIVE) == {Source.ARCHIVE: 2, Source.MATRICES: 1}
+    assert bars.sources(store, UK, bars.FIVE) == {Source.ARCHIVE: 3, Source.MATRICES: 1}
     astray = [_at(n, "10 11 9 10.5") for n in (0, 5, 20, 25)]
     wrong = "3 of the 3 bars already held for the same moments differ: another clock or another"
     assert headstart.adopt(store, Source.DATABASE, {UK: astray}, {}) == {
@@ -144,8 +144,8 @@ def test_an_old_bar_enters_only_vouched_for_and_checked_and_a_fresh_bar_wins(
     late = _at(5, "10 11 9 9.9")
     gave = "1 bars held from another source differ, and gave way"
     assert bars.keep(store, {UK: [late]}) == {UK: (gave,)}
-    assert bars.five(store, UK, bars.EPOCH, NOON + timedelta(1)) == (fresh[0], late, fresh[1])
-    assert bars.sources(store, UK, bars.FIVE) == {Source.ARCHIVE: 3}
+    assert bars.five(store, UK, bars.EPOCH, NOON + timedelta(1)) == (fresh[0], late, *fresh[1:])
+    assert bars.sources(store, UK, bars.FIVE) == {Source.ARCHIVE: 4}
 
 
 def test_every_store_the_register_tags_import_is_adopted_once_and_counted(
