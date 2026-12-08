@@ -26,7 +26,7 @@ def _fresh() -> None:
 
 def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None:
     names = ladder_epon.eponymous()
-    assert len(names) == 20 and set(EPONYMOUS_PUBLISHED) - set(names) == {"mansfield_rs_momentum"}
+    assert len(names) == 20 and set(EPONYMOUS_PUBLISHED) == {*names, "mansfield_rs_momentum"}
     for name in EPONYMOUS_PUBLISHED:
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
