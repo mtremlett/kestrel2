@@ -144,6 +144,29 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
+def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_path: Path) -> None:
+    """One share bought and both its stops sold (8 Dec, MSTR: a restart's second stop on the zoo's
+    one share, and the ledger's -1 failed every round of every line): that line alone is named with
+    its numbers and its sales' execution ids, nothing is sent for it, the others trade, and the
+    record names it and withholds its profit until the book and the account agree."""
+    short = Line("Z", "LSE", "GBP", 1)
+    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
+    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
+    sales = [Fill(f"z{n}.01", f"{buy}-stop", "Z", -1, Decimal(9), DAYS[21]) for n in (2, 3)]
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})  #: as the round kept it
+    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21]), *sales])
+    broker = Pretend(market, {})
+    broker.inject("Z", -1)  #: the account short as the ledger is: both stops the broker's
+    broker.open(DAYS[21])
+    record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "sells 2 but bought 1 of Z" in listed[0].reason
+    assert "2 sales under 2 execution ids (z2.01, z3.01)" in listed[0].reason
+    assert not [o for o in broker.submitted() if "-Z" in o], "an order sent for the short line"
+    assert book.positions(tmp_path)["A"] > 0, "one line's fault stopped the others"
+    assert (record.profit, "Z" in record.mismatches) == (None, True)
+
+
 def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     tmp_path: Path,
 ) -> None:
