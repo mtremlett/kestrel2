@@ -14,7 +14,18 @@ from test_lab_plateau import _verdict
 from test_lab_rung import POUND, _walk, line_of
 
 from desk.lines import Line
-from lab import batch, cell, ladder_set_trawl, presets, rulebook, sweep, trawl, trials, tune
+from lab import (
+    batch,
+    cell,
+    ladder_set_trawl,
+    members,
+    presets,
+    rulebook,
+    sweep,
+    trawl,
+    trials,
+    tune,
+)
 from lab.folds import Fold, Walked
 from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.presets import Preset
@@ -89,9 +100,10 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
     trawl.run(book, Preset.QUICK, lines, window, register, tmp_path, tmp_path, go)
     first, _, rerun = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
-    cut = trawl.board(book, made, register, kept, judging, lines[:1])
+    taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
+    cut = trawl.board(book, made, register, kept, judging, lines[:1], taken)
     assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
-    said = trawl.board(book, made, register, kept, judging, ())
+    said = trawl.board(book, made, register, kept, judging, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
     assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
@@ -101,7 +113,7 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
 
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
         broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
-        said = trawl.board(book, made, register, kept, (first, broke, rerun), ())
+        said = trawl.board(book, made, register, kept, (first, broke, rerun), (), taken)
         assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
@@ -112,11 +124,16 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
         return _verdict("0.02", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
 
-    trawl.board(
-        book, made, register, kept, (passes, lambda v: Walked((Fold(v, v),)), lambda v: v), ()
+    crowned = (passes, lambda v: Walked((Fold(v, v),)), lambda v: v)
+    said = trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"})  # VUSA's untaken
+    assert (
+        said.startswith("trawl board: 0 winners")
+        and trawl.UNTAKEN in (tmp_path / BOARD).read_text()
     )
+    trawl.board(book, made, register, kept, crowned, (), taken)
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
+    assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
 
 
 def _raise(error: Exception, _: object) -> NoReturn:

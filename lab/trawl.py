@@ -26,7 +26,7 @@ import shutil
 import sqlite3
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import partial
@@ -41,8 +41,8 @@ from desk.store import Bar
 from lab import (
     batch,
     folds,
-    history_bars,
     ladder,
+    ladder_set_epon,
     presets,
     published,
     rulebook,
@@ -65,6 +65,7 @@ FAULT = "fault: "  #: a board row whose judging raised: counted apart from the r
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
 #: a sum that cannot be made, a locked or broken database (`StoreWait`), a read that finds no
 #: bar (`universe.read`'s FileNotFoundError); a bug stays loud
+UNTAKEN = "but set TRAWL's store does not hold the line"  #: a win the ladder cannot take
 JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error, OSError)
 
 
@@ -200,11 +201,14 @@ def board(
     kept: Path,
     judging: Judging,
     died: Sequence[Line],
+    taken: Collection[str],
 ) -> str:
     """The pass's board written beside its register, only when every line finished, so a pass
     cut short never replaces the last whole board: each row on each line judged by itself
     (`judged`), its family the row's every look in the register, as set TRAWL counts it
-    (`trials.family`). Its one line of counts is returned."""
+    (`trials.family`). A winner on a line set TRAWL does not take (taken: its store's lines,
+    `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds one. Its one
+    line of counts is returned."""
     if died:
         return f"trawl board: not written, {len(died)} lines died; the last board stands"
     made: list[trawl_board.Winner | trawl_board.Refused] = []
@@ -219,6 +223,8 @@ def board(
         for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy in names]
             one, short = judged(row, book[row], line, todo, journal, family, judging)
+            if isinstance(one, trawl_board.Winner) and one.line not in taken:
+                one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
             made.append(one)
             failed += short
     trawl_board.write(register.parent / BOARD, made)
@@ -310,8 +316,10 @@ def main(argv: Sequence[str]) -> None:
     report = run(book, preset, lines, window, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     made = plan(book, preset, lines, *window).cells
-    judged = judging(sweep.reader(path), history_bars.pounds(args.data))
-    said = board(book, made, register, home(args.kept, preset), judged, report.died)
+    store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
+    judged = judging(sweep.reader(path), store.pounds)
+    taken = {f"{line.symbol}.{line.venue}" for line in store.held}
+    said = board(book, made, register, home(args.kept, preset), judged, report.died, taken)
     sys.stdout.write(json.dumps({"preset": args.preset, "died": died, "board": said}) + "\n")
 
 
