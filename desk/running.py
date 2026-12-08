@@ -5,7 +5,9 @@ desk's records, what is not is done by the next, so a desk that died restarts by
 
 THE CRASH WATCH'S LOOK (watch.look) is made first at every step, whatever the gateway says:
 it halts buying on a crash, and till it has read a venue's first bar it holds that round.
-A look that fails holds every round; the rest is done, and the failure raised after.
+A look that fails holds every round; the rest is done, and the failure raised after. A
+message it owed his phone and the door did not take holds nothing: after the rounds the step
+fails, Undelivered, naming each (Look.unsent), so a phone door that is down is never silent.
 
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
@@ -269,6 +271,9 @@ def step(desk: Desk, now: datetime) -> None:
             _work(desk, now, seen)
         if unseen:
             raise unseen
+        if seen is not None and seen.unsent:
+            said = "; ".join(f"{name}: {why}" for name, why in seen.unsent.items())
+            raise messenger.Undelivered(f"his phone did not take the crash watch's: {said}")
     except Exception as fault:
         kind = type(fault).__name__
         _note(desk.root, now, f"{TROUBLE} {kind}", FAILED.format(kind, fault, _where(fault)))

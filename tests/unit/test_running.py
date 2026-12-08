@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -29,6 +30,7 @@ from desk import (
     running,
     running_notes,
     venues,
+    watch,
 )
 from desk.bars import Five, writing
 from desk.book import Switch
@@ -448,6 +450,20 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
     assert fill == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert "Failed: today's rehearsal of the kill switch did not pass, so the desk" in failed
     assert "NOT kept: the kill switch's drill at 2026-11-16 09:05 UTC broke: ['the ord" in failed
+
+
+def test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path, IITU=FLAT_)
+    down, look = {"watch 09:00 CRASH": "no number", "watch 09h blind": "refused"}, watch.look
+    monkeypatch.setattr(watch, "look", lambda *a, **k: replace(look(*a, **k), unsent=down))
+    with pytest.raises(messenger.Undelivered, match="CRASH: no number; watch 09h blind: refused"):
+        _step(monkeypatch, desk, MON, [END], tp.EMPTY, [END])
+    assert [note.what for note in running_notes.notes(tmp_path)] == [
+        "orders LSE",  # London's round was done, then the step failed naming both
+        "trouble Undelivered",
+    ]
 
 
 def test_the_days_rate_is_kept_at_its_first_record_and_later_steps_price_at_it(
