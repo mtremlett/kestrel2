@@ -332,6 +332,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       only the bars from its start, counted at the store's door (no wall clock)
       Done in #3648 (1b53f456): its check passes on main (coordinator 821, Tue 8 Dec 06:3x, run on origin/main). Proof live: 24 h with no 'greenkeeper FAILED: no end'.
       {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
+- [ ] **A line's days moved off IBKR are found by key, never by walking every correction** (O367, Fable audit
+      Tue 8 Dec; patterns 26 and 11; coordinator 827): `bars.moved_off` runs `OFF_IBKR` for every daily cell of
+      `quality.cell`, and the `correction` table has no key, so each call walks all 164,484 corrections (17 MB,
+      about 4,000 pages against 3 to 10 for a keyed read), twice per line (both database names resolve 'daily' to
+      the one long file): 44 walks a hover, 70 a greenkeeper share. Every saved stack of the kills ends there
+      (data-hover 05:18, greenkeeper 04:18: `_read` <- `moved_off` <- `quality.cell`), and it grows with every
+      restated day. The table gets its line's key where the schema is made, and the read uses it. Never a longer
+      timeout. Gate, written first: 20,000 corrections of other lines and 3 of the line's own; the line's days are
+      found in a number of SQLite steps that does not grow with the other lines' rows (counted by a progress
+      handler, no wall clock). Model: opus
+      {id: data-moved-off-by-key; files: desk/bars_schema.py, desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_lines_moved_off_days_are_found_by_key_never_by_walking_every_correction}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       FAULT every five minutes: QQQ's 5m bar of 27 Nov 17:55 UTC (the US half day's last bar; IBKR's own
       close 650.76, rolled from its five 1m bars 650.75) was raised by the keeper's roll-up round every
