@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sqlite3
+import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -198,5 +200,7 @@ def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_sti
 
     assert collector.run(tmp_path, env, NOW, ask) == 0  # GNEWS was kept
     err = capsys.readouterr().err
-    assert "fred: pid " in err and f"waited 0.01 seconds for {file}" in err and HIDDEN not in err
+    waiter = f"pid {os.getpid()} ({Path(sys.argv[0]).name or 'python'})"  # the collector waits
+    assert f"fred: {waiter} waited 0.01 seconds for {file}, held by another (holder unknown)" in err
+    assert err.count("StoreWait") + err.count(" waited ") == 1 and HIDDEN not in err  # told once
     assert ("news", "gnews") in _held(tmp_path) and ("macro", "DGS10") not in _held(tmp_path)
