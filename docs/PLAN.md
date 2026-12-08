@@ -2462,7 +2462,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       through `verdict.judge` then `_declared` with three WEAK marks, the third a declared rung's, does not go forward,
       and with two it does.
       {id: rungs-declared-one-answer; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer}
-- [ ] **The A-GATE's target is compared exactly** (STATUS Found, not fixed, 5 Dec, #3246's review; card factory, Tue 8
+- [x] **The A-GATE's target is compared exactly** (STATUS Found, not fixed, 5 Dec, #3246's review; card factory, Tue 8
       Dec): `measure` in `lab/feasibility.py` divides the summed pounds a day by CAPITAL into a 28-digit percent and
       then compares it with TARGET, itself a division, so a sum exactly at the hundred pounds a day can read short by
       the last digit ("0.0427% a day, 0.0427% asked"). Compare the pounds with the pounds (the sum against POUNDS_A_DAY,
