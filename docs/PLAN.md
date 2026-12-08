@@ -2301,7 +2301,7 @@ his PC with the desk's own client id (222), never 4001.
       messenger and running time his messages by it. Root: `_uk` reads venues.uk_time and its private `_sunday` import
       goes.
       {id: paper-gateway-one-uk-clock; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateways_uk_clock_changes_at_one_in_the_morning_utc_as_the_calendars}
-- [x] An SMTP_PORT that is not a number is refused when the email door is made, so the pre-flight's email probe never says
+- [ ] An SMTP_PORT that is not a number is refused when the email door is made, so the pre-flight's email probe never says
       ready for a door that cannot send (canon A2, validate once at the boundary): desk/messenger_parts.py:55 parses
       `int(port)` only at the first send, a ValueError rather than Undelivered, while command.py:144's probe calls
       `smtp(env)` and passes. Root: `smtp` parses the port once, on entry, naming SMTP_PORT.
