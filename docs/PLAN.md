@@ -1836,7 +1836,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Root: `trend.refusal` tells an index absent from the archive apart from one too young, and refuses with a GATE
       reason naming it.
       {id: money-trend-index-absent; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_a_buy_with_its_venues_index_line_missing_from_the_archive_is_refused_naming_the_index}
-- [ ] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
+- [x] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
       every other line still decides (pattern 20, one line never stops the desk): strategy.py:231-233 raises
       RuntimeError("holding with no lower band") whenever `holding` is true with no band; `strategy.today` runs every line
       in one tuple and day.py:208 calls it outside any per-line guard, so one held line read short ends the round for all.
