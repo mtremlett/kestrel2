@@ -19,8 +19,7 @@ fail; then one that passed. Among folds of one answer, the worst is the one whos
 out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
 trades standing lowest. The strategy passes this rung when that fold passes the first
 rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
-ladder's luck rung counts none (`lab/ladder.py`); `Folded.trials` only hands a caller the
-out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among them.
+ladder's luck rung is handed none (`lab/ladder.py`).
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
@@ -107,11 +106,6 @@ YEARS = 5  #: the last whole calendar years of a window are its folds (M6)
 @dataclass(frozen=True)
 class Folded(Walked[Verdict]):
     """The first rung's folds of a window, judged on the worst; a fold is no trial."""
-
-    @property
-    def trials(self) -> tuple[Verdict, ...]:
-        """Every fold's out-of-sample verdict, for a caller that picks among them to correct."""
-        return tuple(fold.outside for fold in self.folds)
 
 
 def cut(window: Cell, bars: Sequence[Bar], folds: int) -> tuple[tuple[Cell, Cell], ...]:
