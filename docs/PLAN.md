@@ -3577,7 +3577,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       every call and `rows` (:63) calls `get` per cell. Root: `compact` and `rows` hold one open handle and seek it per
       offset; `get` keeps its single read.
       {id: rungs-kept-one-open; files: lab/ladder_kept.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_compacting_the_results_file_opens_it_once_whatever_the_cells}
-- [ ] Set 2's line names the day, code and run of the transfer study it tells, and refuses a study with no stamp, so a
+- [x] Set 2's line names the day, code and run of the transfer study it tells, and refuses a study with no stamp, so a
       stale study is never told again as today's (STATUS RUNGS found, not fixed, Transfer #2358):
       lab/ladder_set_transfer.py:16-33 reads `rows`, `label`, `fits`, `bare` and `lines`, never `made` or `run`, though
       `transfer.dated` (transfer.py:183-189) writes them. Root: `transferred` reads the study's `made` and `run`, puts
