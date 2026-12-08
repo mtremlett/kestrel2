@@ -164,3 +164,14 @@ def test_the_month_end_command_puts_its_line_from_january_1901_in_the_store(
     }
     again = universe_history.main(["monthend", str(given)], tmp_path)
     assert again == f"{symbol}: 0 months added, 2 held, 1901-01-01 to 1901-02-01"
+
+
+def test_the_month_end_price_command_puts_the_index_alone_in_the_store(tmp_path: Path) -> None:
+    given = tmp_path / "welch_goyal.csv"
+    rows = [f"{ym},6.10,0.24" for ym in (190012, 190101, 190102)]
+    given.write_text(chr(10).join(["yyyymm,Index,D12", *rows]), encoding="utf-8")
+    said = universe_history.main(["monthprice", str(given)], tmp_path)
+    symbol = shiller.MONTH_END_PRICE_LINE.symbol
+    assert said == f"{symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
+    held = bars.daily(tmp_path / bars.LIVE, shiller.MONTH_END_PRICE_LINE)
+    assert [b.close for b in held] == [Decimal("6.1000"), Decimal("6.1000")]

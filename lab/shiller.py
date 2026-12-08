@@ -6,8 +6,9 @@ the year's dividend, reinvested. A month is a flat bar (open = high = low = clos
 named by its first day in UTC. Shiller's prices are each month's AVERAGE close; the month-end
 line (`month_end`, Welch and Goyal's free monthly table: yyyymm, Index the month's LAST close, D12
 the year's dividends) is the same total return on the close a month-end rule judges (Faber), each
-bar likewise named by its month's first day though it holds that month's last close. Pure: text
-in, bars out; the file's fetch and its place in the store belong to the writer."""
+bar likewise named by its month's first day though it holds that month's last close; and its
+price line (`month_end_price`, the Index alone, no dividend), the level Faber's signal reads.
+Pure: text in, bars out; the file's fetch and its place in the store belong to the writer."""
 
 from __future__ import annotations
 
@@ -28,6 +29,10 @@ LINE = Line("SPXTR", "US", "USD", 1, underlying="S&P 500 total return", source="
 MONTH_END_LINE = Line(
     "SPXTRM", "US", "USD", 1, underlying="S&P 500 total return, month-end", source="Welch-Goyal"
 )
+#: The month-end level alone, no dividend: the price a month-end rule's signal reads (Faber).
+MONTH_END_PRICE_LINE = Line(
+    "SPXM", "US", "USD", 1, underlying="S&P 500 index, month-end", source="Welch-Goyal"
+)
 _TENTHOUSANDTH = Decimal("0.0001")  #: the store keeps every price to a ten-thousandth
 
 
@@ -47,6 +52,13 @@ def month_end(text: str) -> list[Candle]:
     return _compounded(
         [(_month(r["yyyymm"]), r["Index"], r["D12"]) for r in rows], FROM_WELCH_GOYAL
     )
+
+
+def month_end_price(text: str) -> list[Candle]:
+    """The same table's month-end Index alone, no dividend, from January 1901 on; refused as
+    `month_end`'s are."""
+    rows = csv.DictReader(StringIO(text))
+    return _compounded([(_month(r["yyyymm"]), r["Index"], "0") for r in rows], FROM_WELCH_GOYAL)
 
 
 def _month(cell: str) -> date:

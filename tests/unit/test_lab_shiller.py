@@ -74,3 +74,10 @@ def test_a_month_end_bar_is_the_months_last_close_never_its_average() -> None:
 def test_a_month_end_gap_a_bad_price_or_a_late_start_is_refused(bad: str) -> None:
     with pytest.raises(ValueError):
         shiller.month_end(bad)
+
+
+def test_the_month_end_price_line_is_the_index_alone_never_its_dividends() -> None:
+    bars = shiller.month_end_price(MONTH_END)
+    assert [b.close for b in bars] == [Decimal("6.4000"), Decimal("6.2000"), Decimal("6.3000")]
+    assert [b.start for b in bars] == [b.start for b in shiller.month_end(MONTH_END)]
+    assert shiller.MONTH_END_PRICE_LINE.symbol not in {shiller.MONTH_END_LINE.symbol, "SPXTR"}
