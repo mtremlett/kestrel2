@@ -2305,7 +2305,7 @@ his PC with the desk's own client id (222), never 4001.
       the real side's fill of that buy, as it is given the real stop's price, and fills that many (13:16 the same on a
       stop: IB1T's sold 50 of 12,828 in 30 s, the pretend all). Gate, written first:
       a planted real part fill (a buy's and a stop's) and its withdrawn rest make both sides name the same shares at each step
-      {id: paper-conformance-part-fill; after: paper-conformance-unpriced; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend}
+      {id: paper-conformance-part-fill; after: paper-conformance-unpriced; files: desk/conformance_parts.py, tests/unit/test_conformance.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend}
 
 - [x] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
       `order_times` writes `order_times.csv` but nothing reads it, so slippage cannot price a fill at its own
