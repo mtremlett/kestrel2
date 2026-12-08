@@ -12,8 +12,18 @@ from decimal import Decimal
 
 from desk import venues
 
-#: The coarser intraday timeframes and their length in minutes.
-MINUTES = {"2m": 2, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "2h": 120, "4h": 240}
+#: The intraday timeframes the store holds and their length in minutes: the one table of them.
+MINUTES = {
+    "1m": 1,
+    "2m": 2,
+    "5m": 5,
+    "10m": 10,
+    "15m": 15,
+    "30m": 30,
+    "1h": 60,
+    "2h": 120,
+    "4h": 240,
+}
 
 
 @dataclass(frozen=True)
@@ -45,7 +55,9 @@ def _built(group: list[Candle], start: datetime, source: str) -> Candle:
 def rollup(venue: str, candles: list[Candle], timeframe: str, base: str = "1m") -> list[Candle]:
     """The venue's candles of the finer timeframe base, as bars of timeframe: only those
     whose whole interval lies in one session and is held bar by bar; a gap leaves it out."""
-    length, step = MINUTES[timeframe], MINUTES.get(base, 1)
+    if timeframe not in MINUTES or base not in MINUTES:
+        raise ValueError(f"{timeframe} bars cannot be built from {base} bars: not in {[*MINUTES]}")
+    length, step = MINUTES[timeframe], MINUTES[base]
     if length % step or length <= step:
         raise ValueError(f"{timeframe} bars cannot be built from {base} bars")
     groups: dict[datetime, list[Candle]] = {}

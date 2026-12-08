@@ -1,11 +1,16 @@
 """The coverage contract: sessions against twice the longest lookback, parked lines score nothing,
-the desk's score is the mean and the parked share is capped."""
+the desk's score is the mean, the parked share is capped, and a line short at the broker counts
+the sessions its second source filled."""
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 
-from desk import coverage
+from desk import bars, coverage, quality, venues
+from desk.lines import LINES
+from desk.store import Bar
 
 
 def test_enough_history_is_twice_the_longest_lookback_and_parked_scores_nothing() -> None:
@@ -27,3 +32,18 @@ def test_desk_score_is_the_mean_and_the_parked_cap_binds() -> None:
 
 def test_the_lookback_is_the_longest_setting_the_grid_may_try() -> None:
     assert coverage.LOOKBACK == 250 and coverage.NEED == 500
+
+
+def test_a_line_short_in_the_store_is_covered_from_the_second_source(tmp_path: Path) -> None:
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    days = venues.sessions(spy.venue, date(2024, 1, 2), date(2026, 11, 16))[-coverage.NEED :]
+    price = Decimal(600)
+    path, flat = tmp_path / bars.LIVE, [Bar(d, price, price, price, price, 1000) for d in days]
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.days(spy, flat[-20:])  # the broker holds the last twenty sessions alone
+    assert quality.covered(path, [spy], datetime(2026, 11, 17, tzinfo=UTC))[0] == "coverage 0.02"
+    with bars.writing(path, bars.Source.BACKFILL) as held:
+        assert held.days(spy, flat) == coverage.NEED - 20  # the second source fills empty days only
+    assert bars.sources(path, spy, bars.DAILY) == {bars.Source.IBKR: 20, bars.Source.BACKFILL: 480}
+    said = quality.covered(path, [spy], datetime(2026, 11, 17, tzinfo=UTC))
+    assert said == (f"coverage {Decimal(coverage.NEED) / coverage.A_GATE:.2f}", True)

@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, goflat, halt
-from desk.broker import Pretend
+from desk import book, goflat, halt, placing
+from desk.broker import Broker, Pretend
 from desk.halt import OPERATOR, Stopped
-from desk.lines import LINES
-from desk.orders import Order, Settings
+from desk.lines import LINES, TRADED
+from desk.orders import Order, Sale, Settings
 from desk.store import Bar
 
 ROOM, FRI, MON = Settings(Decimal(100_000)), date(2026, 11, 13), date(2026, 11, 16)
@@ -63,3 +63,30 @@ def test_the_flag_also_asks_the_broker_to_cancel_working_buys(tmp_path: Path) ->
     (tmp_path / goflat.FLAG).touch()
     goflat.step(tmp_path, broker, ROOM, NOON)
     assert broker.asked == 1
+
+
+def test_go_flat_sells_every_other_line_when_one_line_cannot_be_sold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gone, wary, sold = three = [x for x in TRADED if x.venue == "LSE" and x.currency == "GBP"][:3]
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (FRI, MON))
+    broker, send = Pretend(dict.fromkeys(three, bars), {}), book.send
+    broker.open(FRI)
+    for x in three:
+        order = Order(f"{FRI:%Y%m%d}-t-{x.symbol}", x, 10, Decimal(50), Decimal(1), Decimal(45))
+        send(tmp_path, broker, order, ROOM)
+    broker.open(MON)
+
+    def disagrees(root: Path, broker: Broker, order: Order | Sale, room: Settings) -> book.Sent:
+        if order.line == wary:
+            raise placing.Unprotected(f"{order.order_id}: the account does not agree")
+        return send(root, broker, order, room)
+
+    monkeypatch.setattr(book, "send", disagrees)
+    monkeypatch.setattr(goflat, "TRADED", tuple(x for x in TRADED if x != gone))
+    (tmp_path / goflat.FLAG).touch()
+    said = goflat.step(tmp_path, broker, ROOM, NOON)
+    assert book.positions(tmp_path) == {gone.symbol: 10, wary.symbol: 10}
+    assert f"{gone.symbol}: 10 shares held, not a traded line: not sold" in said
+    assert any("does not agree" in words for words in said)
+    assert any(f"goflat-{sold.symbol}: 10 of 10 shares sold" in words for words in said)

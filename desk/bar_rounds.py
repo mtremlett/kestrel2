@@ -25,6 +25,7 @@ from desk.orders import (
     strategy_of,
     zoo_level,
 )
+from desk.risk import Exposure
 from desk.rollup import Candle
 from desk.running_notes import (
     DAY,
@@ -111,7 +112,8 @@ def _rule_round(
     placed: list[book.Sent],
 ) -> list[str]:
     """One rule's orders at the bar, each said, the book read afresh. A zoo rule decides on the
-    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds. An order
+    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds; the desk's
+    buy meets the daily one's underlying and correlation caps (day._watch). An order
     the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
@@ -136,7 +138,10 @@ def _rule_round(
             continue
         new = broker.report(order.order_id) is None
         stand = day.standing(root, today, machine)
-        sent = day._send(root, broker, order, room, None, stand, round_=placed)
+        caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+        if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+            caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+        sent = day._send(root, broker, order, room, None, stand, *caps, round_=placed)
         placed += [sent] * new
         tag = f" ({MACHINERY})" * machine
         said.append(f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}")
@@ -176,18 +181,21 @@ def _order(
     held: Mapping[str, int],
     candles: Sequence[Candle] = (),
 ) -> Order | Sale | str:
-    """An intraday decision's order, under its bar's id; or, of a buy refused, why. A zoo buy rests
+    """An intraday decision's order, under its bar's id; or, of a buy refused, why (its line's
+    currency with no rate in pounds today among them, before sizing). A zoo buy rests
     2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, held[d.symbol], session=today)
     if no := day.refusal(desk.root, oid, line, held):  #: the daily buy's own refusals
         return no[0]
+    if (rate := desk.rates(today).get(line.currency)) is None:  #: as the daily round's Fault
+        return f"{oid}: not sent, no rate in pounds for {line.currency} today"
     buy, mine = Decision(d.strategy, d.symbol, today, d.action), book.side(desk.root, held, oid)
     level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
     try:
         return replace(
-            size(buy, line, close, desk.rates(today)[line.currency], room, mine, level=level),
+            size(buy, line, close, rate, room, mine, level=level),
             order_id=oid,
         )
     except Refused as refused:

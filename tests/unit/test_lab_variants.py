@@ -157,11 +157,15 @@ def _hold(made: tuple[variants.Variant, ...]) -> int:
 
 #: Each ranged row's bound in variants held, each on every golden series (6,160 bars): the desk
 #: steps it may take, counted, never a clock (rungs-variants-per-row, coordinator 743). A row not
-#: named holds at most EACH; all rows at most BOOK_HELD (744 on 6 Dec, 57 s on the PC, 87 s GitHub).
+#: named holds at most EACH, a row of three its three; all at most BOOK_HELD (744 on 6 Dec, 57 s
+#: on the PC, 87 s GitHub; 762 on 8 Dec with KELTNER_BREAKOUT; 816 with CCI_TREND and
+#: EMA_DISTANCE_REVERT, their 18 variants 3 s of the book's 110 s on the busy PC).
 HELD = {"donchian_channel_breakout": 12, "connors_percent_b": 27, "ema_cross": 55}
 HELD |= {"triple_ema_stack": 165, "price_vs_ema_vs_time": 11, "ema_pullback_reclaim": 135}
 HELD |= {"rsi_trend_50": 33, "rsi_momentum_ema": 135, "donchian_breakout": 27}
-EACH, BOOK_HELD, BARS = 9, 800, sum(len(bars) for bars in _series().values())
+HELD |= dict.fromkeys(("weinstein_stage", "faber_tactical", "dual_momentum"), 3)
+HELD |= dict.fromkeys(("demark_sequential", "darvas_box", "mansfield_rs_momentum"), 3)
+EACH, BOOK_HELD, BARS = 9, 816, sum(len(bars) for bars in _series().values())
 
 
 def _ranged(book: dict[str, dict[str, object]]) -> list[str]:

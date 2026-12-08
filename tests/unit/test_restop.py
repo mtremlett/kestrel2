@@ -137,7 +137,7 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     broker.sides.return_value = [[("A", 5)], []]
     flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
     up = [*flat, Bar(DAYS[22], Decimal(10), Decimal(11), Decimal(10), Decimal(11), 10**7)]
-    trail = Decimal(11) - 3 * Decimal("1") / 22  #: one true range of 1 in the last 22
+    trail = Decimal("10.8636")  #: 11 less 3 x one true range of 1 in 22, floored to the grid
     assert restop.move(tmp_path, broker, [LINE], {LINE: up}) == {"A": trail}
     assert book.levels(tmp_path)["d-rule-1-stop"] == trail
     down = [*up, Bar(date(2025, 3, 3), *(Decimal(9),) * 4, 10**7)]

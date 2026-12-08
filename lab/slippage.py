@@ -1,15 +1,19 @@
-"""slippage - WHAT THE PAPER BROKER'S FILLS COST AGAINST THE BAR'S CLOSE, BESIDE THE MODEL (Q2).
+"""slippage - WHAT THE PAPER BROKER'S FILLS COST AGAINST THE MARKET AT THEIR MOMENT, BESIDE THE
+MODEL (Q2).
 
 `orders.charges` ASSUMES half the spread and the slippage of each leg. This reads the desk's
-ledger of real paper fills and measures what each lost against the close of the session it was
-made in: a purchase's price over the close, a sale's close over its price, less one, so that a
-positive figure is a cost. Beside it, per line, the model's charge for the same legs (the one
-cost model, at the same prices), and the gap. Only the model's spread and slippage are set
-beside it: the close is no commission.
+ledger of real paper fills and measures what each lost against the market's price at the moment
+it was made: the open of the store's five-minute bar holding its order's first fill moment
+(`order_times.first_fills`, joined on the fill's order id), never the day's close, whose move
+after the fill swamps the cost. A purchase's price over that price, a sale's that price over its
+price, less one, so that a positive figure is a cost. Beside it, per line, the model's charge for
+the same legs (the one cost model, at the same prices), and the gap. Only the model's spread and
+slippage are set beside it: the market's price is no commission.
 
-A fill of a symbol the desk has no line for is refused; a fill whose session has no bar yet is
-counted as waiting, never dropped silently. Prints one line per line and a line of counts.
-    python -m lab.slippage            reads KESTREL2_DATA's ledger and daily database
+A fill of a symbol the desk has no line for is refused; an order with no kept fill moment is
+named and left out, never given one; a fill whose moment has no bar yet is counted as waiting,
+never dropped silently. Prints one line per line and a line of counts.
+    python -m lab.slippage            reads KESTREL2_DATA's ledger, fill times and five-minute bars
 """
 
 from __future__ import annotations
@@ -19,15 +23,15 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, keeper, orders
+from desk import bars, book, keeper, order_times, orders
 from desk.broker import Fill
 from desk.lines import LINES, Line
-from desk.store import Bar
 
-Bars = Callable[[Line], Sequence[Bar]]
+Prices = Callable[[Line, datetime], Decimal | None]  #: the market's price at a moment, if held
 
 
 @dataclass(frozen=True)
@@ -46,9 +50,9 @@ class Slip:
         return self.measured - self.model
 
 
-def slip(fill: Fill, close: Decimal) -> Decimal:
-    """What one fill lost against the close, as a part of its price; positive is a cost."""
-    return fill.price / close - 1 if fill.quantity > 0 else 1 - fill.price / close
+def slip(fill: Fill, market: Decimal) -> Decimal:
+    """What one fill lost against the market's price, as a part of it; positive is a cost."""
+    return fill.price / market - 1 if fill.quantity > 0 else 1 - fill.price / market
 
 
 def charge(line: Line, fill: Fill) -> Decimal:
@@ -59,20 +63,26 @@ def charge(line: Line, fill: Fill) -> Decimal:
     return (got.spread + got.slippage) / (shares * fill.price)
 
 
-def measure(fills: Sequence[Fill], bars: Bars) -> tuple[tuple[Slip, ...], int]:
-    """Each line's slip beside the model's, in the lines' order, and the fills waiting for a bar."""
+def measure(
+    fills: Sequence[Fill], moments: Mapping[str, datetime], prices: Prices
+) -> tuple[tuple[Slip, ...], int, tuple[str, ...]]:
+    """Each line's slip beside the model's, in the lines' order, the fills waiting for a bar, and
+    the orders with no kept fill moment in moments (by order id), named and left out."""
     by_symbol = {line.symbol: line for line in LINES}
     found: dict[Line, list[tuple[Decimal, Decimal]]] = defaultdict(list)
-    waiting = 0
+    waiting, untimed = 0, dict[str, None]()
     for fill in fills:
         if fill.symbol not in by_symbol:
             raise ValueError(f"fill {fill.execution_id}: no line for {fill.symbol}")
         line = by_symbol[fill.symbol]
-        close = {bar.day: bar.close for bar in bars(line)}.get(fill.day)
-        if close is None:
+        if fill.order_id not in moments:
+            untimed[fill.order_id] = None
+            continue
+        market = prices(line, moments[fill.order_id])
+        if market is None:
             waiting += 1
             continue
-        found[line].append((slip(fill, close), charge(line, fill)))
+        found[line].append((slip(fill, market), charge(line, fill)))
     rows = tuple(
         Slip(
             line,
@@ -83,7 +93,7 @@ def measure(fills: Sequence[Fill], bars: Bars) -> tuple[tuple[Slip, ...], int]:
         )
         for line, pairs in sorted(found.items(), key=lambda item: LINES.index(item[0]))
     )
-    return rows, waiting
+    return rows, waiting, tuple(untimed)
 
 
 def spread(rows: Sequence[Slip]) -> tuple[Decimal, Decimal] | None:
@@ -97,10 +107,11 @@ def spread(rows: Sequence[Slip]) -> tuple[Decimal, Decimal] | None:
     return spread_, spread_ / Decimal(len(gaps)).sqrt()
 
 
-def report(rows: Sequence[Slip], waiting: int) -> str:
+def report(rows: Sequence[Slip], waiting: int, untimed: Sequence[str] = ()) -> str:
     """One line per line, in per cent of value, the line of counts, and every fill's mean slip
     beside the model's (each line weighed by its count of fills, not by value), after the gap's
-    spread and standard error: the figure set in DECISIONS, said even when no fill was measured."""
+    spread and standard error: the figure set in DECISIONS, said even when no fill was measured.
+    The orders left out for want of a kept fill moment are named after the counts."""
     cent = Decimal(100)
     lines = [
         f"{r.line.symbol}: {r.fills} fills, measured {r.measured * cent:.4f}% "
@@ -109,6 +120,8 @@ def report(rows: Sequence[Slip], waiting: int) -> str:
     ]
     total = sum(r.fills for r in rows)
     lines.append(f"slippage: {total} fills on {len(rows)} lines, {waiting} waiting")
+    if untimed:
+        lines.append(f"no kept fill moment, left out: {', '.join(untimed)}")
     if not total:
         lines.append(f"all lines: no fill measured, {waiting} waiting")
     else:
@@ -124,10 +137,17 @@ def report(rows: Sequence[Slip], waiting: int) -> str:
     return "\n".join(lines)
 
 
-def stored(home: Path) -> Bars:
-    """A line's daily bars from the store's one daily database, read once per line."""
-    path = bars.files(home / keeper.HOT)[bars.DAILY]
-    return lambda line: bars.daily(path, line)
+def stored(home: Path) -> Prices:
+    """The market's price at a moment in UTC: the open of the store's five-minute bar holding it,
+    the first price of its five minutes, never one after them; None while that bar is not held."""
+    path = home / keeper.HOT
+
+    def price(line: Line, moment: datetime) -> Decimal | None:
+        start = moment.replace(minute=moment.minute // 5 * 5, second=0, microsecond=0)
+        held = bars.five(path, line, start, start + timedelta(minutes=5))
+        return held[0].open if held else None
+
+    return price
 
 
 def main(env: Mapping[str, str]) -> int:
@@ -135,8 +155,9 @@ def main(env: Mapping[str, str]) -> int:
     if not env.get("KESTREL2_DATA"):
         sys.exit("slippage: KESTREL2_DATA names no data folder, so there are no fills to read")
     home = Path(env["KESTREL2_DATA"])
-    fills = book.fills(home / "desk")
-    sys.stdout.write(report(*measure(fills, stored(home))) + "\n")
+    root = home / "desk"
+    measured = measure(book.fills(root), order_times.first_fills(root), stored(home))
+    sys.stdout.write(report(*measured) + "\n")
     return 0
 
 

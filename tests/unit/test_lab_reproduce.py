@@ -3,24 +3,31 @@ as the author counted, and set beside the figure the author printed."""
 
 from __future__ import annotations
 
+import importlib
+import operator
+import sys
 from collections import Counter
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from itertools import accumulate
 from typing import cast
 
 import pytest
 from test_lab_rung import _walk
 
-from desk import venues
+import lab
+from desk import lines, venues
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
+from desk.strategy import ARITHMETIC
 from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
+from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.published import Case, Published
-from lab.published_epon import EPONYMOUS_PUBLISHED
+from lab.published_epon import EPONYMOUS_PUBLISHED, TESTED
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
 from lab.rung import Answer
 
@@ -46,6 +53,19 @@ def _figure(fill: Fill, *stated: tuple[Measure, str, str]) -> Figure:
     numbers = tuple(Stated(m, Decimal(value), Decimal(within)) for m, value, within in stated)
     source = ("breakout_20_10", "a planted author", VUSA, DAYS[0], DAYS[-1])
     return Figure(*source, fill, numbers, Hand.AUTHOR)
+
+
+def _faber() -> tuple[Figure, tuple[Bar, ...]]:
+    """Faber's rule on a market of a bar a month from January 2020, each on its month's first
+    day: bought at December's 12 (the 11th month's close), sold at March 2021's 8, one trade."""
+    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
+    months = tuple(
+        replace(bar, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, bar in enumerate(closes)
+    )
+    first, last = months[0].day, months[-1].day
+    trades = (Stated(Measure.TRADES, Decimal(1), Decimal(0)),)
+    figure = ("faber_tactical", "Faber", shiller.LINE, first, last, Fill.CLOSE, trades, Hand.AUTHOR)
+    return Figure(*figure, monthly=True), months
 
 
 AT_CLOSE = (
@@ -159,21 +179,7 @@ def test_nothing_is_called_a_reproduction_that_could_not_be_one(
     assert replace(figure, strategy="faber_tactical").strategy  #: an eponymous rule is on file
     #: a market of a bar a month (Faber's, R-RUNGS-56): its calendar is every month, each bar on
     #: its first day; a month with no bar is refused by its date, and so is a daily reading of it
-    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
-    months = tuple(
-        replace(bar, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, bar in enumerate(closes)
-    )
-    faber = Figure(
-        "faber_tactical",
-        "Faber",
-        shiller.LINE,
-        months[0].day,
-        months[-1].day,
-        Fill.CLOSE,
-        (Stated(Measure.TRADES, Decimal(1), Decimal(0)),),
-        Hand.AUTHOR,
-        monthly=True,
-    )
+    faber, months = _faber()
     assert reproduce.reproduce(faber, months).reproduced
     for unread, held, day in (
         (faber, months[:13] + months[14:], months[13].day),
@@ -287,9 +293,12 @@ def test_a_rule_with_no_figure_is_judged_on_determinism_and_a_planted_coin_fails
     assert f"another verdict, {len(first.trades) - 1} trades" in why
 
 
-def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism() -> None:
+def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     #: the blind review's finding (26 Nov): determinism stands in only where no author's test
     #: binds; Faber's binds (`published_epon.TESTED`), so with no figure on file it stays UNRUN
+    monkeypatch.setattr(reproduce, "FIGURES", ())
     isf = next(line for line in LINES if line.symbol == "ISF")
     own = _walk(3, 0.004, 0.004, days=3100)[-2400:]
     c = Cell("faber_tactical", isf, own[0].day, own[-1].day)
@@ -305,3 +314,99 @@ def test_a_cell_counts_behind_an_authors_result_only_when_it_reproduced_one() ->
     for row in (determined, made):
         ladder_parts._count(tally, cast(verdict.Row, row), None)
     assert (tally["every"], tally["behind"]) == (2, 1)
+
+
+def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None:
+    #: Faber's cash earned bills (R-RUNGS-57): a month out of the market grows the pound by a
+    #: twelfth of that month's rate, read from the one bills line; a month in it, by the market
+    #: alone. Month n's rate planted at n% a year: bar n, dated month n's first day, is its last
+    #: close, so the cash held to it is held through month n: out to each close to December's,
+    #: and from March's to April's
+    faber, months = _faber()
+    cagr = replace(faber, stated=(Stated(Measure.CAGR, Decimal(0), Decimal(999)),))
+    rates = tuple(replace(bar, close=Decimal(n)) for n, bar in enumerate(months))
+    with localcontext(ARITHMETIC):
+        level = Decimal(8) / 12
+        for n in (*range(1, 12), 15):  #: each step to bar n's close out of the market
+            level *= 1 + Decimal(n) / 1200
+        grown = 100 * (level ** (Decimal("365.25") / 456) - 1)  #: 456 days, January to April
+        (idle,) = reproduce.reproduce(cagr, months).found  #: no cash line: cash earns nothing
+        (paid,) = reproduce.reproduce(replace(cagr, cash=RATE_LINE), months, cash=rates).found
+    assert round(idle.measured, 4) == Decimal("-27.7308")  #: 8/12 a year at nothing
+    assert round(paid.measured, 12) == round(grown, 12) and paid.measured > idle.measured
+    #: a month the bills line lacks is refused by its name, never taken as nothing; cash bars
+    #: with no cash line named, or a cash line with none handed, or another line, are refused
+    with pytest.raises(ValueError, match="no rate for May 2020"):
+        reproduce.reproduce(replace(cagr, cash=RATE_LINE), months, cash=rates[:4] + rates[5:])
+    for wrong, cash, why in (
+        (cagr, rates, "cash"),
+        (replace(cagr, cash=RATE_LINE), (), "cash"),
+        (replace(cagr, cash=RATE_LINE), rates + rates[:1], "a month twice"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            reproduce.reproduce(wrong, months, cash=cash)
+    with pytest.raises(ValueError, match=f"{shiller.LINE.symbol} is not the bills line"):
+        reproduce.reproduce(replace(cagr, cash=shiller.LINE), months, cash=rates)
+    #: a market of a bar a day: each day after a close, to the next close's, earns its own
+    #: month's share. From 31 January's close, 3 February's is three February days, none of
+    #: January's; at a hundredth a day, three steps of three days out of the market and nine of one
+    bars, days = _bars(), (date(2020, 1, 1), date(2020, 2, 1))
+    daily = replace(_figure(Fill.CLOSE, (Measure.CAGR, "0", "999")), start=DAYS[21])
+    (still,) = reproduce.reproduce(daily, bars).found
+    with localcontext(ARITHMETIC):
+        years = Decimal(19) / Decimal("365.25")  #: 31 January to 19 February
+        for jan, feb, grows in ((372, 0, 1), (0, 348, Decimal("1.03") ** 3 * Decimal("1.01") ** 9)):
+            month = tuple(
+                replace(bars[0], day=d, close=Decimal(c))
+                for d, c in zip(days, (jan, feb), strict=True)
+            )
+            (found,) = reproduce.reproduce(replace(daily, cash=RATE_LINE), bars, cash=month).found
+            ratio = ((100 + found.measured) / (100 + still.measured)) ** years
+            assert round(ratio, 12) == round(grows, 12), (jan, feb)
+
+
+def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it() -> None:
+    #: Faber's own (BT-15, R-RUNGS-37/38/56/57): month-end closes 1901 to 2012, never Shiller's
+    #: averages (O398), cash earning bills, each number word for word as `published_epon` has it
+    (faber,) = (kept for kept in reproduce.FIGURES if kept.strategy == "faber_tactical")
+    assert TESTED["faber_tactical"].page in faber.source and faber.hand is Hand.AUTHOR
+    told = (faber.line, faber.cash, faber.fill, faber.monthly, faber.start, faber.end)
+    assert told == (shiller.MONTH_END_LINE, RATE_LINE, Fill.CLOSE, True, *DAYS_1901_2012)
+    near = [(s.measure, f"{s.value}%", s.within) for s in faber.stated]
+    assert near == list(FABERS_NUMBERS)
+    assert all(said in TESTED["faber_tactical"].numbers for _, said, _ in near)
+    #: planted: ten months at 100, 400 up 1.1% a month, one month's fall, 390 down 0.1% out of
+    #: the market earning 4% a year, up again to the last month's 15% fall, sold: 10.24% a year,
+    #: 70.09% invested, the fall the drawdown: 42.24% met, 45.23% just in, 45.25% a hair out
+    for fall, met in (("0.5776", True), ("0.5477", True), ("0.5475", False)):
+        steps = (*["1"] * 9, *["1.011"] * 400, fall, *["0.999"] * 390, *["1.011"] * 542, "0.85")
+        closes = accumulate(map(Decimal, steps), operator.mul, initial=Decimal(100))
+        bars = Case("", tuple(closes), ()).bars()
+        months = [replace(b, day=date(1901 + n // 12, n % 12 + 1, 1)) for n, b in enumerate(bars)]
+        rates = tuple(replace(bar, close=Decimal(4)) for bar in months)
+        made = reproduce.reproduce(faber, months, cash=rates)
+        assert made.reproduced is met, (fall, [f.measured for f in made.found])
+    out = [Decimal(n) for n in "10.18 45.25 70.09".split()]  #: the hair out, its numbers named
+    assert [round(f.measured, 2) for f in made.found] == out
+
+
+DAYS_1901_2012 = (date(1901, 1, 1), date(2012, 12, 1))
+FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before any run
+    (Measure.CAGR, "10.18%", Decimal("0.5")),
+    (Measure.DRAWDOWN, "42.24%", Decimal(3)),
+    (Measure.INVESTED, "70%", Decimal(5)),
+)
+
+
+def test_the_reproduction_finds_spy_held_only_among_the_reference_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SPY out of the traded lines, read as a reference series only, is still the market the power
+    study sets its baskets beside and Connors' figure's line, each imported afresh beside it."""
+    spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
+    monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
+    for name in ("power", "reproduce"):
+        monkeypatch.delitem(sys.modules, f"lab.{name}", raising=False)
+        monkeypatch.setattr(lab, name, getattr(lab, name, None), raising=False)  #: restored
+    assert spy == importlib.import_module("lab.power").BESIDE
+    assert spy == importlib.import_module("lab.reproduce").FIGURES[0].line

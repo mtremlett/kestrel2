@@ -98,9 +98,9 @@ def _held(path: Path, line: Line, span: str, now: datetime, since: datetime) -> 
     none if the store never held the span."""
     try:
         if span == "1d":
+            days = bars.daily(path, line, since=since.date())  # its days from since alone
             return [Candle(datetime.combine(b.day, time(), UTC), b.open, b.high, b.low, b.close,
-                           b.volume, "ibkr") for b in bars.daily(path, line)
-                    if b.day >= since.date()]  # fmt: skip
+                           b.volume, "ibkr") for b in days]  # fmt: skip
         got = bars.five(path, line, since, now) if span == "5m" else bars.timed(
             path, line, span, since, now)  # fmt: skip
     except LookupError:  # the store never held this span for the line: none to build from
@@ -124,7 +124,11 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
     """Build the line's 1h, 4h and weekly bars from the 30-minute and daily bars the database
     holds from since and add them: a bar already held, pulled or not, stays. Says how many
     landed."""
-    made = _made(path, line, now, since)
+    return _rolled(path, line, _made(path, line, now, since))
+
+
+def _rolled(path: Path, line: Line, made: Mapping[str, list[Candle]]) -> int:
+    """The bars made for the line added, a batch a round: how many landed."""
     landed = 0
     for source, frames in (
         (bars.Source.ROLLUP_1M, FROM_ONE),
@@ -148,8 +152,15 @@ def roll(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> int:
 def clashes(path: Path, line: Line, now: datetime, since: datetime = EPOCH) -> list[str]:
     """A fault for each bar built from since that a bar already held for its moment does not
     match in open, high, low or close (a pulled bar stays; the disagreement is recorded)."""
+    return _clashed(path, line, now, since, _made(path, line, now, since))
+
+
+def _clashed(
+    path: Path, line: Line, now: datetime, since: datetime, made: Mapping[str, list[Candle]]
+) -> list[str]:
+    """A fault for each bar made from since that the bar held for its moment differs from."""
     faults = []
-    for frame, candles in _made(path, line, now, since).items():
+    for frame, candles in made.items():
         try:
             got = bars.five(path, line, since, now) if frame == "5m" else bars.timed(
                 path, line, frame, since, now)  # fmt: skip
@@ -179,6 +190,18 @@ def _closing_split(line: Line, frame: str, built_: Candle, held_: Timed | Five) 
     )
 
 
+def green(path: Path, lines: Iterable[Line], now: datetime) -> tuple[int, list[str]]:
+    """THE GREENKEEPER'S PASS over the lines' whole histories: how many bars rolled, and the
+    faults. One line at a time (pattern 26, chat 507): its history read once, its faults told
+    and its bars rolled before the next line's read begins, so a writer waits one batch."""
+    rolled, faults = 0, []
+    for line in lines:
+        made = _made(path, line, now, EPOCH)
+        faults += _clashed(path, line, now, EPOCH, made)
+        rolled += _rolled(path, line, made)
+    return rolled, faults
+
+
 def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
     """The asks the database already holds bars of from the broker: what a pull has done."""
     done: set[Ask] = set()
@@ -195,22 +218,27 @@ def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
 
 def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     """THE COMMAND: `[ASKS]` (LIMIT unless said) of the asks not yet held are made of the broker
-    and written; says how many were made. Not in a desk round (exit 1, nothing sent)."""
+    and written; says how many were made, and names each line listed with no unit as a FAULT.
+    Not in a desk round (exit 1, nothing sent)."""
     path, limit = home / bars.LIVE, int(wanted[0]) if wanted else LIMIT
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
         listed = listing.kept(home, now, TRADED, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
-        lines = [line for line in TRADED if line.symbol in units]  # else its unit is unknown
+        lines = [line for line in TRADED if line.symbol in units]
+        unlisted = [
+            f"{u.line.symbol}: {u.reason}"
+            for u in listed.values()
+            if isinstance(u, listing.Unlisted)
+        ]
         asks = history.plan(lines, held(path, lines))
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit)
-        faults = [f for line in lines for f in clashes(path, line, now)]
-        rolled = sum(roll(path, line, now) for line in lines)
+        rolled, faults = green(path, lines, now)
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
-    sys.stderr.writelines(f"FAULT {f}\n" for f in faults)
+    sys.stderr.writelines(f"FAULT {f}\n" for f in unlisted + faults)
     sys.stdout.write(f"{made} asks made, {len(asks) - made} to go, {rolled} rolled\n")
     return 0
 

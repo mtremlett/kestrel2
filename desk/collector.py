@@ -33,6 +33,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from desk import bars
+from desk.bars_parts import named
 from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
@@ -69,6 +70,7 @@ class Source:
 
     name: str
     key: str
+    kind: str
     asks: Callable[[str, date], Iterator[tuple[str, str]]]
     read: Callable[[str, Any, date], Iterator[Fact]]
     parse: Callable[[bytes], Any] = field(
@@ -234,19 +236,26 @@ def _gnews_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
 
 
 SOURCES = (
-    Source("massive", "MASSIVE", _massive, _massive_read),
-    Source("tiingo", "TIINGO", _tiingo, _tiingo_read),
-    Source("eodhd", "EODHD", _eodhd, _eodhd_read),
-    Source("alphavantage", "ALPHAVANTAGE", _alpha, _alpha_read),
-    Source("fred", "FRED", _fred, _fred_read),
-    Source("bls", "BLS", _bls, _bls_read),
-    Source("eia", "EIA", _eia, _eia_read),
-    Source("bea", "BEA", _bea, _bea_read),
-    Source("finnhub", "FINNHUB", _earnings, _earnings_read),
-    Source("alphavantage-earnings", "ALPHAVANTAGE", _alpha_earnings, _alpha_earnings_read, _csv),
-    Source("finnhub-news", "FINNHUB", _finnhub_news, _finnhub_news_read),
-    Source("marketaux", "MARKETAUX", _marketaux, _marketaux_read),
-    Source("gnews", "GNEWS", _gnews, _gnews_read),
+    Source("massive", "MASSIVE", PRICE, _massive, _massive_read),
+    Source("tiingo", "TIINGO", PRICE, _tiingo, _tiingo_read),
+    Source("eodhd", "EODHD", PRICE, _eodhd, _eodhd_read),
+    Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read),
+    Source("fred", "FRED", MACRO, _fred, _fred_read),
+    Source("bls", "BLS", MACRO, _bls, _bls_read),
+    Source("eia", "EIA", MACRO, _eia, _eia_read),
+    Source("bea", "BEA", MACRO, _bea, _bea_read),
+    Source("finnhub", "FINNHUB", EARNINGS, _earnings, _earnings_read),
+    Source(
+        "alphavantage-earnings",
+        "ALPHAVANTAGE",
+        EARNINGS,
+        _alpha_earnings,
+        _alpha_earnings_read,
+        _csv,
+    ),
+    Source("finnhub-news", "FINNHUB", NEWS, _finnhub_news, _finnhub_news_read),
+    Source("marketaux", "MARKETAUX", NEWS, _marketaux, _marketaux_read),
+    Source("gnews", "GNEWS", NEWS, _gnews, _gnews_read),
 )
 NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
 
@@ -304,17 +313,22 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     failed: list[str] = []
     kept = 0
     told: list[tuple[str, Fact]] = []
-    with closing(sqlite3.connect(root / bars.HISTORY, timeout=bars.WAIT)) as store:
-        for table in SCHEMA:
-            store.execute(table)
+    file = root / bars.HISTORY  # a wait for its lock ends in StoreWait: who, which, how long
+    with closing(sqlite3.connect(file, timeout=bars.WAIT)) as store:
+        with named(file, bars.WAIT):  # held at the start: loud, and nothing is asked or kept
+            for table in SCHEMA:
+                store.execute(table)
         for source in SOURCES:
             key = env.get(f"{source.key}_API_KEY")
             if not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
             try:
-                told += _keep(store, source, day, key, ask, at)
+                with named(file, bars.WAIT):  # one namer per wait, never one inside another
+                    told += _keep(store, source, day, key, ask, at)
                 kept += 1
+            except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
+                failed.append(f"{source.name}: {wait}")
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
             except (
@@ -330,6 +344,28 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     failed.extend(_disagreements(told))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
+
+
+def known(root: Path, symbol: str, moment: datetime) -> tuple[date, ...]:
+    """The line's earnings dates as the collector knew them at a moment (BIC-06): its raw answers
+    fetched at or before then, re-read through each source's own read; a later one never seen."""
+    if moment.tzinfo is None:
+        raise ValueError(f"a moment in no time zone: {moment}")
+    by_name = {source.name: source for source in SOURCES if source.kind == EARNINGS}
+    marks = ",".join("?" * len(by_name))  # only marks enter the text; the names are bound
+    address = (root / bars.HISTORY).as_uri() + "?mode=ro"  # read only: a missing store is loud
+    with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
+        rows = store.execute(  # one UTC isoformat both sides, so the text orders as the time
+            f"SELECT source, subject, fetched, body FROM raw WHERE source IN ({marks})"  # noqa: S608 marks only
+            " AND fetched <= ?",
+            (*by_name, moment.astimezone(UTC).isoformat()),
+        ).fetchall()
+    told: set[str] = set()
+    for name, subject, fetched, body in rows:
+        source, day = by_name[name], _last_session(datetime.fromisoformat(fetched))
+        facts = source.read(subject, source.parse(body), day)
+        told |= {fact.at for fact in facts if fact.subject == symbol}
+    return tuple(sorted(date.fromisoformat(at) for at in told))
 
 
 if __name__ == "__main__":

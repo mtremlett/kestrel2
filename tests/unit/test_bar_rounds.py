@@ -233,3 +233,40 @@ def test_a_zoo_buy_is_refused_by_name_while_a_zoo_line_held_has_no_rate(
     order = Order("20251111-zoo_in-Y", gbp, 1, *map(Decimal, (50, 1, 45)))
     why = day._zoo_full(tmp_path, order, {"GBP": Decimal(1)})
     assert why is not None and "no rate in pounds for USD" in why
+
+
+def test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the_others_trade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dollar line on a day the dollar has no rate in pounds is refused by name, as the daily
+    round's Fault (#3136, pattern 20); the venue's other line still trades, never a KeyError."""
+    desk, at = _desk(tmp_path, Mock(return_value={"GBP": Decimal(1)}))[0], MON
+    usd, sent = Line("Z", "LSE", "USD", 1), Mock(return_value=book.Sent("VUAG", 1, None, None))
+    buys = [intraday.IntradayDecision("zoo_flip", s, at, Action.BUY) for s in ("Z", "VUAG")]
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, YARDSTICK))
+    bar = [Mock(close=Decimal(40))]
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(("Z", "VUAG"), bar))
+    monkeypatch.setattr(intraday, "today", lambda *_: buys)
+    monkeypatch.setattr(day, "_send", sent)
+    words = bar_rounds._rule_round(desk, Mock(), "LSE", at, "zoo_flip", _Flip, [])
+    assert "no rate in pounds for USD today" in words[0] and "VUAG" in words[1], words
+    assert [c.args[2].line for c in sent.call_args_list] == [YARDSTICK]
+
+
+def test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Q4 (R-PAPER-36): the desk's intraday buy meets the daily one's exposure and correlation
+    caps; VUAG moves day for day with the IITU held, so the gate refuses it before the broker."""
+    desk, at = _desk(tmp_path, IITU=FLAT_)[0], venues.hours("LSE", MON.date()).open
+    kill.drill(tmp_path, at)
+    book._record(tmp_path, [Fill("i.1", "20261113-flip-IITU", "IITU", 5, Decimal(40), MON.date())])
+    buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=Decimal(40))]})
+    monkeypatch.setattr(intraday, "today", lambda *_: [buy])
+    broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(MON.date())
+    words = bar_rounds._rule_round(desk, broker, "LSE", at, "flip", _Flip, [])  # type: ignore[arg-type]
+    assert len(words) == 1 and "correlated 1.00 with held IITU" in words[0], words
+    assert "VUAG" not in book.positions(tmp_path)

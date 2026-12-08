@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tracemalloc
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -13,7 +14,7 @@ from test_lab_rung import AAPL, FREE, POUND, SHAPE, TEN_K, _bars, _walk
 
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, folds, ladder_preflight, luck, rung
+from lab import cell, folds, ladder_preflight, rung
 from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Folded
 from lab.rung import Answer, Priced, Verdict
@@ -21,6 +22,7 @@ from lab.rung import Answer, Priced, Verdict
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
 
 EDGE = 0.012
+CEILING = 2_200_000  #: bytes: a rule's pool, whatever its line count
 
 
 def _window(bars: Sequence[Bar]) -> Cell:
@@ -68,7 +70,7 @@ def test_a_window_is_cut_into_equal_parts_and_a_trade_across_a_boundary_is_in_ne
     assert all(fold.inside.trades == fold.outside.trades == () for fold in split.folds)
 
 
-def test_an_edge_passes_every_fold_a_dead_one_is_caught_and_each_fold_is_a_luck_trial() -> None:
+def test_an_edge_passes_every_fold_and_a_dead_one_is_caught() -> None:
     for seed in range(3):
         alive, none = _judge(_walk(seed, EDGE, EDGE, EDGE)), _judge(_walk(seed, 0, 0, 0))
         assert alive.passed and all(f.inside.passed and f.outside.passed for f in alive.folds)
@@ -85,10 +87,11 @@ def test_an_edge_passes_every_fold_a_dead_one_is_caught_and_each_fold_is_a_luck_
         gap = _judge(_walk(seed, EDGE, 0, EDGE))  #: one bad fold in the middle fails it
         assert not gap.passed and gap.worst is gap.folds[0] and gap.folds[1].outside.passed
         assert gap.folds[1].inside.passed, "and its in-sample alone would not have said so"
-        #: each fold is a luck trial, four here, and the living edge's folds all survive luck
-        assert alive.trials == tuple(f.outside for f in alive.folds) and len(alive.trials) == 2
-        judged = luck.correct([*alive.trials, *died.trials], 0)
-        assert [(j.trials, j.passed) for j in judged] == [(4, True)] * 3 + [(4, False)], seed
+
+
+def test_a_folded_window_hands_the_luck_rung_no_trials() -> None:
+    folded = _judge(_walk(0, EDGE, EDGE, EDGE))  #: a fold is never a trial: nothing is picked
+    assert folded.passed and not hasattr(folded, "trials"), "the luck rung is handed none"
 
 
 def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_lowest() -> None:
@@ -167,3 +170,22 @@ def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None
     young = walk[400:]  #: from 2011: its years too few once AAPL is left out, and AAPL named
     with pytest.raises(ValueError, match=f"no 2 whole years of history to fold; {left}$"):
         folds.pool([(_window(young), young), usd], TEN_K, holed, 2)
+
+
+def test_a_rules_pool_peaks_the_same_whatever_its_line_count() -> None:
+    """O360: clenow_momentum's 1,079 lines, each marked a Decimal a day at once, held 16.9 GB;
+    each line's marks are summed into its years and let go before the next is judged."""
+    walk = _walk(2, EDGE, days=1500)  #: 2010 to 8 February 2014: 2011 to 2013 the folds
+    one = (_window(walk), walk)
+    folds.pool([one], TEN_K, POUND, 3)  #: caches filled
+    peaks, pooled = [], []
+    for count in (2, 12):
+        tracemalloc.start()
+        pooled.append(folds.pool([one] * count, TEN_K, POUND, 3))
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    assert peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
+    pinned = [(2011, 12, 60, "2.178495", "4.789796"), (2012, 12, 36, "3.852915", "5.078729")]
+    pinned.append((2013, 12, 36, "4.195445", "6.361133"))  #: the frame's own figures, unchanged
+    got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}") for y in pooled[1].years]
+    assert got == pinned and pooled[1].answer is Answer.PASS and pooled[0].answer is Answer.THIN

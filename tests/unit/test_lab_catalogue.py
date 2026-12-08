@@ -53,6 +53,8 @@ PINNED: dict[str, str] = {
     "bll_moving_average": "4fab7fe6f28a97c1",
     "bll_range_break": "a12800c338d9dabb",
     "bollinger_squeeze": "17ee5331ac438f40",
+    "cci_mean_revert": "add178c2b54e9a4b",
+    "cci_trend": "1751a2f194f87683",
     "clenow_momentum": "445d61ba0c4fa625",
     "connors_double_7": "024d7ff4fd3d7a03",
     "connors_percent_b": "c0a6ebcfcd27e3f4",
@@ -67,13 +69,17 @@ PINNED: dict[str, str] = {
     "dual_momentum": "2553c4ba7cffd393",
     "ema_pullback_reclaim": "56d07c90f1632f4d",
     "ema_cross": "a55efe7b2b9a83b8",
+    "ema_distance_revert": "29779dbaa882d034",
     "faber_tactical": "e3e740cd7dc9a946",
     "kell_breakout": "6524f0498454f29a",
+    "keltner_breakout": "fbba47faa19282c8",
     "keltner_channel_trend": "740e0378cdb11415",
+    "macd_zero_cross": "adf48df437d2ee9e",
     "mansfield_rs_momentum": "91df48c7a44471e5",
     "minervini_breakout": "89b5f189c037b8a0",
     "price_vs_ema_vs_time": "d0e0e5be31fe2e71",
     "raschke_swing": "a90ea8d722dbccf4",
+    "rsi_mean_revert": "9fa62e65a57f2f91",
     "rsi_momentum_ema": "463765bc097330a3",
     "rsi_trend_50": "ef1c8ac7e9b5c824",
     "super_trend": "86bdc1836ffa17bd",
@@ -137,9 +143,9 @@ HIS_TREND = (
 )
 
 
-#: His breakout rows; KELTNER_BREAKOUT waits for a block of an average plus `mult` true ranges
-#: and BB_SQUEEZE_BREAKOUT's k for a `k` on its block, both in `lab.blocks`' one list.
-HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout", "super_trend")
+HIS_BREAKOUT = ("donchian_breakout", "keltner_breakout", "bb_squeeze_breakout", "super_trend")
+#: His band widths, in deviations (the squeeze) and average true ranges (Keltner)
+HIS_WIDTHS = (Decimal("1.5"), Decimal(2), Decimal("2.5"))
 
 
 def test_his_six_trend_rows_trade_their_cases() -> None:
@@ -148,10 +154,45 @@ def test_his_six_trend_rows_trade_their_cases() -> None:
     _his_rows_trade(HIS_TREND)
 
 
-def test_his_breakout_rows_trade_their_cases() -> None:
-    """His breakout rows trade their cases, beside the published rules, never one of them."""
+def test_his_four_breakout_rows_trade_their_cases() -> None:
+    """His four breakout rows trade their cases, beside the published rules, never one of them;
+    the squeeze's band and Keltner's ranges over his widths, in deviations and true ranges."""
+    assert len(HIS_BREAKOUT) == 4
     _his_rows_trade(HIS_BREAKOUT)
     assert not set(HIS_BREAKOUT) & (set(RULES) | set(ladder_epon.eponymous()))
+    squeeze = Spec.parse({"name": "bb_squeeze_breakout", **BOOK["bb_squeeze_breakout"]}).ranges
+    keltner = Spec.parse({"name": "keltner_breakout", **BOOK["keltner_breakout"]}).ranges
+    assert squeeze[("entry", "k")] == keltner[("entry", "mult")] == HIS_WIDTHS
+
+
+HIS_MACD_CCI = ("macd_zero_cross", "cci_trend", "cci_mean_revert", "ema_distance_revert")
+
+
+def test_his_macd_and_cci_rows_trade_their_cases() -> None:
+    """His MACD, CCI and distance rows trade their cases, never a published rule: the CCI buys
+    under minus 100 to 150 and sells over 50 to 100, or buys crossing over 50 to 100; the close
+    buys 0.5 to 1.5 per cent under its average, his distances at their ends."""
+    _his_rows_trade(HIS_MACD_CCI)
+    assert not set(HIS_MACD_CCI) & (set(RULES) | set(ladder_epon.eponymous()))
+    trend, cci, off = (Spec.parse({"name": n, **BOOK[n]}).ranges for n in HIS_MACD_CCI[1:])
+    assert cci[("entry", "level")] == (100, 125, 150) and cci[("exit", "level")] == (50, 75, 100)
+    assert trend[("entry", "level")] == (50, 75, 100)
+    assert off[("entry", "pct")] == (Decimal("0.5"), Decimal(1), Decimal("1.5"))
+
+
+#: His mean-revert rows the variants test's book (BOOK_HELD) holds room for; six wait on more
+HIS_REVERT = ("rsi_mean_revert",)
+
+
+def test_his_mean_revert_rows_trade_their_cases() -> None:
+    """His mean-revert rows trade their cases, never a published rule; RSI_MEAN_REVERT buys at
+    or under 20 to 35 and sells over 65 to 80, his levels at its ends, out on a close under
+    the trend average its buy was over."""
+    _his_rows_trade(HIS_REVERT)
+    assert not set(HIS_REVERT) & (set(RULES) | set(ladder_epon.eponymous()))
+    rsi = Spec.parse({"name": "rsi_mean_revert", **BOOK["rsi_mean_revert"]})
+    levels = rsi.ranges[("entry", "pct")], rsi.ranges[("exit", "pct")]
+    assert levels == ((20, 27, 35), (65, 72, 80)) and rsi.params["stop"] == rsi.params["filter"]
 
 
 def _his_rows_trade(names: tuple[str, ...]) -> None:
