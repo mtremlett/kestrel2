@@ -1032,7 +1032,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       side, its opening buy's (`book._hold`), and the zoo's sale sells `held[symbol]`, the whole book's shares, which is
       why `day_zoo`'s buy is refused on any line the desk holds. Three ten-minute pieces, each its own file. Model: opus;
       a Fable blind review each (money path).)
-  - [ ] Per-side shares: `book.side` counts a line held by the desk and the zoo at once as each side's own shares
+  - [x] Per-side shares: `book.side` counts a line held by the desk and the zoo at once as each side's own shares
       (from each fill's side, a stop's sale on the side that left it), never the opening buy's side for all of them.
       {id: zoo-own-side-counts; files: desk/book.py, tests/unit/test_book_side.py; check: tests/unit/test_book_side.py::test_a_line_held_by_the_desk_and_the_zoo_counts_each_sides_own_shares}
   - [ ] The zoo's sale sells the zoo's shares only: a zoo rule's or stop's sale of a line the desk also holds is sized
