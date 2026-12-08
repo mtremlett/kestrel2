@@ -185,19 +185,42 @@ def _candles(fields: list[str], day: date, since: date) -> tuple[Candle, ...]:
     return tuple(found)
 
 
+class Unheard(TimeoutError):
+    """An ask that heard no bars and no refusal within its own wait: that line's fault, named."""
+
+
+Clock = Callable[[], float]  #: the seconds that pass while an ask is read
+
+
 def ask(
-    wire: BinaryIO, send: paper.Send, line: Line, day: date, since: date, timeframe: str = "1d"
+    wire: BinaryIO,
+    send: paper.Send,
+    line: Line,
+    day: date,
+    since: date,
+    timeframe: str = "1d",
+    clock: Clock = time.monotonic,
 ) -> Got:
     """One line's bars of a timeframe (daily unless said) over an open conversation, or the
-    broker's words for refusing."""
+    broker's words for refusing. The ask holds ONE deadline, the gateway's wait (paper.SECONDS),
+    over its whole read: feed news let by never restarts it (O370, a broken farm's news kept the
+    keeper reading till it was killed), and past it, or a gateway silent past the socket's wait,
+    it is Unheard, the line named; the conversation is then asked nothing more."""
     send(request(line, day, since, timeframe))
+    end = clock() + paper.SECONDS
+    unheard = f"{line.symbol}: no {timeframe} bars heard in {paper.SECONDS} s of asking"
     while True:
-        fields = paper.receive(wire)
+        try:
+            fields = paper.receive(wire)
+        except TimeoutError as silent:
+            raise Unheard(unheard) from silent
         if fields[0] == BARS and fields[1] == str(ID):
             return (_bars if timeframe in DAILY else _candles)(fields, day, since)
         if fields[0] == NEWS and fields[2] == str(ID):
             return Refused(f"the broker's {fields[3]}: {fields[4]}")
         paper.other(fields)  # news of the feeds is let by; any other stops the read
+        if clock() > end:
+            raise Unheard(unheard)
 
 
 def slowed(got: Got, wait: Wait) -> None:
@@ -218,10 +241,17 @@ def quiet(now: datetime) -> bool:
 
 
 def gather(
-    lines: Sequence[Line], day: date, since: date, now: datetime, wait: Wait = time.sleep
+    lines: Sequence[Line],
+    day: date,
+    since: date,
+    now: datetime,
+    wait: Wait = time.sleep,
+    clock: Clock = time.monotonic,
 ) -> dict[Line, Answer]:
     """Each line's daily bars before day, from since, the broker asked on one connection, slowed
-    only where it says pacing. Not asked in a desk round: it raises Busy, and nothing is sent."""
+    only where it says pacing. A line Unheard is refused in its words, the lines answered before
+    it kept, and those after it refused unasked, by name: an answer heard late would carry the
+    one id every ask shares. Not asked in a desk round: it raises Busy, and nothing is sent."""
     if not quiet(now):
         raise Busy(_busy())
     door = paper.Door(CLIENT)  #: the history reader's own door, passed down
@@ -230,7 +260,12 @@ def gather(
         paper.start(wire, send, door)
         answers: dict[Line, Answer] = {}
         for line in lines:
-            got = cast(Answer, ask(wire, send, line, day, since))  # daily asks give bars
+            try:
+                got = cast(Answer, ask(wire, send, line, day, since, clock=clock))  # daily: bars
+            except Unheard as fault:
+                late = f"not asked, the broker's history went unheard on {line.symbol}"
+                rest = {one: Refused(f"{one.symbol}: {late}") for one in lines[len(answers) :]}
+                return answers | rest | {line: Refused(str(fault))}
             slowed(got, wait)
             answers[line] = got
         return answers
