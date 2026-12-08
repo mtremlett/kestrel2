@@ -311,7 +311,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       long database lacks (O333's rule), never from 1970, so it can run every five minutes (runner ops sets the
       keeper-roll job's cadence). Never a longer timeout and never a skip when locked: readers of the long database lag
       one roll. Two steps, each its gate written first. Model: opus.
-  - [ ] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
+  - [x] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
       (coordinator 821, Tue 8 Dec 06:3x: #3602 closed unlanded after two blind reviews each reproduced a dropped bar: a filled-in recent hole, and the daily audit writing bars up to 59 days back. The mechanism belongs to the store's one writer: it marks the days it changed per line and span, and `--roll` copies exactly those days (never a date guess, never from 1970). Claim widened to the writer, as the run asked. Gate, written first: a bar written 59 days back after the last roll, and a filled recent hole, both reach the long database on the next roll; an untouched day is never re-read. Model: opus.)
       {id: data-roll-from-lacking; files: desk/keeper_live.py, desk/bars.py, desk/bars_schema.py, tests/unit/test_keeper_live.py, tests/unit/test_bars.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
   - [ ] The round never rolls: a planted held write lock on the long database never stops a keeper round, and the
