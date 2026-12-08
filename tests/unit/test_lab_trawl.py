@@ -5,6 +5,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -98,11 +99,10 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
         ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c")]  # fmt: skip
     assert said == "trawl board: 0 winners, 4 refused, 0 faulted, 1 cells failed"
 
-    def broke(_: object) -> NoReturn:  # a locked store mid-walk: one row's fault, named
-        raise sqlite3.OperationalError("database is locked")
-
-    said = trawl.board(book, made, register, kept, (first, broke, rerun), ())
-    assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"
+    for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
+        broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
+        said = trawl.board(book, made, register, kept, (first, broke, rerun), ())
+        assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
     assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
@@ -117,3 +117,7 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     )
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
+
+
+def _raise(error: Exception, _: object) -> NoReturn:
+    raise error

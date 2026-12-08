@@ -63,8 +63,9 @@ Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Li
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun]
 FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
-#: a sum that cannot be made, a locked or broken database (`StoreWait`); a bug stays loud
-JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error)
+#: a sum that cannot be made, a locked or broken database (`StoreWait`), a read that finds no
+#: bar (`universe.read`'s FileNotFoundError); a bug stays loud
+JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error, OSError)
 
 
 @dataclass(frozen=True)
