@@ -3583,7 +3583,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `transfer.dated` (transfer.py:183-189) writes them. Root: `transferred` reads the study's `made` and `run`, puts
       them in its `set TRANSFER` line, and refuses by name a file with none.
       {id: rungs-transfer-told-dated; files: lab/ladder_set_transfer.py, tests/unit/test_lab_ladder_set_transfer.py; check: tests/unit/test_lab_ladder_set_transfer.py::test_set_two_names_the_day_and_run_of_the_study_it_tells}
-- [ ] Set INTRADAY never starts its register of trials again while a table from an earlier run stands, so its luck count
+- [x] Set INTRADAY never starts its register of trials again while a table from an earlier run stands, so its luck count
       is never quietly reset (canon B6; trials.py:21; STATUS found, not fixed): lab/intraday.py:175-182 calls
       `trials.start` whenever `INTRADAY.trials.jsonl` is missing, even beside an earlier `ladder/sets/INTRADAY.md`. Root:
       `register` refuses by name a missing register beside an earlier table, as trawl.py:300-306 does, and starts one
