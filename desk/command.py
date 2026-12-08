@@ -198,7 +198,8 @@ UNBUILT = (
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
-UNHEARD = f"his phone: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
+PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
+UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 
@@ -221,11 +222,12 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     next. The drill and the day's check go on the desk's record, as a step's would. No order
     is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
     own checks, which no step asks again, or his phone's message not taken) halts buying under
-    the pre-flight's name; the next one with no NO-GO cause lifts that halt, and no other, though
-    another probe is NOT READY (O365). NOT READY halts nothing: each step asks again."""
+    the pre-flight's name; the next one whose phone and records probes each pass lifts that halt,
+    and no other, though another probe is NOT READY (O365); a probe that cannot ask (no key) has
+    not cleared it. NOT READY halts nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
-        ("his phone", lambda: _phone(root, env, now)),
+        (PHONE, lambda: _phone(root, env, now)),
         ("the email", lambda: _email(env)),
         ("the Gateway", lambda: _knock(now, desk.door)),
         ("the kill switch", lambda: _switch(root, now)),
@@ -246,13 +248,14 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     red = any(w.startswith(name) for w in wrong for name in (*dict(JOB_RECORDS), UNHEARD))
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT and not red):
-        halt.lift(root, own, now, CLEARED, PREFLIGHT)
-        ready.append(f"lifted the halt it {own.since}")
-    if wrong:
-        fine = "; ".join(ready) or "nothing"
-        return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
+    if {said.partition(":")[0] for said in ready} >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
+        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+            halt.lift(root, own, now, CLEARED, PREFLIGHT)
+            ready.append(f"lifted the halt it {own.since}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
+    if wrong:
+        fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
+        return False, f"{head}{said}. {'; '.join(wrong)}. Ready: {fine}."
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 
 
