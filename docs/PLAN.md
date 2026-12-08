@@ -3564,7 +3564,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the bills line, so it needs nothing of rungs-faber-figure's code and shares no file with it: no `after:`
       {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
 
-- [ ] A rule made from a catalogue row is keyed by the code that runs it, `spec.py`'s `SpecRule` class included, so an
+- [x] A rule made from a catalogue row is keyed by the code that runs it, `spec.py`'s `SpecRule` class included, so an
       edit to how a row runs never serves an EPON tape made by the old code (T1, #912, #1479; card factory 8 Dec):
       lab/tape.py:58-60 builds `others` from every class in `lab.spec` that `is not mine`; every row's class is named
       `SpecRule`, so `_own_text` (tape.py:36) cuts `class SpecRule` out of spec.py's text (for `connors_double_7` the
