@@ -1645,7 +1645,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `Incubated`, names resolved through the desk's own rule tables, an unknown name refused by name; no file
       is off. Gate, written first
       {id: money-incubate-file; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one}
-- [ ] **A round hands the day its incubated rules** (Phase 5 small-size paper; 804): `rounds._trade` passes no
+- [x] **A round hands the day its incubated rules** (Phase 5 small-size paper; 804): `rounds._trade` passes no
       `incubating=` to `day.trade`, so incubation never trades. Gate, written first
       {id: money-incubate-handed; files: desk/rounds.py, tests/unit/test_rounds_incubated.py; after: money-incubate-file; check: tests/unit/test_rounds_incubated.py::test_a_round_hands_the_day_the_rules_the_incubate_file_names_and_none_without_it}
 - [x] **The deep run writes its verdict on deep.record** (Phase 3 deep run, R-PAPER-53, TST-22; 804): nothing writes
