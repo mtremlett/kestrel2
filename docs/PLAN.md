@@ -758,6 +758,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
+- [ ] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
+      chat 507's find): the deep run went RED on 9db84590 (01:52), 'the desk stops on no day' in world 1, day 252: '2020-05-11:
+      no record yet for [2020-05-08], and each session has its own' (`day._kept`); GREEN at 00:33 on 6941344d. #3535 is in
+      the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
+      a night) lives a night whose record is never kept, and every later day refuses (pattern 20). Gate, written first:
+      world 1's seed lived to day 252 with every session recorded; find where the missing record is lost and fix it there,
+      never by loosening `_kept` (one record per session). If not GREEN by the next deep, revert #3468 (canon A8). Model: opus.
+      {id: money-deep-every-session; files: desk/incidents/one_line_store.py, tests/unit/test_simcity_incidents.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_simcity_incidents.py::test_a_cut_history_night_leaves_its_record_and_the_next_day_trades}
+
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
 > door and cancels working buys through `halt.stop` on a crash halt. Remains: PAPER passes the
 > door in `desk/running.py` (R-MONEY-61). `book.py` and `desk/goflat.py` already call `halt.stop`.
