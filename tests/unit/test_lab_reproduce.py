@@ -311,13 +311,15 @@ def test_a_cell_counts_behind_an_authors_result_only_when_it_reproduced_one() ->
 def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None:
     #: Faber's cash earned bills (R-RUNGS-57): a month out of the market grows the pound by a
     #: twelfth of that month's rate, read from the one bills line; a month in it, by the market
-    #: alone. Month n's rate planted at n% a year: out from each close but December's to March's
+    #: alone. Month n's rate planted at n% a year: bar n, dated month n's first day, is its last
+    #: close, so the cash held to it is held through month n: out to each close to December's,
+    #: and from March's to April's
     faber, months = _faber()
     cagr = replace(faber, stated=(Stated(Measure.CAGR, Decimal(0), Decimal(999)),))
     rates = tuple(replace(bar, close=Decimal(n)) for n, bar in enumerate(months))
     with localcontext(ARITHMETIC):
         level = Decimal(8) / 12
-        for n in (*range(11), 14):  #: each step from bar n's close out of the market
+        for n in (*range(1, 12), 15):  #: each step to bar n's close out of the market
             level *= 1 + Decimal(n) / 1200
         grown = 100 * (level ** (Decimal("365.25") / 456) - 1)  #: 456 days, January to April
         (idle,) = reproduce.reproduce(cagr, months).found  #: no cash line: cash earns nothing
@@ -328,8 +330,28 @@ def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None
     #: with no cash line named, or a cash line with none handed, or another line, are refused
     with pytest.raises(ValueError, match="no rate for May 2020"):
         reproduce.reproduce(replace(cagr, cash=RATE_LINE), months, cash=rates[:4] + rates[5:])
-    for wrong, cash in ((cagr, rates), (replace(cagr, cash=RATE_LINE), ())):
-        with pytest.raises(ValueError, match="cash"):
+    for wrong, cash, why in (
+        (cagr, rates, "cash"),
+        (replace(cagr, cash=RATE_LINE), (), "cash"),
+        (replace(cagr, cash=RATE_LINE), rates + rates[:1], "a month twice"),
+    ):
+        with pytest.raises(ValueError, match=why):
             reproduce.reproduce(wrong, months, cash=cash)
     with pytest.raises(ValueError, match=f"{shiller.LINE.symbol} is not the bills line"):
         reproduce.reproduce(replace(cagr, cash=shiller.LINE), months, cash=rates)
+    #: a market of a bar a day: each day after a close, to the next close's, earns its own
+    #: month's share. From 31 January's close, 3 February's is three February days, none of
+    #: January's; at a hundredth a day, three steps of three days out of the market and nine of one
+    bars, days = _bars(), (date(2020, 1, 1), date(2020, 2, 1))
+    daily = replace(_figure(Fill.CLOSE, (Measure.CAGR, "0", "999")), start=DAYS[21])
+    (still,) = reproduce.reproduce(daily, bars).found
+    with localcontext(ARITHMETIC):
+        years = Decimal(19) / Decimal("365.25")  #: 31 January to 19 February
+        for jan, feb, grows in ((372, 0, 1), (0, 348, Decimal("1.03") ** 3 * Decimal("1.01") ** 9)):
+            month = tuple(
+                replace(bars[0], day=d, close=Decimal(c))
+                for d, c in zip(days, (jan, feb), strict=True)
+            )
+            (found,) = reproduce.reproduce(replace(daily, cash=RATE_LINE), bars, cash=month).found
+            ratio = ((100 + found.measured) / (100 + still.measured)) ** years
+            assert round(ratio, 12) == round(grows, 12), (jan, feb)
