@@ -2580,7 +2580,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       exception, so `_row` (:91-99) writes `answer None, refusal None` and `counts` (:153) shows only "NONE n". Root:
       `Score` returns a verdict or the reason in words, and `_row` writes it as the row's `refusal`, as for REFUSED.
       {id: grid-transfer-says-why; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_score_that_could_not_be_judged_keeps_its_reason_in_words}
-- [ ] The pass sizes its spare threads by the desk's one UK clock, not its own sum for summer time (canon B3, pattern 8):
+- [x] The pass sizes its spare threads by the desk's one UK clock, not its own sum for summer time (canon B3, pattern 8):
       lab/tune.py:84-96 (`_last_sunday`, `spare`) works out BST by hand beside venues.py:265-275 `uk_time`, the one
       home. Root: `spare` reads `venues.uk_time(now)` and `_last_sunday` goes.
       {id: grid-tune-one-uk-clock; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_the_threads_left_free_read_the_desks_one_uk_clock}
