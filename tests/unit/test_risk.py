@@ -13,7 +13,7 @@ import pytest
 from desk import halt, orders
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
-from desk.risk import Standing, event_limit, fall_limit, open_risk_limit
+from desk.risk import Standing, Unrated, event_limit, fall_limit, open_risk_limit
 from desk.venues import events
 
 TEN_K = Settings(capital=Decimal(10_000))
@@ -139,6 +139,8 @@ def test_a_new_entry_past_three_percent_open_risk_is_refused() -> None:
     assert open_risk_limit(held, Decimal(1_000), capital, cap) is None  #: exactly 3,000
     refused = open_risk_limit(held, Decimal(1_001), capital, cap)
     assert refused is not None and "3%" in refused
+    unrated = open_risk_limit({**held, "U": Unrated("USD")}, Decimal(1), capital, cap)
+    assert unrated is not None and "no rate in pounds for U (USD)" in unrated, "an unknown as none"
     three, shares = (
         {"A": Decimal(100), "B": Decimal(100), "C": Decimal(50)},
         dict.fromkeys("ABC", 10),
