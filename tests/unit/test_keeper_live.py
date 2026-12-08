@@ -118,10 +118,11 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
         assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held
 
 
-def test_the_roll_copies_each_day_the_writer_changed_never_an_untouched_one(tmp_path: Path) -> None:
+def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: Path) -> None:
     """#3602 dropped two bars: one written 59 days back after the last roll (the daily audit) and
-    a filled recent hole. The writer marks each day it changed; `--roll` copies those days alone:
-    both reach the long database, and a day untouched since the last roll is never read again."""
+    a filled recent hole. The days the long database lacks are the days the writer marked since the
+    last roll; `--roll` copies from the oldest of them, never from 1970: both bars reach the long
+    database, and a day untouched since the last roll is never read again."""
     hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
     line, long = Line("BBB", "LSE", "GBP", 1), bars.files(tmp_path / keeper.HOT)[bars.DAILY]
     hole, back, step = now - timedelta(days=1), now - timedelta(days=59), timedelta(minutes=5)
