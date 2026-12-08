@@ -1938,7 +1938,7 @@ his PC with the desk's own client id (222), never 4001.
       empty-price one among them, and a refusal: the door yields the priced trades only, and the refusal by name
       {id: paper-us-rtvolume-door; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named}
 
-- [ ] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
+- [x] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
       money-short-line-fault; O394, coordinator 837, 8 Dec 15:3x; pattern 20): at 12:23 `running_parts.recover` read only
       client 222's stops but all shares held, so each zoo-only share (stops under 224 since #3365) got a second stop:
       checks.csv 'stop for 2, book 1' on MSTR and NVDA, 26 for 25 on VHYG, and MSTR's two stops both sold. Fix: recover
