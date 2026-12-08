@@ -1,10 +1,10 @@
 """tiers - WHICH DATA EACH NAME GETS: Tier A (held, then signalled, then watched names: one-minute
 bars from the broker, at most the line allowance), Tier B (US breadth, one-minute from one vendor,
 bought only after the A-GATE: no feed yet, so a name placed there is a loud refusal), Tier C (every
-other ticker, daily). A name over the allowance: London's falls to
-fifteen minutes from the broker, the rest to C. Each tier's source sits in one Feed, so a vendor
-changes there and no strategy notices. Tiers are recomputed from the sets of the day, so a name
-moves as it gains or loses a position or signal."""
+other ticker, daily from the broker, the archive filling gaps only). A name over the allowance:
+London's falls to fifteen minutes from the broker, the rest to C. Each tier's source sits in one
+Feed, so a vendor changes there and no strategy notices. Tiers are recomputed from the sets of the
+day, so a name moves as it gains or loses a position or signal."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ class Feed:
 
 TIER_FEEDS: Mapping[Tier, Feed] = {
     Tier.A: Feed(Source.IBKR, "1m"),
-    Tier.C: Feed(Source.ARCHIVE, DAILY),
+    Tier.C: Feed(Source.IBKR, DAILY),  # the broker first; the archive fills gaps at the writer
 }  # Tier B has no feed until a strategy needs the vendor's: bought after the A-GATE
 LONDON_FEED = Feed(Source.IBKR, LONDON_BREADTH)
 
