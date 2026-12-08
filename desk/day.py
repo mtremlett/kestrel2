@@ -190,9 +190,10 @@ def trade(
     the book is not the broker's on is refused its buy, and its sale where shares differ. rates are
     the day's pounds per unit of each currency. Nothing is sent for a day that is over. Every signal
     has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
-    the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set.
-    A strategy in killed buys nothing. The zoo trades after (_zoo), then the INCUBATE rules handed
-    (incubating; none: off). live: prices. step: the round's (R-RUNNER-576, paper.MAX_ORDERS)."""
+    the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set;
+    a short line parked (_priced), bought back (_buy_back). A strategy in killed buys nothing. The
+    zoo after (_zoo), then the INCUBATE rules (incubating; none: off). live: prices. step: the
+    round's (R-RUNNER-576, paper.MAX_ORDERS)."""
     _stand_down(root, archive, broker, settings, tell)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
@@ -204,6 +205,7 @@ def trade(
         _strangers(root, archive, broker, settings, day, tell, sent)
     held, holders = book.positions(root), _holders(root)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
+    shorts = {due[s]: -n for s, n in book.summed(root).items() if n < 0 and s in due}
     due = _priced(root, tuple(archive), due, rates, day, archive, live or {})
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
@@ -211,6 +213,7 @@ def trade(
         opened={f.symbol: f.day for f in book.fills(root) if f.quantity > 0},
     )
     try:
+        _buy_back(root, broker, settings, (day, tell), shorts, archive, rates, sent)
         _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
         _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent)
     except (Crash, book.Alarm) as dead:
@@ -283,6 +286,34 @@ def short(root: Path) -> dict[str, str]:
             "the account agree"
         )
     return faults
+
+
+def _buy_back(
+    root: Path,
+    broker: Broker,
+    settings: Settings,
+    told: tuple[date, book.Tell | None],
+    shorts: Mapping[Line, int],
+    archive: Mapping[Line, Sequence[Bar]],
+    rates: Mapping[str, Decimal],
+    sent: list[book.Sent],
+) -> None:
+    """A LINE THE LEDGER HOLDS SHORT IS BOUGHT BACK TO FLAT by the day's own step (8 Dec, MSTR; the
+    desk long only), once a day under one id, kept signal to fill (book.intend, chain), through
+    the one send path: the gate buys it to flat and no further, and nothing goes unless the account
+    is short as well (book.send; a sale booked twice is the book's, never a trade). Parked meanwhile
+    (_priced); a line with no rate in pounds waits."""
+    day, tell = told
+    for line, shares in sorted(shorts.items(), key=lambda short: short[0].symbol):
+        if line.currency not in rates:
+            continue
+        bar, name = archive[line][-1], f"{day:%Y%m%d}-buyback-{line.symbol}"
+        stop, fx = stop_under(line, bar.close), rates[line.currency]
+        back = Order(name, line, shares, bar.close, fx, stop, session=bar.day)
+        made = book.intend(root, name, ("buyback", line.symbol, bar.day), bar)
+        answer = _answer(root, day, _send(root, broker, back, settings, tell, None, round_=sent))
+        book.chain(root, made, answer)
+        sent.append(answer)
 
 
 def _sane(close: Decimal, live: Decimal | None) -> bool:
