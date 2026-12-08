@@ -862,7 +862,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2020-05-11 `day._kept` refuses. Every other event lives the day before saying False; this one must too. Re-claimed.)
       {id: money-deep-every-session; files: desk/simcity_checks.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record}
 
-- [ ] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
+- [x] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
       O366, coordinator 821 Tue 8 Dec 06:4x from chat 507's root cause): 7 Dec published no profit, 'book differs from
       broker on VHYG', yet book and broker both hold 25: the pretend broker's stops() (and PAPER's door, alike)
       list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and the book's
@@ -873,10 +873,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Model: opus. Gate, written first: on the pretend broker the desk buys 24 and the zoo 1 of one line, each stop resting
       on its own side, and the book's reconcile against that broker is empty (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
       {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
-
-> R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
-> door and cancels working buys through `halt.stop` on a crash halt. Remains: PAPER passes the
-> door in `desk/running.py` (R-MONEY-61). `book.py` and `desk/goflat.py` already call `halt.stop`.
 
 **Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
 one command stops all new orders and cancels the open ones, the desk says so, and the drill
