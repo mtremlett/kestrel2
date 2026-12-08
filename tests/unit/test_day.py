@@ -548,17 +548,20 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
 
 
 def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) -> None:
-    """money-thirds-backtest (canon B2): a desk holding of 9 bought at 40, its stop at 36 (R 4),
-    closes at 45 on Friday: Monday's backtest day sells a third at its open, the sale dated the
-    session it was decided on as the rounds date it, and raises the rest's stop to the buy price,
-    which Monday's low of 39 reaches. A line with no bar of the session before (S, no Friday) is
-    left out of Monday's thirds, as the round leaves it out (bar_rounds._fit)."""
+    """money-thirds-backtest (canon B2): a desk holding of 9 bought at Thursday's open of 40, its
+    stop at 36 (R 4), is never judged on Wednesday's close of 45, before it was held; it closes at
+    45 on Friday: Monday's backtest day sells a third at Monday's open of 40, never Friday's close,
+    the sale dated the session it was decided on as the rounds date it, and raises the rest's stop
+    to the buy price, which Monday's low of 39 fills at 40. A line with no bar of the session
+    before (S, no Friday) is left out of Monday's thirds, as the round leaves it out
+    (bar_rounds._fit); the third Friday decided for it, which no market could fill, is on
+    Friday's list."""
     line, stale, (thu, fri, mon) = (
         Line("U", "LSE", "GBP", 1),
         Line("S", "LSE", "GBP", 1),
         DAYS[18:21],
     )
-    closes = zip(DAYS[17:21], (40, 40, 45, 45), strict=True)
+    closes = zip(DAYS[17:21], (45, 40, 45, 45), strict=True)
     bars = tuple(
         Bar(on, Decimal(40), Decimal(46), Decimal(39), Decimal(c), 10**7) for on, c in closes
     )
@@ -574,9 +577,11 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
     for on in (fri, mon):
         broker.open(on)
         day.run(tmp_path, archive, broker, capital, on, at)
-    sold = [(f.order_id, f.quantity) for f in book.fills(tmp_path) if f.quantity < 0]
-    assert sold == [(f"1-r-U-tp1-d{fri:%Y%m%d}", -3), ("1-r-U-stop", -6)]
+    sold = [(f.order_id, f.quantity, f.price, f.day) for f in book.fills(tmp_path) if f.quantity < 0]
+    assert sold == [(f"1-r-U-tp1-d{fri:%Y%m%d}", -3, 40, mon), ("1-r-U-stop", -6, 40, mon)]
     assert book.levels(tmp_path)["1-r-U-stop"] == 40, "the rest's stop not raised to the buy"
+    (refused,) = halt.morning(tmp_path, fri)[Blocker.BROKER]
+    assert refused.order_id == f"1-r-S-tp1-d{thu:%Y%m%d}", "a third no market filled, unnamed"
 
 
 def test_a_holding_whose_stop_was_lost_is_on_that_days_list_with_the_stop_to_put_back(
