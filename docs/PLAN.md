@@ -793,7 +793,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Gateway (ConnectionRefusedError) or a desk round (history.Busy, history.py:65) ends the whole fill with no archive
       asked. Root: catch (history.Busy, OSError) as history.daily does at :303.
       {id: data-backfill-broker-refusal; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_closed_gateway_or_a_desk_round_refuses_the_broker_and_the_next_source_fills_it}
-- [ ] The nightly snapshot copies every record the desk keeps in its folder (records, stops, switch, halts, checks, order
+- [x] The nightly snapshot copies every record the desk keeps in its folder (records, stops, switch, halts, checks, order
       times) beside the ledger, so a lost disk loses no day's record (DAT-11): desk/snapshot.py:21 and :51-52 copy
       `desk/ledger.csv` alone; tonight's backup/20261208T013034Z holds only ledger.csv of 670 KB of desk csv files. Root:
       the snapshot copies `desk/*.csv` (the top level, never the rehearsal folders), one home for the records' nightly
