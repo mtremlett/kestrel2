@@ -63,7 +63,6 @@ from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import cell, rung
-from lab.rung import Answer, Priced, Rates, Verdict
 
 #: THE ONE HOME OF THE NAMED MARK (R-RUNNER-575): the greenkeeper's holes no source holds, a
 #: file it keeps in the data folder, `{"SYMBOL": ["YYYY-MM-DD", ...]}`, read only by `named`.
@@ -80,17 +79,17 @@ class Fit:
 
 @dataclass(frozen=True)
 class Against:
-    verdict: Verdict  #: the first rung's, whose trades these are
+    verdict: rung.Verdict  #: the first rung's, whose trades these are
     market: Line
     days: int  #: the days counted; none where the first rung left nothing to judge
     line: Fit | None  #: against its own line simply held
     wide: Fit | None  #: against the market
-    answer: Answer  #: this rung's own, banded (`rung.band`), or the first rung's THIN or FAULT
+    answer: rung.Answer  #: this rung's own, banded (`rung.band`), or the first rung's THIN or FAULT
     fault: str = ""  #: where a counted day has no bar to set beside, the data fault, named
 
 
 def judge(
-    verdict: Verdict, bars: Sequence[Bar], market: Line, held: Sequence[Bar], rates: Rates
+    verdict: rung.Verdict, bars: Sequence[Bar], market: Line, held: Sequence[Bar], rates: rung.Rates
 ) -> Against:
     """The first rung's verdict on a whole window judged against its line simply held and
     against the market: the line's bars that made it, and the market's own, oldest first."""
@@ -102,7 +101,7 @@ def judge(
         )
     if cell.key(c, bars).rung(rung.__name__) != verdict.key:
         raise ValueError(f"{c}: these bars or this code did not make the verdict")
-    if verdict.answer in (Answer.FAULT, Answer.THIN):
+    if verdict.answer in (rung.Answer.FAULT, rung.Answer.THIN):
         return Against(verdict, market, 0, None, None, verdict.answer)
     read = cell.shown(c, bars)
     judged = {priced.trade for priced in verdict.trades}
@@ -118,7 +117,7 @@ def judge(
     lost = [day for day in days if day not in seen]
     if lost:
         fault = f"{c}: {market.symbol} has no bar on {lost[0]} to set beside it"
-        return Against(verdict, market, 0, None, None, Answer.FAULT, fault)
+        return Against(verdict, market, 0, None, None, rung.Answer.FAULT, fault)
     with localcontext(ARITHMETIC):
         made = daily(verdict.trades, read, c.line, rates)
         own = [float(made.get(day, Decimal(0))) for day in days[1:]]
@@ -178,7 +177,7 @@ def gaps(line: Line, bars: Sequence[Bar], first: date, last: date) -> tuple[str,
     )
 
 
-def _moves(line: Line, bars: Sequence[Bar], rates: Rates, days: Sequence[date]) -> list[float]:
+def _moves(line: Line, bars: Sequence[Bar], rates: rung.Rates, days: Sequence[date]) -> list[float]:
     """The line's move on each of the days after the first: its close on the close of the
     day before, in pounds, each at its own day's rate."""
     marks = {bar.day: bar.close for bar in bars}
@@ -187,7 +186,7 @@ def _moves(line: Line, bars: Sequence[Bar], rates: Rates, days: Sequence[date]) 
 
 
 def daily(
-    trades: Sequence[Priced], read: Sequence[Bar], line: Line, rates: Rates
+    trades: Sequence[rung.Priced], read: Sequence[Bar], line: Line, rates: rung.Rates
 ) -> dict[date, Decimal]:
     """What the trades made each day one was held, as a part of the pounds it took: marked
     at each close at that day's rate, every cost of both legs counted on the day it is sold."""
@@ -219,12 +218,12 @@ def fit(own: Sequence[float], market: Sequence[float]) -> Fit:
     return Fit(beta, excess, excess / math.sqrt(left * (1 / n + level**2 / swing)))
 
 
-def banded(own: Sequence[float], market: Sequence[float]) -> Answer:
+def banded(own: Sequence[float], market: Sequence[float]) -> rung.Answer:
     """Rung 4 alone, on the strategy's days and the benchmark's, paired and oldest first: the
     excess of `fit` in its standard errors banded by the first rung's bar (`rung.band`), never
     by its sign. Under MIN_TRADES days THIN, never a fail; no day at all a FAULT (LAD-06)."""
     if not own:
-        return Answer.FAULT
+        return rung.Answer.FAULT
     if len(own) < rung.MIN_TRADES:
-        return Answer.THIN
+        return rung.Answer.THIN
     return rung.band(fit(own, market).t)

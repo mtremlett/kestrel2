@@ -360,13 +360,15 @@ def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None
             assert round(ratio, 12) == round(grows, 12), (jan, feb)
 
 
-def test_the_power_study_finds_spy_held_only_among_the_reference_lines(
+def test_the_reproduction_finds_spy_held_only_among_the_reference_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """SPY out of the traded lines, read as a reference series only, is still the market the power
-    study sets its baskets beside, the study imported afresh beside it."""
+    """SPY out of the traded lines, read as a reference series only, is still the author's market
+    of Connors' figure and the power study's market for its baskets, each imported anew."""
     spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
     monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
-    monkeypatch.delitem(sys.modules, "lab.power", raising=False)
-    monkeypatch.setattr(lab, "power", getattr(lab, "power", None), raising=False)  #: restored
+    for name in ("power", "reproduce"):
+        monkeypatch.delitem(sys.modules, f"lab.{name}", raising=False)
+        monkeypatch.setattr(lab, name, getattr(lab, name, None), raising=False)  #: restored
     assert spy == importlib.import_module("lab.power").BESIDE
+    assert [spy] == [x.line for x in importlib.import_module("lab.reproduce").FIGURES]
