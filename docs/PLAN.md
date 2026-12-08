@@ -746,6 +746,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Next, PAPER's caller in the desk's command: a step lacking only the session that closed today waits for the keeper's
       close and ends ok, an older gap still fails; carded when one of that file's two open PAPER boxes lands (slots).
       {id: data-stale-sessions; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_stale_names_each_session_the_store_lacks}
+
+- [ ] **A hole every source answers empty is named once, never a nightly RED** (pattern 20, O231 (4); coordinator 811):
+      the nightly quality job has read RED every night since 4 Dec on one cause, '3LGO: 7 sessions missing, the first
+      2015-06-08' (thin trading, no free source and no IBKR bar on those days, `desk/lines.py`'s 3LGO note), so it can
+      never open; PAPER's pre-flight NO-GO on a red quality record (O231 (4)) would then stop every day. A session that
+      the backfill asked of every source in rank and each answered empty is kept as answered, with the sources and the
+      date asked, and the audit names it once (a line of its own, not RED); a hole never asked, or asked before a
+      source was added, stays RED. Gate written first: a planted line whose only holes every source answered empty
+      audits green and lists them; an unasked hole beside them still reads RED
+      {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
