@@ -577,7 +577,9 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
     for on in (fri, mon):
         broker.open(on)
         day.run(tmp_path, archive, broker, capital, on, at)
-    sold = [(f.order_id, f.quantity, f.price, f.day) for f in book.fills(tmp_path) if f.quantity < 0]
+    sold = [
+        (f.order_id, f.quantity, f.price, f.day) for f in book.fills(tmp_path) if f.quantity < 0
+    ]
     assert sold == [(f"1-r-U-tp1-d{fri:%Y%m%d}", -3, 40, mon), ("1-r-U-stop", -6, 40, mon)]
     assert book.levels(tmp_path)["1-r-U-stop"] == 40, "the rest's stop not raised to the buy"
     (refused,) = halt.morning(tmp_path, fri)[Blocker.BROKER]
