@@ -169,10 +169,10 @@ def plan(
     given a seed, the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
-    the first refusal is raised, every line's when none has a price of today); and one share of
-    the line to be refused. Every order id carries the stamp: book.send answers an id the broker
-    already knows from the broker's word of it, so a second run of a day on the first's ids would
-    send nothing."""
+    the first refusal that is no outage is raised, or every line's when none has a price of today);
+    and one share of the line to be refused. Every order id carries the stamp: book.send answers an
+    id the broker already knows from the broker's word of it, so a second run of a day on the
+    first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
@@ -181,10 +181,10 @@ def plan(
             found[each] = _drawable(each, today, fx[each.currency], home)
         except (Barless, Refused) as e:
             gaps.append(e)
-    if not found and all(isinstance(gap, Unpriced) for gap in gaps):
-        raise Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
-    if not found:
-        raise gaps[0]
+    if not found:  #: any fault but an outage of today's prices is the run's, whatever the order
+        faults = [gap for gap in gaps if not isinstance(gap, Unpriced)]
+        none = Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
+        raise faults[0] if faults else none
     bars = {line: bar for line, (bar, _) in found.items()}
     line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
     if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line

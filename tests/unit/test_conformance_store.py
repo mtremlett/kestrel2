@@ -8,9 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import FRI, FX, MON, SPY, STAMP, VUAG, _fetch, _run, _today, _world
+from test_conformance import FRI, FX, ISF, MON, SPY, STAMP, VUAG, _fetch, _run, _today, _world
 
-from desk import archive, conformance, keeper
+from desk import archive, conformance, conformance_parts, keeper
 from desk import bars as hot_bars
 from desk.lines import Line
 from desk.orders import Refused
@@ -97,3 +97,10 @@ def test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line(
     monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_: _today(line) if line == VUAG else ())
     assert _run(tmp_path, MON, "london") == 0  #: one line priced still trades
     assert "VUAG" in capsys.readouterr().out and list(tmp_path.rglob("trades-*"))
+    for unpriced, barless in ((ISF, VUAG), (VUAG, ISF)):  #: mixed, in either order: a store fault
+        five = {unpriced: (), barless: _today(barless)}
+        held = {unpriced: _fetch(unpriced, MON.date()), barless: ()}
+        monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_, f=five: f[line])
+        monkeypatch.setattr(keeper, "saved", lambda *_, h=held: (h, frozenset()))
+        with pytest.raises(conformance_parts.Barless, match=barless.symbol):
+            _run(tmp_path, MON, "london")
