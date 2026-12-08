@@ -80,23 +80,25 @@ def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holde
 
 def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: Path) -> None:
     """`--roll` ran from 1970 over every hot bar (O349, 7 Dec): each line and span is copied from
-    the oldest day the long database lacks, its newest day at the latest; an older day it holds is
-    never read again, so a bar restated there stays as the long database holds it."""
+    the oldest day the long database lacks, the week before its newest day at the latest (the
+    backfill's, so a hole filled there is copied); an older day it holds is never read again, so
+    a bar restated there stays as the long database holds it."""
     hot, old, new = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
-    day, a, b = timedelta(days=2), Line("AAA", "LSE", "GBP", 1), Line("BBB", "LSE", "GBP", 1)
+    week, last, a = old + timedelta(days=8), old + timedelta(days=10), Line("AAA", "LSE", "GBP", 1)
+    b, hour = Line("BBB", "LSE", "GBP", 1), timedelta(hours=1)
 
     def plant(*bars_: tuple[Line, datetime, int]) -> None:
         with bars.writing(hot, Source.IBKR) as kept:
             for line, at, volume in bars_:
                 kept.five(line, (Five(at, new, new, new, new, volume),))
 
-    plant((a, old, 1), (a, old + day, 1), (b, old + day, 1))
+    plant((a, old, 1), (a, week, 1), (a, last, 1), (b, last, 1))
+    assert keeper_live.roll(hot).startswith("roll: 4 bars")
+    plant((a, old, 2), (a, week + hour, 1), (a, last, 2), (b, old, 1))  # settled, filled, ...
     assert keeper_live.roll(hot).startswith("roll: 3 bars")
-    plant((a, old, 2), (a, old + day, 2), (b, old, 1))  # a held day, the newest, a lacked day
-    assert keeper_live.roll(hot).startswith("roll: 2 bars")
     long = bars.files(hot)[bars.DAILY]
-    got = [(f.start, f.volume) for ln in (a, b) for f in bars.five(long, ln, old, old + 2 * day)]
-    assert got == [(old, 1), (old + day, 2), (old, 1), (old + day, 1)]
+    got = [(f.start, f.volume) for ln in (a, b) for f in bars.five(long, ln, old, last + hour)]
+    assert got == [(old, 1), (week, 1), (week + hour, 1), (last, 2), (old, 1), (last, 1)]
 
 
 def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp(

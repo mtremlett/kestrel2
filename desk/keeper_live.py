@@ -223,13 +223,15 @@ ONE = "SELECT {} FROM {}.bar WHERE venue = ? AND symbol = ? AND span = ? AND at 
 
 def lacked(dst: sqlite3.Connection, key: tuple[str, str, str], first: int) -> int:
     """The oldest day of one line and span, from first, that the hot database holds and the
-    long one lacks: its newest day at the latest, which a roll may have left part-way. Each day
-    is reached by key, one seek each, never a scan (failure pattern 26)."""
-    length = 1 if key[2] == bars.DAILY else int(timedelta(days=1).total_seconds())
+    long one lacks: at the latest the week before the long one's newest day, which the archive's
+    backfill may still fill (`recent`) and a roll may have left part-way. Each older day is
+    reached by key, one seek each, never a scan (failure pattern 26). The hot database holds no
+    daily bars (`spans.Span.home`), so a day is 86,400 seconds."""
+    length = int(timedelta(days=1).total_seconds())
     newest: int | None = dst.execute(ONE.format("MAX(at)", "main"), (*key, 0, 2**62)).fetchone()[0]
     if newest is None:
         return first
-    held = newest - newest % length
+    held = newest - newest % length - int(RECENT.total_seconds())
     at: int | None = dst.execute(ONE.format("MIN(at)", "hot"), (*key, first, held)).fetchone()[0]
     while at is not None:
         day = at - at % length
