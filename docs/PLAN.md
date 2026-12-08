@@ -2096,7 +2096,7 @@ his PC with the desk's own client id (222), never 4001.
       phone' only checks that a key is set. One named message through `messenger.send`, read back from the
       delivery record; no record is NO-GO by name. Gate, written first
       {id: paper-preflight-delivered; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-no-go-halts; check: tests/unit/test_command.py::test_the_preflight_proves_his_phone_by_a_delivered_message}
-- [ ] **A line that differs names each side's shares beside the broker's** (Phase 5 side-by-side candidates;
+- [x] **A line that differs names each side's shares beside the broker's** (Phase 5 side-by-side candidates;
       804): `clearance.differences` reads a holding gap as 'broker 33; desk 30, zoo 3, inc 0', so a gap is laid
       at one book's door. Gate, written first
       {id: paper-gap-by-side; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_holding_gap_names_each_sides_shares_beside_the_brokers}
