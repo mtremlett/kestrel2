@@ -126,13 +126,13 @@ def publish(
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
     since, opened, counted = next(plain, (start, Decimal(0), 0))
     cash, costs = book.dealt(root, archive, day, since, counted)
-    worth, refused = day_money.worth(root, archive, day)
+    worth, refused = day_money.worth(root, archive, day, rate := book.pounds_per(root))
     owed = day_parts.rate_owed(root, archive, day, since, counted)  #: dealt leaves them out
     unlike, differ = bool(differ), (*differ, *refused, *owed)  #: unlike the broker's: no side
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
+    beside = day_money.beside(root, archive, day, rate, (settings.capital, RISK_FREE))
     sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
         day,
