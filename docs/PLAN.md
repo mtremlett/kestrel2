@@ -813,7 +813,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (:328-336) a lock is told only as "OperationalError". Root: the store's work runs under bars_parts.named(root /
       bars.HISTORY, bars.WAIT), and a StoreWait's words are told whole.
       {id: data-collector-lock-named; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_still_land}
-- [ ] Bars from an old store half or more of which differ from those held are not kept, as compare's own rule says (canon
+- [x] Bars from an old store half or more of which differ from those held are not kept, as compare's own rule says (canon
       B3, clean on entry): desk/compare.py:118 tests `len(differ) * 2 > met`, so exactly half differing is kept, though
       its docstring (:111-112) says "half or more"; the caller is headstart.py:147. Root: the comparison is `>=`.
       {id: data-compare-half-differ; files: desk/compare.py, tests/unit/test_compare.py; check: tests/unit/test_compare.py::test_bars_half_of_which_differ_from_those_held_are_not_kept}
