@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from desk import bars, quality, venues
+from desk import backfill, bars, quality, venues
 from desk.gateway import Known, State
 from desk.lines import LINES
 from desk.spans import FIVE, Five, Timed
@@ -72,6 +72,28 @@ def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
     assert said.startswith(
         "quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 ses"
     )
+
+
+def test_a_hole_every_source_answered_empty_is_named_never_red(tmp_path: Path) -> None:
+    """Holes every ranked source answered empty audit green and are named once (O231 (4)); a
+    hole never asked, or asked before a source was added to the rank, still reads RED."""
+    path = seeded(tmp_path, {DAYS[1], DAYS[3]})
+    said = quality.monitor(path, [SPY], lambda _l, _d: [], lambda _l, _d: [], NOW)
+    assert said.startswith("quality: green, 1 lines, 0 bars backfilled")
+    assert said.endswith(
+        "; answered empty: SPY 2 sessions, the first 2026-11-10"
+        " (IBKR paper then archive, backfilled, asked 2026-11-17)"
+    )
+    rank = [bars.Source.IBKR, bars.Source.STOOQ_DAILY, bars.Source.BACKFILL]
+    added = {d for _s, d in backfill.answered(path, rank)}
+    assert quality.audit(path, SPY, NOW, added) == ["SPY: 2 sessions missing, the first 2026-11-10"]
+    other = seeded(tmp_path / "unasked", {DAYS[1], DAYS[3]})
+    asks = backfill.ordered(lambda _l, _d: [], lambda _l, _d: [])
+    backfill.fill(other, [(SPY, DAYS[1])], asks, TODAY)
+    answered = {d for _s, d in backfill.answered(other, [s for s, _ in asks])}
+    assert quality.audit(other, SPY, NOW, answered) == [
+        "SPY: 1 sessions missing, the first 2026-11-12"
+    ]
 
 
 def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Path) -> None:

@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import partial
@@ -48,17 +48,19 @@ def _through(line: Line, now: datetime) -> date:
     )
 
 
-def audit(path: Path, line: Line, now: datetime) -> list[str]:
-    """What is red about one line's daily bars as of now: its gaps, then each un-noted fault
-    the store's checks find on a day that is not itself a gap. A session closed by now counts."""
+def audit(path: Path, line: Line, now: datetime, answered: Collection[date] = ()) -> list[str]:
+    """What is red about one line's daily bars as of now: its gaps (but those every source
+    answered empty), then each un-noted fault the store's checks find on a day that is not
+    itself a gap. A session closed by now counts."""
     today, held = now.date(), backfill._held(path, line)
     if not held:
         return [f"{line.symbol}: holds no daily bar"]
-    gaps = _missing(line, held, today)
+    missing = _missing(line, held, today)
+    gaps = [day for day in missing if day not in answered]
     found = [
         f
         for f in cleaned(line, held, _through(line, now), today)[1]
-        if not f.noted and f.day not in gaps
+        if not f.noted and f.day not in missing
     ]
     red = [f"{line.symbol}: {len(gaps)} sessions missing, the first {gaps[0]}"] if gaps else []
     return red + [f"{line.symbol}: {f.what}" for f in found]
@@ -322,13 +324,17 @@ def monitor(
     one line saying green, or what stays red."""
     every, today = list(lines), now.date()
     fill_cells(path, every, pulls, now)
-    asks: backfill.Asks = (
-        *backfill.ordered(broker, archived, local),
-        (Source.ROLLUP_5M, partial(bars.rolled_day, path)),
-    )
+    rank = backfill.ordered(broker, archived, local)
+    asks: backfill.Asks = (*rank, (Source.ROLLUP_5M, partial(bars.rolled_day, path)))
     wrote, named = backfill.fill(path, gaps(path, every, today), asks, today)
+    empty = backfill.answered(path, [source for source, _ in rank])
+    quiet = [(line, day) for line, day in gaps(path, every, today) if (line.symbol, day) in empty]
     built = [rolled(path, line, today) for line in every]
-    red = [why for line in every for why in audit(path, line, now)]
+    red = [
+        why
+        for line in every
+        for why in audit(path, line, now, [d for ln, d in quiet if ln == line])
+    ]
     red += [why for _, faults in built for why in faults]
     red += [why for line in every for why in thin(path, line, today)]
     red += [why for line in every for why in volumes(path, line, today)]
@@ -340,8 +346,21 @@ def monitor(
         red.append(f"parked lines exceed {coverage.PARKED_CAP:.0%} of the lines")
     said = f"{len(wrote)} bars backfilled, {sum(n for n, _ in built)} rolled up, {score}"
     if not red:
-        return f"quality: green, {len(every)} lines, {said}"
+        return f"quality: green, {len(every)} lines, {said}{_answered(quiet, empty)}"
     return f"quality: RED, {said}; {'; '.join(red)}; unfilled {len(named)}"
+
+
+def _answered(quiet: list[tuple[Line, date]], empty: dict[tuple[str, date], str]) -> str:
+    """The holes every source answered empty, named once a line: how many, the first, and how
+    asked; nothing when there are none."""
+    days: dict[str, list[date]] = {}
+    for line, day in quiet:
+        days.setdefault(line.symbol, []).append(day)
+    said = [
+        f"{name} {len(held)} sessions, the first {held[0]} ({empty[(name, held[0])]})"
+        for name, held in days.items()
+    ]
+    return f"; answered empty: {'; '.join(said)}" if said else ""
 
 
 def register(path: Path, lines: Iterable[Line]) -> tuple[str, list[str]]:

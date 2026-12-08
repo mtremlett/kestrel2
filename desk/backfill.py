@@ -7,6 +7,7 @@ day neither source gives is named, never filled. The quality monitor calls `fill
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -25,6 +26,9 @@ Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's 
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
 
 
+EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
+
+
 def _held(path: Path, line: Line) -> tuple[Bar, ...]:
     try:
         return bars.daily(path, line)
@@ -39,10 +43,32 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
         return answer.reason
     given = [bar for bar in answer if bar.day == day]
     if not given:
-        return "it gave no bar for the day"
+        return EMPTY
     rates = keeper.pound_closes(path)
     kept, faults, _ = store.judge(line, [*_held(path, line), *given], today, rates)
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
+
+
+def _asked(path: Path) -> Path:
+    """Where each day no source gave is kept, a line per ask, beside the database."""
+    return path.with_suffix(".answered.jsonl")
+
+
+def answered(path: Path, rank: Iterable[Source]) -> dict[tuple[str, date], str]:
+    """The sessions (symbol, day) every source of the rank answered empty when last asked, each
+    with the sources and the day asked; one asked before a source joined the rank is left out."""
+    newest: dict[tuple[str, date], tuple[list[str], str]] = {}
+    if _asked(path).exists():
+        with _asked(path).open(encoding="utf-8") as rows:
+            for row in rows:
+                one = json.loads(row)
+                newest[(one["symbol"], date.fromisoformat(one["day"]))] = (one["empty"], one["on"])
+    wanted = {source.value for source in rank}
+    return {
+        key: f"{' then '.join(empty)}, asked {on}"
+        for key, (empty, on) in newest.items()
+        if wanted and wanted <= set(empty)
+    }
 
 
 def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
@@ -56,7 +82,8 @@ def fill(
 ) -> tuple[list[str], list[str]]:
     """Each wanted day the database at path holds no bar for, filled from the first of the
     ordered (source, ask) pairs the one store accepts; the lines saying what was written, and
-    what no source gave (with why)."""
+    what no source gave (with why). Each day no source gave is kept with the sources that
+    answered it empty and the day asked (`answered`)."""
     wrote, named = [], []
     for line, day in wanted:
         if not venues.sessions(line.venue, day, day) or any(
@@ -74,6 +101,10 @@ def fill(
             why.append(f"{source.value}: {got}")
         else:
             named.append(f"{line.symbol} {day}: no source gives it ({'; '.join(why)})")
+            empty = [s.value for (s, _), w in zip(asks, why, strict=True) if w.endswith(EMPTY)]
+            with _asked(path).open("a", encoding="utf-8") as kept:
+                row = {"symbol": line.symbol, "day": str(day), "empty": empty, "on": str(today)}
+                kept.write(json.dumps(row) + "\n")
     return wrote, named
 
 
