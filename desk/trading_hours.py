@@ -19,11 +19,12 @@ AFTER = {"LSE": timedelta(minutes=30), "US": timedelta(hours=4)}
 
 def trading(now: datetime) -> list[str]:
     """The markets whose orders could fill at now: inside the window before the open, the
-    session, or the hours after its uncrossing."""
+    session, or the hours after its uncrossing; yesterday's session too, as New York's
+    after-hours run past midnight UTC."""
     return [
         VENUES[venue]
         for venue in VENUES
-        for on in venues.sessions(venue, now.date(), now.date())
+        for on in venues.sessions(venue, now.date() - timedelta(days=1), now.date())
         if (hours := venues.hours(venue, on)).open < now + BEFORE[venue]
         and hours.auction + AFTER[venue] >= now
     ]
