@@ -1466,7 +1466,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
 - [ ] Each paper fill's slippage measured at its own moment (Easing 8's gap, +0.14% over the model on 3 Dec): set
       each fill against the market's price at the moment it was made, not the day's close, with the spread and standard
-      error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure
+      error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure.
+      Each fill's moment is its order's first fill time from paper-fill-moments' reader (landed #3580), joined on the
+      fill's order id: no fill gains a field, an order with no kept time is named and left out, never given a moment
       {id: money-slippage-at-the-fill; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; check: tests/unit/test_lab_slippage.py::test_each_fill_is_measured_at_its_own_moment}
 - [x] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
       the records of 26, 27 and 30 Nov name SMGB as differing and withhold the profit, so the ten-clean-days
