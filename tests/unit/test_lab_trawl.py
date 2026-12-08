@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from pathlib import Path
@@ -93,12 +94,12 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
     assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
-        ("VUSA.LSE", "worst fold THIN,"), ("ISF.LSE", "1 of 9 settings "),
-        ("VUSA.LSE", "the first rung c"), ("ISF.LSE", "the first rung c")]  # fmt: skip
+        ("VUSA.LSE", "worst fold THIN,"), ("VUSA.LSE", "the first rung c"),
+        ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c")]  # fmt: skip
     assert said == "trawl board: 0 winners, 4 refused, 0 faulted, 1 cells failed"
 
-    def broke(_: object) -> NoReturn:
-        raise ValueError("no folds")
+    def broke(_: object) -> NoReturn:  # a locked store mid-walk: one row's fault, named
+        raise sqlite3.OperationalError("database is locked")
 
     said = trawl.board(book, made, register, kept, (first, broke, rerun), ())
     assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"

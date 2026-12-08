@@ -203,15 +203,17 @@ def board(
     if died:
         return f"trawl board: not written, {len(died)} lines died; the last board stands"
     made: list[trawl_board.Winner | trawl_board.Refused] = []
-    failed = 0
-    for row, spec in book.items():
-        family = len(trials.family([register], row))  # one read a row
-        names = {v.spec.name for v in variants.variants(spec)} if spec.ranges else {spec.name}
-        for line, planned in cells.items():
+    failed, journal = 0, partial(sweep.journal, kept)
+    rows = {  # each row's family (one read a row) and its strategies' names
+        row: (len(trials.family([register], row)), {v.spec.name for v in variants.variants(spec)})
+        if spec.ranges
+        else (0, {spec.name})
+        for row, spec in book.items()
+    }
+    for line, planned in cells.items():  # a line's rows together: its bars read once
+        for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy in names]
-            one, short = judged(
-                row, spec, line, todo, partial(sweep.journal, kept), family, judging
-            )
+            one, short = judged(row, book[row], line, todo, journal, family, judging)
             made.append(one)
             failed += short
     trawl_board.write(register.parent / BOARD, made)
@@ -234,8 +236,9 @@ def judged(
 ) -> tuple[trawl_board.Winner | trawl_board.Refused, int]:
     """One row on one line, and its cells that failed or never ran. Refused in words: a row with
     no ranges, a rule the first rung cannot judge (`published.proven`), a surface short of a
-    setting. A row whose judging raises (bars changed under a kept cell, too few to fold) is a
-    FAULT row, counted apart, never a refusal and never the end of the board (pattern 20)."""
+    setting. A row whose judging raises (its bars' read refused or locked, bars changed under a
+    kept cell, too few to fold) is a FAULT row naming the error, counted apart, never a refusal
+    and never the end of the board (pattern 20)."""
     on, (judge, walk, rerun) = f"{line.symbol}.{line.venue}", judging
     if not spec.ranges:
         return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0
@@ -251,7 +254,7 @@ def judged(
             return trawl_board.Refused(on, row, said), len(read.failed)
         grid = tuple(spec.ranges.values())
         return trawl_board.judge(row, grid, tried, family, walk, rerun), 0
-    except ValueError as why:  #: named and counted apart
+    except Exception as why:  # noqa: BLE001 - a line's fault: a named row, counted apart
         return trawl_board.Refused(on, row, f"{FAULT}{type(why).__name__}: {why}"), 0
 
 
