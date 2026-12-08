@@ -1751,7 +1751,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
       orders split (chat 507, 8 Dec: its `after: money-split-orders` dropped, the two share no file). Gate: the book's
       fills live in their own module
-      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
+      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       `risk.event_limit(events)` gives the refusal's words for a non-empty tuple of named events, None for none.
