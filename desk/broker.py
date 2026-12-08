@@ -9,11 +9,13 @@ from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 from desk.lines import Line
 from desk.orders import Order, Sale, is_zoo
 from desk.store import Bar
+
+N = TypeVar("N", int, Decimal)  #: a count of shares: whole at the pretend, Decimal at a real door
 
 
 @dataclass(frozen=True)
@@ -85,7 +87,8 @@ class Broker(Protocol):
 
     def stops(self) -> Iterable[tuple[str, Decimal | int]]:
         """Every stop of the desk's own resting at the broker to sell, entry by entry: a
-        name, as a holding's, and the shares it would sell. Only stops resting to sell shares
+        name, as a holding's, and the shares it would sell, the desk's and the zoo's stop on
+        one line summed to one entry (across_sides). Only stops resting to sell shares
         the account holds are listed: a stop attached to a buy still working protects nothing
         yet and is left out. A stop placed by anyone else is not listed, as no one else's
         order is touched."""
@@ -114,6 +117,21 @@ class Restopping(Broker, Protocol):
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
         """Cancel the side's resting stop on the line, the other side's resting; none resting
         is an error raised."""
+
+
+def across_sides(sides: Iterable[Iterable[tuple[str, N]]]) -> tuple[tuple[str, N], ...]:
+    """ONE LINE'S STOPS SUMMED ACROSS ITS SIDES: the desk's and the zoo's stop on one line are
+    one entry, their shares added (the book holds the two together); a side's own two stops on
+    one line stay two entries, as a fault the book's differences name."""
+    entries: list[tuple[str, N]] = []
+    summed: dict[str, N] = {}
+    for side in map(tuple, sides):
+        for name, shares in side:
+            if sum(1 for n, _ in side if n == name) > 1:
+                entries.append((name, shares))
+            else:
+                summed[name] = summed[name] + shares if name in summed else shares
+    return tuple(entries + list(summed.items()))
 
 
 @dataclass(frozen=True)
@@ -212,7 +230,7 @@ class Pretend:
         return tuple((symbol, held) for symbol, held in sorted(self._held.items()) if held)
 
     def stops(self) -> tuple[tuple[str, int], ...]:
-        return tuple(stop for side in self.sides() for stop in side)
+        return across_sides(self.sides())
 
     def sides(self) -> tuple[tuple[tuple[str, int], ...], ...]:
         """Each side's resting stops, the desk's then the zoo's, as stops lists them."""
