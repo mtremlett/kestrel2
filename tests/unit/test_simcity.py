@@ -429,6 +429,23 @@ def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_
     assert not door.stops(), "a stop put back for shares no longer held"
 
 
+def test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """World 1, 8 Dec: the gap drawn on VE Day, stops resting on London lines alone, lived no
+    day, so the next session found no record for it and the desk stopped (pattern 20)."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life, seen = simcity._Life(tmp_path, MARKET, ROOM, RATES, 0, Census(simcity.PATH)), list[date]()
+    shut = SESSIONS[82]  #: Boxing Day: the US trades, London is shut
+    assert shut not in {bar.day for bar in MARKET[LINES[0]]}, "not a London holiday"
+    life.pretend.open(SESSIONS[81])
+    life.pretend.place(orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1)))
+    assert life.pretend.resting_stops(), "no London stop resting"
+    monkeypatch.setattr(life, "live", seen.append)
+    assert simcity._through(life, shut) is False, "a gap opened under no trading stop"
+    assert seen == [shut], "the day the gap could not open was not lived: no record for it"
+
+
 def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
     class Offered:
         @classmethod
