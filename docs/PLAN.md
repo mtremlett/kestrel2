@@ -2248,7 +2248,7 @@ his PC with the desk's own client id (222), never 4001.
       agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
       {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
 
-- [ ] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
+- [x] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
       827): at 08:42 and 08:57 Tue 8 Dec conformance-london raised 'SGLN: the store holds no price of today' and
       the runner sent DESK DOWN twice, because IBKR refused the keeper's London five-minute rounds (its farm, O347,
       outside the desk) so no London line had a price of today, and `plan` raises the first refusal when every
