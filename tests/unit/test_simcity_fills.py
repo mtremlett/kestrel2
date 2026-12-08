@@ -53,9 +53,11 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
     size = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
     first = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
     assert replay(CLEAN, size, stops, ROOM, RATES)[0] == Mismatch(*first)
-    name = f"{fills[i].order_id}-stop"
-    low = {**stops, name: stops[name] - 1}
-    (wrong,) = replay(CLEAN, fills, low, ROOM, RATES)
+    oid = fills[i].order_id  #: its stop since raised (the thirds, the trail): kept as never raised
+    plain = {k: v for k, v in stops.items() if k.rpartition("-")[0] != oid}
+    plain[f"{oid}-stop"] = fills[i].price - stops[f"{oid}-risk"]
+    assert replay(CLEAN, fills, plain, ROOM, RATES) == ()
+    (wrong,) = replay(CLEAN, fills, {**plain, f"{oid}-stop": plain[f"{oid}-stop"] - 1}, ROOM, RATES)
     assert (wrong.fill, wrong.field) == (fills[i].execution_id, "stop")
     assert fills[i].execution_id in wrong.words()
     day_, _, line = fills[i].order_id.split("-", 2)
@@ -67,16 +69,13 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
 def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
-    """money-take-profit-thirds: a stop the rounds raised since (to the trail or the buy price,
-    marked `<id>-trail`) is judged by the first one, the fill less its R (`<id>-risk`); a raised
-    stop with no R kept is named, never passed over."""
-    fills, stops = lived
-    i = next(i for i, f in enumerate(fills) if f.quantity > 0)
-    oid, at = fills[i].order_id, fills[i].price
-    first = stops[f"{oid}-stop"]
-    raised = {**stops, f"{oid}-stop": at, f"{oid}-trail": at, f"{oid}-risk": at - first}
-    assert replay(CLEAN, fills, raised, ROOM, RATES) == ()
-    wrong = {**raised, f"{oid}-risk": at - first + 1}
+    """money-take-profit-thirds: a stop the day raised since (to the trail or the buy price,
+    marked `<id>-trail`: every buy of these months, money-thirds-backtest) is judged by the first
+    one, the fill less its R (`<id>-risk`); a raised stop with no R kept is named, never passed."""
+    fills, raised = lived
+    i, oid = next((i, f.order_id) for i, f in enumerate(fills) if f.quantity > 0)
+    assert f"{oid}-trail" in raised and replay(CLEAN, fills, raised, ROOM, RATES) == ()
+    wrong = {**raised, f"{oid}-risk": raised[f"{oid}-risk"] + 1}
     (low,) = replay(CLEAN, fills, wrong, ROOM, RATES)
     assert (low.fill, low.field) == (fills[i].execution_id, "stop")
     unmeasured = {k: v for k, v in raised.items() if k != f"{oid}-risk"}
