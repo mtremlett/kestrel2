@@ -75,10 +75,11 @@ def close_over_ema(p: Prices, params: Params) -> Bools:
 
 def close_off_ema(p: Prices, params: Params) -> Bools:
     """Whether the close is more than `pct` per cent under its `n`-bar exponential average:
-    100 times the average less the close, against `pct` times the average."""
-    n, pct = int(params["n"]), int(params["pct"])
+    100 times the average less the close, against `pct` times the average, both times `pct`'s
+    denominator, so half per cents compare whole."""
+    n, (top, bottom) = int(params["n"]), Decimal(params["pct"]).as_integer_ratio()
     close, mean = p.close[n - 1 :], _ema(p.close, n)
-    left, right = 100 * (mean - close), pct * mean
+    left, right = 100 * bottom * (mean - close), top * mean
     return _late(n - 1, _sure(p, left - right, left + right, np.inf) > 0, len(p.close))
 
 
@@ -206,6 +207,7 @@ TABLE: Mapping[str, Fire] = {
     "ema_stack_broken": ema_stack_broken,
     "close_over_ema": close_over_ema,
     "close_off_ema": close_off_ema,
+    "close_back_over_ema": close_over_ema,  #: the sell of his EMA_DISTANCE_REVERT
     "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
     "close_reclaims_ema": close_reclaims_ema,
     "rsi_cross_over": rsi_cross_over,

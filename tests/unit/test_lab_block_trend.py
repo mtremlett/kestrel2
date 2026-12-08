@@ -10,7 +10,8 @@ from test_lab_grid import _desk as _desk_holds
 from test_strategy import _bars
 
 from desk.store import Bar
-from lab import blocks, fast, grid
+from lab import blocks, fast, grid, spec
+from lab.block_base import Kind
 from lab.fast_bands import Params
 
 #: name, settings, closes, the bars it fires on. Worked by hand: the 2-bar EMA weighs a close
@@ -65,7 +66,8 @@ GOLDEN: tuple[tuple[str, Params], ...] = (
     ("ema_stack", {"a": 5, "b": 10, "c": 20}),
     ("ema_stack_broken", {"a": 5, "b": 10, "c": 20}),
     ("close_over_ema", {"n": 20}),
-    ("close_off_ema", {"n": 20, "pct": 3}),
+    ("close_off_ema", {"n": 20, "pct": Decimal("1.5")}),
+    ("close_back_over_ema", {"n": 20}),
     ("adx_over", {"n": 14, "pct": 25}),
     ("close_under_ema_stop", {"n": 20}),
     ("rsi_cross_over", {"n": 14, "pct": 50}),
@@ -101,6 +103,24 @@ def test_ema_cross_and_stack_known_answers() -> None:
 
 def test_macd_and_adx_known_answers() -> None:
     _known(MACD_ADX)
+
+
+#: His EMA_DISTANCE_REVERT at 3 bars and 0.5%: 998 is 0.2% under its seed 1000 (no buy); 990 is
+#: 5 under the average's 995, 0.503% (buy); 991 is 4.5 under 995.5, 0.452% (no buy); 1000 is
+#: back over the average's 997.5 (sell).
+HALF = Decimal("0.5")
+DISTANCE: tuple[tuple[str, Params, list[int], list[int]], ...] = (
+    ("close_off_ema", {"n": 3, "pct": HALF}, [1002, 1000, 998, 990, 1000], [3]),
+    ("close_off_ema", {"n": 3, "pct": HALF}, [1002, 1000, 998, 991, 1000], []),
+    ("close_back_over_ema", {"n": 3}, [1002, 1000, 998, 990, 1000], [4]),
+)
+
+
+def test_a_close_back_over_its_ema_sells_at_a_half_per_cent_distance() -> None:
+    _known(DISTANCE)
+    held = blocks.BLOCKS["close_off_ema"].params["pct"]
+    assert spec._number("close_off_ema pct", held, "0.5") == HALF
+    assert blocks.BLOCKS["close_back_over_ema"].kind is Kind.EXIT
 
 
 def test_fast_and_slow_agree_on_the_golden_data() -> None:
