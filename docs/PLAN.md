@@ -795,14 +795,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [ ] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
       O366, coordinator 821 Tue 8 Dec 06:4x from chat 507's root cause): 7 Dec published no profit, 'book differs from
-      broker on VHYG', yet book and broker both hold 25: the pretend `desk/broker.py:215` (and PAPER's `placing.Paper.stops`)
-      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and `book.differences`
-      (`desk/book.py:450-455`) names any line seen twice, while `clearance._by_side` sums the sides by its own rule: one rule,
+      broker on VHYG', yet book and broker both hold 25: the pretend broker's stops() (and PAPER's door, alike)
+      list the desk's stop (24, client 222) and the zoo's (1, client 224) as two entries, and the book's
+      differences name any line seen twice, while the clearance sums the sides by its own rule: one rule,
       two homes (pattern 8). Fix at the source: one helper in `desk/broker.py` sums each line's stops ACROSS the two sides
       (a side's own two stops on one line stay two entries, still a fault), used by the pretend broker's stops(); PAPER's
-      placing and clearance take it next (carded when a desk/placing.py PAPER slot frees: 2 of 2 held). Never summing inside book.differences (hides two desk stops).
+      door and clearance take it next (a PAPER card when its slot frees; coordinator 823: K1 refused the words naming them). Never summing inside the book's differences (hides two desk stops).
       Model: opus. Gate, written first: on the pretend broker the desk buys 24 and the zoo 1 of one line, each stop resting
-      on its own side, and book.reconcile(root, broker) == () (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
+      on its own side, and the book's reconcile against that broker is empty (('VHYG',) on main today); test_broker.py's stops() reads (('A', 11),)
       {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
 
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
@@ -1466,7 +1466,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
 - [ ] Each paper fill's slippage measured at its own moment (Easing 8's gap, +0.14% over the model on 3 Dec): set
       each fill against the market's price at the moment it was made, not the day's close, with the spread and standard
-      error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure
+      error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure.
+      Each fill's moment is its order's first fill time from paper-fill-moments' reader (landed #3580), joined on the
+      fill's order id: no fill gains a field, an order with no kept time is named and left out, never given a moment
       {id: money-slippage-at-the-fill; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; check: tests/unit/test_lab_slippage.py::test_each_fill_is_measured_at_its_own_moment}
 - [x] The day's record leaves conformance's shares out (405/459, his 06:1x Tue 1 Dec "investigate and fix"):
       the records of 26, 27 and 30 Nov name SMGB as differing and withhold the profit, so the ten-clean-days
@@ -2154,7 +2156,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       own guard on it is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
       bytes, and one edited file changes the version. Then the 20 slowest unit tests are measured again. Model: opus.
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
-- [ ] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
+- [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
       card factory, Tue 8 Dec): `test_a_set_chains_into_its_variants_through_the_tapes` still swaps `published.proven`
       for a stand-in that proves a variant by its base rule, which the real door has done itself since #2302; a stand-in
       for a door that works hides the day it stops working (canon A3: fakes only at adapter boundaries). The stand-in
@@ -2311,7 +2313,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
+- [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       rank 1; pattern 26): at 04:29 one EPON ladder worker (pid 31764 under job 46452) held 16.9 GB, the PC fell to
       4% free, lanes starved, and the desk's 08:00 open was at risk; it fell to 8.0 GB by itself (a peak, not a leak).
       Find, from the worker's cell and the code, what builds the frame (A2), then stream it. Never a memory cap. If the
@@ -2925,7 +2927,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         when the close is back over its moving average, with the distance setting taking his 0.5% and 1.5% (it takes whole
         per cents now). The blocks only; the rows stay rungs-trawl-rows-macd-cci's. Model: sonnet. Gate, written first:
         a planted line crosses its CCI level up and buys; a close back over its EMA sells; a 0.5% distance is accepted
-        {id: rungs-cci-over-ema-back; files: lab/block_oscillators.py, lab/block_trend.py, tests/unit/test_lab_block_oscillators.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_a_close_back_over_its_ema_sells_at_a_half_per_cent_distance}
+        {id: rungs-cci-over-ema-back; files: lab/block_oscillators.py, lab/block_trend.py, tests/unit/test_lab_block_oscillators.py, tests/unit/test_lab_block_trend.py, lab/fast_trend.py, lab/fast_oscillators.py; check: tests/unit/test_lab_block_trend.py::test_a_close_back_over_its_ema_sells_at_a_half_per_cent_distance}
   - [ ] TRAWL, his MACD, CCI and distance rows: MACD_ZERO_CROSS, CCI_TREND, CCI_MEAN_REVERT and EMA_DISTANCE_REVERT.
         Gate: the four rows parse and trade their cases
         {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout, rungs-cci-over-ema-back; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
@@ -3275,6 +3277,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       written first: the figure is on file with those words and tolerances, and a planted monthly line meeting
       them reproduces it, one a hair outside misses
       {id: rungs-faber-figure; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; after: rungs-faber-cash; check: tests/unit/test_lab_reproduce.py::test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it}
+
+- [ ] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
+      review of #3574, finding 2): `ladder_parts._made` hands `reproduce` the market's and warm line's bars but
+      none of the figure's `cash` line, so with Faber's figure on file every Faber cell's reproduction reads
+      "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market
+      and the warm line. Gate, written first: a figure naming the bills line, run through `_made` with a
+      planted door, is handed that line's bars and earns their rate out of the market
+      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; after: rungs-faber-figure; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
 
 ## Phase 5 — the edge
 
