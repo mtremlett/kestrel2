@@ -2498,7 +2498,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       (`trawl_board.judge`) and writes it. Gate, written first: a planted pass ends with the board in the data folder
       {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces; check: tests/unit/test_lab_trawl.py::test_a_finished_pass_writes_the_board_the_ladder_reads}
 
-- [ ] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
+- [x] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
       EPON's whole chain (EPON, R-RUNGS-55, pattern 20; card factory 8 Dec): lab/chain.py:48 and :113 look lines up only
       in `desk.lines.LINES` (22) and :59, :125 index `lines[symbol, venue]`, while set EPON judges `history_bars.lines`
       from `universe.UNIVERSE` (3,541); the first research line raises KeyError and `main` says "EPON: not chained". Root:
