@@ -2320,7 +2320,7 @@ his PC with the desk's own client id (222), never 4001.
       disagree. Root: `_gain` returns what is held only, `report` takes the day figure from its caller, and the tests pass
       a records-basis figure.
       {id: paper-pnl-one-day-figure; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_day_figure_is_the_records_basis_alone_with_no_second_sum}
-- [ ] The records backup and its quarterly restore drill copy the morning lists of blockers beside the csv records, so a
+- [x] The records backup and its quarterly restore drill copy the morning lists of blockers beside the csv records, so a
       restore never loses what the day's verdict reads (`halt.stopped`, `halt.morning`; DQ-05, DQ-09): records_kept.py:33
       copies `source.glob("*.csv")` only, and the desk folder's `blocked` lists are never copied. Root: `_copy` also
       copies the `blocked` folder, each file hashed into SHA256SUMS, and `verify` checks them like any other.
