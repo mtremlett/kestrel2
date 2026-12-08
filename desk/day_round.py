@@ -1,31 +1,28 @@
-"""day_round - THE ROUND'S PARTS BESIDE ITS ORDERS: buying halted after a stop that gapped, the
-strangers sold first, the lines the desk's own rules decide on, one rule's buy sized and sent,
-and the rounds apart (the zoo's, the INCUBATE rules'); desk.day gives them to its callers."""
+"""day_round - THE ROUND'S PARTS BESIDE ITS ORDERS: the strangers sold first, the lines the
+desk's own rules decide on, one rule's buy sized and sent, and the rounds apart (the zoo's, the
+INCUBATE rules'); desk.day gives them to its callers."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from desk import book, halt, incubation
 from desk.broker import Broker
-from desk.day_parts import records, standing
+from desk.day_parts import standing
 from desk.day_send import _answer, _send, _sold, refusal
 from desk.day_zoo import _zoo
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
-    Order,
     Refused,
     Sale,
     Settings,
     expected_gain,
-    gapped,
     order_id_of,
     size,
-    stop_under,
     strategy_of,
     thin,
     traded_value,
@@ -58,42 +55,6 @@ def _apart(
     if zoo:
         _zoo(root, broker, *told, due, archive, rates, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
-
-
-def _stand_down(
-    root: Path,
-    archive: Mapping[Line, Sequence[Bar]],
-    broker: Broker,
-    settings: Settings,
-    tell: book.Tell | None,
-) -> None:
-    """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
-    (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
-    from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
-    lines, fills = {line.symbol: line for line in archive}, book.fills(root)
-    buys, since = (
-        {f.order_id: f for f in fills if f.quantity > 0},
-        kept[-1].day if (kept := records(root)) else date.min,
-    )
-    for sale in fills:
-        buy = buys.get(sale.order_id.removesuffix("-stop"))
-        if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
-            continue
-        line = lines[sale.symbol]
-        priced = Order(
-            buy.order_id,
-            line,
-            -sale.quantity,
-            buy.price,
-            book.rate(root, line.currency, buy.day),
-            stop_under(line, buy.price),
-        )
-        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-        if gapped(priced, sale.price, settings) and why not in {h.why for h in halt.kept(root)}:
-            halt.stop(root, broker, datetime.now(UTC), why, by="gap")
-            if tell:
-                tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
 
 
 def _strangers(
