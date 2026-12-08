@@ -1500,7 +1500,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       MONEY box, never a quiet change to the charges
       Done (3 Dec): 150 fills measured 0.2721% against the model's 0.1340%, gap +0.1381% (one standard error); charges unchanged, the gap named money-slippage-at-the-fill in DECISIONS
       {id: money-costs-calibrated; files: lab/slippage.py, tests/unit/test_lab_slippage.py, docs/DECISIONS.md; waits: 2026-12-03; check: tests/unit/test_lab_slippage.py::test_the_ledgers_measured_slippage_is_set_beside_the_cost_model}
-- [ ] Each paper fill's slippage measured at its own moment (Easing 8's gap, +0.14% over the model on 3 Dec): set
+- [x] Each paper fill's slippage measured at its own moment (Easing 8's gap, +0.14% over the model on 3 Dec): set
       each fill against the market's price at the moment it was made, not the day's close, with the spread and standard
       error of the gap computed by lab.slippage itself, never by scaffolding; the charges kept or changed only by that figure.
       Each fill's moment is its order's first fill time from paper-fill-moments' reader (landed #3580), joined on the
