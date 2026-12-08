@@ -183,7 +183,7 @@ def test_the_calendar_names_an_event_day_and_a_plain_day_apart() -> None:
     assert venues.events("US", date(2026, 9, 15)) == venues.events("US", date(2026, 11, 20)) == ()
 
 
-def test_each_year_has_eight_decision_days_each_on_its_banks_weekday() -> None:
+def test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists() -> None:
     # A misread date leaves the Fed's Wednesday or the BoE's Thursday: caught without a copy
     for venue, year in venues.DECISIONS:
         year_days = (date(year, 1, 1) + timedelta(n) for n in range(365))
