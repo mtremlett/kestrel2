@@ -6,6 +6,7 @@ which imports it and still answers to every name; it never imports the ladder.""
 from __future__ import annotations
 
 import hashlib
+import math
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -123,10 +124,10 @@ def _declared(
     found: tuple[Sequence[Any], Sequence[str]],
 ) -> dict[str, Any]:
     """The cell's answers with each rung that its module declares (`rung.found`) added, judged
-    on the first rung's verdict; the one answer stays `verdict.one_answer`'s, and a soft rung
-    added is left out of `every` (`verdict.gates`), as its WEAK is the scorecard's. A rung module
-    that declares none is named unrun. A cell with no first rung (the author's result not
-    reproduced) has none to read."""
+    on the first rung's verdict; the row's one answer is read again with them present
+    (`_answered`), so a declared soft rung's WEAK counts on the scorecard, and `every` is that
+    answer's PASS with `verdict.gates`. A rung module that declares none is named unrun. A cell
+    with no first rung (the author's result not reproduced) has none to read."""
     declared, waiting = found
     if "trades" not in judged:
         return judged
@@ -137,8 +138,20 @@ def _declared(
         first = pool.firsts.get(c) or verdict.ready(c, own, pounds, made)
         added[one.name] = one.judge(first, own, pounds)
         rungs[one.name] = [added[one.name][0].name, added[one.name][1]]
-    every = judged["every"] and verdict.gates(added)
-    return judged | {"rungs": rungs, "unrun": unrun, "every": every}
+    said = _answered(rungs) if "answer" in judged else None
+    every = judged["every"] and said == Answer.PASS.name and verdict.gates(added)
+    answer = {} if said is None else {"answer": said}
+    return judged | {"rungs": rungs, "unrun": unrun, "every": every} | answer
+
+
+def _answered(rungs: dict[str, list[str]]) -> str:
+    """The row's one answer by the one rule (`verdict.answered`) over its rungs as written: a
+    WEAK is weak to the scorecard (`verdict.reported`), a doubted yearly Sharpe is its stop, and
+    a row short of a HARD or SOFT rung stopped at a hard fail (`verdict.one_answer`)."""
+    said = {name: Answer.DOUBT if a == "WEAK" else Answer[a] for name, (a, _) in rungs.items()}
+    stopped = not set(verdict.HARD + verdict.SOFT) <= set(said)
+    yearly = math.inf if said.get("yearly") is Answer.DOUBT else None
+    return verdict.answered(said, yearly, stopped)
 
 
 def _proxy(line: Line, own: Sequence[Bar], bars: Bars) -> Line | None:
