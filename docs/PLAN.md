@@ -2613,7 +2613,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the archive. Nothing is rewritten and no number moves. Title it `refactor`. Gate, written first: every module of
       the lab whose name holds regime or weather is imported by another module of the lab; red today naming both.
       {id: rungs-lab-room; files: lab/regime.py, lab/weather_intraday.py, tests/unit/test_lab_regime.py, tests/unit/test_lab_weather_intraday.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_every_regime_and_weather_module_is_read_by_the_ladder}
-- [ ] **A declared soft rung's WEAK counts in the row's one answer** (card factory, Tue 8 Dec; the mechanism under
+- [x] **A declared soft rung's WEAK counts in the row's one answer** (card factory, Tue 8 Dec; the mechanism under
       rungs-regime-graded, closed unlanded twice, #3477 and #3563; its Fable blind review, read against main):
       `_declared` in `lab/ladder_parts.py` adds each declared rung AFTER the row's one answer is fixed, and takes
       `every` from `verdict.gates(added)`, which drops a graded rung's WEAK. So the scorecard (`SCORED`, MAX_WEAK,
