@@ -73,7 +73,10 @@ NO_FIGURE = "no author's figure is on file for the rule: no published result sta
 DETERMINED = "no author's figure: judged on determinism"
 #: A rule trades a line five to ten times a year and wants 200 sessions to warm up: a line of
 #: fewer bars than those and a year's trading has made no trade yet, which says nothing of the rule.
-MIN_BARS = 200 + 252
+#: The year is counted inside the cell's window (L20: survivorship starts a cell late on a long
+#: line); the warm-up may come from before it.
+WINDOW_BARS = 252
+MIN_BARS = 200 + WINDOW_BARS
 #: A close that moves in a day by that day's pound, or one over it, to within this, on a line in
 #: pounds, is a part of the line quoted in dollars (M3): a step under the price store's jump.
 #: Units change between two sessions, so the day's OPEN stands at the same step: a session that
@@ -98,10 +101,12 @@ UNSHUFFLED = (Answer.FAULT, Answer.THIN)  #: a first rung too short of trades to
 #: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
 HARD = ("first", "deflated", "folds", "shuffle")
 SOFT = ("market", "regime", "stress")
-SCORED = (*SOFT, "retail")  #: the rungs the scorecard reads: SOFT, and a basket's retail rung
-#: The rungs graded soft: SCORED, and the declared regime and fit-with-the-book rungs, added
-#: after (`ladder_parts`); "fit" is `rung_fit.RUNG.name` (#2233), named here until it lands.
-GRADED = (*SCORED, rung_regimes.RUNG.name, "fit")
+#: The rungs the scorecard reads: SOFT, the declared two-windows rung (graded like the weather
+#: rung, so its DOUBT is a WEAK counted, never nowhere: O314) and a basket's retail rung.
+SCORED = (*SOFT, rung_regimes.RUNG.name, "retail")
+#: The rungs graded soft: SCORED, and the fit-with-the-book rung, added after (`ladder_parts`);
+#: "fit" is `rung_fit.RUNG.name` (#2233), named here until it lands.
+GRADED = (*SCORED, "fit")
 #: The rungs a shuffle waits on: the hard gates before it and the yearly hard stop, none soft.
 BEFORE_SHUFFLE = (*HARD[:-1], "yearly")
 MAX_WEAK = 2
@@ -416,10 +421,17 @@ def _charged(c: Cell, verdict: Verdict, count: int, among: Deflated | None) -> D
 
 def ready(c: Cell, own: Sequence[Bar], pounds: Rates, made: Sequence[Reproduction]) -> Verdict:
     """The cell's first rung, or why the line waits: a step of units in it, too few bars for a
-    trade (whatever it scored, a few trades say nothing of the rule), a day with no rate."""
+    trade on the line or inside the cell's window (whatever it scored, a few trades say nothing
+    of the rule), a day with no rate."""
     _unstepped(c.line, own, pounds)
     if len(own) < MIN_BARS:
         raise TooYoung(f"{c.line.symbol}: {len(own)} bars, no trade yet; waits on {MIN_BARS}")
+    inside = sum(c.start <= bar.day <= c.end for bar in own)
+    if inside < WINDOW_BARS:
+        raise TooYoung(
+            f"{c.line.symbol}: {inside} bars in its window {c.start} to {c.end}, no trade yet; "
+            f"waits on {WINDOW_BARS}"
+        )
     return rung.judge(cell.run(c, own), own, Settings(CAPITAL), pounds, made)
 
 

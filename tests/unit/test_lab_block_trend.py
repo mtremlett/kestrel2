@@ -53,6 +53,10 @@ MACD_ADX: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     #: buys; its lower band 110 - 3 x 1.95 = 104.15, carried, under 102 and 100: both sell
     ("supertrend_up", ST, [100] * 10 + [110, 102, 100], [10]),
     ("supertrend_down", ST, [100] * 10 + [110, 102, 100], [11, 12]),
+    #: Keltner at 3 and 3: true ranges of 1 then 10.5 make 4.17, the average 15, so 20 is over
+    #: the band's 19.17 at 1 true range; under its 23.33 at 2
+    ("close_over_keltner_atr", {"n": 3, "atr": 3, "mult": Decimal(1)}, [10] * 5 + [20], [5]),
+    ("close_over_keltner_atr", {"n": 3, "atr": 3, "mult": Decimal(2)}, [10] * 5 + [20], []),
 )
 #: Settings each block is held to the desk's engine with on every golden series.
 GOLDEN: tuple[tuple[str, Params], ...] = (
@@ -68,6 +72,10 @@ GOLDEN: tuple[tuple[str, Params], ...] = (
     ("rsi_cross_under", {"n": 14, "pct": 50}),
     ("rsi_at_or_under", {"n": 14, "pct": 40}),
     ("close_reclaims_ema", {"n": 50, "fast": 10}),
+    #: his SUPER_TREND's centre: 'jumpy 332' closes at 139 exactly on its upper band (bar 24)
+    ("supertrend_up", {"n": 14, "mult": Decimal("2.5")}),
+    ("supertrend_down", {"n": 14, "mult": Decimal("2.5")}),
+    ("close_over_keltner_atr", {"n": 20, "atr": 10, "mult": Decimal("1.5")}),
 )
 
 

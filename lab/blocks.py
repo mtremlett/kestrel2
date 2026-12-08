@@ -380,12 +380,13 @@ _PCT = Param(int, 1, 50)
 _AGO = Param(int, 1, 50)
 _HEAVY = Param(int, 101, 500)
 _LOW, _HIGH = Param(int, 1, 49), Param(int, 51, 99)
+_DEVS = Param(Decimal, 1, 4)  #: a band's deviations wide: Bollinger's 2, his 1.5 to 2.5
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": _DAYS}),
     "highest_high_on_volume": Spot(Kind.ENTRY, HighestHighOnVolume, {"n": _DAYS, "pct": _HEAVY}),
     "close_over_band_after_squeeze": Spot(
-        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": _DAYS, "look": _DAYS}
+        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": _DAYS, "look": _DAYS, "k": _DEVS}
     ),
     "close_over_rising_average": Spot(
         Kind.ENTRY, CloseOverRisingAverage, {"n": _DAYS, "ago": _AGO}

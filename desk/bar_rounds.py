@@ -25,6 +25,7 @@ from desk.orders import (
     strategy_of,
     zoo_level,
 )
+from desk.risk import Exposure
 from desk.rollup import Candle
 from desk.running_notes import (
     DAY,
@@ -111,7 +112,8 @@ def _rule_round(
     placed: list[book.Sent],
 ) -> list[str]:
     """One rule's orders at the bar, each said, the book read afresh. A zoo rule decides on the
-    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds. An order
+    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds; the desk's
+    buy meets the daily one's underlying and correlation caps (day._watch). An order
     the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
@@ -136,7 +138,10 @@ def _rule_round(
             continue
         new = broker.report(order.order_id) is None
         stand = day.standing(root, today, machine)
-        sent = day._send(root, broker, order, room, None, stand, round_=placed)
+        caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+        if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+            caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+        sent = day._send(root, broker, order, room, None, stand, *caps, round_=placed)
         placed += [sent] * new
         tag = f" ({MACHINERY})" * machine
         said.append(f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}")

@@ -14,9 +14,9 @@ THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before 
 IBKR first, the archive's where IBKR gives none, each told in `pound.log`; once a day's rate
 is on the desk's record that one is given, so it is the same at every asking.
 
-THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone's
-key, the Gateway, the kill switch and today's drill, the paper account against the book,
-the bars of the session before, the pound, any halt. Its one line names each.
+THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
+one named message delivered, the Gateway, the kill switch and today's drill, the paper account
+against the book, the bars of the session before, the pound, any halt. Its one line names each.
 
 THE REHEARSAL (`rehearse`) lives the last session again, every five minutes of its day, on a
 record of its own and at the real paper Gateway. It begins only on a day no market trades,
@@ -127,9 +127,15 @@ def _desk(root: Path, post: messenger.Post, home: Path, broker: Broker | None = 
     )
 
 
-def _phone(env: Mapping[str, str]) -> str:
-    messenger.telegram(env)
-    return "its key is set"
+def _phone(root: Path, env: Mapping[str, str], now: datetime) -> str:
+    """His phone proved: the day's one named message through the one door, then read back from
+    the delivery record. A door that refuses it, or a record without it, is Undelivered: NO-GO."""
+    name = f"pre-flight {now:%Y-%m-%d}"
+    words = f"PREFLIGHT {now:%a %d %b}: the desk's morning check reaches his phone."
+    messenger.send(root, now, name, words, messenger.telegram(env))
+    if not (told := [d for d in messenger.deliveries(root) if d.name == name]):
+        raise messenger.Undelivered(f"no {name!r} on the delivery record")
+    return f"{name!r} delivered, number {told[0].number}"
 
 
 def _email(env: Mapping[str, str]) -> str:
@@ -192,6 +198,8 @@ UNBUILT = (
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+UNHEARD = f"his phone: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
+PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 
 
 def _record(root: Path, file: str) -> str:
@@ -210,10 +218,13 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the
     next. The drill and the day's check go on the desk's record, as a step's would. No order
-    is sent, and nothing is put right: that is a step's."""
+    is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
+    own checks, which no step asks again, or his phone's message not taken) halts buying under
+    the pre-flight's name; the next READY one lifts that halt, and no other. NOT READY halts
+    nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
-        ("his phone", lambda: _phone(env)),
+        ("his phone", lambda: _phone(root, env, now)),
         ("the email", lambda: _email(env)),
         ("the Gateway", lambda: _knock(now, desk.door)),
         ("the kill switch", lambda: _switch(root, now)),
@@ -231,10 +242,15 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
     head = f"PREFLIGHT {today:%a %d %b}: "
-    red = any(w.startswith(name) for w in wrong for name, _ in JOB_RECORDS)
+    red = any(w.startswith(name) for w in wrong for name in (*dict(JOB_RECORDS), UNHEARD))
+    if red:  # the desk's own checks are red, or his phone unheard: no buy until a READY one
+        halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
     if wrong:
         fine = "; ".join(ready) or "nothing"
         return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+        halt.lift(root, own, now, "the pre-flight is READY", PREFLIGHT)
+        ready.append(f"lifted the halt it {own.since}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 

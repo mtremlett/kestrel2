@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
-from desk.lines import LINES, Line
+from desk.lines import Line
 from lab import (
     cell,
     history_bars,
@@ -117,8 +117,8 @@ def weather_line(home: Path, bars: Bars, held: Sequence[Line]) -> str:
     """Run the weather contest (part 1) on the US market line (`ladder.MARKETS`) with breadth
     over the held lines, write weather.md and .json under ladder/sets, and say it in one line.
     A layer that joins changes no verdict yet."""
-    market = next(one for one in LINES if one.symbol == ladder.MARKETS["US"])
-    entries = weather.contest(bars(market), {one.symbol: bars(one) for one in held})
+    us = market.line_for(ladder.MARKETS["US"])
+    entries = weather.contest(bars(us), {one.symbol: bars(one) for one in held})
     (sets := home / FOLDER / "sets").mkdir(parents=True, exist_ok=True)
     weather.write(sets, entries)
     said = [

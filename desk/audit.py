@@ -1,5 +1,6 @@
 """audit - THE STORE'S READ-ONLY AUDIT: every line and ticker the two databases hold,
-re-checked through the checks that let its bars in, in one line of counts and faults by kind."""
+re-checked through the checks that let its bars in, in one line of counts and faults by kind;
+and, for the pre-flight before the open, each price database whole by SQLite's own check."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from pathlib import Path
 from desk import venues
 from desk.bars import EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.lines import TRADED, Line
+from desk.snapshot import DATABASES
 from desk.store import _clean as cleaned
 
 
@@ -52,6 +54,40 @@ def audit(path: Path) -> str:
         f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
         f" ({by_kind}); worst: {named}"
     )
+
+
+class Broken(ValueError):
+    """A price database missing, or failing SQLite's integrity check, named in SQLite's words."""
+
+
+def _verdict(path: Path) -> str:
+    """SQLite's quick integrity check of one database, read only: 'ok', or what is wrong. The
+    full check did not finish in 15 minutes on the real stores (8 Dec); the quick one took 13
+    minutes, beside the keepers' writes (the stores are in WAL mode). A database busy, locked
+    or unopenable past WAIT is not checked: an OSError naming it, never a RED verdict."""
+    try:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held:
+            rows = held.execute("PRAGMA quick_check(3)")  # its first three faults
+            return "; ".join(row[0] for row in rows).replace("\n", "; ")
+    except sqlite3.OperationalError as why:
+        raise OSError(f"{path.name} not checked whole: {why}") from why
+    except sqlite3.DatabaseError as why:  # malformed or no database at all: itself the verdict
+        return str(why)
+
+
+def whole(data: Path) -> str:
+    """Each price database of `snapshot.DATABASES` under `data` through SQLite's integrity
+    check, read only, for the pre-flight before the open: one line naming them whole, or
+    `Broken` naming each that is RED, a missing one among them. A missing folder raises."""
+    if not data.is_dir():
+        raise FileNotFoundError(f"no data folder {data}: no price database checked whole")
+    verdicts = {
+        name: _verdict(path) if (path := data.resolve() / name).is_file() else "missing"
+        for name in DATABASES
+    }
+    if red := [f"{name} RED: {said}" for name, said in verdicts.items() if said != "ok"]:
+        raise Broken(f"price databases not whole: {'; '.join(red)}")
+    return f"{len(verdicts)} price databases whole: {', '.join(verdicts)}"
 
 
 if __name__ == "__main__":

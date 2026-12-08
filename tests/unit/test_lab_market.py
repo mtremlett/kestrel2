@@ -12,7 +12,7 @@ import pytest
 from test_lab_ladder import CALIBRATED_COSTS, EDGE, ISF, NOISE, _door, _set, rated
 from test_lab_rung import AAPL, POUND, SHAPE, _bars, _judge, _walk
 
-from desk import orders_parts
+from desk import lines, orders_parts
 from desk.lines import LINES, YARDSTICK
 from desk.orders import Settings
 from desk.store import Bar
@@ -190,3 +190,14 @@ def test_what_cannot_be_the_market_it_took_is_refused() -> None:
     #: a dollar market is read in pounds at each day's own rate, whatever the line's currency
     with pytest.raises(ValueError, match=f"IDTL: no rate of pounds per USD to price {bars[0].day}"):
         market.judge(verdict, bars, IDTL, up, POUND)
+
+
+def test_a_symbol_out_of_lines_is_found_among_the_reference_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
+    assert market.line_for("IDTL") == IDTL and market.line_for("SPY") == spy
+    monkeypatch.setattr(lines, "LINES", tuple(x for x in LINES if x not in lines.REFERENCE))
+    assert market.line_for("SPY") == spy  #: SPY out of LINES is still the market, read as reference
+    with pytest.raises(ValueError, match="NOPE: in neither"):
+        market.line_for("NOPE")

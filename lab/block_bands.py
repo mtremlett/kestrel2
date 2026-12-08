@@ -52,12 +52,14 @@ class PercentBUnderRun(_PercentB):
 
 
 class CloseOverBandAfterSqueeze(Block):
-    """Bollinger's squeeze: fires on a close over the upper band (2 deviations over the `n`-bar
-    average) when, on the bar before, the band width (4 deviations over the average) was the
-    lowest of the last `look` widths, ties included."""
+    """Bollinger's squeeze: fires on a close over the upper band (`k` deviations over the
+    `n`-bar average) when, on the bar before, the band width (its deviations over the average;
+    `k` scales every width alike, so it is counted at 4) was the lowest of the last `look`
+    widths, ties included."""
 
-    def __init__(self, n: int, look: int) -> None:
+    def __init__(self, n: int, look: int, k: Decimal) -> None:
         self._closes, self._widths, self._squeezed = _Window(n), _Window(look), False
+        self._k = k
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
@@ -68,7 +70,7 @@ class CloseOverBandAfterSqueeze(Block):
         width = 4 * dev / mean
         self._widths.add(width)
         squeezed, self._squeezed = self._squeezed, self._widths.full and width <= self._widths.low()
-        return squeezed and bar.close > mean + 2 * dev
+        return squeezed and bar.close > mean + self._k * dev
 
 
 class CloseOverEmas(Block):

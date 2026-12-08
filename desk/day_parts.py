@@ -5,7 +5,7 @@ stands, the lines due, what the gate reads before a buy). desk.day gives them to
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -288,17 +288,38 @@ def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     )  #: its opening failed
 
 
+def rate_owed(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, since: date, counted: int
+) -> dict[str, book.Side]:
+    """THE FILLS THIS RECORD COUNTS OWED THEIR RATE (book._rate_owed): by the day, past the counted
+    first of those by since (as book.dealt), each named once (NO_RATE_OWED) with the side holding
+    it. book.dealt leaves its money out, so a record counting it would lose it for good: that
+    record is withheld, and the first made once the rate is kept counts it."""
+    if not book._unrated(root, archive):  #: none owed: no fill priced again each day (pattern 26)
+        return {}
+    held = book.holders(root)
+    settled = [f.execution_id for f, _ in held if f.day <= since][:counted]  #: a record counted
+    owed = set(book._rate_owed(root, archive)).difference(settled)
+    return {
+        f"{f.symbol} {f.execution_id}{day_money.NO_RATE_OWED}": side
+        for f, side in held
+        if f.execution_id in owed and f.day <= day
+    }
+
+
 def sides(
     root: Path,
     archive: Mapping[Line, Sequence[Bar]],
     day: date,
     kept: Sequence[Record],
     unlike: bool,
+    owed: Collection[book.Side] = (),
 ) -> tuple[Decimal | None, ...]:
     """The day's profit and worth of the desk's own side and of the zoo's (side_profit), in PARTS'
-    order; none when the book is not the broker's (unlike): that day's sides are not known."""
+    order; none when the book is not the broker's (unlike): that day's sides are not known; nor for
+    a side with a fill owed its rate (rate_owed): the other side's still are."""
     made = [
-        (None, None) if unlike else side_profit(root, archive, day, kept, s)
+        (None, None) if unlike or s in owed else side_profit(root, archive, day, kept, s)
         for s in (book.Side.DESK, book.Side.ZOO)
     ]
     return *(m[0] for m in made), *(m[1] for m in made)
