@@ -129,6 +129,10 @@ def _last(line: Line, today: date, home: Path) -> Bar:
     return bars[-1]
 
 
+class Unpriced(Refused):
+    """A line with no price of today: left out; every line so, the run does nothing (O380)."""
+
+
 def _live(line: Line, today: date, home: Path) -> Decimal:
     """The latest price the store holds of today's session (its last five-minute bar), the live
     price orders.size takes as its market; none held, the line is refused: a stop sized from an
@@ -139,7 +143,7 @@ def _live(line: Line, today: date, home: Path) -> Decimal:
     except (LookupError, FileNotFoundError):  # the store holds no bar of today: refused below
         today_bars = ()
     if not today_bars:
-        raise Refused(f"{line.symbol}: the store holds no price of today, {today}, to size it at")
+        raise Unpriced(f"{line.symbol}: the store holds no price of today, {today}, to size it at")
     return today_bars[-1].close
 
 
@@ -165,9 +169,10 @@ def plan(
     given a seed, the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
-    the first refusal is raised); and one share of the line to be refused. Every order id
-    carries the stamp: book.send answers an id the broker already knows from the broker's word
-    of it, so a second run of a day on the first's ids would send nothing."""
+    the first refusal is raised, every line's when none has a price of today); and one share of
+    the line to be refused. Every order id carries the stamp: book.send answers an id the broker
+    already knows from the broker's word of it, so a second run of a day on the first's ids would
+    send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
@@ -176,6 +181,8 @@ def plan(
             found[each] = _drawable(each, today, fx[each.currency], home)
         except (Barless, Refused) as e:
             gaps.append(e)
+    if not found and all(isinstance(gap, Unpriced) for gap in gaps):
+        raise Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
     if not found:
         raise gaps[0]
     bars = {line: bar for line, (bar, _) in found.items()}
