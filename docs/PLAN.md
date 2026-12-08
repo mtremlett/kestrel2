@@ -3038,7 +3038,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         lab/fast_bands.py (Keltner joins the named indicators and their fast twins; the squeeze's band width lives in blocks
         and fast_bands); its session asked for exactly these (pattern 21).
         {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_bands.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, lab/block_trend.py, lab/blocks.py, lab/fast_bands.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_variants.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; check: tests/unit/test_lab_catalogue.py::test_his_four_breakout_rows_trade_their_cases}
-  - [ ] His CCI-over buy and close-back-over-the-EMA sell, in half per cent steps (coordinator 821, Tue 8 Dec 06:4x;
+  - [x] His CCI-over buy and close-back-over-the-EMA sell, in half per cent steps (coordinator 821, Tue 8 Dec 06:4x;
         RUNGS-20261208T050729 ended BLOCKED on these files): #3639 landed MACD_ZERO_CROSS and CCI_MEAN_REVERT, but
         CCI_TREND needs a CCI-over-its-level BUY (the block holds it as a sell only) and EMA_DISTANCE_REVERT needs a SELL
         when the close is back over its moving average, with the distance setting taking his 0.5% and 1.5% (it takes whole
