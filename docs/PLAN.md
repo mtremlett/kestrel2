@@ -850,6 +850,23 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
+- [ ] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
+      "this must never happen again"; pattern 20): desk-day failed every round from 14:52 'the ledger sells more than it
+      bought of [MSTR]: the desk is long only' (`book.positions`), so ALL paper trading stopped for one line. The ledger
+      holds two sells for one one-share stop, `20261207-zoo_micro_pullback_5m-MSTR-1920B-stop`, at 64.04 and 64.06, two
+      execution ids. Gate, written first, red on main: a ledger with one line sold beyond its buys names that line as a
+      typed per-line fault in the day's record and every other line trades; the record says whether the broker holds the
+      short (two executions) or the ledger booked one twice. Fix where positions is summed, never a symbol case. Opus A6
+      blind review (money path)
+      {id: money-short-line-fault; files: desk/book.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades}
+- [ ] **A long-only line found short is bought back by the desk's own step, once** (coordinator 837, 8 Dec 15:3x, under
+      his 'I trust your judgement'; chat 507's ruling): a line the book holds below zero (the money-short-line-fault) is
+      bought back to flat by the day's own step through the one pre-trade risk gate, once, traceable signal to fill, and
+      that line alone halts until its record is clean; never a hand order. Rejected: a hand order at the broker (no trace,
+      beside the book); leaving the short open (a long-only desk carrying unbounded risk). Gate, written first, red on main:
+      a ledger short one MSTR share gives one gated buy of one share, recorded, and no second buy the next round. Opus
+      build, A6 blind review (money path)
+      {id: money-short-buyback; after: money-short-line-fault, money-recover-per-side; files: desk/day.py, desk/book.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
 - [ ] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
       chat 507's find): the deep run went RED on 9db84590 (01:52), 'the desk stops on no day' in world 1, day 252: '2020-05-11:
       no record yet for [2020-05-08], and each session has its own' (`day._kept`); GREEN at 00:33 on 6941344d. #3535 is in
@@ -1879,6 +1896,14 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
+- [ ] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
+      money-short-line-fault; O394, coordinator 837, 8 Dec 15:3x; pattern 20): at 12:23 `running_parts.recover` read only
+      client 222's stops but all shares held, so each zoo-only share (stops under 224 since #3365) got a second stop:
+      checks.csv 'stop for 2, book 1' on MSTR and NVDA, 26 for 25 on VHYG, and MSTR's two stops both sold. Fix: recover
+      settles each side apart (its own shares, own stops, own newest buy), one helper for a side's uncovered shares shared
+      with Paper.restop's covered sum (one home). Gate, written first, red on main: the two tests below (MSTR 1 zoo-bought
+      under its 224 stop: recover sends nothing; VHYG 24 desk + 1 zoo: the 222 stop is for 24). Opus build, A6 blind review
+      {id: money-recover-per-side; after: money-short-line-fault; files: desk/running_parts.py, desk/paper.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_restart}
 - [x] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
       rehearsal of Sat 5 Dec 11:50 FAILED, `desk.placing.NotCancelled`: the paper broker listed Friday's zoo order
       20261204-zoo_vwap_reversion_5m-MSTR-1555B as PendingCancel and refused a second cancel, 10148). An order in
