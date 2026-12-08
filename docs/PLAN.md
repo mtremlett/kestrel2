@@ -1657,12 +1657,18 @@ day's trading and reconciliation are built, and any broker can stand behind them
       is the money at risk per trade, never a fixed-pound stop. Gate, written first: a 3LGO buy at 68.74 with ATR 5.04
       rests its stop at 58.66 and buys 116 shares (1,170 / 10.08) on a capital of 234,000
       {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop, paper-capital-234k, money-atr-home; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
-- [ ] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551): the risk of a
-      position is its shares x (price - its resting stop); the one pre-trade gate refuses a new entry whose risk would
-      take the book's open risk past 3% of CAPITAL; stops and sales still go through. Gate, written first: a fourth
-      position that takes open risk past 3% is refused, one that stays under is not
-      (coordinator 686, Sat 5 Dec 07:1x: #3278 met the old check with `risk.open_risk_limit` alone; the cap is live only when `book.send` passes each held line's pounds at risk from its resting stop, so that is now the check, desk/orders.py and desk/book.py claimed (#3310's gate argument), after money-zoo-stops which holds desk/book.py)
-      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py, desk/orders.py, desk/book.py, desk/book_parts2.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py, desk/incubation.py, tests/unit/test_incubation.py, desk/restop.py, tests/unit/test_restop.py; after: money-atr-stop-risk-size, money-zoo-stops; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
+- [ ] **Each held line's pounds at risk are known from its kept stop** (O236 (d), cut by coordinator 836 Tue 8 Dec from
+      money-heat-cap, set aside after 4 endings, O387): `book_parts2.rest` keeps each buy's stop and the rate it was sized at;
+      `at_risk` prices each desk-held line as shares x (newest buy - kept stop) in pounds, an unknown rate a typed
+      `risk.Unrated`; nothing calls it yet, so no order changes. Start from branch lane/money-1208-122200-s9 (83d0bcc8), its
+      book_parts2 and risk parts only. Gate, written first: two held lines at risk 1,170 and 2,000 sum to 3,170; a line with no rate is Unrated
+      {id: money-heat-cap-at-risk; files: desk/book_parts2.py, desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_each_held_line_is_at_risk_its_shares_times_buy_less_kept_stop}
+- [ ] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551; re-cut 836, O387):
+      `book.send` passes `at_risk` to the one pre-trade gate, which refuses a new entry taking open risk past 3% of CAPITAL;
+      stops and sales still go through. The cap refuses the room-sized buys (10% stops, 2% each) that fixtures and the
+      golden run make, so they are re-pinned here with the reason in the MONEY part of DECISIONS (B5), from branch
+      lane/money-1208-122200-s9's book, orders and restop parts. Gate, written first: a fourth position past 3% is refused, one under is not
+      {id: money-heat-cap; after: money-heat-cap-at-risk; files: desk/book.py, desk/orders.py, tests/unit/test_book.py, tests/unit/test_restop.py, tests/scenes/test_scenes.py, tests/unit/test_day_standing.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents.py, docs/DECISIONS.md; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
 - [x] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
       take-profits", DECLINED 29 Nov "needs risk-based sizing first" and never re-carded; coordinator 553): no code in
       desk/ takes a profit; the levels live only as messages to him (the hand signals). With R the buy price less its
