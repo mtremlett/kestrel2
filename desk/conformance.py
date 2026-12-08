@@ -60,6 +60,11 @@ from desk import (
 )
 from desk import conformance_tape as tape
 from desk.conformance_parts import (
+    BOUGHT,
+    Unpriced,
+    known,
+)
+from desk.conformance_parts import (
     FAILED as FAILED,
 )
 from desk.conformance_parts import (
@@ -79,10 +84,6 @@ from desk.conformance_parts import (
 )
 from desk.conformance_parts import (
     Side as Side,
-)
-from desk.conformance_parts import (
-    Unpriced,
-    known,
 )
 from desk.conformance_parts import (
     Unsettled as Unsettled,
@@ -209,9 +210,16 @@ def _noted(
             ]
         except TimeoutError as slow:  # the reason is a note; a slow answer never ends the round
             cancelled = [f"reason not read: {slow}"]
-        stopped = [f.price for f in book.fills(root) if f.order_id == f"{run.second.order_id}-stop"]
+        fills = book.fills(root)  #: the real side's: the pretend fills as many as each did
+        bought = sum(f.quantity for f in fills if f.order_id == run.second.order_id)
+        stopped = [f for f in fills if f.order_id == f"{run.second.order_id}-stop"]
+        if step == BOUGHT and bought:
+            beside.update(pretend(run, bought=bought))
         if step == TRIGGER and (stopped or RESTED in real):
-            beside.update(pretend(run, stopped[-1] if stopped else None, not stopped))
+            at, sold = (
+                (stopped[-1].price, -sum(f.quantity for f in stopped)) if stopped else (None, 0)
+            )
+            beside.update(pretend(run, at, not stopped, bought, sold))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
         broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only
