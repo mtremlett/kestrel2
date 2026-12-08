@@ -77,10 +77,10 @@ from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from desk import venues
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import bills, cell, published, published_epon, shiller
+from lab import bills, cell, market, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
 
@@ -190,7 +190,7 @@ FIGURES: tuple[Figure, ...] = (
     Figure(
         "connors_double_7",
         "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
-        next(line for line in LINES if line.symbol == "SPY"),
+        market.line_for("SPY"),
         date(1993, 1, 29),  #: SPY's first day, as printed; its end is not printed: the chapter's
         date(2007, 12, 31),  #: other tables end with 2007, and SPY is under its average in 2008
         Fill.CLOSE,
