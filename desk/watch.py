@@ -11,8 +11,9 @@ define it (desk/emergency.py). Then, at once:
   has ended a day clear of a crash, read at that session's very last bar when its closing
   auction is over. An end that cannot be read lifts nothing, and he is told so, once.
 - A BLACK SWAN: the same, with a halt that only he lifts. Read at the market's two newest
-  bars while that halt stands, it is read twice (Look.cash), which is what the sale of every
-  position waits for. That sale is not built (STP-07): nothing is sold, and he is told so.
+  bars while that halt stands, it is read twice (Look.cash): then go flat (desk/goflat.py)
+  is called, his alone to lift, so the step's go-flat sells every position (STP-07), and he
+  is told the sale is owed.
 - AN EMERGENCY, one line's: the line is parked (desk/handpark.py), and he is told. The watch
   releases it once a session of the line's own, closed after it was parked, is read at its
   very last bar to have ended clear of an emergency. An end not read releases nothing.
@@ -27,6 +28,8 @@ name: each halt of the watch's while it stands, in the fall's own words (the hal
 and so the record of why) with what was done and what was not; its lift, with every halt
 still in force; each line's emergency, once a day. A standing halt is owed its message
 whatever the market reads now, so one his phone's door did not take goes at the next look.
+A message not taken stops nothing: every one owed is tried, the look is given back all the
+same and names those not taken (Look.unsent), so a door that is down never holds a round.
 
 THE CLOCK. A bar is read once it has ended. Five minutes in which a line did not trade have
 no bar, so a line's newest bar of the session is its price for as long as its venue is heard
@@ -39,11 +42,11 @@ remembers nothing, and is one of the desk's steps: one process at a time."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from desk import bars, emergency, halt, handpark, messenger, venues
+from desk import bars, emergency, goflat, halt, handpark, messenger, venues
 from desk.bars import Five
 from desk.broker import Broker
 from desk.emergency import Fall, Level, Unread
@@ -69,15 +72,15 @@ DONE = {
     ),
     Level.BLACK_SWAN: (
         "DONE: a halt is in force that only you lift, and no buy goes on any line; lifted "
-        "before the market has ended a day clear, the watch calls it again. NOT DONE: nothing "
-        "is sold. The sale of every position is not built, and would wait for a second "
-        "reading; the stops rest at the broker as ever."
+        "before the market has ended a day clear, the watch calls it again. Nothing is sold on "
+        "one reading: read twice, go flat is called and every position is sold. The stops "
+        "rest at the broker as ever."
     ),
 }
 TWICE = (
-    "BLACK SWAN, READ TWICE: the market's two newest bars both say so. {} NOT DONE: nothing "
-    "is sold, for the sale of every position is not built. The stops rest at the broker; the "
-    "rest is yours."
+    "BLACK SWAN, READ TWICE: the market's two newest bars both say so. {} DONE: go flat is "
+    "called, a halt only you lift, so the desk's step sells every line held whose venue is "
+    "open, through the send path; the sale is owed, and each step says what it sold."
 )
 BLIND = (
     "THE CRASH WATCH IS BLIND: it cannot read the market. {}. No halt is called for that, "
@@ -100,6 +103,7 @@ class Look:
     falls: tuple[Fall, ...]
     unread: Mapping[Line, str]  #: why no fall was read of a line: that line is not calm
     cash: bool = False  #: a black swan read twice while its halt stands: the sale's signal
+    unsent: Mapping[str, str] = field(default_factory=dict)  #: owed, not taken: name, door's why
 
     @property
     def blind(self) -> str | None:
@@ -277,8 +281,9 @@ def look(
     """ONE LOOK, AND WHAT IT CALLS FOR, DONE AT ONCE: the desk's records at root, the fast
     store at hot, each line's daily bars, the moment in UTC and the door to his phone. The
     halts are lifted and called before he is told anything, so a door that is down stops no
-    halt; a message it did not take is an error raised. A door to the broker, if given, lets a
-    halt called cancel the buys working there."""
+    halt; every message owed is tried, and one it did not take stays asked on the record and
+    is named in the look given back. A door to the broker, if given, lets a halt called cancel
+    the buys working there."""
     seen = read(hot, daily, now)
     owed = _halts(root, hot, daily[YARDSTICK], now, door)
     standing = [called for called in halt.in_force(root) if called.by == WATCH]
@@ -290,13 +295,21 @@ def look(
     cash = seen.cash and any(called.his for called in standing)
     for fall in sorted(seen.falls, key=lambda fall: not fall.market):
         if fall.market and cash:
-            owed.append((f"watch {fall.on} BLACK_SWAN twice", TWICE.format(fall.words())))
+            why = f"{WATCH}, read twice: {fall.words()}"
+            flat = goflat.called(root) or halt.call(root, now, why, by=goflat.BY)
+            owed.append(
+                (f"watch {flat.at:%Y-%m-%d %H:%M} BLACK_SWAN twice", TWICE.format(fall.words()))
+            )
         elif not fall.market and fall.level is not None:
             name = f"watch {fall.on} {fall.line.symbol} EMERGENCY"
             handpark.park(root, fall.line.symbol, WATCH, f"{now:{PARK_STAMP}} {fall.words()}")
             owed.append((name, f"{fall.words()} {PARK}"))
     if seen.blind:
         owed.append((f"watch {now:%Y-%m-%d %H}h blind", BLIND.format(seen.blind)))
+    unsent = {}
     for name, words in owed:
-        messenger.send(root, now, name, words, post)
-    return replace(seen, cash=cash)
+        try:
+            messenger.send(root, now, name, words, post)
+        except messenger.Undelivered as refused:  #: asked again at the next look, and named
+            unsent[name] = str(refused)
+    return replace(seen, cash=cash, unsent=unsent)

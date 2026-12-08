@@ -181,5 +181,20 @@ def test_the_calendar_names_an_event_day_and_a_plain_day_apart() -> None:
     assert venues.events("US", date(2026, 12, 18)) == ("rebalance",)
     assert venues.events("LSE", date(2026, 9, 16)) == ()
     assert venues.events("US", date(2026, 9, 15)) == venues.events("US", date(2026, 11, 20)) == ()
+
+
+def test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists() -> None:
+    assert venues.events("US", date(2027, 10, 27)) == ("FOMC",)  # the strategy meeting's day two
+    assert venues.events("LSE", date(2027, 12, 16)) == ("BoE",)
+    assert venues.events("US", date(2027, 11, 17)) == ("FOMC",)  # 2027's last: 16-17 November
+    assert venues.events("US", date(2027, 12, 8)) == ()  # no December meeting in 2027
     with pytest.raises(ValueError, match="no events"):
-        venues.events("US", date(2027, 3, 17))
+        venues.events("US", date(2028, 1, 26))
+
+
+def test_the_calendar_names_2024s_and_2025s_decision_days_from_the_banks_published_lists() -> None:
+    assert venues.events("US", date(2025, 12, 10)) == ("FOMC",)  # 9-10 December's day two
+    assert venues.events("US", date(2025, 8, 22)) == ()  # a notation vote, never a decision day
+    assert venues.events("LSE", date(2024, 11, 7)) == ("BoE",)
+    with pytest.raises(ValueError, match="no events"):
+        venues.events("LSE", date(2023, 12, 14))

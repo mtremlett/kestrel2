@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import json
 import re
 import subprocess
 from collections import Counter
@@ -340,6 +341,30 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
     )
 
 
+#: a remainder written as prose: `Remains:`, or `Remains (#640):` with its pull request
+REMAINS = re.compile(r"\bRemains(?: \([^)]*\))?:")
+
+
+def test_the_plans_prose_remainders_never_rise() -> None:
+    """NOT ENOUGH CARDS, at its source (8 December: every lane at 0 READY with 74 boxes open).
+    The runner hands a box out only while its check fails and ticks it only when its note says
+    nothing remains, so work written as `Remains:` in a box is no card: once the box's check
+    passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines;
+    rungs-faults-not-answers shut since 28 November, two boxes waiting after it). What remains
+    is its own box with its own failing check. Counted over the whole plan, so a box may be
+    unticked with its remainder and a remainder carded; none may be added."""
+    before = len(REMAINS.findall(_git("show", f"{_base()}:docs/PLAN.md")))
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    diff = _git("diff", "-U0", _base(), "--", "docs/PLAN.md").splitlines()
+    new = [n[:99] for n in diff if n[:1] == "+" and REMAINS.search(n)]
+    assert len(REMAINS.findall(plan)) <= before, (
+        f"remainders written as prose in docs/PLAN.md rise from {before} on main to "
+        f"{len(REMAINS.findall(plan))}: {new}. "
+        "Give what remains its own box in the lane's book, with its files and a check that "
+        "fails on main; the runner then ticks this box when its check passes."
+    )
+
+
 #: the carriage return, built from its code so this source never holds the byte it hunts
 CR = chr(13)
 
@@ -460,3 +485,62 @@ def test_every_new_ruling_names_its_check() -> None:
         "(a test that fails if the ruling is broken), `Check: gate: <box-id>` (a docs/PLAN.md "
         "box the runner holds work behind) or `Check: drive: <name>` (a runner drive)."
     )
+
+
+#: a check switched off on one line: a lint rule, a type error, or coverage left out (G2)
+SUPPRESS = re.compile(r"#\s*(noqa\b|type:\s*ignore\b|pragma:\s*no cover\b)")
+#: a lint suppression that names its rules and says why after a dash
+REASONED = re.compile(r"#\s*noqa:\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*\s+-\s*\S")
+
+
+def _suppressions(source: str) -> list[int]:
+    """Each line that switches a check off: `# noqa`, `# type: ignore`, `# pragma: no cover`."""
+    return [n for n, line in enumerate(source.splitlines(), 1) if SUPPRESS.search(line)]
+
+
+def _reasonless(source: str) -> list[int]:
+    """Each suppressing line with no reason on it: anything but a noqa naming its rules - why."""
+    lines = source.splitlines()
+    return [n for n in _suppressions(source) if not REASONED.search(lines[n - 1])]
+
+
+def test_suppressions_never_rise_and_never_without_a_reason() -> None:
+    """G2: A CHECK SWITCHED OFF IS A CHECK NOBODY RUNS. Each `# noqa`, `# type: ignore` or
+    `# pragma: no cover` in desk/ and lab/ hides one finding from the gates; a change may remove
+    them, never add to them, and the ones without a reason on their line only fall."""
+    for measure, what in ((_suppressions, "suppressions"), (_reasonless, "reasonless ones")):
+        before, now = _count(_base(), measure), _count_tree(measure)
+        grown = {p: (before.get(p, 0), n) for p, n in now.items() if n > before.get(p, 0)}
+        assert sum(now.values()) <= sum(before.values()), (
+            f"{what} rise from {sum(before.values())} on main to {sum(now.values())}; files "
+            f"that grew (main, now): {grown}. Fix the finding instead of switching its check "
+            "off; a suppression that must stay names its rules and why: `# noqa: S603 - why`."
+        )
+
+
+#: an open box of the plan: a checklist line not yet ticked
+OPEN_BOX = re.compile(r"^\s*- \[ \] ", re.MULTILINE)
+
+
+def _open_boxes(plan: str) -> int:
+    """The plan's open boxes."""
+    return len(OPEN_BOX.findall(plan))
+
+
+def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
+    """WORK IN PROGRESS HAS A CEILING (his Tue 8 Dec 11:3x: 'We are adding more cards than we are
+    implementing. This is the same trap as before that leads to bloat, sprawl and doom loops').
+    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling never
+    rises against main: a new card is paid for by a tick, a merge or a deleted box, so finishing
+    always outruns carding. Cutting one box into pieces deletes the box it cuts."""
+    budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+    ceiling = budget["max_open_plan_boxes"]
+    now = _open_boxes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    assert now <= ceiling, (
+        f"docs/PLAN.md holds {now} open boxes over its ceiling of {ceiling} (BUDGET.json "
+        "max_open_plan_boxes): finish, merge or delete a box for each one you add"
+    )
+    was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_open_plan_boxes", ceiling)
+    assert (
+        ceiling <= was
+    ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"

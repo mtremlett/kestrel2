@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from importlib import import_module
 from pathlib import Path
 
-from desk import book, strategy, trend
+import desk
+from desk import book, goflat, strategy, trend, venues
 from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
@@ -25,6 +27,8 @@ from desk.strategy import Action, Decision, Rule
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
 MOST_OPEN = 2  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
+#: the paper switch, a file in the desk's root: a line a rule, its name then its symbols
+INCUBATE_ON = "INCUBATE"
 
 
 @dataclass(frozen=True)
@@ -34,6 +38,31 @@ class Incubated:
     name: str  #: as the ladder's verdict names it; its book line is INC and this
     rule: type[Rule]
     symbols: frozenset[str]  #: the lines of its basket
+
+
+def rules() -> dict[str, type[Rule]]:
+    """The rules a ladder's INCUBATE may name, as lab/promotion.py's RULES: the desk's five and
+    every eponymous file's; never the zoo's machinery (Grimes's, the wiring rule), never judged."""
+    files = sorted(Path(desk.__file__).parent.glob("eponymous_*.py"))
+    found = (import_module(f"desk.{path.stem}").EPONYMOUS for path in files)
+    return {**strategy.STRATEGIES, **{name: rule for one in found for name, rule in one.items()}}
+
+
+def handed(root: Path) -> tuple[Incubated, ...]:
+    """THE INCUBATION'S PAPER SWITCH (B6: off by default): each line of the INCUBATE_ON file, a
+    rule's name then its symbols, resolved through the desk's rule tables (rules); a name they
+    lack, one named twice or with no symbol is refused by name. No file: nothing is incubated."""
+    path, known, made = root / INCUBATE_ON, rules(), dict[str, Incubated]()
+    if not path.exists():
+        return ()
+    text = path.read_text(encoding="utf-8")  # bounded: his hand-written list of a few rules
+    for name, *symbols in (line.split() for line in text.splitlines() if line.strip()):
+        if name not in known:
+            raise ValueError(f"{path}: {name!r} is no rule of the desk's")
+        if name in made or not symbols:
+            raise ValueError(f"{path}: {name!r} is named twice or with no symbol")
+        made[name] = Incubated(name, known[name], frozenset(symbols))
+    return tuple(made.values())
 
 
 def is_incubating(order_id: str) -> bool:
@@ -49,18 +78,21 @@ def held(root: Path) -> dict[str, int]:
 
 def standing(root: Path, day: date) -> Standing:
     """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
-    the pounds its closed round trips lost on the last day one closed this ISO week before today
-    (none if none did, as the desk's), and over that week, after every cost, so the gate's loss
-    limits stop it as they stop the desk; its new lines are those it first bought today."""
-    closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
-    this = day.isocalendar()[:2]
-    made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
-    for t in closed:
-        if t.sell.day in made:
-            made[t.sell.day] += t.profit
-    weekly = {d: m for d, m in made.items() if d.isocalendar()[:2] == this}
-    week = sum(weekly.values(), Decimal(0))
-    last = weekly[max(weekly)] if weekly else Decimal(0)
+    the net pounds its round trips lost that closed in their venue's session before today (none
+    if none did, as the desk's), and over today's ISO week, after every cost, so the gate's loss
+    limits stop it as they stop the desk (pattern 27: an older loss is the week's, never the
+    day's); its new lines are those it first bought today."""
+    closed = [
+        t
+        for t in book.round_trips(root, TRADED)
+        if is_incubating(t.buy.order_id) and t.sell.day < day
+    ]
+    venue, this = {line.symbol: line.venue for line in TRADED}, day.isocalendar()[:2]
+    week = sum((t.profit for t in closed if t.sell.day.isocalendar()[:2] == this), Decimal(0))
+    before = {
+        v: venues.sessions(v, day - goflat.DAYS, day - timedelta(1))[-1] for v in venue.values()
+    }
+    last = sum((t.profit for t in closed if t.sell.day >= before[venue[t.sell.symbol]]), Decimal(0))
     new = {
         f.symbol
         for f in book.fills(root)

@@ -5,18 +5,21 @@ forward while a rung is unrun."""
 from __future__ import annotations
 
 import json
+import random
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, ROOM, VUSA, eased_off  # noqa: F401 - used by name
+from test_lab_rung_regimes import CUT, KEY, _priced
 
 from desk.command import CAPITAL
 from desk.store import Bar
-from lab import deflated, ladder, market, shuffle, verdict
+from lab import deflated, ladder, market, rung_regimes, shuffle, verdict
 from lab.cell import Cell
 from lab.folds import Pooled
 from lab.rung import Answer, Rates
@@ -135,9 +138,15 @@ def test_every_judged_cell_says_what_simply_holding_its_market_made() -> None:
     assert "% strategy, " in said and " holding ISF, " in said and said.endswith(" difference")
 
 
-def test_a_line_too_young_to_have_traded_is_too_young_and_no_fault() -> None:
+def test_a_cell_whose_window_holds_too_few_bars_is_too_young_however_long_its_line() -> None:
+    """A young line, or a long line's late window (survivorship's late start), has made no trade
+    yet: TOO YOUNG, never a FAULT; a full window on the same line is judged as before."""
     with pytest.raises(verdict.TooYoung, match="waits on 452"):
         _judge(EDGE[:100])
+    late = Cell(CELL.strategy, VUSA, ladder.END - timedelta(weeks=8), ladder.END)
+    with pytest.raises(verdict.TooYoung, match="57 bars in its window"):
+        verdict.ready(late, EDGE, {}, ())
+    assert verdict.ready(CELL, EDGE, {}, ()).trades
     assert not issubclass(verdict.TooYoung, ArithmeticError)
 
 
@@ -332,6 +341,26 @@ def test_one_weak_soft_rung_no_longer_kills_a_cell_and_one_failed_hard_gate_alwa
     assert verdict.answered({"first": Answer.THIN}, 2.5, stop=True) == "THIN"
     monkeypatch.setattr(verdict, "one_answer", lambda *_: "WIRED")
     assert _judge()["answer"] == "WIRED", "judge answers by the one rule"
+
+
+def test_a_one_window_edge_is_a_weak_the_scorecard_counts_never_one_counted_nowhere() -> None:
+    #: O314 (#3477's review): an edge in the first window, the second too thin to say, is the
+    #: two-windows rung's WEAK; `gates` leaves a WEAK to the scorecard, so the scorecard counts it
+    #: (SCORED, MAX_WEAK) like the weather rung's: a third WEAK fails the one rule
+    rng = random.Random(5)  # noqa: S311 - a repeatable test sample, not a secret
+    split = rung_regimes.apart(KEY, _priced(rng, 1.0, 40, 10), CUT)
+    assert (split.first.answer, split.second.answer, split.answer) == (
+        Answer.PASS,
+        Answer.THIN,
+        Answer.THIN,
+    )
+    two = dict.fromkeys(verdict.HARD + verdict.SCORED, (Answer.PASS, "")) | {
+        "market": (Answer.THIN, ""),
+        "regime": (Answer.DOUBT, ""),
+    }
+    rungs = two | {rung_regimes.RUNG.name: (split.answer, "")}
+    assert verdict.answered(_said(two), 1.0) == "PASS" and verdict.gates(rungs)
+    assert verdict.answered(_said(rungs), 1.0) == "FAIL", "the third WEAK, over MAX_WEAK"
 
 
 def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -91,3 +91,13 @@ def test_an_order_the_broker_never_accepts_records_sent_and_the_cancel(
         ("sent", "2026-11-19T08:10:00.005+00:00"),
         ("cancelled", "2026-11-19T08:10:01.250+00:00"),
     ]
+
+
+def test_each_orders_first_fill_moment_is_read_back_from_the_kept_times(tmp_path: Path) -> None:
+    stamps = iter(T0 + timedelta(seconds=s) for s in (0, 3, 9, 20, 21))
+    for order_id, events in (("filled", ("sent", "fill", "fill")), ("none", ("sent", "cancelled"))):
+        times = order_times.Times(lambda: next(stamps), paper.DESK)
+        for event in events:
+            times.note(event, SHARES if event == "fill" else "")
+        times.keep(tmp_path, order_id)
+    assert order_times.first_fills(tmp_path) == {"filled": T0 + timedelta(seconds=3)}

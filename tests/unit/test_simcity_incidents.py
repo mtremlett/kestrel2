@@ -57,8 +57,8 @@ from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
-from desk.incidents.one_line_stops import STOPS_FAULTED as STOPPED
-from desk.incidents.one_line_stops import one_line_stops
+from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
+from desk.incidents.one_line_store import STORE_FAULTED, one_line_store
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
@@ -715,8 +715,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
 
 def test_one_lines_prices_three_nights_are_drawn_and_registered() -> None:
     """His 4 Dec: the three price nights are among the night's drawn events."""
-    assert (ONE_LINE, one_line_prices) in incidents.DRAWN
-    assert (ONE_LINE, one_line_prices) in simcity.EVENTS
+    assert (ONE_LINE, one_line_prices) in {*incidents.DRAWN} & {*simcity.EVENTS}
 
 
 def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
@@ -745,36 +744,57 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
     assert any(FAULTED in broken for broken in red.broken)
 
 
+def _nights(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    night: tuple[str, Callable[[Any, date], Any], Callable[[Any, date, Any], int]],
+    broken: Callable[[Any, pytest.MonkeyPatch, Any], Any] = lambda _w, _m, record: record,
+    seeds: tuple[int, ...] = (1, 2, 3),
+) -> dict[int, bool]:
+    """Each night's promise by the night met, its day lived then `broken`; every session kept."""
+    (title, incident, which), kept = night, dict[int, list[bool]]()
+
+    def lived(life: Any, on: date) -> object:
+        real, _ = life.live, life.kept.pop(title, None)
+        with pytest.MonkeyPatch.context() as m:  #: each patch undone after the night
+            m.setattr(life, "live", lambda d: broken(life, m, real(d)))
+            if hurt := incident(life, on):  #: a night owed is not judged
+                kept.setdefault(which(life, on, hurt), []).append(life.kept[title])
+        return hurt
+
+    monkeypatch.setattr(simcity, "EVENTS", ((title, lived),))
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
+    every = sorted({b.day for x in SHORT.values() for b in x if b.day > SHORT[YARDSTICK][0].day})
+    assert all([r.day for r in day.records(home / "worlds" / str(s))] == every for s in seeds)
+    return {met: all(each) for met, each in kept.items()}
+
+
 def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """4 Dec (IDTL): a held line's stop cancelled, a second stop resting for shares the book lacks,
-    and a fill for a line the book does not know are each named once; every other line trades.
-    Each of the three nights is kept when the desk names it, and red when it does not."""
-    kept: dict[int, bool] = {}
-    blind = False
+    """4 Dec (IDTL): a lost stop, two stops, a stranger's fill: each named once; the rest trade."""
+    night = STOPS_FAULTED, one_line_stops, lambda w, on, _hurt: (w.seed + on.toordinal()) % 3
+    assert _nights(monkeypatch, tmp_path, night) == {0: True, 1: True, 2: True}
 
-    def lived(life: Any, on: date) -> str | bool:
-        """One night, noting which of the three it was and whether its promise stood."""
-        real = life.live
-        if blind:  # the desk names no mismatch: its record says the book is the broker's
-            life.live = lambda d: replace(real(d), mismatches=(), profit=Decimal(0))
-        life.kept.pop(STOPPED, None)
-        try:
-            hurt = one_line_stops(life, on)
-        finally:
-            vars(life).pop("live", None)
-        if hurt:
-            night = (life.seed + on.toordinal()) % 3
-            kept[night] = life.kept[STOPPED] and kept.get(night, True)
-        return hurt
+    def blind(_w: Any, m: pytest.MonkeyPatch, record: Any) -> Any:  #: names no line, no mismatch
+        m.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
+        return replace(record, mismatches=(), profit=Decimal(0))
 
-    monkeypatch.setattr(simcity, "EVENTS", ((STOPPED, lived),))
-    monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    assert kept == {0: True, 1: True, 2: True}
-    kept.clear()
-    blind = True
-    monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
-    simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
-    assert kept == {0: False, 1: False, 2: False}
+    assert _nights(monkeypatch, tmp_path, night, blind) == {0: False, 1: False, 2: False}
+
+
+def test_a_cut_history_night_leaves_its_record_and_the_next_day_trades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """4 Dec: a held line's history cut short is named once, its money untouched; the rest fill."""
+    night = STORE_FAULTED, one_line_store, lambda w, _on, _hurt: w.seed
+    assert _nights(monkeypatch, tmp_path, night) == {1: True, 2: True, 3: True}
+    for broken in (
+        lambda _w, _m, r: replace(r, stopped=1),
+        lambda _w, m, r: m.setattr(halt, "morning", lambda *_a: {}) or r,
+        lambda w, m, r: m.setattr(w.pretend, "holdings", tuple) or r,
+        lambda w, m, r: m.setattr(w.pretend, "resting_stops", lambda _zoo: {}) or r,
+        lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r,
+    ):
+        assert _nights(monkeypatch, tmp_path, night, broken, (3,)) == {3: False}

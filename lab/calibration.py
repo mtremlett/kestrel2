@@ -2,8 +2,11 @@
 
     python -m lab.calibration [worlds]
 
-A noise world is a rule with no edge: WORLD_TRADES trades whose gains after costs are normal
-about nothing (the gross mean is the cost taken), seeded, so a night's line is repeatable.
+A noise world is a rule with no edge on a line of its own: a seeded walk of bars that moves
+every day, with volume far above any leg, and WORLD_TRADES trades priced at its closes whose
+gains after costs are normal about nothing (the walk rises by the cost while one is held and
+falls by it between, so the line is driftless), seeded, so a night's line is repeatable. Every
+rung that reads the bars reads that world's own (never one flat fixture: pattern 10).
 The first rung and every rung the package declares (`rung.found`) judge each world, and the
 line tells how many passed. A rung that passes noise far above its stated rate is broken;
 the stated rates and the bands they must fall in are proven by each rung's own tests. The
@@ -27,33 +30,42 @@ from lab.rung import Priced, Verdict
 WORLDS, WORLD_TRADES = 500, 120
 SPREAD, COST = 0.02, Decimal("0.004")  #: a trade's gain deviation, and the cost each pays
 PAID, ZERO, START = Decimal(1000), Decimal(0), date(2010, 1, 4)
+CENT, VOLUME = Decimal("0.0001"), 10**9  #: a price's grain; a day's volume, no leg near 1% of it
 VUSA = next(x for x in LINES if x.symbol == "VUSA")
-DAYS = (
-    6 * WORLD_TRADES + 3
-)  #: a day to each of the world's, 717: over the 600 the bootstrap draws on
-BARS = [Bar(START + timedelta(days=n), PAID, PAID, PAID, PAID, 1) for n in range(DAYS)]
-KEY = cell.key(Cell("breakout_20_10", VUSA, START, BARS[-1].day), BARS)
+DAYS = 6 * WORLD_TRADES + 3  #: a trade each six days, held three: over the 600 the bootstrap draws
 
 
-def world(seed: int) -> Verdict:
-    """The first rung's verdict on one seeded rule of noise: gains after costs about nothing."""
-    rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
+def bars(rng: random.Random) -> tuple[Bar, ...]:
+    """A world's line: a walk whose three days a trade holds rise by the cost and whose three
+    between fall by it, each day's move normal about that with SPREAD over three days."""
+    price, out = PAID, []
+    for n in range(DAYS):
+        tilt = COST / 3 if n % 6 in (1, 2, 3) else -COST / 3
+        step = tilt + Decimal(str(round(rng.gauss(0, SPREAD / 3**0.5), 6)))
+        price = (price * (1 + step) if n else price).quantize(CENT)
+        out.append(Bar(START + timedelta(days=n), price, price, price, price, VOLUME))
+    return tuple(out)
+
+
+def world(seed: int) -> tuple[Verdict, tuple[Bar, ...]]:
+    """The first rung's verdict on one seeded rule of noise, and the line it was priced on."""
+    line = bars(random.Random(seed))  # noqa: S311 - a repeatable draw, not a secret
+    key = cell.key(Cell("breakout_20_10", VUSA, START, line[-1].day), line)
     trades = []
     for n in range(WORLD_TRADES):
-        bought = START + timedelta(days=6 * n)
-        gross = PAID * (1 + COST + Decimal(str(round(rng.gauss(0, SPREAD), 6))))
+        buy, sell = line[6 * n], line[6 * n + 3]
         trades.append(
             Priced(
-                Trade(bought, bought + timedelta(days=3)),
+                Trade(buy.day, sell.day),
                 1,
-                PAID,
-                gross,
-                Charges(COST * PAID, ZERO, ZERO, ZERO, ZERO),
-                (bought, bought + timedelta(days=3)),
+                buy.close,
+                sell.close,
+                Charges(COST * buy.close, ZERO, ZERO, ZERO, ZERO),
+                (buy.day, sell.day),
                 None,
             )
         )
-    return rung.verdict(KEY, tuple(trades))
+    return rung.verdict(key, tuple(trades)), line
 
 
 def passes(worlds: int) -> dict[str, int]:
@@ -61,10 +73,10 @@ def passes(worlds: int) -> dict[str, int]:
     declared, _ = rung.found()
     count = {"first": 0, **{one.name: 0 for one in declared}}
     for seed in range(worlds):
-        first = world(seed)
+        first, line = world(seed)
         count["first"] += first.passed
         for one in declared:
-            count[one.name] += one.judge(first, BARS, {})[0] is rung.Answer.PASS
+            count[one.name] += one.judge(first, line, {})[0] is rung.Answer.PASS
     return count
 
 

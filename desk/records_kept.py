@@ -15,6 +15,8 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from desk.halt import BLOCKED
+
 SUMS, DRILLS, KEEP, QUARTER = "SHA256SUMS", "drills.log", 30, timedelta(days=92)
 STAMP = "%Y%m%dT%H%M%SZ"
 FIRST, SECOND = "backup_records", "kestrel2_backup"  #: folder names: in the data folder, beside it
@@ -30,8 +32,10 @@ def _copy(source: Path, home: Path, stamp: str) -> Path:
         raise FileExistsError(f"a backup named {stamp} is already kept in {home}")
     shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
     building.mkdir(parents=True)
-    names = sorted(p.name for p in source.glob("*.csv"))
+    found = sorted([*source.glob("*.csv"), *(source / BLOCKED).glob("*.csv")])
+    names = [p.relative_to(source).as_posix() for p in found]  #: the mornings' lists beside
     for name in names:
+        (building / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, building / name)
     (building / SUMS).write_text("".join(f"{_hash(building / n)}  {n}\n" for n in names), "utf-8")
     building.rename(final)

@@ -112,6 +112,32 @@ def test_each_line_is_asked_as_its_own_client_unheld_by_the_small_bar_count(
     assert isinstance(got[IDTL], Refused) and got[VUAG] != got[IDTL]
 
 
+class Silent(io.BytesIO):
+    """A conversation whose gateway, its words run out, is silent past the socket's wait."""
+
+    def read(self, size: int | None = -1) -> bytes:
+        got = super().read(size)
+        if not got:
+            raise TimeoutError("timed out")
+        return got
+
+
+def test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O370, 8 Dec: a broken US farm's news kept the keeper's read alive until its job was killed.
+    Past the ask's own wait the line is refused by name, the lines answered kept, the rest
+    unasked."""
+    ticks = iter(range(0, 1000, 10))  # ten seconds pass at each look at the clock
+    news = conversation(TAPE, *[FEEDS[0]] * 9).getvalue()
+    for wire in (io.BytesIO(news), Silent(conversation(TAPE).getvalue())):
+        monkeypatch.setattr(paper, "dial", lambda talk, w=wire: talk(w, lambda _: None))
+        got = history.gather((VUAG, IDTL, AAPL), DAY, SINCE, MONDAY_NOON, clock=lambda: next(ticks))
+        assert not isinstance(kept := got[VUAG], Refused) and len(kept) == 2
+        assert got[IDTL] == Refused(f"IDTL: no 1d bars heard in {paper.SECONDS} s of asking")
+        assert got[AAPL] == Refused("AAPL: not asked, the broker's history went unheard on IDTL")
+
+
 def test_nothing_is_asked_in_a_desk_round(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
     moment = datetime(2026, 11, 16, 9, 10, tzinfo=UTC)

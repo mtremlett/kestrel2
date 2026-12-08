@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from desk.grimes import GRIMES, Trade
+from desk.grimes import GRIMES, Trade, _wide
 from desk.grimes_chart import Chart, Mark, diverged
 from desk.store import Bar
 from desk.strategy import Action, _run
@@ -217,3 +217,18 @@ def test_a_long_grind_keeps_every_pivot_on_a_kept_bar_and_div_never_raises() -> 
         assert all(p.n >= chart.marks[0].n for p in chart.pivots)
         for k in range(len(chart.pivots)):
             diverged(chart, k, mark.n)  #: never "min() arg is an empty sequence"
+
+
+def test_a_bar_with_fewer_than_ten_bars_before_it_or_none_with_a_range_is_never_read_as_wide() -> (
+    None
+):
+    one, chart, short = Decimal(100), Chart(), Chart()
+    wide = Bar(date(2020, 3, 1), one, Decimal(103), Decimal(99), Decimal(102), 1)
+    for bar in [Bar(date(2020, 1, 1), one, one, one, one, 1)] * 60 + [wide]:
+        chart.add(bar)
+    assert _wide(chart, chart.marks[-1]) is None  #: ten ranges of 0: no reading, never 4 / 1
+    for bar in _bars([]):
+        short.add(bar)
+        if short.marks:  #: a reading only with ten marks before this one
+            assert (_wide(short, short.marks[-1]) is None) == (len(short.marks) < 11)
+    assert _wide(short, short.marks[-1]) == 1  #: calm bars read as their own mean

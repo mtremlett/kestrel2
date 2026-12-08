@@ -32,33 +32,44 @@ DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
 
 
+#: The eponymous rules read once per folder per process (R-RUNGS-64: every `rule()` globbed the
+#: folder, 650,000 times in EPON's pre-flight); the files are code, fixed while a process runs.
+_FOLDERS: dict[Path, dict[str, type[Rule]]] = {}
+
+
 def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
-    """Every rule of every eponymous file in the folder, by name; a name twice is refused."""
-    found: dict[str, type[Rule]] = {}
-    for path in sorted((folder or DESK).glob("eponymous_*.py")):
-        module = importlib.import_module(f"{desk.__name__}.{path.stem}")
-        for name, make in getattr(module, "EPONYMOUS", {}).items():
-            if name in found or name in STRATEGIES or name in VARIANTS:
-                raise ValueError(f"{module.__name__}: the rule {name!r} is named twice")
-            found[name] = make
-    return found
+    """Every rule of every eponymous file in the folder, by name, the folder read once per
+    process; a name twice is refused."""
+    at = folder or DESK
+    if at not in _FOLDERS:
+        found: dict[str, type[Rule]] = {}
+        for path in sorted(at.glob("eponymous_*.py")):
+            module = importlib.import_module(f"{desk.__name__}.{path.stem}")
+            for name, make in getattr(module, "EPONYMOUS", {}).items():
+                if name in found or name in STRATEGIES or name in VARIANTS:
+                    raise ValueError(f"{module.__name__}: the rule {name!r} is named twice")
+                found[name] = make
+        _FOLDERS[at] = found
+    return dict(_FOLDERS[at])
 
 
-#: The book read once per text of the file: its rows as written and as proven specs, keyed
-#: by the file and its bytes' sha256, so an edited file is read again and never served stale.
-_SPEC_BOOKS: dict[tuple[Path, str], tuple[dict[str, Any], dict[str, Spec]]] = {}
+#: The book read once per text of the file: its rows as written, as proven specs and as the
+#: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
+#: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
+_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
+_SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
 
-def _read(book: Path | None) -> tuple[dict[str, Any], dict[str, Spec]]:
-    """The catalogue's rows by name as written, and each parsed (`Spec.parse` proves its known
-    answers), read again only when the file's bytes change (S1: every cell asks)."""
+def _read(book: Path | None) -> _Book:
+    """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
+    answers) and the class each makes, read again only when the file's bytes change (S1)."""
     path = book or CATALOGUE
     text = path.read_bytes()  # bounded: the spec book, one file of the code
     at = (path, hashlib.sha256(text).hexdigest())
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made)
+        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
     return _SPEC_BOOKS[at]
 
 
@@ -91,7 +102,7 @@ def rules(folder: Path | None = None) -> dict[str, type[Rule]]:
     """The desk's five, their variants, the eponymous rules, then each catalogue row with no
     Python rule, made from its spec."""
     python = {**STRATEGIES, **VARIANTS, **eponymous(folder)}
-    return {**{n: _made(s) for n, s in specs().items() if n not in python}, **python}
+    return {**{n: c for n, c in _read(None)[2].items() if n not in python}, **python}
 
 
 def rule(name: str, folder: Path | None = None) -> type[Rule]:

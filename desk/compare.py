@@ -115,4 +115,4 @@ def doubt(met: int, differ: Sequence[date]) -> str | None:
     held = f"{len(differ)} of the {met} bars already held for the same moments differ"
     days = ", ".join(sorted({str(day) for day in differ}))
     other = f"{held}: another clock or another instrument (on {days}); none kept"
-    return other if len(differ) * 2 > met else None
+    return other if len(differ) * 2 >= met else None

@@ -144,6 +144,50 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
+def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_path: Path) -> None:
+    """One share bought and both its stops sold (8 Dec, MSTR: a restart's second stop on the zoo's
+    one share, and the ledger's -1 failed every round of every line): that line alone is named with
+    its numbers and its sales' execution ids, nothing is sent for it, the others trade, and the
+    record names it and withholds its profit until the book and the account agree."""
+    short = Line("Z", "LSE", "GBP", 1)
+    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
+    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
+    sales = [Fill(f"z{n}.01", f"{buy}-stop", "Z", -1, Decimal(9), DAYS[21]) for n in (2, 3)]
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})  #: as the round kept it
+    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21]), *sales])
+    broker = Pretend(market, {})
+    broker.inject("Z", -1)  #: the account short as the ledger is: both stops the broker's
+    broker.open(DAYS[21])
+    record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "sells 2 but bought 1 of Z" in listed[0].reason
+    assert "2 sales under 2 execution ids (z2.01, z3.01)" in listed[0].reason
+    assert not [o for o in broker.submitted() if "-Z" in o], "an order sent for the short line"
+    assert book.positions(tmp_path)["A"] > 0, "one line's fault stopped the others"
+    assert (record.profit, "Z" in record.mismatches) == (None, True)
+
+
+def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
+    tmp_path: Path,
+) -> None:
+    """One execution booked twice: the ledger reads short while the broker is flat, so reckon sees
+    no difference and only the ledger's own short (day.short) names the line and withholds the
+    record's profit."""
+    short = Line("Z", "LSE", "GBP", 1)
+    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
+    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})
+    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21])])
+    with (tmp_path / "ledger.csv").open("a", encoding="utf-8", newline="") as ledger:
+        ledger.write(f"z2.01,{buy}-stop,Z,-1,9,{DAYS[21]}\n" * 2)  #: one execution, booked twice
+    broker = Pretend(market, {})  #: the account flat: the broker made one sale
+    broker.open(DAYS[21])
+    record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "one booked twice" in listed[0].reason
+    assert (record.profit, "Z" in record.mismatches) == (None, True)
+
+
 def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     tmp_path: Path,
 ) -> None:
@@ -547,6 +591,49 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     assert [b.order_id for b in halt.morning(tmp_path, shut)[Blocker.UNREAD]] == [YARDSTICK.symbol]
 
 
+def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) -> None:
+    """money-thirds-backtest (canon B2): a desk holding of 9 bought at Thursday's open of 40, its
+    stop at 36 (R 4), is never judged on Wednesday's close of 45, before it was held; it closes at
+    45 on Friday: Monday's backtest day sells a third at Monday's open of 41, never Friday's close,
+    the sale dated the session it was decided on as the rounds date it, and raises the rest's stop
+    to the buy price, which Monday's low of 39 fills at 40. A line with no bar of the session
+    before (S, no Friday) is left out of Monday's thirds, as the round leaves it out
+    (bar_rounds._fit); the third Friday decided for it, which no market could fill, is on
+    Friday's list."""
+    line, stale, (thu, fri, mon) = (
+        Line("U", "LSE", "GBP", 1),
+        Line("S", "LSE", "GBP", 1),
+        DAYS[18:21],
+    )
+    closes = zip(DAYS[17:21], (45, 40, 45, 45), strict=True)
+    bars = tuple(
+        Bar(on, Decimal(40 + (on == mon)), Decimal(46), Decimal(39), Decimal(c), 10**7)
+        for on, c in closes
+    )
+    held = (bars[0], replace(bars[1], close=Decimal(45)), bars[3])  #: +1R on Thursday's close
+    archive, capital = {line: bars, stale: held, YARDSTICK: bars}, Settings(Decimal(10_000))
+    broker, at = Pretend(archive, {}), {"GBP": Decimal(1)}
+    broker.open(thu)
+    for x in (line, stale):
+        book.send(
+            tmp_path, broker, Order(f"1-r-{x.symbol}", x, 9, *map(Decimal, (40, 1, 36))), capital
+        )
+    day.run(tmp_path, archive, broker, capital, thu, at)
+    for on in (fri, mon):
+        broker.open(on)
+        day.run(tmp_path, archive, broker, capital, on, at)
+    sold = [
+        (f.order_id, f.quantity, f.price, f.day) for f in book.fills(tmp_path) if f.quantity < 0
+    ]
+    assert sold == [
+        (f"1-r-U-tp1-d{fri:%Y%m%d}", -3, Decimal(41), mon),
+        ("1-r-U-stop", -6, Decimal(40), mon),
+    ]
+    assert book.levels(tmp_path)["1-r-U-stop"] == 40, "the rest's stop not raised to the buy"
+    (refused,) = halt.morning(tmp_path, fri)[Blocker.BROKER]
+    assert refused.order_id == f"1-r-S-tp1-d{thu:%Y%m%d}", "a third no market filled, unnamed"
+
+
 def test_a_holding_whose_stop_was_lost_is_on_that_days_list_with_the_stop_to_put_back(
     tmp_path: Path,
 ) -> None:
@@ -628,3 +715,66 @@ def test_one_lines_bad_close_is_named_and_every_other_line_trades(
     assert len(listed) == 1 and "price" in listed[0].reason
     assert not [s for s in sent if s.order_id[-1] == odd.symbol[-1]]
     assert [s for s in sent if s.order_id[-1] == "A"][0].filled > 0
+
+
+def test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it(tmp_path: Path) -> None:
+    """7 Dec, SimCity world 35: a sale on a day no dollar rate was kept was left out of the day's
+    money yet counted as dealt: its pounds were lost to every later record (money-fill-no-rate)."""
+    dollar, capital, (fri, mon, tue) = (
+        Line("U", "US", "USD", 1),
+        Settings(Decimal(10_000)),
+        DAYS[19:22],
+    )
+    held = tuple(
+        Bar(on, Decimal(50), Decimal(52), Decimal(49), Decimal(51), 10**7) for on in DAYS[18:22]
+    )
+    archive = {dollar: held, YARDSTICK: tuple(replace(bar, close=Decimal(10)) for bar in held)}
+    broker, at = Pretend(archive, {}), {"USD": Decimal("0.8"), "GBP": Decimal(1)}
+    broker.open(fri)
+    book.send(
+        tmp_path, broker, Order("1-r-U", dollar, 10, Decimal(50), at["USD"], Decimal(45)), capital
+    )
+    first = day.run(tmp_path, archive, broker, capital, fri, at)
+    broker.open(mon)  #: the morning's rates keep no dollar, and U is sold that day
+    book.record_rates(tmp_path, mon, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Sale("2-r-U", dollar, 10, session=mon), capital)
+    sold = book.fills(tmp_path)[-1]
+    owed = day.publish(tmp_path, archive, broker, capital, mon)
+    named = f"U {sold.execution_id}{day_money.NO_RATE_OWED}"
+    assert (owed.profit, owed.mismatches, owed.own, owed.own_worth) == (None, (named,), None, None)
+    book.record_rates(tmp_path, mon, {"USD": Decimal("0.8")})  #: kept late: Tuesday counts it
+    broker.open(tue)
+    late = day.publish(tmp_path, archive, broker, capital, tue)
+    #: bought and sold at 50 dollars, 400 pounds: Friday's 8 gained less 1.80 of costs, given back
+    #: on Tuesday less the sale's 1.81: the two lose their costs, 3.61, and no more
+    assert (first.profit, late.profit, late.own) == (Decimal("6.20"), *[Decimal("-9.81")] * 2)
+    assert late.mismatches == () and late.costs.total == Decimal("1.81")
+
+
+def test_the_evenings_36_zoo_refusals_replayed_each_send_one_share(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """23 Nov: 36 zoo buys (AAPL, TSLA, NVDA) were refused 'one share costs more than the room of
+    200 pounds'. Replayed at a share price above that room, each line a round may send
+    (paper.MAX_ORDERS, the rest carried) sends one share, together within the zoo's 5,000 pounds."""
+    from desk import intraday, paper, strategy  # noqa: PLC0415  # only this test patches the rules
+
+    class _In:
+        def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double
+            return True
+
+    dear = Decimal(240)
+    bars = tuple(Bar(d, dear, dear + 1, dear - 1, dear, 10**7) for d in DAYS[20:22])
+    zoo = {Line(f"Z{n}", "LSE", "GBP", 1): bars for n in range(paper.MAX_ORDERS)}
+    broker = Pretend(zoo, {})
+    broker.open(DAYS[21])
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: tuple(zoo))
+    answers = day.trade(
+        tmp_path, {ln: b[:1] for ln, b in zoo.items()}, broker, FIVE, DAYS[21],
+        {"GBP": Decimal(1)}, zoo=True,
+    )  # fmt: skip
+    assert [(a.filled, a.blocker, a.reason) for a in answers] == [
+        (1, None, None)
+    ] * paper.MAX_ORDERS

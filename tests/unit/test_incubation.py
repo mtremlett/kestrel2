@@ -11,6 +11,7 @@ from typing import ClassVar
 import pytest
 
 from desk import book, book_parts, day, day_parts, day_send, incubation, strategy
+from desk import eponymous_breakouts as breakouts
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Refused, Sale, Settings, is_zoo, size
@@ -131,9 +132,10 @@ def test_a_desk_buy_on_a_line_an_incubated_rule_holds_sells_it_out_first(tmp_pat
     assert day_send._sold_any(tmp_path, tue) == {"A"}
 
 
-def test_an_incubations_own_loss_is_judged_on_its_own_standing(tmp_path: Path) -> None:
-    """Blind review of #2843: the incubation's trips lost pounds the last day one closed: that, and
-    its new lines, is its standing, while the desk's loss standing stays its own."""
+def test_a_trip_lost_two_sessions_ago_counts_in_the_week_never_the_day(tmp_path: Path) -> None:
+    """Blind review of #2843: the incubation's trips lost pounds, its new lines and its own
+    standing, the desk's kept apart; a trip closed in the session before is the day's loss, one
+    closed before that only the week's (pattern 27: one loss never refuses a week's buys)."""
     tue, wed = date(2025, 11, 11), date(2025, 11, 12)
     bars = {
         YARDSTICK: tuple(replace(BAR, day=d, open=Decimal(o)) for d, o in ((MON, 10), (tue, 5)))
@@ -151,6 +153,24 @@ def test_an_incubations_own_loss_is_judged_on_its_own_standing(tmp_path: Path) -
     lost = incubation.standing(tmp_path, wed)
     assert lost.day_loss == lost.week_loss > 0 and lost.new_lines == 0
     assert day_parts.standing(tmp_path, wed) == Standing(Decimal(0), Decimal(0), 0)
+    thu = incubation.standing(tmp_path, date(2025, 11, 13))
+    assert thu.day_loss == 0 and thu.week_loss == lost.week_loss
     assert incubation.standing(tmp_path, date(2025, 11, 17)) == Standing(
         Decimal(0), Decimal(0), 0
     )  # a new week
+
+
+def test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one(
+    tmp_path: Path,
+) -> None:
+    """No file is the switch off; each line names a rule of the desk's and its symbols."""
+    assert incubation.handed(tmp_path) == ()
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A B\n\ndarvas_box C\n")
+    rsi2, darvas = strategy.STRATEGIES["rsi2_pullback"], breakouts.EPONYMOUS["darvas_box"]
+    assert incubation.handed(tmp_path) == (
+        incubation.Incubated("rsi2_pullback", rsi2, frozenset("AB")),
+        incubation.Incubated("darvas_box", darvas, frozenset("C")),
+    )
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A\nzoo_orb A\n")
+    with pytest.raises(ValueError, match="'zoo_orb' is no rule of the desk's"):
+        incubation.handed(tmp_path)

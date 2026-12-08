@@ -9,9 +9,13 @@ unit tests missing, or a "check" that could be green without its steps, is red h
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
+import subprocess
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
@@ -75,3 +79,108 @@ def test_the_required_check_is_green_only_when_every_step_is() -> None:
         r"^    if: always\(\)$", job, re.MULTILINE
     ), "a failed step must still run the check, red"
     assert 'test "${{ needs.step.result }}" = "success"' in job
+
+
+def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
+    check = _check_py()
+    changed = [
+        "desk/keeper.py",  # its tests: test_keeper*.py
+        "lab/folds.py",  # a lab module's: test_lab_folds*.py
+        "tests/unit/test_paper.py",  # a changed test runs itself
+        "docs/PLAN.md",  # no module: no unit test
+        "desk/gone.py",  # deleted, or no test of its own: none
+    ]
+    got = check.changed_tests(changed)
+    unit = ROOT / "tests" / "unit"
+    want = {
+        *(f.relative_to(ROOT).as_posix() for f in unit.glob("test_keeper*.py")),
+        *(f.relative_to(ROOT).as_posix() for f in unit.glob("test_lab_folds*.py")),
+        "tests/unit/test_paper.py",
+    }
+    assert set(got) == want and len(got) == len(want), got
+    assert "tests/unit/test_lab_ladder.py" not in got  # an unchanged module's tests never run
+    assert check.changed_tests(["docs/PLAN.md"]) == []
+    steps = check.changed_steps(["desk/keeper.py"])
+    assert [name for name, _ in steps] == [name for name, _ in check.FAST] + ["unit"]
+    assert "tests/unit/test_keeper.py" in steps[-1][1] and "tests/unit" not in steps[-1][1]
+    assert [name for name, _ in check.changed_steps(["docs/PLAN.md"])] == [
+        name for name, _ in check.FAST
+    ]
+
+
+#: a session's own pull request text: what the runner's landing reads, Ticks first among it
+BODY = "Ticks: money-x\nStatus: built\nScoreboard: MONEY +1\nDecisions: none\n"
+
+
+def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
+    check = _check_py()
+    claim = ["desk/keeper.py", "tests/unit/test_keeper*.py"]
+    assert check.outside(["desk/keeper.py", "tests/unit/test_keeper_roll.py"], claim) == []
+    assert check.outside(["desk/keeper.py", "desk/book.py"], claim) == ["desk/book.py"]
+    did: list[list[str]] = []
+    green, red = (lambda _steps: 0), (lambda _steps: 1)
+    paths = ["desk/keeper.py"]
+    assert check.ship("fix(keeper): x", claim, paths, BODY, green, did.append, "lane/x") == 0
+    assert [c[:2] for c in did] == [
+        ["git", "add"],
+        ["git", "commit"],
+        ["git", "push"],
+        ["gh", "pr"],
+    ]
+    assert did[1][-2:] == ["--", "desk/keeper.py"]  # only the changed paths are committed
+    did.clear()
+    stray = [*paths, "desk/book.py"]
+    assert check.ship("fix(keeper): x", claim, stray, BODY, green, did.append, "lane/x") == 1
+    assert check.ship("fix(keeper): x", claim, paths, BODY, red, did.append, "lane/x") == 1
+    assert did == []  # refused: nothing committed, pushed or opened
+
+
+def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls() -> None:
+    spec = importlib.util.spec_from_file_location("unit_conftest", ROOT / "tests/unit/conftest.py")
+    assert spec is not None and spec.loader is not None
+    conftest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conftest)
+    slow = pytest.TestReport("t::slow", ("t", 1, "slow"), {}, "passed", None, "call", [], 101.0)
+    assert conftest.judged(slow, 100.0).outcome == "failed"
+    assert "101.0 s, over the unit test ceiling of 100 s" in str(slow.longrepr)
+    quick = pytest.TestReport("t::quick", ("t", 1, "quick"), {}, "passed", None, "call", [], 99.0)
+    assert conftest.judged(quick, 100.0).outcome == "passed"
+    main = subprocess.run(  # noqa: S603
+        ["git", "show", "origin/main:BUDGET.json"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    was = json.loads(main).get("max_seconds_per_unit_test", float("inf"))
+    assert was >= conftest.CEILING, f"the unit test ceiling rose: {was} -> {conftest.CEILING}"
+
+
+def test_ship_opens_its_pr_with_the_sessions_body_and_no_label() -> None:
+    check = _check_py()
+    claim, paths, did = ["desk/keeper.py"], ["desk/keeper.py"], list[list[str]]()
+    green = lambda _steps: 0  # noqa: E731 - a stand-in for the check
+    assert check.ship("fix(keeper): x", claim, paths, BODY, green, did.append, "lane/x") == 0
+    pr = did[-1]
+    assert pr[:3] == ["gh", "pr", "create"] and "--label" not in pr  # the runner arms it
+    body = pr[pr.index("--body") + 1]
+    assert body.startswith("Claim: desk/keeper.py\n") and "Ticks: money-x" in body
+    assert body.count("Claim:") == 1  # a body that names its Claim is not doubled
+    assert (
+        check.ship("t", claim, paths, "Claim: desk/keeper.py\n" + BODY, green, did.append, "lane/x")
+        == 0
+    )
+    assert did[-1][did[-1].index("--body") + 1].count("Claim:") == 1
+    did.clear()
+    assert check.ship("t", claim, paths, "Status: built\n", green, did.append, "lane/x") == 1
+    assert did == []  # no Ticks: line, so a landing could tick nothing: refused, nothing done
+
+
+def test_ship_pushes_its_own_branch_without_u_and_names_it_as_the_head() -> None:
+    check = _check_py()
+    did: list[list[str]] = []
+    paths = ["desk/keeper.py"]
+    assert check.ship("t", paths, paths, BODY, lambda _s: 0, did.append, "lane/money-s1") == 0
+    push, pr = did[2], did[3]
+    assert push == ["git", "push", "origin", "HEAD:lane/money-s1"]  # never -u: the shared config
+    assert pr[pr.index("--head") + 1] == "lane/money-s1"  # the PR names its branch, never guesses

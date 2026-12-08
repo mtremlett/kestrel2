@@ -12,9 +12,8 @@ from functools import partial
 from pathlib import Path
 
 from desk import keeper
-from desk.lines import LINES
 from desk.store import Bar
-from lab import basket, batch, ladder, tape, trials, verdict
+from lab import basket, batch, ladder, market, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
@@ -170,12 +169,12 @@ def _against(first: Verdict, bars: Bars, pounds: Rates) -> basket.Against:
     """The market a basket is set beside: its first line's venue's (`ladder.MARKETS`), its bars
     and the pound rates; a market the keeper refuses is one with no bars, the retail rung's gap."""
     venue = first.key.cell.line.venue
-    market = next(one for one in LINES if one.symbol == ladder.MARKETS[venue])
+    beside = market.line_for(ladder.MARKETS[venue])
     try:
-        held = bars(market)
+        held = bars(beside)
     except keeper.Stale:  #: named by `basket.grade` as a market holding no bars, never dropped
         held = ()
-    return basket.Against(market, held, pounds)
+    return basket.Against(beside, held, pounds)
 
 
 def tapes_held(home: Path) -> str:

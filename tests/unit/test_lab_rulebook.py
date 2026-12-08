@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import sys
+from collections.abc import Iterator
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 import desk
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import STRATEGIES, VARIANTS, _run
+from desk.strategy import STRATEGIES, VARIANTS, Rule, _run
 from lab import rulebook, spec, trials, universe, variants
 from lab.cell import Cell
 from lab.rulebook import CATALOGUE
@@ -34,11 +35,6 @@ def test_the_book_has_the_five_and_a_planted_files_rules_and_refuses_the_unknown
     importlib.invalidate_caches()
     book = rulebook.rules(tmp_path)
     assert set(book) == {*STRATEGIES, *VARIANTS, "planted_rule", *rulebook.specs()}
-    clash = next(iter(VARIANTS))
-    (tmp_path / "eponymous_clash.py").write_text(PLANTED.replace("planted_rule", clash))
-    with pytest.raises(ValueError, match="named twice"):
-        rulebook.eponymous(tmp_path)
-    (tmp_path / "eponymous_clash.py").unlink()
     assert rulebook.rule("planted_rule", tmp_path) is STRATEGIES["breakout_20_10"]
     with pytest.raises(ValueError, match="no strategy is called 'best_ever'"):
         rulebook.rule("best_ever", tmp_path)
@@ -47,6 +43,33 @@ def test_the_book_has_the_five_and_a_planted_files_rules_and_refuses_the_unknown
     assert Cell("planted_rule", line, day, day).strategy == "planted_rule"
     with pytest.raises(ValueError, match="no strategy"):
         Cell("best_ever", line, day, day)
+
+
+def test_a_thousand_rule_lookups_glob_the_eponymous_folder_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-RUNGS-64: the rule files are read once per folder per process, not on every `rule()`
+    (EPON's pre-flight globbed 650,000 times); a second folder is read on its own, its clash
+    refused."""
+    one, two, globbed, real = tmp_path / "one", tmp_path / "two", [0], Path.glob
+
+    def counted(folder: Path, pattern: str) -> Iterator[Path]:
+        globbed[0] += 1
+        return real(folder, pattern)
+
+    for folder, name in ((one, "planted_once"), (two, next(iter(VARIANTS)))):
+        folder.mkdir()
+        (folder / f"eponymous_{folder.name}.py").write_text(PLANTED.replace("planted_rule", name))
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(one), str(two)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))  #: the planted files leave no trace
+    monkeypatch.setattr(Path, "glob", counted)
+    importlib.invalidate_caches()
+    assert all(
+        rulebook.rule("planted_once", one) is STRATEGIES["breakout_20_10"] for _ in range(1000)
+    )
+    assert globbed[0] == 1, f"the folder globbed {globbed[0]} times for a thousand lookups"
+    with pytest.raises(ValueError, match="named twice"):
+        rulebook.eponymous(two)
 
 
 def test_the_catalogue_names_rules_each_proven_and_a_row_without_python_is_served(
@@ -94,23 +117,32 @@ def test_a_catalogue_row_with_no_python_file_is_served_and_equals_its_python_twi
     assert mine == theirs and any(d.action.name == "BUY" for d in mine)
 
 
-def test_the_spec_book_is_read_once_per_text_and_an_edited_file_is_read_again(
+def test_a_catalogue_rule_asked_twice_is_one_class_read_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """S1: the book's rows are parsed and proven once per text of the file, not on every call
-    (every cell asks); the cache is keyed by the file's bytes, so an edit is never served stale."""
-    parsed, real = [0], spec.Spec.parse
+    """S1, R-RUNGS-64: the book's rows are parsed, proven and made into classes once per text of
+    the file, not on every call (every cell asks), so a rule asked twice is one class; the cache
+    is keyed by the file's bytes, so an edit is never served stale."""
+    parsed, made, real, make = [0], [0], spec.Spec.parse, rulebook._made  # noqa: SLF001
 
     def counted(row: dict[str, object]) -> spec.Spec:
         parsed[0] += 1
         return real(row)
 
+    def built(row: spec.Spec) -> type[Rule]:
+        made[0] += 1
+        return make(row)
+
     monkeypatch.setattr(spec.Spec, "parse", counted)
+    monkeypatch.setattr(rulebook, "_made", built)
     book = tmp_path / "catalogue.toml"
     text = CATALOGUE.read_text(encoding="utf-8")
     book.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(rulebook, "CATALOGUE", book)
     first = rulebook.specs(book)
     once = parsed[0]
+    asked = {rulebook.rule("connors_double_7") for _ in range(1000)}
+    assert len(asked) == 1 and made[0] <= len(first), f"{made[0]} classes made for 1,000 asks"
     assert rulebook.specs(book) == first and parsed[0] == once, "the same text parsed again"
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     assert rulebook.specs(book)["donchian_channel_breakout"].source.startswith("R. Faith")
