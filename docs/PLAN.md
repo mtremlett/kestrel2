@@ -824,7 +824,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       to go" counts only the listed lines. Root: `main` writes `FAULT <symbol>: <reason>` to stderr for each line left
       out, beside the clash faults.
       {id: data-history-unlisted-named; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_silently}
-- [ ] Each day's market breadth row says how many of the lines given it was read on, so a day read on 1 of 20 lines is
+- [x] Each day's market breadth row says how many of the lines given it was read on, so a day read on 1 of 20 lines is
       never written as the market's breadth (canon B3): `breadth` (weather.py:54-63) divides by the lines that held that
       day, so early days read on a few lines give 0% or 100%, and `_append` (:66-76) keeps a day's first row for good.
       Root: `breadth` returns the count read beside the share, and `record_market` writes `read` and `of` in each row.
