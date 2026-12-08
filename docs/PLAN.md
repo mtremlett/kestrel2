@@ -788,7 +788,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Done in #3642 (ace169c5): its check passes on main (coordinator 821, Tue 8 Dec 06:2x, run on origin/main).
       {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 
-- [ ] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
+- [x] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
       already answered (O370: the keeper killed at its 240 s limit, 8 Dec 06:22 and 06:31, inside socket readinto while
       the US history farm was broken): desk/history.py:191-198 reads with no deadline of its own; each piece of feed news
       passed by (`paper.other`, :198) restarts paper.dial's 30 s per-read wait (paper.py:321), so a broken farm keeps
