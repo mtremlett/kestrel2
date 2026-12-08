@@ -1701,6 +1701,39 @@ day's trading and reconciliation are built, and any broker can stand behind them
       type ending otherwise is named. Gate, written first
       {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
 
+- [ ] A crash-watch look whose message his phone did not take still hands back what it read, so a phone door that is down
+      never holds a trading round (R-PAPER-26): `watch.look` sends what he is owed last and `messenger.send` raises
+      `Undelivered` (desk/watch.py:305-306), so `running.step` has no look and `rounds._pending` holds every round
+      (desk/running.py:258-267, desk/rounds.py:38); one refused message also leaves the later ones untried. Root: `look`
+      tries every owed message, names the ones not taken in a typed `Look.unsent` (each stays asked on the messenger's
+      record) and returns the look; PAPER's paper-running-tells-unsent raises it after the rounds.
+      {id: money-watch-phone-down; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_message_his_phone_did_not_take_still_returns_the_look_so_the_rounds_go}
+- [ ] An intraday buy of a line whose currency has no rate in pounds today is refused by name and the venue's other lines
+      still trade, as the daily round does with `day.Fault` (#3136, pattern 20): `bar_rounds._order` indexes
+      `desk.rates(today)[line.currency]` (desk/bar_rounds.py:195), so a missing rate raises a bare KeyError out of
+      `_rule_round` and ends that rule's whole bar round. Root: `_order` returns the refusal "no rate in pounds for
+      <currency> today" beside its other refusals, before sizing.
+      {id: money-intraday-no-rate; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the_others_trade}
+- [ ] One order answered twice in a round spends one slot of the round's 7-order cap, never two, so a desk buy is not
+      carried for a slot the broker never saw (STATUS MONEY found, not fixed): `day_send._send` counts every answer whose
+      blocker is None or BROKER (desk/day_send.py:70), and the zoo's yield sale and the zoo rule's own sell carry one id,
+      `<day>-zoo_in-<symbol>` (desk/day_zoo.py:52-58, :91), the second returning the old fill unasked. Root: the cap
+      counts distinct order ids among the answers that asked the broker, as bar_rounds does (:139-145).
+      {id: money-cap-counts-ids; files: desk/day_send.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap}
+- [ ] The incubation's day loss is the pounds its trips lost in the session before today, not on the last day a trip
+      closed this week, so one Monday loss cannot refuse its buys until Friday (pattern 27, "a loss has no date"):
+      `incubation.standing` sets `last = weekly[max(weekly)]`, the latest close day this ISO week (desk/incubation.py:92),
+      which `risk.loss_limit` reads as the loss "in the last session" (risk.py:43). Root: the day loss sums only the trips
+      closed on the session before the day; the week keeps every trip.
+      {id: money-incubation-day-loss; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_a_trip_lost_two_sessions_ago_counts_in_the_week_never_the_day}
+- [ ] A blank line in his hand-kept parked.csv is no row, and a row not of three fields (symbol, who, why) is refused
+      naming the file and the row, never a bare unpacking error that stops every buy (R-RUNNER-397, canon A4):
+      `handpark.parked` unpacks every csv row into three (desk/handpark.py:39); a trailing blank line raises "not enough
+      values to unpack (expected 3, got 0)", and every buy's refusal passes through it (day_send.py:49). Root: `_rows`,
+      the one reader at the boundary, drops empty rows and raises on any other row not of three fields, naming the path
+      and the row.
+      {id: money-parked-row-named; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -2157,6 +2190,14 @@ his PC with the desk's own client id (222), never 4001.
       804): `clearance.differences` reads a holding gap as 'broker 33; desk 30, zoo 3, inc 0', so a gap is laid
       at one book's door. Gate, written first
       {id: paper-gap-by-side; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_holding_gap_names_each_sides_shares_beside_the_brokers}
+
+- [ ] A step whose crash-watch messages his phone did not take still runs its rounds, then fails loudly naming each
+      message not taken, so a down phone door is told, never silent and never a held round (R-PAPER-26, PAPER's half of
+      money-watch-phone-down): desk/running.py:258-271 takes `watch.look`'s answer; once `Look.unsent` exists it must
+      raise `Undelivered` naming them after the rounds. Root: `running.step` raises the look's `unsent` after its rounds,
+      the one place a step ends.
+      {id: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; after: money-watch-phone-down; check: tests/unit/test_running.py::test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take}
+
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
