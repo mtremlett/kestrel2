@@ -749,7 +749,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [ ] **A hole every source answers empty is named once, never a nightly RED** (pattern 20, O231 (4); coordinator 811):
       the nightly quality job has read RED every night since 4 Dec on one cause, '3LGO: 7 sessions missing, the first
-      2015-06-08' (thin trading, no free source and no IBKR bar on those days, `desk/lines.py`'s 3LGO note), so it can
+      2015-06-08' (thin trading, no free source and no IBKR bar on those days, the instrument master's 3LGO note), so it can
       never open; PAPER's pre-flight NO-GO on a red quality record (O231 (4)) would then stop every day. A session that
       the backfill asked of every source in rank and each answered empty is kept as answered, with the sources and the
       date asked, and the audit names it once (a line of its own, not RED); a hole never asked, or asked before a
@@ -938,7 +938,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       instead of blind 10%? chandelier stops?'); no stop is loosened (B6: the zoo stays a machinery test, never evidence)
       Step 1 done (#2999): the zoo's stops measured, 0 of 66 exits by a stop since 30 Nov, the loss is fee floor (DECISIONS); the per-rule stop build held. Step 2 (#3067): order recorded, no code. Remains: side-aware restop.move (a zoo-held line's stop moves, the desk's untouched), then Order carrying the rule's level, then each rule in desk/intraday.py declaring one; behind money-fees-measured.
       (coordinator 686, Sat 5 Dec 07:1x: #3303 met the old check, so READY could not hand the rest; the remaining step, bar_rounds._order passing `orders.zoo_level` for a zoo rule, is now the check, its two files claimed; after money-take-profit-thirds, the EPON gate box that shares them)
-      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096) and twice more on the same wall (doctor: real loop, 18:57 4 Dec). Ruled (coordinator 579): `orders.stop_under(line, price)` stays as it is, the 10% floor every caller keeps; the zoo's rule level is a new function in desk/orders.py whose floor is stop_under, called only on the zoo's path, so the RUNGS stop study is never touched; SimCity's promises and the emergencies that pin a zoo buy's stop at 10% are claimed here. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, desk/simcity_checks.py, desk/simcity_night.py, desk/simcity_fills.py, desk/emergency.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, tests/unit/test_simcity_gaps.py, tests/unit/test_emergency.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md, desk/bar_rounds.py, tests/unit/test_bar_rounds.py; after: money-zoo-costs-apart, money-take-profit-thirds; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles}
+      Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096) and twice more on the same wall (doctor: real loop, 18:57 4 Dec). Ruled (coordinator 579): `orders.stop_under(line, price)` stays as it is, the 10% floor every caller keeps; the zoo's rule level is a new function in desk/orders.py whose floor is stop_under, called only on the zoo's path, so the RUNGS stop study is never touched; SimCity's promises and the emergencies that pin a zoo buy's stop at 10% are claimed here. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, desk/book_parts2.py, desk/simcity_checks.py, desk/simcity_night.py, desk/simcity_fills.py, desk/emergency.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, tests/unit/test_simcity_gaps.py, tests/unit/test_emergency.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md, desk/bar_rounds.py, tests/unit/test_bar_rounds.py; after: money-zoo-costs-apart, money-take-profit-thirds; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles}
       Step 3 of the level done (#3106: orders.size takes an optional `level`, the stop rests at the tighter of it and the 10% floor, a level outside 0 to the price raises ValueError; no caller passes one yet). Remains: each rule in desk/intraday.py declares a level, day_zoo.py / bar_rounds.py pass it, restop.move keeps a declared level.
       Step 4 done (#3190): `orders.zoo_level` (2 ATR(14) of the line's daily bars, `stop_under`'s 10% the floor, under 15 bars keeps 10%) called only by the zoo's daily buy; `restop.move` keeps a zoo buy's tighter kept level while under the fill. Remains: the zoo's five-minute rules (own span, flat by session close, desk/intraday.py) and the chandelier trail (money-stop-ratchet); a restop of an intraday zoo buy also keeps its tighter signal-based level.
       Step 5 done (#3357): a zoo rule's five-minute buy rests 2 ATR(14) of its own candles under the close (`bar_rounds._order` passes `orders.zoo_level`), 10% the floor. Remains: a zoo buy in a session's first 14 bars keeps the 10% floor; each rule's own declared level and flat-by-close; the chandelier trail (money-stop-ratchet).
@@ -1101,7 +1101,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the list reaching him (R-MONEY-18); the SimCity census is split (#590). The put-back on paper is on main (#657, running.recover) and the day's list names each bare line (#191); remains: nothing of MONEY's (the Pretend put-back door, `put_stop_back`, is on main; the list reaching him was re-homed to PAPER as R-RUNNER-291 and landed there, #805, the evening message naming each lost stop)
       (plan steward, 27 Nov, builders lead's order: wide globs narrowed to the files the box names: the put-back in day/book/broker, SimCity's census in simcity.py, the check in test_day.py)
       (hub-split, 28 Nov, O79/O77 A5's split (3): SimCity's census is its own box, money-restop-census, after this one)
-      {id: money-restop; files: desk/day.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_restop.py,
+      {id: money-restop; files: desk/day.py, desk/book.py, desk/book_parts2.py, tests/unit/test_day.py, tests/unit/test_restop.py,
       tests/unit/test_book.py, desk/broker.py, tests/unit/test_broker.py;
       after: money-working; waits: R-MONEY-53; check: tests/unit/test_day.py::test_a_stop_cancelled_by_hand_is_put_back_the_same_day}
 - [ ] SimCity's census counts no session held with no stop once a stop cancelled by hand is put back the same day (found by
@@ -1185,11 +1185,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
       (coordinator 809, 8 Dec 01:2x, chat 507's find: the old check passed on main since 20:57 while `day._stand_down` stood
       (desk/day.py:187 call, :286 def), so the box was never handed out nor ticked. running_parts' collect already passes
-      lines, settings and tell. Remains: delete `day._stand_down`, its gap judged once, at `book.collect`. Gate, written
+      lines, settings and tell. Remains: delete `day._stand_down`; its gap is judged once, at `book.collect`, which stays. Gate, written
       first: a gapped stop sale halts buying and is told once, by collect, never a second time by the day)
       {id: money-time-gaps; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
-      desk/book.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
+      desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
 - [x] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
       his ruling Sat 21 Nov 21:33; moves golden days (his yes recorded, R-MONEY-62), B5; eight more rules declared none
       in #2224, #2276, #2288; the Grimes rules' hold limits move what they need into its parts file (runner ops 168, below)
@@ -1560,7 +1560,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       take the book's open risk past 3% of CAPITAL; stops and sales still go through. Gate, written first: a fourth
       position that takes open risk past 3% is refused, one that stays under is not
       (coordinator 686, Sat 5 Dec 07:1x: #3278 met the old check with `risk.open_risk_limit` alone; the cap is live only when `book.send` passes each held line's pounds at risk from its resting stop, so that is now the check, desk/orders.py and desk/book.py claimed (#3310's gate argument), after money-zoo-stops which holds desk/book.py)
-      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py, desk/orders.py, desk/book.py, tests/unit/test_book.py; after: money-atr-stop-risk-size, money-zoo-stops; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
+      {id: money-heat-cap; files: desk/risk.py, tests/unit/test_risk.py, desk/orders.py, desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; after: money-atr-stop-risk-size, money-zoo-stops; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
 - [x] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
       take-profits", DECLINED 29 Nov "needs risk-based sizing first" and never re-carded; coordinator 553): no code in
       desk/ takes a profit; the levels live only as messages to him (the hand signals). With R the buy price less its
@@ -1612,7 +1612,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
       orders split. Gate: the book's fills live in their own module
-      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
+      {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py; after: money-split-orders; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       `risk.event_limit(events)` gives the refusal's words for a non-empty tuple of named events, None for none.
