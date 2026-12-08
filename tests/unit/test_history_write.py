@@ -76,6 +76,7 @@ def test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_
         return {line.symbol: listing.Unlisted(line, "no unit") for line in TRADED}
 
     monkeypatch.setattr(listing, "kept", none_listed)
+    monkeypatch.setattr(history, "run", lambda asks, *_, **__: len(asks))  # never the gateway
     assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
     err = capsys.readouterr().err.splitlines()
     assert err == [f"FAULT {line.symbol}: no unit" for line in TRADED] and err
