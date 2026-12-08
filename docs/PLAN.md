@@ -1174,9 +1174,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
       `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged; so `_stand_down` is deleted
       only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
+      (coordinator 809, 8 Dec 01:2x, chat 507's find: the old check passed on main since 20:57 while `day._stand_down` stood
+      (desk/day.py:187 call, :286 def), so the box was never handed out nor ticked. running_parts' collect already passes
+      lines, settings and tell. Remains: delete `day._stand_down`, its gap judged once, at `book.collect`. Gate, written
+      first: a gapped stop sale halts buying and is told once, by collect, never a second time by the day)
       {id: money-time-gaps; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
-      desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller}
+      desk/book.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
 - [x] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
       his ruling Sat 21 Nov 21:33; moves golden days (his yes recorded, R-MONEY-62), B5; eight more rules declared none
       in #2224, #2276, #2288; the Grimes rules' hold limits move what they need into its parts file (runner ops 168, below)
