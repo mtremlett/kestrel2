@@ -205,15 +205,14 @@ def trade(
         _strangers(root, archive, broker, settings, day, tell, sent)
     held, holders = book.positions(root), _holders(root)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    shorts = {due[s]: -n for s, n in book.summed(root).items() if n < 0 and s in due}
-    due = _priced(root, tuple(archive), due, rates, day, archive, live or {})
+    every, due = due, _priced(root, tuple(archive), due, rates, day, archive, live or {})
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
         opened={f.symbol: f.day for f in book.fills(root) if f.quantity > 0},
     )
     try:
-        _buy_back(root, broker, settings, (day, tell), shorts, archive, rates, sent)
+        _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
         _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent)
     except (Crash, book.Alarm) as dead:
@@ -293,7 +292,7 @@ def _buy_back(
     broker: Broker,
     settings: Settings,
     told: tuple[date, book.Tell | None],
-    shorts: Mapping[Line, int],
+    due: Mapping[str, Line],
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
@@ -302,14 +301,15 @@ def _buy_back(
     desk long only), once a day under one id, kept signal to fill (book.intend, chain), through
     the one send path: the gate buys it to flat and no further, and nothing goes unless the account
     is short as well (book.send; a sale booked twice is the book's, never a trade). Parked meanwhile
-    (_priced); a line with no rate in pounds waits."""
+    (_priced); a line not due, with no rate in pounds or no close above 0, waits."""
     day, tell = told
-    for line, shares in sorted(shorts.items(), key=lambda short: short[0].symbol):
-        if line.currency not in rates:
+    for symbol, held in sorted(book.summed(root).items()):
+        line = due.get(symbol)
+        if held >= 0 or line is None or line.currency not in rates or archive[line][-1].close <= 0:
             continue
         bar, name = archive[line][-1], f"{day:%Y%m%d}-buyback-{line.symbol}"
         stop, fx = stop_under(line, bar.close), rates[line.currency]
-        back = Order(name, line, shares, bar.close, fx, stop, session=bar.day)
+        back = Order(name, line, -held, bar.close, fx, stop, session=bar.day)
         made = book.intend(root, name, ("buyback", line.symbol, bar.day), bar)
         answer = _answer(root, day, _send(root, broker, back, settings, tell, None, round_=sent))
         book.chain(root, made, answer)
