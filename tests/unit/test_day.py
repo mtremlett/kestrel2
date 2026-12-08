@@ -182,15 +182,15 @@ def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: 
         record = day.run(tmp_path, market, broker, FIVE, on, {"GBP": Decimal(1)})
     back = f"{DAYS[21]:%Y%m%d}-buyback-Z"
     assert [o for o in broker.submitted() if "-Z" in o] == [back], "not bought back once"
-    assert [f.quantity for f in broker.fills() if f.order_id == back] == [1]
     held = dict((*broker.holdings(), *broker.stops()))  #: the account flat, no stop on Z
     assert book.summed(tmp_path)["Z"] == 0 and "Z" not in held
     links = [(c.strategy, c.filled) for c in book.chains(tmp_path) if c.order_id == back]
     assert links == [("buyback", 1)]
     assert record.profit is not None and "Z" not in record.mismatches
-    order = Order(back, Line("Z", "LSE", "GBP", 1), 2, Decimal(10), Decimal(1), Decimal(9))
-    with pytest.raises(Refused, match="bought back to flat, never past it"):
-        gate(order, FIVE, {"Z": -1})
+    z = Line("Z", "LSE", "GBP", 1)
+    for name, n in ((back, 2), (back.replace("buyback", "zoo_x"), 1)):  #: past flat; not its own
+        with pytest.raises(Refused, match="bought back to flat by its buy-back alone"):
+            gate(Order(name, z, n, Decimal(10), Decimal(1), Decimal(9)), FIVE, {"Z": -1})
 
 
 def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(

@@ -498,18 +498,19 @@ def gate(
 def _shares(order: Order | Sale, held: Mapping[str, int]) -> bool:
     """Whether the order meets its line's shares alone, refused if they do not allow it: a sale
     needs them in the book, the desk long only; a buy on a line held below none (a short, given by
-    book.send) is its buy-back (day._buy_back), to flat exactly and never past it, as a sale meets
-    no limit. True: a buy-back, which meets nothing more."""
+    book.send) is refused but its buy-back's (day._buy_back), to flat exactly and never past it, as
+    a sale meets no limit. True: a buy-back, which meets nothing more."""
     symbol, has = order.line.symbol, held.get(order.line.symbol, 0)
     if isinstance(order, Sale) and order.quantity > has:
         raise Refused(
             f"{order.order_id}: sells {order.quantity} of {symbol}, the book holds "
             f"{has}: the desk is long only"
         )
-    if isinstance(order, Order) and has < 0 and order.quantity != -has:
+    back = has < 0 and order.quantity == -has and strategy_of(order.order_id) == "buyback"
+    if isinstance(order, Order) and has < 0 and not back:
         raise Refused(
-            f"{order.order_id}: buys {order.quantity} of {symbol}, the book {has}: "
-            "a line found short is bought back to flat, never past it"
+            f"{order.order_id}: buys {order.quantity} of {symbol}, the book {has}: a line found "
+            "short is bought back to flat by its buy-back alone, never past it"
         )
     return isinstance(order, Order) and has < 0
 
