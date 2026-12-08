@@ -94,11 +94,17 @@ def named(path: Path, lines: Iterable[Line], today: date, kept: dict[tuple[str, 
     return f"; answered empty: {'; '.join(said)}" if said else ""
 
 
+NONE_HELD = (  #: `bars.rolled_day`'s words for holding no five-minute bar; reworded, they stay red
+    Refused("no five-minute bar was ever kept for the line"),
+    Refused("no five-minute bar held for the day"),
+)
+
+
 def _built(path: Path, line: Line, day: date) -> Answer:
     """The day's bar built from the five-minute bars held for it: holding none is an empty
-    answer of the rollup, as an archive's with no bar is, never a refusal."""
+    answer of the rollup, as an archive's with no bar is; any other refusal stays a refusal."""
     got = bars.rolled_day(path, line, day)
-    return () if isinstance(got, Refused) else got
+    return () if got in NONE_HELD else got
 
 
 def rolled(path: Path, line: Line, today: date) -> tuple[int, list[str]]:
@@ -357,9 +363,9 @@ def monitor(
         (Source.ROLLUP_5M, partial(_built, path)),
     )
     sources = [source for source, _ in asks]
-    asked = gaps(path, every, today, backfill.answered(path, sources))
+    asked = gaps(path, every, today, backfill.answered(path, sources, today))
     wrote, unfilled = backfill.fill(path, asked, asks, today)
-    kept = backfill.answered(path, sources)
+    kept = backfill.answered(path, sources, today)
     built = [rolled(path, line, today) for line in every]
     red = [why for line in every for why in audit(path, line, now, kept)]
     red += [why for _, faults in built for why in faults]

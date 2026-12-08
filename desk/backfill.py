@@ -27,6 +27,8 @@ in_currency = history.in_currency  #: the one unit rule lives in desk/history.py
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
 EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
+EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: kept empty
+EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
 
 
 def _held(path: Path, line: Line) -> tuple[Bar, ...]:
@@ -79,7 +81,7 @@ def fill(
             empty = empty and got == EMPTY
         else:
             named.append(f"{line.symbol} {day}: no source gives it ({'; '.join(why)})")
-            if empty:  # every source answered, none with a bar: kept, never asked again
+            if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered empty
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
 
@@ -96,9 +98,9 @@ def _keep_empty(path: Path, line: Line, day: date, asks: Asks, today: date) -> N
         kept.write(json.dumps({**row, "sources": sources}) + "\n")
 
 
-def answered(path: Path, sources: Iterable[Source]) -> dict[tuple[str, date], str]:
-    """Each (symbol, day) every one of the sources answered empty, with when and of which, in
-    words; a hole asked before one of the sources was added is not among them."""
+def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[str, date], str]:
+    """Each (symbol, day) every one of the sources answered empty within EMPTY_KEPT of today, with
+    when and of which, in words; a hole asked before a source was added is not among them."""
     want, file = {source.value for source in sources}, answered_at(path)
     kept: dict[tuple[str, date], str] = {}
     if not file.exists():
@@ -106,7 +108,10 @@ def answered(path: Path, sources: Iterable[Source]) -> dict[tuple[str, date], st
     with file.open(encoding="utf-8") as rows:
         for row in rows:
             got = json.loads(row)
-            if want <= set(got["sources"]):
+            if (
+                want <= set(got["sources"])
+                and today < date.fromisoformat(got["asked"]) + EMPTY_KEPT
+            ):
                 said = f"asked {got['asked']} of {' / '.join(got['sources'])}"
                 kept[(got["symbol"], date.fromisoformat(got["day"]))] = said
     return kept
