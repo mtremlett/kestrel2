@@ -696,6 +696,30 @@ exit = { n = { from = 8, to = 80, step = 36 } }
 bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [13, 11, 12], [10, 8, 9]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
 
+[keltner_breakout]
+entry = "close_over_keltner_atr"
+exit = "close_under_ema"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, KELTNER_BREAKOUT: buy a close over the upper Keltner band, the exponential average plus mult of the average true range; sell a close under the average; the average 5 to 201, the true range 10 to 20 days, mult 1.5, 2 or 2.5 (the true range held at 15, its range's middle: a third range makes 27 variants, past the nine a row is held to the desk on)"
+
+[keltner_breakout.params]
+entry = { n = 103, atr = 15, mult = "2" }
+exit = { n = 103 }
+
+# the entry and the exit read one average, so its length ranges in both at once, the band's
+# width in true ranges in the entry: 9 trials, each range at its ends and its middle
+[keltner_breakout.ranges]
+"entry+exit" = { n = { from = 5, to = 201, step = 98 } }
+entry = { mult = ["1.5", "2", "2.5"] }
+
+# 103 closes of 10, true ranges of 2: the band 10 + 2 x 2; 15 lifts the average to 10.096 and,
+# its true range 6, the average true range to 34/15, so the band to 14.63: 15 is over it (buy);
+# 9 is under the average's 10.075 (sell)
+[[keltner_breakout.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [16, 14, 15], [10, 8, 9]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
 [bb_squeeze_breakout]
 entry = "close_over_band_after_squeeze"
 exit = "close_below_average"
@@ -741,3 +765,130 @@ exit = { n = 14, mult = "2.5" }
 [[super_trend.cases]]
 bars = [[101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [111, 109, 110], [103, 101, 102]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+# His MACD and CCI rows (TRAWL, rungs-trawl-rows-macd-cci), from the same old catalogue, so marked
+# QUARRY
+[macd_zero_cross]
+entry = "macd_over_zero"
+exit = "macd_under_zero"
+stop = "no_stop"
+filter = "close_over_ema"
+source = "QUARRY: the operator's backtest spec, 29 Nov, MACD_ZERO_CROSS: over the trend exponential average, buy as the MACD line (the fast average less the slow) crosses over zero, sell as it crosses under; fast 5 to 12, slow 20 to 60, the trend average 5 to 201 (held at 103, its range's middle: a third range makes 27 variants, past the nine a row is held to the desk on). His signal line, 5 to 12, does not move a zero cross, so it is not a setting (#2911)"
+
+[macd_zero_cross.params]
+entry = { n = 9, slow = 40 }
+exit = { n = 9, slow = 40 }
+filter = { n = 103 }
+
+# the entry and the exit read one MACD line, so its two averages range in both at once: 9
+# trials, each range at its ends and its middle, the plateau's centre
+[macd_zero_cross.ranges]
+"entry+exit" = { n = [5, 9, 12], slow = { from = 20, to = 60, step = 20 } }
+
+# 103 closes of 10 seed every average at 10; 12 lifts the 9's to 10.4 over the 40's 10.098, the
+# line over zero, and the close over the 103's 10.038 (buy); 8 takes the 9's to 9.92, under the
+# 40's 9.995, the line under zero (sell)
+[[macd_zero_cross.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [13, 11, 12], [9, 7, 8]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[cci_mean_revert]
+entry = "cci_under"
+exit = "cci_over"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, CCI_MEAN_REVERT: buy while the commodity channel index is under minus its buy level, sell while it is over its sell level; the CCI 10 to 30 (held at 20), buy -150 or -100, sell 50 or 100, each side stepped 25 between them"
+
+[cci_mean_revert.params]
+entry = { n = 20, level = 125 }
+exit = { n = 20, level = 75 }
+
+# his two levels a side, each with the step between them so the plateau has a centre: 9 trials;
+# the CCI held at 20, its range's middle (a third range makes 27, past the nine a row is held to)
+[cci_mean_revert.ranges]
+entry = { level = { from = 100, to = 150, step = 25 } }
+exit = { level = { from = 50, to = 100, step = 25 } }
+
+# 19 typical prices of 10, then 8: their mean 9.9, mean deviation 0.19, the CCI -1.9 / (0.015 x
+# 0.19) = -667, under -125 (buy); 12: the window 18 tens, 8 and 12, mean 10, deviation 0.2, the
+# CCI 2 / 0.003 = 667, over 75 (sell)
+[[cci_mean_revert.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [9, 7, 8], [13, 11, 12]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[cci_trend]
+entry = "cci_cross_over"
+exit = "close_under_ema"
+stop = "no_stop"
+filter = "close_over_ema"
+source = "QUARRY: the operator's backtest spec, 29 Nov, CCI_TREND: over the trend exponential average, buy as the commodity channel index crosses over its level, sell on a close under that average; the CCI 10 to 30 (held at 20), the level 50 or 100, stepped 25 between them, the average 5 to 201"
+
+[cci_trend.params]
+entry = { n = 20, level = 75 }
+exit = { n = 103 }
+filter = { n = 103 }
+
+# the filter and the exit read one average, so its length ranges in both at once, his two levels
+# with the step between them in the entry: 9 trials, each range at its ends and its middle
+[cci_trend.ranges]
+"filter+exit" = { n = { from = 5, to = 201, step = 98 } }
+entry = { level = { from = 50, to = 100, step = 25 } }
+
+# 103 typical prices of 10 (no deviation: the CCI reads not over); 12: the window 19 tens and 12,
+# mean 10.1, mean deviation 0.19, the CCI 1.9 / (0.015 x 0.19) = 667, crossing over 75, and the
+# close over the 103's 10.038 (buy); 8 takes the average to 9.999, the close under it (sell)
+[[cci_trend.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [13, 11, 12], [9, 7, 8]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[ema_distance_revert]
+entry = "close_off_ema"
+exit = "close_back_over_ema"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, EMA_DISTANCE_REVERT: buy a close more than its distance under the exponential average, sell a close back over that average; the average 5 to 201, the distance 0.5, 1, 1.5 or 2 per cent (held at 0.5 to 1.5: his 2 makes twelve variants, past the nine a row is held to the desk on)"
+
+[ema_distance_revert.params]
+entry = { n = 103, pct = "1" }
+exit = { n = 103 }
+
+# the entry and the exit read one average, so its length ranges in both at once, the distance
+# in the entry: 9 trials, each range at its ends and its middle
+[ema_distance_revert.ranges]
+"entry+exit" = { n = { from = 5, to = 201, step = 98 } }
+entry = { pct = ["0.5", "1", "1.5"] }
+
+# 103 closes of 10 seed the average at 10; 9 takes it to 9.981, the close 9.8% under it, past
+# 1% (buy); 11 takes it to 10.000, the close back over it (sell)
+[[ema_distance_revert.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [10, 8, 9], [12, 10, 11]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+# His mean-revert rows (TRAWL, rungs-trawl-rows-revert), from the same old catalogue, so marked
+# QUARRY. RSI_RANGE_GRID, BBANDS_, Z_SCORE_, STOCH_RSI_, WILLIAMS_R_ and MFI_MEAN_REVERT wait on
+# room in the variants test's book (BOOK_HELD: nine a row, 789 of 800 held before this one)
+[rsi_mean_revert]
+entry = "rsi_under"
+exit = "rsi_over"
+stop = "close_under_ema_stop"
+filter = "close_over_ema"
+source = "QUARRY: the operator's backtest spec, 29 Nov, RSI_MEAN_REVERT: over the trend exponential average, buy when the RSI is at or under its buy level, sell when it is at or over its sell level or on a close under that average; RSI 5 to 50 and the average 5 to 301 as written, 7 to 21 and 5 to 201 as his old desk ran them (held at 14 and 103, their middles), buy 20 to 35, sell 65 to 80"
+
+[rsi_mean_revert.params]
+entry = { n = 14, pct = 27 }
+exit = { n = 14, pct = 72 }
+stop = { n = 103 }
+filter = { n = 103 }
+
+# his two levels, each at its ends and its middle: 9 trials, the plateau's centre (a third
+# range makes 27, past the nine a row is held to)
+[rsi_mean_revert.ranges]
+entry = { pct = [20, 27, 35] }
+exit = { pct = [65, 72, 80] }
+
+# 103 closes of 10 seed the 103's average at 10; 20 gains 10 (the RSI 100); 40 more twenties
+# decay the gain to 10/14 x (13/14)^41 by 18, which loses 2: the RSI 19.3, under 27, and 18 over
+# the average's 15.54 (buy); 23 gains 5: the RSI 74.6, over 72 (sell)
+[[rsi_mean_revert.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [19, 17, 18], [24, 22, 23]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]

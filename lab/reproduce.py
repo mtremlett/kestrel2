@@ -34,10 +34,11 @@ make Connors' 153 trades; unwarmed, 140 (4 Dec).
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
-period, out of the market earning nothing (an author's cash that earned bills is another
-arithmetic, and its figure says so in its tolerance). A month's bar is its last close: a line
-of monthly averages, as Shiller's is, is not an author's month-end market, and falls 47.5% under
-Faber's rule where his month-end closes fall 42.2% (1937-41: cash earned too little to matter).
+period, out of the market earning nothing, or where a figure names the one bills line
+(`lab/bills.py`) as its CASH (Faber's cash earned bills, R-RUNGS-57), a
+twelfth of each month's rate for each month held, each day its share. A month's bar is its last
+close: a line of monthly averages, as Shiller's is, is not an author's month-end market, and falls
+47.5% under Faber's rule where his month-end closes fall 42.2%.
 
 NOTHING IS CALLED A REPRODUCTION THAT COULD NOT BE ONE. Refused loudly: bars that miss a
 session, or hold a bar on a day that is none, from the first bar the rule is shown to the
@@ -69,16 +70,17 @@ verdict carries its figures, so whose result stands behind it is read from the v
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
+from calendar import monthrange
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from desk import venues
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, published, published_epon
+from lab import bills, cell, market, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
 
@@ -138,6 +140,7 @@ class Figure:
         None  #: the line whose history the author's averages had before his market's
     )
     monthly: bool = False  #: the author's market is a bar a month, each on its month's first day
+    cash: Line | None = None  #: the bills line the author's cash earned, or None: it earned nothing
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -187,7 +190,7 @@ FIGURES: tuple[Figure, ...] = (
     Figure(
         "connors_double_7",
         "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
-        next(line for line in LINES if line.symbol == "SPY"),
+        market.line_for("SPY"),
         date(1993, 1, 29),  #: SPY's first day, as printed; its end is not printed: the chapter's
         date(2007, 12, 31),  #: other tables end with 2007, and SPY is under its average in 2008
         Fill.CLOSE,
@@ -200,14 +203,35 @@ FIGURES: tuple[Figure, ...] = (
         Hand.AUTHOR,
         SPX_LINE,  #: its 200-day average buys from 12 February 1993: warm on SPY's first day
     ),
+    Figure(
+        "faber_tactical",
+        "Faber, A Quantitative Approach to Tactical Asset Allocation, the February 2013 update, "
+        + published_epon.TESTED["faber_tactical"].page,
+        shiller.MONTH_END_LINE,  #: the S&P 500's total return on each month's last close
+        date(1901, 1, 1),
+        date(2012, 12, 1),  #: 1901-2012, a bar a month, dated its first day
+        Fill.CLOSE,
+        (
+            Stated(Measure.CAGR, Decimal("10.18"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal("42.24"), Decimal(3)),
+            Stated(Measure.INVESTED, Decimal(70), Decimal(5)),  #: "approximately 70%"
+        ),
+        Hand.AUTHOR,
+        monthly=True,
+        cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
+    ),
 )
 
 
-def reproduce(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = ()) -> Reproduction:
+def reproduce(
+    figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = (), cash: Sequence[Bar] = ()
+) -> Reproduction:
     """The figure's numbers as the desk's code makes them on the author's market, from the
     line's bars, oldest first, each beside the author's own; warmed, where the figure says so,
-    by its warm line's bars before the market's first day."""
+    by its warm line's bars before the market's first day; its cash, where it says so, earning
+    the bills line's rate (a bar a month, its close the rate in percent a year)."""
     published.proven(figure.strategy)
+    rates = _rates(figure, cash)
     c = Cell(figure.strategy, figure.line, figure.start, figure.end)
     whole = _warmed(figure, bars, warm)
     record = cell.run(c, whole)
@@ -233,7 +257,7 @@ def reproduce(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = ()) -> 
             Measure.NET_POINTS: sum((sold - bought for _, bought, _, sold in fills), Decimal(0)),
         }
         if any(stated.measure in _POUND for stated in figure.stated):
-            made |= _pound(fills, read, figure.start)
+            made |= _pound(fills, read, figure, rates)
     found = tuple(Found(stated, made[stated.measure]) for stated in figure.stated)
     return Reproduction(figure, record.key.rung(__name__), found)
 
@@ -261,6 +285,20 @@ def _calendar(figure: Figure, first: date) -> Sequence[date]:
         return venues.sessions(figure.line.venue, first, figure.end)
     months = range(first.year * 12 + first.month - 1, figure.end.year * 12 + figure.end.month)
     return tuple(date(n // 12, n % 12 + 1, 1) for n in months)
+
+
+def _rates(figure: Figure, cash: Sequence[Bar]) -> Mapping[date, Decimal] | None:
+    """Each month's bills rate, by its first day, where the figure's cash earned them: read only
+    from the one bills line, and handed only where the figure names it."""
+    if figure.cash is not None and figure.cash != bills.RATE_LINE:
+        raise ValueError(f"{figure.source}: {figure.cash.symbol} is not the bills line")
+    if (figure.cash is None) != (not cash):
+        named = "no cash line" if figure.cash is None else f"cash line {figure.cash.symbol}"
+        raise ValueError(f"{figure.source}: {named}, and {len(cash)} cash bars handed")
+    rates = {bar.day: bar.close for bar in cash}
+    if len(rates) != len(cash):
+        raise ValueError(f"{figure.source}: the bills line holds a month twice")
+    return rates or None
 
 
 def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequence[Bar]:
@@ -306,14 +344,24 @@ def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Le
     return fills
 
 
-def _pound(fills: Sequence[_Legs], read: Sequence[Bar], start: date) -> dict[Measure, Decimal]:
-    """One pound through the counted trades, marked at each close from the period's first bar:
+def _pound(
+    fills: Sequence[_Legs],
+    read: Sequence[Bar],
+    figure: Figure,
+    rates: Mapping[date, Decimal] | None,
+) -> dict[Measure, Decimal]:
+    """One pound through the counted trades, marked at each close from the period's first bar,
+    out of the market from a close to the next earning the bills' rates if any are given:
     compounded a year, its deepest fall from a high, and the share of closes it was in."""
-    first = next(n for n, bar in enumerate(read) if bar.day >= start)
+    first = next(n for n, bar in enumerate(read) if bar.day >= figure.start)
+    #: the day each close was made: a month's bar, dated its first day, closes on its last
+    closed = [_month_end(bar.day) if figure.monthly else bar.day for bar in read]
     level, peak, deepest, held = Decimal(1), Decimal(1), Decimal(0), 0
     trades = iter(sorted(fills))
     trade = next(trades, None)
     for n in range(first, len(read)):
+        if rates is not None and n > first and (trade is None or trade[0] >= n):
+            level *= 1 + _bills(closed[n - 1], closed[n], rates)
         mark = level
         while trade is not None and trade[0] <= n:
             _, paid, sold, got = trade
@@ -330,6 +378,26 @@ def _pound(fills: Sequence[_Legs], read: Sequence[Bar], start: date) -> dict[Mea
         Measure.DRAWDOWN: 100 * deepest,
         Measure.INVESTED: Decimal(100 * held) / (len(read) - first),
     }
+
+
+def _bills(since: date, until: date, rates: Mapping[date, Decimal]) -> Decimal:
+    """What a pound in bills earns from one close's day to the next's, as an author's monthly
+    bills pay: each day after the first close, to the second's, its share of a twelfth of its own
+    month's rate, so a whole month held earns that twelfth. A month the bills line lacks is
+    refused by its name, never taken as nothing."""
+    earned = Decimal(0)
+    for n in range(1, (until - since).days + 1):
+        day = since + timedelta(n)
+        rate = rates.get(day.replace(day=1))
+        if rate is None:
+            raise ValueError(f"the bills line holds no rate for {day:%B %Y}")
+        earned += rate / 1200 / monthrange(day.year, day.month)[1]
+    return earned
+
+
+def _month_end(day: date) -> date:
+    """The last day of the day's month."""
+    return day.replace(day=monthrange(day.year, day.month)[1])
 
 
 def settled(strategy: str, made: Sequence[Reproduction]) -> tuple[Reproduction, ...]:

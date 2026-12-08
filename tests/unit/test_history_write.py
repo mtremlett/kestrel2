@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from desk import bars, conformance_tape, history
+from desk import bars, conformance_tape, history, listing
 from desk import keeper as rounds
 from desk.history_write import clashes, green, held, keeper, main, roll
-from desk.lines import LINES, Line
+from desk.lines import LINES, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
 from desk.store import Bar, Refused
@@ -67,6 +67,19 @@ def test_what_the_database_holds_from_the_broker_is_done_and_the_command_stops_i
     first = datetime.combine(date(2026, 11, 16), conformance_tape.ROUNDS[0][0], UTC)
     assert main(tmp_path, first + timedelta(minutes=10), ["3"]) == 1
     assert "desk round" in capsys.readouterr().err
+
+
+def test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_silently(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def none_listed(*_: Any) -> dict[str, listing.Unlisted]:
+        return {line.symbol: listing.Unlisted(line, "no unit") for line in TRADED}
+
+    monkeypatch.setattr(listing, "kept", none_listed)
+    monkeypatch.setattr(history, "run", lambda asks, *_, **__: len(asks))  # never the gateway
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    err = capsys.readouterr().err.splitlines()
+    assert err == [f"FAULT {line.symbol}: no unit" for line in TRADED] and err
 
 
 def test_a_pulled_bar_is_turned_from_the_brokers_unit_into_the_lines_currency(
@@ -282,3 +295,29 @@ def test_a_greenkeeper_pass_never_holds_the_long_database_between_lines(
     monkeypatch.setattr(bars, "_read", beside)
     assert green(live, [LINE, other], datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
     assert reads == ["VUAG", "ISF"]
+
+
+def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O359: each roll read a line's WHOLE daily history and kept the days since its start, so a
+    pass grew with the line's years (3,300 s in `bars._read`, 8 Dec). Counted at the store's door:
+    a roll from a recent Monday reads no row older than it, however long the line's past."""
+    live, now = tmp_path / bars.LIVE, datetime(2026, 11, 20, 18, tzinfo=UTC)
+    first = date(2000, 1, 3)  # a long database's line: 27 years of days
+    days = [first + timedelta(n) for n in range((now.date() - first).days)]
+    keeper(live, {"VUAG": 1})(LINE, "1d", tuple(Bar(d, PRICE, PRICE, PRICE, PRICE, 5)
+                                                for d in days if d.weekday() < 5))  # fmt: skip
+    since, read = datetime(2026, 11, 2, tzinfo=UTC), list[date]()
+    reading = bars._read
+
+    def counted(path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
+        rows = list(reading(path, line, span, *rest))
+        read.extend(date.fromordinal(r[0]) if span == bars.DAILY else
+                    (EPOCH + timedelta(seconds=r[0])).date() for r in rows)  # fmt: skip
+        return rows
+
+    monkeypatch.setattr(bars, "_read", counted)
+    assert roll(live, LINE, now, since) == 2  # the two whole weeks since its start, built
+    assert read and min(read) >= since.date()
+    assert len(read) == 14  # the two weeks' days since its start, never the 7,000 before

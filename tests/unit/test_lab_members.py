@@ -46,7 +46,9 @@ def test_each_new_year_a_list_is_its_whole_membership_and_the_survivors_are_the_
         n: hashlib.sha256(repr(r.changes).encode()).hexdigest()[:12]
         for n, r in members.RECORDS.items()
     }
-    assert prints == {"SP500": "9f8eb21b8207", "NASDAQ100": "a3760de517c5"}
+    assert prints == {
+        "SP500": "9f8eb21b8207", "NASDAQ100": "a3760de517c5", "FTSE350": "010747565f9a",
+    }  # fmt: skip
 
 
 @pytest.mark.parametrize("name", TODAY)
@@ -79,9 +81,10 @@ def test_a_ticker_another_company_carries_today_is_not_taken_for_the_one_that_le
 
 
 def test_a_list_or_a_day_with_no_record_is_refused_never_guessed() -> None:
-    for owed in ("FTSE350", "ETFS"):
-        with pytest.raises(NotImplementedError, match=owed):
-            members.on(owed, date(2020, 1, 1))
+    with pytest.raises(NotImplementedError, match="ETFS"):
+        members.on("ETFS", date(2020, 1, 1))
+    with pytest.raises(ValueError, match="no record before 2018-10-05"):
+        members.on("FTSE350", date(2018, 10, 4))
     with pytest.raises(KeyError):
         members.on("SP600", date(2020, 1, 1))
     for day in (members.FIRST - timedelta(1), members.LAST + timedelta(1)):
@@ -136,6 +139,28 @@ def test_the_bias_is_stated_as_a_line_a_verdict_can_carry() -> None:
     assert members.bias("SP500", date(2010, 1, 1)) == (
         "survivorship: SP500 on 2010-01-01: 279 of 500 members still listed, 221 left"
     )
-    assert members.bias("FTSE350", date(2020, 1, 1)) == (
-        "survivorship: FTSE350 on 2020-01-01: past members not recorded, bias unmeasured"
+    assert members.bias("ETFS", date(2020, 1, 1)) == (
+        "survivorship: ETFS on 2020-01-01: past members not recorded, bias unmeasured"
+    )
+
+
+def test_ftse350_past_members_are_recorded_and_the_bias_measured() -> None:
+    """The FTSE 350 from 5 October 2018 (the pages' first ticker tables): each 1 January's
+    members and survivors; a renamed company is one member under its last ticker; a day
+    before the record is measured from its first day and says so."""
+    counted = [
+        (len(t.listed) + len(t.left), len(t.listed))
+        for t in (members.on("FTSE350", date(year, 1, 1)) for year in range(2019, 2027))
+    ]
+    assert counted == [
+        (349, 220), (349, 233), (350, 243), (348, 259), (348, 268), (347, 277), (346, 292),
+        (345, 321),
+    ]  # fmt: skip
+    first = members.on("FTSE350", date(2018, 10, 5))
+    assert {"SKY", "SHP", "BHP", "BRW", "OTB", "SHB"} <= set(first.left)  #: taken over, or left
+    assert {"NWG", "SHEL", "RKT", "LSEG", "SHC", "AGT", "HICL"} <= _symbols(first.listed)
+    assert not {"RBS", "BLT", "BTEM", "CAPC", "IAD", "DGN", "BCG"} & set(first.left)
+    assert members.bias("FTSE350", date(2010, 1, 1)) == (
+        "survivorship: FTSE350 on 2010-01-01 (recorded from 2018-10-05 only, unmeasured"
+        " before): 221 of 349 members still listed, 128 left"
     )

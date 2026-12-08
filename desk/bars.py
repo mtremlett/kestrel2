@@ -49,6 +49,7 @@ from desk.bars_schema import FILL as FILL
 from desk.bars_schema import HELD as HELD
 from desk.bars_schema import HOLD as HOLD
 from desk.bars_schema import MADE as MADE
+from desk.bars_schema import MARK, MARK_ALL, MARKED
 from desk.bars_schema import PUT as PUT
 from desk.bars_schema import SCHEMA as SCHEMA
 from desk.bars_schema import SOURCED as SOURCED
@@ -151,13 +152,32 @@ class Round:
             held.execute(HOLD, key)
             if span == DAILY and put == PUT:
                 rows = restated(held, self._source.value, key, prices, rows)
-            landed = held.executemany(put, rows).rowcount
+            landed = self._landed(held, put, key, rows, SPANS[span].home == FIVE)
         except BaseException:
             if held.in_transaction:
                 held.execute("ROLLBACK TO line")
             raise
         held.execute("RELEASE line")
         return landed + given - len(rows)
+
+    @staticmethod
+    def _landed(
+        held: sqlite3.Connection, put: str, key: tuple[str, ...], rows: list[Any], mark: bool
+    ) -> int:
+        """How many rows landed; in the short database (mark) each day a row landed in is
+        marked changed, the day the roll copies (keeper_live.roll), never a date guessed."""
+        if not mark:
+            return held.executemany(put, rows).rowcount
+        days: dict[int, list[Any]] = {}
+        for row in rows:
+            days.setdefault(row[3] // SPANS[DAILY].seconds, []).append(row)
+        landed = 0
+        for day, some in days.items():
+            got = held.executemany(put, some).rowcount
+            if got:
+                held.execute(MARK, (*key, day))
+            landed += got
+        return landed
 
     def daily(
         self,
@@ -232,12 +252,21 @@ class Round:
         return [Decimal(close) for (close,) in self._db(FIVE).execute(CLOSES, key)]
 
 
-def _open(file: Path) -> sqlite3.Connection:
-    """The one opener, reader's or writer's: a store already made gains any newer table."""
+def opened(file: Path) -> sqlite3.Connection:
+    """The one opener, reader's or writer's: a store already made gains any newer table; a short
+    database made before its days were marked gains each day it holds as marked, at once (the
+    roll copies marked days alone: keeper_live.roll)."""
     one = sqlite3.connect(file, timeout=WAIT, isolation_level=None)
     try:
         with named(file, WAIT):
             if one.execute(MADE).fetchone() is not None:
+                if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
+                    one.execute("BEGIN IMMEDIATE")
+                    if one.execute(MARKED).fetchone() is None:  # another opener may have done it
+                        for table in SCHEMA:
+                            one.execute(table)
+                        one.execute(MARK_ALL)
+                    one.execute("COMMIT")
                 for table in SCHEMA:
                     one.execute(table)
     except BaseException:
@@ -254,7 +283,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
     path.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as stack:
         held = {
-            span: stack.enter_context(closing(_open(file))) for span, file in files(path).items()
+            span: stack.enter_context(closing(opened(file))) for span, file in files(path).items()
         }
         with held[DAILY], held[FIVE]:
             round_ = Round(held, source, path)
@@ -275,7 +304,7 @@ def _read(
     key, path = (line.venue, line.symbol, span), files(path)[SPANS[span].home]
     if not path.is_file():
         raise FileNotFoundError(f"{path}: no store has been written there")
-    with closing(_open(path)) as held:
+    with closing(opened(path)) as held:
         held.execute("BEGIN")
         if held.execute(MADE).fetchone() is None:
             raise FileNotFoundError(f"{path}: no round of the store has landed there")
@@ -299,9 +328,10 @@ OFF_IBKR = (
 )
 
 
-def daily(path: Path, line: Line, what: str = READ) -> tuple[Bar, ...]:
-    """A line's whole daily history, oldest first; with UNDER, its days withdrawn instead."""
-    rows = _read(path, line, DAILY, 0, date.max.toordinal() + 1, what)
+def daily(path: Path, line: Line, what: str = READ, since: date = date.min) -> tuple[Bar, ...]:
+    """A line's daily history from since (its whole history unless said), oldest first, only
+    those days read from the store (O359); with UNDER, its days withdrawn instead."""
+    rows = _read(path, line, DAILY, since.toordinal(), date.max.toordinal() + 1, what)
     return tuple(
         Bar(date.fromordinal(at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), volume)
         for at, o, h, lo, c, volume in rows

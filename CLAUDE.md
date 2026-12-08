@@ -17,19 +17,24 @@ commits, sessions and PRs are activity, never progress (failure pattern 3).
 ## Who works here
 
 Five lanes build the desk day and night: MONEY, PAPER, DATA, GRID and RUNGS. A runner on
-his PC (outside this repository, its own ratchet and drives) starts up to 12 lane sessions
-in worktrees, each on one card of its lane's book in `docs/PLAN.md` with its exact files
-(`manifest.toml` enforces them), and lands their PRs through one merge train. Two seats
-steer it: the coordinator (decides, verifies on main, orders) and runner ops (the runner's
-only editor). A chat seat answers the operator. Seats hand over at 70% context and end.
+his PC (outside this repository, its own ratchet and drives) starts one session per lane (`BUDGET.json`;
+one desk-wide first, as the proof) in a worktree, on one card of its lane's book in `docs/PLAN.md` at a time:
+any file its lane owns (`manifest/<lane>.toml`), the next card only when the last is on main; it lands their
+PRs through one merge train. No standing seats: the runner is the loop. A chat seat answers the operator and
+starts one runner session a day for a batched change. Seats hand over at 70% context and end.
+**Four FLOW numbers**, each an alarm in the runner's hourly outcome (check: `drive_flow`, OWED). **Cards
+ahead:** 5 startable per lane, no hold only a person lifts. **Builders:** sessions building equal the
+governor's allowance; no box behind another's claim over 60 minutes. **Runner healthy:** no false halt,
+under 5% of blind reviews lost, at most 6 restarts a day, none for notes, changes live batched in one
+sweep. **Merges flow:** median handed to landed 20 minutes; no green or returned PR waits over 30.
 
 ## A lane session
 
-1. **Start.** Read your lane's sections of `docs/STATUS.md` and `docs/PLAN.md`. Run
-   `python check.py --fast`. If main is red, restoring green IS the objective.
-2. **During.** Your one card only, test first, inside its files. Stop rules: canon A8.
-3. **End.** Update your sections of STATUS and PLAN, tick the box only when its check
-   passes, one line to your SCOREBOARD table, push, open the PR; the train lands it.
+1. **Start.** A returned PR of your lane comes first. Read your lane's sections of `docs/STATUS.md`
+   and `docs/PLAN.md`. Run `python check.py --fast`. If main is red, restoring green IS the objective.
+2. **During.** Your one card only, test first, inside your lane's files. Stop rules: canon A8.
+3. **End.** Push, open the PR: code and tests only, never PLAN, STATUS or SCOREBOARD; its description
+   holds a `Ticks:` line. The train lands it; the runner ticks the box when its check passes on main.
 
 **No one watches a lane.** A question of intended behaviour is decided by the session
 from the north star, the scenes and his rulings, written with its options and reason in
@@ -40,6 +45,7 @@ its lane's part of `docs/DECISIONS.md`. Only his hard lines (below) wait for him
     python check.py              everything (the gate for a merge, run by GitHub)
     python check.py --fast       format, lint and guards, before every push
     python check.py --scenes     the scenes alone, in plain English
+    python check.py --ship       the inner loop (--changed), then commit, push, open the PR
 
 ## How code reaches main
 

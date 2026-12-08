@@ -64,6 +64,21 @@ class Cci(_Beyond):
         return bool(spread) and 200 * n * gap > 3 * self._level * spread
 
 
+class CciCrossOver(Cci):
+    """Fires on the bar Lambert's `n`-bar CCI goes over `level`, having been read and not over
+    it on the bar before (a window with no deviation reads not over): his CCI_TREND's buy."""
+
+    def __init__(self, n: int, level: int) -> None:
+        super().__init__(n, level, over=True)
+        self._was: bool | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        read = len(self._values) == self._values.maxlen
+        was, self._was = self._was, super().see(bar, holding)
+        return read and was is False and self._was
+
+
 class ZScore(_Beyond):
     """The close against its `n`-bar average in (population) standard deviations, this bar's
     included. Fires while it is over `z` (`over`) or under minus `z`; a flat window has no
@@ -318,6 +333,7 @@ _UNDER, _OVER = Param(int, 1, 50), Param(int, 50, 99)
 OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
     "cci_under": Spot(Kind.ENTRY, partial(Cci, over=False), {"n": DAYS_RANGE, "level": _LEVEL}),
     "cci_over": Spot(Kind.EXIT, partial(Cci, over=True), {"n": DAYS_RANGE, "level": _LEVEL}),
+    "cci_cross_over": Spot(Kind.ENTRY, CciCrossOver, {"n": DAYS_RANGE, "level": _LEVEL}),
     "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": DAYS_RANGE, "z": _Z}),
     "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": DAYS_RANGE, "z": _Z}),
     "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": DAYS_RANGE, "pct": _OVER}),

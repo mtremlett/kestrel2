@@ -46,6 +46,7 @@ def rows() -> tuple[str, ...]:
 
 
 def rungs_built() -> tuple[int, int]:
-    """The map's rungs the ladder judges by (their module declares a RUNG), and the map's rungs."""
-    mods = {r.split("lab/")[1].split(".py")[0] for r in MAP if ".py (unbuilt)" not in r}
+    """The map's rows the ladder judges by (their module declares a RUNG), and the map's rows:
+    two rows on one module are two rungs built."""
+    mods = [r.split("lab/")[1].split(".py")[0] for r in MAP if ".py (unbuilt)" not in r]
     return sum(hasattr(importlib.import_module(f"lab.{m}"), "RUNG") for m in mods), len(MAP)

@@ -23,6 +23,7 @@ from desk import (
     bars,
     book,
     book_parts,
+    clearance,
     command,
     conformance,
     conformance_parts,
@@ -31,6 +32,7 @@ from desk import (
     history_write,
     keeper,
     keeper_live,
+    listing,
     live,
     paper,
     placing,
@@ -562,4 +564,42 @@ def refused_cancel(life: _Life, on: date) -> None:
         and sorted(asked) == [paper.DESK, paper.ZOO_CLIENT]
         and len(life.pretend.submitted()) == sent,
     )
+    life.live(on)
+
+
+SIZED_STOP = (
+    "the desk's own buy waiting for the open, its stop sized for the book and that buy,"
+    " is the desk's book at the preflight"
+)
+_VHYG = next(x for x in LINES if x.symbol == "VHYG")
+
+
+def sized_stop(life: _Life, on: date) -> None:
+    """7 December, preflight 07:15: NOT READY on ValueError 'it is not the desk's book: VHYG: the
+    desk's own stop resting at the broker is for 25, the desk's book 24', its market buy of 1
+    waiting for the open. The order and its stop agree: the day's check must name nothing."""
+    root, line = life.desk / f"sized-stop-{on}", _VHYG
+    root.mkdir(parents=True, exist_ok=True)
+    listed = {line.symbol: Listing(line, "1", "LSEETF", 1, ((Decimal(0), Decimal("0.01")),))}
+
+    def resting(number: str, action: str, shares: int, kind: str) -> Resting:
+        return Resting(
+            "b" + number, number, str(paper.DESK), "DU1", line.symbol, action, Decimal(shares),
+            kind, "1", f"20261207-{number}", "PreSubmitted", Decimal(shares), None,
+        )  # fmt: skip
+
+    holding = paper.Holding("DU1", line.symbol, "STK", line.currency, Decimal(24))
+    orders = (resting("7", "SELL", 25, "STP"), resting("8", "BUY", 1, "MKT"))  #: its stop, its buy
+    account = paper.Account((holding,), orders)
+    real = vars(listing)["read"], vars(paper)["read"], vars(book)["positions"]
+    vars(listing)["read"] = lambda *_a: listed  # the broker lists the line
+    vars(paper)["read"] = lambda _door: account  # the account of that morning
+    vars(book)["positions"] = lambda path, *_a, **_k: {line.symbol: 24} if path == root else {}
+    try:
+        found = clearance.check(
+            root, datetime.combine(on, time(7, 15), UTC), paper.Door(paper.DESK)
+        )
+    finally:
+        vars(listing)["read"], vars(paper)["read"], vars(book)["positions"] = real
+    life.promise(SIZED_STOP, found.found == ())  #: the preflight's check names nothing
     life.live(on)

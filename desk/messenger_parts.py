@@ -41,8 +41,11 @@ def smtp(env: Mapping[str, str]) -> Mail:
     password. Port 465 speaks TLS from the first byte, any other starts it by STARTTLS."""
     if missing := [name for name in SMTP if not env.get(name, "").strip()]:
         raise ValueError(f"no {' or '.join(missing)} in the desk's environment: his to set")
-    host, port, user, secret, to = (env[name].strip() for name in SMTP)
-    tls_first = port == "465"
+    host, given, user, secret, to = (env[name].strip() for name in SMTP)
+    if not given.isdigit():
+        raise ValueError(f"SMTP_PORT is no port number ({given!r}): his to set")
+    port = int(given)  #: judged once, on entry (A2), never at the first send
+    tls_first = port == 465
 
     def mail(subject: str, text: str) -> None:
         note, tls = EmailMessage(), ssl.create_default_context()
@@ -52,7 +55,7 @@ def smtp(env: Mapping[str, str]) -> Mail:
             server = (
                 smtplib.SMTP_SSL(host, 465, timeout=SECONDS, context=tls)
                 if tls_first
-                else (smtplib.SMTP(host, int(port), timeout=SECONDS))
+                else (smtplib.SMTP(host, port, timeout=SECONDS))
             )
             with server:
                 if not tls_first:

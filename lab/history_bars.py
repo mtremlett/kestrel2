@@ -23,6 +23,7 @@ from lab.batch import Bars
 
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
+READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 
 def database(home: Path) -> Path:
@@ -56,9 +57,10 @@ def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar 
     the window's end point in time (a bar not finished by `ladder.END`'s close is never served),
     daily bars on total return (`bars.total_return`: a reference line's dividend-adjusted twin),
     as a worker makes them for itself; a span or a line the store lacks is the reading cell's
-    failure, a ValueError naming it (`ladder.FAILED`), and a span no store holds is refused here."""
-    if span not in SPANS:
-        raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
+    failure, a ValueError naming it (`ladder.FAILED`), and a span outside `READS` (one under five
+    minutes, or one no store holds) is refused here, naming the spans it reads (B3, LAD-13)."""
+    if span not in READS:
+        raise ValueError(f"{span!r} is no span the ladder reads: one of {', '.join(READS)}")
     path = database(home)
     until = datetime.combine(ladder.END + timedelta(1), time(), UTC)
     last = until - timedelta(seconds=SPANS[span].seconds)  #: the last start finished by then

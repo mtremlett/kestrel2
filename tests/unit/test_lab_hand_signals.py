@@ -267,3 +267,18 @@ def test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message(
     (told,) = [d.name.splitlines() for d in messenger.deliveries(tmp_path / "records")]
     assert f"hand {other.symbol} zoo_breakout_20_10 2026-02-04 BUY" in told  #: on the day only
     assert all(n.split()[2].startswith("zoo_") for n in told)  #: no chosen rule: the zoo's alone
+
+
+def test_two_hours_finished_before_one_round_both_reach_the_message(tmp_path: Path) -> None:
+    hours = _hours([*SERIES[:31], _bar(31, "12", "12.5", "11.5", "11.75")])  #: a BUY, a quiet hour
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.timed(LINE, "1h", hours)
+    _choose(tmp_path, {LINE.symbol: RULE})
+    post, over = Mock(side_effect=[1]), hours[-1].start + timedelta(hours=1)
+    hand_signals.run(tmp_path / "records", tmp_path, over, post)
+    assert post.call_args.args[0].splitlines()[1:] == [f"BUY  {LINE.symbol} £12.00"]
+    #: the BUY's hour ended at hours[-1].start: told two hours on, never a minute more (a first
+    #: round with nothing told before says nothing staler); a day, its newest bar alone (above)
+    told = _newest(LINE, hours, over + timedelta(minutes=59))
+    assert _mine(told) == [(Event.BUY, hours[30].start)]
+    assert not _mine(_newest(LINE, hours, over + timedelta(hours=1)))

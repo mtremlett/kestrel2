@@ -22,15 +22,18 @@ REHEARSAL = "rehearsal-"  #: the front of every order id a rehearsal makes
 
 
 def _rows(root: Path) -> list[list[str]]:
-    """The file's own rows under its head, as written. No file means none. A file with another
-    head is an error, never an empty list."""
+    """The file's own rows under its head, as written. No file means none, a blank line is no
+    row. A file with another head, or a row not of three fields, is an error naming it."""
     path = root / FILE
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as kept:
-        rows = list(csv.reader(kept))
+        rows = [row for row in csv.reader(kept) if row]
     if rows[:1] != [HEAD]:
         raise ValueError(f"{path}: not a list of lines parked by hand (symbol, who, why)")
+    for row in rows[1:]:
+        if len(row) != len(HEAD):
+            raise ValueError(f"{path}: row {row} is not three fields (symbol, who, why)")
     return rows[1:]
 
 

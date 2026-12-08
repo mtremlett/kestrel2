@@ -8,10 +8,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 
 from desk import book, day_send
+from desk.bars_form import PLACES
 from desk.book_parts import keep
 from desk.broker import Restopping
 from desk.halt import Blocker
@@ -27,12 +28,13 @@ THIRDS = (("tp1", 1), ("tp2", 2))
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
     """THE DESK STOP'S TRAIL (money-stop-ratchet): the highest daily high after the entry day less
-    3 x the desk's one ATR(22); None for a line short of the bars its ATR needs, or whose trail
-    is not under the last close (a stop there would sell the holding at once)."""
+    3 x the desk's one ATR(22), floored onto the store's one price grid (bars_form.PLACES) as paper
+    floors a moved stop onto its tick; None for a line short of the bars its ATR needs, or whose
+    trail is not under the last close (a stop there would sell the holding at once)."""
     held = [b.high for b in bars if b.day > entry]
     if len(bars) <= TRAIL_WINDOW or not held:
         return None
-    trail = max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)
+    trail = (max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)).quantize(PLACES, ROUND_FLOOR)
     return trail if trail < bars[-1].close else None
 
 

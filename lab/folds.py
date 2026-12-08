@@ -19,8 +19,7 @@ fail; then one that passed. Among folds of one answer, the worst is the one whos
 out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
 trades standing lowest. The strategy passes this rung when that fold passes the first
 rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
-ladder's luck rung counts none (`lab/ladder.py`); `Folded.trials` only hands a caller the
-out-of-sample verdicts, for `lab/luck.py` to correct if that caller picks among them.
+ladder's luck rung is handed none (`lab/ladder.py`).
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
@@ -36,7 +35,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
 from typing import Generic, Protocol, TypeVar
@@ -107,11 +106,6 @@ YEARS = 5  #: the last whole calendar years of a window are its folds (M6)
 @dataclass(frozen=True)
 class Folded(Walked[Verdict]):
     """The first rung's folds of a window, judged on the worst; a fold is no trial."""
-
-    @property
-    def trials(self) -> tuple[Verdict, ...]:
-        """Every fold's out-of-sample verdict, for a caller that picks among them to correct."""
-        return tuple(fold.outside for fold in self.folds)
 
 
 def cut(window: Cell, bars: Sequence[Bar], folds: int) -> tuple[tuple[Cell, Cell], ...]:
@@ -225,14 +219,20 @@ def pool(
             + _left(tuple(named.values()))
         )
 
-    marked = [_marks(c, bars, settings, rates, reproduced) for c, bars in cells]
+    folded = {
+        y: (_Stretch(None, date(y - 1, 12, 31)), _Stretch(date(y, 1, 1), date(y, 12, 31)))
+        for y in range(first, last + 1)
+    }
+    for c, bars in cells:  #: one line's marks at a time, summed into each year and let go (O360)
+        marked = _marks(c, bars, settings, rates, reproduced)
+        for stretch in (s for two in folded.values() for s in two):
+            stretch.add(*marked)
 
-    def year(y: int) -> Year:
-        inside = _stretch(marked, None, date(y - 1, 12, 31))
-        out = _stretch(marked, date(y, 1, 1), date(y, 12, 31))
-        return Year(y, out[0], out[1], out[2], inside[2], _answer(out[1], out[2], out[3]))
+    def year(y: int, inside: _Stretch, out: _Stretch) -> Year:
+        lines, trades, t, mean = out.figures()
+        return Year(y, lines, trades, t, inside.figures()[2], _answer(trades, t, mean))
 
-    return Pooled(tuple(year(y) for y in range(first, last + 1)), tuple(named.values()))
+    return Pooled(tuple(year(y, *two) for y, two in folded.items()), tuple(named.values()))
 
 
 def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
@@ -302,26 +302,34 @@ def _marks(
     return c, marks, tuple(p.trade.bought for p in verdict.trades)
 
 
-def _stretch(
-    marked: Sequence[tuple[Cell, dict[date, Decimal], tuple[date, ...]]],
-    start: date | None,
-    end: date,
-) -> tuple[int, int, Decimal | None, Decimal]:
-    """Lines pooled, trades bought, the mean day in standard errors, and the mean day, over
-    [start (each line's own where None), end]: each line's whole-window marks on those days."""
-    gains: defaultdict[date, Decimal] = defaultdict(Decimal)
-    lines = trades = 0
-    for c, marks, bought in marked:
-        begin = c.start if start is None else max(start, c.start)
-        stop = min(end, c.end)
-        if (start is not None and stop < end) or not any(begin <= d <= stop for d in marks):
-            continue
-        lines, trades = lines + 1, trades + sum(begin <= d <= stop for d in bought)
+@dataclass
+class _Stretch:
+    """One stretch of a rule's pool, [start (each line's own where None), end]: the lines pooled,
+    the trades bought, and the day's gain summed over the lines, each line added and let go."""
+
+    start: date | None
+    end: date
+    lines: int = 0
+    trades: int = 0
+    gains: defaultdict[date, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
+
+    def add(self, c: Cell, marks: dict[date, Decimal], bought: tuple[date, ...]) -> None:
+        """One line's whole-window marks on the stretch's days, and its trades bought in it."""
+        begin = c.start if self.start is None else max(self.start, c.start)
+        stop = min(self.end, c.end)
+        cut = self.start is not None and stop < self.end  #: a line ended inside a fold: not in it
+        if cut or not any(begin <= d <= stop for d in marks):
+            return
+        self.lines += 1
+        self.trades += sum(begin <= d <= stop for d in bought)
         for day, made in marks.items():
             if begin <= day <= stop:
-                gains[day] += made
-    if not trades:
-        return lines, 0, None, Decimal(0)
-    with localcontext(ARITHMETIC):
-        days = list(gains.values())
-        return lines, trades, rung.standard_errors(days), sum(days, Decimal(0)) / len(days)
+                self.gains[day] += made
+
+    def figures(self) -> tuple[int, int, Decimal | None, Decimal]:
+        """Lines pooled, trades bought, the mean day in standard errors, and the mean day."""
+        if not self.trades:
+            return self.lines, 0, None, Decimal(0)
+        with localcontext(ARITHMETIC):
+            days, n = list(self.gains.values()), self.lines
+            return n, self.trades, rung.standard_errors(days), sum(days, Decimal(0)) / len(days)

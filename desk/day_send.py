@@ -66,8 +66,8 @@ def _send(
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (filled or refused there), the order is CARRIED."""
-    if sum(a.blocker in (None, Blocker.BROKER) for a in round_) >= paper.MAX_ORDERS:
+    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
+    if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
     try:
@@ -77,6 +77,18 @@ def _send(
     except Refused as refused:
         sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
     return replace(sent, asked=order.quantity)
+
+
+def _asked(round_: Sequence[book.Sent]) -> int:
+    """The times a round's answers asked the broker (filled or refused there): an id answered
+    again after it reached the broker (a fill, or done) is its old report, never a new ask."""
+    reached: set[str] = set()
+    asks = 0
+    for a in round_:
+        asks += a.blocker in (None, Blocker.BROKER) and a.order_id not in reached
+        if a.filled or a.blocker is None:
+            reached.add(a.order_id)
+    return asks
 
 
 def _sold(root: Path, day: date, zoo: bool) -> set[str]:

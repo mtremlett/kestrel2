@@ -82,13 +82,22 @@ def run(
     strangers: bool = False,
 ) -> Record:
     """A whole day from the data saved by its end, the day's own bars in it: its orders are
-    decided on the bars before the day alone, each stop is moved under its fill (restop), and
-    then its record is published."""
+    decided on the bars before the day alone, each stop is moved under its fill and a desk
+    holding's thirds sold as each venue's round sells them (restop: on its lines whose last bar
+    is its session before the day, dated that session), each third's answer on the day's list,
+    and then its record is published."""
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens)
-    restop.move(root, broker, archive)  #: each fill's stop, under the fill (R-RUNNER-220)
+    step: list[book.Sent] = []  #: the day's orders and its thirds: the one cap, as the rounds'
+    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens, step=step)
+    first, due = len(step), {x: bars for x, bars in seen.items() if _due(x, bars, day)}
+    for venue in sorted({line.venue for line in archive}):  #: (R-RUNNER-220, B2)
+        fit = {line: bars for line, bars in due.items() if line.venue == venue}
+        last = max((bars[-1].day for bars in fit.values()), default=before)
+        restop.move(root, broker, archive, fit, settings, step, last)
+    for sent in step[first:]:
+        _answer(root, day, sent)
     return publish(root, archive, broker, settings, day)
 
 
@@ -99,31 +108,31 @@ def publish(
     settings: Settings,
     day: date,
 ) -> Record:
-    """THE DAY'S RECORD, made at its end and kept (records). The book is set against the
-    broker's as it stands when the record is made: lines that differ are named and the profit
+    """THE DAY'S RECORD, made at its end and kept (records). The book is set against the broker's as
+    it stands then: lines that differ, or the ledger sold short (short), are named and the profit
     withheld, as for a fill owed its rate (day_parts.rate_owed). Else the profit is what the book
-    gained since the last record that carried one: what it holds at the day's closes, less what
-    that record kept it worth, with the money and costs of the fills no such record has counted:
-    the profits add up to the ledger's, whatever was withheld or learned late. Beside it, over the
-    same days, what the capital would have gained in the yardstick (lines.YARDSTICK, in pounds).
-    Every session from the ledger's first fill has its own record, in order and once (_kept). The
-    halts in force that day are read from their record (halt.on), so the day says so for as long
-    as one is, and what the send path stopped from the morning's list (halt.stopped). A line held
-    with no stop for all its shares goes on the day's list with the stop to put back (_bare)."""
+    gained since the last record that carried one: what it holds at the day's closes, less what that
+    record kept it worth, with the money and costs of the fills no such record has counted: the
+    profits add up to the ledger's, whatever was withheld or learned late. Beside it, over the same
+    days, the capital's gain in the yardstick (lines.YARDSTICK, in pounds). Each session from the
+    ledger's first fill has its own record, in order and once (_kept). Its halts in force are read
+    from their record (halt.on), what the send path stopped from the morning's list (halt.stopped);
+    a line held with no stop for all its shares is listed with the stop to put back (_bare)."""
     theirs = book.positions(root.parent / BESIDE)  #: conformance's own, as the morning check reads
     book_held, differ, unsure, stops = book.reckon(root, broker, day, theirs)
+    differ = tuple(sorted({*differ, *short(root)}))
     kept = _kept(root, archive, day)
     start = (kept[0].day if kept else day) - timedelta(days=1)
     plain = ((r.day, r.worth, r.counted) for r in reversed(kept) if r.profit is not None)
     since, opened, counted = next(plain, (start, Decimal(0), 0))
     cash, costs = book.dealt(root, archive, day, since, counted)
-    worth, refused = day_money.worth(root, archive, day)
+    worth, refused = day_money.worth(root, archive, day, rate := book.pounds_per(root))
     owed = day_parts.rate_owed(root, archive, day, since, counted)  #: dealt leaves them out
     unlike, differ = bool(differ), (*differ, *refused, *owed)  #: unlike the broker's: no side
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
-    beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
+    beside = day_money.beside(root, archive, day, rate, (settings.capital, RISK_FREE))
     sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
         day,
@@ -230,10 +239,14 @@ def _priced(
 ) -> dict[str, Line]:
     """The lines due whose currency has a rate in pounds today and a price that can be traded: a
     close and a live price above 0 and under ten times the close. A line with none is a Fault, and
-    with the lines no rule could decide (_unread) is named once on the morning's list."""
-    faults = tuple(
+    with the lines no rule could decide (_unread) is named once on the morning's list, as is a
+    line the ledger has sold short (short)."""
+    shorts = short(root)
+    rest = {symbol: line for symbol, line in due.items() if symbol not in shorts}
+    faults = tuple(Fault(symbol, shorts[symbol]) for symbol in sorted(due.keys() & shorts.keys()))
+    faults += tuple(
         Fault(symbol, f"no rate in pounds for {line.currency} on {day}, so nothing sent for it")
-        for symbol, line in due.items()
+        for symbol, line in rest.items()
         if line.currency not in rates
     ) + tuple(
         Fault(
@@ -241,7 +254,7 @@ def _priced(
             f"its price is not tradeable (close {archive[line][-1].close}, live {live.get(symbol)})"
             ", so nothing sent for it",
         )
-        for symbol, line in due.items()
+        for symbol, line in rest.items()
         if line.currency in rates and not _sane(archive[line][-1].close, live.get(symbol))
     )
     bad = {f.symbol for f in faults}
@@ -250,6 +263,26 @@ def _priced(
     listed = (halt.Blocked(f.symbol, Blocker.UNREAD, 0, f"{f.symbol}: {f.why}") for f in faults)
     halt.note(root, day, listed)  #: after _unread, which clears each line
     return priced
+
+
+def short(root: Path) -> dict[str, str]:
+    """THE LINES THE LEDGER SELLS BEYOND THEIR BUYS (8 Dec, MSTR; pattern 20), each its own fault
+    and why: its numbers and its sales' execution ids, as many ids as sales if the broker made each
+    sale, fewer if one was booked twice. The desk is long only, so each is parked alone (_priced)
+    and its record withheld (publish) until the book and the account agree."""
+    ledger, faults = book.fills(root), dict[str, str]()
+    for symbol in sorted(s for s, n in book.summed(root).items() if n < 0):
+        sales = [f.execution_id for f in ledger if f.symbol == symbol and f.quantity < 0]
+        sold = -sum(f.quantity for f in ledger if f.symbol == symbol and f.quantity < 0)
+        bought = sum(f.quantity for f in ledger if f.symbol == symbol and f.quantity > 0)
+        whose = "the broker made each" if len(set(sales)) == len(sales) else "one booked twice"
+        faults[symbol] = (
+            f"the ledger sells {sold} but bought {bought} of {symbol}, the desk long only: "
+            f"{len(sales)} sales under {len(set(sales))} execution ids "
+            f"({', '.join(sorted(set(sales)))}), {whose}; nothing sent for it until the book and "
+            "the account agree"
+        )
+    return faults
 
 
 def _sane(close: Decimal, live: Decimal | None) -> bool:
