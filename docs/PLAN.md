@@ -2027,7 +2027,7 @@ his PC with the desk's own client id (222), never 4001.
       stops on one ticker, the zoo's moved then cancelled, the desk's untouched. Edits only, no new desk/ file
       Done in #2606. Found, not fixed: `place`/`parts.due` size the desk's stop for all shares held; zoo client id is desk+1 (R-PAPER-47 names it once in paper.py).
       {id: paper-side-moves; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_the_zoos_stop_moves_and_cancels_and_the_desks_rests}
-- [ ] A zoo buy's stop rests on the zoo's own side, and both brokers list both sides' stops (coordinator 403,
+- [x] A zoo buy's stop rests on the zoo's own side, and both brokers list both sides' stops (coordinator 403,
       29 Nov; #2713's blind BLOCK on 4fbc82d9, reproduced with the fixtures of the restop tests): the paper
       account rests a zoo buy's stop through the desk's own client, never under the zoo's (paper.ZOO_CLIENT), so
       moving the zoo's stop by side finds none and stops the day's step (pattern 20); and the paper account's
