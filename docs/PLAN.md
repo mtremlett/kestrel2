@@ -772,6 +772,37 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       audits green and lists them; an unasked hole beside them still reads RED
       Done in #3642 (ace169c5): its check passes on main (coordinator 821, Tue 8 Dec 06:2x, run on origin/main).
       {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
+
+- [ ] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
+      already answered (O370: the keeper killed at its 240 s limit, 8 Dec 06:22 and 06:31, inside socket readinto while
+      the US history farm was broken): desk/history.py:191-198 reads with no deadline of its own; each piece of feed news
+      passed by (`paper.other`, :198) restarts paper.dial's 30 s per-read wait (desk/paper.py:321), so a broken farm keeps
+      the ask reading until the job is killed, unnamed. Root: `ask` holds one deadline over its whole read; past it the
+      line is a Refused naming it and the wait, and the call's unasked lines are refused by name; never a longer job
+      timeout.
+      {id: data-history-ask-deadline; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault}
+- [ ] Backfill's broker ask refuses that line and day, and the next source fills it, whenever the broker cannot be asked,
+      not only when it is silent (pattern 15 twin, #3039): desk/backfill.py:155-160 catches only TimeoutError, so a closed
+      Gateway (ConnectionRefusedError) or a desk round (history.Busy, history.py:65) ends the whole fill with no archive
+      asked. Root: catch (history.Busy, OSError) as history.daily does at :303.
+      {id: data-backfill-broker-refusal; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_closed_gateway_or_a_desk_round_refuses_the_broker_and_the_next_source_fills_it}
+- [ ] The nightly snapshot copies every record the desk keeps in its folder (records, stops, switch, halts, checks, order
+      times) beside the ledger, so a lost disk loses no day's record (DAT-11): desk/snapshot.py:21 and :51-52 copy
+      `desk/ledger.csv` alone; tonight's backup/20261208T013034Z holds only ledger.csv of 670 KB of desk csv files. Root:
+      the snapshot copies `desk/*.csv` (the top level, never the rehearsal folders), one home for the records' nightly
+      copy.
+      {id: data-snapshot-desk-records; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_snapshot_copies_every_record_of_the_desk_beside_the_ledger}
+- [ ] The collector's lock wait on the history store is named (StoreWait: the waiter, the database, the seconds) and the
+      other vendors still land (#856, STATUS DATA found, not fixed): desk/collector.py:315-317 connects and runs the
+      schema outside any handler, so a locked store ends the run as a bare OperationalError, and inside the loop
+      (:328-336) a lock is told only as "OperationalError". Root: the store's work runs under bars_parts.named(root /
+      bars.HISTORY, bars.WAIT), and a StoreWait's words are told whole.
+      {id: data-collector-lock-named; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_still_land}
+- [ ] Bars from an old store half or more of which differ from those held are not kept, as compare's own rule says (canon
+      B3, clean on entry): desk/compare.py:118 tests `len(differ) * 2 > met`, so exactly half differing is kept, though
+      its docstring (:111-112) says "half or more"; the caller is lab/headstart.py:147. Root: the comparison is `>=`.
+      {id: data-compare-half-differ; files: desk/compare.py, tests/unit/test_compare.py; check: tests/unit/test_compare.py::test_bars_half_of_which_differ_from_those_held_are_not_kept}
+
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -2157,6 +2188,37 @@ his PC with the desk's own client id (222), never 4001.
       804): `clearance.differences` reads a holding gap as 'broker 33; desk 30, zoo 3, inc 0', so a gap is laid
       at one book's door. Gate, written first
       {id: paper-gap-by-side; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_holding_gap_names_each_sides_shares_beside_the_brokers}
+
+- [ ] The pre-flight lifts its own NO-GO halt once that halt's cause is gone, even while another probe is NOT READY (O365,
+      Fable audit 8 Dec, pattern 20): desk/command.py:246-253 returns early on any wrong probe before the lift loop at
+      :251, so yesterday's NO-GO (deep.record RED, since cleared) still holds every buy on every line while today's paper-
+      account probe alone is NOT READY. Root: the lift reads `red` alone: no red job record and his phone heard lift the
+      pre-flight's halt, whatever a NOT READY probe says.
+      {id: paper-preflight-halt-lifts; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready}
+- [ ] Go flat sells every held line it can, and a line it cannot sell is named, never ending the sales of the rest
+      (pattern 20, one line never stops the desk; card factory 8 Dec): desk/goflat.py:98 catches only Stopped and Refused,
+      but book.send raises placing.Unprotected for one line's disagreement (desk/book.py:308-310), and goflat.py:91
+      `lines[symbol]` raises KeyError for a held line no longer in TRADED; either ends the step with the other lines
+      unsold. Root: each line's sale is its own turn; an Unprotected or an unknown held symbol becomes that line's words
+      in `said`, and the loop goes on.
+      {id: paper-goflat-one-line; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_sells_every_other_line_when_one_line_cannot_be_sold}
+- [ ] A rehearsal is refused while New York's after-hours can still fill an order past midnight UTC (R-RUNNER-415, the
+      MSTR after-hours fill): desk/trading_hours.py:25 asks only `now.date()`'s sessions, so `trading(2026-12-08 00:30Z)`
+      gives [] while 23:30Z the night before gives ['New York']. Root: `trading` asks the one calendar's sessions from the
+      day before now through today.
+      {id: paper-trading-hours-midnight; files: desk/trading_hours.py, tests/unit/test_trading_hours.py; check: tests/unit/test_trading_hours.py::test_an_order_could_fill_in_new_yorks_after_hours_past_midnight_utc}
+- [ ] The gateway's UK clock is the calendar's, changing at 01:00 UTC on the clocks' two Sundays (canon B3, one calendar
+      source, pattern 8): desk/gateway.py:95-103 keeps its own copy of the UK clock, changing it by the whole UTC date;
+      2027-03-28 00:30Z gives 01:30 BST where venues.uk_time gives 00:30 GMT, and 2026-10-25 is wrong the other way;
+      messenger and running time his messages by it. Root: `_uk` reads venues.uk_time and its private `_sunday` import
+      goes.
+      {id: paper-gateway-one-uk-clock; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateways_uk_clock_changes_at_one_in_the_morning_utc_as_the_calendars}
+- [ ] An SMTP_PORT that is not a number is refused when the email door is made, so the pre-flight's email probe never says
+      ready for a door that cannot send (canon A2, validate once at the boundary): desk/messenger_parts.py:55 parses
+      `int(port)` only at the first send, a ValueError rather than Undelivered, while command.py:144's probe calls
+      `smtp(env)` and passes. Root: `smtp` parses the port once, on entry, naming SMTP_PORT.
+      {id: paper-smtp-port-on-entry; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_that_is_no_number_is_refused_when_the_door_is_made}
+
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
