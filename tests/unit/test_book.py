@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, book_parts2, day, halt, orders
+from desk import book, book_fills, book_parts, book_parts2, day, halt, orders
 from desk.broker import Broker, Crash, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -35,6 +35,14 @@ WEEK = {line: (_bar(MON, 49), _bar(TUE, 44 if line == A else 49)) for line in SI
 
 def _send(root: Path, broker: Broker, name: str = "o-1", line: Line = A, n: int = 10) -> book.Sent:
     return book.send(root, broker, Order(name, line, n, *map(Decimal, (50, 1, 45))), ROOM)
+
+
+def test_the_books_fills_live_in_their_own_module() -> None:
+    """The fills summed (sides, shares, a day's dealing, trips, interest) have one home, book_fills;
+    book gives its callers the very same, so the send path and the ledger's sums stand apart."""
+    for name in ("Side", "RoundTrip", "side", "positions", "dealt", "round_trips", "interest"):
+        made = getattr(book_fills, name)
+        assert made.__module__ == "desk.book_fills" and getattr(book, name) is made, name
 
 
 def test_an_order_the_broker_already_has_is_recorded_not_judged_again(tmp_path: Path) -> None:
@@ -162,7 +170,7 @@ def test_the_zoo_side_reads_the_fills_once_a_buy_never_once_a_line(
         asked.append(1)
         return real(root)
 
-    monkeypatch.setattr(book, "fills", counted)
+    monkeypatch.setattr(book_fills, "fills", counted)
     mine = book.side(tmp_path, dict.fromkeys(names, 1), "d-rule-2")
     assert len(mine) == 150 and len(asked) == 1, f"{len(asked)} reads of the fills, not one"
 
@@ -421,7 +429,7 @@ def test_every_entry_of_the_brokers_is_the_books_own_shares_or_it_is_named(
 def test_the_round_trips_and_interest_carried_on_each_day_are_those_summed_afresh(
     tmp_path: Path,
 ) -> None:
-    """THE SUMS CARRIED ON (book._summed): asked each day, as SimCity asks, the round trips and
+    """THE SUMS CARRIED ON (book_fills._summed): asked each day, as SimCity asks, the trips and
     the interest taken on from the day before are those summed from nothing, to the last digit,
     through a fill learned late, dated days back, and a fill corrected in place."""
     days = [MON + timedelta(days=n) for n in range(40) if (MON + timedelta(days=n)).weekday() < 5]
@@ -439,7 +447,7 @@ def test_the_round_trips_and_interest_carried_on_each_day_are_those_summed_afres
         book._record(tmp_path, made)
         for sums in (carried, afresh):
             if sums is afresh:
-                book._SUMS.clear()
+                book_fills._SUMS.clear()
             asked = book.interest(tmp_path, SIX, Decimal(90_000), Decimal("0.04"), first, on)
             sums.append((asked, book.round_trips(tmp_path, SIX)))
     assert carried == afresh and carried[-1][1], "a sum carried on is not the sum afresh"
@@ -523,7 +531,7 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
         read.append(1)
         return fills(root)
 
-    monkeypatch.setattr(book, "fills", counted)
+    monkeypatch.setattr(book_fills, "fills", counted)
     one = [
         book.interest(tmp_path, (share, dollar), Decimal(3650), Decimal("0.1"), d, d) for d in span
     ]
