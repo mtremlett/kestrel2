@@ -16,6 +16,7 @@ from lab.block_oscillators import RsiReader
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
 _LEVEL = Param(int, 1, 99)  #: an RSI level: his RSI_MOMENTUM_EMA buys on crossing 45 to 60
+_OFF = Param(Decimal, 0, 50)  #: per cent off the average: his EMA_DISTANCE_REVERT 0.5 to 1.5
 
 
 class _Cross(Block):
@@ -107,7 +108,7 @@ class CloseOffEma(Block):
     """Fires on a close more than `pct` per cent under its `n`-bar exponential average, this
     bar's included: the close's distance from its average, in per cent, past `pct` below it."""
 
-    def __init__(self, n: int, pct: int) -> None:
+    def __init__(self, n: int, pct: Decimal) -> None:
         self._ema, self._pct = _Exponential(n), pct
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
@@ -238,7 +239,9 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
         "ema_stack_broken": Spot(Kind.EXIT, StackBroken, {"a": days, "b": days, "c": days}),
         "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
-        "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
+        "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": _OFF}),
+        #: his EMA_DISTANCE_REVERT's sell: the close back over the average its buy measured from
+        "close_back_over_ema": Spot(Kind.EXIT, CloseOverEma, {"n": days}),
         "close_under_ema_stop": Spot(Kind.STOP, CloseUnderEma, {"n": days}),
         "close_reclaims_ema": Spot(Kind.ENTRY, CloseReclaimsEma, {"n": days, "fast": days}),
         "rsi_cross_over": Spot(Kind.ENTRY, RsiCrossOver, {"n": days, "pct": _LEVEL}),
