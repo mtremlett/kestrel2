@@ -117,47 +117,47 @@ def test_the_brokers_pence_are_turned_into_pounds_on_entry() -> None:
     assert backfill.in_currency(Refused("no data"), 100) == Refused("no data")
 
 
-def test_the_brokers_ask_reaches_the_gateway_as_the_history_reader_through_its_own_door(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _refused_then_filled(tmp: Path, monkeypatch: pytest.MonkeyPatch, cannot: Exception) -> None:
+    """The broker that cannot be asked refuses that line and day; the next source fills it."""
     doors: list[paper.Door] = []
 
     def start(_wire: object, _send: object, door: paper.Door) -> int:
         doors.append(door)
-        raise ConnectionRefusedError("the fake gateway has heard the knock")
+        raise cannot
 
     monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
     monkeypatch.setattr(paper, "start", start)
-    ask = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
-    with pytest.raises(ConnectionRefusedError):
-        ask(LINES[0], date(2026, 11, 13))
-    assert doors == [paper.Door(history.CLIENT)]
-
-
-def test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def start(_wire: object, _send: object, _door: paper.Door) -> int:
-        raise TimeoutError("timed out")
-
-    monkeypatch.setattr(paper, "dial", lambda talk: talk(BytesIO(), lambda _b: None))
-    monkeypatch.setattr(paper, "start", start)
-    silent = backfill._broker(tmp_path, datetime(2026, 11, 17, 12, tzinfo=UTC))
+    refused = backfill._broker(tmp, datetime(2026, 11, 17, 12, tzinfo=UTC))
     first, second = LINES[0], LINES[1]
 
     def broker(line: Line, day: date) -> Answer:
-        return [bar(LOST, "10")] if line == second else silent(line, day)
+        return [bar(LOST, "10")] if line == second else refused(line, day)
 
     asks = backfill.ordered(broker, lambda *_: [bar(LOST, "10")])
-    wrote, named = backfill.fill(tmp_path / bars.LIVE, [(first, LOST), (second, LOST)], asks, TODAY)
+    wrote, named = backfill.fill(tmp / bars.LIVE, [(first, LOST), (second, LOST)], asks, TODAY)
     assert wrote == [
         f"{first.symbol} {LOST}: {Source.BACKFILL.value}",
         f"{second.symbol} {LOST}: {Source.IBKR.value}",
     ]
     assert not named
-    refusal = silent(first, LOST)
+    refusal = refused(first, LOST)
     assert isinstance(refusal, Refused)
     assert first.symbol in refusal.reason and str(LOST) in refusal.reason
+    assert str(cannot) in refusal.reason
+    assert set(doors) == {paper.Door(history.CLIENT)}
+
+
+def test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _refused_then_filled(tmp_path, monkeypatch, TimeoutError("timed out"))
+
+
+@pytest.mark.parametrize("cannot", [ConnectionRefusedError("no gateway"), history.Busy("a round")])
+def test_a_closed_gateway_or_a_desk_round_refuses_the_broker_and_the_next_source_fills_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cannot: Exception
+) -> None:
+    _refused_then_filled(tmp_path, monkeypatch, cannot)
 
 
 def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
