@@ -69,6 +69,7 @@ PINNED: dict[str, str] = {
     "ema_cross": "a55efe7b2b9a83b8",
     "faber_tactical": "e3e740cd7dc9a946",
     "kell_breakout": "6524f0498454f29a",
+    "keltner_breakout": "fbba47faa19282c8",
     "keltner_channel_trend": "740e0378cdb11415",
     "mansfield_rs_momentum": "91df48c7a44471e5",
     "minervini_breakout": "89b5f189c037b8a0",
@@ -137,9 +138,9 @@ HIS_TREND = (
 )
 
 
-#: His breakout rows; KELTNER_BREAKOUT's block (`close_over_keltner_atr`) stands, its row waiting
-#: for room under the variants test's whole-book bound (`test_lab_variants.BOOK_HELD`).
-HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout", "super_trend")
+HIS_BREAKOUT = ("donchian_breakout", "keltner_breakout", "bb_squeeze_breakout", "super_trend")
+#: His band widths, in deviations (the squeeze) and average true ranges (Keltner)
+HIS_WIDTHS = (Decimal("1.5"), Decimal(2), Decimal("2.5"))
 
 
 def test_his_six_trend_rows_trade_their_cases() -> None:
@@ -148,13 +149,15 @@ def test_his_six_trend_rows_trade_their_cases() -> None:
     _his_rows_trade(HIS_TREND)
 
 
-def test_his_breakout_rows_trade_their_cases() -> None:
-    """His breakout rows trade their cases, beside the published rules, never one of them; the
-    squeeze's band ranges over his widths in deviations."""
+def test_his_four_breakout_rows_trade_their_cases() -> None:
+    """His four breakout rows trade their cases, beside the published rules, never one of them;
+    the squeeze's band and Keltner's ranges over his widths, in deviations and true ranges."""
+    assert len(HIS_BREAKOUT) == 4
     _his_rows_trade(HIS_BREAKOUT)
     assert not set(HIS_BREAKOUT) & (set(RULES) | set(ladder_epon.eponymous()))
     squeeze = Spec.parse({"name": "bb_squeeze_breakout", **BOOK["bb_squeeze_breakout"]}).ranges
-    assert squeeze[("entry", "k")] == (Decimal("1.5"), Decimal(2), Decimal("2.5"))
+    keltner = Spec.parse({"name": "keltner_breakout", **BOOK["keltner_breakout"]}).ranges
+    assert squeeze[("entry", "k")] == keltner[("entry", "mult")] == HIS_WIDTHS
 
 
 def _his_rows_trade(names: tuple[str, ...]) -> None:
