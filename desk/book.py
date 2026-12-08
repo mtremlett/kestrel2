@@ -216,10 +216,13 @@ def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dic
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
     """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; incubation): of the lines held, those of
     the order's own side (kind), each its side's own shares (_hold), so a line the desk and the zoo
-    both hold counts apart on each. The gate counts a buy's holdings and room by it; a sale (its
-    rule's, a stop's or go flat's) meets the whole book, so every share can be sold."""
+    both hold counts apart on each; shares held that no fill gives a side are the desk's. The gate
+    counts a buy's holdings and room by it; a sale (its rule's, a stop's or go flat's) meets the
+    whole book, so every share can be sold."""
     own, shares = side_of(order_id), _holding(root)[1]
-    return {symbol: shares[symbol, own] for symbol in held if shares[symbol, own] > 0}
+    unowned = {s: n - sum(shares[s, on] for on in Side) for s, n in held.items()}
+    mine = {s: shares[s, own] + (unowned[s] if own is Side.DESK else 0) for s in held}
+    return {symbol: n for symbol, n in mine.items() if n > 0}
 
 
 def send(
