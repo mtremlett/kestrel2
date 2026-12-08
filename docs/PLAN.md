@@ -721,7 +721,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       before it. Gate, written first: two planted runs a week apart, the second adding a date; asked between
       them, only the first run's dates
       {id: data-earnings-as-known; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment}
-- [ ] **One events calendar, point in time, for rules and stops** (Q8, BIC-06, PLAN Phase 6 'the universe';
+- [x] **One events calendar, point in time, for rules and stops** (Q8, BIC-06, PLAN Phase 6 'the universe';
       804): a new module `desk/events.py`, `ahead(line, day, moment)`: the venue's events (`venues.events`) and
       the line's earnings as known then (`collector.known`), each named; a venue or year with no calendar
       raises, never an empty answer. Gate, written first: a planted earnings day and an FOMC day both named,
@@ -746,6 +746,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Next, PAPER's caller in the desk's command: a step lacking only the session that closed today waits for the keeper's
       close and ends ok, an older gap still fails; carded when one of that file's two open PAPER boxes lands (slots).
       {id: data-stale-sessions; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_stale_names_each_session_the_store_lacks}
+
+- [ ] **A hole every source answers empty is named once, never a nightly RED** (pattern 20, O231 (4); coordinator 811):
+      the nightly quality job has read RED every night since 4 Dec on one cause, '3LGO: 7 sessions missing, the first
+      2015-06-08' (thin trading, no free source and no IBKR bar on those days, `desk/lines.py`'s 3LGO note), so it can
+      never open; PAPER's pre-flight NO-GO on a red quality record (O231 (4)) would then stop every day. A session that
+      the backfill asked of every source in rank and each answered empty is kept as answered, with the sources and the
+      date asked, and the audit names it once (a line of its own, not RED); a hole never asked, or asked before a
+      source was added, stays RED. Gate written first: a planted line whose only holes every source answered empty
+      audits green and lists them; an unasked hole beside them still reads RED
+      {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -757,6 +767,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       lane's lengthened rehearsal data (phase 1) comes first
 
 ### The money lane's book — scenes 4 to 7, in order
+
+- [ ] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
+      chat 507's find): the deep run went RED on 9db84590 (01:52), 'the desk stops on no day' in world 1, day 252: '2020-05-11:
+      no record yet for [2020-05-08], and each session has its own' (`day._kept`); GREEN at 00:33 on 6941344d. #3535 is in
+      the green run, so it is not the cause. Hypothesis: #3468's new incident (`one_line_store`, cuts a held line's history for
+      a night) lives a night whose record is never kept, and every later day refuses (pattern 20). Gate, written first:
+      world 1's seed lived to day 252 with every session recorded; find where the missing record is lost and fix it there,
+      never by loosening `_kept` (one record per session). If not GREEN by the next deep, revert #3468 (canon A8). Model: opus.
+      {id: money-deep-every-session; files: desk/incidents/one_line_store.py, tests/unit/test_simcity_incidents.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_simcity_incidents.py::test_a_cut_history_night_leaves_its_record_and_the_next_day_trades}
 
 > R-MONEY-54 half done (#1405): `halt.stop` takes `his`; `watch.look` takes an optional broker
 > door and cancels working buys through `halt.stop` on a crash halt. Remains: PAPER passes the
@@ -1164,9 +1183,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (coordinator 345, 29 Nov 02:3x: money-gapped-collect goes first. money-time-gaps' 01:18 run's blind review: a bare
       `book.collect` (book._compare, conformance_parts) records a gapped stop sale unjudged; so `_stand_down` is deleted
       only after every collecting path judges gaps; the two boxes waited on each other, O136 (d))
+      (coordinator 809, 8 Dec 01:2x, chat 507's find: the old check passed on main since 20:57 while `day._stand_down` stood
+      (desk/day.py:187 call, :286 def), so the box was never handed out nor ticked. running_parts' collect already passes
+      lines, settings and tell. Remains: delete `day._stand_down`, its gap judged once, at `book.collect`. Gate, written
+      first: a gapped stop sale halts buying and is told once, by collect, never a second time by the day)
       {id: money-time-gaps; after: money-gapped-collect; files: desk/day.py,
       tests/unit/test_day.py, tests/unit/test_day_tell.py, tests/unit/test_day_standing.py,
-      desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller}
+      desk/book.py, tests/unit/test_book.py; check: tests/unit/test_day.py::test_a_gapped_stop_sale_is_judged_once_by_collect_never_by_the_day}
 - [x] Each rule's hold limit from its own sell logic (STP-11, SIZ-09; split from money-time-gaps by hub-split, 28 Nov):
       his ruling Sat 21 Nov 21:33; moves golden days (his yes recorded, R-MONEY-62), B5; eight more rules declared none
       in #2224, #2276, #2288; the Grimes rules' hold limits move what they need into its parts file (runner ops 168, below)
@@ -3119,7 +3142,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       fold is never a trial, pattern 14; 804): `Folded.trials` has no caller but its own test, whose comment still calls
       each fold a trial. Both deleted (about -8 lines of lab/). Gate, written first: a `Folded` offers the luck rung no trials
       {id: rungs-folded-no-trials; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_folded_window_hands_the_luck_rung_no_trials}
-- [ ] **One rule is charged to one family only** (STATUS 'Families (#3081)', B6 every winner corrected for its own trials;
+- [x] **One rule is charged to one family only** (STATUS 'Families (#3081)', B6 every winner corrected for its own trials;
       804): `trials.ask` discards the register's families (`entered, _, text = _read(register)`), so two families opened
       before any trial may share a rule. It refuses a family rule another registered family holds, in the same lines
       (lab/trials.py is 405: net zero). Gate, written first: question A with [x, y], then B with [y, z]: B refused naming y

@@ -9,7 +9,9 @@ It lives the saved lines of the desk's price store (the keeper's door), in the f
 environment names (KESTREL2_DATA), with the desk's own capital and the pound's rate of the
 day, and adds the night's one record to the desk's folder. Its answer is the night in
 words, one message, and the code is 0 for a green night, 1 for a red
-one: the night is kept either way.
+one: the night is kept either way. A deep run appends its words as one line (each break
+in them a space) to the deep record the pre-flight reads (`DEEP_RECORD`), `RED: ` first
+when it is red.
 
 THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`).
 STRESS: the saved history lived
@@ -57,6 +59,7 @@ NO_ROUND_TRIP = "Round trip: not built - each order type through the pretend bro
 NO_BREAKS = "Breaks: not built - the money path's deliberate breaks are owed."
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
+DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
 
 
 @dataclass(frozen=True)
@@ -177,12 +180,37 @@ def main(
     env: Mapping[str, str] = os.environ,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
-    """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green."""
+    """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep
+    run keeps one line on the deep record, and one that dies by an error keeps a red one
+    naming it, never leaving the night before's line last for the pre-flight."""
     if argv not in ([], ["--full"], ["--soak"]):
         raise SystemExit(USAGE)
     root, now = Path(env["KESTREL2_DATA"]) / command.ROOT, clock()
     if not root.is_absolute():
         raise SystemExit(f"KESTREL2_DATA names no whole path to a folder: {root.parent}")
+    try:
+        red, said = _lived(argv, env, root, now)
+    except Exception as died:
+        if argv:
+            why = f"SIMCITY DIED, {now:%Y-%m-%d %H:%M} UTC: {type(died).__name__}: {died}"
+            _keep(root, red=True, said=why)
+        raise
+    if argv:
+        _keep(root, red=red, said=said)
+    return int(red)
+
+
+def _keep(root: Path, *, red: bool, said: str) -> None:
+    """The deep run's one line on the deep record: every break in its words a space."""
+    root.mkdir(parents=True, exist_ok=True)  #: a night dead before the folder is made says so
+    with (root / DEEP_RECORD).open("a", encoding="utf-8") as kept:
+        kept.write(f"{'RED: ' if red else ''}{' '.join(said.split())}\n")
+
+
+def _lived(
+    argv: Sequence[str], env: Mapping[str, str], root: Path, now: datetime
+) -> tuple[bool, str]:
+    """The night lived and printed: whether it is red, and all its words."""
     saved, _parked = within(
         LIMIT,
         "reading the price store",
@@ -200,9 +228,10 @@ def main(
     block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
     print(night.words() + block)  # noqa: T201 - the command's answer to whoever asked
     if argv == []:
-        return int(not night.green)
+        return not night.green, night.words()
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates))
     breaks = NO_BREAKS if now.weekday() >= 5 else OFF_DAY
     lines = (deep, NO_CALIBRATION, NO_ROUND_TRIP, breaks, census.words())
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
-    return int(not night.green or "BROKEN" in deep or census.stuck > 0)
+    red = not night.green or "BROKEN" in deep or census.stuck > 0
+    return red, " ".join((night.words() + block, *lines))
