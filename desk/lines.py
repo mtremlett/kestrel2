@@ -12,8 +12,13 @@ from desk import venues
 #: UK transaction tax on a purchase, by kind of instrument, the one table (NS-05); a sale
 #: pays none. A fund or an exchange-traded product pays nil. A UK share pays stamp duty, half
 #: of one per cent of what is paid (collected as stamp duty reserve tax when bought
-#: electronically). Which a line is, is a fact recorded on it: its `uk_tax`.
-NO_TAX, STAMP_DUTY = Decimal(0), Decimal("0.005")
+#: electronically); a share of a company registered in Ireland, Ireland's stamp duty, one per
+#: cent, in London too. Which a line is, is a fact recorded on it: its `uk_tax`.
+NO_TAX, STAMP_DUTY, IRISH_DUTY = Decimal(0), Decimal("0.005"), Decimal("0.01")
+#: A London share's duty by the country its ISIN names, where the company is registered: one
+#: registered anywhere else (Jersey, say, whose register may sit in or out of the UK) has no
+#: named duty, and is refused until it has (`named_duty`, data-stamp-duty-named).
+SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 
 
 #: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
@@ -97,7 +102,7 @@ class Line:
             raise ValueError(
                 f"{self.symbol}: leverage {self.leverage!r} is not a whole one or more"
             )
-        if type(self.uk_tax) is not Decimal or self.uk_tax not in (NO_TAX, STAMP_DUTY):
+        if type(self.uk_tax) is not Decimal or self.uk_tax not in (NO_TAX, *SHARE_DUTY.values()):
             raise ValueError(f"{self.symbol}: no UK tax on a purchase is {self.uk_tax!r}")
         if self.uk_tax and self.venue != "LSE":
             raise ValueError(f"{self.symbol}: a {self.venue} line pays no UK tax")
@@ -331,6 +336,26 @@ TRADED: tuple[Line, ...] = LINES
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
+
+
+def named_duty(line: Line) -> Decimal:
+    """The duty a purchase of the line pays by name (data-stamp-duty-named): none outside
+    London; a London fund or note nil by its symbol (FUNDS, NOTES); a London share by the
+    country of registration its ISIN names (SHARE_DUTY). A London share with no ISIN, or one
+    registered anywhere else, has no named duty and is refused by name, never priced at a guess."""
+    if line.venue != "LSE" or line.symbol in FUNDS | NOTES:
+        return NO_TAX
+    duty = SHARE_DUTY.get((line.isin or "")[:2])
+    if duty is None:
+        raise ValueError(f"{line.symbol}: a London share of ISIN {line.isin} has no named duty")
+    return duty
+
+
+#: The master's own lines pay their named duty, read once as it loads: a line whose recorded
+#: tax is not its named one stops the desk at its start, naming it, never trades at it.
+_UNNAMED = [line.symbol for line in POLLED_LINES if line.uk_tax != named_duty(line)]
+if _UNNAMED:
+    raise ValueError(f"{', '.join(_UNNAMED)}: a UK tax on a purchase not the one it is named")
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band
