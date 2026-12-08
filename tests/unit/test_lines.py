@@ -23,6 +23,7 @@ from desk.lines import (
     STUDIED,
     YARDSTICK,
     Line,
+    named_duty,
     require_traded,
     valid_isin,
 )
@@ -95,19 +96,15 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
     #: a fund or a note named nil; a share by its ISIN's country: the UK's 0.5%, Ireland's 1%
-    assert all(ln.isin for ln in POLLED_LINES if ln.venue == "LSE"), "each is named by its ISIN"
+    assert all(named_duty(ln) == ln.uk_tax for ln in POLLED_LINES)
     assert SHARE_DUTY == {"GB": STAMP_DUTY, "IE": IRISH_DUTY} and Decimal("0.01") == IRISH_DUTY
-    assert Line("BARC", "LSE", "GBP", 1, STAMP_DUTY, isin="GB0031348658")
-    assert Line("GNC", "LSE", "GBP", 1, IRISH_DUTY, isin="IE0003864109").uk_tax == IRISH_DUTY
-    refused = (
-        (STAMP_DUTY, "IE0003864109", "GNC: named 0.01, not 0.005"),  #: an Irish share at 0.5%
-        (NO_TAX, "GB0031348658", "GNC: named 0.005, not 0"),  #: a London share at nil
-        (NO_TAX, "IE0005042456", "GNC: named 0.01, not 0"),  #: an Irish fund not named a fund
-        (STAMP_DUTY, "JE00B4T3BW64", "GNC: a London share registered in JE has no named duty"),
-    )
-    for tax, isin, said in refused:
-        with pytest.raises(ValueError, match=said):
-            Line("GNC", "LSE", "GBP", 1, tax, isin=isin)
+    shares = {"GB0031348658": STAMP_DUTY, "IE0003864109": IRISH_DUTY, "IE0005042456": IRISH_DUTY}
+    for isin, duty in shares.items():  #: an Irish fund not named a fund is charged as a share
+        assert named_duty(Line("GNC", "LSE", "GBP", 1, NO_TAX, isin=isin)) == duty
+    assert Line("GNC", "LSE", "GBP", 1, IRISH_DUTY).uk_tax == IRISH_DUTY
+    for odd in ("JE00B4T3BW64", None):  #: registered in Jersey; no ISIN at all
+        with pytest.raises(ValueError, match=f"GLEN: a London share of ISIN {odd} has no named"):
+            named_duty(Line("GLEN", "LSE", "GBP", 1, STAMP_DUTY, isin=odd))
 
 
 def test_a_line_pays_nil_or_stamp_duty_and_only_a_london_line_can_pay_it() -> None:

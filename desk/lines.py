@@ -17,7 +17,7 @@ from desk import venues
 NO_TAX, STAMP_DUTY, IRISH_DUTY = Decimal(0), Decimal("0.005"), Decimal("0.01")
 #: A London share's duty by the country its ISIN names, where the company is registered: one
 #: registered anywhere else (Jersey, say, whose register may sit in or out of the UK) has no
-#: named duty, and a line that states its ISIN is refused until it has (data-stamp-duty-named).
+#: named duty, and is refused until it has (`named_duty`, data-stamp-duty-named).
 SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 
 
@@ -115,20 +115,6 @@ class Line:
             raise ValueError(f"{self.symbol}: {self.isin!r} is not an ISIN with a good check digit")
         self._factor()
         self._records()
-        self._duty()
-
-    def _duty(self) -> None:
-        """A London line that states its ISIN pays its named duty: a fund or a note nil by name,
-        a share by the country of its registration (SHARE_DUTY); any other is refused."""
-        if self.venue != "LSE" or self.isin is None:
-            return
-        named = NO_TAX if self.symbol in FUNDS | NOTES else SHARE_DUTY.get(self.isin[:2])
-        if named is None:
-            raise ValueError(
-                f"{self.symbol}: a London share registered in {self.isin[:2]} has no named duty"
-            )
-        if self.uk_tax != named:
-            raise ValueError(f"{self.symbol}: named {named}, not {self.uk_tax}")
 
     def _factor(self) -> None:
         if self.stated is None:
@@ -350,6 +336,26 @@ TRADED: tuple[Line, ...] = LINES
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
+
+
+def named_duty(line: Line) -> Decimal:
+    """The duty a purchase of the line pays by name (data-stamp-duty-named): none outside
+    London; a London fund or note nil by its symbol (FUNDS, NOTES); a London share by the
+    country of registration its ISIN names (SHARE_DUTY). A London share with no ISIN, or one
+    registered anywhere else, has no named duty and is refused by name, never priced at a guess."""
+    if line.venue != "LSE" or line.symbol in FUNDS | NOTES:
+        return NO_TAX
+    duty = SHARE_DUTY.get((line.isin or "")[:2])
+    if duty is None:
+        raise ValueError(f"{line.symbol}: a London share of ISIN {line.isin} has no named duty")
+    return duty
+
+
+#: The master's own lines pay their named duty, read once as it loads: a line whose recorded
+#: tax is not its named one stops the desk at its start, naming it, never trades at it.
+_UNNAMED = [line.symbol for line in POLLED_LINES if line.uk_tax != named_duty(line)]
+if _UNNAMED:
+    raise ValueError(f"{', '.join(_UNNAMED)}: a UK tax on a purchase not the one it is named")
 
 
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band
