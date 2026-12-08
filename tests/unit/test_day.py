@@ -550,7 +550,7 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
 def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) -> None:
     """money-thirds-backtest (canon B2): a desk holding of 9 bought at Thursday's open of 40, its
     stop at 36 (R 4), is never judged on Wednesday's close of 45, before it was held; it closes at
-    45 on Friday: Monday's backtest day sells a third at Monday's open of 40, never Friday's close,
+    45 on Friday: Monday's backtest day sells a third at Monday's open of 41, never Friday's close,
     the sale dated the session it was decided on as the rounds date it, and raises the rest's stop
     to the buy price, which Monday's low of 39 fills at 40. A line with no bar of the session
     before (S, no Friday) is left out of Monday's thirds, as the round leaves it out
@@ -563,7 +563,8 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
     )
     closes = zip(DAYS[17:21], (45, 40, 45, 45), strict=True)
     bars = tuple(
-        Bar(on, Decimal(40), Decimal(46), Decimal(39), Decimal(c), 10**7) for on, c in closes
+        Bar(on, Decimal(40 + (on == mon)), Decimal(46), Decimal(39), Decimal(c), 10**7)
+        for on, c in closes
     )
     held = (bars[0], replace(bars[1], close=Decimal(45)), bars[3])  #: +1R on Thursday's close
     archive, capital = {line: bars, stale: held, YARDSTICK: bars}, Settings(Decimal(10_000))
@@ -580,7 +581,10 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
     sold = [
         (f.order_id, f.quantity, f.price, f.day) for f in book.fills(tmp_path) if f.quantity < 0
     ]
-    assert sold == [(f"1-r-U-tp1-d{fri:%Y%m%d}", -3, 40, mon), ("1-r-U-stop", -6, 40, mon)]
+    assert sold == [
+        (f"1-r-U-tp1-d{fri:%Y%m%d}", -3, Decimal(41), mon),
+        ("1-r-U-stop", -6, Decimal(40), mon),
+    ]
     assert book.levels(tmp_path)["1-r-U-stop"] == 40, "the rest's stop not raised to the buy"
     (refused,) = halt.morning(tmp_path, fri)[Blocker.BROKER]
     assert refused.order_id == f"1-r-S-tp1-d{thu:%Y%m%d}", "a third no market filled, unnamed"
