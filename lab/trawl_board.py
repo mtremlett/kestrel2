@@ -16,7 +16,8 @@ it is generic only if the setting passes the first rung on at least LEAST_LINES 
 that wins on one line only is ticker-specific, however well the pool reads.
 
 `surfaces` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
-pass's journals, every cell that failed or never ran named, never a quiet hole.
+pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
+named, never a quiet hole.
 
 `write` puts the board in `trawl-winners.json` for the ladder: every winner with its setting,
 depth, trial count, deflated chance, yearly Sharpe and its worst fold's in-sample and
@@ -30,6 +31,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk.lines import Line
 from lab import basket, batch, deflated, luck, plateau, variants
@@ -42,6 +44,7 @@ from lab.spec import Spec
 Walk = Callable[[Verdict], Walked[Verdict]]  #: a setting's folds, the in-sample before each
 Rerun = Callable[[Verdict], Verdict]  #: the same cell on the desk's engine
 Judge = Callable[[Record], Verdict]  #: a kept record judged by the first rung, after costs
+Outcomes = Mapping[tuple[str, ...], dict[str, Any]]  #: a journal's last outcome by cell
 
 TICKER = "ticker-specific"  #: a winner of one line's own surface
 GENERIC = "generic"  #: a winner of the rule's lines pooled
@@ -84,6 +87,11 @@ class Surfaces:
     failed: tuple[str, ...]  #: each cell that failed or never ran, with why
 
 
+def outcomes(journal: Path) -> Outcomes:
+    """A line's journal read once: each cell's last outcome, a record or its failure, by cell."""
+    return {tuple(row["cell"]): row for row in batch.rows(journal)}
+
+
 def surfaces(
     journal: Callable[[Line], Path],
     cells: Mapping[Line, Sequence[Cell]],
@@ -92,7 +100,17 @@ def surfaces(
 ) -> Surfaces:
     """A pass's journals (`sweep.journal` under `trawl.home`; never imported, as `lab.sweep`
     reaches this module through the ladder's sets) read for its plan's cells by line
-    (`trawl.Plan.cells`): each cell's last outcome, a record judged and laid on its row's
+    (`trawl.Plan.cells`), each journal once (`laid`)."""
+    return laid(lambda line: outcomes(journal(line)), cells, book, judge)
+
+
+def laid(
+    read: Callable[[Line], Outcomes],
+    cells: Mapping[Line, Sequence[Cell]],
+    book: Mapping[str, Spec],
+    judge: Judge,
+) -> Surfaces:
+    """Each line's outcomes (`outcomes`) for its cells: a record judged and laid on its row's
     surface on its line at its setting, a failure or a cell never run named."""
     named = {
         v.spec.name: (spec.name, v.setting)
@@ -102,7 +120,7 @@ def surfaces(
     tried: dict[tuple[str, str], dict[Setting, Verdict]] = {}
     failed: list[str] = []
     for line, made in cells.items():
-        last = {tuple(row["cell"]): row for row in batch.rows(journal(line))}
+        last = read(line)
         on = f"{line.symbol}.{line.venue}"
         for todo in made:
             row, setting = named[todo.strategy]

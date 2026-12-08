@@ -272,7 +272,28 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
     tue = MON + timedelta(days=1)
     assert _run(tmp_path, tue, "--preflight", **KEYS) == 0
     assert "READY, BUT NO BUY GOES" in capsys.readouterr().out and halt.in_force(desk) == (his,)
-    assert halt.kept(desk)[-1].lifted == (tue, "the pre-flight is READY", command.PREFLIGHT)
+    assert halt.kept(desk)[-1].lifted == (tue, command.CLEARED, command.PREFLIGHT)
+
+
+def test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O365: a NO-GO since cleared held every buy while one other probe alone was NOT READY.
+    A phone probe that cannot ask (no key) has not heard his phone: its halt stays."""
+    _world(monkeypatch)
+    monkeypatch.setattr(messenger, "deliveries", lambda _root: ())  # his phone unheard: NO-GO
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    (own,) = halt.in_force(desk := tmp_path / "desk")
+    monkeypatch.undo()
+    _world(monkeypatch)
+    tue = MON + timedelta(days=1)
+    assert _run(tmp_path, tue, "--preflight") == 1 and halt.in_force(desk) == (own,)  # no key
+    assert "NOT READY, BUT NO BUY GOES: a halt is in force." in capsys.readouterr().out
+    book.turn(desk, book.Switch.ON, tue, "his word")  # heard, records read, the switch NOT READY
+    assert _run(tmp_path, tue, "--preflight", **KEYS) == 1
+    said = capsys.readouterr().out.splitlines()[-1]
+    assert "NOT READY. " in said and f"lifted the halt it {own.since}" in said
+    assert not halt.in_force(desk)
 
 
 def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_market_trading(

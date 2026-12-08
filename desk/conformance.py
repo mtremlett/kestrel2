@@ -60,6 +60,11 @@ from desk import (
 )
 from desk import conformance_tape as tape
 from desk.conformance_parts import (
+    BOUGHT,
+    Unpriced,
+    known,
+)
+from desk.conformance_parts import (
     FAILED as FAILED,
 )
 from desk.conformance_parts import (
@@ -89,7 +94,6 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     _send as _send,
 )
-from desk.conformance_parts import known
 from desk.conformance_parts import (
     live as live,
 )
@@ -206,9 +210,18 @@ def _noted(
             ]
         except TimeoutError as slow:  # the reason is a note; a slow answer never ends the round
             cancelled = [f"reason not read: {slow}"]
-        stopped = [f.price for f in book.fills(root) if f.order_id == f"{run.second.order_id}-stop"]
+        fills = book.fills(root)  #: the real side's: the pretend fills as many as each did
+        bought = sum(f.quantity for f in fills if f.order_id == run.second.order_id)
+        bought = bought if 0 < bought <= run.second.quantity else 0  #: outside it, left to differ
+        stopped = [f for f in fills if f.order_id == f"{run.second.order_id}-stop"]
+        if step == BOUGHT and bought:
+            beside.update(pretend(run, bought=bought))
         if step == TRIGGER and (stopped or RESTED in real):
-            beside.update(pretend(run, stopped[-1] if stopped else None, not stopped))
+            at, sold = (
+                (stopped[-1].price, -sum(f.quantity for f in stopped)) if stopped else (None, 0)
+            )
+            sold = sold if 0 < sold <= bought else 0  #: outside it, left to differ
+            beside.update(pretend(run, at, not stopped, bought, sold))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
         broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only
@@ -315,9 +328,11 @@ def trade(
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
         return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
-    run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
-    beside = pretend(run)
-    fall = _raised(broker, root, listed[run.second.line], wait, door)
+    try:  #: a data outage is data-hover's to say; with no price of today nothing can be sized
+        run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
+    except Unpriced as unpriced:
+        return True, NOTHING.format(market, unpriced)
+    beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
@@ -326,9 +341,7 @@ def trade(
     except BaseException:  #: whatever stopped the run, the account is still put back
         _leave(side, run)
         raise
-    failed += [
-        f"{step} (THE TWO SIDES DID DIFFERENT THINGS)" for step in differ if step not in failed
-    ]
+    failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
     counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)

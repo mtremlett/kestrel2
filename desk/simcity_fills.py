@@ -2,24 +2,35 @@
 again from the bars saved before its day, by the desk's own code (strategy.today, orders.size,
 orders.gate), and must come out the same: the signal, the size, the stop, and no refusal, the
 correlation cap among them (MSTR and IB1T move together). A difference names the fill and the
-field. `python -m desk.simcity_fills` replays the desk's own ledger; the code is 1 on one."""
+field. A zoo rule's intraday buy is decided again by `intraday.today` from its line's own bars of
+its span, the session's up to the bar its id names, read from the one store (money-replay-intraday-
+fills). `python -m desk.simcity_fills` replays the desk's own ledger; the code is 1 on one."""
 
 from __future__ import annotations
 
 import os
+import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
-from desk import book, command, keeper, orders, strategy
+from desk import book, command, intraday, keeper, orders, strategy
 from desk.broker import Fill
+from desk.intraday import Span
 from desk.lines import TRADED, Line
 from desk.orders import Refused, Settings
+from desk.rollup import Candle
 from desk.store import Bar
 from desk.strategy import Action
+
+#: A line's session of one span on one day, from the one store (intraday.session at its path).
+Sessions = Callable[[Line, Span, date], Sequence[Candle]]
+#: An intraday order's id: its day, then the start of the bar it was decided on (a resend `-r<n>`).
+_MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 
 
 @dataclass(frozen=True)
@@ -37,6 +48,7 @@ class Mismatch:
 
 
 def replay(
+    sessions: Sessions,
     archive: Mapping[Line, Sequence[Bar]],
     fills: Sequence[Fill],
     stops: Mapping[str, Decimal],
@@ -44,11 +56,16 @@ def replay(
     rates: Mapping[str, Decimal],
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
-    decided again from the bars before its day with the book as the fills before it left it."""
+    decided again from the bars before its day with the book as the fills before it left it; a
+    zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     for f in fills:
         name = orders.strategy_of(f.order_id)
-        if f.quantity > 0 and name != "stranger":
+        if f.quantity > 0 and name in intraday.ZOO_RULES:
+            mine = {s: h for s, h in holders.items() if s in held}
+            found += _intraday(f, name, sessions, stops, mine)
+            holders.setdefault(f.symbol, name)
+        elif f.quantity > 0 and name != "stranger":
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             found += _one(f, name, before, stops, held, holders, room, rates)
             holders.setdefault(f.symbol, name)
@@ -97,6 +114,36 @@ def _one(
     return []
 
 
+def _intraday(
+    f: Fill, name: str, sessions: Sessions, stops: Mapping[str, Decimal], held: Mapping[str, str]
+) -> list[Mismatch]:
+    """One zoo buy decided again as bar_rounds decided it: the rule worked up its line's session
+    to the bar its id names, the position read from `held`; one share, its stop the zoo's level
+    of those bars. A buy whose bar, line or session is not to be found is named, never skipped."""
+
+    def differs(field: str, recorded: object, replayed: object) -> list[Mismatch]:
+        return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
+
+    make, moment = intraday.ZOO_RULES[name], _MOMENT.fullmatch(f.order_id)
+    line = next((x for x in TRADED if x.symbol == f.symbol), None)
+    if moment is None or line is None:
+        return differs("rule", name, f"no bar's moment or line of the master in {f.order_id}")
+    at = datetime.strptime("".join(moment.groups()), "%Y%m%d%H%M").replace(tzinfo=UTC)
+    try:
+        seen = [c for c in sessions(line, make().span, at.date()) if c.start <= at]
+    except LookupError as missing:  #: the store never held the span for the line: named
+        return differs("rule", name, f"no {make().span.name} bars of {line.symbol}: {missing}")
+    if [c.start for c in seen[-1:]] != [at]:
+        return differs("rule", name, f"no {make().span.name} bar of {line.symbol} at {at}")
+    (decision,) = intraday.today(line.venue, {line.symbol: seen}, held, {name: make})
+    if decision.action is not Action.BUY:
+        return differs("signal", Action.BUY.name, decision.action.name)
+    if f.quantity != 1:  #: the zoo buys one share (bar_rounds._rule_round)
+        return differs("size", f.quantity, 1)
+    level, due = _first(f, stops), orders.zoo_level(line, seen[-1].close, seen)
+    return differs("stop", level, due) if level is not None and level != due else []
+
+
 def _first(f: Fill, stops: Mapping[str, Decimal]) -> Decimal | str | None:
     """The stop a buy was bought with: its kept level, or, raised since (restop marks it
     `<id>-trail`), the fill less its R (`<id>-risk`); a raised one with no R kept is named."""
@@ -112,6 +159,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
     root = data / command.ROOT
     saved, _parked = keeper.saved(data, now.date(), TRADED)
     found = replay(
+        partial(intraday.session, data / keeper.HOT),
         saved,
         book.fills(root),
         book.levels(root),

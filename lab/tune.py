@@ -81,16 +81,9 @@ class Report(Generic[T]):
     most_workers: int
 
 
-def _last_sunday(year: int, month: int) -> datetime:
-    day = datetime(year, month + 1, 1, 1, tzinfo=UTC) - timedelta(days=1)
-    return day - timedelta(days=(day.weekday() + 1) % 7)
-
-
 def spare(now: datetime) -> int:
     """The threads left free: two in UK market hours on a day a venue trades, else one."""
-    utc = now.astimezone(UTC)
-    summer = _last_sunday(utc.year, 3) <= utc < _last_sunday(utc.year, 10)
-    uk = utc + timedelta(hours=1 if summer else 0)
+    uk = venues.uk_time(now)
     trading = any(venues.sessions(venue, uk.date(), uk.date()) for venue in venues.RULES)
     return 2 if trading and OPEN <= uk.hour < SHUT else 1
 

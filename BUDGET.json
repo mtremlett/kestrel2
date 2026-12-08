@@ -34,9 +34,10 @@
   "max_lines_per_lane_doc": 800,
   "max_lines_per_rulebook": {"CLAUDE.md": 80, "CANON.md": 200, "docs/FAILURE_PATTERNS.md": 221},
   "max_lines_per_function": 50,
+  "max_open_plan_boxes": 128,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
-  "slots_per_lane": {"money": 10, "data": 3, "paper": 2, "grid": 2, "rungs": 8, "runner": 3},
-  "slots_why": "sessions a lane runs at once; no file is named by more of its open boxes (G30)",
+  "slots_per_lane": {"money": 1, "data": 1, "paper": 1, "grid": 1, "rungs": 1, "runner": 1},
+  "slots_why": "one card at a time per lane: a lane starts its next box when its last is on main (his go, 8 Dec)",
   "counted": "*.py in desk/ and lab/, blank lines and comments included - the honest number"
 }

@@ -7,7 +7,9 @@ trusted only where it matches that engine, so the pass runs whatever is register
 published five today, and a setting added there is swept with no change here.
 
 Each strategy is judged on its own declared universe (`Rule.declared.universe`, LAD-01): the
-pass runs a strategy on the lines it declares and on no other, and `declared` lists them. The
+pass runs a strategy on the lines it declares, and `declared` lists them, then his held lines
+(`universe.WATCHLIST`), each run by every daily rule of the book (`rulebook.held_cells`), its
+trial entered in the folder's register (`TRIALS`) before any cell of the pass runs (B6). The
 everything-on-everything grid (`--transfer`: every strategy on every ticker of the research
 list, or of the store with `--held`) is a transfer study, never a verdict: it asks whether an
 idea carries over, and no cell of it is judged on a line its strategy did not declare.
@@ -57,7 +59,7 @@ from desk import archive, bars, venues
 from desk.lines import NO_TAX, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS
-from lab import batch, chain, tune, universe
+from lab import batch, chain, rulebook, trials, tune, universe
 from lab.cell import Cell
 
 if sys.platform == "win32":
@@ -67,7 +69,8 @@ else:
 
 PAUSE = timedelta(hours=1)  #: from one pass's start to the next's, in the week
 LIMIT = timedelta(hours=48)  #: the longest a pass may run: a full sweep fits a weekend (LAD-10)
-WEEK, LOCK = "week.jsonl", "pass.lock"
+WEEK, LOCK, TRIALS = "week.jsonl", "pass.lock", "held.trials.jsonl"
+HIS_ASKED = "His held lines, each by every daily rule of the book: the grid's pass"  #: the question
 HOME = Path(__file__).parents[1]  #: the clone whose code a pass runs
 COUNTS = ("cells", "ran", "kept", "failed", "undone")
 
@@ -85,30 +88,32 @@ class Pass:
 
 
 def declared() -> tuple[Line, ...]:
-    """Every line some strategy declares, once, in the order they declare them."""
-    return tuple(
-        dict.fromkeys(line for rule in STRATEGIES.values() for line in rule.declared.universe)
-    )
+    """Every line some strategy declares, in the order they declare them, then his held
+    lines: each once."""
+    mine = (line for rule in STRATEGIES.values() for line in rule.declared.universe)
+    return tuple(dict.fromkeys((*mine, *universe.WATCHLIST)))
+
+
+@lru_cache(maxsize=1)
+def his(start: date, end: date) -> tuple[Cell, ...]:
+    """His held lines by every daily rule (`rulebook.held_cells`), made once a window."""
+    return rulebook.held_cells(start, end)
 
 
 def cells(line: Line, start: date, end: date, transfer: bool = False) -> tuple[Cell, ...]:
-    """The strategies that declare the ticker, then their variants, each over one window; with
-    transfer, the five alone, for the transfer study."""
-    made = tuple(
+    """The strategies that declare the ticker, then their variants, then, on a line he holds,
+    every daily rule of the book, each over one window; with transfer, the five alone, for the
+    transfer study."""
+    if transfer:
+        return tuple(Cell(name, line, start, end) for name in STRATEGIES)
+    book = {**STRATEGIES, **VARIANTS}
+    made = (
         Cell(name, line, start, end)
-        for name, rule in STRATEGIES.items()
-        if transfer or line in rule.declared.universe
+        for name, rule in book.items()
+        if line in rule.declared.universe
     )
-    return (
-        made
-        if transfer
-        else made
-        + tuple(
-            Cell(name, line, start, end)
-            for name, rule in VARIANTS.items()
-            if line in rule.declared.universe
-        )
-    )
+    held = (c for c in his(start, end) if c.line == line) if line in universe.WATCHLIST else ()
+    return tuple(dict.fromkeys((*made, *held)))
 
 
 def held(root: Path) -> tuple[Line, ...]:
@@ -193,6 +198,16 @@ def alone(kept: Path) -> IO[bytes]:
     return lock
 
 
+def entered(register: Path, cells: Sequence[Cell]) -> None:
+    """Each held cell of the pass entered as a trial of its register, before any is run (B6)."""
+    if not cells:
+        return
+    if not register.exists():
+        trials.start(register)
+        trials.ask(register, HIS_ASKED)
+    trials.enter(register, HIS_ASKED, map(trials.name, cells))
+
+
 def run(
     lines: Sequence[Line],
     path: Path,
@@ -217,6 +232,10 @@ def run(
     with alone(kept):
         began = clock()
         before = [len(batch.rows(journal(kept, line))) for line in lines]
+        entered(
+            kept / TRIALS,
+            [] if transfer else [c for c in his(start, end) if c in todo.get(c.line, ())],
+        )
         each = partial(work, path, kept, start, end, transfer=transfer)
         report = tune.run(lines, each, machine, data, threads, clock)
         done = _tally(todo, kept, before, report)

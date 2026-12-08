@@ -1,5 +1,6 @@
 """Contract of lab/feasibility.py: the count of passed rules and the percent-a-day number."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -33,6 +34,16 @@ def test_the_agate_is_judged_in_percent_of_the_capital() -> None:
     assert short.short == ("1 rules passed, 3 asked", "0.0400% a day, 0.0427% asked")
 
 
+def test_three_ladder_passed_rules_give_a_feasibility_number() -> None:
+    rows = [row("a"), row("a", "SPY"), row("b"), row("c", passed=False)]
+    pays = Earned("a", Decimal(6000), 30, CAPITAL)  # £200 a day, twice the ask
+    two = feasibility.measure(rows, [pays])  # a rule passed on two lines counts once
+    assert (two.passed, two.short) == (("a", "b"), ("2 rules passed, 3 asked",))
+    three = feasibility.measure([*rows, row("c")], [pays])
+    assert three.feasible and three.passed == ("a", "b", "c")
+    assert f"{three.per_day:.4f}" == "0.0855"  # £200 a day of the desk's 234,000
+
+
 def test_a_rule_with_a_rung_unrun_is_not_passed() -> None:
     open_rung = row("a") | {"unrun": {"regimes": "no weather"}}
     assert feasibility.passed_rules([open_rung]) == ()
@@ -47,3 +58,12 @@ def test_records_must_match_passed_rules_once_each() -> None:
         Earned("a", Decimal(1), 0, CAPITAL)
     with pytest.raises(ValueError, match="capital"):
         Earned("a", Decimal(1), 1, Decimal(0))
+
+
+def test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit() -> None:
+    third = Earned("a", Decimal(1000), 30, CAPITAL)  # £33.33... a day, a division that never ends
+    rows, under = [row("a"), row("b"), row("c")], Earned("c", Decimal("999.99"), 30, CAPITAL)
+    at = feasibility.measure(rows, [third, replace(third, rule="b"), replace(third, rule="c")])
+    assert (at.feasible, f"{at.per_day:.4f}") == (True, "0.0427")  # £100 a day exactly
+    penny = feasibility.measure(rows, [third, replace(third, rule="b"), under])
+    assert penny.short == ("0.0427% a day, 0.0427% asked",)  # £99.99... a day: a penny short

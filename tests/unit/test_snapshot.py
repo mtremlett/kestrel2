@@ -55,3 +55,16 @@ def test_snapshot_refuses_without_a_database_or_for_a_night_already_kept(tmp_pat
     snapshot(data, START)
     with pytest.raises(FileExistsError, match="already kept"):
         snapshot(data, START)
+
+
+def test_snapshot_copies_every_record_of_the_desk_beside_the_ledger(tmp_path: Path) -> None:
+    data = _data(tmp_path)
+    for name in ("records.csv", "stops.csv", "switch.csv", "checks.csv", "order_times.csv"):
+        (data / "desk" / name).write_text(f"{name}\n", encoding="utf-8")
+    (data / "desk" / "rehearsals").mkdir()
+    (data / "desk" / "rehearsals" / "records.csv").write_text("rehearsal\n", encoding="utf-8")
+    made = snapshot(data, START)
+    assert sorted(p.name for p in made.glob("*.csv")) == [
+        "checks.csv", "ledger.csv", "order_times.csv", "records.csv", "stops.csv", "switch.csv",
+    ]  # fmt: skip
+    assert (made / "records.csv").read_text(encoding="utf-8") == "records.csv\n"
