@@ -707,3 +707,6 @@ Options: a new file each job writes in the desk folder, or parse the jobs' logs.
 
 ### 2026-12-05 — a line held by both desk and zoo is left as it was (#3365)
 Options: per-side share accounting now (`_before`/`settle` sized per side, a both-sides test), or a later box. Chose later (blind review finding 1): it needs the per-side sizing and its own test, beyond this card's claim. The line stays as before this change (one door saw both). Recorded as R-PAPER-54.
+
+### 2026-12-08 — the unused tape.moved and ROUNDS alias go (#3877)
+Evidence for the first block: nothing reads `conformance.ROUNDS` (`history.py` and its tests read `conformance_tape.ROUNDS`), nothing calls `tape.moved`; the live holdings-moved check is `conformance._moved`, pinned by `test_conformance.py`.
