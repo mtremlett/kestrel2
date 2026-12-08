@@ -3,16 +3,18 @@
 import json
 import os
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
+from test_lab_plateau import _verdict
 from test_lab_rung import POUND, _walk, line_of
 
 from desk.lines import Line
-from lab import batch, cell, presets, rulebook, sweep, trawl, trials, tune
-from lab.ladder_set_trawl import BOARD
+from lab import batch, cell, ladder_set_trawl, presets, rulebook, sweep, trawl, trials, tune
+from lab.folds import Fold, Walked
+from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.presets import Preset
 from lab.universe import UNIVERSE
 
@@ -64,18 +66,13 @@ def test_a_pass_reports_cells_per_second_and_its_eta(tmp_path: Path) -> None:
 
 
 def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> None:
-    book, quick, earns = (
-        {"kell_breakout": rulebook.specs()["kell_breakout"]},
-        Preset.QUICK,
-        _walk(7, 0.012),
-    )
-    lines, register, kept = (
-        (line_of("VUSA"), line_of("ISF")),
-        tmp_path / "d.jsonl",
-        tmp_path / "quick",
-    )
+    book = {
+        r: rulebook.specs()[r] for r in ("kell_breakout", "zweig_breadth_thrust")
+    }  #: unpublished
+    lines, register, kept = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS, tmp_path / "quick"
+    earns = _walk(7, 0.012)
     window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
-    made = trawl.plan(book, quick, lines, *window).cells
+    made = trawl.plan(book, Preset.QUICK, lines, *window).cells
     trials.start(register)
 
     def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
@@ -85,9 +82,10 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
         failed = {"cell": batch.row(made[lines[1]][1]), "error": "no bar"}
         with sweep.journal(kept, lines[1]).open("a", encoding="utf-8") as journal:
             journal.write(json.dumps(failed) + "\n")
-        return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+        return done
 
-    trawl.run(book, quick, lines, window, register, tmp_path, tmp_path, go)
+    done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+    trawl.run(book, Preset.QUICK, lines, window, register, tmp_path, tmp_path, go)
     first, _, rerun = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
     cut = trawl.board(book, made, register, kept, judging, lines[:1])
     assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
@@ -95,14 +93,26 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
     assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
-        ("VUSA.LSE", "worst fold THIN,"), ("ISF.LSE", "1 of 9 settings ")]  # fmt: skip
-    assert said == "trawl board: 0 winners, 2 refused, 0 faulted, 1 cells failed"
+        ("VUSA.LSE", "worst fold THIN,"), ("ISF.LSE", "1 of 9 settings "),
+        ("VUSA.LSE", "the first rung c"), ("ISF.LSE", "the first rung c")]  # fmt: skip
+    assert said == "trawl board: 0 winners, 4 refused, 0 faulted, 1 cells failed"
 
     def broke(_: object) -> NoReturn:
         raise ValueError("no folds")
 
     said = trawl.board(book, made, register, kept, (first, broke, rerun), ())
-    assert said == "trawl board: 0 winners, 1 refused, 1 faulted, 1 cells failed"
+    assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
     assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
+    later = (window[0], window[1] + timedelta(1))  # a second day's pass, its trials entered
+    trawl.run(book, Preset.QUICK, lines, later, register, tmp_path, tmp_path, lambda *_: done)
+
+    def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
+        return _verdict("0.02", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
+
+    trawl.board(
+        book, made, register, kept, (passes, lambda v: Walked((Fold(v, v),)), lambda v: v), ()
+    )
+    won = ladder_set_trawl.winners(tmp_path)  # a second day's pass: set TRAWL takes its board
+    assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0

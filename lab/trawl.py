@@ -25,7 +25,6 @@ import json
 import shutil
 import sys
 import time
-from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -43,6 +42,7 @@ from lab import (
     folds,
     history_bars,
     presets,
+    published,
     rulebook,
     rung,
     sweep,
@@ -59,6 +59,7 @@ from lab.spec import Spec, SpecRule
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun]
+FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
 
 
 @dataclass(frozen=True)
@@ -195,44 +196,62 @@ def board(
     died: Sequence[Line],
 ) -> str:
     """The pass's board written beside its register, only when every line finished, so a pass
-    cut short never replaces the last whole board: each row's surface on each line judged after
-    costs, its family the row's every trial. A surface short of a setting (a cell failed or
-    never ran) or a row with no ranges is refused in words; a line whose judging raises is a
-    fault on the board and counted apart, never a refusal, and never the end of the board
-    (pattern 20). Its one line of counts is returned."""
+    cut short never replaces the last whole board: each row on each line judged by itself
+    (`judged`), its family the row's every look in the register, as set TRAWL counts it
+    (`trials.family`). Its one line of counts is returned."""
     if died:
         return f"trawl board: not written, {len(died)} lines died; the last board stands"
-    judge, walk, rerun = judging
-    read = trawl_board.surfaces(partial(sweep.journal, kept), cells, book, judge)
-    row_of = {v.spec.name: s.name for s in book.values() if s.ranges for v in variants.variants(s)}
-    planned = Counter(
-        (row_of[c.strategy], f"{line.symbol}.{line.venue}")
-        for line, made in cells.items()
-        for c in made
-        if c.strategy in row_of
-    )
-    family = {row: trials.count(register, f"trawl {row}") for row in book}  # one read a row
     made: list[trawl_board.Winner | trawl_board.Refused] = []
-    faults = 0
-    for (row, line), tried in read.tried.items():
-        if not book[row].ranges:
-            made.append(trawl_board.Refused(line, row, "a row with no ranges has no surface"))
-        elif short := planned[row, line] - len(tried):
-            said = f"{short} of {planned[row, line]} settings failed or never ran: no whole surface"
-            made.append(trawl_board.Refused(line, row, said))
-        else:
-            grid = tuple(book[row].ranges.values())
-            try:
-                made.append(trawl_board.judge(row, grid, tried, family[row], walk, rerun))
-            except ValueError as why:  #: a fault on the line's row, named and counted apart
-                faults += 1
-                made.append(trawl_board.Refused(line, row, f"fault: {type(why).__name__}: {why}"))
+    failed = 0
+    for row, spec in book.items():
+        family = len(trials.family([register], row))  # one read a row
+        names = {v.spec.name for v in variants.variants(spec)} if spec.ranges else {spec.name}
+        for line, planned in cells.items():
+            todo = [c for c in planned if c.strategy in names]
+            one, short = judged(
+                row, spec, line, todo, partial(sweep.journal, kept), family, judging
+            )
+            made.append(one)
+            failed += short
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
+    faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
     return (
         f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
-        f"{len(read.failed)} cells failed"
+        f"{failed} cells failed"
     )
+
+
+def judged(
+    row: str,
+    spec: Spec,
+    line: Line,
+    todo: Sequence[Cell],
+    journal: Callable[[Line], Path],
+    family: int,
+    judging: Judging,
+) -> tuple[trawl_board.Winner | trawl_board.Refused, int]:
+    """One row on one line, and its cells that failed or never ran. Refused in words: a row with
+    no ranges, a rule the first rung cannot judge (`published.proven`), a surface short of a
+    setting. A row whose judging raises (bars changed under a kept cell, too few to fold) is a
+    FAULT row, counted apart, never a refusal and never the end of the board (pattern 20)."""
+    on, (judge, walk, rerun) = f"{line.symbol}.{line.venue}", judging
+    if not spec.ranges:
+        return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0
+    try:
+        published.proven(row)
+    except ValueError as why:  #: the first rung's own refusal of the rule, before any cell
+        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {why}"), 0
+    try:
+        read = trawl_board.surfaces(journal, {line: todo}, {row: spec}, judge)
+        tried = read.tried.get((row, on), {})
+        if short := len(todo) - len(tried):
+            said = f"{short} of {len(todo)} settings failed or never ran: no whole surface"
+            return trawl_board.Refused(on, row, said), len(read.failed)
+        grid = tuple(spec.ranges.values())
+        return trawl_board.judge(row, grid, tried, family, walk, rerun), 0
+    except ValueError as why:  #: named and counted apart
+        return trawl_board.Refused(on, row, f"{FAULT}{type(why).__name__}: {why}"), 0
 
 
 def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging:
