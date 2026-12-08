@@ -707,7 +707,7 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
         home / keeper.HOT,
         LINES,
         backfill._broker(home, now),
-        backfill.archived(now.date()),
+        backfill._archive,
         now,
         (
             (Source.IBKR, history.recent(now, home)),

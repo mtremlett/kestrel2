@@ -162,11 +162,9 @@ def _broker(home: Path, now: datetime) -> Ask:
     return ask
 
 
-def archived(today: date) -> Ask:
-    """The archive asked today for a day: its raw answer kept under the day asked, so a settled
-    hole's empty answer (and its ask after EMPTY_KEPT) is fresh, never the night after's."""
-    return lambda line, day: archive.gather(
-        [line], day, lambda one, at: archive.fetch(one, max(today, at + timedelta(1)), since=at)
+def _archive(line: Line, day: date) -> store.Answer:
+    return archive.gather(
+        [line], day, lambda one, at: archive.fetch(one, at + timedelta(1), since=at)
     )[line]
 
 
@@ -184,8 +182,7 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         raise ValueError(f"SYMBOL DAY pairs are asked for, not {names}")
     pairs = zip(names[::2], names[1::2], strict=True)
     asked = [(lines[symbol], date.fromisoformat(day)) for symbol, day in pairs]
-    asks = ordered(_broker(home, now), archived(now.date()))
-    wrote, named = fill(home / keeper.HOT, asked, asks, now.date())
+    wrote, named = fill(home / keeper.HOT, asked, ordered(_broker(home, now), _archive), now.date())
     sys.stdout.write("".join(f"{line}\n" for line in wrote))
     sys.stderr.write("".join(f"NOT FILLED: {line}\n" for line in named))
     return int(bool(named))
