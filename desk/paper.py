@@ -439,6 +439,22 @@ def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
     )
 
 
+def covered(account: Account, contract: object, client: int, held: Iterable[str]) -> Decimal:
+    """THE SHARES ONE SIDE'S STOPS COVER on a contract: what the client id's resting stops to
+    sell (in a state of held) still have to sell, so the other side's uncovered shares are the
+    line's held less this."""
+    states = frozenset(held)
+    return sum(
+        (
+            o.left
+            for o in account.orders
+            if o.contract == contract and o.client == str(client) and o.state in states
+            if (o.action, o.kind) == ("SELL", "STP")
+        ),
+        Decimal(0),
+    )
+
+
 def own(line: Line) -> str:
     """The name a holding of the desk's line goes under (Holding.name): a share or a fund,
     in the line's currency."""
