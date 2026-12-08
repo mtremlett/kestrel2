@@ -3154,7 +3154,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       [start, end] against MIN_BARS' year; the warm-up may come from before the window. Gate, written first: a
       planted 8-week window on a 2,000-bar line raises TooYoung, a full window is judged as before
       {id: rungs-window-too-young; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_whose_window_holds_too_few_bars_is_too_young_however_long_its_line}
-- [ ] **Faber's reproduction earns bills on cash** (rungs-epon-first's rest, R-RUNGS-57; 804): `reproduce._pound`
+- [x] **Faber's reproduction earns bills on cash** (rungs-epon-first's rest, R-RUNGS-57; 804): `reproduce._pound`
       holds cash at nothing (its docstring says so), but Faber's 42.24% drawdown is met with cash earning bills
       (47.53% at nothing). `Figure` gains `cash: Line | None` beside `warm`, read through the one door
       (`bills.RATE_LINE`). Gate, written first: a planted monthly rate line grows a pound out of the market by each
