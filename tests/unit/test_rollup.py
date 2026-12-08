@@ -57,6 +57,14 @@ def test_no_bar_crosses_the_session_break() -> None:
     assert rollup("LSE", [minute(-5), minute(600)], "5m") == []  # before the open, after the close
 
 
+def test_a_base_timeframe_the_store_does_not_know_is_refused_never_read_as_one_minute_bars() -> (
+    None
+):
+    for base, timeframe in (("1d", "5m"), ("30s", "5m"), ("5min", "15m"), ("1m", "3m")):
+        with pytest.raises(ValueError, match=f"{timeframe} bars cannot be built from {base}"):
+            rollup("LSE", [minute(n) for n in range(10)], timeframe, base)
+
+
 def test_two_hour_bars_roll_from_the_hour_inside_the_session() -> None:
     hours = [minute(60 * h, 100 + h) for h in range(10)]  # one bar an hour, 1h bars
     two = rollup("LSE", hours, "2h", base="1h")  # 08:00 to 17:00 held, the close 16:30
