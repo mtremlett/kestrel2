@@ -1750,7 +1750,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
       orders split (chat 507, 8 Dec: its `after: money-split-orders` dropped, the two share no file). Gate: the book's
-      fills live in their own module
+      fills live in their own module. Its 18:14 8 Dec run worked money-heat-cap's old branch, never this box (O402), so it
+      was set aside on no run of its own (O401)
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
