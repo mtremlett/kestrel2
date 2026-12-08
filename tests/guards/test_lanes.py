@@ -4,23 +4,23 @@ these refuse it in the check, on GitHub, before anything merges:
 
 - a lane's branch (named `lane/<lane>-...` by the runner: money, paper, data, grid,
   rungs) may change only its own lane's files (its decisions in `docs/lanes/<lane>.md`
-  among them), the shared documents, and add its own modules to its own manifest file,
-  `manifest/<lane>.toml`, or remove the line of one it owned on main (folding it away,
-  R-RUNGS-29); `manifest.toml` itself and another lane's file are refused; a branch
-  naming a lane the manifest does not know fails;
+  among them), its decisions in `docs/DECISIONS.md`, and add its own modules to its own
+  manifest file, `manifest/<lane>.toml`, or remove the line of one it owned on main (folding
+  it away, R-RUNGS-29); `manifest.toml` itself and another lane's file are refused; a
+  branch naming a lane the manifest does not know fails;
 - no branch grows `desk/` and `lab/` together by more than 300 lines in one change;
-- up to twelve sessions run at once, so each lane session holds a claim: the files it
-  may change, given it by the runner and written in its pull request as `Claim: ...`.
-  The check reads the claim from the pull request on GitHub, or from KESTREL_CLAIM on
-  the PC, and refuses a change outside it. A lane's pull request without one fails;
+- each lane runs one session, one card at a time (`BUDGET.json`, never rising), so a session
+  may change any file its lane owns: the lane wall is the gate, and no card's file list is.
+  The per-card claim, guessed before the work was read, stopped about 22% of runs (8 Dec);
+- a lane's pull request holds code and tests only: the plan, the status and the scoreboard
+  are written by the runner alone (its `runner/` branches, and a seat's `coord/` or `ops/`),
+  which ticks a box when its check passes on main, so no two landings edit one document;
 - every `{id: ...; files: ...; after: ...; waits: ...; check: ...}` note on a book's box
   parses, its id is unique, each `after` names a box that exists, and each `waits` is a
   request number, a date or `operator`, so the runner can hand boxes out and hold back the
-  rest; every open box of a lane's book names its `check:`, the test that proves it, and
-  only files its own lane may change, never a hub (the manifest, STATUS, PLAN), and no file
-  is named by more of a lane's open boxes than the lane has slots (`BUDGET.json`).
+  rest; every open box of a lane's book names its `check:`, the test that proves it.
 
-Ruled 13 November 2026 (docs/DECISIONS.md).
+Ruled 13 November 2026; the one-card setup, his go, 8 December 2026 (docs/DECISIONS.md).
 """
 
 from __future__ import annotations
@@ -31,7 +31,6 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections import Counter
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -40,11 +39,11 @@ from test_guards import _budget, manifest
 ROOT = Path(__file__).resolve().parents[2]
 LANE_BRANCH = re.compile(r"lane/([a-z]+)-")  #: every lane branch; an unknown lane fails
 MODULE = re.compile(r'"([^"]+)" = ".*"')
-#: Every lane writes in its own part of these (docs/PLAN.md says which part).
-SHARED = ("docs/STATUS.md", "docs/PLAN.md", "docs/SCOREBOARD.md", "docs/DECISIONS.md")
+#: The runner's documents: it ticks a box when its check passes on main, and no lane writes them.
+LEDGERS = ("docs/PLAN.md", "docs/STATUS.md", "docs/SCOREBOARD.md")
+#: Whose a ledger is, is not the lane wall's question; every lane writes its decisions here.
+SHARED = (*LEDGERS, "docs/DECISIONS.md")
 MAX_NET_PRODUCT_LINES = 300
-CLAIM_LINE = re.compile(r"^Claim:[ \t]*(.+?)[ \t]*\r?$", re.MULTILINE)
-WHOLE_LANE = "*"  #: a claim of every file the lane owns: its serial work
 NOTE = re.compile(r"\{((?:id|files|after|waits|check):[^{}]*)\}")
 KEYS = ("id", "files", "after", "waits", "check")
 ID = re.compile(r"[a-z]+-[a-z0-9-]+")
@@ -58,10 +57,6 @@ ITEM = re.compile(r"^([ \t]*)- \[([ x])\] (.*(?:\n[ \t]+(?!- \[)\S.*)*)", re.MUL
 CHECK = re.compile(r"tests/[a-z0-9_/]+\.py::test_[a-z0-9_]+|drives:drive_[a-z0-9_]+\.py")
 RUNNER = "runner"  #: the lane whose boxes change the runner, never a file of this repository
 OUTSIDE = ("runner:", "drives:")  #: a RUNNER box's files: the runner's repository and its drives
-#: never in a box's files: a lane never changes manifest.toml, its own manifest file is its own
-#: outside any claim, and the train folds the documents, so naming one only queues boxes (G30);
-#: and a new rung is its own file found by the registry, so no card claims lab/ladder.py (G34)
-HUBS = ("manifest.toml", "manifest/*.toml", "docs/STATUS.md", "docs/PLAN.md", "lab/ladder.py")
 
 
 def _git(*args: str) -> str:
@@ -143,7 +138,7 @@ def test_a_lane_changes_only_its_own_files() -> None:
     )
     assert not foreign, (
         f"the {lane[1]} lane may not change {foreign}: another lane's, or no lane's "
-        "(docs/PLAN.md). Write the need in your lane's section of docs/STATUS.md instead."
+        "(manifest/). Say the need in your pull request's description instead."
     )
     if fragment in _changes():
         wrong = _module_lines_only(fragment, base)
@@ -164,52 +159,36 @@ def test_no_change_grows_the_product_by_more_than_300_lines() -> None:
     )
 
 
-def _claim() -> list[str] | None:
-    """The session's claim: from its pull request on GitHub (a pull_request event), from
-    KESTREL_CLAIM on the PC; None where there is none to read (a push, a session the
-    operator runs). A pull request with no claim, or two, fails."""
-    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
-        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        lines = CLAIM_LINE.findall(event["pull_request"].get("body") or "")
-        assert (
-            len(lines) == 1
-        ), f"a lane's pull request carries exactly one 'Claim: ...' line; it has {len(lines)}"
-        text = lines[0]
-    elif os.environ.get("KESTREL_CLAIM", "").strip():
-        text = os.environ["KESTREL_CLAIM"]
-        named = ROOT / ".claim"  # a '*' session names its files here; the runner is its last writer
-        if WHOLE_LANE in [part.strip() for part in text.split(",")] and named.exists():
-            text = ",".join(
-                [p for p in text.split(",") if p.strip() != WHOLE_LANE]
-                + named.read_text(encoding="utf-8").splitlines()
-            )
-    else:
-        return None
-    return [part.strip() for part in text.split(",") if part.strip()]
+def test_a_lane_pull_request_changes_no_plan_status_or_scoreboard() -> None:
+    """EVERY LANDING EDITED ONE FILE (his go, 8 Dec: up to 44 pull requests queued, every one
+    editing docs/PLAN.md, so each landing made the rest stale). A lane's pull request holds
+    code and tests only; its description's `Ticks:` line names its box, and the runner ticks it
+    when its check passes on main. A seat's branch (`coord/`, `ops/`) and the runner's own
+    (`runner/`) are no lane's, and write the ledgers."""
+    branch = _branch()
+    if LANE_BRANCH.match(branch) is None:
+        return
+    ledgers = sorted(path for path in _changes() if path in LEDGERS)
+    assert not ledgers, (
+        f"the lane branch {branch} changes {ledgers}: the runner alone writes them. Put "
+        "`Ticks: <box id>` and what you found and did not fix in the pull request's description."
+    )
 
 
-def test_a_lane_changes_only_what_it_claimed() -> None:
-    """SPRAWL, inside a lane. Up to twelve sessions run at once; two that edit the same
-    file collide. The runner gives each session a claim that overlaps no running one,
-    and this refuses any change outside it ('*' is the lane's own files, one at a time)."""
-    lane = LANE_BRANCH.match(_branch())
-    if lane is None:
-        return
-    claim = _claim()
-    if claim is None:
-        return
-    owned = _owned(lane[1])
-    patterns = [p for part in claim for p in (owned if part == WHOLE_LANE else [part])]
-    outside = sorted(
-        path
-        for path in _changes()
-        if path != f"manifest/{lane[1]}.toml" and not any(fnmatch(path, p) for p in patterns)
-    )
-    assert not outside, (
-        f"the {lane[1]} lane's session claimed {claim} and may not change {outside}. "
-        "Put the narrative, ticks and requests in the pull request's description: the "
-        "lane's scribe folds them into the shared documents."
-    )
+def test_each_lane_runs_one_session() -> None:
+    """ONE CARD AT A TIME PER LANE (his go, 8 Dec: about 1 session in 3 landed, with up to
+    twelve at once). A lane starts its next box when its last is on main, so its sessions
+    never meet in a file and need no claim. Every lane's slots in BUDGET.json are one, and
+    none rises against main: a second session in a lane is a loosened guard, his alone."""
+    slots: dict[str, int] = _budget()["slots_per_lane"]
+    lanes = sorted(manifest()["lanes"])
+    assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    was: dict[str, int] = json.loads(_git("show", f"{base}:BUDGET.json"))["slots_per_lane"]
+    risen = {lane: (was[lane], n) for lane, n in slots.items() if n > was.get(lane, n)}
+    assert not risen, f"a lane's slots rose against main (main, now): {risen}. They only fall."
+    many = {lane: n for lane, n in slots.items() if n != 1}
+    assert not many, f"each lane runs one session, one card at a time (BUDGET.json): {many}"
 
 
 def _notes(plan: str) -> list[dict[str, list[str]]]:
@@ -427,58 +406,4 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
     assert not met, (
         f"boxes opened already met on main: {met}. Tick a met box instead; an open box's "
         "check names the test its work will make pass."
-    )
-
-
-def _overlap(path: str, pattern: str) -> bool:
-    """Whether a named path or glob and an owned path or glob can name one file."""
-    return fnmatch(path, pattern) or fnmatch(pattern, path)
-
-
-def test_an_open_box_names_only_files_its_lane_may_change() -> None:
-    """A BOX THAT CANNOT LAND (the box is the card, design item 3). A lane session changes only
-    its own lane's files, so a box naming another lane's file is handed out, built, and refused
-    by `test_a_lane_changes_only_its_own_files`, or drifts outside its claim (failure patterns 12
-    and 21). Work another lane must do is a box in that lane's book; this box goes `after:` it."""
-    lanes = sorted(manifest()["lanes"])
-    owned = {lane: _owned(lane) for lane in lanes}
-    foreign = []
-    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
-        for text in boxes:
-            fields = _box_fields(text)
-            for path in fields.get("files", []):
-                if any(_overlap(path, p) for p in owned[lane]):
-                    continue
-                others = [
-                    o for o in lanes if o != lane and any(_overlap(path, p) for p in owned[o])
-                ]
-                if others:
-                    foreign.append(f"{lane}: {fields['id'][0]} names {path} ({others[0]}'s)")
-    assert not foreign, (
-        f"open boxes name files another lane owns, so their sessions can never land: {foreign}. "
-        "Give that part its own box in the owning lane's book, and this box `after:` it."
-    )
-
-
-def test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots() -> None:
-    """HUB FILES QUEUE EVERY BOX BEHIND ONE CLAIM (G30, his 26 Nov 'can we mechanically never
-    forget?'; design item 4). Two sessions never hold one file, so a file in more of a lane's
-    open boxes than the lane has slots leaves slots idle behind it (manifest.toml was in 56 cards
-    on 26 Nov). Such a file is split, or its boxes are; a hub is never named at all."""
-    slots: dict[str, int] = _budget()["slots_per_lane"]
-    tracked = _git("ls-files").splitlines()
-    hubs, crowded = [], []
-    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
-        assert lane in slots, f"BUDGET.json's slots_per_lane has no {lane!r}: {sorted(slots)}"
-        named: Counter[str] = Counter()
-        for text in boxes:
-            fields = _box_fields(text)
-            files = fields.get("files", [])
-            hubs += [f"{fields['id'][0]}: {p}" for p in files if any(fnmatch(p, h) for h in HUBS)]
-            named.update({t for p in files for t in [t for t in tracked if fnmatch(t, p)] or [p]})
-        crowded += [f"{lane}: {f} in {n} boxes" for f, n in named.items() if n > slots[lane]]
-    assert not hubs, f"open boxes name hub files, which no box claims ({HUBS}): {hubs}"
-    assert not crowded, (
-        f"files named by more open boxes than their lane has slots {slots}: {sorted(crowded)}. "
-        "Split the file, or merge or re-scope its boxes."
     )

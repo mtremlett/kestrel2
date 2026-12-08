@@ -42,13 +42,11 @@ a new rule replaces or merges one, or becomes a check. The first desk forgot 56 
 ## A3. Tests — few, strong, about the product
 - One check command runs everything. The hook, GitHub, the demo and the scoreboard all
   use it. There is no other way of verifying.
-- **One gate per principle, all inside that one check, on every change:** PEP-8, strict
-  types, docstrings, KISS (size, complexity), DRY (no duplicate bodies, one home per
-  number), SOLID (module walls, one contract test per interface). Only slow, deep tests
-  run nightly, and a red one is a fault. A principle with no gate is a wish.
-- The test suite is the only verification code. No scaffolding in the tree: no verify,
-  check, smoke, debug or harness scripts, no tests of test helpers. Scaffolding runs from
-  outside the repository, and its OUTPUT is the evidence.
+- **One gate per principle, all inside that one check, on every change:** PEP-8, strict types, docstrings, KISS (size,
+  complexity), DRY (no duplicate bodies, one home per number), SOLID (module walls, one contract test per interface).
+  Only slow, deep tests run nightly, and a red one is a fault. A principle with no gate is a wish.
+- The test suite is the only verification code. No scaffolding in the tree: no verify, check, smoke, debug or harness
+  scripts, no tests of test helpers. Scaffolding runs from outside the repository, and its OUTPUT is the evidence.
 - **Levels.** Scenes end to end in business language; contract tests per component;
   golden files for generated numbers; property tests for invariants. A bug extends the
   contract test of the component it broke — no test-per-bug piles.
@@ -114,13 +112,12 @@ escape hatch is not a guard** (failure pattern 1).
   unchanged. Record what was learned, propose a different approach or ask.
 - **A passing scene fails: stop everything else and restore it.** If one attempt does not
   fix it, revert the commit that broke it. Never repair forward on a broken tree.
-- The change grows beyond the plan — more files, more special cases, the size cap
-  exceeded: stop and re-plan.
+- The change grows beyond the plan — more files, more special cases, the size cap exceeded: stop and re-plan.
 - Ambiguous requirements are decided by rule and his rulings, recorded with the options;
   only his hard lines (`CLAUDE.md`) wait for him.
 - You cannot explain why something works or fails: do not edit. Investigate.
 - One objective per session. Do only what the task asks; log anything else under "found,
-  not fixed" in `docs/STATUS.md`. Never mix a behaviour change and restructuring.
+  not fixed" in `docs/STATUS.md` (a lane: in its PR). Never mix a behaviour change and restructuring.
 
 # Part B — the trading desk
 ## B1. Safety
@@ -185,16 +182,19 @@ Every rule names its check. A lesson is done only when its gate exists; owed gat
   driven stale and current; the deny hook, `hooks/guard.py` in the notes (built 22 Nov).
 - **One outcome number** and four FLOW alarms (`CLAUDE.md`), each read from one function by the Telegram, STATUS
   and SCOREBOARD; a fifth alarm replaces one. Check: the runner's hourly table; `drive_flow` and the shared function OWED.
-- **One session takes one box to landed** (his 4 Dec): it waits for GitHub's check, fixes its own red,
-  ticks its own box in its PR; no carry, no scribe, no 'Remains:' part-landing: a box is cut to what one session
-  lands, its claim to that session's files (pattern 21); a box handed twice with no new green test is set
-  aside; READY comes from the plan's boxes, files free; every open box names its `check:`. Check: `test_lanes.py`,
+- **One session takes one box to landed** (his 4 Dec), one session per lane, its next box when its last is on main
+  (his go, 8 Dec): it waits for GitHub's check and fixes its own red; its PR is code and tests only with a `Ticks:`
+  line, and the runner ticks the box when its check passes on main; no carry, no scribe, no 'Remains:' part-landing: a
+  box is cut to what one session lands, in any file its lane owns (pattern 21); a box handed twice with no new green
+  test is set aside; READY comes from the plan's boxes; every open box names its `check:`. Check: `test_lanes.py`,
   `drive_fastcheck`, `drive_k1`; the runner's pre-flight, endings and set-aside drives, OWED.
 - **Nothing waits on a person** (his 8 Dec). A wait lives only on its card (`waits:`) and an event lifts it: no
   hold by date or by hand beside it. A returned PR is its lane's first work, never parked; every landed desk/ or
   lab/ change gets a blind review. Check: `test_lanes.py` (the wait's words), `drive_reviewcarry`; `drive_flow` OWED.
-- **Subtract first.** The runner, notes, drives and seats only shrink unless he rules; a review ends in
-  deletions and failing checks, never in new cards. Check: RUNNER_BUDGET only down; the notes OWED.
+- **Subtract first.** The runner, notes, drives and seats only shrink unless he rules, and the runner changes once a day,
+  in one batch (`drive_flow`, OWED); a review ends in deletions and failing checks, never in new cards. A finding made
+  while building is one line under found, not fixed, never a new card; a new card only for an uncarded requirement or a
+  fault that stops trading (check: max_open_plan_boxes only falls). Check: RUNNER_BUDGET only down; the notes OWED.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
   when no line covers it. Short leash (Karpathy): small steps, each verified; at 70% a seat writes, starts its own
   successor session (never a scheduled task), then ends. Check: the hourly wake names a stream with no LIVE builder.
