@@ -315,14 +315,17 @@ def test_constants_with_two_homes_never_rise() -> None:
 
 #: a ticked box of docs/PLAN.md, up to the next box or heading; its id from its braces
 TICKED = re.compile(r"^- \[x\] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
+#: an open box of docs/PLAN.md, read the same way
+OPEN = re.compile(r"^- \[ \] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
 BOX_ID = re.compile(r"\{id: ([a-z0-9-]+)")
 
 
-def _ticked_with_remains(plan: str) -> list[str]:
-    """The ticked boxes whose note still says what remains: a tick its check did not earn."""
+def _ticked_with_remains(plan: str, boxes: re.Pattern[str] = TICKED) -> list[str]:
+    """The ticked boxes whose note still says what remains: a tick its check did not earn.
+    With `boxes=OPEN`, the open ones: work that is no box, so no session is ever handed it."""
     return [
         m.group(1) if (m := BOX_ID.search(box)) else box[:60]
-        for box in TICKED.findall(plan)
+        for box in boxes.findall(plan)
         if "Remains:" in box
     ]
 
@@ -337,6 +340,22 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
         _ticked_with_remains(_git("show", f"{_base()}:docs/PLAN.md")),
         _ticked_with_remains((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")),
         "Leave the box unticked until its check passes, or finish what remains and drop the line.",
+    )
+
+
+def test_open_boxes_that_say_remains_never_rise() -> None:
+    """NOT ENOUGH CARDS, at its source (8 December: every lane at 0 READY with 74 boxes open).
+    A box is handed out only while its check fails and ticked only when its note says nothing
+    remains, so an open box whose check passes and whose note says what remains is neither:
+    its remainder is prose no session is ever handed (money-time-gaps, 163 set-aside lines;
+    rungs-faults-not-answers shut since 28 November, two boxes waiting after it). What remains
+    is its own box with its own failing check. A change may card a remainder; never add one."""
+    _never_rise(
+        "open boxes in docs/PLAN.md whose note says Remains:",
+        _ticked_with_remains(_git("show", f"{_base()}:docs/PLAN.md"), OPEN),
+        _ticked_with_remains((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"), OPEN),
+        "Give what remains its own box in the lane's book, with its files and a check that "
+        "fails on main, and drop the line; the runner then ticks this box when its check passes.",
     )
 
 
