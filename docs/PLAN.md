@@ -738,7 +738,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       afterwards. Gate, written first: a planted corrupted page is named RED
       {id: data-checksums-whole; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_corrupted_price_database_is_named_red_by_the_whole_check}
 
-- [ ] **A stale store names the sessions it lacks** (found 7 Dec, chat 507): `keeper.saved` raises `Stale` with words only,
+- [x] **A stale store names the sessions it lacks** (found 7 Dec, chat 507): `keeper.saved` raises `Stale` with words only,
       so a caller cannot tell 'the session that closed minutes ago is not readied yet' from a real hole. `Stale` carries
       the sessions missing, typed (`venues.sessions` from its last ready to the day), its words unchanged. Gate written first.
       Why (desk-day 21:39 7 Dec FAILED 'Stale: AAPL: no US bars before 2026-12-08 are held: last readied for 2026-12-07',
