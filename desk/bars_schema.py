@@ -59,11 +59,27 @@ SCHEMA = (
     " replaced_by TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS withdrawn (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT"
     " NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, at)) WITHOUT ROWID",
+    # the short database's days a writer changed, each re-stamped at its every change (the
+    # stamp only rises), and the long one's stamp of each day as the roll last copied it
+    "CREATE TABLE IF NOT EXISTS changed (stamp INTEGER PRIMARY KEY AUTOINCREMENT, venue TEXT NOT"
+    " NULL, symbol TEXT NOT NULL, span TEXT NOT NULL, day INTEGER NOT NULL,"
+    " UNIQUE (venue, symbol, span, day))",
+    "CREATE INDEX IF NOT EXISTS changed_day ON changed (day)",  # a round's week, never all marks
+    "CREATE TABLE IF NOT EXISTS rolled (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT NOT"
+    " NULL, day INTEGER NOT NULL, stamp INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, day))"
+    " WITHOUT ROWID",
 )
 #: A store made before sources were kept: every bar in it came from the archive.
 SOURCED = f"ALTER TABLE bar ADD COLUMN source TEXT NOT NULL DEFAULT '{Source.ARCHIVE.value}'"
 MADE = "SELECT 1 FROM sqlite_master WHERE name = 'held'"
 HOLD = "INSERT OR IGNORE INTO held VALUES (?, ?, ?)"
+MARKED = "SELECT 1 FROM sqlite_master WHERE name = 'changed'"
+#: each day a short database made before its days were marked holds, marked once when it gains them
+MARK_ALL = (
+    "INSERT INTO changed (venue, symbol, span, day)"
+    " SELECT DISTINCT venue, symbol, span, at / 86400 FROM bar"
+)
+MARK = "REPLACE INTO changed (venue, symbol, span, day) VALUES (?, ?, ?, ?)"  #: a new stamp
 HELD = "SELECT 1 FROM held WHERE venue = ? AND symbol = ? AND span = ?"
 ADD = "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 PUT, FILL = (ADD.replace("INSERT", f"INSERT OR {then}") for then in ("REPLACE", "IGNORE"))

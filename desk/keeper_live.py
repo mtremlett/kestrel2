@@ -10,6 +10,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import archive, bars, live, venues
 from desk.bars import Five
@@ -205,38 +206,74 @@ def streamed_round(
     return words, len(mine), refusals
 
 
-NEW = (  #: every span the short database holds, its bars from a moment on that the long one lacks;
-    # CROSS JOIN fixes the order: held lines first, each searched by key (unfixed, it scanned all)
-    "SELECT b.* FROM hot.held h CROSS JOIN hot.bar b ON b.venue = h.venue AND b.symbol = h.symbol"
-    " AND b.span = h.span AND b.at >= ? WHERE NOT EXISTS (SELECT 1 FROM main.bar d WHERE"
+NEW = (  #: each changed day's bars from a moment on that the long one lacks, every span the short
+    # database holds; CROSS JOIN fixes the order: each changed day's bars searched by key, never
+    # a scan (4 Dec), and never a day at the stamp the long one rolled (#3602)
+    "SELECT b.* FROM hot.changed c CROSS JOIN hot.bar b ON b.venue = c.venue"
+    " AND b.symbol = c.symbol AND b.span = c.span AND b.at >= c.day * 86400"
+    " AND b.at < c.day * 86400 + 86400 AND b.at >= ?1 WHERE c.day >= ?1 / 86400 AND"
+    " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
+    " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
+    " AND NOT EXISTS (SELECT 1 FROM main.bar d WHERE"
     " d.venue = b.venue AND d.symbol = b.symbol AND d.span = b.span AND d.at = b.at AND"
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
     " (b.open, b.high, b.low, b.close, b.volume, b.source))"
 )
+DUE = (  #: the changed days a roll from a moment copies whole, each with the stamp it rolls
+    "SELECT c.venue, c.symbol, c.span, c.day, c.stamp FROM hot.changed c"
+    " WHERE c.day >= (? + 86399) / 86400 AND"  # a day begun at or after the moment
+    " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
+    " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
+)
+ROLLED = "REPLACE INTO rolled VALUES (?, ?, ?, ?, ?)"  #: each day at the stamp it was read
+LOCK = "DELETE FROM main.rolled WHERE 0"  #: writes nothing, takes the long database's lock
 NEW_HELD = (
     "SELECT h.* FROM hot.held h WHERE NOT EXISTS (SELECT 1 FROM main.held d WHERE"
     " d.venue = h.venue AND d.symbol = h.symbol AND d.span = h.span)"
 )
 
 
+def _found(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], list[Any]]:
+    """The changed days a roll from start marks rolled, their bars the long database lacks, and
+    the lines and spans it never held."""
+    return (
+        dst.execute(DUE, (start,)).fetchall(),
+        dst.execute(NEW, (start,)).fetchall(),
+        dst.execute(NEW_HELD).fetchall(),
+    )
+
+
 def roll(hot: Path, since: datetime = EPOCH) -> str:
-    """The short database's bars of every span it holds, from since (all, by default: the nightly
-    `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing changed,
-    into the long one, which keeps every timeframe; in words. Only a bar the long one lacks or
-    holds differently is written, so its lock is taken for what is new, never for the week (the
-    greenkeeper writes it all day: O205). No list of spans is kept here (failure pattern 18)."""
+    """The short database's bars of every span it holds, from since (every day by default: the
+    nightly `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing
+    changed, into the long one, which keeps every timeframe; in words. Only a day the writer
+    changed since its last roll is read (bars.Round._landed marks it), and of it only a bar the
+    long one lacks or holds differently is written. It looks first without the long one's lock,
+    so a roll with nothing new never waits (the greenkeeper writes it all day: O205), then reads
+    again under it, so two rolls never cross (a bar's older value kept with its newer stamp); a
+    day begun before since is read, never marked rolled. No list of spans is kept here (failure
+    pattern 18)."""
     if not hot.is_file():
         raise FileNotFoundError(f"{hot}: no live day to roll")
-    with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=bars.WAIT)) as dst:
+    long = bars.files(hot)[bars.DAILY]
+    for file in (hot, long):  # each gains any newer table; the short one, its days marked
+        with closing(bars.opened(file)):
+            pass
+    rows: list[Any] = []
+    with closing(sqlite3.connect(long, timeout=bars.WAIT)) as dst:
         if dst.execute(bars.MADE).fetchone() is None:  # a first roll makes the long database
             with dst:
                 for table in bars.SCHEMA:
                     dst.execute(table)
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
-        rows = dst.execute(NEW, (int((since - EPOCH).total_seconds()),)).fetchall()
-        held = dst.execute(NEW_HELD).fetchall()
-        if rows or held:
+        start = int((since - EPOCH).total_seconds())
+        new = (dst.execute(q, (start,)).fetchone() for q in (DUE, NEW))
+        if any(new) or dst.execute(NEW_HELD).fetchone():
+            dst.execute("BEGIN")
             with dst:
+                dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE would take the short one's
+                due, rows, held = _found(dst, start)  # one moment of both databases
                 dst.executemany(bars.HOLD, held)
                 dst.executemany(bars.PUT, rows)
+                dst.executemany(ROLLED, due)
     return f"roll: {len(rows)} bars of the live store copied to the long database"

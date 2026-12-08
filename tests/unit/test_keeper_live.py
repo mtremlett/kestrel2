@@ -116,3 +116,29 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
     for wait, held in ((keeper_live.STRAGGLE - timedelta(seconds=1), 0), (keeper_live.STRAGGLE, 1)):
         keeper_live.streamed_round(hot, [us], close + wait, stream)
         assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held
+
+
+def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: Path) -> None:
+    """#3602 dropped two bars: one written 59 days back after the last roll (the daily audit) and
+    a filled recent hole. The writer marks each day it changed; `--roll` copies those days alone:
+    both reach the long database, and a day untouched since the last roll is never read again."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    line, long = Line("BBB", "LSE", "GBP", 1), bars.files(tmp_path / keeper.HOT)[bars.DAILY]
+    hole, back, step = now - timedelta(days=1), now - timedelta(days=59), timedelta(minutes=5)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [Five(at, price, price, price, price, 1) for at in (now, hole + step)])
+    assert keeper_live.roll(hot).startswith("roll: 2 bars")
+    with closing(sqlite3.connect(long)) as gone, gone:  # the long one loses an untouched day's bar
+        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(now),))
+    with bars.writing(hot, Source.BACKFILL) as kept:  # the hole filled, the audit's old bar
+        kept.five(line, [Five(at, price, price, price, price, 1) for at in (hole, back)])
+    assert keeper_live.roll(hot).startswith("roll: 2 bars")
+    held = [b.start for b in bars.five(long, line, back, now + timedelta(1))]
+    assert held == [back, hole, hole + step]  # `now`'s day was never read again
+    assert keeper_live.roll(hot).startswith("roll: 0 bars")
+    with closing(sqlite3.connect(hot)) as old, old:  # a short database made before its marks
+        old.execute("DROP TABLE changed")
+    with closing(sqlite3.connect(long)) as gone, gone:  # and a long one made before them
+        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(back),))
+        gone.execute("DROP TABLE rolled")
+    assert keeper_live.roll(hot).startswith("roll: 2 bars")  # each day it holds marked once
