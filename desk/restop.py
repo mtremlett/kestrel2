@@ -235,9 +235,10 @@ def move(
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
     symbol, with the new level. A level already kept is not sent again, so a step run twice
-    moves nothing. The stop moved is the side's of the buy (zoo or desk). A line whose side
-    rests no stop of its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's
-    list (day._bare), and every other line still moves. A desk buy's stop also ratchets to the
+    moves nothing. The stop moved is the side's of the buy (zoo or desk). A held line not in
+    `lines` is one fault on the round's answers (_unlisted); a line whose side rests no stop of
+    its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's list (day._bare);
+    either way every other line still moves. A desk buy's stop also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
     too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
     profit in thirds (_profits), its sales dated the session `day` it was decided on, a
@@ -247,7 +248,8 @@ def move(
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
-    named, held = {line.symbol: line for line in lines}, _newest(root)
+    named, newest = {line.symbol: line for line in lines}, _newest(root)
+    held = {symbol: buy for symbol, buy in newest.items() if symbol in named}
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {s: h for s, h in held.items() if s not in due or due[s][2]})
@@ -258,4 +260,17 @@ def move(
         if round_ is None or day is None:
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
         _profits(root, broker, held, named, bars, settings, round_, day, tell)
+    _unlisted(round_, {s: buy[0] for s, buy in newest.items() if s not in named})
     return moved
+
+
+def _unlisted(round_: list[book.Sent] | None, unlisted: Mapping[str, str]) -> None:
+    """A held line the list no longer names (pattern 20): one fault on the round's answers, by its
+    newest buy's stop, named once however often the step runs; its stop is left where the broker
+    holds it. With no round to name it in, it is said by name (the other stops already moved)."""
+    for symbol, order_id in unlisted.items():
+        words = f"{symbol}: held but no longer in LINES: its stop left where the broker holds it"
+        if round_ is None:
+            raise ValueError(f"restop.move: {words}, and no round's answers to name it in")
+        if all(sent.order_id != f"{order_id}-stop" for sent in round_):
+            round_.append(book.Sent(f"{order_id}-stop", 0, words, Blocker.UNREAD))
