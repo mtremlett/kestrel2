@@ -34,11 +34,11 @@ make Connors' 153 trades; unwarmed, 140 (4 Dec).
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
-period, out of the market earning nothing, or where the author's cash earned bills (Faber's,
-R-RUNGS-57) a twelfth of each month's rate a month, read from the one bills line (`lab/bills.py`)
-that the figure names as its CASH. A month's bar is its last close: a line of monthly averages,
-as Shiller's is, is not an author's month-end market, and falls 47.5% under Faber's rule where
-his month-end closes fall 42.2%.
+period, out of the market earning nothing, or where a figure names the one bills line
+(`lab/bills.py`) as its CASH (Faber's cash earned bills, R-RUNGS-57), a
+twelfth of each month's rate for each month held, each day its share. A month's bar is its last
+close: a line of monthly averages, as Shiller's is, is not an author's month-end market, and falls
+47.5% under Faber's rule where his month-end closes fall 42.2%.
 
 NOTHING IS CALLED A REPRODUCTION THAT COULD NOT BE ONE. Refused loudly: bars that miss a
 session, or hold a bar on a day that is none, from the first bar the rule is shown to the
@@ -258,7 +258,7 @@ def reproduce(
             Measure.NET_POINTS: sum((sold - bought for _, bought, _, sold in fills), Decimal(0)),
         }
         if any(stated.measure in _POUND for stated in figure.stated):
-            made |= _pound(fills, read, figure.start, rates)
+            made |= _pound(fills, read, figure, rates)
     found = tuple(Found(stated, made[stated.measure]) for stated in figure.stated)
     return Reproduction(figure, record.key.rung(__name__), found)
 
@@ -296,7 +296,10 @@ def _rates(figure: Figure, cash: Sequence[Bar]) -> Mapping[date, Decimal] | None
     if (figure.cash is None) != (not cash):
         named = "no cash line" if figure.cash is None else f"cash line {figure.cash.symbol}"
         raise ValueError(f"{figure.source}: {named}, and {len(cash)} cash bars handed")
-    return {bar.day: bar.close for bar in cash} if cash else None
+    rates = {bar.day: bar.close for bar in cash}
+    if len(rates) != len(cash):
+        raise ValueError(f"{figure.source}: the bills line holds a month twice")
+    return rates or None
 
 
 def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequence[Bar]:
@@ -343,18 +346,23 @@ def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Le
 
 
 def _pound(
-    fills: Sequence[_Legs], read: Sequence[Bar], start: date, rates: Mapping[date, Decimal] | None
+    fills: Sequence[_Legs],
+    read: Sequence[Bar],
+    figure: Figure,
+    rates: Mapping[date, Decimal] | None,
 ) -> dict[Measure, Decimal]:
     """One pound through the counted trades, marked at each close from the period's first bar,
     out of the market from a close to the next earning the bills' rates if any are given:
     compounded a year, its deepest fall from a high, and the share of closes it was in."""
-    first = next(n for n, bar in enumerate(read) if bar.day >= start)
+    first = next(n for n, bar in enumerate(read) if bar.day >= figure.start)
+    #: the day each close was made: a month's bar, dated its first day, closes on its last
+    closed = [_month_end(bar.day) if figure.monthly else bar.day for bar in read]
     level, peak, deepest, held = Decimal(1), Decimal(1), Decimal(0), 0
     trades = iter(sorted(fills))
     trade = next(trades, None)
     for n in range(first, len(read)):
         if rates is not None and n > first and (trade is None or trade[0] >= n):
-            level *= 1 + _bills(read[n - 1].day, read[n].day, rates)
+            level *= 1 + _bills(closed[n - 1], closed[n], rates)
         mark = level
         while trade is not None and trade[0] <= n:
             _, paid, sold, got = trade
@@ -374,17 +382,23 @@ def _pound(
 
 
 def _bills(since: date, until: date, rates: Mapping[date, Decimal]) -> Decimal:
-    """What a pound in bills earns from one close to the next, as an author's monthly bills pay:
-    each day its share of a twelfth of its month's rate, so a whole month earns that twelfth.
-    A month the bills line lacks is refused by its name, never taken as nothing."""
+    """What a pound in bills earns from one close's day to the next's, as an author's monthly
+    bills pay: each day after the first close, to the second's, its share of a twelfth of its own
+    month's rate, so a whole month held earns that twelfth. A month the bills line lacks is
+    refused by its name, never taken as nothing."""
     earned = Decimal(0)
-    for n in range((until - since).days):
+    for n in range(1, (until - since).days + 1):
         day = since + timedelta(n)
         rate = rates.get(day.replace(day=1))
         if rate is None:
             raise ValueError(f"the bills line holds no rate for {day:%B %Y}")
         earned += rate / 1200 / monthrange(day.year, day.month)[1]
     return earned
+
+
+def _month_end(day: date) -> date:
+    """The last day of the day's month."""
+    return day.replace(day=monthrange(day.year, day.month)[1])
 
 
 def settled(strategy: str, made: Sequence[Reproduction]) -> tuple[Reproduction, ...]:

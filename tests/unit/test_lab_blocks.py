@@ -36,6 +36,7 @@ def _fire(name: str, bars: list[tuple[int, int, int]], holding: bool = False, **
 
 
 FLAT = [(11, 9, 10)] * 3
+SQUEEZE, LOOK = [(10, 10, 10)] * 6 + [(11, 11, 11)], {"n": 5, "look": 2}
 
 
 @pytest.mark.parametrize(
@@ -130,6 +131,9 @@ FLAT = [(11, 9, 10)] * 3
             {"n": 3, "pct": 101},
             "0000",
         ),
+        #: flat, so squeezed; 11 is 2 deviations (0.4) over the 5 closes' 10.2: over 1.5, on 2
+        ("close_over_band_after_squeeze", SQUEEZE, False, {**LOOK, "k": Decimal("1.5")}, "0000001"),
+        ("close_over_band_after_squeeze", SQUEEZE, False, {**LOOK, "k": Decimal(2)}, "0000000"),
         ("no_exit", FLAT, True, {}, "000"),
         ("no_filter", FLAT, False, {}, "111"),
     ],

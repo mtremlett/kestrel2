@@ -100,17 +100,16 @@ def publish(
     day: date,
 ) -> Record:
     """THE DAY'S RECORD, made at its end and kept (records). The book is set against the
-    broker's as it stands when the record is made: lines that differ are named and the
-    profit withheld. Else the profit is what the book gained since the last record that
-    carried one: what it holds at the day's closes, less what that record kept it worth,
-    with the money moved by the fills no such record has counted, after every cost of
-    those fills. So the profits add up to the ledger's, whatever was withheld or learned
-    late. Beside it, over the same days, what the capital would have gained in the
-    yardstick (lines.YARDSTICK, quoted in pounds). Every session from the ledger's first
-    fill has its own record, in order and once (_kept). The halts in force that day are read
-    from their record (halt.on), so the day says so for as long as one is, and what the send
-    path stopped from the morning's list (halt.stopped). A line held with no stop for all its
-    shares goes on the day's list with the stop to put back (_bare)."""
+    broker's as it stands when the record is made: lines that differ are named and the profit
+    withheld, as for a fill owed its rate (day_parts.rate_owed). Else the profit is what the book
+    gained since the last record that carried one: what it holds at the day's closes, less what
+    that record kept it worth, with the money and costs of the fills no such record has counted:
+    the profits add up to the ledger's, whatever was withheld or learned late. Beside it, over the
+    same days, what the capital would have gained in the yardstick (lines.YARDSTICK, in pounds).
+    Every session from the ledger's first fill has its own record, in order and once (_kept). The
+    halts in force that day are read from their record (halt.on), so the day says so for as long
+    as one is, and what the send path stopped from the morning's list (halt.stopped). A line held
+    with no stop for all its shares goes on the day's list with the stop to put back (_bare)."""
     theirs = book.positions(root.parent / BESIDE)  #: conformance's own, as the morning check reads
     book_held, differ, unsure, stops = book.reckon(root, broker, day, theirs)
     kept = _kept(root, archive, day)
@@ -119,12 +118,13 @@ def publish(
     since, opened, counted = next(plain, (start, Decimal(0), 0))
     cash, costs = book.dealt(root, archive, day, since, counted)
     worth, refused = day_money.worth(root, archive, day)
-    unlike, differ = bool(differ), (*differ, *refused)  #: a book unlike the broker's keeps no side
+    owed = day_parts.rate_owed(root, archive, day, since, counted)  #: dealt leaves them out
+    unlike, differ = bool(differ), (*differ, *refused, *owed)  #: unlike the broker's: no side
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
     beside = day_money.beside(root, archive, day, (settings.capital, RISK_FREE))
-    sides = day_parts.sides(root, archive, day, kept, unlike)
+    sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
         day,
         profit,

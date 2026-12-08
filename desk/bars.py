@@ -299,9 +299,10 @@ OFF_IBKR = (
 )
 
 
-def daily(path: Path, line: Line, what: str = READ) -> tuple[Bar, ...]:
-    """A line's whole daily history, oldest first; with UNDER, its days withdrawn instead."""
-    rows = _read(path, line, DAILY, 0, date.max.toordinal() + 1, what)
+def daily(path: Path, line: Line, what: str = READ, since: date = date.min) -> tuple[Bar, ...]:
+    """A line's daily history from since (its whole history unless said), oldest first, only
+    those days read from the store (O359); with UNDER, its days withdrawn instead."""
+    rows = _read(path, line, DAILY, since.toordinal(), date.max.toordinal() + 1, what)
     return tuple(
         Bar(date.fromordinal(at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), volume)
         for at, o, h, lo, c, volume in rows
