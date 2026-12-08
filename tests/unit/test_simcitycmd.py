@@ -212,9 +212,13 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     def dies(*_: object) -> NoReturn:
         raise RuntimeError("planted\nfault")
 
-    monkeypatch.setattr(simcitycmd, "stress", dies)
-    with pytest.raises(RuntimeError, match="planted"):
-        simcitycmd.main(["--full"], env, lambda: NOW)
     died = "RED: SIMCITY DIED, 2025-11-17 22:00 UTC: RuntimeError: planted fault"
+    for home, part, data in ((simcitycmd, "stress", tmp_path), (keeper, "saved", tmp_path / "new")):
+        monkeypatch.setattr(home, part, dies)  #: the store's read: before the folder is made
+        with pytest.raises(RuntimeError, match="planted"):
+            simcitycmd.main(["--full"], {"KESTREL2_DATA": str(data)}, lambda: NOW)
     soaked, last = record.read_text("utf-8").splitlines()[4:]
     assert soaked.startswith("RED: SIMCITY") and "Soak: seeds 100-100." in soaked and last == died
+    assert (tmp_path / "new" / command.ROOT / simcitycmd.DEEP_RECORD).read_text(
+        "utf-8"
+    ) == died + "\n"
