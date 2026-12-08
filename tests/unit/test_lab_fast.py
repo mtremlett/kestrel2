@@ -3,7 +3,9 @@ the golden series, cut short and whole, for each row, or a refusal, never a gues
 
 from __future__ import annotations
 
+import gc
 import tomllib
+import tracemalloc
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -14,12 +16,16 @@ from typing import Any
 import pytest
 from test_strategy import GOLDEN, START, _bars, _jumpy, _walk
 
+from desk.lines import LINES
 from desk.store import Bar
-from lab import blocks, fast, grid, variants
+from lab import blocks, cell, fast, grid, rulebook, variants
+from lab.cell import Cell
 from lab.spec import Spec, SpecRule
 
 #: Either side of the warm-ups, and the middle of a walk.
 CUTS = (0, 1, 2, 9, 10, 11, 19, 20, 21, 99, 100, 101, 199, 200, 201, 777)
+#: What a variant's run of a 2,000-bar line may peak at, whatever the variant count (O360).
+CEILING = 2**20
 #: What the fast engine refuses on the golden series: nothing.
 REFUSED = 0
 
@@ -171,3 +177,20 @@ def test_the_closing_low_and_high_of_n_closes_fire_as_the_desks_blocks() -> None
     for block in ("close_lowest_of", "close_highest_of"):
         desk, found = blocks.BLOCKS[block].make(7), fast.Shared(bars).fires(block, {"n": 7})
         assert found.tolist() == [desk.see(bar, False) for bar in bars] and found.sum() > 50
+
+
+def test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count() -> None:
+    """O360: the plateau runs each variant of a cell's row on the cell's line (`verdict.ready`,
+    `cell.run`): what one builds is let go before the next, so nine peak as one does."""
+    bars, line = _walk(1, 2000), LINES[0]
+    made = variants.variants(rulebook.specs()["connors_rsi2"])
+    cell.run(Cell(made[0].spec.name, line, bars[0].day, bars[-1].day), bars)  # caches filled
+    peaks = []
+    for count in (1, len(made)):
+        tracemalloc.start()
+        for each in made[:count]:
+            cell.run(Cell(each.spec.name, line, bars[0].day, bars[-1].day), bars)
+            gc.collect()  # rulebook.rule's classes are cycles, the collector's to free
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    assert len(made) == 9 and peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
