@@ -3137,7 +3137,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [ ] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
       [overnight_baseline] in lab/catalogue.toml (row 101 of set-catalogue.md, source named), buy every close and
       sell the next open, an always-true entry block in lab/blocks.py and its firing in lab/fast.py only if none
-      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's cell change, R-RUNGS-53); its verdict shows in-sample and out-of-sample side by side, as the control
+      exists (step 1 built, #2523: `every_close` and its firing; the row itself waits on GRID's cell change, R-RUNGS-53; #2725 put an `after_one_night` exit on main, 72541836, which nothing uses: the row sells it by its `overnight` holding, so this box deletes it from both files, answering R-RUNNER-600); its verdict shows in-sample and out-of-sample side by side, as the control
       {id: holding-overnight-row101; after: holding-overnight; waits: R-RUNGS-53; files: lab/catalogue.toml, lab/blocks.py, lab/fast.py, tests/unit/test_lab_catalogue*.py, tests/unit/test_lab_fast*.py; check: tests/unit/test_lab_catalogue.py::test_the_overnight_baseline_buys_every_close_and_holds_one_night}
 - [ ] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
       same holding model: decided before the open on data up to close[t-1], bought at open[t], sold at close[t],
@@ -3443,6 +3443,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
       REST (#3419 landed the THIN half; coordinator 797, 7 Dec): the limit's denominator, capital / holdings in `lab/stress.py`
       `judge`, so a line's gap past its own share can fail; the golden stress row moves, its plain-English reason in DECISIONS (B5).
+      Built as #3533 (coordinator 8 Dec: `lab/stress.py` named in pattern 14, so the churn guard passes): it merges main and
+      takes its own option (b), the desk's decision by his 'the capital it is given': a night's loss counts only below the
+      trade's cost, never open profit given back, so the ladder's planted-edge test (O326) stays INCUBATE, unchanged.
       {id: rungs-stress-bites; files: lab/stress.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; after: rungs-regime-graded; check: tests/unit/test_lab_stress.py::test_the_gap_limit_is_capital_over_holdings_so_a_gap_past_a_lines_share_fails}
 - [x] **A shuffle never run is not a FAIL** (O314): a trial under two trades reads share 1 and is labelled FAIL,
       and the cell takes its lowest hard answer, so 3,182 THIN cells became FAIL; a THIN trial is graded at all; the
