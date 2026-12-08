@@ -630,7 +630,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       (coordinator 803, 7 Dec 20:4x: its keeper step is met, #3283; data-ibkr-streams no longer waits on it. Left
       open for the four iShares funds' ISA status, a lines.py card for the DATA book.)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
-- [ ] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
+- [x] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
       streamed live, 1-minute bars built from quotes, and the polled rates raised from their floors only as far as
       a ramp measured against the paper port (4002) allows, every request counted with its error codes; a pacing
       refusal halves the rate. Measured on a trading day, never guessed. Not on EPON's gate
@@ -1386,7 +1386,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       trades on it; the night's census names the four, RED before their fixes and GREEN after
       Done (#2603): the four data faults are one of `simcity.EVENTS`, so the night lives them and the census names them.
       {id: simcity-data-gaps; files: desk/simcity.py, desk/simcity_incidents.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents*.py; check: tests/unit/test_simcity.py::test_the_nights_events_live_the_four_data_faults}
-- [ ] SimCity's full run outlives its limit (card simcity-full-phase-limit, R-RUNNER-438; coordinator 225, 27 Nov
+- [x] SimCity's full run outlives its limit (card simcity-full-phase-limit, R-RUNNER-438; coordinator 225, 27 Nov
       02:5x: LIMIT is NOT raised, pattern 24): a weekend `desk.simcity --full` ends inside the runner's 6 h and
       SimCity's own phase limit still names a real hang. Time one deep world on #2187's parent and merge, same
       seed and prices; profile one world's own body and fix the biggest cost at its source, or let the limit
@@ -2340,7 +2340,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       does not rise with the variant count (tracemalloc, no wall clock)
       (coordinator 821, Tue 8 Dec 06:2x: #3647 wrote the old gate, green, and found the frame outside the claim: `lab/folds.py` `pool` builds `marked` for EVERY line of the rule at once, a Decimal per day each (clenow_momentum 1,079 lines, connors_rsi2 1,921: about 13 million day entries). Re-claimed there. Stream it: fold year by year, one line's marks at a time (or a running sum per year), the verdict unchanged. Gate, written first: a planted rule of many long lines pools under a named ceiling that does not rise with the line count (tracemalloc, no wall clock), and its Pooled equals the current one on the same fixture. Model: opus.)
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_whatever_its_line_count}
-- [ ] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
+- [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
       A4): the lab stands at 19,985 lines of its 20,000 ceiling, so Faber's figure (#3574, 55 lines, EPON's last piece)
       and the ratio rows (#3500, 41 lines) go red at the train, and every RUNGS box that adds a block is blocked before
       it starts. `lab/regime.py` (186 lines) has had no caller since #3458, and `lab/weather_intraday.py` (218 lines)
@@ -3302,7 +3302,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market
       and the warm line. Gate, written first: a figure naming the bills line, run through `_made` with a
       planted door, is handed that line's bars and earns their rate out of the market
-      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; after: rungs-faber-figure; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
+      Parallel (coordinator 827, 8 Dec 09:5x, chat 507's 'pieces in parallel'): its test plants its own figure naming
+      the bills line, so it needs nothing of rungs-faber-figure's code and shares no file with it: no `after:`
+      {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
 
 ## Phase 5 — the edge
 
