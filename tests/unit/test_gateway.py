@@ -53,6 +53,22 @@ def test_ready_when_it_answers_and_waited_for_in_its_restart(moment: str, restar
 
 
 @pytest.mark.parametrize(
+    ("utc", "uk"),
+    [
+        ("2027-03-28 00:30", "2027-03-28 00:30:00+00:00"),  # its Sunday, before 01:00 UTC
+        ("2027-03-28 01:00", "2027-03-28 02:00:00+01:00"),
+        ("2026-10-25 00:30", "2026-10-25 01:30:00+01:00"),  # summer's last half hour
+        ("2026-10-25 01:00", "2026-10-25 01:00:00+00:00"),
+    ],
+)
+def test_the_gateways_uk_clock_changes_at_one_in_the_morning_utc_as_the_calendars(
+    utc: str, uk: str
+) -> None:
+    # messenger and running time his messages by it: one UK clock, the calendar's
+    assert gateway._uk(_at(utc)).isoformat(" ") == uk
+
+
+@pytest.mark.parametrize(
     ("failure", "saw"),
     [
         (ConnectionRefusedError("[WinError 10061]"), "its port is closed"),
