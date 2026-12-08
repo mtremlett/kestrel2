@@ -66,7 +66,7 @@ def test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set() -> None
     }
 
 
-def test_a_cell_finds_its_market_and_proxy_held_only_among_the_reference_lines(
+def test_the_preflight_finds_a_market_held_only_among_the_reference_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     week, vuag = _bars(SHAPE)[3:7], next(line for line in LINES if line.symbol == "VUAG")
@@ -76,8 +76,6 @@ def test_a_cell_finds_its_market_and_proxy_held_only_among_the_reference_lines(
     monkeypatch.setitem(ladder_parts.MARKETS, "US", "SPX")
     held = {vuag: week[2:], spx: week[1:]}  #: SPX longer than VUAG: it stands in, from Tuesday
     c = Cell("breakout_20_10", vuag, week[0].day, week[-1].day)
-    assert ladder_parts._resolve(c, held.__getitem__) == (
-        Cell(c.strategy, spx, week[1].day, c.end),
-        week[1:],
-        spx,
-    )
+    stood = Cell(c.strategy, spx, week[1].day, c.end)
+    assert ladder_parts._resolve(c, held.__getitem__) == (stood, week[1:], spx)
+    assert list(ladder_preflight.inputs([c], held.__getitem__)) == [(stood, week[1:])]
