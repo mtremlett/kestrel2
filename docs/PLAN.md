@@ -755,7 +755,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       close and ends ok, an older gap still fails; carded when one of that file's two open PAPER boxes lands (slots).
       {id: data-stale-sessions; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_stale_names_each_session_the_store_lacks}
 
-- [ ] **A hole every source answers empty is named once, never a nightly RED** (pattern 20, O231 (4); coordinator 811):
+- [x] **A hole every source answers empty is named once, never a nightly RED** (pattern 20, O231 (4); coordinator 811):
       the nightly quality job has read RED every night since 4 Dec on one cause, '3LGO: 7 sessions missing, the first
       2015-06-08' (thin trading, no free source and no IBKR bar on those days, the instrument master's 3LGO note), so it can
       never open; PAPER's pre-flight NO-GO on a red quality record (O231 (4)) would then stop every day. A session that
@@ -763,6 +763,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       date asked, and the audit names it once (a line of its own, not RED); a hole never asked, or asked before a
       source was added, stays RED. Gate written first: a planted line whose only holes every source answered empty
       audits green and lists them; an unasked hole beside them still reads RED
+      Done in #3642 (ace169c5): its check passes on main (coordinator 821, Tue 8 Dec 06:2x, run on origin/main).
       {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 ## Phase 2 — the money path, in simulation
 
@@ -2274,7 +2275,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       frame is built outside these files, end `Waits:` naming the file, never widen the claim (pattern 21). Model:
       opus. Gate, written first: a planted cell of a long line with many variants peaks under a named ceiling that
       does not rise with the variant count (tracemalloc, no wall clock)
-      {id: rungs-epon-cell-memory; files: lab/fast.py, lab/fast_parts.py, lab/ladder_pool.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_fast.py::test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count}
+      (coordinator 821, Tue 8 Dec 06:2x: #3647 wrote the old gate, green, and found the frame outside the claim: `lab/folds.py` `pool` builds `marked` for EVERY line of the rule at once, a Decimal per day each (clenow_momentum 1,079 lines, connors_rsi2 1,921: about 13 million day entries). Re-claimed there. Stream it: fold year by year, one line's marks at a time (or a running sum per year), the verdict unchanged. Gate, written first: a planted rule of many long lines pools under a named ceiling that does not rise with the line count (tracemalloc, no wall clock), and its Pooled equals the current one on the same fixture. Model: opus.)
+      {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_whatever_its_line_count}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       rungs-variants-per-row's BLOCKED run, #3382; pattern 26 twin): `lab/blocks_parts.LogSlope.score` sums sxx, sxy and
       syy over its whole window in exact decimals on every bar, and three catalogue rows try 135 to 165 settings each,
