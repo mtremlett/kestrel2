@@ -11,12 +11,14 @@ import pytest
 from desk.lines import (
     ADJUSTED,
     FUNDS,
+    IRISH_DUTY,
     ISA_CITED,
     LINES,
     NO_TAX,
     NOTES,
     POLLED_LINES,
     REFERENCE,
+    SHARE_DUTY,
     STAMP_DUTY,
     STUDIED,
     YARDSTICK,
@@ -91,8 +93,25 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     assert len(london) == 24 and sum(k == "fund" for k in kinds.values()) == 12
 
 
+def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
+    #: a fund or a note named nil; a share by its ISIN's country: the UK's 0.5%, Ireland's 1%
+    assert all(ln.isin for ln in POLLED_LINES if ln.venue == "LSE"), "each is named by its ISIN"
+    assert SHARE_DUTY == {"GB": STAMP_DUTY, "IE": IRISH_DUTY} and Decimal("0.01") == IRISH_DUTY
+    assert Line("BARC", "LSE", "GBP", 1, STAMP_DUTY, isin="GB0031348658")
+    assert Line("GNC", "LSE", "GBP", 1, IRISH_DUTY, isin="IE0003864109").uk_tax == IRISH_DUTY
+    refused = (
+        (STAMP_DUTY, "IE0003864109", "GNC: named 0.01, not 0.005"),  #: an Irish share at 0.5%
+        (NO_TAX, "GB0031348658", "GNC: named 0.005, not 0"),  #: a London share at nil
+        (NO_TAX, "IE0005042456", "GNC: named 0.01, not 0"),  #: an Irish fund not named a fund
+        (STAMP_DUTY, "JE00B4T3BW64", "GNC: a London share registered in JE has no named duty"),
+    )
+    for tax, isin, said in refused:
+        with pytest.raises(ValueError, match=said):
+            Line("GNC", "LSE", "GBP", 1, tax, isin=isin)
+
+
 def test_a_line_pays_nil_or_stamp_duty_and_only_a_london_line_can_pay_it() -> None:
-    for tax in (Decimal("0.01"), Decimal("-0.005"), Decimal("0.5"), 0.005, 0):
+    for tax in (Decimal("0.02"), Decimal("-0.005"), Decimal("0.5"), 0.005, 0):
         with pytest.raises(ValueError, match="BBB: no UK tax on a purchase is"):
             Line("BBB", "LSE", "GBP", 1, tax)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="AAA: a US line pays no UK tax"):

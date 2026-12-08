@@ -12,8 +12,13 @@ from desk import venues
 #: UK transaction tax on a purchase, by kind of instrument, the one table (NS-05); a sale
 #: pays none. A fund or an exchange-traded product pays nil. A UK share pays stamp duty, half
 #: of one per cent of what is paid (collected as stamp duty reserve tax when bought
-#: electronically). Which a line is, is a fact recorded on it: its `uk_tax`.
-NO_TAX, STAMP_DUTY = Decimal(0), Decimal("0.005")
+#: electronically); a share of a company registered in Ireland, Ireland's stamp duty, one per
+#: cent, in London too. Which a line is, is a fact recorded on it: its `uk_tax`.
+NO_TAX, STAMP_DUTY, IRISH_DUTY = Decimal(0), Decimal("0.005"), Decimal("0.01")
+#: A London share's duty by the country its ISIN names, where the company is registered: one
+#: registered anywhere else (Jersey, say, whose register may sit in or out of the UK) has no
+#: named duty, and a line that states its ISIN is refused until it has (data-stamp-duty-named).
+SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 
 
 #: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
@@ -97,7 +102,7 @@ class Line:
             raise ValueError(
                 f"{self.symbol}: leverage {self.leverage!r} is not a whole one or more"
             )
-        if type(self.uk_tax) is not Decimal or self.uk_tax not in (NO_TAX, STAMP_DUTY):
+        if type(self.uk_tax) is not Decimal or self.uk_tax not in (NO_TAX, *SHARE_DUTY.values()):
             raise ValueError(f"{self.symbol}: no UK tax on a purchase is {self.uk_tax!r}")
         if self.uk_tax and self.venue != "LSE":
             raise ValueError(f"{self.symbol}: a {self.venue} line pays no UK tax")
@@ -110,6 +115,20 @@ class Line:
             raise ValueError(f"{self.symbol}: {self.isin!r} is not an ISIN with a good check digit")
         self._factor()
         self._records()
+        self._duty()
+
+    def _duty(self) -> None:
+        """A London line that states its ISIN pays its named duty: a fund or a note nil by name,
+        a share by the country of its registration (SHARE_DUTY); any other is refused."""
+        if self.venue != "LSE" or self.isin is None:
+            return
+        named = NO_TAX if self.symbol in FUNDS | NOTES else SHARE_DUTY.get(self.isin[:2])
+        if named is None:
+            raise ValueError(
+                f"{self.symbol}: a London share registered in {self.isin[:2]} has no named duty"
+            )
+        if self.uk_tax != named:
+            raise ValueError(f"{self.symbol}: named {named}, not {self.uk_tax}")
 
     def _factor(self) -> None:
         if self.stated is None:
