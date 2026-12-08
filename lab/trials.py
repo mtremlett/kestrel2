@@ -160,7 +160,7 @@ def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
     if isinstance(family, str) or (
         family and not (0 < len(set(family)) == len(family) <= 10 and all(map(_plain, family)))
     ):
-        raise ValueError(f"{question!r}: a family is 1 to 10 plain rules, each once: {family}")
+        raise ValueError(f"{question!r}: a family is 1 to 10 one-word rules, each once: {family}")
     #: a variant is tried, or another family's, when its row is, as `family` counts it
     if met := sorted({r for t in _all(entered, held) for r in family if _of(t, r.split("[")[0])}):
         raise ValueError(f"{question!r}: {met} tried before, or another family's: one each")
@@ -344,8 +344,9 @@ def _of(trial: str, rule: str) -> bool:
     return trial == rule or trial.startswith((f"{rule} ", f"{rule}["))
 
 
-def _plain(text: object) -> bool:
-    return isinstance(text, str) and bool(text) and text == text.strip()
+def _plain(rule: object) -> bool:
+    """A family's rule is one word, so a trailing word never hides a tried rule (B6)."""
+    return isinstance(rule, str) and rule.split() == [rule]
 
 
 def _all(*books: Mapping[str, Iterable[str]]) -> set[str]:
