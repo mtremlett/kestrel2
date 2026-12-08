@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from desk.broker import Crash, Disconnected, Fault, Fill, Pretend, Restopping
+from desk.broker import Crash, Disconnected, Fault, Fill, Pretend, Restopping, across_sides
 from desk.lines import Line
 from desk.orders import Order, Sale
 from desk.store import Bar
@@ -143,7 +143,9 @@ def test_the_zoos_stop_and_the_desks_stop_on_one_ticker_rest_apart() -> None:
     broker = _broker(None, _order("20251110-s-A", A, 10, "45"), zoo)
     assert broker.resting_stops() == {"A": (10, Decimal(45))}
     assert broker.resting_stops(zoo=True) == {"A": (1, Decimal(40))}
-    assert broker.stops() == (("A", 10), ("A", 1))
+    assert broker.stops() == (("A", 11),), "one line's two sides are one entry"
+    two = across_sides([[("A", 2), ("A", 3)], [("A", 1)]])
+    assert two == (("A", 2), ("A", 3), ("A", 1)), "a side's own two stops on one line stay two"
     broker.restop("A", Decimal(46), zoo=True)
     broker.cancel_stop("A", zoo=True)
     assert broker.resting_stops() == {"A": (10, Decimal(45))} and not broker.resting_stops(True)
