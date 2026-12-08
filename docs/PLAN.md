@@ -720,7 +720,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       of the copy first; no eleventh document
       {id: data-v2-trace; files: tests/guards/test_requirements_trace.py, tests/guards/requirements_v2.tsv; check: tests/guards/test_requirements_trace.py::test_every_v2_requirement_is_traced}
 
-- [ ] **The 2027 central-bank decision days in the one calendar** (Q8, BIC-06; card factory 804): `venues.events`
+- [x] **The 2027 central-bank decision days in the one calendar** (Q8, BIC-06; card factory 804): `venues.events`
       holds 2026 only, so from 1 January any new-entry check on events raises. Add 2027's FOMC and BoE decision
       days from each bank's published 2027 calendar, the source and the day read in a comment, never from memory.
       Gate, written first: a 2027 FOMC day and a 2027 BoE day are named; 2028 still raises
