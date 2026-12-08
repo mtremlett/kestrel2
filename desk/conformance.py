@@ -81,6 +81,10 @@ from desk.conformance_parts import (
     Side as Side,
 )
 from desk.conformance_parts import (
+    Unpriced,
+    known,
+)
+from desk.conformance_parts import (
     Unsettled as Unsettled,
 )
 from desk.conformance_parts import (
@@ -89,7 +93,6 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     _send as _send,
 )
-from desk.conformance_parts import known
 from desk.conformance_parts import (
     live as live,
 )
@@ -315,9 +318,11 @@ def trade(
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
         return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
-    run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
-    beside = pretend(run)
-    fall = _raised(broker, root, listed[run.second.line], wait, door)
+    try:  #: a data outage is data-hover's to say; with no price of today nothing can be sized
+        run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
+    except Unpriced as unpriced:
+        return True, NOTHING.format(market, unpriced)
+    beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
@@ -326,9 +331,7 @@ def trade(
     except BaseException:  #: whatever stopped the run, the account is still put back
         _leave(side, run)
         raise
-    failed += [
-        f"{step} (THE TWO SIDES DID DIFFERENT THINGS)" for step in differ if step not in failed
-    ]
+    failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
     counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)

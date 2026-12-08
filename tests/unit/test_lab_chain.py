@@ -11,13 +11,13 @@ from typing import Any
 
 import pytest
 
+from desk.lines import LINES
 from lab import (
     chain,
     history_bars,
     ladder,
     ladder_pool,
     ladder_set_epon,
-    published,
     rulebook,
     trials,
     variants,
@@ -66,16 +66,13 @@ def test_cells_are_every_variant_on_every_line(monkeypatch: pytest.MonkeyPatch) 
     assert "donchian_channel_breakout[entry.n=13,exit.n=13]" in {c.strategy for c in made}
 
 
-def test_a_set_chains_into_its_variants_through_the_tapes(
+def test_a_set_chains_into_its_variants_through_the_real_published_door(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
     ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
-    proven = published.proven.__wrapped__
-    #: until `published.proven` knows a variant's base rule (asked of RUNGS), the base is proved
-    monkeypatch.setattr(published, "proven", lambda name: proven(name.partition("[")[0]))
     book = _door({VUSA: EDGE, ISF: NOISE})
     own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
     own += [Cell("keltner_channel_trend", ISF, *map(date.fromisoformat, WINDOW))]
@@ -182,3 +179,32 @@ def test_the_book_resolves_every_variant_the_chain_names() -> None:
     assert "donchian_channel_breakout[entry.n=13,exit.n=13]" in names
     for name in names:
         assert rulebook.rule(name).__name__ == "SpecRule"
+
+
+def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, _door
+
+    from lab import universe
+
+    research = next(line for line in universe.UNIVERSE if line.symbol == "AZN")
+    rule = "donchian_channel_breakout"
+    rows = [{"rule": rule, "cells": [{"cell": [rule, s, "LSE", *WINDOW]} for s in ("AZN", "ZZZ9")]}]
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    made = chain.cells({"rules": rows})
+    assert len(made) == 9 and {c.line for c in made} == {research}
+    sets = tmp_path / "ladder" / "sets"
+    sets.mkdir(parents=True)
+    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 9}))
+    chain.report(tmp_path, _door({research: EDGE}), {}, "EPON")
+    said = json.loads((sets / "EPON-chain.json").read_text())["rows"]
+    assert [r["line"] for r in said] == [["AZN", "LSE"], ["ZZZ9", "LSE"]]
+    assert said[0]["centre"].startswith(rule) and "depth" in said[0]  # judged, never unjudged
+    assert not said[0]["why"].startswith("unjudged")
+    assert said[1]["why"] == "unjudged: ZZZ9 (LSE) is in no master the set judged from"
+    desk = next(line for line in LINES if line.symbol == "AAPL")
+    assert chain.MASTER["AAPL", "US"] == desk == chain.masters([desk], [desk])["AAPL", "US"]
+    with pytest.raises(ValueError, match="AAPL"):
+        chain.masters([desk], [replace(desk, leverage=3)])

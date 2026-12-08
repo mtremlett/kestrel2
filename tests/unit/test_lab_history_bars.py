@@ -106,5 +106,11 @@ def test_a_reader_serves_each_span_and_names_one_it_lacks(tmp_path: Path) -> Non
     assert list(history_bars.reader(tmp_path, bars.FIVE)(ONE)) == five[:2]
     with pytest.raises(ladder.FAILED, match=f"4h bars for {ONE.symbol}"):
         history_bars.reader(tmp_path, "4h")(ONE)
-    with pytest.raises(ValueError, match="'3h' is no span"):
-        history_bars.reader(tmp_path, "3h")
+
+
+@pytest.mark.parametrize("span", ["1m", "2m", "3h"])
+def test_a_span_under_five_minutes_is_refused_by_the_ladders_reader(span: str) -> None:
+    """B3, LAD-13: the reader reads 5m to 1wk; a shorter span, or one no store holds, is refused
+    at the door naming it and the spans it reads, never a cell's fault later."""
+    with pytest.raises(ValueError, match=f"'{span}' is no span the ladder reads: one of five-"):
+        history_bars.reader(Path("unread"), span)

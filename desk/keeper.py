@@ -95,6 +95,10 @@ Broker = Callable[[Sequence[Line], date], Mapping[Line, store.Answer]]  #: the f
 class Stale(LookupError):
     """The daily store lacks what was asked: a venue never refreshed, or a session since."""
 
+    def __init__(self, words: str, missing: tuple[date, ...] = ()) -> None:
+        super().__init__(words)
+        self.missing = missing  #: the venue's sessions since its last ready; none if not a session
+
 
 def target(venue: str, now: datetime) -> date:
     """The day a venue's bars are readied for: today until its session is settled, else tomorrow."""
@@ -103,9 +107,9 @@ def target(venue: str, now: datetime) -> date:
     return day if trades and now < venues.hours(venue, day).auction + SETTLED else day + DAY
 
 
-def _short(venue: str, last: Kept | None, day: date) -> bool:
-    """The venue's last refresh lacks a session before a day: none was made, or it traded since."""
-    return last is None or bool(venues.sessions(venue, last.day, day - DAY))
+def _short(venue: str, last: Kept, day: date) -> tuple[date, ...]:
+    """The sessions before a day the venue's last refresh lacks: each it traded since."""
+    return venues.sessions(venue, last.day, day - DAY)
 
 
 def _refresh(
@@ -164,9 +168,11 @@ def saved(
     parked: set[str] = set()
     for line in lines:
         last = _kept(home / DAILY / line.venue)
-        if last is None or _short(line.venue, last, day):
+        missing = () if last is None else _short(line.venue, last, day)
+        if last is None or missing:
             had = "never refreshed" if last is None else f"last readied for {last.day}"
-            raise Stale(f"{line.symbol}: no {line.venue} bars before {day} are held: {had}")
+            words = f"{line.symbol}: no {line.venue} bars before {day} are held: {had}"
+            raise Stale(words, missing)
         try:
             held[line] = tuple(bar for bar in bars.daily(home / HOT, line) if bar.day < day)
         except (LookupError, FileNotFoundError) as e:  # never held, or no round has landed
