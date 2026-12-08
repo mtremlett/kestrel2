@@ -3529,7 +3529,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       them reproduces it, one a hair outside misses
       {id: rungs-faber-figure; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; after: rungs-faber-cash; check: tests/unit/test_lab_reproduce.py::test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it}
 
-- [ ] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
+- [x] **Faber's figure handed its bills through the ladder's door** (rungs-epon-first, R-RUNGS-57; the blind
       review of #3574, finding 2): `ladder_parts._made` hands `reproduce` the market's and warm line's bars but
       none of the figure's `cash` line, so with Faber's figure on file every Faber cell's reproduction reads
       "cash line USBILL, and 0 cash bars handed". It hands `bars(f.cash)` through the same door as the market
