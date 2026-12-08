@@ -786,3 +786,7 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - SUPER_TREND: (a) move its length range around the one tied bar, (b) loosen the variant tests to accept TooClose, (c) hold the row until the fast SuperTrend is sure of its bands. Took (c): (a) special-cases a test input, (b) loosens a test (canon A3); the fix is in `lab/fast_trend.py`.
 - BB_SQUEEZE_BREAKOUT's k: the block fixes 2 deviations, so k is held at 2 and his 1.5 and 2.5 wait for a `k` on the block. Landing it serves the trawl sooner and says what is missing in its source.
 - Grid density: each range at its ends and middle (3 points) so the plateau has a true centre; the step-5 BB grid (49 settings) cost the variants test 16 s of its 80 s, so it was trimmed.
+
+### 2026-12-08 — row 101's overnight baseline: how its sale is proven (holding-overnight-row101)
+- Its sale is its `overnight` holding's (the cell trades it a night per close, the rung sells at the next open), so it names `no_exit` and `after_one_night`, used by nothing, is deleted from the blocks and the fast engine (R-RUNNER-600).
+- The desk engine has no overnight sale. Options: (a) keep an exit block that sells the next bar, a second home for the holding; (b) compare the row's decisions with no sale, and prove its nights through `lab/cell.py` on the five fixture series. Took (b): one owner of the holding. Its source is marked QUARRY (set-catalogue.md's research write-ups, never a published rule), so set EPON never lists it.

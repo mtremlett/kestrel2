@@ -13,10 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import Rule, _run
-from lab import ladder_epon, rulebook
-from lab.spec import Spec, SpecRule, ratio_bars
+from lab import cell, ladder_epon, rulebook
+from lab.blocks import BLOCKS
+from lab.fast import FIRES
+from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
 RULES = rulebook.eponymous()
@@ -92,9 +95,11 @@ PINNED: dict[str, str] = {
 
 
 ZWEIG = "zweig_breadth_thrust"  # the last row proven (#1382): its own check closes B4's parity
+#: Rows sold by their holding at the next open, never by the desk engine's exit: judged on nights
+NIGHTS = {name for name, row in BOOK.items() if row.get("holding") == Holding.OVERNIGHT.value}
 
 
-@pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG}))
+@pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG} - NIGHTS))
 def test_each_spec_decides_as_its_python_rule_and_its_pin_on_every_day(name: str) -> None:
     """Every other row trades as its Python twin and its pin on the five fixture series."""
     _decides_as_its_twin_and_pin(name)
@@ -121,6 +126,23 @@ def _decides_as_its_twin_and_pin(name: str) -> None:
         print_.update(repr(mine).encode())
     assert seen >= {"BUY", "SELL"}, f"{name}: the five fixture series never buy and sell"
     assert PINNED.get(name) == print_.hexdigest()[:16], f"{name}: {print_.hexdigest()[:16]}"
+
+
+def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
+    """Row 101 of set-catalogue.md, the control: bought at every close, each a trade of its own
+    sold at the next open, on every fixture series (the last close still held); no exit block of
+    its own sells it, so none is left beside it (R-RUNNER-600), and it is never a published rule."""
+    spec = rulebook.specs()["overnight_baseline"]
+    assert spec.holding is Holding.OVERNIGHT and {spec.name} == NIGHTS
+    assert "row 101 of set-catalogue.md" in spec.source and spec.params["exit"] == {}
+    assert "overnight_baseline" not in ladder_epon.eponymous()
+    assert "after_one_night" not in BLOCKS.keys() | FIRES.keys()
+    for seed in range(5):
+        bars = _bars(seed, 300)
+        days = [bar.day for bar in bars]
+        at = cell.Cell(spec.name, next(x for x in LINES if x.symbol == "VUSA"), days[0], days[-1])
+        held = cell.run(at, bars)
+        assert held.trades == tuple(map(cell.Trade, days, [*days[1:], None])), seed
 
 
 def test_quarry_rows_carry_hand_derived_cases() -> None:

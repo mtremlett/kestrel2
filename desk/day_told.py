@@ -39,7 +39,7 @@ def _currency(
     they made by trading, and what the open holdings owe it; told only when there is some."""
     if tell is None:
         return
-    split = day_money.fx_split(root, archive, day)
+    split = day_money.fx_split(root, archive, day, book.pounds_per(root))
     if split is None:
         return  #: nothing has traded, or a fill's day's rate was never kept
     gain, trading, held = split
@@ -67,7 +67,9 @@ def _interest(
     the broker's (day_parts reconcile), which interest is in neither. Only when positive."""
     if tell is None:
         return  #: nobody to tell: the sum (a read of every fill's day) is not made
-    earned = day_money.idle_interest(root, archive, day, settings.capital, RISK_FREE)
+    earned = day_money.idle_interest(
+        root, archive, day, book.pounds_per(root), settings.capital, RISK_FREE
+    )
     if earned is not None and earned > 0:
         first = min(f.day for f in book.fills(root))
         tell(f"interest {day}", f"INTEREST: £{earned:.2f} earned on idle cash since {first}.")

@@ -15,13 +15,18 @@ from lab.rung import Answer
 
 def transferred(home: Path) -> str:
     """Set 2, the grid's transfer study (`lab/transfer.py`, PRE-REVIEW, never a verdict), read from
-    the results file the study wrote and closed with its `SET` line: its rules, how many scored
-    PASS on some line, and that none goes forward. No study written: refused, naming the file."""
+    the results file the study wrote and closed with its `SET` line: the day, code and run that
+    made it (`transfer.dated`), its rules, how many scored PASS on some line, and that none goes
+    forward. No study written, or one with no stamp: refused, naming the file, never told."""
     path = home / transfer.FOLDER / f"{transfer.NAME}.json"
+    again = "`python -m lab.transfer` writes it first"
     if not path.exists():
-        sys.exit(f"ladder: no transfer study at {path}; `python -m lab.transfer` writes it first")
+        sys.exit(f"ladder: no transfer study at {path}; {again}")
     data = json.loads(path.read_text("utf-8"))  # bounded: one study, rewritten whole each run
-    rows, label = data["rows"], data["label"]
+    if not all(data.get(key) for key in ("made", "code", "run")):
+        sys.exit(f"ladder: the transfer study at {path} names no day, code and run; {again}")
+    stamp = f"made {data['made']}, code {data['code'][:12]}, run {data['run'][:12]}"
+    rows, label = data["rows"], f"{data['label']}, {stamp}"
     rules = dict.fromkeys(row["rule"] for row in rows)
     passed = {row["rule"] for row in rows if row["answer"] == Answer.PASS.name}
     fits = f"{data['fits']} fitted, {data['bare']} bare"

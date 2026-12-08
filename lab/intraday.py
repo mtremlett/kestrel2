@@ -172,10 +172,19 @@ def trial(rule: str, line: Line) -> str:
     return f"{rule} {line.symbol} {line.venue} five-minute {code}"
 
 
+def table(home: Path, tag: str) -> Path:
+    """The set's table, the mark of an earlier run."""
+    return home / ladder.FOLDER / "sets" / f"{tag}.md"
+
+
 def register(home: Path, tag: str, question: str, todo: Sequence[str]) -> Path:
-    """The set's register, begun on its first run, with every trial of this run entered."""
+    """The set's register, begun on its true first run only, with every trial of this run
+    entered. One missing beside an earlier table is refused: begun again, its luck count would
+    forget the earlier runs' trials (canon B6, as `lab/trawl.py` refuses)."""
     path = home / ladder.FOLDER / f"{tag}.trials.jsonl"
     if not path.exists():
+        if (earlier := table(home, tag)).exists():
+            raise RuntimeError(f"{tag}: {path} is missing but {earlier} holds an earlier run")
         path.parent.mkdir(parents=True, exist_ok=True)
         trials.start(path)
         trials.ask(path, question)
@@ -211,8 +220,8 @@ def judge_set(home: Path, rates: Rates) -> str:
             rows.append((rule, line, f"{len(trades)} trades", answer.name))
         except (ValueError, LookupError) as refusal:
             rows.append((rule, line, "refused", str(refusal).replace("|", "/")))
-    table = home / ladder.FOLDER / "sets" / f"{TAG}.md"
-    table.parent.mkdir(parents=True, exist_ok=True)
+    written = table(home, TAG)
+    written.parent.mkdir(parents=True, exist_ok=True)
     built = ladder.rungs_built()
     out = [
         f"# SET {TAG} - {verdict_parts.STATUS}",
@@ -224,6 +233,6 @@ def judge_set(home: Path, rates: Rates) -> str:
     out += [f"Each is judged against {trials.count(entered, QUESTION)} trials.", ""]
     out += ["| rule | line | trades | answer |", "|---|---|---|---|"]
     out += [f"| {r} | {ln.symbol} ({ln.venue}) | {t} | {a} |" for r, ln, t, a in rows]
-    table.write_text(chr(10).join(out) + chr(10), encoding="utf-8")
+    written.write_text(chr(10).join(out) + chr(10), encoding="utf-8")
     passed = sum(a == "PASS" for *_, a in rows)
-    return f"SET {TAG}: {len(RULES)} rules, {passed} passed, table {table}"
+    return f"SET {TAG}: {len(RULES)} rules, {passed} passed, table {written}"

@@ -345,12 +345,12 @@ def side_profit(
     if anchor is None:
         since = (kept[0].day if kept else day) - timedelta(days=1)
     opened, was = (
-        day_money.worth(root, archive, since, on, counted)
+        day_money.worth(root, archive, since, book.pounds_per(root), on, counted)
         if anchor is None or (anchor.own_worth is None and anchor.zoo_worth is None)
         else ((anchor.zoo_worth if zoo else anchor.own_worth) or Decimal(0), ())
     )
     cash, costs = book.dealt(root, archive, day, since, counted, on)
-    now, owed = day_money.worth(root, archive, day, on)
+    now, owed = day_money.worth(root, archive, day, book.pounds_per(root), on)
     return (None, None) if owed or was else (pennies(now - opened + cash - costs.total), now)
 
 

@@ -6,15 +6,18 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import ladder_parts, reproduce, shiller
+from lab import ladder_parts, market, reproduce, shiller, verdict
 from lab.bills import RATE_LINE
+from lab.cell import Cell
 from lab.published import Case
 from lab.reproduce import Figure, Fill, Hand, Measure, Stated
+from lab.rung import Answer, Rung
 
 
 def test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door(
@@ -43,3 +46,34 @@ def test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door(
     assert asked == [shiller.LINE, RATE_LINE]
     assert made == reproduce.reproduce(faber, months, cash=rates)
     assert made.found[0].measured > idle.measured
+
+
+@pytest.mark.parametrize("third", [Answer.DOUBT, Answer.PASS])
+def test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer(
+    monkeypatch: pytest.MonkeyPatch, third: Answer
+) -> None:
+    #: rungs-declared-one-answer (#3477, #3563): hard gates PASS, market THIN and regime DOUBT
+    #: go forward; a declared regimes DOUBT is the third WEAK, counted in the row's one answer
+    #: (`verdict.answered`, MAX_WEAK), never left out of it to read PASS
+    passes = ("_reproduced", "_folded", "_stressed", "shuffled", "_plateaued")
+    weak = {"_marketed": Answer.THIN, "_weathered": Answer.DOUBT}
+    for name, said in (dict.fromkeys(passes, Answer.PASS) | weak).items():
+        monkeypatch.setattr(verdict, name, lambda *_, a=said: (a, ""))
+    hard = dict.fromkeys(("first", "luck", "deflated", "yearly"), (Answer.PASS, ""))
+    monkeypatch.setattr(verdict, "named", lambda *_: dict(hard))
+    monkeypatch.setattr(verdict, "ready", lambda *_: SimpleNamespace(t=Decimal(3), trades=()))
+    monkeypatch.setattr(verdict, "_charged", lambda *_: SimpleNamespace(yearly=1.0))
+    for name in ("drawdowns", "_held"):
+        monkeypatch.setattr(verdict, name, lambda *_: {})
+    monkeypatch.setattr(market, "judge", lambda *_: None)
+    spy = market.line_for("SPY")
+    c = Cell("breakout_20_10", spy, date(2020, 1, 1), date(2021, 1, 1))
+    judged = verdict.judge(
+        c, (), spy, (), {}, 1, (), lambda: pytest.fail("folds stubbed"), None, None, None
+    )
+    assert (judged["answer"], judged["every"]) == ("PASS", True), "two WEAK go forward"
+    pool = verdict.Pool([], {}, "", False, frozenset(), {})
+    regimes = Rung("regimes", "", lambda _: (third, ""))
+    done = ladder_parts._declared(judged, pool, c, (), {}, (), ((regimes,), ()))
+    forward = third is Answer.PASS
+    assert (done["answer"], done["every"]) == (("PASS", True) if forward else ("FAIL", False))

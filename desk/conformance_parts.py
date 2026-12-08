@@ -31,6 +31,7 @@ def known() -> tuple[Line, ...]:
 
 
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
+BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
@@ -241,7 +242,7 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
         ("a refusal", lambda side: _gate(side, run)),
         ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
         ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
-        ("a buy of the desk's size, a part fill if given", lambda side: _send(side, run.second)),
+        (BOUGHT, lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
     )
@@ -272,11 +273,17 @@ def live(side: Side, run: Plan, note: Callable[[str, str], None]) -> list[str]:
     return failed
 
 
-def pretend(run: Plan, price: Decimal | None = None, rests: bool = False) -> dict[str, str]:
+def pretend(
+    run: Plan, price: Decimal | None = None, rests: bool = False, bought: int = 0, sold: int = 0
+) -> dict[str, str]:
     """The run at the pretend broker: the sizing prices, a refusal, and the stop triggered at
     the price given, the real stop's fill (a stop put above the market sells at the market, as
     IBKR's does); without one, a fall to the stop's own level. With rests, the stop is left
-    resting unsold, as London's rested on 16 November: the last step then sells the shares."""
+    resting unsold, as London's rested on 16 November: the last step then sells the shares.
+    Given the shares the real buy and the real stop filled (a part fill, its rest withdrawn:
+    IDTL's buy and IB1T's stop, 8 Dec), it fills those, never all the order asked."""
+    if bought:
+        run = replace(run, second=replace(run.second, quantity=bought))
     today, buy = run.today, run.second
     at = buy.stop if price is None else price
     bars = {buy.line: (Bar(today, *(buy.price,) * 4, 0), Bar(today + DAY, *(at,) * 4, 0))}
@@ -287,9 +294,13 @@ def pretend(run: Plan, price: Decimal | None = None, rests: bool = False) -> dic
     def fall(_: Order) -> None:
         if rests:
             return
+        if sold:  #: the real stop sold only part: the pretend's rests below the bar, the part sold
+            broker.restop(buy.line.symbol, Decimal(0))
         broker.open(today + DAY)
         if broker.holdings():  #: the stop above the market: it sells at once, at that bar
-            broker.place(Sale(f"{buy.order_id}-stop", buy.line, buy.quantity, session=today))
+            broker.place(
+                Sale(f"{buy.order_id}-stop", buy.line, sold or buy.quantity, session=today)
+            )
 
     with TemporaryDirectory() as scratch:
         live(Side(Path(scratch), broker, lambda: (), fall), run, said.__setitem__)

@@ -4,6 +4,8 @@ the gravest it meets is said. What cannot be read is unread, never calm."""
 
 from __future__ import annotations
 
+import inspect
+import re
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -11,7 +13,7 @@ from decimal import Decimal
 
 import pytest
 
-from desk import emergency, venues
+from desk import emergency, venues, watch
 from desk.bars import Five
 from desk.emergency import Definition, Level, Response, Unread
 from desk.lines import YARDSTICK, Line
@@ -115,7 +117,19 @@ def test_a_fall_is_the_gravest_of_the_three_it_meets(
     assert _fall(line, day, high).level is level
 
 
-def test_the_alarms_are_one_sessions_falls_that_are_one_of_the_three_gravest_first() -> None:
+def test_emergency_offers_only_what_the_crash_watch_reads() -> None:
+    """One home for the falls' ranking, the crash watch's (canon A1.3, pattern 8): every
+    function the module offers is one the watch calls, so no second ordering waits unread."""
+    offered = {
+        name
+        for name, held in vars(emergency).items()
+        if inspect.isfunction(held) and held.__module__ == emergency.__name__ and name[0] != "_"
+    }
+    called = set(re.findall(r"\bemergency\.(\w+)\(", inspect.getsource(watch)))
+    assert offered == called == {"measure"}
+
+
+def test_a_fall_says_which_of_the_three_it_is_and_what_the_desk_is_to_do() -> None:
     market = emergency.measure(
         YARDSTICK, _bars(YARDSTICK, [110, *CALM[1:]]), _five(YARDSTICK, "93.8")
     )
@@ -125,13 +139,13 @@ def test_the_alarms_are_one_sessions_falls_that_are_one_of_the_three_gravest_fir
         _fall(YARDSTICK, "0.14"),
         _fall(YARDSTICK, "0.0009", "0.11996"),
     )
-    assert emergency.alarms([quiet, shock, market]) == (market, shock)
-    assert emergency.alarms(iter([shock, swan, quiet])) == (swan, shock)
-    assert emergency.alarms([quiet, calm]) == ()
-    stale = replace(quiet, on=DAY - timedelta(days=1))
-    for unread in ([quiet, shock], [market, quiet, swan], [market, stale], [market, shock, shock]):
-        with pytest.raises(Unread, match="falls of [23] lines and [12] days, the market's .VUAG. "):
-            emergency.alarms(unread)  #: no market; the market twice; two days; a line twice
+    assert [fall.level for fall in (market, shock, swan, quiet, calm)] == [
+        Level.CRASH,
+        Level.EMERGENCY,
+        Level.BLACK_SWAN,
+        None,
+        None,
+    ]
     assert market.words() == (
         "CRASH, which is the market (VUAG) down 4% in a day, or 12% below its month's high: VUAG,"
         " on 2025-11-28, is 14.7% below its month's high and 6.2% below its last close. The desk"
