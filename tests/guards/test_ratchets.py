@@ -315,17 +315,14 @@ def test_constants_with_two_homes_never_rise() -> None:
 
 #: a ticked box of docs/PLAN.md, up to the next box or heading; its id from its braces
 TICKED = re.compile(r"^- \[x\] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
-#: an open box of docs/PLAN.md, read the same way
-OPEN = re.compile(r"^- \[ \] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
 BOX_ID = re.compile(r"\{id: ([a-z0-9-]+)")
 
 
-def _ticked_with_remains(plan: str, boxes: re.Pattern[str] = TICKED) -> list[str]:
-    """The ticked boxes whose note still says what remains: a tick its check did not earn.
-    With `boxes=OPEN`, the open ones: work that is no box, so no session is ever handed it."""
+def _ticked_with_remains(plan: str) -> list[str]:
+    """The ticked boxes whose note still says what remains: a tick its check did not earn."""
     return [
         m.group(1) if (m := BOX_ID.search(box)) else box[:60]
-        for box in boxes.findall(plan)
+        for box in TICKED.findall(plan)
         if "Remains:" in box
     ]
 
@@ -343,19 +340,27 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
     )
 
 
-def test_open_boxes_that_say_remains_never_rise() -> None:
+#: a remainder written as prose: `Remains:`, or `Remains (#640):` with its pull request
+REMAINS = re.compile(r"\bRemains(?: \([^)]*\))?:")
+
+
+def test_the_plans_prose_remainders_never_rise() -> None:
     """NOT ENOUGH CARDS, at its source (8 December: every lane at 0 READY with 74 boxes open).
-    A box is handed out only while its check fails and ticked only when its note says nothing
-    remains, so an open box whose check passes and whose note says what remains is neither:
-    its remainder is prose no session is ever handed (money-time-gaps, 163 set-aside lines;
+    The runner hands a box out only while its check fails and ticks it only when its note says
+    nothing remains, so work written as `Remains:` in a box is no card: once the box's check
+    passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines;
     rungs-faults-not-answers shut since 28 November, two boxes waiting after it). What remains
-    is its own box with its own failing check. A change may card a remainder; never add one."""
-    _never_rise(
-        "open boxes in docs/PLAN.md whose note says Remains:",
-        _ticked_with_remains(_git("show", f"{_base()}:docs/PLAN.md"), OPEN),
-        _ticked_with_remains((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"), OPEN),
+    is its own box with its own failing check. Counted over the whole plan, so a box may be
+    unticked with its remainder and a remainder carded; none may be added."""
+    before = len(REMAINS.findall(_git("show", f"{_base()}:docs/PLAN.md")))
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    diff = _git("diff", "-U0", _base(), "--", "docs/PLAN.md").splitlines()
+    new = [n[:99] for n in diff if n[:1] == "+" and REMAINS.search(n)]
+    assert len(REMAINS.findall(plan)) <= before, (
+        f"remainders written as prose in docs/PLAN.md rise from {before} on main to "
+        f"{len(REMAINS.findall(plan))}: {new}. "
         "Give what remains its own box in the lane's book, with its files and a check that "
-        "fails on main, and drop the line; the runner then ticks this box when its check passes.",
+        "fails on main; the runner then ticks this box when its check passes."
     )
 
 
