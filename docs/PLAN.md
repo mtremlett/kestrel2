@@ -815,7 +815,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the snapshot copies `desk/*.csv` (the top level, never the rehearsal folders), one home for the records' nightly
       copy.
       {id: data-snapshot-desk-records; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_snapshot_copies_every_record_of_the_desk_beside_the_ledger}
-- [ ] The collector's lock wait on the history store is named (StoreWait: the waiter, the database, the seconds) and the
+- [x] The collector's lock wait on the history store is named (StoreWait: the waiter, the database, the seconds) and the
       other vendors still land (#856, STATUS DATA found, not fixed): desk/collector.py:315-317 connects and runs the
       schema outside any handler, so a locked store ends the run as a bare OperationalError, and inside the loop
       (:328-336) a lock is told only as "OperationalError". Root: the store's work runs under bars_parts.named(root /
@@ -1747,7 +1747,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       behaviour pinned by the tests that exist, each new module registered first. Gate, written first: every caller
       imports sizing, costs and stop levels from the concept's own module
       {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
-- [ ] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
+- [x] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       the open boxes name (the round, the told day; the book's fills, its standing), pure restructuring, after the
       orders split (chat 507, 8 Dec: its `after: money-split-orders` dropped, the two share no file). Gate: the book's
       fills live in their own module. Its 18:14 8 Dec run worked money-heat-cap's old branch, never this box (O402), so it
@@ -2307,7 +2307,7 @@ his PC with the desk's own client id (222), never 4001.
       today. Gate, written first: every plain line lacks today's five-minute bars; the run sends nothing,
       returns True and names each line; one line priced still trades. No catch-all; a typed refusal
       {id: paper-conformance-unpriced; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line}
-- [ ] **A part fill at the broker is the same step at the pretend** (pattern 15, coordinator 829 Tue 8 Dec): London's 10:15
+- [x] **A part fill at the broker is the same step at the pretend** (pattern 15, coordinator 829 Tue 8 Dec): London's 10:15
       run on IDTL bought 1,292 of 20,004 shares before the desk withdrew the rest at 120 s; the pretend filled all 20,004,
       so 'a buy of the desk's size, a part fill if given' and 'the account left as found' read THE TWO SIDES DID
       DIFFERENT THINGS, though the real account was put back clean (conf9 sold 1,292, held none). The pretend is given
@@ -2940,7 +2940,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       fall may sit anywhere up to the desk-wide stop and follows the capital when PAPER's paper-capital box lands.
       Gate, written first: a kill fall of 15% of CAPITAL is accepted and one pound more is refused, naming the ceiling.
       {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite}
-- [ ] At least three ladder-passed strategies and a feasibility number before A-GATE paper
+- [x] At least three ladder-passed strategies and a feasibility number before A-GATE paper
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
       which comes from rungs-eponymous (coordinator 54, 22 Nov: its wait was a placeholder; 'after: rungs-eponymous' holds it)
       {id: rungs-feasibility; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; after: rungs-trustworthy, rungs-eponymous, rungs-agate-exact; check: tests/unit/test_lab_feasibility.py::test_three_ladder_passed_rules_give_a_feasibility_number}
@@ -3079,7 +3079,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       reason, the trial count it was judged against, and what goes forward (LAD-09, LAD-03)
       Done (O95, 28 Nov): R-RUNGS-34 met on main (`rulebook.rule` resolves `row[settings]`, #1700; `lab/transfer.py` passes `history_bars.pounds`, #1683); set 2 told (#2358), set VAR named before any run (#1535); the check drives a set to its table, cells and one summary told once (driven red by a summary told twice). Variant sets around a plateau run when one is found (GC, rungs-grid-chain). A set refused for input gaps exits `ladder_sets.WAITS` (3), never a traceback
       {id: rungs-sets; files: lab/ladder_sets.py, tests/unit/test_lab_ladder_sets*.py; check: tests/unit/test_lab_ladder_sets.py::test_each_finished_set_writes_its_results_file_and_summary}
-- [ ] **Graduation to paper:** a strategy passes all eleven rungs and the luck test at the
+- [x] **Graduation to paper:** a strategy passes all eleven rungs and the luck test at the
       set's full trial count (and its reproduction, if published); it is named in this plan,
       with its kill condition, before its first paper day; it then trades paper side by side
       with up to nine others under the A-GATE terms. Nothing reaches real money without his
