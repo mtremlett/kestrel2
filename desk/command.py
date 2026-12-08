@@ -200,6 +200,7 @@ UNBUILT = (
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 UNHEARD = f"his phone: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
+CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 
 
 def _record(root: Path, file: str) -> str:
@@ -220,8 +221,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     next. The drill and the day's check go on the desk's record, as a step's would. No order
     is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
     own checks, which no step asks again, or his phone's message not taken) halts buying under
-    the pre-flight's name; the next READY one lifts that halt, and no other. NOT READY halts
-    nothing: each step asks again."""
+    the pre-flight's name; the next one with no NO-GO cause lifts that halt, and no other, though
+    another probe is NOT READY (O365). NOT READY halts nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         ("his phone", lambda: _phone(root, env, now)),
@@ -243,14 +244,14 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
     head = f"PREFLIGHT {today:%a %d %b}: "
     red = any(w.startswith(name) for w in wrong for name in (*dict(JOB_RECORDS), UNHEARD))
-    if red:  # the desk's own checks are red, or his phone unheard: no buy until a READY one
+    if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT and not red):
+        halt.lift(root, own, now, CLEARED, PREFLIGHT)
+        ready.append(f"lifted the halt it {own.since}")
     if wrong:
         fine = "; ".join(ready) or "nothing"
         return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
-    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
-        halt.lift(root, own, now, "the pre-flight is READY", PREFLIGHT)
-        ready.append(f"lifted the halt it {own.since}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 
