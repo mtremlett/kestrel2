@@ -5,16 +5,18 @@ from __future__ import annotations
 
 import sys
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from desk import book, day
+from desk import bars, book, day, intraday, venues
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
-from desk.orders import Settings
+from desk.orders import Settings, zoo_level
+from desk.rollup import Candle
 from desk.simcity_fills import Mismatch, replay
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
@@ -23,6 +25,7 @@ from rehearsal import LINES, SESSIONS
 
 CLEAN = {**SCENE, YARDSTICK: SCENE[LINES[1]]}  #: the yardstick among its lines, as the scenes'
 ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.79")}
+STORE = partial(intraday.session, Path("no-store"))  #: the daily fills read no five-minute bar
 
 
 @pytest.fixture(scope="module")
@@ -48,19 +51,19 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
 ) -> None:
     fills, stops = lived
     buys = [i for i, f in enumerate(fills) if f.quantity > 0]
-    assert buys and replay(CLEAN, fills, stops, ROOM, RATES) == ()
+    assert buys and replay(STORE, CLEAN, fills, stops, ROOM, RATES) == ()
     i = buys[0]
     size = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
     first = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
-    assert replay(CLEAN, size, stops, ROOM, RATES)[0] == Mismatch(*first)
+    assert replay(STORE, CLEAN, size, stops, ROOM, RATES)[0] == Mismatch(*first)
     name = f"{fills[i].order_id}-stop"
     low = {**stops, name: stops[name] - 1}
-    (wrong,) = replay(CLEAN, fills, low, ROOM, RATES)
+    (wrong,) = replay(STORE, CLEAN, fills, low, ROOM, RATES)
     assert (wrong.fill, wrong.field) == (fills[i].execution_id, "stop")
     assert fills[i].execution_id in wrong.words()
     day_, _, line = fills[i].order_id.split("-", 2)
     zoo = [*fills[:i], replace(fills[i], order_id=f"{day_}-zoo-{line}"), *fills[i + 1 :]]
-    (unruled,) = replay(CLEAN, zoo, {}, ROOM, RATES)
+    (unruled,) = replay(STORE, CLEAN, zoo, {}, ROOM, RATES)
     assert (unruled.fill, unruled.field) == (fills[i].execution_id, "rule")
 
 
@@ -75,10 +78,40 @@ def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
     oid, at = fills[i].order_id, fills[i].price
     first = stops[f"{oid}-stop"]
     raised = {**stops, f"{oid}-stop": at, f"{oid}-trail": at, f"{oid}-risk": at - first}
-    assert replay(CLEAN, fills, raised, ROOM, RATES) == ()
+    assert replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
     wrong = {**raised, f"{oid}-risk": at - first + 1}
-    (low,) = replay(CLEAN, fills, wrong, ROOM, RATES)
+    (low,) = replay(STORE, CLEAN, fills, wrong, ROOM, RATES)
     assert (low.fill, low.field) == (fills[i].execution_id, "stop")
     unmeasured = {k: v for k, v in raised.items() if k != f"{oid}-risk"}
-    (lost,) = replay(CLEAN, fills, unmeasured, ROOM, RATES)
+    (lost,) = replay(STORE, CLEAN, fills, unmeasured, ROOM, RATES)
     assert (lost.field, lost.recorded) == ("stop", "raised, its first stop not kept")
+
+
+def test_an_intraday_zoo_fill_replays_from_its_own_five_minute_bars_before_its_moment(
+    tmp_path: Path,
+) -> None:
+    """money-replay-intraday-fills: a 5m zoo buy is decided again by intraday.today from its line's
+    session in the one store up to the bar its id names (later bars unseen), one share, its stop
+    the zoo's; a bar it did not buy on, a missing bar or a moved stop is named, never skipped."""
+    line, on, store = intraday.zoo_lines()[0], date(2026, 11, 17), tmp_path / "bars.db"
+    start, n = venues.hours("LSE", on).open, [Decimal(100) + Decimal(k) / 5 for k in range(30)]
+    fives = [
+        bars.Five(start + timedelta(minutes=5 * k), c, c, c - 1, c, 1) for k, c in enumerate(n)
+    ]
+    with bars.writing(store) as round_:
+        round_.five(line, fives)
+    seen = [Candle(b.start, b.open, b.high, b.low, b.close, 1, "") for b in fives[:21]]
+    oid = f"20261117-zoo_micro_pullback_5m-{line.symbol}-0940B"  #: bought on the 21st bar
+    buy, level = Fill("e1", oid, line.symbol, 1, n[20], on), zoo_level(line, n[20], seen)
+    stops, five = {f"{oid}-stop": level}, partial(intraday.session, store)
+    assert replay(five, {}, [buy], stops, ROOM, RATES) == ()
+    held = replace(buy, order_id=f"{oid}-r1", execution_id="e2")
+    (late,) = replay(five, {}, [buy, held], {}, ROOM, RATES)  #: held: the rule's step HOLDs
+    assert (late.fill, late.field, late.replayed) == ("e2", "signal", "HOLD")
+    early = replace(buy, order_id=oid.replace("0940", "0935"))
+    assert replay(five, {}, [early], {}, ROOM, RATES)[0].field == "signal"
+    gone = replace(buy, order_id=oid.replace("0940", "1700"))
+    assert replay(five, {}, [gone], {}, ROOM, RATES)[0].field == "rule"
+    moved = replay(five, {}, [buy], {f"{oid}-stop": level - 1}, ROOM, RATES)
+    assert [(m.field, m.recorded) for m in moved] == [("stop", str(level - 1))]
+    assert replay(five, {}, [replace(buy, quantity=2)], stops, ROOM, RATES)[0].field == "size"
