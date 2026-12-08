@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sqlite3
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -61,6 +62,9 @@ SEED = 1  #: the draw of the interior values: fixed, so a second pass is the fir
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun]
 FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
+#: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
+#: a sum that cannot be made, a locked or broken database (`StoreWait`); a bug stays loud
+JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error)
 
 
 @dataclass(frozen=True)
@@ -254,7 +258,7 @@ def judged(
             return trawl_board.Refused(on, row, said), len(read.failed)
         grid = tuple(spec.ranges.values())
         return trawl_board.judge(row, grid, tried, family, walk, rerun), 0
-    except Exception as why:  # noqa: BLE001 - a line's fault: a named row, counted apart
+    except JUDGING_FAULTS as why:  #: a line's fault: a named row, counted apart
         return trawl_board.Refused(on, row, f"{FAULT}{type(why).__name__}: {why}"), 0
 
 
