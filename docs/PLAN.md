@@ -2290,7 +2290,7 @@ his PC with the desk's own client id (222), never 4001.
       unsold. Root: each line's sale is its own turn; an Unprotected or an unknown held symbol becomes that line's words
       in `said`, and the loop goes on.
       {id: paper-goflat-one-line; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_sells_every_other_line_when_one_line_cannot_be_sold}
-- [ ] A rehearsal is refused while New York's after-hours can still fill an order past midnight UTC (R-RUNNER-415, the
+- [x] A rehearsal is refused while New York's after-hours can still fill an order past midnight UTC (R-RUNNER-415, the
       MSTR after-hours fill): desk/trading_hours.py:25 asks only `now.date()`'s sessions, so `trading(2026-12-08 00:30Z)`
       gives [] while 23:30Z the night before gives ['New York']. Root: `trading` asks the one calendar's sessions from the
       day before now through today.
