@@ -721,7 +721,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       before it. Gate, written first: two planted runs a week apart, the second adding a date; asked between
       them, only the first run's dates
       {id: data-earnings-as-known; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment}
-- [ ] **One events calendar, point in time, for rules and stops** (Q8, BIC-06, PLAN Phase 6 'the universe';
+- [x] **One events calendar, point in time, for rules and stops** (Q8, BIC-06, PLAN Phase 6 'the universe';
       804): a new module `desk/events.py`, `ahead(line, day, moment)`: the venue's events (`venues.events`) and
       the line's earnings as known then (`collector.known`), each named; a venue or year with no calendar
       raises, never an empty answer. Gate, written first: a planted earnings day and an FOMC day both named,
