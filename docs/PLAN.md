@@ -3554,7 +3554,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       month's rate
       {id: rungs-faber-cash; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month}
 
-- [ ] **Faber's figure on file, on his own market** (rungs-epon-first's last piece, BT-15, R-RUNGS-37/38/56/57; card
+- [x] **Faber's figure on file, on his own market** (rungs-epon-first's last piece, BT-15, R-RUNGS-37/38/56/57; card
       factory 804): `reproduce.FIGURES` holds Connors' double 7 only. Faber's `Figure` joins it word for word from
       `published_epon` ('faber_tactical': compounded 10.18%, drawdown 42.24%, about 70% invested, 1901 to 2012,
       the month's last close): the month-end line (data-sp500-month-end; Shiller's averages miss him, O398), cash earning `bills.RATE_LINE` (rungs-faber-cash), the
