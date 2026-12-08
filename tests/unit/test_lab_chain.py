@@ -17,7 +17,6 @@ from lab import (
     ladder,
     ladder_pool,
     ladder_set_epon,
-    published,
     rulebook,
     trials,
     variants,
@@ -66,16 +65,13 @@ def test_cells_are_every_variant_on_every_line(monkeypatch: pytest.MonkeyPatch) 
     assert "donchian_channel_breakout[entry.n=13,exit.n=13]" in {c.strategy for c in made}
 
 
-def test_a_set_chains_into_its_variants_through_the_tapes(
+def test_a_set_chains_into_its_variants_through_the_real_published_door(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door
 
     ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
-    proven = published.proven.__wrapped__
-    #: until `published.proven` knows a variant's base rule (asked of RUNGS), the base is proved
-    monkeypatch.setattr(published, "proven", lambda name: proven(name.partition("[")[0]))
     book = _door({VUSA: EDGE, ISF: NOISE})
     own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
     own += [Cell("keltner_channel_trend", ISF, *map(date.fromisoformat, WINDOW))]

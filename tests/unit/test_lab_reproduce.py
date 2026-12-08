@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import cast
 
 import pytest
@@ -20,7 +20,9 @@ from desk import lines, venues
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
+from desk.strategy import ARITHMETIC
 from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
+from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.published import Case, Published
 from lab.published_epon import EPONYMOUS_PUBLISHED
@@ -49,6 +51,19 @@ def _figure(fill: Fill, *stated: tuple[Measure, str, str]) -> Figure:
     numbers = tuple(Stated(m, Decimal(value), Decimal(within)) for m, value, within in stated)
     source = ("breakout_20_10", "a planted author", VUSA, DAYS[0], DAYS[-1])
     return Figure(*source, fill, numbers, Hand.AUTHOR)
+
+
+def _faber() -> tuple[Figure, tuple[Bar, ...]]:
+    """Faber's rule on a market of a bar a month from January 2020, each on its month's first
+    day: bought at December's 12 (the 11th month's close), sold at March 2021's 8, one trade."""
+    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
+    months = tuple(
+        replace(bar, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, bar in enumerate(closes)
+    )
+    first, last = months[0].day, months[-1].day
+    trades = (Stated(Measure.TRADES, Decimal(1), Decimal(0)),)
+    figure = ("faber_tactical", "Faber", shiller.LINE, first, last, Fill.CLOSE, trades, Hand.AUTHOR)
+    return Figure(*figure, monthly=True), months
 
 
 AT_CLOSE = (
@@ -162,21 +177,7 @@ def test_nothing_is_called_a_reproduction_that_could_not_be_one(
     assert replace(figure, strategy="faber_tactical").strategy  #: an eponymous rule is on file
     #: a market of a bar a month (Faber's, R-RUNGS-56): its calendar is every month, each bar on
     #: its first day; a month with no bar is refused by its date, and so is a daily reading of it
-    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
-    months = tuple(
-        replace(bar, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, bar in enumerate(closes)
-    )
-    faber = Figure(
-        "faber_tactical",
-        "Faber",
-        shiller.LINE,
-        months[0].day,
-        months[-1].day,
-        Fill.CLOSE,
-        (Stated(Measure.TRADES, Decimal(1), Decimal(0)),),
-        Hand.AUTHOR,
-        monthly=True,
-    )
+    faber, months = _faber()
     assert reproduce.reproduce(faber, months).reproduced
     for unread, held, day in (
         (faber, months[:13] + months[14:], months[13].day),
@@ -308,6 +309,55 @@ def test_a_cell_counts_behind_an_authors_result_only_when_it_reproduced_one() ->
     for row in (determined, made):
         ladder_parts._count(tally, cast(verdict.Row, row), None)
     assert (tally["every"], tally["behind"]) == (2, 1)
+
+
+def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None:
+    #: Faber's cash earned bills (R-RUNGS-57): a month out of the market grows the pound by a
+    #: twelfth of that month's rate, read from the one bills line; a month in it, by the market
+    #: alone. Month n's rate planted at n% a year: bar n, dated month n's first day, is its last
+    #: close, so the cash held to it is held through month n: out to each close to December's,
+    #: and from March's to April's
+    faber, months = _faber()
+    cagr = replace(faber, stated=(Stated(Measure.CAGR, Decimal(0), Decimal(999)),))
+    rates = tuple(replace(bar, close=Decimal(n)) for n, bar in enumerate(months))
+    with localcontext(ARITHMETIC):
+        level = Decimal(8) / 12
+        for n in (*range(1, 12), 15):  #: each step to bar n's close out of the market
+            level *= 1 + Decimal(n) / 1200
+        grown = 100 * (level ** (Decimal("365.25") / 456) - 1)  #: 456 days, January to April
+        (idle,) = reproduce.reproduce(cagr, months).found  #: no cash line: cash earns nothing
+        (paid,) = reproduce.reproduce(replace(cagr, cash=RATE_LINE), months, cash=rates).found
+    assert round(idle.measured, 4) == Decimal("-27.7308")  #: 8/12 a year at nothing
+    assert round(paid.measured, 12) == round(grown, 12) and paid.measured > idle.measured
+    #: a month the bills line lacks is refused by its name, never taken as nothing; cash bars
+    #: with no cash line named, or a cash line with none handed, or another line, are refused
+    with pytest.raises(ValueError, match="no rate for May 2020"):
+        reproduce.reproduce(replace(cagr, cash=RATE_LINE), months, cash=rates[:4] + rates[5:])
+    for wrong, cash, why in (
+        (cagr, rates, "cash"),
+        (replace(cagr, cash=RATE_LINE), (), "cash"),
+        (replace(cagr, cash=RATE_LINE), rates + rates[:1], "a month twice"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            reproduce.reproduce(wrong, months, cash=cash)
+    with pytest.raises(ValueError, match=f"{shiller.LINE.symbol} is not the bills line"):
+        reproduce.reproduce(replace(cagr, cash=shiller.LINE), months, cash=rates)
+    #: a market of a bar a day: each day after a close, to the next close's, earns its own
+    #: month's share. From 31 January's close, 3 February's is three February days, none of
+    #: January's; at a hundredth a day, three steps of three days out of the market and nine of one
+    bars, days = _bars(), (date(2020, 1, 1), date(2020, 2, 1))
+    daily = replace(_figure(Fill.CLOSE, (Measure.CAGR, "0", "999")), start=DAYS[21])
+    (still,) = reproduce.reproduce(daily, bars).found
+    with localcontext(ARITHMETIC):
+        years = Decimal(19) / Decimal("365.25")  #: 31 January to 19 February
+        for jan, feb, grows in ((372, 0, 1), (0, 348, Decimal("1.03") ** 3 * Decimal("1.01") ** 9)):
+            month = tuple(
+                replace(bars[0], day=d, close=Decimal(c))
+                for d, c in zip(days, (jan, feb), strict=True)
+            )
+            (found,) = reproduce.reproduce(replace(daily, cash=RATE_LINE), bars, cash=month).found
+            ratio = ((100 + found.measured) / (100 + still.measured)) ** years
+            assert round(ratio, 12) == round(grows, 12), (jan, feb)
 
 
 def test_the_power_study_finds_spy_held_only_among_the_reference_lines(

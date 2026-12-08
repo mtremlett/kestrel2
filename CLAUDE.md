@@ -22,11 +22,16 @@ in worktrees, each on one card of its lane's book in `docs/PLAN.md` with its exa
 (`manifest.toml` enforces them), and lands their PRs through one merge train. Two seats
 steer it: the coordinator (decides, verifies on main, orders) and runner ops (the runner's
 only editor). A chat seat answers the operator. Seats hand over at 70% context and end.
+**Four FLOW numbers**, each an alarm in the runner's hourly outcome (check: `drive_flow`, OWED). **Cards
+ahead:** 5 startable per lane, no hold only a person lifts. **Builders:** sessions building equal the
+governor's allowance; no box behind another's claim over 60 minutes. **Runner healthy:** no false halt,
+under 5% of blind reviews lost, at most 6 restarts a day, none for notes, changes live batched in one
+sweep. **Merges flow:** median handed to landed 20 minutes; no green or returned PR waits over 30.
 
 ## A lane session
 
-1. **Start.** Read your lane's sections of `docs/STATUS.md` and `docs/PLAN.md`. Run
-   `python check.py --fast`. If main is red, restoring green IS the objective.
+1. **Start.** A returned PR of your lane comes first. Read your lane's sections of `docs/STATUS.md`
+   and `docs/PLAN.md`. Run `python check.py --fast`. If main is red, restoring green IS the objective.
 2. **During.** Your one card only, test first, inside its files. Stop rules: canon A8.
 3. **End.** Update your sections of STATUS and PLAN, tick the box only when its check
    passes, one line to your SCOREBOARD table, push, open the PR; the train lands it.
@@ -40,6 +45,7 @@ its lane's part of `docs/DECISIONS.md`. Only his hard lines (below) wait for him
     python check.py              everything (the gate for a merge, run by GitHub)
     python check.py --fast       format, lint and guards, before every push
     python check.py --scenes     the scenes alone, in plain English
+    python check.py --ship       the inner loop (--changed), then commit, push, open the PR
 
 ## How code reaches main
 

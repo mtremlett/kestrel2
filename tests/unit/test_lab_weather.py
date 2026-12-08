@@ -1,17 +1,19 @@
 """The market weather: trend labels worked by hand, blind to the future, and readable by the
-regime replay."""
+regime rung."""
 
 from __future__ import annotations
 
+import ast
 import random
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from test_lab_rung import FREE, line_of
 
 from desk.store import Bar
-from lab import regime, rung_regimes, weather
+from lab import rung_regimes, weather
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced
 
@@ -40,11 +42,18 @@ def test_labels_are_the_hand_worked_ones_and_future_blind(monkeypatch: pytest.Mo
         weather.trend(_bars(1, 2, 3)[::-1])
 
 
-def test_the_regime_replay_reads_the_label_as_one_plain_word() -> None:
-    day = START
-    label = weather.trend(_bars(*range(1, 250)))
-    assert regime._named(label, day) == "warming"
-    assert regime._named(label, START + timedelta(days=248)) == "up"
+def test_every_regime_and_weather_module_is_read_by_the_ladder() -> None:
+    lab = Path(weather.__file__).parent
+    named = {p.stem for p in lab.glob("*.py") if "regime" in p.stem or "weather" in p.stem}
+    read = {
+        node.module.removeprefix("lab.") if node.module != "lab" else alias.name
+        for p in lab.glob("*.py")
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab")
+        for alias in node.names
+        if p.stem not in (node.module.removeprefix("lab."), alias.name)
+    }
+    assert sorted(named - read) == []
 
 
 def _gains(rng: random.Random) -> list[Priced]:
