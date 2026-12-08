@@ -86,9 +86,11 @@ def survivors(
 
 
 def survivorship_said(notes: Sequence[str], lines: int) -> str:
-    """The set's survivorship line: how many of its lines no list corrected, and how many it
-    left out for a hole no source holds (`ladder_preflight.holed`)."""
-    left = sum(note.endswith(NOT_CORRECTED) for note in notes)
-    out = sum(f": {ladder_preflight.LEFT_OUT}, " in note for note in notes)
-    holes = f"; {out} left out, a hole no source holds" if out else ""
-    return f"survivorship: {left} of {lines} lines not corrected, none guessed{holes}"
+    """The set's survivorship line: how many of its lines, less those left out, no list
+    corrected, and how many it left out for a hole no source holds (`ladder_preflight.holed`),
+    each line said once (R-RUNNER-575): left out, never also not corrected."""
+    said = [note.partition(": ")[::2] for note in notes]  #: "SYM (VENUE)", what is said of it
+    out = {who for who, what in said if what.startswith(f"{ladder_preflight.LEFT_OUT}, ")}
+    left = sum(what.endswith(NOT_CORRECTED) for who, what in said if who not in out)
+    holes = f"; {len(out)} left out, a hole no source holds" if out else ""
+    return f"survivorship: {left} of {lines - len(out)} lines not corrected, none guessed{holes}"
