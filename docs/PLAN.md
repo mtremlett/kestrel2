@@ -2108,7 +2108,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
-- [ ] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
+- [x] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
       to take seconds"; replaces rungs-ladder-tests-short, coordinator 803 21:2x): its RUNGS session measured (21:06, no
       PR) that shorter planted lines save 12% and break pinned answers, while every `ladder.run` re-reads and re-hashes the
       141 files `cell.code_version` reaches, and re-parses their imports (no graph handed), at 1.6 to 2 s a run: one test of
