@@ -2576,7 +2576,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       home. Root: `spare` reads `venues.uk_time(now)` and `_last_sunday` goes.
       {id: grid-tune-one-uk-clock; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_the_threads_left_free_read_the_desks_one_uk_clock}
 
-- [ ] The batch's resume holds only records the loaded code can reuse (speed-up and memory; STATUS GRID found, not fixed,
+- [x] The batch's resume holds only records the loaded code can reuse (speed-up and memory; STATUS GRID found, not fixed,
       results grow ~9 MB a day, R-GRID-1): `cell.key` stamps every key with `cell.LOADED`, so a record under other code
       never matches, yet `_resume` (batch.py:104-110) builds a dated record for every record ever written: the held
       journals hold 731,927 lines under 90 code versions for 154,565 cells (1.4 GB), all parsed by every ticker's run.
