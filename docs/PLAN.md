@@ -1060,7 +1060,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
       {id: money-incident-one-line-stops; files: desk/incidents/one_line_stops.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-orders; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades}
-- [ ] **A held line missing from LINES is one named fault, and every other stop still moves** (pattern 20, a desk
+- [x] **A held line missing from LINES is one named fault, and every other stop still moves** (pattern 20, a desk
       fault; coordinator 821, Tue 8 Dec 06:4x, from MONEY-20261207T233423's ending): `desk/restop.py` reads
       `named[symbol]` and raises for a held line the list no longer names, so the whole round stops, not that line.
       It becomes a typed fault naming the line (as `day.Fault` does, #3136), its stop left where the broker holds it, and
