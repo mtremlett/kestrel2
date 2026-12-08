@@ -206,6 +206,14 @@ def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> No
             trials.ask(register, "a family registered after its run", family=late)
 
 
+def test_a_rule_in_one_family_is_refused_a_second_family(register: Path) -> None:
+    #: B6: a rule is charged to one family only, so a second family naming it is never opened
+    trials.ask(register, "A", family=["x", "y"])
+    with pytest.raises(ValueError, match=r"\['y'\] tried before, or another family's"):
+        trials.ask(register, "B", family=["y", "z"])
+    trials.ask(register, "B", family=["z"])
+
+
 def test_a_fold_is_never_a_trial_of_its_rules_family(register: Path) -> None:
     #: O314: an old register's "fold n of 2" (about 2,130 a rule) is no trial (his 15 Nov), a line
     #: asked from the set's start and judged from its first bar is one look, never two

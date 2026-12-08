@@ -137,8 +137,8 @@ HIS_TREND = (
 )
 
 
-#: His breakout rows; KELTNER_BREAKOUT waits for a block of an average plus `mult` true ranges
-#: and BB_SQUEEZE_BREAKOUT's k for a `k` on its block, both in `lab.blocks`' one list.
+#: His breakout rows; KELTNER_BREAKOUT's block (`close_over_keltner_atr`) stands, its row waiting
+#: for room under the variants test's whole-book bound (`test_lab_variants.BOOK_HELD`).
 HIS_BREAKOUT = ("donchian_breakout", "bb_squeeze_breakout", "super_trend")
 
 
@@ -149,9 +149,12 @@ def test_his_six_trend_rows_trade_their_cases() -> None:
 
 
 def test_his_breakout_rows_trade_their_cases() -> None:
-    """His breakout rows trade their cases, beside the published rules, never one of them."""
+    """His breakout rows trade their cases, beside the published rules, never one of them; the
+    squeeze's band ranges over his widths in deviations."""
     _his_rows_trade(HIS_BREAKOUT)
     assert not set(HIS_BREAKOUT) & (set(RULES) | set(ladder_epon.eponymous()))
+    squeeze = Spec.parse({"name": "bb_squeeze_breakout", **BOOK["bb_squeeze_breakout"]}).ranges
+    assert squeeze[("entry", "k")] == (Decimal("1.5"), Decimal(2), Decimal("2.5"))
 
 
 def _his_rows_trade(names: tuple[str, ...]) -> None:
