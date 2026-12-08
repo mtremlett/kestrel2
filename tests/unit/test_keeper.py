@@ -198,6 +198,21 @@ def test_the_reference_series_is_kept_once_a_day_after_the_us_close(tmp_path: Pa
     assert pretend.asked.count("SPY") == 1
 
 
+def test_stale_names_each_session_the_store_lacks(tmp_path: Path) -> None:
+    """A caller tells the session that closed minutes ago from a real hole (7 Dec, 21:39)."""
+    with pytest.raises(keeper.Stale, match="never refreshed") as never:
+        keeper.saved(tmp_path, MON, [US])
+    Archive().keep(tmp_path, _at(6))  # readied for MON, before either venue trades it
+    with pytest.raises(keeper.Stale) as day:
+        keeper.saved(tmp_path, MON + timedelta(1), [US])  # the session that closed: only it
+    with pytest.raises(keeper.Stale) as week:
+        keeper.saved(tmp_path, MON + timedelta(7), [UK])
+    words = "AAA: no US bars before 2026-11-17 are held: last readied for 2026-11-16"
+    assert (str(day.value), day.value.missing) == (words, (MON,))  # its words unchanged
+    assert week.value.missing == venues.sessions("LSE", MON, MON + timedelta(6))
+    assert (never.value.missing, keeper.saved(tmp_path, MON, LINES)[1]) == ((), frozenset())
+
+
 def test_the_days_pounds_per_dollar_is_read_for_any_session_and_stale_when_none_is_held(
     tmp_path: Path,
 ) -> None:
