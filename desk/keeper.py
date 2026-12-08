@@ -286,7 +286,8 @@ def keep(
     every: Sequence[Line] | None = None,
 ) -> tuple[list[str], list[str]]:
     """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses among it.
-    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`."""
+    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`,
+    into the short database alone: only `--roll` copies it to the long one, a roll behind."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now!r} is not a moment in UTC")
     idle = not any(venues.sessions(venue, now.date(), now.date()) for venue in venues.RULES)
@@ -295,8 +296,6 @@ def keep(
     told += keeper_live.rounds(  # the fast round first, under half the call's time
         home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED
     )
-    if (home / HOT).is_file():
-        keeper_live.roll(home / HOT, now - keeper_live.RECENT)  # this week's bars, not tonight's
     daily_lines = lines if every is None else every
     for venue in sorted({line.venue for line in daily_lines}):
         mine = [line for line in daily_lines if line.venue == venue]
