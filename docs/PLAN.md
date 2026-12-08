@@ -732,7 +732,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       store's daily close at `store.AGREE`: all agree is green with its count, one apart is RED naming the line
       and both prices, no second opinion is UNKNOWN, never green (pattern 10). Gate, written first: a planted 3% gap
       {id: data-canary-two-sources; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_canary_close_apart_from_its_second_source_is_red_naming_both}
-- [ ] **Every price database whole before the open** (Phase 3 pre-flight, OPS-04, TST-21; 804): `audit.whole(data)`
+- [x] **Every price database whole before the open** (Phase 3 pre-flight, OPS-04, TST-21; 804): `audit.whole(data)`
       runs SQLite's integrity check, read only, on each database of `snapshot.DATABASES` present, naming any that
       fails; a missing data folder raises. `command.preflight` calls this and the canary in PAPER's own box
       afterwards. Gate, written first: a planted corrupted page is named RED
