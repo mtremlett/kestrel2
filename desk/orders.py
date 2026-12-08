@@ -34,7 +34,7 @@ from desk.orders_parts import (
 )
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
-from desk.risk import Exposure, Standing, fall_limit
+from desk.risk import Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -78,6 +78,9 @@ class Settings:
     #: correlated past it with a line held is refused (canon B1, docs/DECISIONS.md); above 1 it
     #: never refuses.
     correlation: Decimal = Decimal("0.90")
+    #: O236 (d): the book's open risk, each line's shares x (price - its stop), stays within this
+    #: share of the capital; a buy that would take it past is refused.
+    open_risk: Decimal = Decimal("0.03")
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
     lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
 
@@ -454,6 +457,7 @@ def gate(
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
+    at_risk: Mapping[str, Decimal] | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
     held is the book (book.positions): a sale needs the shares in it, for the desk is long
@@ -466,7 +470,8 @@ def gate(
     returns of the order's line and of the lines held, over the same days (moves, by symbol), a
     buy is refused that moves with a held line above the settings' correlation; None checks
     nothing, as does a line with no returns. Given the pounds the line traded (traded_value), a
-    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10)."""
+    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10). Given the
+    pounds at risk of each line held (at_risk), one past the open-risk cap (_within_open_risk)."""
     symbol = order.line.symbol
     if isinstance(order, Sale):
         if order.quantity > held.get(symbol, 0):
@@ -492,6 +497,19 @@ def gate(
             f"{order.line.leverage} times for what it controls, is over a fifth of the "
             f"capital of {settings.capital}"
         )
+    _within_open_risk(order, settings, at_risk)
+
+
+def _within_open_risk(
+    order: Order, settings: Settings, at_risk: Mapping[str, Decimal] | None
+) -> None:
+    """Refuses a buy whose own pounds at risk, quantity x (price - stop), take the book's past
+    settings.open_risk of the capital; None checks nothing. Stops and sales never come here."""
+    added = order.quantity * (order.price - order.stop) * order.fx
+    if at_risk is not None and (
+        over := open_risk_limit(at_risk, added, settings.capital, settings.open_risk)
+    ):
+        raise Refused(f"{order.order_id}: no buy past {over}")
 
 
 def _liquid(whole: Order, traded: Decimal | None) -> None:

@@ -3,6 +3,8 @@ as the author counted, and set beside the figure the author printed."""
 
 from __future__ import annotations
 
+import importlib
+import sys
 from collections import Counter
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
@@ -13,7 +15,8 @@ from typing import cast
 import pytest
 from test_lab_rung import _walk
 
-from desk import venues
+import lab
+from desk import lines, venues
 from desk.lines import LINES
 from desk.orders import Settings
 from desk.store import Bar
@@ -389,3 +392,15 @@ def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_i
         nothing = tuple(replace(bar, close=Decimal(0)) for bar in months)
         found = reproduce.reproduce(faber, months, cash=nothing).found
         assert [f.same for f in found] == met, [f.measured for f in found]
+
+
+def test_the_power_study_finds_spy_held_only_among_the_reference_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SPY out of the traded lines, read as a reference series only, is still the market the power
+    study sets its baskets beside, the study imported afresh beside it."""
+    spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
+    monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
+    monkeypatch.delitem(sys.modules, "lab.power", raising=False)
+    monkeypatch.setattr(lab, "power", getattr(lab, "power", None), raising=False)  #: restored
+    assert spy == importlib.import_module("lab.power").BESIDE

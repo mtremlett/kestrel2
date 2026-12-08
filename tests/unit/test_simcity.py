@@ -417,9 +417,9 @@ def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_
     buy = orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1))
     rested = door.place(buy) and door.resting_stops()
     monkeypatch.setattr(life, "live", lambda _: seen.append(door.stops()))
+    monkeypatch.setattr(simcity, "FORGOTTEN", 1)  #: every one forgotten, but the world's first
     hand()
     assert seen == [()] and door.resting_stops() == rested, "not lost for its day, or not put back"
-    monkeypatch.setattr(simcity, "FORGOTTEN", 1)
     hand()
     assert not door.stops(), "forgotten, and put back"
     monkeypatch.setattr(simcity, "FORGOTTEN", 10**9)
