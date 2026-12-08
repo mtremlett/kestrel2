@@ -118,7 +118,7 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
         assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held
 
 
-def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: Path) -> None:
+def test_the_roll_copies_each_day_the_writer_changed_never_an_untouched_one(tmp_path: Path) -> None:
     """#3602 dropped two bars: one written 59 days back after the last roll (the daily audit) and
     a filled recent hole. The writer marks each day it changed; `--roll` copies those days alone:
     both reach the long database, and a day untouched since the last roll is never read again."""
@@ -136,9 +136,13 @@ def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: P
     held = [b.start for b in bars.five(long, line, back, now + timedelta(1))]
     assert held == [back, hole, hole + step]  # `now`'s day was never read again
     assert keeper_live.roll(hot).startswith("roll: 0 bars")
+    hot.unlink()  # the short database made again, the long one's stamps kept: none is met again
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [Five(now, price, price, price, price, 1)])
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")
     with closing(sqlite3.connect(hot)) as old, old:  # a short database made before its marks
         old.execute("DROP TABLE changed")
     with closing(sqlite3.connect(long)) as gone, gone:  # and a long one made before them
-        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(back),))
+        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(now),))
         gone.execute("DROP TABLE rolled")
-    assert keeper_live.roll(hot).startswith("roll: 2 bars")  # each day it holds marked once
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")  # each day it holds marked once

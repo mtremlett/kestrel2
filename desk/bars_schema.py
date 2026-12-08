@@ -59,11 +59,13 @@ SCHEMA = (
     " replaced_by TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS withdrawn (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT"
     " NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, at)) WITHOUT ROWID",
-    # the short database's days a writer changed, each re-stamped at its every change (the
-    # stamp only rises), and the long one's stamp of each day as the roll last copied it
-    "CREATE TABLE IF NOT EXISTS changed (stamp INTEGER PRIMARY KEY AUTOINCREMENT, venue TEXT NOT"
-    " NULL, symbol TEXT NOT NULL, span TEXT NOT NULL, day INTEGER NOT NULL,"
-    " UNIQUE (venue, symbol, span, day))",
+    # the short database's days a writer changed, each given a fresh random 64-bit stamp at its
+    # every change, and the long one's stamp of each day as the roll last copied it; random,
+    # never a counter: a counter restarts in a short database made again (or its marks made
+    # again) and could meet the stamp its day was rolled at in the old one (O244's BLOCK)
+    "CREATE TABLE IF NOT EXISTS changed (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT NOT"
+    " NULL, day INTEGER NOT NULL, stamp INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, day))"
+    " WITHOUT ROWID",
     "CREATE INDEX IF NOT EXISTS changed_day ON changed (day)",  # a round's week, never all marks
     "CREATE TABLE IF NOT EXISTS rolled (venue TEXT NOT NULL, symbol TEXT NOT NULL, span TEXT NOT"
     " NULL, day INTEGER NOT NULL, stamp INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, day))"
@@ -76,10 +78,10 @@ HOLD = "INSERT OR IGNORE INTO held VALUES (?, ?, ?)"
 MARKED = "SELECT 1 FROM sqlite_master WHERE name = 'changed'"
 #: each day a short database made before its days were marked holds, marked once when it gains them
 MARK_ALL = (
-    "INSERT INTO changed (venue, symbol, span, day)"
-    " SELECT DISTINCT venue, symbol, span, at / 86400 FROM bar"
+    "INSERT INTO changed SELECT venue, symbol, span, day, random() FROM"
+    " (SELECT DISTINCT venue, symbol, span, at / 86400 AS day FROM bar)"
 )
-MARK = "REPLACE INTO changed (venue, symbol, span, day) VALUES (?, ?, ?, ?)"  #: a new stamp
+MARK = "REPLACE INTO changed VALUES (?, ?, ?, ?, random())"  #: a new stamp
 HELD = "SELECT 1 FROM held WHERE venue = ? AND symbol = ? AND span = ?"
 ADD = "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 PUT, FILL = (ADD.replace("INSERT", f"INSERT OR {then}") for then in ("REPLACE", "IGNORE"))

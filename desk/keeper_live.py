@@ -243,6 +243,12 @@ def _found(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], l
     )
 
 
+def _any(dst: sqlite3.Connection, query: str, args: tuple[int, ...]) -> bool:
+    """Whether a look finds a row, its cursor closed at once, so its read ends before the lock."""
+    with closing(dst.execute(query, args)) as found:
+        return found.fetchone() is not None
+
+
 def roll(hot: Path, since: datetime = EPOCH) -> str:
     """The short database's bars of every span it holds, from since (every day by default: the
     nightly `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing
@@ -267,8 +273,8 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
                     dst.execute(table)
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
         start = int((since - EPOCH).total_seconds())
-        new = (dst.execute(q, (start,)).fetchone() for q in (DUE, NEW))
-        if any(new) or dst.execute(NEW_HELD).fetchone():
+        looks = ((DUE, (start,)), (NEW, (start,)), (NEW_HELD, ()))
+        if any(_any(dst, query, args) for query, args in looks):
             dst.execute("BEGIN")
             with dst:
                 dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE would take the short one's
