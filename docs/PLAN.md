@@ -3603,7 +3603,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       ...`, so the rule's luck count starts again at nothing. Root: the family check in `ask` (trials.py:160-166) refuses
       any family rule holding whitespace.
       {id: rungs-family-one-word; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_family_rule_is_one_word_or_refused}
-- [ ] The EPON table's survivorship line counts a line it left out as left out only, never also as not corrected
+- [x] The EPON table's survivorship line counts a line it left out as left out only, never also as not corrected
       (R-RUNNER-575; STATUS RUNGS found, not fixed): with AEP (NYSE) and VOD (LSE) uncorrected and AEP left out for a
       hole, `survivorship_said` gives "2 of 2 lines not corrected, none guessed; 1 left out", AEP counted twice. Root:
       `survivorship_said` (ladder_survivors.py:88-94) counts not corrected only for lines with no left-out note, over the
