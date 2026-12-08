@@ -1772,7 +1772,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `_rule_round` and ends that rule's whole bar round. Root: `_order` returns the refusal "no rate in pounds for
       <currency> today" beside its other refusals, before sizing.
       {id: money-intraday-no-rate; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the_others_trade}
-- [ ] One order answered twice in a round spends one slot of the round's 7-order cap, never two, so a desk buy is not
+- [x] One order answered twice in a round spends one slot of the round's 7-order cap, never two, so a desk buy is not
       carried for a slot the broker never saw (STATUS MONEY found, not fixed): `day_send._send` counts every answer whose
       blocker is None or BROKER (desk/day_send.py:70), and the zoo's yield sale and the zoo rule's own sell carry one id,
       `<day>-zoo_in-<symbol>` (day_zoo.py:52-58, :91), the second returning the old fill unasked. Root: the cap
