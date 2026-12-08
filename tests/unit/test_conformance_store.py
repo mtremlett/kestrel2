@@ -8,9 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import FRI, FX, MON, SPY, STAMP, VUAG, _fetch, _run, _world
+from test_conformance import FRI, FX, ISF, MON, SPY, STAMP, VUAG, _fetch, _run, _today, _world
 
-from desk import archive, conformance, keeper
+from desk import archive, conformance, conformance_parts, keeper
 from desk import bars as hot_bars
 from desk.lines import Line
 from desk.orders import Refused
@@ -81,3 +81,26 @@ def test_the_command_sizes_its_round_from_the_desks_store_never_the_archive(
     assert _run(tmp_path, MON, "london") == 0
     assert set(asked) == {tmp_path}
     assert "VUAG" in capsys.readouterr().out
+
+
+def test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O380, 8 Dec 08:42: IBKR refused the keeper's London five-minute rounds, so no line had a
+    price of today and the run raised (DESK DOWN). It does nothing, says so, names each line."""
+    _world(monkeypatch)
+    monkeypatch.setattr(hot_bars, "five", lambda *_: ())
+    assert _run(tmp_path, MON, "london") == 0
+    said = capsys.readouterr().out
+    assert "nothing done, no line has a price of today" in said and "ISF" in said and "VUAG" in said
+    assert not list(tmp_path.rglob("trades-*"))  #: no order sent, no record begun
+    monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_: _today(line) if line == VUAG else ())
+    assert _run(tmp_path, MON, "london") == 0  #: one line priced still trades
+    assert "VUAG" in capsys.readouterr().out and list(tmp_path.rglob("trades-*"))
+    for unpriced, barless in ((ISF, VUAG), (VUAG, ISF)):  #: mixed, in either order: a store fault
+        five = {unpriced: (), barless: _today(barless)}
+        held = {unpriced: _fetch(unpriced, MON.date()), barless: ()}
+        monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_, f=five: f[line])
+        monkeypatch.setattr(keeper, "saved", lambda *_, h=held: (h, frozenset()))
+        with pytest.raises(conformance_parts.Barless, match=barless.symbol):
+            _run(tmp_path, MON, "london")
