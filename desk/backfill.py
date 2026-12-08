@@ -26,7 +26,7 @@ Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's 
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
 
 
-EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
+ASKED_BACK = timedelta(31)  #: asked a month back, so a day answered empty shows beside bars
 
 
 def _held(path: Path, line: Line) -> tuple[Bar, ...]:
@@ -43,10 +43,16 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
         return answer.reason
     given = [bar for bar in answer if bar.day == day]
     if not given:
-        return EMPTY
+        return "it gave no bar for the day"
     rates = keeper.pound_closes(path)
     kept, faults, _ = store.judge(line, [*_held(path, line), *given], today, rates)
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
+
+
+def _empty(answer: store.Answer, day: date) -> bool:
+    """A source answered the day empty: bars of the days before it, none of the day; a refusal,
+    or an answer with no bar at all (a dropped session, a missing folder), never is."""
+    return not isinstance(answer, Refused) and bool(answer) and all(b.day != day for b in answer)
 
 
 def _asked(path: Path) -> Path:
@@ -90,18 +96,19 @@ def fill(
             bar.day == day for bar in _held(path, line)
         ):  # a day the one calendar names shut is never asked for
             continue
-        why = []
+        why, empty = [], []
         for source, ask in asks:
-            got = _accepted(path, line, day, ask(line, day), today)
+            answer = ask(line, day)
+            got = _accepted(path, line, day, answer, today)
             if isinstance(got, Bar):
                 with bars.writing(path, source) as opened:
                     opened.days(line, [got])
                 wrote.append(f"{line.symbol} {day}: {source.value}")
                 break
             why.append(f"{source.value}: {got}")
+            empty += [source.value] if _empty(answer, day) else []
         else:
             named.append(f"{line.symbol} {day}: no source gives it ({'; '.join(why)})")
-            empty = [s.value for (s, _), w in zip(asks, why, strict=True) if w.endswith(EMPTY)]
             with _asked(path).open("a", encoding="utf-8") as kept:
                 row = {"symbol": line.symbol, "day": str(day), "empty": empty, "on": str(today)}
                 kept.write(json.dumps(row) + "\n")
@@ -143,7 +150,7 @@ def _broker(home: Path, now: datetime) -> Ask:
 
     def ask(line: Line, day: date) -> store.Answer:
         try:
-            got = history.gather((line,), day + timedelta(1), day, now)
+            got = history.gather((line,), day + timedelta(1), day - ASKED_BACK, now)
             return history.priced(home, now, got, door)[line]
         except (
             TimeoutError
@@ -155,7 +162,7 @@ def _broker(home: Path, now: datetime) -> Ask:
 
 def _archive(line: Line, day: date) -> store.Answer:
     return archive.gather(
-        [line], day, lambda one, at: archive.fetch(one, at + timedelta(1), since=at)
+        [line], day, lambda one, at: archive.fetch(one, at + timedelta(1), since=at - ASKED_BACK)
     )[line]
 
 

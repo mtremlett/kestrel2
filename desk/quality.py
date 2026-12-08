@@ -50,13 +50,13 @@ def _through(line: Line, now: datetime) -> date:
 
 def audit(path: Path, line: Line, now: datetime, answered: Collection[date] = ()) -> list[str]:
     """What is red about one line's daily bars as of now: its gaps (but those every source
-    answered empty), then each un-noted fault the store's checks find on a day that is not
-    itself a gap. A session closed by now counts."""
+    answered empty with a bar held after them: the newest stays red), then each un-noted fault
+    the store's checks find on a day that is not itself a gap. A session closed by now counts."""
     today, held = now.date(), backfill._held(path, line)
     if not held:
         return [f"{line.symbol}: holds no daily bar"]
     missing = _missing(line, held, today)
-    gaps = [day for day in missing if day not in answered]
+    gaps = [day for day in missing if day not in answered or day > held[-1].day]
     found = [
         f
         for f in cleaned(line, held, _through(line, now), today)[1]

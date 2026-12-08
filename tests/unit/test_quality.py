@@ -74,11 +74,20 @@ def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
     )
 
 
+def near(_line: object, _day: date) -> list[Bar]:
+    """An answer of bars before the day asked, none of it: the day answered empty."""
+    return [bar(DAYS[0])]
+
+
 def test_a_hole_every_source_answered_empty_is_named_never_red(tmp_path: Path) -> None:
     """Holes every ranked source answered empty audit green and are named once (O231 (4)); a
-    hole never asked, or asked before a source was added to the rank, still reads RED."""
+    hole never asked, asked before a source joined the rank, answered with no bar at all, or
+    the newest session, still reads RED."""
+    for planted, ask in (({DAYS[5]}, near), ({DAYS[1]}, lambda _l, _d: [])):
+        red = quality.monitor(seeded(tmp_path / str(planted), planted), [SPY], ask, ask, NOW)
+        assert f"SPY: 1 sessions missing, the first {min(planted)}" in red
     path = seeded(tmp_path, {DAYS[1], DAYS[3]})
-    said = quality.monitor(path, [SPY], lambda _l, _d: [], lambda _l, _d: [], NOW)
+    said = quality.monitor(path, [SPY], near, near, NOW)
     assert said.startswith("quality: green, 1 lines, 0 bars backfilled")
     assert said.endswith(
         "; answered empty: SPY 2 sessions, the first 2026-11-10"
@@ -88,7 +97,7 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(tmp_path: Path) -
     added = {d for _s, d in backfill.answered(path, rank)}
     assert quality.audit(path, SPY, NOW, added) == ["SPY: 2 sessions missing, the first 2026-11-10"]
     other = seeded(tmp_path / "unasked", {DAYS[1], DAYS[3]})
-    asks = backfill.ordered(lambda _l, _d: [], lambda _l, _d: [])
+    asks = backfill.ordered(near, near)
     backfill.fill(other, [(SPY, DAYS[1])], asks, TODAY)
     answered = {d for _s, d in backfill.answered(other, [s for s, _ in asks])}
     assert quality.audit(other, SPY, NOW, answered) == [
