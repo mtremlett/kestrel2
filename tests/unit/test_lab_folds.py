@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tracemalloc
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -21,6 +22,7 @@ from lab.rung import Answer, Priced, Verdict
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
 
 EDGE = 0.012
+CEILING = 2_200_000  #: bytes: a rule's pool, whatever its line count
 
 
 def _window(bars: Sequence[Bar]) -> Cell:
@@ -168,3 +170,22 @@ def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None
     young = walk[400:]  #: from 2011: its years too few once AAPL is left out, and AAPL named
     with pytest.raises(ValueError, match=f"no 2 whole years of history to fold; {left}$"):
         folds.pool([(_window(young), young), usd], TEN_K, holed, 2)
+
+
+def test_a_rules_pool_peaks_the_same_whatever_its_line_count() -> None:
+    """O360: clenow_momentum's 1,079 lines, each marked a Decimal a day at once, held 16.9 GB;
+    each line's marks are summed into its years and let go before the next is judged."""
+    walk = _walk(2, EDGE, days=1500)  #: 2010 to 8 February 2014: 2011 to 2013 the folds
+    one = (_window(walk), walk)
+    folds.pool([one], TEN_K, POUND, 3)  #: caches filled
+    peaks, pooled = [], []
+    for count in (2, 12):
+        tracemalloc.start()
+        pooled.append(folds.pool([one] * count, TEN_K, POUND, 3))
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    assert peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
+    pinned = [(2011, 12, 60, "2.178495", "4.789796"), (2012, 12, 36, "3.852915", "5.078729")]
+    pinned.append((2013, 12, 36, "4.195445", "6.361133"))  #: the frame's own figures, unchanged
+    got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}") for y in pooled[1].years]
+    assert got == pinned and pooled[1].answer is Answer.PASS and pooled[0].answer is Answer.THIN

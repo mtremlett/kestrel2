@@ -594,6 +594,20 @@ def test_a_fill_the_broker_reports_and_the_send_path_never_recorded_is_booked_by
     assert _send(tmp_path, broker, "o-3", n=1).filled == 1, "the next send is not refused"
 
 
+def test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles(
+    tmp_path: Path,
+) -> None:
+    """7 Dec (O366): book and broker both held 25 VHYG, the desk's stop 24 and the zoo's 1, yet
+    the book was 'not the broker's' on VHYG and the day published no profit."""
+    vhyg = Line("VHYG", "LSE", "GBP", 1)
+    broker = Pretend({vhyg: (_bar(MON, 49),)}, {})
+    broker.open(MON)
+    for name, n in (("20251110-s-VHYG", 24), ("20251110-zoo_x-VHYG", 1)):
+        broker.place(Order(name, vhyg, n, *map(Decimal, (50, 1, 45))))
+    assert [dict(side) for side in broker.sides()] == [{"VHYG": 24}, {"VHYG": 1}], "two sides"
+    assert book.reconcile(tmp_path, broker) == ()
+
+
 def test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book(tmp_path: Path) -> None:
     """7 Dec, SimCity world 35: a fill booked on a day with no kept rate refused every later day."""
     broker = Pretend(WEEK, {})

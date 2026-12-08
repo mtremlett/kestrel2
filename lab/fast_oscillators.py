@@ -38,6 +38,14 @@ def _cci(p: Prices, params: Params, over: bool) -> Bools:
     return _late(n - 1, (spread > 0) & (_sure(p, left - right, size, size) > 0), len(p.close))
 
 
+def _cci_cross_over(p: Prices, params: Params) -> Bools:
+    """Lambert's CCI went over `level` on the bar, read and not over it on the bar before."""
+    n, over = int(params["n"]), _cci(p, params, over=True)
+    fired = np.zeros(len(p.close), dtype=np.bool_)
+    fired[n:] = over[n:] & ~over[n - 1 : -1]
+    return fired
+
+
 def _zscore(p: Prices, params: Params, over: bool) -> Bools:
     """The close's z-score of the last `n` bars beyond `z` (top / bottom): gap > 0 and
     bottom^2 n gap^2 > top^2 times the squares about the sum, sure against the sizes before the
@@ -128,6 +136,7 @@ OSCILLATOR_VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bool
 OSCILLATOR_FIRES: Mapping[str, Fire] = {
     "cci_under": partial(_cci, over=False),
     "cci_over": partial(_cci, over=True),
+    "cci_cross_over": _cci_cross_over,
     "zscore_under": partial(_zscore, over=False),
     "zscore_over": partial(_zscore, over=True),
     "rsi_over": _rsi_over,

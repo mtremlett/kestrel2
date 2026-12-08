@@ -282,3 +282,29 @@ def test_a_greenkeeper_pass_never_holds_the_long_database_between_lines(
     monkeypatch.setattr(bars, "_read", beside)
     assert green(live, [LINE, other], datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
     assert reads == ["VUAG", "ISF"]
+
+
+def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O359: each roll read a line's WHOLE daily history and kept the days since its start, so a
+    pass grew with the line's years (3,300 s in `bars._read`, 8 Dec). Counted at the store's door:
+    a roll from a recent Monday reads no row older than it, however long the line's past."""
+    live, now = tmp_path / bars.LIVE, datetime(2026, 11, 20, 18, tzinfo=UTC)
+    first = date(2000, 1, 3)  # a long database's line: 27 years of days
+    days = [first + timedelta(n) for n in range((now.date() - first).days)]
+    keeper(live, {"VUAG": 1})(LINE, "1d", tuple(Bar(d, PRICE, PRICE, PRICE, PRICE, 5)
+                                                for d in days if d.weekday() < 5))  # fmt: skip
+    since, read = datetime(2026, 11, 2, tzinfo=UTC), list[date]()
+    reading = bars._read
+
+    def counted(path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
+        rows = list(reading(path, line, span, *rest))
+        read.extend(date.fromordinal(r[0]) if span == bars.DAILY else
+                    (EPOCH + timedelta(seconds=r[0])).date() for r in rows)  # fmt: skip
+        return rows
+
+    monkeypatch.setattr(bars, "_read", counted)
+    assert roll(live, LINE, now, since) == 2  # the two whole weeks since its start, built
+    assert read and min(read) >= since.date()
+    assert len(read) == 14  # the two weeks' days since its start, never the 7,000 before
