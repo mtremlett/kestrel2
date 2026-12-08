@@ -3609,7 +3609,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `survivorship_said` (ladder_survivors.py:88-94) counts not corrected only for lines with no left-out note, over the
       lines judged.
       {id: rungs-survivors-left-out-once; files: lab/ladder_survivors.py, tests/unit/test_lab_ladder_survivors.py; check: tests/unit/test_lab_ladder_survivors.py::test_a_left_out_line_is_counted_left_out_never_also_not_corrected}
-- [ ] The set table's "rungs built: n of m" counts both sides in rows of the rung map (printed at the head of every set
+- [x] The set table's "rungs built: n of m" counts both sides in rows of the rung map (printed at the head of every set
       table by verdict_parts.py:92): `ladder_map.rungs_built()` gives (7, 15) because its top is a set of distinct
       modules, so rows 3 and 11, both rung_ci.py, count once. Root: `rungs_built` (ladder_map.py:48-51) counts each row
       whose module declares a RUNG, 8 of 15; the pin of (7, 15) in its test moves with its reason said.
