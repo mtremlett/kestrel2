@@ -2329,6 +2329,36 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       (`trawl_board.judge`) and writes it. Gate, written first: a planted pass ends with the board in the data folder
       {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces; check: tests/unit/test_lab_trawl.py::test_a_finished_pass_writes_the_board_the_ladder_reads}
 
+- [ ] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
+      EPON's whole chain (EPON, R-RUNGS-55, pattern 20; card factory 8 Dec): lab/chain.py:48 and :113 look lines up only
+      in `desk.lines.LINES` (22) and :59, :125 index `lines[symbol, venue]`, while set EPON judges `history_bars.lines`
+      from `universe.UNIVERSE` (3,541); the first research line raises KeyError and `main` says "EPON: not chained". Root:
+      `cells` and `report` find each cell's line through the master the set judged from; a line in neither is that row's
+      named `unjudged`, never a KeyError.
+      {id: grid-chain-research-lines; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set}
+- [ ] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
+      stops building about 23 new classes (speed-up, R-RUNGS-64): lab/rulebook.py:103 calls `_made(s)` (:90) for every
+      catalogue-only row on every `rules()` call and `rule()` (:106) calls `rules()`; `rule('connors_double_7') is
+      rule('connors_double_7')` is False, 1,000 calls 0.46 s, called per cell from lab/cell.py:278, :290 and
+      lab/tape.py:58. Root: the made classes are kept in `_SPEC_BOOKS` beside the parsed specs under the same file and
+      sha256 key.
+      {id: grid-rulebook-one-class; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_catalogue_rule_asked_twice_is_one_class_read_once}
+- [ ] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
+      lab/trawl.py:222-261 says "a line's rows together: its bars read once" yet `judged` calls `trawl_board.surfaces` per
+      row, each reading and parsing the line's whole journal (lab/trawl_board.py:105, lab/batch.py:97-104), about 37 times
+      a line. Root: `board` reads a line's journal rows once and lays every row's surface from them; a fault in one row
+      stays that row's FAULT.
+      {id: grid-board-journal-once; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_reads_each_lines_journal_once_whatever_its_rows}
+- [ ] A transfer score that could not be judged keeps its reason in words in the study, never a bare NONE (pattern 10):
+      lab/transfer.py:138-143 returns None both for a batch `Failed` (its `error` thrown away) and for any `ladder.FAILED`
+      exception, so `_row` (:91-99) writes `answer None, refusal None` and `counts` (:153) shows only "NONE n". Root:
+      `Score` returns a verdict or the reason in words, and `_row` writes it as the row's `refusal`, as for REFUSED.
+      {id: grid-transfer-says-why; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_score_that_could_not_be_judged_keeps_its_reason_in_words}
+- [ ] The pass sizes its spare threads by the desk's one UK clock, not its own sum for summer time (canon B3, pattern 8):
+      lab/tune.py:84-96 (`_last_sunday`, `spare`) works out BST by hand beside desk/venues.py:265-275 `uk_time`, the one
+      home. Root: `spare` reads `venues.uk_time(now)` and `_last_sunday` goes.
+      {id: grid-tune-one-uk-clock; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_the_threads_left_free_read_the_desks_one_uk_clock}
+
 ### The rungs lane's book
 
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
@@ -3305,6 +3335,32 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Parallel (coordinator 827, 8 Dec 09:5x, chat 507's 'pieces in parallel'): its test plants its own figure naming
       the bills line, so it needs nothing of rungs-faber-figure's code and shares no file with it: no `after:`
       {id: rungs-faber-bills-door; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_figure_naming_cash_is_handed_its_bills_bars_through_the_ladders_door}
+
+- [ ] A rule made from a catalogue row is keyed by the code that runs it, `lab/spec.py`'s `SpecRule` class included, so an
+      edit to how a row runs never serves an EPON tape made by the old code (T1, #912, #1479; card factory 8 Dec):
+      lab/tape.py:58-60 builds `others` from every class in `lab.spec` that `is not mine`; every row's class is named
+      `SpecRule`, so `_own_text` (tape.py:36) cuts `class SpecRule` out of lab/spec.py's text (for `connors_double_7` the
+      hashed text holds no `class SpecRule`). Root: `code_of_rule` cuts only classes named differently from its own rule's
+      class. Catalogue cells are judged again once, by their key.
+      {id: rungs-spec-rule-keyed; files: lab/tape.py, tests/unit/test_lab_tape.py; check: tests/unit/test_lab_tape.py::test_a_catalogue_rule_is_keyed_by_the_spec_rule_class_that_runs_it}
+- [ ] The ladder's results file is opened once to compact it or to read every row, not once per cell, so EPON's
+      41,200-cell file compacts and tables in one pass (pattern 26, #1373, #1420; card factory 8 Dec):
+      lab/ladder_kept.py:46 opens `self.path` inside the loop over every live cell in `compact`; `get` (:59) opens it on
+      every call and `rows` (:63) calls `get` per cell. Root: `compact` and `rows` hold one open handle and seek it per
+      offset; `get` keeps its single read.
+      {id: rungs-kept-one-open; files: lab/ladder_kept.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_compacting_the_results_file_opens_it_once_whatever_the_cells}
+- [ ] Set 2's line names the day, code and run of the transfer study it tells, and refuses a study with no stamp, so a
+      stale study is never told again as today's (STATUS RUNGS found, not fixed, Transfer #2358):
+      lab/ladder_set_transfer.py:16-33 reads `rows`, `label`, `fits`, `bare` and `lines`, never `made` or `run`, though
+      `transfer.dated` (lab/transfer.py:183-189) writes them. Root: `transferred` reads the study's `made` and `run`, puts
+      them in its `set TRANSFER` line, and refuses by name a file with none.
+      {id: rungs-transfer-told-dated; files: lab/ladder_set_transfer.py, tests/unit/test_lab_ladder_set_transfer.py; check: tests/unit/test_lab_ladder_set_transfer.py::test_set_two_names_the_day_and_run_of_the_study_it_tells}
+- [ ] Set INTRADAY never starts its register of trials again while a table from an earlier run stands, so its luck count
+      is never quietly reset (canon B6; lab/trials.py:21; STATUS found, not fixed): lab/intraday.py:175-182 calls
+      `trials.start` whenever `INTRADAY.trials.jsonl` is missing, even beside an earlier `ladder/sets/INTRADAY.md`. Root:
+      `register` refuses by name a missing register beside an earlier table, as lab/trawl.py:300-306 does, and starts one
+      only on a true first run.
+      {id: rungs-intraday-register-once; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again}
 
 ## Phase 5 — the edge
 
