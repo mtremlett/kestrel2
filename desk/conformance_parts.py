@@ -294,6 +294,8 @@ def pretend(
     def fall(_: Order) -> None:
         if rests:
             return
+        if sold:  #: the real stop sold only part: the pretend's rests below the bar, the part sold
+            broker.restop(buy.line.symbol, Decimal(0))
         broker.open(today + DAY)
         if broker.holdings():  #: the stop above the market: it sells at once, at that bar
             broker.place(

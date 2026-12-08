@@ -212,6 +212,7 @@ def _noted(
             cancelled = [f"reason not read: {slow}"]
         fills = book.fills(root)  #: the real side's: the pretend fills as many as each did
         bought = sum(f.quantity for f in fills if f.order_id == run.second.order_id)
+        bought = bought if 0 < bought <= run.second.quantity else 0  #: outside it, left to differ
         stopped = [f for f in fills if f.order_id == f"{run.second.order_id}-stop"]
         if step == BOUGHT and bought:
             beside.update(pretend(run, bought=bought))
@@ -219,6 +220,7 @@ def _noted(
             at, sold = (
                 (stopped[-1].price, -sum(f.quantity for f in stopped)) if stopped else (None, 0)
             )
+            sold = sold if 0 < sold <= bought else 0  #: outside it, left to differ
             beside.update(pretend(run, at, not stopped, bought, sold))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)

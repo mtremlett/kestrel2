@@ -596,8 +596,9 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
     assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
 def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str
 ) -> None:
     """IDTL, 8 Dec 10:15: the real buy filled 1,292 of 20,004 before the desk withdrew the rest;
     IB1T's stop, 13:16, sold 50 of 12,828 in 30 s. The pretend is given each real fill, as it is
@@ -616,7 +617,7 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
     )
     real = {  # the real side's words, its fills planted in the run's book as the broker gave them
         steps[3]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
-        steps[4]: (stop, -5, "115.50", conformance.STILL.format(stop, conformance.WAITS)),
+        steps[4]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
         steps[5]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
     }
     for n, step in enumerate(steps):
