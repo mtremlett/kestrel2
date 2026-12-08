@@ -3590,7 +3590,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       only on a true first run.
       {id: rungs-intraday-register-once; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again}
 
-- [ ] The Calibration line measures every declared rung on noise, never on a flat fixture (R-MONEY-43; pattern 10, a check
+- [x] The Calibration line measures every declared rung on noise, never on a flat fixture (R-MONEY-43; pattern 10, a check
       that cannot fail): every world is priced on one fixed set of bars whose every price is 1000 and volume 1
       (calibration.py:24-26), so fit answers THIN, late, liquidity and regimes FAIL on worlds the first rung passes, and
       `python -m lab.calibration 60` prints them at 0.0%: the 10%-or-under test cannot fail on them. Root: each world's
