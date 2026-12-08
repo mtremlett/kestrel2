@@ -122,7 +122,8 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
     traded = tuple(x for x in LINES if x not in lines.REFERENCE)
     for bound in (lines, ladder_table, ladder_set_epon):  #: SPY moved out of LINES for this box
         monkeypatch.setattr(bound, "LINES", traded, raising=False)  #: the cell's own: its box's
-    spy, seen, asked = market.line_for("SPY"), list[basket.Against | None](), list[Line]()
+    spy = next(x for x in lines.REFERENCE if x.symbol == "SPY")  #: held only as a reference
+    seen, asked = list[basket.Against | None](), list[Line]()
     row, pounds = basket.row, {bar.day: Decimal("0.8") for bar in EDGE}
 
     def spied(*a: Any) -> Any:
@@ -139,7 +140,8 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
         door = _door({line: EDGE, beside: EDGE})
         ladder_table.baskets(door, pounds, todo, ["breakout_20_10"], ladder_set_epon.EPON)
         against = seen.pop()
-        assert against is not None and (against.line, against.bars) == (beside, EDGE)
+        assert against is not None
+        assert (against.line, against.bars, against.rates) == (beside, EDGE, pounds)
     monkeypatch.setattr(weather, "contest", lambda *_: ())
     ladder_set_epon.weather_line(tmp_path, read, [])
     assert asked == [spy]  #: the weather contest's market, SPY as a reference line
