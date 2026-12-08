@@ -2295,7 +2295,7 @@ his PC with the desk's own client id (222), never 4001.
       gives [] while 23:30Z the night before gives ['New York']. Root: `trading` asks the one calendar's sessions from the
       day before now through today.
       {id: paper-trading-hours-midnight; files: desk/trading_hours.py, tests/unit/test_trading_hours.py; check: tests/unit/test_trading_hours.py::test_an_order_could_fill_in_new_yorks_after_hours_past_midnight_utc}
-- [ ] The gateway's UK clock is the calendar's, changing at 01:00 UTC on the clocks' two Sundays (canon B3, one calendar
+- [x] The gateway's UK clock is the calendar's, changing at 01:00 UTC on the clocks' two Sundays (canon B3, one calendar
       source, pattern 8): desk/gateway.py:95-103 keeps its own copy of the UK clock, changing it by the whole UTC date;
       2027-03-28 00:30Z gives 01:30 BST where venues.uk_time gives 00:30 GMT, and 2026-10-25 is wrong the other way;
       messenger and running time his messages by it. Root: `_uk` reads venues.uk_time and its private `_sunday` import
