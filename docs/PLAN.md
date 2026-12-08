@@ -1778,7 +1778,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       `<day>-zoo_in-<symbol>` (day_zoo.py:52-58, :91), the second returning the old fill unasked. Root: the cap
       counts distinct order ids among the answers that asked the broker, as bar_rounds does (:139-145).
       {id: money-cap-counts-ids; files: desk/day_send.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap}
-- [ ] The incubation's day loss is the pounds its trips lost in the session before today, not on the last day a trip
+- [x] The incubation's day loss is the pounds its trips lost in the session before today, not on the last day a trip
       closed this week, so one Monday loss cannot refuse its buys until Friday (pattern 27, "a loss has no date"):
       `incubation.standing` sets `last = weekly[max(weekly)]`, the latest close day this ISO week (desk/incubation.py:92),
       which `risk.loss_limit` reads as the loss "in the last session" (risk.py:43). Root: the day loss sums only the trips
