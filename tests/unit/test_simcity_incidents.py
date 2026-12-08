@@ -715,8 +715,7 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
 
 def test_one_lines_prices_three_nights_are_drawn_and_registered() -> None:
     """His 4 Dec: the three price nights are among the night's drawn events."""
-    assert (ONE_LINE, one_line_prices) in incidents.DRAWN
-    assert (ONE_LINE, one_line_prices) in simcity.EVENTS
+    assert (ONE_LINE, one_line_prices) in {*incidents.DRAWN} & {*simcity.EVENTS}
 
 
 def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
@@ -752,7 +751,7 @@ def _nights(
     broken: Callable[[Any, pytest.MonkeyPatch, Any], Any] = lambda _w, _m, record: record,
     seeds: tuple[int, ...] = (1, 2, 3),
 ) -> dict[int, bool]:
-    """Each night's promise by the night met, its day lived then `broken`, for the verdict alone."""
+    """Each night's promise by the night met, its day lived then `broken`; every session kept."""
     (title, incident, which), kept = night, dict[int, list[bool]]()
 
     def lived(life: Any, on: date) -> object:
@@ -765,8 +764,9 @@ def _nights(
 
     monkeypatch.setattr(simcity, "EVENTS", ((title, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    ran = simcity.run(tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
-    assert not any("the desk stops on no day" in words for words in ran.broken)
+    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
+    every = sorted({b.day for x in SHORT.values() for b in x if b.day > SHORT[YARDSTICK][0].day})
+    assert all([r.day for r in day.records(home / "worlds" / str(s))] == every for s in seeds)
     return {met: all(each) for met, each in kept.items()}
 
 
@@ -784,7 +784,7 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
     assert _nights(monkeypatch, tmp_path, night, blind) == {0: False, 1: False, 2: False}
 
 
-def test_one_lines_store_fault_is_named_and_the_rest_trade(
+def test_a_cut_history_night_leaves_its_record_and_the_next_day_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """4 Dec: a held line's history cut short is named once, its money untouched; the rest fill."""
