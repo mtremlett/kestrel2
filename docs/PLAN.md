@@ -932,11 +932,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
       {id: money-incident-one-line-stops; files: desk/incidents/one_line_stops.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-orders; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades}
+- [ ] **A held line missing from LINES is one named fault, and every other stop still moves** (pattern 20, a desk
+      fault; coordinator 821, Tue 8 Dec 06:4x, from MONEY-20261207T233423's ending): `desk/restop.py` reads
+      `named[symbol]` and raises for a held line the list no longer names, so the whole round stops, not that line.
+      It becomes a typed fault naming the line (as `day.Fault` does, #3136), its stop left where the broker holds it, and
+      the round moves every other stop. Never a skip with no word. Model: sonnet. Gate, written first: a planted book
+      holding a line missing from LINES names it once and moves the other lines' stops
+      {id: money-restop-unlisted-line; files: desk/restop.py, tests/unit/test_restop.py; check: tests/unit/test_restop.py::test_a_held_line_missing_from_lines_is_named_and_every_other_stop_moves}
 - [ ] **One line never stops the desk, proven nightly: a fault in its reference and store** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
       incident module (registered in manifest/money.toml and the incidents registry) lives three nights: a split overnight while held; leaving LINES while held; its history read timing out or its rows locked.
       Each promises the faulty line is named once, paged, and every other line trades its round.
       Gate, written first: each of the three nights names its line and every other line trades
-      {id: money-incident-one-line-store; files: desk/incidents/one_line_store.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-stops; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades}
+      (coordinator 821: its run asked for the census re-pin (tests/unit/test_simcity.py, added) and for restop's per-line fault first (money-restop-unlisted-line, after:). The split night needs a split source of truth from reference data: if still missing, the run ends `Waits:` naming it, never a price-ratio guess.)
+      {id: money-incident-one-line-store; files: desk/incidents/one_line_store.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, tests/unit/test_simcity.py; after: money-incident-one-line-stops, money-restop-unlisted-line; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades}
 - [x] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       money"): every buy, the zoo's five-minute rules' included, rests its stop at `orders.STOP_FALL`, 10% under its
       fill (3 Dec: SGLN 54.96 to 49.46, EQQQ 513.39 to 462.05, IITU 34.66 to 31.19), the daily rules' figure. Measure
@@ -2847,9 +2855,16 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         lab/fast_bands.py (Keltner joins the named indicators and their fast twins; the squeeze's band width lives in blocks
         and fast_bands); its session asked for exactly these (pattern 21).
         {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_bands.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, lab/block_trend.py, lab/blocks.py, lab/fast_bands.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_variants.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; check: tests/unit/test_lab_catalogue.py::test_his_four_breakout_rows_trade_their_cases}
+  - [ ] His CCI-over buy and close-back-over-the-EMA sell, in half per cent steps (coordinator 821, Tue 8 Dec 06:4x;
+        RUNGS-20261208T050729 ended BLOCKED on these files): #3639 landed MACD_ZERO_CROSS and CCI_MEAN_REVERT, but
+        CCI_TREND needs a CCI-over-its-level BUY (the block holds it as a sell only) and EMA_DISTANCE_REVERT needs a SELL
+        when the close is back over its moving average, with the distance setting taking his 0.5% and 1.5% (it takes whole
+        per cents now). The blocks only; the rows stay rungs-trawl-rows-macd-cci's. Model: sonnet. Gate, written first:
+        a planted line crosses its CCI level up and buys; a close back over its EMA sells; a 0.5% distance is accepted
+        {id: rungs-cci-over-ema-back; files: lab/block_oscillators.py, lab/block_trend.py, tests/unit/test_lab_block_oscillators.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_a_close_back_over_its_ema_sells_at_a_half_per_cent_distance}
   - [ ] TRAWL, his MACD, CCI and distance rows: MACD_ZERO_CROSS, CCI_TREND, CCI_MEAN_REVERT and EMA_DISTANCE_REVERT.
         Gate: the four rows parse and trade their cases
-        {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
+        {id: rungs-trawl-rows-macd-cci; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-breakout, rungs-cci-over-ema-back; check: tests/unit/test_lab_catalogue.py::test_his_macd_and_cci_rows_trade_their_cases}
   - [ ] TRAWL, his mean-revert rows: RSI_MEAN_REVERT, RSI_RANGE_GRID, BBANDS_MEAN_REVERT, Z_SCORE_MEAN_REVERT,
         STOCH_RSI_MEAN_REVERT, WILLIAMS_R_MEAN_REVERT and MFI_MEAN_REVERT. Gate: the seven rows parse and trade
         their cases
