@@ -580,7 +580,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       regulation) or a note (nil as the law reads), #3155; its check passes on main 0f1e6cd5. What the session left
       waiting on him (contract notes, shares by name, Ireland's 1%) is the next box, outside EPON's gate (coordinator 579)
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
-- [ ] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
+- [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
       coordinator 579, #3155's own Remains): the twelve London notes seen at nil on a broker contract note, the research
       list's London shares each named with its 0.5%, and Ireland's 1%. Gate, written first: a London share and an Irish
       line with no named duty are refused by the table's test
