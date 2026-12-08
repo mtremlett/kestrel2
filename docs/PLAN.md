@@ -2154,7 +2154,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       own guard on it is unchanged). Gate, written first: a second code_version of an unchanged tree reads no file's
       bytes, and one edited file changes the version. Then the 20 slowest unit tests are measured again. Model: opus.
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
-- [ ] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
+- [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
       card factory, Tue 8 Dec): `test_a_set_chains_into_its_variants_through_the_tapes` still swaps `published.proven`
       for a stand-in that proves a variant by its base rule, which the real door has done itself since #2302; a stand-in
       for a door that works hides the day it stops working (canon A3: fakes only at adapter boundaries). The stand-in
