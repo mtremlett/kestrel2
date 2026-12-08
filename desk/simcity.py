@@ -64,11 +64,13 @@ RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
 
 def _unstopped(life: _Life, on: date) -> None:
     """The stop under a holding of the seed's choosing is cancelled by hand, and put back after
-    the day's record if the same shares are still held; one time in FORGOTTEN it never is."""
-    held = life.rng.choice(life.pretend.stops())
+    the day's record if the same shares are still held; one time in FORGOTTEN it never is, never
+    the world's first, so every world that loses a stop lives its putting back (the census)."""
+    held, first = life.rng.choice(life.pretend.stops()), UNSTOPPED not in life.done
+    life.done.add(UNSTOPPED)
     put_back = life.pretend.lose_stop(held[0])
     life.live(on)
-    if life.rng.randrange(FORGOTTEN) and held in life.pretend.holdings():
+    if (life.rng.randrange(FORGOTTEN) or first) and held in life.pretend.holdings():
         put_back()
 
 
