@@ -810,6 +810,26 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       its docstring (:111-112) says "half or more"; the caller is headstart.py:147. Root: the comparison is `>=`.
       {id: data-compare-half-differ; files: desk/compare.py, tests/unit/test_compare.py; check: tests/unit/test_compare.py::test_bars_half_of_which_differ_from_those_held_are_not_kept}
 
+- [ ] A traded line the broker lists no unit for is named as a FAULT by the history command, never left unpulled without a
+      word (IBKR first for every bar; pattern 10): history_write.py:228 keeps `[line for line in TRADED if line.symbol in
+      units]  # else its unit is unknown`, dropping the `Unlisted` reason `listing.kept` returns, and its "N asks made, M
+      to go" counts only the listed lines. Root: `main` writes `FAULT <symbol>: <reason>` to stderr for each line left
+      out, beside the clash faults.
+      {id: data-history-unlisted-named; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_silently}
+- [ ] Each day's market breadth row says how many of the lines given it was read on, so a day read on 1 of 20 lines is
+      never written as the market's breadth (canon B3): `breadth` (weather.py:54-63) divides by the lines that held that
+      day, so early days read on a few lines give 0% or 100%, and `_append` (:66-76) keeps a day's first row for good.
+      Root: `breadth` returns the count read beside the share, and `record_market` writes `read` and `of` in each row.
+      {id: data-breadth-read-count; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_breadth_names_how_many_of_the_lines_given_it_was_read_on}
+- [ ] Tier C's daily bars come from the broker first, the archive filling gaps only (CLAUDE.md: IBKR first for every bar):
+      tiers.py:44 `Tier.C: Feed(Source.ARCHIVE, DAILY)` names the archive as the tier's one feed. Root: Tier C's Feed is
+      `Source.IBKR` at DAILY; the archive stays the writer's gap filler.
+      {id: data-tier-c-ibkr-first; files: desk/tiers.py, tests/unit/test_tiers.py; check: tests/unit/test_tiers.py::test_every_other_ticker_takes_its_daily_bars_from_the_broker_first}
+- [ ] Rollup refuses a base timeframe it does not know, never reading it as one-minute bars (canon A2): rollup.py:48
+      `MINUTES.get(base, 1)`, so "1d", "30s" or a typo silently builds bars as if from minutes. Root: one table of bar
+      lengths holding "1m" at 1, indexed directly, so an unknown base raises a ValueError naming it.
+      {id: data-rollup-base-known; files: desk/rollup.py, tests/unit/test_rollup.py; check: tests/unit/test_rollup.py::test_a_base_timeframe_the_store_does_not_know_is_refused_never_read_as_one_minute_bars}
+
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -2265,6 +2285,18 @@ his PC with the desk's own client id (222), never 4001.
       raise `Undelivered` naming them after the rounds. Root: `running.step` raises the look's `unsent` after its rounds,
       the one place a step ends.
       {id: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; after: money-watch-phone-down; check: tests/unit/test_running.py::test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take}
+
+- [ ] His hourly message's day figure has one home, the records basis, with no second sum beside it (pattern 8):
+      pnl.py:123-124 `held, gain = _gain(...)` then `day = pennies(gain if own is None else own)`; `told` always passes
+      `own` (`_records_basis`, :183), so `_gain`'s sum serves only tests that call `report` without it, and the two can
+      disagree. Root: `_gain` returns what is held only, `report` takes the day figure from its caller, and the tests pass
+      a records-basis figure.
+      {id: paper-pnl-one-day-figure; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_day_figure_is_the_records_basis_alone_with_no_second_sum}
+- [ ] The records backup and its quarterly restore drill copy the morning lists of blockers beside the csv records, so a
+      restore never loses what the day's verdict reads (`halt.stopped`, `halt.morning`; DQ-05, DQ-09): records_kept.py:33
+      copies `source.glob("*.csv")` only, and the desk folder's `blocked` lists are never copied. Root: `_copy` also
+      copies the `blocked` folder, each file hashed into SHA256SUMS, and `verify` checks them like any other.
+      {id: paper-backup-blocked-lists; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records}
 
 ## Phase 4 — the ladder
 
