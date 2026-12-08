@@ -765,3 +765,54 @@ exit = { n = 14, mult = "2.5" }
 [[super_trend.cases]]
 bars = [[101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [111, 109, 110], [103, 101, 102]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+# His MACD and CCI rows (TRAWL, rungs-trawl-rows-macd-cci), from the same old catalogue, so marked
+# QUARRY. CCI_TREND and EMA_DISTANCE_REVERT wait on blocks: a CCI over its level as a buy, and an
+# exit on a close back over the average the entry measured from
+[macd_zero_cross]
+entry = "macd_over_zero"
+exit = "macd_under_zero"
+stop = "no_stop"
+filter = "close_over_ema"
+source = "QUARRY: the operator's backtest spec, 29 Nov, MACD_ZERO_CROSS: over the trend exponential average, buy as the MACD line (the fast average less the slow) crosses over zero, sell as it crosses under; fast 5 to 12, slow 20 to 60, the trend average 5 to 201 (held at 103, its range's middle: a third range makes 27 variants, past the nine a row is held to the desk on). His signal line, 5 to 12, does not move a zero cross, so it is not a setting (#2911)"
+
+[macd_zero_cross.params]
+entry = { n = 9, slow = 40 }
+exit = { n = 9, slow = 40 }
+filter = { n = 103 }
+
+# the entry and the exit read one MACD line, so its two averages range in both at once: 9
+# trials, each range at its ends and its middle, the plateau's centre
+[macd_zero_cross.ranges]
+"entry+exit" = { n = [5, 9, 12], slow = { from = 20, to = 60, step = 20 } }
+
+# 103 closes of 10 seed every average at 10; 12 lifts the 9's to 10.4 over the 40's 10.098, the
+# line over zero, and the close over the 103's 10.038 (buy); 8 takes the 9's to 9.92, under the
+# 40's 9.995, the line under zero (sell)
+[[macd_zero_cross.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [13, 11, 12], [9, 7, 8]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[cci_mean_revert]
+entry = "cci_under"
+exit = "cci_over"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, CCI_MEAN_REVERT: buy while the commodity channel index is under minus its buy level, sell while it is over its sell level; the CCI 10 to 30 (held at 20), buy -150 or -100, sell 50 or 100, each side stepped 25 between them"
+
+[cci_mean_revert.params]
+entry = { n = 20, level = 125 }
+exit = { n = 20, level = 75 }
+
+# his two levels a side, each with the step between them so the plateau has a centre: 9 trials;
+# the CCI held at 20, its range's middle (a third range makes 27, past the nine a row is held to)
+[cci_mean_revert.ranges]
+entry = { level = { from = 100, to = 150, step = 25 } }
+exit = { level = { from = 50, to = 100, step = 25 } }
+
+# 19 typical prices of 10, then 8: their mean 9.9, mean deviation 0.19, the CCI -1.9 / (0.015 x
+# 0.19) = -667, under -125 (buy); 12: the window 18 tens, 8 and 12, mean 10, deviation 0.2, the
+# CCI 2 / 0.003 = 667, over 75 (sell)
+[[cci_mean_revert.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [9, 7, 8], [13, 11, 12]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
