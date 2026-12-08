@@ -3520,7 +3520,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       hashed text holds no `class SpecRule`). Root: `code_of_rule` cuts only classes named differently from its own rule's
       class. Catalogue cells are judged again once, by their key.
       {id: rungs-spec-rule-keyed; files: lab/tape.py, tests/unit/test_lab_tape.py; check: tests/unit/test_lab_tape.py::test_a_catalogue_rule_is_keyed_by_the_spec_rule_class_that_runs_it}
-- [ ] The ladder's results file is opened once to compact it or to read every row, not once per cell, so EPON's
+- [x] The ladder's results file is opened once to compact it or to read every row, not once per cell, so EPON's
       41,200-cell file compacts and tables in one pass (pattern 26, #1373, #1420; card factory 8 Dec):
       lab/ladder_kept.py:46 opens `self.path` inside the loop over every live cell in `compact`; `get` (:59) opens it on
       every call and `rows` (:63) calls `get` per cell. Root: `compact` and `rows` hold one open handle and seek it per
