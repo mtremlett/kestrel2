@@ -268,11 +268,11 @@ def kept(
     rows, known = _load(path, wanted)
     lacking = tuple(line for line in wanted if line.symbol not in known)
     if not lacking:
-        return {line.symbol: known[line.symbol] for line in wanted}
-    answer = read(lacking, door)
+        return known
+    answer = read(wanted if not known else lacking, door)
     rows.update({k: _kept_row(v) for k, v in answer.items()})
     path.parent.mkdir(parents=True, exist_ok=True)
     written = path.with_suffix(".tmp")
     written.write_text(json.dumps(rows), encoding="utf-8")
     written.replace(path)
-    return {line.symbol: known.get(line.symbol) or answer[line.symbol] for line in wanted}
+    return known | answer
