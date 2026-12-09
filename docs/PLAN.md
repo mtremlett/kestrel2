@@ -1897,6 +1897,21 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       once (one pass), and the refusal still names each pair written more than once. Gate, written first: a board of 100,000
       distinct pairs is written within five seconds, and a doubled pair is still refused by name. Model: haiku.
       {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds}
+- [ ] **The trawl's board proves each rule once, not once per line** (speed-up, pattern 26; the trawl over the store's 3,541 lines): `trawl.judged`
+      (lab/trawl.py:285) calls `published.proven(row)` for every row on every line, and `proven` replays every published case on
+      the desk's engine and the cell each time and remembers nothing, so each row's same proof runs once per line. Root: `board`
+      asks each row's proof once before its lines (a refusal kept as its words) and `judged` takes that answer; every row's
+      refusal reads as before. Gate, written first: a board over three lines asks `published.proven` once per row, and its rows
+      are unchanged. Model: sonnet.
+      {id: grid-board-proves-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_asks_each_rows_proof_once_whatever_its_lines}
+- [ ] **The transfer study reads each line's bars and journal once** (speed-up, pattern 26; canon A2): `transfer.scorer`
+      (lab/transfer.py:158) runs one cell per call through `batch.run`, which reads and parses the line's whole journal every
+      time, and `study` asks a fitted setting on every other line in turn, so the one-line bars reader (`sweep.reader`) reads
+      a line's history again at each change of line. Root: `Score` asks one line for many names, `study` asks each line once
+      for every family's every setting (the fitted ones among them), and `scorer` runs that line's cells in one batch; `study`'s
+      own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
+      asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
+      {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
 
 ### The rungs lane's book
 
