@@ -1457,7 +1457,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
       {id: grid-chain-real-door; files: tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_real_published_door}
-- [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
+- [x] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
       runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
       index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
       carries the input's data version. After EPON's run ends (a lab/cell.py change re-keys every cell); then the two
@@ -1598,6 +1598,36 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `sweep.held` skips `.faults` stems the store no longer writes, and its test plants `ZZZ.faults.csv`. Both go.
       Gate, written first: every bars file in the folder is a held line. Model: haiku.
       {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
+- [ ] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
+      remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
+      board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
+      also writes, for each ranged row, its one generic row (a winner, or refused in words: under two lines, ticker-
+      specific, a fault), its walk folding the row's lines pooled, never one line's bars. Gate, written first: a
+      two-line pass whose one setting wins on both lines writes a `generic` winner beside the two lines' rows. Model: opus.
+      {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_holds_each_rows_generic_setting_beside_its_lines}
+- [ ] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
+      how a journal row becomes a cell's `Record` has two homes, the batch's resume and the trawl's board, which
+      reaches into the batch's private loader. The batch gives one public door that turns a cell and its kept row into
+      its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
+      door, is the record the run returned, its key's code and data included. Model: sonnet.
+      {id: grid-batch-record-door; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_row_reads_back_as_the_record_its_cell_ran}
+- [ ] **The board reads a pass one way** (coordinator cards, Wed 9 Dec 08:4x; canon A2, no second code path): the board
+      reads kept rows through the batch's door, never its private loader, and `trawl_board.surfaces`, which only a test
+      calls (the trawl reads through `laid`), goes; that test keeps its name and reads through `laid`. Gate, written
+      first: a kept cell reads back on the board exactly as the batch ran it. Model: sonnet.
+      {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it}
+- [ ] **A pass that dies still leaves its line** (coordinator cards, Wed 9 Dec 08:4x; pattern 10, a silent failure):
+      `tune.run` appends its `passes.jsonl` line (peaks, workers, cells died) only when the pass ends well; a
+      pass that raises or is stopped leaves no trace of its peaks or of how it ended. The line is written however the
+      pass ends, naming the error that ended it, and the error still raises. Gate, written first: a stopped pass's line
+      is in `passes.jsonl` with its error named. Model: sonnet.
+      {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
+- [ ] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
+      the trials it was picked from): `chain.sweep` enters every variant in the set's register (`ladder.begun`), then
+      `chain.report` writes "judged against N trials" from the set's table, written before those variants, so each
+      centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
+      written first: a set table of N trials whose chain sweeps V variants reports N + V trials. Model: sonnet.
+      {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
 
 ### The rungs lane's book
 
@@ -2041,7 +2071,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-folds-own-line; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_one_lines_missing_rate_faults_that_line_never_the_rules_folds}
 - [x] **A trade held over New Year is never sold on paper at 31 December** (O314; the remains of #3431): a trade
       {id: rungs-folds-year-end; files: lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_folds_pooled.py, tests/unit/test_lab_rung_golden.py; after: rungs-basket-handed, rungs-market-one-window; check: tests/unit/test_lab_folds_pooled.py::test_a_trade_held_over_new_year_pays_its_sale_costs_once}
-- [ ] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
+- [x] **The stress rung can fail a trade** (O314): a line's whole position is a fifth of capital, the size of the
       limit, so no single gap can breach it, the gap loss is the same 2-3% whatever the line's leverage (a 3x line
       312, VUSA 318), and a line with every episode untested passes on the gap alone (629 rows). Model: sonnet.
       REST (#3419 landed the THIN half; coordinator 797, 7 Dec): the limit's denominator, capital / holdings in `lab/stress.py`
