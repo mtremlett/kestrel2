@@ -205,6 +205,12 @@ def test_a_window_with_no_bars_is_refused() -> None:
         cell.run(_cell(30, 40), bars)
 
 
+def test_an_hourly_cell_given_daily_bars_is_refused_by_name() -> None:
+    hourly = replace(_cell(0, 24), span="1h")
+    with pytest.raises(ValueError, match="AAPL on US.*1h"):
+        cell.run(hourly, _bars(SHAPE))
+
+
 def _tree(root: Path, files: dict[str, str]) -> None:
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
