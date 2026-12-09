@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import time
 import tomllib
 from dataclasses import replace
 from datetime import date
@@ -58,19 +59,37 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
 #: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
 _Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
+#: Each file's size and modified time as last hashed, with the key it hashed to: a file whose
+#: stamp has not moved is not read again (as `cell._read`), and a made variant is kept beside
+#: its row's classes under the same key.
+_STAMPS: dict[Path, tuple[tuple[int, int], tuple[Path, str]]] = {}
+_VARIANTS: dict[tuple[Path, str], dict[str, type[Rule]]] = {}
+
+
+def _key(path: Path) -> tuple[Path, str]:
+    """The book's key: its bytes are hashed only when its size or modified time moves; a file
+    younger than `cell.RACY_NS` is read each time, an edit inside one clock tick keeping both."""
+    from lab.cell import RACY_NS  # the cycle: cell reads the book, so it is read when asked
+
+    stat = path.stat()
+    stamp = (stat.st_size, stat.st_mtime_ns)
+    if (seen := _STAMPS.get(path)) is not None and seen[0] == stamp:
+        return seen[1]
+    text = path.read_bytes()  # bounded: the spec book, one file of the code
+    key = (path, hashlib.sha256(text).hexdigest())
+    if key not in _SPEC_BOOKS:
+        table = tomllib.loads(text.decode("utf-8"))
+        made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
+        _SPEC_BOOKS[key] = (table, made, {name: _made(s) for name, s in made.items()})
+    if time.time_ns() - stat.st_mtime_ns > RACY_NS:
+        _STAMPS[path] = (stamp, key)
+    return key
 
 
 def _read(book: Path | None) -> _Book:
     """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
     answers) and the class each makes, read again only when the file's bytes change (S1)."""
-    path = book or CATALOGUE
-    text = path.read_bytes()  # bounded: the spec book, one file of the code
-    at = (path, hashlib.sha256(text).hexdigest())
-    if at not in _SPEC_BOOKS:
-        table = tomllib.loads(text.decode("utf-8"))
-        made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
-    return _SPEC_BOOKS[at]
+    return _SPEC_BOOKS[_key(book or CATALOGUE)]
 
 
 def specs(book: Path | None = None, folder: Path | None = None) -> dict[str, Spec]:
@@ -142,7 +161,15 @@ def ranges(spec: Spec) -> Ranges:
 
 def _variant(name: str, folder: Path | None) -> type[Rule]:
     """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
-    book = specs(folder=folder)
+    key = _key(CATALOGUE)
+    kept = _VARIANTS.setdefault(key, {})
+    if name not in kept:
+        kept[name] = _made_variant(specs(folder=folder), name)
+    return kept[name]
+
+
+def _made_variant(book: dict[str, Spec], name: str) -> type[Rule]:
+    """The variant's class, made from the book's ranges for its row, else the chain's."""
     try:
         return variants.rule(book, name)
     except ValueError:
