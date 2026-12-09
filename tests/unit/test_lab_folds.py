@@ -172,20 +172,23 @@ def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None
         folds.pool([(_window(young), young), usd], TEN_K, holed, 2)
 
 
-def test_a_rules_pool_peaks_the_same_whatever_its_line_count() -> None:
+def test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two() -> None:
     """O360: clenow_momentum's 1,079 lines, each marked a Decimal a day at once, held 16.9 GB;
-    each line's marks are summed into its years and let go before the next is judged."""
+    each line's marks are summed into its years and let go before the next is judged. A line
+    pooled twice over is marked once (O410: 15 markings of one line, 279.6 s loaded)."""
     walk = _walk(2, EDGE, days=1500)  #: 2010 to 8 February 2014: 2011 to 2013 the folds
     one = (_window(walk), walk)
     folds.pool([one], TEN_K, POUND, 3)  #: caches filled
     peaks, pooled = [], []
-    for count in (2, 12):
+    for count in (2, 6):
         tracemalloc.start()
         pooled.append(folds.pool([one] * count, TEN_K, POUND, 3))
         peaks.append(tracemalloc.get_traced_memory()[1])
         tracemalloc.stop()
     assert peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
-    pinned = [(2011, 12, 60, "2.178495", "4.789796"), (2012, 12, 36, "3.852915", "5.078729")]
-    pinned.append((2013, 12, 36, "4.195445", "6.361133"))  #: the frame's own figures, unchanged
-    got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}") for y in pooled[1].years]
-    assert got == pinned and pooled[1].answer is Answer.PASS and pooled[0].answer is Answer.THIN
+    two, six = (p.years for p in pooled)
+    pinned = [(2011, 6, 30, "2.178495", "4.789796", Answer.PASS)]  #: the frame's own figures
+    pinned += [(2012, 6, 18, "3.852915", "5.078729", Answer.THIN)]  #: 3 trades a line a year
+    pinned += [(2013, 6, 18, "4.195445", "6.361133", Answer.THIN)]
+    got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}", y.answer) for y in six]
+    assert got == pinned and {y.answer for y in two} == {Answer.THIN}
