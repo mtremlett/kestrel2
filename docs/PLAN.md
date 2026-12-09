@@ -2865,7 +2865,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
       writes the session's `state/writers.json` row (its box's runner: files) before `runner.session` and drops it in a `finally` at the run's end, temp-then-replace; its drive fails first on a run that leaves its row behind
       {id: runner-writers-row; files: runner:runnerlane.py, drives:drive_writersrow.py; check: drives:drive_writersrow.py}
-- [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
+- [x] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
       so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
       {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; after: runner-writers-row; check: drives:drive_writerswait.py}
 - [ ] **The trawl runs round the clock, its job never held by its own run condition** (his ask, 29 Nov 18:3x; re-cut of runner-trawl-pass-job, BLOCKED red on drive_gates and drive_train): one `Job("trawl", ("-m", "lab.trawl", "standard", <DATA/grid/store>, <DATA/trawl>, <DATA>), "lab/trawl.py", EVERY_DAY, every=60, low=True)` line in `daily.py`
