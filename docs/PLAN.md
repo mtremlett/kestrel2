@@ -2001,6 +2001,27 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       nothing itself; every board row reads as before. Gate, written first: judging one surface asks `plateau.choose`
       once, and its winner is unchanged. Model: haiku.
       {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
+- [ ] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
+      speed-up, pattern 26, the same input re-made per caller): `cell._held` (lab/cell.py:303) calls `grid.prices(bars)`
+      for each of the five on the same line and window, and `prices` turns every bar's high, low and close into exact
+      whole steps: measured 24 ms on 5,000 bars against about 2 ms for each rule's `grid.held`, so five cells on one line
+      spent about 36% of their time making the same arrays five times. Root, beside the data memo `_HASHED` and in the
+      same way (one line at a time, keyed by the source bars object and its end): the cell keeps the last line's
+      `grid.Prices` and hands it to each of the five; a different bars object or end makes them anew. Gate, written
+      first: five cells of the five on one line and one window call `grid.prices` once, and each record equals the
+      record made without the memo. Model: sonnet.
+      {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
+- [ ] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
+      the silent failure; STATUS GRID found, not fixed: 'Busy flag stale if a pass is killed outright'): seen today, the
+      data folder's `autotune.json` read busy, last renewed 17:45 UTC and over an hour old at 19:02, though a running
+      pass renews it every 10 minutes (`tune.REFRESH`), and `passes.jsonl` has no line after 06:13 UTC. A killed pass
+      runs no `finally`, so it writes neither its line nor 'not busy', and the runner starts fewer sessions while the
+      flag says busy. Root, at the one place a pass starts (`tune.run`, lab/tune.py:188): before it flags itself
+      busy, a pass that finds the flag busy and older than twice REFRESH (never a live pass's) appends one line to
+      `passes.jsonl` naming that pass as killed outright with its last renewal. Gate, written first: a planted flag that
+      is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
+      old gives none. Model: sonnet.
+      {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
 
 ### The rungs lane's book
 
