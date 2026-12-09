@@ -297,3 +297,12 @@ def test_a_line_the_check_names_is_refused_alone_and_the_account_wide_stop_every
     _check(monkeypatch, tmp_path, later, Account((TEN,), (OURS, AAPL_STOP)))  # anyone else's
     with pytest.raises(Refused, match="IITU-2: not sent, .*not the desk's own"):
         clearance.require(tmp_path, later, "IITU-2", "IITU")
+
+
+def test_a_line_short_in_both_the_book_and_the_account_is_no_difference() -> None:
+    short = Account((replace(TEN, shares=Decimal(-1)),), ())
+    found = clearance.differences(short, LISTED, {"AAPL": -1}, (AAPL, IITU), DOOR)
+    assert found == ()
+    owner = {"AAPL": next(iter(book.Side))}
+    alone = clearance.differences(QUIET, LISTED, {"AAPL": -1}, (AAPL, IITU), DOOR, owners=owner)
+    assert len(alone) == 1 and alone[0].startswith(HOLDS.format(0, -1))

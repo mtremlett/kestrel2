@@ -85,7 +85,12 @@ def differences(
     stops_by_side = _by_side(ours, listings, door)
     stopped = {name for name, _ in stops_by_side}
     waiting = _waiting(told.unsettled, stops_by_side, held)
-    kept = {s: n + waiting.get(s, 0) for s, n in held.items() if s not in settling or s in stopped}
+    #: a sell stop guards long shares: a short line needs none, so its side of the book is 0 here
+    kept = {
+        s: max(n + waiting.get(s, 0), 0)
+        for s, n in held.items()
+        if s not in settling or s in stopped
+    }
     stops = paper.named(kept, stops_by_side, "the desk's own stop resting at the broker is for")
     idle = (
         _order(o, "the desk's own, and no stop the broker is holding")
