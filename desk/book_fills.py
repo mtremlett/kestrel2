@@ -132,20 +132,37 @@ def positions(root: Path, upto: date = date.max, *, counted: int | None = None) 
     return {s: n for s, n in sorted(summed(root, upto, counted).items()) if n > 0}
 
 
+def given(
+    root: Path, lines: Iterable[Line], upto: date = date.max, counted: int | None = None
+) -> tuple[dict[Line, int], tuple[str, ...]]:
+    """THE LINES HELD at a day's end (positions), each by its Line of those given (LINES'), and
+    apart the symbols held that have left them: the one place such a line is found, which the
+    day's record names (day_money.LEFT_LINES), never looks up and never prices, so one line never
+    ends every line's record (9 Dec, pattern 20)."""
+    known, held = {line.symbol: line for line in lines}, positions(root, upto, counted=counted)
+    gone = tuple(s for s in held if s not in known)
+    return {known[s]: n for s, n in held.items() if s in known}, gone
+
+
 def dealt(
     root: Path, lines: Iterable[Line], day: date, last: date, counted: int, only: Side | None = None
 ) -> tuple[Decimal, Charges]:
     """A DAY'S DEALING, in pounds: sales less buys and every cost of the fills its record is the
     first to count: those dated after the last record's day, and any that came late; of one
-    side's fills alone if only names it."""
-    pounds, ledger = _priced(root, lines), fills(root)
+    side's fills alone if only names it. A fill of a line held that has left LINES is left out
+    (given): the record names that line and withholds its profit; any other line not given is
+    refused (_priced), as its money cannot be counted."""
+    ledger, lines = fills(root), tuple(lines)
+    gone = given(root, lines, day)[1]
     old = [fill for fill in ledger if fill.day <= last]
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
     held = {f.execution_id: s for f, s in holders(root)}
-    mine = [f for f in fresh if only is None or held[f.execution_id] is only]
-    return _moved(pounds, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
+    mine = [
+        f for f in fresh if (only is None or held[f.execution_id] is only) and f.symbol not in gone
+    ]
+    return _moved(_priced(root, lines, mine), mine, Decimal(0), Charges(*(Decimal(0),) * 5))
 
 
 def _moved(
@@ -197,9 +214,11 @@ def _unrated(root: Path, lines: Iterable[Line]) -> frozenset[tuple[date, str]]:
 
 def _rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
     """The execution ids of the fills on a day with no rate kept for their currency: booked in
-    their own currency and priced the day its rate is kept; every other fill is counted."""
-    pounds = _priced(root, lines)
-    return tuple(f.execution_id for f in fills(root) if pounds(f, abs(f.quantity)) is None)
+    their own currency and priced the day its rate is kept; every other fill is counted. A fill
+    of a line the desk was not given owes no rate: the record's fault (day_money.LEFT_LINES)."""
+    asked = tuple(lines)
+    money, owed = {line.symbol: line.currency for line in asked}, _unrated(root, asked)
+    return tuple(f.execution_id for f in fills(root) if (f.day, money.get(f.symbol)) in owed)
 
 
 #: EACH SUM OVER THE LEDGER as it was last asked, by its kind and terms, for the asking desk alone
