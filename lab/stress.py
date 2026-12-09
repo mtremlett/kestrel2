@@ -46,18 +46,19 @@ the one number the desk has already set beyond every day of its history
 (`desk/emergency.py`), and the line opens that far below its last close TIMES ITS LEVERAGE,
 read from the instrument master: a line of three times opens three tenths down, one of five
 times at half. It is tried on every night each judged trade was held, the shares sold at that
-open, as the desk sells everything in a black swan. Its cost is the night's own: what the
-shares were worth at the close, less what they brought at the open after the costs of a
-sale that slips as a stop's sale does; what the trade had made or lost before that night is
-not the gap's. The worst of those nights is what a black swan's night, in its market's
-terms, would take from this rule on this line. It is not the most a night can take: one
-company's shares have fallen further in a night than the whole market ever has, and those
+open, as the desk sells everything in a black swan. Its cost is the night's own, below the capital
+the trade was given: what the shares were worth at the close, or what they cost if less, less what
+they brought at the open after the costs of a sale that slips as a stop's sale does. What the trade
+had lost before that night is not the gap's. The worst of those nights is what a black swan's night,
+in its market's terms, would take from this rule on this line. It is not the most a night can take:
+one company's shares have fallen further in a night than the whole market ever has, and those
 nights are in the bars only where an episode holds them. On a line not in pounds the close is
 at the night's rate and the open at the morning's, so that night's own move of the currency
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
-a part of the capital the strategy is given: `Stressed.judged` passes it at or under, fails it
+a part of the capital the strategy is given: one line's share, the capital over its holdings,
+the room the first rung sized its trades from. `Stressed.judged` passes it at or under, fails it
 above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass,
 and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
 line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
@@ -120,13 +121,13 @@ class Gap:
     morning: date  #: the worst morning to have woken to it
     open: Decimal  #: the price it opened at, in the line's currency
     trade: Priced  #: the trade held that night
-    lost: Decimal  #: pounds the night took: the close's worth, less the sale's after its costs
+    lost: Decimal  #: pounds the night took below the trade's cost, less the sale's after costs
 
 
 @dataclass(frozen=True)
 class Stressed:
     verdict: Verdict  #: the first rung's on the whole window, whose trades these are
-    capital: Decimal  #: the one capital number the trades were sized from
+    share: Decimal  #: the line's own room the trades were sized from: capital over holdings
     episodes: tuple[Replay, ...]  #: every one of EPISODES, in its order
     gap: Gap | None  #: None where no judged trade was held a night
 
@@ -144,14 +145,14 @@ class Stressed:
 
     @property
     def worst(self) -> Decimal | None:
-        """The most a scenario cost, as a part of the capital, on this line alone in the
+        """The most a scenario cost, as a part of the line's share, on this line alone in the
         book: under nothing where it gained in every one; None when nothing was tested."""
         costs = self._costs()
         with localcontext(ARITHMETIC):
-            return max(pounds for _, pounds in costs) / self.capital if costs else None
+            return max(pounds for _, pounds in costs) / self.share if costs else None
 
     def judged(self) -> tuple[Answer, str]:
-        """PASS when the worst scenario cost no more than STRESS_LIMIT of the capital, FAIL
+        """PASS when the worst scenario cost no more than STRESS_LIMIT of the share, FAIL
         above it; THIN when no scenario was tested, or the gap alone within it. The reason names
         scenario, pounds, limit, and every episode untested, so a pass never hides one."""
         costs = self._costs()
@@ -159,7 +160,7 @@ class Stressed:
             return Answer.THIN, "no scenario was tested: the line was not shown through one"
         name, pounds = max(costs, key=lambda cost: cost[1])
         with localcontext(ARITHMETIC):
-            limit = STRESS_LIMIT * self.capital
+            limit = STRESS_LIMIT * self.share
         answer = Answer.PASS if pounds <= limit else Answer.FAIL
         if answer is Answer.PASS and len(self.untested) == len(self.episodes):
             answer, name = Answer.THIN, f"only the gap was tested: {name}"
@@ -203,7 +204,7 @@ def judge(
             for episode in EPISODES
         )
         gap = _gap(verdict.trades, read, window.line, rates)
-    return Stressed(verdict, settings.capital, replays, gap)
+    return Stressed(verdict, settings.capital / settings.holdings, replays, gap)
 
 
 def _replay(
@@ -238,7 +239,8 @@ def _gap(trades: Sequence[Priced], read: Sequence[Bar], line: Line, rates: Rates
             opened = night.close * (1 - FALL * line.leverage)
             rate = rung.rate(line, rates, morning.day)
             sold = orders.charges(line, Leg.STOP, p.shares, opened, rate)
-            lost = _worth(p, night, line, rates) + sold.total - p.shares * opened * rate
+            held = min(_worth(p, night, line, rates), p.paid)  #: never open profit
+            lost = held + sold.total - p.shares * opened * rate
             if worst is None or lost > worst.lost:
                 worst = Gap(morning.day, opened, p, lost)
     return worst

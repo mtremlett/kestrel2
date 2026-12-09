@@ -68,7 +68,16 @@ START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS = (
     16,
     20,
 )  #: what the desk sends: none places an order
-READ_ONLY = frozenset({START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS})  #: the fixed list of questions
+ASK_TRADES, STOP_TRADES = 1, 2  #: the question of a line's every trade, and its end
+READ_ONLY = frozenset(
+    {START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS, ASK_TRADES, STOP_TRADES}
+)  #: the fixed list of questions
+TICKS = frozenset(
+    {"1", "2", "45", "58", "81"}
+)  #: price, size, generic, data-type and parameter ticks of a market-data question: passed over
+TICK_STRING, RT_VOLUME = "46", "48"  #: a string tick, and its kind that gives each trade
+UNSET_PRICE = "0E-16"  #: the price the gateway writes in an RTVolume entry that has none
+RT_TRADES = "233"  #: the generic tick that streams every trade with its millisecond moment
 BARS = "17"  #: the answer to a question of bars: one message, the bars all in it
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
 #: News of the gateway's price feeds, which this door does not read; any other news stops
@@ -358,6 +367,11 @@ def _five(fields: list[str]) -> Five:
     return Five(at, opened, high, low, close, int(volume))
 
 
+def _asked(line: Line, contract: str, route: str) -> tuple[object, ...]:
+    """The line as a question names it: the broker's number, the symbol, a share, the route."""
+    return (contract, line.symbol, "STK", "", "0.0", "", "", route, "", line.currency, "", "")
+
+
 def bars(
     line: Line,
     contract: str,
@@ -372,8 +386,20 @@ def bars(
     them, oldest first, trades only, outside regular hours too, each read from its first six
     fields by `read`. contract is the broker's number for the line (desk/listing.py), route
     where it is priced. It places nothing, and it dials the paper port alone (`dial`)."""
-    asked = (contract, line.symbol, "STK", "", "0.0", "", "", route, "", line.currency, "", "", 0)
-    ask = message(ASK_BARS, 1, *asked, "", size, f"{seconds} S", 0, "TRADES", 2, 0, "")
+    ask = message(
+        ASK_BARS,
+        1,
+        *_asked(line, contract, route),
+        0,
+        "",
+        size,
+        f"{seconds} S",
+        0,
+        "TRADES",
+        2,
+        0,
+        "",
+    )
 
     def talk(wire: BinaryIO, send: Send) -> tuple[T, ...]:
         start(wire, send, door)
@@ -384,6 +410,50 @@ def bars(
         if not (count.isascii() and count.isdigit()) or len(fields) != 5 + 8 * int(count):
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
+
+    return dial(talk)
+
+
+def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
+    """One RTVolume entry, 'price;size;millisecond moment;...', as a trade (moment UTC, price,
+    size); an entry with no price (the gateway sends ';0E-16;...' too) is no trade: None."""
+    parts = value.split(";")
+    if len(parts) < 3:
+        raise ValueError(f"a trade of a shape the desk does not read: {value!r}")
+    price, size, moment = parts[:3]
+    if price in ("", UNSET_PRICE) or number(price, parts) <= 0:
+        return None
+    when = datetime.fromtimestamp(int(number(moment, parts)) / 1000, UTC)
+    return when, number(price, parts), int(number(size, parts))
+
+
+def trades(
+    line: Line, contract: str, route: str, count: int, door: Door | None = None, within: float = 60
+) -> tuple[tuple[datetime, Decimal, int], ...]:
+    """THE READ-ONLY QUESTION OF A US LINE'S EVERY TRADE: market data with the generic tick 233
+    (RTVolume), read until `count` priced trades are in, each (moment UTC, price in the line's
+    unit, size), oldest first; an entry with no price is skipped, never a zero price. The
+    gateway's refusal of the question is its own words in a fault (`other`); `within` seconds with
+    too few trades is a TimeoutError, not a wait for ever. It places nothing."""
+    ask = message(ASK_TRADES, 11, 1, *_asked(line, contract, route), 0, RT_TRADES, 0, 0, "")
+
+    def talk(wire: BinaryIO, send: Send) -> tuple[tuple[datetime, Decimal, int], ...]:
+        start(wire, send, door)
+        send(ask)
+        got: list[tuple[datetime, Decimal, int]] = []
+        end = time.monotonic() + within
+        while len(got) < count:
+            if time.monotonic() > end:
+                raise TimeoutError(f"{line.symbol}: {len(got)} of {count} trades in {within} s")
+            fields = receive(wire)
+            if fields[0] != TICK_STRING and fields[0] not in TICKS:
+                other(fields)
+            elif fields[3:4] == [RT_VOLUME]:  # 46, version, question, kind, value
+                if len(fields) != 5:
+                    raise ValueError(f"a trade tick of a shape the desk does not read: {fields}")
+                got.extend(t for t in [_trade(fields[4])] if t is not None)
+        send(message(STOP_TRADES, 1, 1))
+        return tuple(got)
 
     return dial(talk)
 
