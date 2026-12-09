@@ -163,3 +163,10 @@ def test_the_resume_holds_only_records_the_loaded_code_can_reuse(tmp_path: Path)
     kept = batch._resume(journal)[0]  # noqa: SLF001 - what every ticker's run holds in memory
     assert len(kept) == 2 and {key[-2] for key in kept} == {cell.LOADED}
     assert _lines(journal)[0] == old, "the journal itself is untouched"
+
+
+def test_a_journal_row_reads_back_as_the_record_its_cell_ran(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    ran = batch.run((HELD,), _reader(), journal)[0]
+    assert isinstance(ran, Record) and ran.trades[-1].sold is None
+    assert batch.record(HELD, batch.rows(journal)[0]) == ran
