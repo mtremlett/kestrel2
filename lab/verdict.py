@@ -241,7 +241,8 @@ def _plateau_last(
     """The plateau rung added to `rungs` last, its variants run only for a cell no other rung
     failed (O406), as no plateau turns a failed cell into a PASS: else it is said unrun. A
     surface handed in, or a rule with no settings, costs nothing and is judged whatever."""
-    if (answer == Answer.PASS.name and gates(rungs)) or surface or _unranged(c.strategy):
+    passed = answer == Answer.PASS.name and gates(rungs)
+    if passed or surface is not None or _unranged(c.strategy):
         rungs["plateau"] = _plateaued(c, own, pounds, first, surface)
         return {}
     return {"plateau": f"not asked: {answer or 'unanswered'} on its other rungs (O406)"}
