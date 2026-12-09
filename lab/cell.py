@@ -310,13 +310,18 @@ def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
 
 
 def _held(
-    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: grid.Prices | None = None
+    cell: Cell,
+    bars: Sequence[Bar],
+    fed: bool = False,
+    prices: Callable[[], grid.Prices] | None = None,
 ) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
     if cell.strategy in STRATEGIES:
         with suppress(grid.TooClose):  #: floating point cannot call it: the desk's engine does
-            held: list[bool] = grid.held(cell.strategy, prices or grid.prices(bars)).tolist()
+            held: list[bool] = grid.held(
+                cell.strategy, (prices or (lambda: grid.prices(bars)))()
+            ).tolist()
             return held
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
@@ -340,7 +345,10 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
 
 
 def _trades(
-    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: grid.Prices | None = None
+    cell: Cell,
+    bars: Sequence[Bar],
+    fed: bool = False,
+    prices: Callable[[], grid.Prices] | None = None,
 ) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
     if spec is not None and spec.holding is not Holding.NEXT_OPEN:
@@ -428,7 +436,7 @@ def run(
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
-    made = _prices(cell, bars, read) if feed is None and cell.strategy in STRATEGIES else None
+    made = (lambda: _prices(cell, bars, read)) if feed is None else None
     return Record(
         _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None, made)
     )
