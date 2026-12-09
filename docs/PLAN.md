@@ -2759,6 +2759,35 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: the hand signals' first stop reads `hand_signals.STOP_WINDOW` (20) and `importlib.util.find_spec("lab.stop_rules")`
       is None; it fails today. Acceptance: lab/ falls by about 128 lines, to about 20,330. Model: haiku.
       {id: rungs-stop-study-unrun-go; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, manifest/rungs.toml, docs/lanes/rungs.md; check: tests/unit/test_lab_hand_signals.py::test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept}
+- [ ] **A fixed or ATR stop at no distance is refused, never a stop at the buying close** (STATUS RUNGS Found, not fixed, Blocks 3 Dec: "stop Params admit 0 for k, step and pct"; canon A2, constructors that enforce invariants):
+      `lab/block_stops.py` lets a catalogue row set `fixed_stop` at `pct = 0` or `atr_ratchet` at `k = 0`. That puts the stop at the buying close, so the rule sells on the first close not above
+      its buy, and the ladder counts it as a trial of a stop that is not one. `FixedStop` and `AtrRatchet` raise ValueError naming the parameter and its value when it is not above nothing.
+      `support_trail`'s 0% (a trail exactly at the n-bar low) and `step = 0` (an ATR stop that never ratchets) keep their meaning; the options and reason go in `docs/lanes/rungs.md`'s rungs part is not this card's: say them in the PR.
+      Gate, written first: `fixed_stop` at 0 and `atr_ratchet` at k 0 are each refused naming the parameter; every existing stop test is green unedited. Model: haiku.
+      {id: rungs-stop-distance-above-nought; files: lab/block_stops.py, tests/unit/test_lab_block_stops.py; check: tests/unit/test_lab_block_stops.py::test_a_fixed_or_atr_stop_at_no_distance_is_refused}
+- [ ] **The block registry's days range has one home** (STATUS RUNGS Found, not fixed, Blocks 3 Dec: `_DAYS` has a second home; canon A4 one home per number, pattern 8; the rest of rungs-days-one-home):
+      `lab/blocks.py:334` keeps its own `_DAYS = Param(int, 2, 400)` beside `lab/block_base.py`'s `DAYS_RANGE`, which the stops and oscillators already read, so the two can drift
+      apart. `lab/blocks.py` reads `block_base.DAYS_RANGE` wherever it read `_DAYS` (every `n`, `look` and `slow`), and `_DAYS` goes. No range changes, so no row's variants change.
+      Gate, written first: every days parameter of every Spot in `lab.blocks.BLOCKS` is `block_base.DAYS_RANGE` itself, and `lab.blocks` defines no `_DAYS`; it fails today. Model: haiku.
+      {id: rungs-blocks-days-one-home; after: rungs-rsi-under-one-rsi; files: lab/blocks.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_every_days_range_in_the_block_registry_is_the_one_in_the_block_base}
+- [ ] **The ladder's "tapes on disk" counts every tape it keeps** (STATUS RUNGS Found, not fixed, Shuffle #2236: the tapes-held count globs `*.tape` only; canon A4 one home, pattern 18 the hand list beside the code):
+      `ladder_table.tapes_held` globs `*.tape`, but `lab/tape.py` also writes each cell's shuffles as one `.shuffles` tape (S5), so the table's closing line under-reports the
+      ladder's files and megabytes. `lab/tape.py` names its kinds once (`KINDS`, the two suffixes its writers use), and `tapes_held` counts the files of every kind, never a
+      `.new` file being written.
+      Gate, written first: a tape folder holding one `.tape`, one `.shuffles` and one `.new` file reads "2 files" with their bytes; it fails today. Model: haiku.
+      {id: rungs-tapes-held-every-kind; after: rungs-shuffle-quick; files: lab/tape.py, lab/ladder_table.py, tests/unit/test_lab_tape.py; check: tests/unit/test_lab_tape.py::test_the_tapes_held_count_every_kind_of_tape_the_ladder_keeps}
+- [ ] **An average cross whose fast average is not the faster is refused** (canon A2, make invalid states impossible; B6, a variant that can never trade is no trial; STATUS RUNGS Found, not fixed, Blocks: "equal EMA periods always fall back to the desk's engine"):
+      `lab/block_trend.py`'s `_Cross` (behind `ema_cross_over`/`_under` and `macd_over_zero`/`_under`) builds with `n >= slow`, a pair that never crosses, so a fixed row written
+      that way is judged and charged as a trial with no trade it could make. `_Cross` raises ValueError naming both averages when `n` is not under `slow`. The ranged rows
+      (`ema_cross`, `macd_zero_cross`) already hold `n < slow` by their `order` or their ranges, so no row's variants change.
+      Gate, written first: `CrossOver(20, 20)` and `CrossUnder(40, 20)` are refused naming both; every catalogue row still builds. Model: haiku.
+      {id: rungs-ema-cross-fast-under-slow; files: lab/block_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_an_ema_cross_whose_fast_average_is_not_the_faster_is_refused}
+- [ ] **The stress rung is never asked without the rule's reproductions** (STATUS RUNGS Found, not fixed: "`stress.judge` still defaults the reproductions to `()`"; R-RUNGS-63; canon A2, no defaults that mask missing data):
+      `stress.judge(window, bars, settings, rates, reproduced=())` lets a caller leave out the rule's reproductions and get a stress answer judged as if it had none.
+      `reproduced` takes no default; the one product caller (`verdict._stressed`) already passes it, and the tests' calls (`test_lab_stress.py`, `test_lab_ladder.py:185`) pass
+      `()` by name where they mean none. `verdict.stress_answer`'s own default is the plateau card's file, so it goes under found, not fixed in the PR.
+      Gate, written first: calling `stress.judge` without the reproductions is a TypeError; every stress answer is unchanged. Model: haiku.
+      {id: rungs-stress-reproductions-required; files: lab/stress.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_stress.py::test_the_stress_rung_is_never_asked_without_the_rules_reproductions}
 
 ## Phase 5 — the edge
 
