@@ -172,3 +172,14 @@ def test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone
     sent = _gateway(monkeypatch, [], was, FILLING, more, *did, more, RESTS, [ENDED_7, ENDED_42])
     assert _paper(_ready(tmp_path)).place(BUY_IT).fills == (FILL,)
     assert _msg(AT_STOP | {17: "36"}) in sent  #: 37 held less the zoo's one
+    short, still = _account([_but(HELD, 14, "-3")]), _account([_but(HELD, 14, "-2")])
+    one = [
+        _but(BOUGHT, 19, "1"),
+        END,
+    ]  #: a buy of one that leaves the line short: no stop, no fault
+    filled = _order("41", "BUY MKT", ID, "Filled", 0)[1]
+    stream = [*_order("41", "BUY MKT", ID, "Submitted"), filled]
+    _gateway(monkeypatch, [], short, stream, EMPTY, [DONE, ("102",)], one, still)
+    assert _paper(_ready(tmp_path)).place(replace(BUY_IT, quantity=1)).fills == (
+        replace(FILL, quantity=1),
+    )

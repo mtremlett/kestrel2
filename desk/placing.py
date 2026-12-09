@@ -343,7 +343,7 @@ class Paper:
         """The shares of a line this side's stop is due for: those held less what the other
         side's resting stops already cover (paper.covered), never a stop over both."""
         held, cover = on(account, listed, self._door)[0], self._cover(account, listed)
-        if cover > held:
+        if 0 < cover > held:
             raise Unprotected(
                 f"{listed.line.symbol}: other side's stops cover {cover}, held {held}"
             )
