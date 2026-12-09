@@ -59,7 +59,7 @@ import numpy as np
 
 from desk import carry, keeper
 from desk.command import CAPITAL, POUND
-from desk.lines import DOLLARS, Line
+from desk.lines import DOLLARS, LINES, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES
 from lab import batch, cell, published, reproduce, rung, tape, trials, verdict
@@ -81,7 +81,6 @@ from lab.ladder_parts import (
     faults,
 )
 from lab.ladder_preflight import _priced, _unrated, preflight
-from lab.market import line_for
 from lab.rung import Answer, Rates
 
 #: What other modules take from here.
@@ -205,7 +204,7 @@ def _one(
     try:
         c, own, proxy = _resolve(c, bars)
         head |= {"proxy": f"proxy: {proxy.symbol} for {head['cell'][1]}"} if proxy else {}
-        held = bars(beside := line_for(MARKETS[c.line.venue]))
+        held = bars(beside := next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
         made = _made(c.strategy, shared.behind, bars)
         pool = _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
         mine = cell.key(c, own).rung(ME)
