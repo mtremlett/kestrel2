@@ -267,3 +267,16 @@ def test_a_five_minute_rule_never_enters_the_trawls_daily_plan(
     made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
     assert list(made.trials) == [f"trawl {ROWS[0]}"]
     assert not any(ROWS[1] in t for ts in made.trials.values() for t in ts)
+
+
+def test_a_ratio_or_breadth_row_never_enters_the_trawls_plan() -> None:
+    book = {
+        n: rulebook.specs()[n] for n in (ROWS[0], "mansfield_rs_momentum", "zweig_breadth_thrust")
+    }
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
+    assert not any(
+        k.endswith(("mansfield_rs_momentum", "zweig_breadth_thrust")) for k in made.trials
+    )
+    assert not any(
+        "mansfield" in c.strategy or "zweig" in c.strategy for cs in made.cells.values() for c in cs
+    )
