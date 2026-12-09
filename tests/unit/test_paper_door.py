@@ -54,12 +54,15 @@ def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_
     feeds = ["176|20261208 20:00:00 GMT", "9|1|7", "15|1|DU0000001"]
     told = [
         *feeds,
-        "46|1|7|48|353.06;20;1796763864310;900;353.0;true",
+        "46|1|1|48|353.06;20;1796763864310;900;353.0;true",
         "1|1|1|353.05|0",
-        "46|1|7|48|;0E-16;1796763864400;900;353.0;true",
-        "46|1|7|48|0.00;3;1796763864500;900;353.0;true",
-        "46|1|7|45|1796763864",
-        "46|1|7|48|353.07;5;1796763865000;905;353.0;false",
+        "46|1|1|48|;0E-16;1796763864400;900;353.0;true",
+        "46|1|1|48|0.00;3;1796763864500;900;353.0;true",
+        "46|1|1|45|1796763864",
+        "81|1|1|0|0",
+        "58|1|1|1",
+        "1|1|1|-1|0",
+        "46|1|1|48|353.07;5;1796763865000;905;353.0;false",
     ]
     wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
     sent: list[bytes] = []
@@ -71,6 +74,13 @@ def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_
     when = datetime.fromtimestamp(1796763864.310, UTC)
     assert got[0] == (when, Decimal("353.06"), 20) and got[1][1:] == (Decimal("353.07"), 5)
     assert b"233" in sent[2] and sent[-1].endswith(b"2\x001\x001\x00")
+    quiet = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in feeds))
+    with (
+        pytest.raises(TimeoutError, match="0 of 1 trades"),
+        pytest.MonkeyPatch.context() as patch,
+    ):
+        patch.setattr(paper, "dial", lambda talk: talk(quiet, sent.append))
+        paper.trades(aapl, "265598", "SMART", 1, within=-1)
     refusal = [*feeds, "4|2|1|10089|Requested market data requires additional subscription"]
     wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in refusal))
     with (
