@@ -1884,6 +1884,19 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       that raises still writes no board. The session records the changed behaviour in the grid part of DECISIONS. Gate, written
       first: a pass with one died line writes the other line's rows and names the died line as a fault. Model: sonnet.
       {id: grid-board-past-died-line; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written}
+- [ ] **A worker holds one line's prices at a time, never every line it has met** (pattern 26, EPON's 8 Dec MemoryError; canon A2, fix it where it is made):
+      `cell._HASHED` (lab/cell.py:270) keeps the bars object of every (line, end, span) it hashed for the life of a process, so a
+      worker holds every line's whole history it ever keyed; `lab/ladder_pool.py` `_forgetting` empties it from outside by
+      reference counts, a second home for the memo's rule. Root: the memo keeps only the last bars it hashed (one entry), so
+      repeat keys of one line still hash once and every key is unchanged; `_forgetting` goes later, in RUNGS's own card. Gate,
+      written first: cells keyed on three lines leave the memo holding the third line's bars alone, and its keys equal a fresh hash. Model: sonnet.
+      {id: grid-cell-memo-one-line; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_data_memo_holds_only_the_last_lines_bars}
+- [ ] **The board for the whole store is written in seconds** (speed-up, pattern 26; the trawl over the store's 3,541 lines): `trawl_board.write`
+      (lab/trawl_board.py:203) finds a doubled line and row by `lines.count(pair)` for every pair, so a board of rows by
+      3,541 lines makes about 10^10 comparisons before the ladder's `trawl-winners.json` is written. Root: the pairs are counted
+      once (one pass), and the refusal still names each pair written more than once. Gate, written first: a board of 100,000
+      distinct pairs is written within five seconds, and a doubled pair is still refused by name. Model: haiku.
+      {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds}
 
 ### The rungs lane's book
 
