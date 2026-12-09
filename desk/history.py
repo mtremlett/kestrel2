@@ -356,14 +356,15 @@ def pull(
     fetch: Callable[[Line, str], Got],
     keep: Callable[[Line, str, Got], object],
     limit: int | None = None,
+    open_now: Callable[[], bool] = lambda: True,
 ) -> int:
     """Make the asks one at a time, as fast as the broker answers (`back` slows where it says
     pacing), each answer given to keep as it comes (the caller notes it done), stopping after
-    limit asks.
+    limit asks or when open_now says no (a desk round has begun), before an ask is made.
     Returns how many were made; the asks not made are what plan gives again."""
     made = 0
     for line, frame in asks:
-        if made == limit:
+        if made == limit or not open_now():
             break
         keep(line, frame, fetch(line, frame))
         made += 1
@@ -394,14 +395,17 @@ def run(
     now: datetime,
     wait: Wait = time.sleep,
     limit: int | None = None,
+    clock: Clock = time.monotonic,
 ) -> int:
     """The pull over the broker's own conversation, as the history reader, each ask going
-    back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent). Returns
-    how many asks were made. Bars reach keep in the broker's unit (pence for a London line):
+    back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent), and the
+    pull ends, asking no more, once its own clock reaches one. Returns how many asks were made.
+    Bars reach keep in the broker's unit (pence for a London line):
     `history_write.keeper` turns them into the line's currency, once, on entry."""
     if not quiet(now):
         raise Busy(_busy())
     door = paper.Door(CLIENT)
+    began = clock()
 
     def talk(wire: BinaryIO, send: paper.Send) -> int:
         paper.start(wire, send, door)
@@ -409,7 +413,10 @@ def run(
         def fetch(line: Line, frame: str) -> Got:
             return back(wire, send, line, frame, day, wait)
 
-        return pull(asks, fetch, keep, limit)
+        def open_now() -> bool:
+            return quiet(now + timedelta(seconds=clock() - began))
+
+        return pull(asks, fetch, keep, limit, open_now)
 
     return paper.dial(talk)
 
