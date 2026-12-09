@@ -1444,6 +1444,14 @@ his PC with the desk's own client id (222), never 4001.
       tape (`conformance_tape`), never from the account's remainder. Gate, written first: a zoo buy of the same line
       mid-run leaves the run's own shares, and the stop it sizes, unchanged. Model: opus (paper path).
       {id: paper-conformance-own-fills; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_zoo_buy_mid_run_never_moves_the_runs_own_shares}
+- [ ] **A market buy the broker leaves unfilled is a named no-fill, and what needs its fill is not tried** (coordinator card, Wed 9 Dec; conformance-london failed 08:35 and 08:53, tapes trades-london-20261209-0835.csv and -0853.csv):
+      at IDTL the real broker left the 1-share market buy unfilled for 120 s and the desk withdrew it ('Cancelled by Trader'), 0 shares; the pretend filled it at
+      once, so the step was called a difference. `conformance_parts.live` marks a later step 'not tried' only after a step that raised, but an unfilled buy
+      answers '0 of 1 shares done' without raising, so the sale ran on a book holding 0 and failed too. The pretend has a part fill (`bought`) but no case for no
+      fill at all. A buy the real broker leaves unfilled is one named no-fill on both sides (the pretend run is given the same no-fill), never THE TWO SIDES DID
+      DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
+      fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
+      {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
 
 ## Phase 4 — the ladder
 
