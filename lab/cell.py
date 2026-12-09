@@ -26,6 +26,7 @@ the trades theirs: only what a change touches is run again.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import os
 import time
@@ -115,6 +116,16 @@ class Record:
 Listed = dict[str, tuple[set[str], set[str]]]
 
 
+@dataclass
+class Walk:
+    """What one walk of the tree learns once: each file's imports, each folder's entries, each
+    file's text. Shared by every module asked in the walk (R-GRID-7, grid-rungs-one-walk)."""
+
+    graph: dict[str, set[str]] = dataclasses.field(default_factory=dict)
+    listed: Listed = dataclasses.field(default_factory=dict)
+    texts: dict[str, tuple[bytes, frozenset[str]]] = dataclasses.field(default_factory=dict)
+
+
 def _listed(root: Path, folder: str, listed: Listed) -> tuple[set[str], set[str]]:
     """The files and folders in a folder under root, each folder listed once a walk (O352)."""
     if folder not in listed:
@@ -131,12 +142,12 @@ def _listed(root: Path, folder: str, listed: Listed) -> tuple[set[str], set[str]
     return listed[folder]
 
 
-def _file(root: Path, name: str, listed: Listed | None = None) -> str | None:
+def _file(root: Path, name: str, listed: Listed) -> str | None:
     """The file under root that the dotted module name is loaded from, if it is one."""
     parts = name.split(".")
     for candidate in ("/".join(parts) + "/__init__.py", "/".join(parts) + ".py"):
         folder, _, leaf = candidate.rpartition("/")
-        if leaf in _listed(root, folder, {} if listed is None else listed)[0]:
+        if leaf in _listed(root, folder, listed)[0]:
             return candidate
     return None
 
@@ -146,7 +157,14 @@ _SEEN: dict[Path, tuple[tuple[int, int], bytes, frozenset[str]]] = {}
 RACY_NS = 2_000_000_000  #: a file younger than this may change again within its time's tick
 
 
-def _read(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
+def _read(root: Path, path: str, walk: Walk) -> tuple[bytes, frozenset[str]]:
+    """The file's text and imports, taken once a walk, however many modules ask for them."""
+    if path not in walk.texts:
+        walk.texts[path] = _parsed(root, path)
+    return walk.texts[path]
+
+
+def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     """The file's text, a Windows line ending not a change, and the dotted names it imports, read
     again only when its size or modified time moves. A file modified within RACY_NS is read every
     time: an edit inside one tick of the file system's clock keeps both (O352)."""
@@ -170,39 +188,37 @@ def _read(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     return read
 
 
-def _files(root: Path, name: str, listed: Listed | None = None) -> set[str]:
+def _files(root: Path, name: str, listed: Listed) -> set[str]:
     """The files under root loaded to import the dotted name: its packages', and its own."""
     parts = name.split(".")
     found = {_file(root, ".".join(parts[:n]), listed) for n in range(1, len(parts) + 1)}
     return {f for f in found if f is not None}
 
 
-def _closure(root: Path, graph: dict[str, set[str]], start: set[str], out: set[str]) -> set[str]:
+def _closure(root: Path, walk: Walk, start: set[str], out: set[str]) -> set[str]:
     """The files reachable from start through the graph, never entering a file in `out`."""
-    seen, waiting = set(), set(start)
-    listed: Listed = {}
+    seen, waiting, graph = set(), set(start), walk.graph
     while waiting:
         path = waiting.pop()
         seen.add(path)
         if path not in graph:
-            names = _read(root, path)[1]
-            graph[path] = set().union(*(_files(root, name, listed) for name in names))
+            names = _read(root, path, walk)[1]
+            graph[path] = set().union(*(_files(root, name, walk.listed) for name in names))
         waiting |= graph[path] - seen - out
     return seen
 
 
-def reached(
-    root: Path, module: str = CELL, graph: dict[str, set[str]] | None = None
-) -> tuple[str, ...]:
+def reached(root: Path, module: str = CELL, walk: Walk | None = None) -> tuple[str, ...]:
     """The module's file, its packages', and every file under root they reach through imports,
     except the files that reach the module in turn: they run it, they do not judge for it, so
-    a change to a runner of the module is not a change to what it makes. `graph` is shared by
+    a change to a runner of the module is not a change to what it makes. `walk` is shared by
     callers that ask for many modules, so each file is parsed once (R-GRID-7)."""
-    if (own := _file(root, module)) is None:
+    walk = Walk() if walk is None else walk
+    if (own := _file(root, module, walk.listed)) is None:
         raise ValueError(f"{module}: no module of that name under {root}")
-    graph = {} if graph is None else graph
-    start = _files(root, module)
-    everything = _closure(root, graph, start, set())
+    graph = walk.graph
+    start = _files(root, module, walk.listed)
+    everything = _closure(root, walk, start, set())
     upward: set[str] = (
         set()
     )  # the files that reach the module, found walking the imports backwards once
@@ -210,36 +226,35 @@ def reached(
     while waiting:
         waiting = {p for p in everything if graph[p] & waiting} - upward
         upward |= waiting
-    return tuple(sorted(_closure(root, graph, start, upward - start)))
+    return tuple(sorted(_closure(root, walk, start, upward - start)))
 
 
-def code_version(
-    root: Path = ROOT, module: str = CELL, graph: dict[str, set[str]] | None = None
-) -> str:
+def code_version(root: Path = ROOT, module: str = CELL, walk: Walk | None = None) -> str:
     """sha256 of the text of every file reached; a Windows line ending is not a change. A file
     whose size and modified time stand is not read again: an unchanged tree costs milliseconds."""
+    walk = Walk() if walk is None else walk
     digest = hashlib.sha256()
-    for path in reached(root, module, graph):
-        digest.update(_read(root, path)[0] + b"\0")
+    for path in reached(root, module, walk):
+        digest.update(_read(root, path, walk)[0] + b"\0")
     return digest.hexdigest()
 
 
-def rungs(root: Path = ROOT, graph: dict[str, set[str]] | None = None) -> dict[str, str]:
+def rungs(root: Path = ROOT, walk: Walk | None = None) -> dict[str, str]:
     """The code version of each rung: a module of lab/ that reaches this one, whose trades
-    it makes something of. One import graph for all of them: each file parsed once."""
-    graph = {} if graph is None else graph
-    names = [f"lab.{path.stem}" for path in sorted((root / "lab").glob("[!_]*.py"))]
-    upon = [
-        name for name in names if name != CELL and _file(root, CELL) in reached(root, name, graph)
-    ]
-    return {name: code_version(root, name, graph) for name in upon}
+    it makes something of. One walk for all of them: each folder listed, each file read once."""
+    walk = Walk() if walk is None else walk
+    own = _file(root, CELL, walk.listed)
+    held = _listed(root, "lab", walk.listed)[0]
+    names = [f"lab.{leaf[:-3]}" for leaf in sorted(held) if leaf.endswith(".py") and leaf[0] != "_"]
+    upon = [name for name in names if name != CELL and own in reached(root, name, walk)]
+    return {name: code_version(root, name, walk) for name in upon}
 
 
 #: The code this process loaded, read once as it loads it: this module's, and each rung's,
 #: so no key claims a cost model or a rung edited on disk since. One graph: each file parsed once.
-_GRAPH: dict[str, set[str]] = {}
-LOADED = code_version(ROOT, CELL, _GRAPH)
-RUNGS = rungs(ROOT, _GRAPH)
+_WALK = Walk()
+LOADED = code_version(ROOT, CELL, _WALK)
+RUNGS = rungs(ROOT, _WALK)
 
 
 def _data_version(bars: Sequence[Bar]) -> str:
