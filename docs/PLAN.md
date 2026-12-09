@@ -1705,6 +1705,28 @@ his PC with the desk's own client id (222), never 4001.
       monkeypatched to raise and 2,000 earlier days' notes kept, a told-once note is kept once today, a second the same day is not, and yesterday's
       same note does not hold it back. Model: sonnet.
       {id: paper-notes-today-from-the-end; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_told_once_note_is_judged_on_todays_notes_without_reading_the_whole_record}
+- [ ] **Each conformance buy says how far its real fill was from the price it was sized at, beside the spread the costs model** (R-MONEY-10, R-PAPER-30, opened 16 Nov; canon B4, costs always modelled; A4, measure before tuning):
+      a real VUAG buy filled 0.09 under the pretend's close and its sale 0.14 under (#686), yet no run says so, so `orders.HALF_SPREAD`
+      (0.11%) stays a guess. `conformance_parts.live` adds to each buy step's note (the first buy, the zoo buy, the desk-size buy) that
+      order's fill price against its sizing price (`Order.price`), signed, in basis points, beside the half spread the costs model. The words
+      `ended.action` compares are left as they are (prices are not judged), so a real and a pretend run that agreed still agree. Gate, written
+      first: a buy sized at 100.00 that fills at 101.00 says +100 bp beside 11 bp; one filled at its sizing price says 0 bp. Model: sonnet.
+      {id: paper-conformance-fill-distance; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; check: tests/unit/test_conformance_action.py::test_each_buy_says_its_fill_against_its_sizing_price_beside_the_modelled_spread}
+- [ ] **A restart that cannot put one line right names it and still puts every other line right** (pattern 20, one line never stops the desk):
+      `running_parts.recover` walks every listed line and asks `Paper.settle` to leave each under its one stop. A line whose stop the broker
+      ended another way while it was being cancelled raises `placing.Unprotected`, which ends the recovery for every line after it, and with it
+      the step's check (`running._clean`). Root: the recovery names that line in its answers ("<line> not put right: <why>") and goes on; the
+      day's check run after it still names that line, so `_clean` parks it alone. Only Unprotected is caught; any other fault is raised as now.
+      Gate, written first, in a new `tests/unit/test_running_parts.py` (the module's doors stubbed: paper.read, placing.on, book.cancel_all, the
+      kill drill): two held lines, the first's settle raising Unprotected, give its named fault and the second "left under one stop". Model: sonnet.
+      {id: paper-recover-one-line; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_line_the_broker_left_unprotected_is_named_and_every_other_line_is_put_right}
+- [ ] **A daily message whose alarm hour comes before its sending hour is refused when it is made** (canon A2, make invalid states impossible; pattern 10; R-PAPER-27):
+      `messenger_parts.Daily` holds a start (not sent before) and an owed hour (the silence alarm after it), but nothing ties the two together.
+      R-PAPER-27 asks for the evening message to move to about 21:40 UK, after the day's record. If its owed hour stays at 21:30, the watch
+      would tell him of silence every evening before the message could go. `Daily` refuses, when made, an owed hour not after its start,
+      naming the message and both hours; the morning (05:40 to 08:30) and the evening (21:05 to 21:30) are made as before. Gate, written
+      first: Daily("evening", 21:40, 21:30) raises naming evening, 21:40 and 21:30, and one from 21:05 to 21:30 is made. Model: haiku.
+      {id: paper-daily-hours-ordered; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_daily_message_owed_before_it_may_be_sent_is_refused_when_made}
 
 ## Phase 4 — the ladder
 
