@@ -81,7 +81,7 @@ class _Stops:
 
 
 @pytest.mark.parametrize(("rests", "zoo"), [((0,), False), ((1,), True)])
-def test_a_restop_moves_the_stop_on_the_side_that_rests_it_and_a_lost_one_is_an_error(
+def test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it(
     monkeypatch: pytest.MonkeyPatch, rests: tuple[int, ...], zoo: bool
 ) -> None:
     """The stop is moved on the desk's side as at IDTL, or the zoo's; one lost in the move, or
