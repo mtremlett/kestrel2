@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from collections.abc import Callable
 from dataclasses import astuple
 from datetime import timedelta
 from pathlib import Path
@@ -63,35 +62,12 @@ def enter(
     )
 
 
-def held(path: Path, line: Line, span: str, source: Source) -> bool:
-    """The line already holds bars of this span from this source: a second run reads nothing."""
-    try:
-        return source in bars.sources(path, line, span)
-    except LookupError:
-        return False  # the store never held a bar of the line's span: the first run
-
-
 def one(line: Line, old: Path, path: Path) -> str:
     """A line's old hourly bars into the history database at path's side, and one line saying
     what came of them. The line's daily bars must be held: they vouch for the hours."""
-    if held(path, line, SPAN, Source.STOOQ_HOURLY):
+    if headstart_days.held(path, line, SPAN, Source.STOOQ_HOURLY):
         return f"{line.symbol}: already in"
     return enter(line, hours(line, old), path, SPAN, Source.STOOQ_HOURLY)
-
-
-def main(
-    old: Path, path: Path, lines: list[Line], doing: Callable[[Line, Path, Path], str] = one
-) -> str:
-    """Every line's old hourly bars in turn, each its own round; one refused is said and the
-    rest go on. Every line's fate is written as it is known, and all of it is returned."""
-    said = []
-    for line in lines:
-        try:
-            said.append(doing(line, old, path))
-        except (ValueError, LookupError, sqlite3.Error) as reason:
-            said.append(f"{line.symbol}: refused: {reason}")
-        sys.stdout.write(said[-1] + "\n")
-    return "\n".join(said)
 
 
 if __name__ == "__main__":
@@ -101,6 +77,6 @@ if __name__ == "__main__":
         OLDS = [p for p in FOUND if (p / "freq=h").is_dir()]
         OLDS or sys.exit("headstart_hours: the register tags no hourly store IMPORT")
         for OLD in OLDS:
-            main(OLD, DATA / bars.LIVE, headstart_days.order())
+            headstart_days.main(OLD, DATA / bars.LIVE, headstart_days.order(), one)
     except (OSError, ValueError, sqlite3.Error, bars.NoRound) as reason:
         sys.exit(f"headstart_hours: {type(reason).__name__}: {reason}")
