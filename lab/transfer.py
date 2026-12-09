@@ -23,7 +23,7 @@ import hashlib
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -46,8 +46,8 @@ from lab.spec import Spec
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
-#: A strategy on a line, judged by the first rung; where it could not be judged, why in words.
-Score = Callable[[str, Line], Verdict | str]
+#: Strategies on one line, each judged by the first rung; where not judged, why in words.
+Score = Callable[[Sequence[str], Line], Mapping[str, Verdict | str]]
 
 
 @dataclass(frozen=True)
@@ -106,8 +106,14 @@ def families() -> tuple[Family, ...]:
     return tuple(made)
 
 
-def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, score: Score) -> Row:
-    found = score(family.named(setting), line)
+def _row(
+    family: Family,
+    fitted: Line | None,
+    setting: Setting,
+    line: Line,
+    said: Mapping[Line, Mapping[str, Verdict | str]],
+) -> Row:
+    found = said[line][family.named(setting)]
     on = f"{line.symbol} on {line.venue}"
     at = None if fitted is None else f"{fitted.symbol} on {fitted.venue}"
     if isinstance(found, str):
@@ -118,30 +124,30 @@ def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, scor
 
 def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Study:
     """Each rule's settings fitted on each line and scored on all the others; a rule with no
-    grid scored as published on every line. Each strategy on each line is scored once."""
-    asked: dict[tuple[str, Line], Verdict | str] = {}
-
-    def once(name: str, line: Line) -> Verdict | str:
-        if (name, line) not in asked:
-            asked[name, line] = asking(name, line)
-        return asked[name, line]
-
-    score = once
+    grid scored as published on every line. Each line is asked once, for every name at once."""
+    names = tuple(
+        dict.fromkeys(
+            family.named(s)
+            for family in kinds
+            for s in (product(*family.grid) if family.grid else [()])
+        )
+    )
+    said = {line: asking(names, line) for line in lines}
     rows: list[Row] = []
     fits = bare = 0
     for family in kinds:
         if not family.grid:
-            rows += [_row(family, None, (), line, score) for line in lines]
+            rows += [_row(family, None, (), line, said) for line in lines]
             continue
         for line in lines:
-            tried = {s: score(family.named(s), line) for s in product(*family.grid)}
+            tried = {s: said[line][family.named(s)] for s in product(*family.grid)}
             surface = {s: v for s, v in tried.items() if isinstance(v, Verdict)}
             chosen = plateau.choose(family.grid, surface) if surface else None
             if chosen is None or not chosen.passed:
                 bare += 1
                 continue
             fits += 1
-            rows += [_row(family, line, chosen.setting, o, score) for o in lines if o != line]
+            rows += [_row(family, line, chosen.setting, o, said) for o in lines if o != line]
     return Study(tuple(rows), fits, bare)
 
 
@@ -155,17 +161,22 @@ def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
 
     bars = sweep.reader(path)
 
-    def score(name: str, line: Line) -> Verdict | str:
+    def score(names: Sequence[str], line: Line) -> dict[str, Verdict | str]:
         try:
-            todo = Cell(name, line, ladder.START, ladder.END)
+            todo = [Cell(name, line, ladder.START, ladder.END) for name in names]
             sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
-            (outcome,) = batch.run([todo], bars, sweep.journal(kept, line))
-            if isinstance(outcome, Failed):
-                return f"the cell failed: {outcome.error}"
-            made = ladder_parts._made(name, behind, door)
-            return rung.judge(outcome, bars(line), settings, rates, made)
+            outcomes = batch.run(todo, bars, sweep.journal(kept, line))
+            held = bars(line)
+            said: dict[str, Verdict | str] = {}
+            for name, outcome in zip(names, outcomes, strict=True):
+                if isinstance(outcome, Failed):
+                    said[name] = f"the cell failed: {outcome.error}"
+                else:
+                    made = ladder_parts._made(name, behind, door)
+                    said[name] = rung.judge(outcome, held, settings, rates, made)
+            return said
         except ladder.FAILED as error:  # a line its bars or rates cannot judge: said, never guessed
-            return f"{type(error).__name__}: {error}"
+            return dict.fromkeys(names, f"{type(error).__name__}: {error}")
 
     return score
 
