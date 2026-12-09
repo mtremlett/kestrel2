@@ -1672,6 +1672,39 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **A buy's stop covers its own side's shares, never the other side's** (R-PAPER-54, blocking, opened 5 Dec; pattern 20, one book with no typed owner per fill):
+      `placing.Paper.place` sizes the stop it settles (`parts.due(before, held, moved, new)`) from `on(...)`'s held, the whole account's shares of
+      the line, so a desk buy of a line the zoo holds rests a desk stop over the zoo's shares too, and a zoo buy one over the desk's; the restart's
+      recovery already takes the other side's cover off (`running_parts.recover`, `paper.covered`). Root: `place` and `_putback` size the due stop
+      from held less `paper.covered(account, listed.contract, other, reports.HELD)`, the one door, the other side's id from `_side`. Gate, written
+      first: with the zoo holding 1 share under its own stop, a desk buy of 2 rests a desk stop for 2, never 3; with no zoo share, unchanged. Model: opus (paper path, A6 blind review).
+      {id: paper-buy-stop-own-side; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone}
+- [ ] **The broker's listings are asked once a day whatever lines a job wants** (pattern 26 and 19; R-PAPER-16's door): `listing.kept` keeps one
+      file per day and `_load` gives None when the lines asked are not exactly the file's, so in the store's home the history job (TRADED) and
+      `keeper_live.resident` (the US lines) each throw away the other's answer, ask the broker for every line again and replace the file. Root: the
+      day's file keeps each line's row; a job is served the rows it wants from it and the broker is asked only for the lines it lacks, merged in.
+      Gate, written first: with all twenty kept today, asking the US lines asks the broker nothing; with only the US lines kept, asking all twenty
+      asks only the London lines and keeps all twenty. Model: sonnet.
+      {id: paper-listings-kept-per-line; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today}
+- [ ] **The evening message says today is not yet recorded, never yesterday's verdict as the last word** (R-PAPER-27, opened 15 Nov; pattern 8 twin,
+      "told him what it did not do"): the evening message goes at 21:05 UK, before the day's record (owed once the store holds the closes,
+      paper-record-owed-when-held), so `_state` shows yesterday's profit and verdict under "Last day on record" as if it were today's. On an
+      evening whose UK day has no record yet, the message names today as not yet recorded beside the last day on record; the morning message and the
+      mailed summary are unchanged. Gate, written first: an evening with yesterday's record alone says today is not yet recorded; with today's on file it reads as before. Model: sonnet.
+      {id: paper-evening-today-unrecorded; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_evening_message_before_todays_record_says_today_is_not_yet_recorded}
+- [ ] **The measured fill waits are told, so the fill wait can be set from them** (R-PAPER-34, opened 19 Nov; canon A4, measure before tuning):
+      `order_times.waits` measures each order's seconds from sent to first fill and names the unfilled, but nothing reads it, so FILL_SECONDS
+      (120 s) stays a guess. `python -m desk.order_times ROOT` says in one line how many orders filled, the middle and the longest wait against
+      `paper.FILL_SECONDS`, and the ids never filled; no record is said as none kept, never a zero. Gate, written first: a record of three filled
+      orders (2 s, 5 s, 41 s) and one unfilled says 3 filled, middle 5 s, longest 41 s of 120 s, and names the unfilled id. Model: haiku.
+      {id: paper-order-waits-told; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_the_command_says_the_middle_and_longest_wait_against_the_fill_wait_and_names_the_unfilled}
+- [ ] **A told-once note reads only today's notes, never the whole record** (pattern 26, the file read whole that grew; the other half of
+      paper-running-notes-append): `running_notes._note` asks `notes(root)`, every note ever kept (450 KB, 864 notes on 9 Dec), to judge whether
+      a told-once note (ONCE) was already kept today, for each of the twelve notes a step can keep. Root: the told-once test reads the record back
+      from its end and stops at the first note before today; no note's words, order or once-a-day rule move. Gate, written first: with `notes`
+      monkeypatched to raise and 2,000 earlier days' notes kept, a told-once note is kept once today, a second the same day is not, and yesterday's
+      same note does not hold it back. Model: sonnet.
+      {id: paper-notes-today-from-the-end; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_told_once_note_is_judged_on_todays_notes_without_reading_the_whole_record}
 
 ## Phase 4 — the ladder
 
