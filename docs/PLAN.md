@@ -1173,6 +1173,39 @@ day's trading and reconciliation are built, and any broker can stand behind them
       five-minute rule never trades on daily bars. The five and the zoo declare as before; nothing they trade moves.
       Gate, written first: a rule declaring five-minute bars is refused by `decide` with its name. Model: sonnet.
       {id: money-five-minute-bar; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine}
+- [ ] **The day's currency split never prices a held line at an older close** (BIC-04; MONEY found, not fixed, #2168):
+      `day_money.fx_split` takes each line's `bars[-1].close` (desk/day_money.py, `last = {...}`), so a held line owed
+      its close by the day has its open currency gain priced at an older bar, the error `close` exists to refuse. Root:
+      fx_split reads each held line through `day_money.close(archive, line, day)`, and a held line owed its close makes
+      the split None (not known), as a missing rate does; the day's record goes on. Gate, written first: a held line
+      owed its close gives no currency split, never one at its older price
+      {id: money-fx-split-owed; files: desk/day_money.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_currency_split_with_a_held_line_owed_its_close_is_withheld_never_priced_older}
+- [ ] **A round whose venue's index line is left out says its market filter read no index** (R-MONEY-83's telling half;
+      his 26 Nov ruling R-RUNNER-544; canon A4 fail loudly): `_fit` drops a parked or stale ISF or SPY like any line,
+      so `trend.refusal` finds no index and passes every buy, and the round's note only lists the symbol among those
+      left out. `rounds._round`'s note adds one sentence naming the index (`trend.INDEX[venue]`) and saying the market
+      filter read none this round. Words only, no trading change; the refusal itself stays with money-trend-index-absent.
+      Gate, written first: a round with its index line stale says the market filter read no index, naming it
+      {id: money-round-tells-index-out; files: desk/rounds.py, tests/unit/test_rounds_index.py; check: tests/unit/test_rounds_index.py::test_a_round_whose_index_line_is_left_out_says_its_market_filter_read_none}
+- [ ] **SimCity's hourly-message promise hands the report its own day figure** (re-cut of money-incident-day-figure,
+      which ended BLOCKED ceiling: tests/unit/test_simcity_incidents.py holds 800 of its 800 lines). `simcity_incidents._bases`
+      calls `pnl.report` with no `own`, the last caller leaning on pnl's second sum; it passes the day figure it builds,
+      as `running` does, so PAPER can make `own` required. The test lives in its own new file, never the full one.
+      Gate, written first: the promise's call to `pnl.report` carries a day figure. Model: sonnet.
+      {id: money-bases-own-figure; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents_bases.py; check: tests/unit/test_simcity_incidents_bases.py::test_the_bases_promise_hands_the_hourly_report_its_own_day_figure}
+- [ ] **SimCity draws the one-line-orders night** (MONEY's next step in STATUS; pattern 20): `desk/incidents/one_line_orders.py`
+      is built and tested (a line's buy refused, part filled, or suspended: named once, every other line trades), but it
+      is not in `incidents.DRAWN`, so no night lives it. Register it in DRAWN; the seeded tests that slice `simcity.EVENTS`
+      by position (test_simcity.py:511) are re-pinned by name, never by a shifted index. Gate, written first: the night's
+      events include the one-line-orders incident
+      {id: money-draw-one-line-orders; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_orders_incident}
+- [ ] **An intraday buy meets the trend and market filters, as a daily one does** (his 26 Nov ruling R-RUNNER-544, the
+      open intraday part in STATUS): `bar_rounds._order` runs the daily buy's own refusals (`day.refusal`) but never
+      `trend.refusal`, so a 5- or 15-minute buy, the zoo's among them, goes in a line under its 200-day average or while
+      its venue's index is under its own. `_order` asks `trend.refusal` on the saved daily bars (`desk.held(today)[0]`),
+      one home, the refusal said like the daily one's. Sells untouched. Gate, written first: an intraday buy of a line
+      under its 200-day average is not sent and says why
+      {id: money-intraday-trend-filters; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_why}
 
 ## Phase 3 — the money path, on paper
 
