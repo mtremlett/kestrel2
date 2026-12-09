@@ -20,7 +20,7 @@ from desk import strategy
 from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
-from lab import cell, grid, rulebook
+from lab import cell, grid, rulebook, spec
 from lab.cell import Cell, Trade, key
 
 START = date(2020, 1, 1)
@@ -355,3 +355,26 @@ def test_a_cells_key_names_its_span() -> None:
     assert key(daily, _bars(SHAPE)).cell.span != key(hourly, _bars(SHAPE)).cell.span
     with pytest.raises(ValueError, match="no span the store holds"):
         replace(daily, span="3h")
+
+
+def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
+    flat = _bars([100] * 300)
+    last = len(flat) - 1
+    steady, falling = _bars([100] * 300), _bars([100] * 297 + [50] * 3)
+    mansfield = Cell("mansfield_rs_momentum", AAPL, _day(0), _day(last))
+    #: one share, two index lines: two trade lists, and two keys
+    quiet, lifted = (cell.run(mansfield, flat, index) for index in (steady, falling))
+    assert quiet.trades == () and lifted.trades == (Trade(_day(297), None),)
+    assert quiet.key != lifted.key and quiet.key.data != lifted.key.data
+    assert key(mansfield, flat, falling) == lifted.key
+    #: a variant of a ratio row runs its own settings on the ratio, never the row's published ones
+    variant = Cell("mansfield_rs_momentum[entry.n=390,exit.n=260]", AAPL, _day(0), _day(last))
+    assert cell.run(variant, flat, falling).trades == ()
+    #: Zweig's row reads the breadth counts, never the share's price
+    counts = {_day(n): (3, 7) if n < 20 else (9, 1) for n in range(24)}
+    zweig = Cell("zweig_breadth_thrust", AAPL, _day(0), _day(23))
+    for share in (_bars([100] * 24), _bars(range(100, 124))):
+        assert cell.run(zweig, share, spec.ratio_bars(counts)).trades == (Trade(_day(23), None),)
+    #: a feed is given to a ratio row only
+    with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
+        cell.run(_cell(0, 24), _bars(SHAPE), steady)
