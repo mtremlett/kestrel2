@@ -1440,7 +1440,7 @@ his PC with the desk's own client id (222), never 4001.
       kill switch on a blip the desk can ride. Both join LINK, read as link news with their own words. Gate, written first:
       a 1101 and a 1102 mid-send are link news, never a kill. Model: sonnet.
       {id: paper-link-codes-1101; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_gateways_1101_and_1102_are_link_news_never_a_kill}
-- [ ] **A conformance run's shares are its own fills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the root of paper-conformance-beside-zoo's three blocked
+- [x] **A conformance run's shares are its own fills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the root of paper-conformance-beside-zoo's three blocked
       reviews): the run reads its shares of a line as the account less the desk's and the zoo's, so a neighbour's buy or
       sale mid-run moves them, and a share it left behind bars every later run. It reads them from its own fills on its
       tape (`conformance_tape`), never from the account's remainder. Gate, written first: a zoo buy of the same line
