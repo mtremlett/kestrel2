@@ -6,8 +6,9 @@ one fitted is the centre of a plateau (`lab/plateau.py`), never the best score, 
 peak: a line whose settings show no plateau fits nothing and sends nothing on. The fitted
 setting is then scored, by the first rung and the desk's costs, on every OTHER line, so a
 setting is judged where it was not chosen. A rule with no other setting than its published one
-(the five today, until R-GRID-1 gives more) has no grid to fit: it is scored as published, on
-every line, and is named so.
+(the five) has no grid to fit: it is scored as published, on every line, and is named so. Each
+daily catalogue row with settings is a family of the chain's grid (`rulebook.ranges`, its
+published value and a step either side), each setting the variant `rulebook.rule` resolves.
 
 The cells are run by the batch service into the sweep's own journals, so a stopped study
 resumes at the first cell not kept. Nothing is chosen by eye and nothing is promoted: the
@@ -35,12 +36,13 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rung, sweep
+from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rulebook, rung, sweep
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
+from lab.spec import Spec
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
@@ -81,12 +83,27 @@ class Study:
 
 
 def families() -> tuple[Family, ...]:
-    """Every rule the desk's engine can make, at the settings it has: the published one."""
+    """The desk's five at their published setting, then each daily catalogue row with settings:
+    its grid the chain's, each setting named the variant the book resolves."""
 
     def published(name: str) -> Callable[[Setting], str]:
         return lambda _setting: name
 
-    return tuple(Family(name, (), published(name)) for name in STRATEGIES)
+    def variant(row: Spec, keys: Sequence[tuple[str, str]]) -> Callable[[Setting], str]:
+        def named(setting: Setting) -> str:
+            at = ",".join(f"{p}.{k}={v}" for (p, k), v in zip(keys, setting, strict=True))
+            return f"{row.name}[{at}]"
+
+        return named
+
+    made = [Family(name, (), published(name)) for name in STRATEGIES]
+    book = rulebook.specs()
+    for name in rulebook.daily():
+        row = book.get(name)  # a row with an order rule is no chain grid: the book cannot name it
+        grid = rulebook.ranges(row) if row and not row.order and name not in STRATEGIES else {}
+        if grid:
+            made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
+    return tuple(made)
 
 
 def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, score: Score) -> Row:
