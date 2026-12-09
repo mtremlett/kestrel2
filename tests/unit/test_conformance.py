@@ -230,6 +230,7 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     )
     reads, settled, waited = iter([held, held, gone, gone]), list[object](), list[float]()
     monkeypatch.setattr(paper, "read", lambda _door: next(reads))
+    monkeypatch.setattr(placing.Paper, "fills", lambda _: (paid,))
     monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
     door = paper.Door(conformance.CLIENT)
     adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
@@ -269,6 +270,37 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     with pytest.raises(ValueError, match="no share of it is held"):
         fall(run.second)
     assert len(settled) == 6
+
+
+def test_a_zoo_buy_mid_run_never_moves_the_runs_own_shares(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    listed, run = LISTED["VUAG"], _plan(monkeypatch)
+    shares, name = Decimal(run.second.quantity), f"{ID.format(3)}-stop"
+    assert isinstance(listed, Listing)
+    paid = Fill("0001", ID.format(3), "VUAG", run.second.quantity, Decimal("110.004"), MON.date())
+    sold = Fill("0002", name, "VUAG", -run.second.quantity, Decimal("115.5"), MON.date())
+    book._record(tmp_path, [paid])
+    now, fills, settled = shares + 7, [paid], list[object]()  #: the zoo bought 7 of the line
+
+    def account(_door: paper.Door) -> paper.Account:
+        return paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", now),), ())
+
+    monkeypatch.setattr(paper, "read", account)
+    monkeypatch.setattr(placing.Paper, "fills", lambda _: tuple(fills))
+    monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
+    door = paper.Door(conformance.CLIENT)
+    adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
+
+    def wait(_: float) -> None:  #: the raised stop sells the run's shares; the zoo buys more
+        nonlocal now
+        fills.append(sold)
+        now += 3
+
+    fall = conformance._raised(adapter, tmp_path, listed, wait, door)
+    assert fall(run.second) is None
+    stops = [asked[3] for asked in settled if isinstance(asked, tuple)]
+    assert stops == [placing.Stop(shares, Decimal("11550.00"), name), None]
 
 
 def _desk(

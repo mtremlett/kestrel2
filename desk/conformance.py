@@ -111,6 +111,7 @@ from desk.ended import action, reasons
 from desk.lines import REFERENCE, Line
 from desk.listing import Listing
 from desk.orders import Order
+from desk.paper import Resting
 from desk.running_notes import VENUES
 
 CLIENT = 223  #: the conformance desk's own client id at the gateway: the desk's is paper.DESK
@@ -142,23 +143,34 @@ def _raised(side: placing.Paper, root: Path, listed: Listing, wait: Wait, door: 
     the market for a sale to meet, and none rests with no share behind it."""
 
     def fall(order: Order) -> str | None:
+        name = f"{order.order_id}-stop"
+
+        def mine() -> Decimal:  #: its own fills only, read afresh
+            return tape.own_shares(side.fills(), order.order_id, name)
+
+        def held() -> tuple[Decimal, list[Resting], Decimal]:
+            """The account's shares of the line, its stops, and the run's own of them: a
+            neighbour's buy or sale on the line mid-run moves the first, never the last."""
+            shares, stops = placing.on(paper.read(door), listed, door)
+            return shares, stops, min(shares, mine())
+
         paid = [fill.price for fill in book.fills(root) if fill.order_id == order.order_id]
-        held, stops = placing.on(paper.read(door), listed, door)
-        if not (paid and held):
+        shares, stops, own = held()
+        if not (paid and own):
             raise ValueError(f"{order.order_id}: no share of it is held for a stop to sell")
-        name, above = f"{order.order_id}-stop", listed.floor(max(paid) * ABOVE)
+        above = listed.floor(max(paid) * ABOVE)
         try:
             with suppress(placing.Unprotected):  #: ended as it was sent: sold, if the shares go
-                side.settle(listed, held, stops, placing.Stop(held, above, name))
+                side.settle(listed, shares, stops, placing.Stop(own, above, name))
             for _ in range(WAITS):
-                if not placing.on(paper.read(door), listed, door)[0]:
+                if not held()[2]:
                     return None
                 wait(1)
             return STILL.format(name, WAITS)
         finally:
-            held, stops = placing.on(paper.read(door), listed, door)
-            back = placing.Stop(held, listed.floor(order.stop), name) if held else None
-            side.settle(listed, held, stops, back)
+            shares, stops, own = held()
+            back = placing.Stop(own, listed.floor(order.stop), name) if own else None
+            side.settle(listed, shares, stops, back)
 
     return fall
 
