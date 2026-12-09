@@ -16,6 +16,7 @@ from typing import BinaryIO
 import pytest
 
 from desk import paper
+from desk.broker import Disconnected
 from desk.lines import NO_TAX, Line
 from desk.paper import Account, Holding, Resting
 
@@ -218,6 +219,12 @@ def test_an_answer_the_desk_cannot_trust_stops_the_reading(
 def test_any_greeting_but_the_one_version_is_refused(hello: tuple[str, ...]) -> None:
     with pytest.raises(ValueError, match="176 only"):
         paper.converse(_wire(hello, ACCOUNTS, READY, *ENDS), lambda _: None)
+
+
+@pytest.mark.parametrize("code", ["1100", "1101", "1102", "2110", "2157"])
+def test_the_gateways_1101_and_1102_are_link_news_never_a_kill(code: str) -> None:
+    with pytest.raises(Disconnected, match=code):
+        _read(ACCOUNTS, READY, ("4", "2", "-1", code, "link", ""))
 
 
 def test_half_a_message_is_a_gateway_that_hung_up() -> None:
