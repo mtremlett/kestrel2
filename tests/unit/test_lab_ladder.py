@@ -51,6 +51,7 @@ from lab import (
     weather,
 )
 from lab.batch import Bars
+from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.reproduce import Fill
 from lab.rung import Answer
@@ -64,6 +65,11 @@ VUSA, ISF, AAPL = (
 EDGE, NOISE = (
     tuple(replace(bar, volume=1_000_000) for bar in _walk(seed, push, push, days=3100))
     for seed, push in ((1, 0.012), (2, 0))
+)
+#: the bills line at nothing a year over every fixture's months: rung 3 clears it (R-MONEY-65)
+NIL = Decimal(0)
+BILLS = tuple(
+    Bar(date(y, m, 1), NIL, NIL, NIL, NIL, 0) for y in range(1990, 2031) for m in range(1, 13)
 )
 ROOM = Settings(CAPITAL)
 RULES = ("breakout_20_10", "trend_50_200")
@@ -130,7 +136,9 @@ def _set(*lines: Line) -> list[Cell]:
 
 
 def _door(book: Mapping[Line, Sequence[Bar]]) -> Bars:
-    """The book's bars; a line it does not hold is refused as the keeper's door refuses it."""
+    """The book's bars, the bills line's at nothing unless it holds its own; a line it does not
+    hold is refused as the keeper's door refuses it."""
+    book = {RATE_LINE: BILLS, **book}
 
     def bars(line: Line) -> Sequence[Bar]:
         if line not in book:
