@@ -333,6 +333,21 @@ def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(
     assert cell.run(_cell(0, 203, "bll_moving_average"), bars).trades[-1] == Trade(days[203], None)
 
 
+def test_a_same_day_rule_in_three_days_running_is_three_trades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Any holding but next_open is flat at every close: three days wanted in is three trades."""
+    from dataclasses import replace as swap
+
+    same_day: Any = object()  #: a holding that is not next_open: RUNGS adds the member
+    spec = swap(rulebook.specs()["bll_moving_average"], holding=same_day)
+    monkeypatch.setattr(rulebook, "specs", lambda: {"bll_moving_average": spec})
+    bars = _bars([10] * 200 + [11, 12, 13, 5, 5])
+    days = [bar.day for bar in bars]
+    got = cell.run(_cell(0, 204, "bll_moving_average"), bars).trades
+    assert got == tuple(Trade(days[n], days[n + 1]) for n in range(200, 203))
+
+
 def test_a_cells_key_names_its_span() -> None:
     daily, hourly = _cell(0, 24), replace(_cell(0, 24), span="1h")
     assert (daily.span, hourly.span) == ("daily", "1h") and daily != hourly

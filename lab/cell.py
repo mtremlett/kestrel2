@@ -305,7 +305,7 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
 
 def _trades(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
-    if spec is not None and spec.holding is Holding.OVERNIGHT:
+    if spec is not None and spec.holding is not Holding.NEXT_OPEN:
         return _nights(cell, bars)
     held = _held(cell, bars, fed)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
