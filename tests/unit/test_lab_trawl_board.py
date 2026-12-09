@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date
 from itertools import product
@@ -20,9 +21,9 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
 )
 
 from desk.lines import Line
-from lab import batch, presets, rulebook, sweep, trawl, trawl_board
+from lab import batch, plateau, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
-from lab.plateau import Setting
+from lab.plateau import Grid, Setting
 from lab.rung import Verdict
 from lab.trawl_board import Refused, Winner
 
@@ -181,3 +182,16 @@ def test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it(tmp_path: Path)
         judge,
     )
     assert seen == [batch.record(cells[line][0], kept)]
+
+
+def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[int] = []
+    real = plateau.choose
+
+    def counted(grid: Grid, tried: Mapping[Setting, Verdict]) -> plateau.Chosen:
+        asked.append(1)
+        return real(grid, tried)
+
+    monkeypatch.setattr(plateau, "choose", counted)
+    won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
+    assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1

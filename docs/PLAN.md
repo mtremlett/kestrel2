@@ -586,7 +586,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `headstart_days.held(path, line, span, source)` is the one door: False where the store never held the span, and `headstart_days.one` asks it. `headstart_days.main(old, path, lines, doing)` is the one loop. `headstart_hours.held` and `headstart_hours.main` are deleted, and `headstart_matrix.py`, the `__main__` blocks and the days tests call the one door (the days run passes its day in through `doing`). Nothing else changes: each line's result reads word for word as before.
       Gate, written first: on an empty store `headstart_days.held` says False for a line's 1h bars and True after `headstart_hours.enter` fills them, and `headstart_hours` defines neither `held` nor `main`. Model: haiku.
       {id: data-headstart-one-door; files: lab/headstart_days.py, lab/headstart_hours.py, lab/headstart_matrix.py, tests/unit/test_lab_headstart_days.py, tests/unit/test_lab_headstart_hours.py; check: tests/unit/test_lab_headstart_days.py::test_the_head_starts_ask_held_and_go_line_by_line_through_one_door}
-- [ ] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
+- [x] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
       Gate, written first: `desk.history` defines no `lacks`. Model: haiku.
       {id: data-history-no-lacks; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_history_client_keeps_no_unused_lacks_question}
 - [ ] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
@@ -2657,7 +2657,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       test. The same assertions: 9 judged now, 10 trials, at least 10 tapes, PRE-REVIEW, the centre. Gate, written first: each
       variant's cell is shown at most 2,400 days (counted); acceptance, the sweep test's call under 60 s loaded (seconds in the PR). Model: sonnet.
       {id: rungs-pool-sweep-quick; files: tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_sweeps_variants_each_judge_at_most_2400_days}
-- [ ] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
+- [x] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
       loaded against the 200 s ceiling): 40 cells (every EPON rule on VUSA and ISF) judged one after another on `_waves` from 1 Oct
       2019 to the window's end, 2,600 days: 62.7 s profiled, 38 s of it 4 passing cells' 100 shuffles each, 8.9 s the table's
       baskets. The waves begin as late as LAD-09 allows (each line, ISF 200 days after VUSA, still trading in every one of its five
@@ -2673,8 +2673,13 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       6 lines by the frame; where `_marks` of one cell is still the cost, the same cell's marks are made once a pool call, never per
       copy. The same assertions: bounded peak, PASS for the many, THIN for two, the pinned figures; no ceiling raised. Gate,
       written first: the test itself, renamed `test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two`; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
-      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
-- [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
+      Re-cut (coordinator 508, 9 Dec 19:2x; its #4131 BLOCKed blind, its 19:22 run BLOCKED on this card): the test KEEPS its name
+      (ticked rungs-epon-cell-memory names it; a rename reddens test_every_ticked_box_names_a_test_that_exists). The blind
+      review's two findings are the gate: the pool holds at least two DISTINCT cells (different windows or lines), so a
+      regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
+      cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
+      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
+- [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
       3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
       the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
