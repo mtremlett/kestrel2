@@ -50,6 +50,7 @@ LISTED: dict[str, Listing | Unlisted] = {
 }
 HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
+ZOO = "20261113-zoo_conf{}lse1005-VUAG"
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
 
@@ -70,6 +71,10 @@ def _pretend(shares: int) -> dict[str, str]:
         f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
         "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
         f"{ID.format(2)} -1 at 110; held: none; stops: none",
+        "a zoo buy under its stop": f"{ZOO.format(4)}: 1 of 1 shares done; "
+        f"fills: {ZOO.format(4)} +1 at 110; held: VUAG 1; stops: VUAG 1",
+        "its stop moved, then the share sold": f"stop moved to 98.01; {ZOO.format(5)}: 1 of 1 "
+        f"shares done; fills: {ZOO.format(5)} -1 at 110; held: none; stops: none",
         "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "
         f"shares done; fills: {ID.format(3)} +{shares} at 110; held: VUAG {shares}; "
         f"stops: VUAG {shares}",
@@ -360,7 +365,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     )
     assert _run(tmp_path, MON, "london") == 0
     record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
-    assert f"6 of 6 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
+    assert f"8 of 8 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
         capsys.readouterr().out
     )
     with record.open(newline="", encoding="utf-8") as kept:
@@ -446,7 +451,7 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
 ) -> None:
     _world(monkeypatch, sells=False)
     assert _run(tmp_path, MON, "london") == 1
-    assert "5 of 6 steps done on VUAG" in (said := capsys.readouterr().out)
+    assert "7 of 8 steps done on VUAG" in (said := capsys.readouterr().out)
     assert "A later day tries again; the account left as found." in said
     root = tmp_path / "conformance"
     with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
@@ -467,6 +472,8 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
         "conf1lse1005-ISF",
         "conf2lse1005-ISF",
         "conf3lse1005-ISF",
+        "zoo_conf4lse1005-ISF",
+        "zoo_conf5lse1005-ISF",
     }
     assert (broker.holdings(), book.positions(tmp_path / "conformance")) == ((), {})
     monkeypatch.setattr(paper, "whole", _desk(moves=True, stops=False))  # held; moved at the end
@@ -593,7 +600,7 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
+    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
@@ -616,9 +623,9 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
         run.second.quantity,
     )
     real = {  # the real side's words, its fills planted in the run's book as the broker gave them
-        steps[3]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
-        steps[4]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
-        steps[5]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
+        steps[5]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
+        steps[6]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
+        steps[7]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
     }
     for n, step in enumerate(steps):
         if step not in real:
