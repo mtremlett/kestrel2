@@ -206,6 +206,7 @@ def judge(
     if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
     answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
+    #: the plateau is no input of the one answer (neither HARD nor SCORED): it gates `every`
     unrun |= _plateau_last(c, own, pounds, verdict, surface, rungs, answer)
     return {
         "trades": len(verdict.trades),
@@ -238,14 +239,15 @@ def _plateau_last(
     rungs: Judged,
     answer: str | None,
 ) -> dict[str, str]:
-    """The plateau rung added to `rungs` last, its variants run only for a cell no other rung
-    failed (O406), as no plateau turns a failed cell into a PASS: else it is said unrun. A
-    surface handed in, or a rule with no settings, costs nothing and is judged whatever."""
+    """The plateau rung added to `rungs` last, its variants run only for a cell whose other
+    rungs make it a PASS that `gates` lets forward (O406), as the plateau only ever holds a cell
+    back: any other cell, unanswered too, has it said unrun. A surface handed in, or a rule with
+    no settings, builds no variant and is judged whatever."""
     passed = answer == Answer.PASS.name and gates(rungs)
     if passed or surface is not None or _unranged(c.strategy):
         rungs["plateau"] = _plateaued(c, own, pounds, first, surface)
         return {}
-    return {"plateau": f"not asked: {answer or 'unanswered'} on its other rungs (O406)"}
+    return {"plateau": "not asked: its other rungs are short of a PASS (O406)"}
 
 
 def _unranged(rule: str) -> bool:

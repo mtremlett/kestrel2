@@ -438,6 +438,7 @@ def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyP
         won = _judge()
         assert won["rungs"]["plateau"][0] == "FAULT" and asked == [CELL.strategy], won
         assert won["answer"] == "PASS" and won["every"] is False, "no promotion past the plateau"
+    assert "plateau" not in (*verdict.HARD, *verdict.SCORED), "judged last, never in the answer"
     monkeypatch.setattr(plateau, "of", lambda *_: plateau.Fixed("none", {}))  #: FIXED: judged
     assert _judge(sour=True)["rungs"]["plateau"][0] == "FAULT" and len(asked) == 2, "a failed cell"
     monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
