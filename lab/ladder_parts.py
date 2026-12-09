@@ -123,10 +123,12 @@ def _declared(
     pounds: Rates,
     made: Sequence[Reproduction],
     found: tuple[Sequence[Any], Sequence[str]],
+    months: Rates,
 ) -> dict[str, Any]:
     """The cell's answers with each rung that its module declares (`rung.found`) added, judged
-    on the first rung's verdict; the row's one answer is read again with them present
-    (`_answered`), so a declared soft rung's WEAK counts on the scorecard, and `every` is that
+    on the first rung's verdict and the bills line's `months` (`Rung.cleared`); the row's one
+    answer is read again with them present (`_answered`), so a declared soft rung's WEAK counts on
+    the scorecard, and `every` is that
     answer's PASS with `verdict.gates`. A rung module that declares none is named unrun. A cell
     with no first rung (the author's result not reproduced) has none to read."""
     declared, waiting = found
@@ -137,12 +139,20 @@ def _declared(
     rungs, added = dict(judged["rungs"]), {}
     for one in declared:
         first = pool.firsts.get(c) or verdict.ready(c, own, pounds, made)
-        added[one.name] = one.judge(first, own, pounds)
+        added[one.name] = one.cleared(first, own, pounds, months)
         rungs[one.name] = [added[one.name][0].name, added[one.name][1]]
     said = _answered(judged.get("answer"), rungs)
     every = judged["every"] and said == Answer.PASS.name and verdict.gates(added)
     answer = {} if said is None else {"answer": said}
     return judged | {"rungs": rungs, "unrun": unrun, "every": every} | answer
+
+
+def _rated(c: Cell, pounds: Rates, dollars: bool, months: Rates) -> list[str]:
+    """The rates in a cell's key, each to its end: the pound's days, where its line or the pool
+    holds one in dollars, and the bills line's months from its start, which rung 3 clears."""
+    days = sorted(d for d in pounds if d <= c.end and (c.line.currency != "GBP" or dollars))
+    held = [f"bills {m} {r}" for m, r in months.items() if c.start.replace(day=1) <= m <= c.end]
+    return [f"{d} {pounds[d]}" for d in days] + held
 
 
 def _answered(was: str | None, rungs: dict[str, list[str]]) -> str | None:
