@@ -116,9 +116,17 @@ def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, scor
     return Row(family.rule, at, setting, on, found.t, answer, found.refusal)
 
 
-def study(kinds: Sequence[Family], lines: Sequence[Line], score: Score) -> Study:
+def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Study:
     """Each rule's settings fitted on each line and scored on all the others; a rule with no
-    grid scored as published on every line."""
+    grid scored as published on every line. Each strategy on each line is scored once."""
+    asked: dict[tuple[str, Line], Verdict | str] = {}
+
+    def once(name: str, line: Line) -> Verdict | str:
+        if (name, line) not in asked:
+            asked[name, line] = asking(name, line)
+        return asked[name, line]
+
+    score = once
     rows: list[Row] = []
     fits = bare = 0
     for family in kinds:

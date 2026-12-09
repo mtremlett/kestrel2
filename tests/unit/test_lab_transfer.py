@@ -53,6 +53,20 @@ def test_a_setting_is_fitted_at_a_plateaus_centre_and_scored_on_the_others_never
     ), "B's peak passes alone"
 
 
+def test_the_study_asks_each_setting_on_each_line_once() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
+    family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
+    asked: list[tuple[str, str]] = []
+
+    def counting(name: str, line: Line) -> Verdict:
+        asked.append((name, line.symbol))
+        return _score(name, line)
+
+    done = transfer.study([family], lines, counting)
+    assert len(asked) == len(set(asked)) == len(FIVE) * len(lines)
+    assert done.rows == transfer.study([family], lines, _score).rows
+
+
 def test_a_rule_with_only_its_published_setting_is_scored_as_published_on_every_line() -> None:
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
     done = transfer.study(transfer.families(), lines, _score)
