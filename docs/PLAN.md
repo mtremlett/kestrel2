@@ -1672,6 +1672,39 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **One line's listing the desk cannot read leaves out that line alone, never the whole reading** (pattern 20, one line never stops the desk; pattern 10):
+      `listing._listing` raises ValueError when one line's answer is of a shape it cannot read or trust (`SHAPE`, `_rule`, `_steps`,
+      `Listing.__post_init__`), and `converse` stops there, so every line goes unlisted and `clearance.check` and the step with it fail:
+      one odd answer stops all trading. The whole message has already been read when it raises, so the connection stays in step.
+      Root: `_listing` gives that line `Unlisted(line, <the shape's words>)` and the other lines are still read. `kept` keeps nothing
+      on a day any line was unreadable, so the next step asks again. A connection fault, a refusal (ConnectionError) and a live
+      account (NotPaper) still stop the reading. The line-shape cases of `test_an_answer_the_desk_cannot_trust_stops_the_reading` move
+      into the new test (a contract change, said in the PR). Gate, written first: with IITU's answer cut short and AAPL's whole, IITU
+      is Unlisted naming the shape, AAPL is listed, and nothing is kept for the day. Model: opus (paper path).
+      {id: paper-listing-one-line-unread; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_line_whose_answer_the_desk_cannot_read_is_unlisted_and_the_rest_are_listed}
+- [ ] **A stop moved or cancelled on a line never asked of the broker is named, never a bare KeyError** (pattern 10, errors say what failed with which ids):
+      `placing.Paper._listed` reads `self._listings[symbol]`, so `restop` or `cancel_stop` on a line missing from the day's listings
+      raises KeyError with nothing but the symbol, while `_cleared` names the same case in words. Root: `_listed` names a line it was
+      not asked for, as it names one the broker does not list ("no stop is moved"). No other behaviour changes. Gate, written first:
+      `restop` on a symbol absent from the listings raises ValueError naming the symbol and that no stop is moved. Model: sonnet.
+      {id: paper-restop-names-unasked-line; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_a_stop_on_a_line_never_asked_of_the_broker_is_named_never_a_bare_key_error}
+- [ ] **The conformance put-back names a held line the desk does not know, never an empty StopIteration** (pattern 10, the silent failure):
+      `conformance_parts._leave` (and `_gate`) find a line with `next(line for line in known() if ...)`, so a share held on a line
+      `known()` does not name raises StopIteration with no words. `live` then notes it as "FAILED StopIteration: " and he learns
+      nothing of which line. Root: both look the line up once, and a symbol `known()` lacks raises ValueError naming it. Gate,
+      written first: a put-back whose book holds a share of a line `known()` does not name fails naming that symbol. Model: sonnet.
+      {id: paper-conformance-names-unknown-line; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_the_put_back_names_a_held_line_the_desk_does_not_know}
+- [ ] **The watcher's alarm words keep to the line with no unexplained suppression** (CANON A4, no suppression without a reason on the same line):
+      `watcher.GONE_TOLD` hides a too-long line behind `# noqa: E501` with no reason given, the only such case in PAPER's files.
+      The words are split across lines inside brackets; what he is told does not change by a character. Gate, written first:
+      desk/watcher.py holds no `noqa`, and the message told for a supervisor gone since a moment is the same string as today. Model: haiku.
+      {id: paper-watcher-words-no-suppression; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_the_watchers_alarm_words_keep_to_the_line_with_no_suppression}
+- [ ] **A daily message is refused when it would be owed before it may be sent** (CANON A2, constructors that enforce invariants; R-PAPER-27 moves EVENING):
+      `messenger_parts.Daily(name, start, owed)` takes any two hours, so a move of EVENING past its owed hour (as R-PAPER-27 asks)
+      would make `messenger.watch` raise the silence alarm for a message not yet allowed to go. Root: `Daily` refuses, on
+      construction, an owed hour at or before its start, naming the message. MORNING (05:40, 08:30) and EVENING (21:05, 21:30)
+      stand. Gate, written first: `Daily("evening", time(21, 40), time(21, 30))` raises ValueError naming "evening". Model: haiku.
+      {id: paper-daily-owed-after-start; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_daily_message_owed_before_it_may_be_sent_is_refused}
 
 ## Phase 4 — the ladder
 
