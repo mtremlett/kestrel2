@@ -58,9 +58,10 @@ class Decision:
 
 
 class Timeframe(Enum):
-    """The bar a strategy decides on: the desk keeps daily bars and no other."""
+    """The bar a strategy decides on; the daily engine (`decide`, `today`) runs DAILY alone."""
 
     DAILY = "daily"
+    FIVE_MINUTES = "five_minutes"
 
 
 class Field(Enum):
@@ -335,9 +336,13 @@ Settings = Mapping[str, Mapping[str, int | Decimal]]
 
 
 def _make(name: str, settings: Settings) -> Rule:
-    """A fresh rule at its settings; a rule or an argument the desk does not have is refused."""
+    """A fresh rule at its settings; a rule or an argument the desk does not have is refused,
+    and so is a rule on any bar but the daily one: it never trades on daily bars (B2)."""
     if unknown := set(settings) - set(STRATEGIES):
         raise ValueError(f"settings for rules the desk does not have: {sorted(unknown)}")
+    declared = getattr(STRATEGIES[name], "declared", None)  #: test doubles declare nothing
+    if declared and declared.bar is not Timeframe.DAILY:
+        raise ValueError(f"{name} declares {declared.bar.value} bars: the daily engine refuses it")
     return STRATEGIES[name](**settings.get(name, {}))
 
 
