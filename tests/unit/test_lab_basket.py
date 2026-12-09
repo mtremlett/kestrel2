@@ -57,7 +57,7 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert row["trades"] == 36
     #: the first rung passes; the pooled yearly Sharpe of 2.81 is the one rule's hard stop
     assert row["rungs"]["first"][0] == "PASS" and row["answer"] == "STOP"
-    assert row["cell"] == ["breakout_20_10", "BASKET", "all lines pooled"]
+    assert row["cell"] == ["breakout_20_10", *basket.NAME, "2010-01-01", "2020-01-01"]
     assert row["trials"] == 50
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]

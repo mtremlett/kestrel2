@@ -4,6 +4,7 @@ worker's break is that cell's row, and the set goes on."""
 from __future__ import annotations
 
 import itertools
+import json
 import multiprocessing
 import os
 import threading
@@ -31,6 +32,7 @@ from test_lab_ladder import _set as _cells
 from desk.lines import Line
 from desk.store import Bar
 from lab import (
+    chain,
     folds,
     ladder,
     ladder_kept,
@@ -221,6 +223,25 @@ def test_a_change_re_runs_only_its_own_specs_and_the_set_table_says_rungs_built(
     table = (tmp_path / "one" / ladder.FOLDER / "sets" / "1.md").read_text("utf-8")
     assert f"rungs built: {built} of {of}\n" in table and "2 judged now" in one  #: set 1 too
     assert "survivorship: 2 of 2 lines not corrected" in one and "SET 1: 1 rules" in one
+
+
+def test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GC (canon B6): a published set's rule is swept over its row's ranges through the set's
+    own pooled door, each variant a trial in the set's register with its tape, and the centre
+    of its variants' plateau is reported, PRE-REVIEW, never the best corner."""
+    monkeypatch.setattr(ladder_pool, "run", partial(ladder_pool.run, size=2, memory=PLENTY))
+    rule, pooled = "donchian_channel_breakout", ladder_set_epon.pooled(_book)
+    ladder_set_epon.epon(tmp_path, _book(), {}, [VUSA], CLOCK, [rule], pooled, records={})
+    said = chain.sweep(tmp_path, _book(), {}, "EPON", go=pooled)
+    register = tmp_path / ladder.FOLDER / "EPON.trials.jsonl"
+    assert "9 judged now" in said and trials.count(register, ladder_set_epon.EPON.question) == 10
+    assert len(list((tmp_path / ladder.FOLDER / tape.FOLDER).glob("*.tape"))) >= 10  #: 1 + 9
+    data = json.loads(chain.report(tmp_path, _book(), {}, "EPON").with_suffix(".json").read_text())
+    (row,) = data["rows"]
+    assert data["status"] == "PRE-REVIEW" and row["line"] == ["VUSA", "LSE"]
+    assert row["plateau"] and row["centre"] == f"{rule}[entry.n=20,exit.n=20]", row
 
 
 def test_a_stale_market_publishes_a_named_gap_never_a_crash(tmp_path: Path) -> None:
