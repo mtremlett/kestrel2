@@ -2607,6 +2607,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Set VAR enters no QUARRY row's variants** (STATUS RUNGS Found, not fixed, Ladder: a future ranged QUARRY row must be excluded from set VAR's family, #2576; canon B6, one family per question): `ladder_set_var.entered` counts every ranged row of `rulebook.specs()` as VAR's family, so the old desk's rows, which set EPON leaves out by `ladder_epon.QUARRY`, would be charged to VAR's question the day one gains ranges.
       Gate, written first: a book with one ranged published row and one ranged row whose source starts `QUARRY:` enters only the published row's variants in VAR's register; the mark read from `ladder_epon.QUARRY` alone, never a second copy of the word
       {id: rungs-var-no-quarry; files: lab/ladder_set_var.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_var_enters_no_quarry_rows_variants}
+- [ ] **The lab makes room: the book's concentration count, which nothing reads, goes** (room card, Wed 9 Dec 17:xx; lab/ at 20,287 of 20,500 with 130 lines riding; canon A1.3, no dead code; precedent rungs-lab-room):
+      `lab/bets.py` (BIC-02, #136, 14 Nov) has been unwired for 25 days: no desk, lab or script module imports it and it has no command, so
+      its 183 lines count against the lab ceiling and never reach a verdict. Delete `lab/bets.py`, `tests/unit/test_lab_bets.py` and the module's
+      line in `manifest/rungs.toml`; git keeps it at 040a124c for the card that wires concentration into the A-GATE. Gate, written first: in
+      `tests/unit/test_lab_market.py`, the book's concentration module is either imported by another lab module or absent (as
+      `test_every_regime_and_weather_module_is_read_by_the_ladder`); it fails today and passes once it is gone. lab/ falls to 20,104.
+      Record the options (wire it in, or delete it) and the reason in the rungs part of DECISIONS. Model: haiku.
+      {id: rungs-bets-unread-go; files: lab/bets.py, tests/unit/test_lab_bets.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_the_books_concentration_is_read_by_a_verdict_or_not_kept}
 
 ## Phase 5 — the edge
 
