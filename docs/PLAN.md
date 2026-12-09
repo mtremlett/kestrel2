@@ -2673,7 +2673,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       6 lines by the frame; where `_marks` of one cell is still the cost, the same cell's marks are made once a pool call, never per
       copy. The same assertions: bounded peak, PASS for the many, THIN for two, the pinned figures; no ceiling raised. Gate,
       written first: the test itself, renamed `test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two`; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
-      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
+      Re-cut (coordinator 508, 9 Dec 19:2x; its #4131 BLOCKed blind, its 19:22 run BLOCKED on this card): the test KEEPS its name
+      (ticked rungs-epon-cell-memory names it; a rename reddens test_every_ticked_box_names_a_test_that_exists). The blind
+      review's two findings are the gate: the pool holds at least two DISTINCT cells (different windows or lines), so a
+      regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
+      cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
+      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
 - [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
       3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
