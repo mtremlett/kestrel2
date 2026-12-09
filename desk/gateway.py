@@ -92,11 +92,6 @@ class Reminder:
     line: str
 
 
-def _uk(moment: datetime) -> datetime:
-    """A moment on a UK clock: the one calendar's (venues.uk_time), never a copy of its own."""
-    return uk_time(moment)
-
-
 def knock(door: paper.Door | None = None) -> None:
     """Knock on the paper door and leave: the gateway must greet the door's client in the
     desk's one version, be ready, and name paper accounts only. Nothing is asked."""
@@ -108,7 +103,7 @@ def known(now: datetime, ask: Knock | None = None, door: paper.Door | None = Non
     outside its own restart, in which the knock is not made at all. Otherwise, when nothing
     came back (its port closed, or silence), it is his and the words are his line; when it
     said anything else, or broke off, it is unwell and the words say what it said."""
-    if FROM <= _uk(now).time() < UNTIL:
+    if FROM <= uk_time(now).time() < UNTIL:
         return Known(State.RESTARTING, WAITING)
     try:
         (ask or partial(knock, door))()
@@ -126,7 +121,7 @@ def reminder(now: datetime) -> Reminder | None:
     none at any other time. It is due whether or not the gateway answers: the desk cannot
     see whether he has logged in since the weekend's reset, and a gateway still answering
     on last week's token may not come back from its next restart."""
-    local = _uk(now)
+    local = uk_time(now)
     if local.weekday() != SUNDAY or local.time() < WAKES:
         return None
     return Reminder(datetime.combine(local.date(), WAKES, local.tzinfo).astimezone(UTC), WEEKLY)
