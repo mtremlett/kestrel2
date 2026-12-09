@@ -1492,7 +1492,7 @@ his PC with the desk's own client id (222), never 4001.
       written first: a look after the evening's hour with no evening message on the record sends the silence alarm
       once, and a second look sends nothing more. Model: sonnet.
       {id: paper-watcher-tells-silence; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_look_tells_him_once_of_a_daily_message_never_delivered}
-- [ ] **How long a market order waits for its fill is measured** (coordinator cards, Wed 9 Dec 10:4x; R-PAPER-34, canon A4
+- [x] **How long a market order waits for its fill is measured** (coordinator cards, Wed 9 Dec 10:4x; R-PAPER-34, canon A4
       measure before tuning): `paper.FILL_SECONDS` (120 s) is a guess, while `order_times.csv` keeps each order's sent
       and fill moments unread. `order_times` gives each kept order's seconds from sent to its first fill, an order never
       filled named as such, never given a time; FILL_SECONDS is set from it by a later card. Gate, written first: a
