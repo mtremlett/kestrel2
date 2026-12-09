@@ -1641,6 +1641,19 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
       written first: a set table of N trials whose chain sweeps V variants reports N + V trials. Model: sonnet.
       {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
+- [ ] **The trawl takes only the rows the one daily door hands it** (R-RUNGS-71, the trawl named; canon A2, pattern 8): the
+      9 Dec ruling sends every daily job through `rulebook.daily`, yet `trawl.main` reads `rulebook.specs()` whole
+      (lab/trawl.py:379) and `plan` makes every row a daily cell (:114), so a row whose rule declares other bars would be
+      run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
+      first: a book holding a row whose rule declares 5-minute bars plans no cell and no trial of it. Model: sonnet.
+      {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
+- [ ] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
+      keeps a daily and an hourly cell apart (grid-trawl-cell-span), but `batch.row` (lab/batch.py:141) names a cell by
+      rule, symbol, venue and window only, so both are one journal row: `run` writes the second as a change of the
+      first and every reader of the journal takes one for the other. Root: `row` adds the span for a non-daily cell
+      only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
+      an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
+      {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
 
 ### The rungs lane's book
 
