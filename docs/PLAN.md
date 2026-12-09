@@ -2707,7 +2707,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Root: `_resume` builds a record only for rows whose code is `cell.LOADED`, still keeping each cell's last line; the
       journal itself is untouched (the sweep counts its lines).
       {id: grid-resume-loaded-only; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_the_resume_holds_only_records_the_loaded_code_can_reuse}
-- [ ] **A same-day holding is one trade a day in the cell** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-72, for holding-same-day): `cell._trades`
+- [x] **A same-day holding is one trade a day in the cell** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-72, for holding-same-day): `cell._trades`
       sends only `Holding.OVERNIGHT` to `_nights`, so a rule flat at every close but not overnight is priced as one long
       trade across days. Every holding but `Holding.NEXT_OPEN` goes to `_nights`: one trade for each day the rule wants in.
       Gate, written first: a same-day rule wanting in three days in a row is three trades, never one. Model: sonnet.
