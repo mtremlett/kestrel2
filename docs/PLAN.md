@@ -2011,7 +2011,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       first: five cells of the five on one line and one window call `grid.prices` once, and each record equals the
       record made without the memo. Model: sonnet.
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
-- [ ] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
+- [x] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
       the silent failure; STATUS GRID found, not fixed: 'Busy flag stale if a pass is killed outright'): seen today, the
       data folder's `autotune.json` read busy, last renewed 17:45 UTC and over an hour old at 19:02, though a running
       pass renews it every 10 minutes (`tune.REFRESH`), and `passes.jsonl` has no line after 06:13 UTC. A killed pass
@@ -2634,7 +2634,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Unblocked (coordinator 508, 9 Dec 18:2x): its 18:17 run ended BLOCKED on docs/FAILURE_PATTERNS.md (the churn guard, a
       third fix to lab/shuffle.py and lab/tape.py); both are now named under pattern 8's twins.
       {id: rungs-shuffle-quick; files: lab/shuffle.py, lab/tape.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_tape.py, tests/unit/test_lab_ladder_known_answer.py; check: tests/unit/test_lab_shuffle.py::test_a_cells_hundred_shuffles_hash_no_history}
-- [ ] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+- [x] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 313.5 s loaded against the 200 s ceiling): in the module's run the desk's rates are cached by earlier tests, so the
       call is the paid and churner cases judged again at twice the rates, each in a fresh home: every cell and every one of the paid
       edge's 4 x 100 shuffled histories simulated again, though a tape is keyed by the rule's code, the engine's, the bars and the
@@ -2701,7 +2701,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Set VAR enters no QUARRY row's variants** (STATUS RUNGS Found, not fixed, Ladder: a future ranged QUARRY row must be excluded from set VAR's family, #2576; canon B6, one family per question): `ladder_set_var.entered` counts every ranged row of `rulebook.specs()` as VAR's family, so the old desk's rows, which set EPON leaves out by `ladder_epon.QUARRY`, would be charged to VAR's question the day one gains ranges.
       Gate, written first: a book with one ranged published row and one ranged row whose source starts `QUARRY:` enters only the published row's variants in VAR's register; the mark read from `ladder_epon.QUARRY` alone, never a second copy of the word
       {id: rungs-var-no-quarry; files: lab/ladder_set_var.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_var_enters_no_quarry_rows_variants}
-- [ ] **The lab makes room: the book's concentration count, which nothing reads, goes** (room card, Wed 9 Dec 17:xx; lab/ at 20,287 of 20,500 with 130 lines riding; canon A1.3, no dead code; precedent rungs-lab-room):
+- [x] **The lab makes room: the book's concentration count, which nothing reads, goes** (room card, Wed 9 Dec 17:xx; lab/ at 20,287 of 20,500 with 130 lines riding; canon A1.3, no dead code; precedent rungs-lab-room):
       `lab/bets.py` (BIC-02, #136, 14 Nov) has been unwired for 25 days: no desk, lab or script module imports it and it has no command, so
       its 183 lines count against the lab ceiling and never reach a verdict. Delete `lab/bets.py`, `tests/unit/test_lab_bets.py` and the module's
       line in `manifest/rungs.toml`; git keeps it at 040a124c for the card that wires concentration into the A-GATE. Gate, written first: in
