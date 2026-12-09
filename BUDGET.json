@@ -34,6 +34,8 @@
   "max_lines_per_lane_doc": 800,
   "max_lines_per_rulebook": {"CLAUDE.md": 80, "CANON.md": 200, "docs/FAILURE_PATTERNS.md": 221},
   "max_lines_per_function": 50,
+  "max_bytes_per_doc": {"docs/PLAN.md": 554824, "docs/STATUS.md": 142514, "docs/DECISIONS.md": 347987},
+  "bytes_why": "O231 (e), his 4 Dec: the documents every session reads; set 9 Dec at their size plus 2%, only falling",
   "max_open_plan_boxes": 128,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,

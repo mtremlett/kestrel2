@@ -384,3 +384,7 @@ Options and choices, each with his "always go with recommended":
 
 - Decided: `lab/transfer.py` takes the ladder's door (`history_bars.reader`) and makes each rule's reproductions once via `ladder_parts._made`, as montecarlo does.
 - Restarting the grid week job and re-dating grid-week's wait is runner ops' alone (his "always go with recommended"), outside the claim; taken as recommended and left under Remains.
+
+## 9 Dec: a same-day holding is one trade a day (grid-same-day-nights)
+Decision: `cell._trades` sends every holding but NEXT_OPEN to `_nights`. Options: name SAME_DAY only (breaks when a holding is added) or all but next_open (chosen, as the card says). The gate drives a stand-in member, as RUNGS adds the real one after this.
+Runner-ops order (restart the grid week, re-date grid-week's wait in docs/PLAN.md) needs docs/PLAN.md and the runner, outside this claim: not done here. His words: "always go with recommended".

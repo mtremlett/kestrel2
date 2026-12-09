@@ -3,12 +3,15 @@ broker's status words), and the pretend side is priced at the real stop's fill."
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from test_conformance import ID, MON, PRETEND, _run, _world
+from test_conformance import ID, MON, PRETEND, _plan, _run, _world
 
-from desk import conformance, ended
+from desk import conformance, conformance_parts, ended
+from desk.orders import is_zoo
 
 SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
@@ -46,6 +49,51 @@ def test_a_stop_filled_though_the_runs_own_swap_cancelled_the_old_one_passes_wit
     monkeypatch.setattr(conformance, "reasons", lambda _door: swapped)
     assert _run(tmp_path, MON, "london") == 0
     assert "Cancelled by Trader" in next(tmp_path.rglob("trades-*.csv")).read_text()
+
+
+def test_a_run_plans_a_zoo_buy_and_the_pretend_says_its_stop_moved_and_sold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A zoo rule's buy and its stop's move to a lower level, then its sale: the pretend's words
+    of both steps, which the real run must meet (the stop's side is driven by the restop test)."""
+    run = _plan(monkeypatch)
+    assert is_zoo(run.zoo.order_id) and run.zoo.quantity == 1
+    said = conformance.pretend(run)
+    bought = next(v for k, v in said.items() if k.startswith("a zoo buy"))
+    moved = next(v for k, v in said.items() if k.startswith("its stop moved"))
+    assert f"{run.zoo.order_id} +1" in bought and "held: VUAG 1; stops: VUAG 1" in bought
+    assert "stop moved to 98.01; " in moved and moved.endswith("held: none; stops: none")
+
+
+class _Stops:
+    """A broker whose stops rest on the sides given; a move may lose the stop it moves."""
+
+    def __init__(self, rests: tuple[int, ...], loses: bool) -> None:
+        self.rests, self.loses = rests, loses
+        self.moved: tuple[Decimal, bool] | None = None
+
+    def sides(self) -> tuple[tuple[tuple[str, int], ...], ...]:
+        return tuple((("VUAG", 1),) if n in self.rests else () for n in (0, 1))
+
+    def restop(self, _symbol: str, level: Decimal, zoo: bool = False) -> None:
+        self.moved = (level, zoo)
+        self.rests = () if self.loses else self.rests
+
+
+@pytest.mark.parametrize(("rests", "zoo"), [((0,), False), ((1,), True)])
+def test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it(
+    monkeypatch: pytest.MonkeyPatch, rests: tuple[int, ...], zoo: bool
+) -> None:
+    """The stop is moved on the desk's side as at IDTL, or the zoo's; one lost in the move, or
+    resting on no side, raises, so the step cannot pass on the sale's words alone."""
+    run = _plan(monkeypatch)
+    monkeypatch.setattr(conformance_parts, "_send", lambda _side, _order: "sold")
+    kept = _Stops(rests, loses=False)
+    said = conformance_parts._restop(SimpleNamespace(broker=kept), run)  # type: ignore[arg-type]
+    assert (said, kept.moved) == ("stop moved to 98.01; sold", (Decimal("98.01"), zoo))
+    for bad in (_Stops(rests, loses=True), _Stops((), loses=False)):
+        with pytest.raises(ValueError, match="lost in its move|no stop rests"):
+            conformance_parts._restop(SimpleNamespace(broker=bad), run)  # type: ignore[arg-type]
 
 
 def test_a_stop_that_rests_unsold_at_the_real_broker_rests_at_the_pretend_one_and_the_run_passes(
