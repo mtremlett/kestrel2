@@ -1672,6 +1672,34 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **A held line the broker does not list is named after a restart, never passed in silence** (pattern 10, the silent failure; pattern 20):
+      `running_parts.recover` walks only the lines the broker lists (`isinstance(listed, Listing)`), so a line the book holds whose listing
+      came back Unlisted is neither put right nor named, and he is told the desk put right what it left. Root: `recover` names each such held
+      line with the broker's reason in what it did; a line not held stays unnamed. Gate, written first: with one held line Unlisted, recover's
+      answer names it and its reason, and every listed line is put right as before. Model: opus (money path).
+      {id: paper-recover-names-unlisted; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_held_line_the_broker_does_not_list_is_named_after_a_restart}
+- [ ] **The watcher's note is written whole or not at all** (pattern 19, one way to write a shared file; pattern 10): `watcher.watched` writes
+      `watcher.since` with `write_text`, so a look stopped mid-write leaves an empty note, and every later look raises on `fromisoformat` and
+      never tells him the supervisor is gone. Root: the note goes to a temporary file, then replaces the old one whole. Gate, written first:
+      a look whose replace is made to fail leaves no `watcher.since`, and the next look writes it whole and tells him after RESTART_GRACE. Model: sonnet.
+      {id: paper-watcher-note-whole; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_look_that_dies_writing_its_note_leaves_none_half_written}
+- [ ] **A daily message owed before it may start is refused when made** (CANON A2, constructors enforce invariants): `messenger_parts.Daily`
+      takes any `start` and `owed`, so a daily message owed before it may go (as moving EVENING past the day's record could make) raises the
+      silence alarm every day with no word why. `Daily` refuses an `owed` hour not after its `start`, naming the message. Gate, written
+      first: `Daily("evening", time(21, 40), time(21, 30))` raises naming "evening", and MORNING and EVENING are made as today. Model: haiku.
+      {id: paper-daily-hours-ordered; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_daily_message_owed_before_it_may_start_is_refused_when_made}
+- [ ] **An order's moment with no zone is refused when taken down, never found when read** (CANON A2, validate once on entry; pattern 10):
+      `order_times.Times.note` keeps whatever the stamp clock gives, and only `_firsts` refuses a moment with no zone, days later, which
+      stops `first_fills` and with it `lab/slippage.py` for every order. `note` refuses a moment not in UTC, naming the order's number and
+      event; nothing is kept. Gate, written first: a Times on a clock with no zone raises at `sent`, naming the number, and a UTC clock's
+      rows are unchanged. Model: haiku.
+      {id: paper-order-times-zone-on-entry; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_an_event_at_a_moment_with_no_zone_is_refused_when_taken_down}
+- [ ] **The gateway's own UK clock goes, once the step reads the calendar's** (CANON A1.3 less code, B3 one calendar; re-cut of
+      paper-gateway-no-uk-wrapper, set aside after 4 endings BLOCKED on desk/running.py, which it replaces): `gateway._uk` only calls
+      `venues.uk_time`; once paper-running-calendar-clock takes running.py's two callers (:202 and :233), `known` and `reminder` call
+      `venues.uk_time` directly, `_uk` and its test in test_gateway.py:171-172 go, and no behaviour moves. Gate, written first: the gateway
+      module keeps no `_uk`, and its UK-clock test still passes. Model: haiku.
+      {id: paper-gateway-wrapper-goes; after: paper-running-calendar-clock; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
 
 ## Phase 4 — the ladder
 
