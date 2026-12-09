@@ -161,3 +161,7 @@ def test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone
     with pytest.raises(Refused, match="open at the broker on IITU"):
         _paper(_ready(tmp_path)).place(SALE)
     assert sold == [b"", ACCOUNT]
+    stale = _account([_but(HELD, 14, "0")], *zoo)  #: the zoo's stop over shares nobody holds
+    _gateway(monkeypatch, [], stale)
+    with pytest.raises(Refused, match="cover 1 shares and the account holds 0"):
+        _paper(_ready(tmp_path)).place(BUY_IT)

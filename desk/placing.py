@@ -306,6 +306,8 @@ class Paper:
         apart.discard(listed.contract)  # another line of the desk's: its orders refuse it alone
         theirs = [o for o in told.others if reports.stop_to_sell(o) and o.state in reports.HELD]
         covering = theirs if isinstance(order, Order) else []  #: only a buy goes beside them
+        if covering:
+            self._within_held(order_id, account, listed, held)
         shut = [
             o
             for o in told.unsettled + told.others
@@ -340,8 +342,26 @@ class Paper:
     def _own(self, account: paper.Account, listed: Listing) -> Decimal:
         """The shares of a line this side's stop is due for: those held less what the other
         side's resting stops already cover (paper.covered), never a stop over both."""
-        held = on(account, listed, self._door)[0]
-        return held - paper.covered(account, listed.contract, self._other(), reports.HELD)
+        held, cover = on(account, listed, self._door)[0], self._cover(account, listed)
+        if cover > held:
+            raise Unprotected(
+                f"{listed.line.symbol}: other side's stops cover {cover}, held {held}"
+            )
+        return held - cover
+
+    def _within_held(
+        self, order_id: str, account: paper.Account, listed: Listing, held: Decimal
+    ) -> None:
+        """Refused: the other side's stops cover more of a line than the account holds."""
+        if (cover := self._cover(account, listed)) > held:
+            raise Refused(
+                f"{order_id}: not sent, the other side's stops on {listed.line.symbol} cover "
+                f"{cover} shares and the account holds {held}"
+            )
+
+    def _cover(self, account: paper.Account, listed: Listing) -> Decimal:
+        """The shares of a line the other side's resting stops cover."""
+        return paper.covered(account, listed.contract, self._other(), reports.HELD)
 
     def _other(self) -> int:
         """The other side's client id: the zoo's, to the desk's door; the desk's, to the zoo's."""
