@@ -202,13 +202,13 @@ def trade(
     first = len(sent := [] if step is None else step)
     if strangers:
         _strangers(root, archive, broker, settings, day, tell, sent)
-    held, holders = book.positions(root), _holders(root)
+    holders = _holders(root, book.Side.DESK)  #: the desk's own, apart from the zoo's (zoo-own-side)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
     due = _priced(root, tuple(archive), due, rates, day, archive, live or {})
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
-        {symbol: holders[symbol] for symbol in held if symbol in due and symbol in holders},
-        opened={f.symbol: f.day for f in book.fills(root) if f.quantity > 0},
+        {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
+        opened={symbol: on for symbol, (_, on) in holders.items()},
     )
     try:
         _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
@@ -368,9 +368,9 @@ def _orders(
 ) -> None:
     """The sales, the zoo's yields (_yields), then the buys, each answer added to sent; a buy is
     sized with its symbol's live price in live (orders.size)."""
-    held = book.positions(root)
+    desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
     for d in (d for d in decided if d.action is Action.SELL):  #: by the rule that holds it
-        sale = Sale(order_id_of(d), due[d.symbol], held[d.symbol], session=d.day)
+        sale = Sale(order_id_of(d), due[d.symbol], desks[d.symbol], session=d.day)
         made = book.intend(
             root, sale.order_id, (d.strategy, d.symbol, d.day), archive[sale.line][-1]
         )
