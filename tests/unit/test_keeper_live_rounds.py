@@ -32,42 +32,43 @@ def test_every_line_in_session_is_asked_its_five_minute_bar(tmp_path: Path) -> N
     )
 
 
-def test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed_minutes(
+def test_a_us_line_is_folded_from_its_streamed_minutes_and_any_other_is_asked_of_the_history(
     tmp_path: Path,
 ) -> None:
     us = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)  # New York in session
     lines = [Line(f"U{k}", "US", "USD", 1) for k in range(3)]
     hot = tmp_path / keeper.HOT
+
+    def minute(at: datetime, k: int) -> Timed:
+        price = Decimal(10 + k)
+        return Timed(keeper_live.MINUTES, at, price, price + 1, price - 1, price, 5)
+
     with bars.writing(hot, bars.Source.IBKR) as held:
-        for line in lines:
+        for line in lines[:2]:
             held.timed(
                 line,
                 keeper_live.MINUTES,
-                [
-                    Timed(
-                        keeper_live.MINUTES,
-                        us - timedelta(minutes=10 - k),
-                        Decimal(10 + k),
-                        Decimal(10 + k),
-                        Decimal(10 + k),
-                        Decimal(10 + k),
-                        5,
-                    )
-                    for k in range(10)
-                ],
+                [minute(us - timedelta(minutes=10 - k), k) for k in range(10)],
             )
+        # the third line's only minute is yesterday's: today's stream has not reached it
+        held.timed(lines[2], keeper_live.MINUTES, [minute(us - timedelta(days=1), 0)])
     asked: list[str] = []
 
-    def times_out(line: Line, _when: datetime) -> tuple[Five, ...]:
+    def history(line: Line, _when: datetime) -> tuple[Five, ...]:
         asked.append(line.symbol)
-        raise TimeoutError("history farm")
+        seven = Decimal(7)
+        return (Five(us - timedelta(minutes=5), seven, seven, seven, seven, 1),)
 
-    told = keeper_live.rounds(hot, lines, us, times_out, lambda *_: (), keeper.SETTLED)
+    told = keeper_live.rounds(hot, lines, us, history, lambda *_: (), keeper.SETTLED)
     got = {line: bars.sources(hot, line, bars.FIVE) for line in lines}
-    assert all(sum(n.values()) == 2 and bars.Source.ROLLUP_1M in n for n in got.values())
-    assert not asked and "3 of 3 lines kept" in told[0][0] and not told[0][1]
-    after = us + timedelta(
-        hours=6, minutes=10
-    )  # out of session: the history path is asked as today
-    keeper_live.rounds(hot, lines, after, times_out, lambda *_: (), keeper.SETTLED)
-    assert len(asked) == 3
+    assert [sum(n.values()) for n in got.values()] == [2, 2, 1]
+    assert [bars.Source.ROLLUP_1M in n for n in got.values()] == [True, True, False]
+    assert asked == ["U2"] and "3 of 3 lines kept" in told[0][0] and not told[0][1]
+    first = bars.five(hot, lines[0], us - timedelta(minutes=10), us)[0]
+    assert (first.open, first.high, first.low, first.close, first.volume) == (
+        Decimal(10),
+        Decimal(15),
+        Decimal(9),
+        Decimal(14),
+        25,
+    )  # minutes 0..4: first open, highest high, lowest low, last close, summed size
