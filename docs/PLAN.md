@@ -1671,7 +1671,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
       door, is the record the run returned, its key's code and data included. Model: sonnet.
       {id: grid-batch-record-door; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_row_reads_back_as_the_record_its_cell_ran}
-- [ ] **The transfer study fits each catalogue row's settings** (coordinator cards, Wed 9 Dec 10:4x; R-GRID-1, R-RUNNER-82):
+- [x] **The transfer study fits each catalogue row's settings** (coordinator cards, Wed 9 Dec 10:4x; R-GRID-1, R-RUNNER-82):
       `transfer.families` gives the five alone, each at its published setting with no grid, so the study fits nothing
       and only re-scores the published five (its docstring: 'until R-GRID-1 gives more'). Each daily catalogue row
       with settings (`rulebook.daily`) becomes a family whose grid is the chain's (`rulebook.ranges`: its published
@@ -1685,7 +1685,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       naming the cell and its span. Gate, written first: an hourly cell given daily bars is refused by name and keeps
       no record. Model: sonnet.
       {id: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_an_hourly_cell_given_daily_bars_is_refused_by_name}
-- [ ] **The fast grid is driven at its edges** (coordinator cards, Wed 9 Dec 10:4x; canon B2 parity; STATUS GRID found, not
+- [x] **The fast grid is driven at its edges** (coordinator cards, Wed 9 Dec 10:4x; canon B2 parity; STATUS GRID found, not
       fixed: 'Grid breaks no series found can show'): the parity test draws archive-like prices only, so a run of equal
       closes, prices near `grid.EXACT` over `LINEAR`, and a tie at the margin are never shown it. A seeded draw of such
       series: after every bar the grid holds what the desk's engine holds, or refuses with `TooClose`; never a third
