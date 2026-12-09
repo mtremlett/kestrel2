@@ -166,7 +166,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       streams trades for two US lines; each ended minute is kept as a one-minute bar, the forming one is not, and the
       stream asks on its own client id
       {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
-- [ ] **In session a US line's five-minute bars come from its streamed minutes** (O404; after the stream keeper): in a
+- [x] **In session a US line's five-minute bars come from its streamed minutes** (O404; after the stream keeper): in a
       US session the keeper's five-minute round asks the broken history farm and keeps 0 of 9. In session, a US line's
       five-minute bars are folded through `rollup` at the one writer from its streamed one-minute bars, never asked
       of the history farm; after the close and for backfill the history path is unchanged. Gate, written first: a
@@ -1869,7 +1869,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
       sorts last is refused naming that pair. Model: haiku.
       {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
-- [ ] **The transfer study scores each setting on each line once** (pattern 26, speed-up; canon A2, no second path to one answer): `transfer.study`
+- [x] **The transfer study scores each setting on each line once** (pattern 26, speed-up; canon A2, no second path to one answer): `transfer.study`
       scores every setting of a family on every line to fit it (`tried`), then scores the fitted setting again on every other line
       through `_row`: each repeat a `batch.run` that reads the line's whole journal and a fresh `rung.judge`. With the catalogue
       grids landed, a family fitted on F of L lines asks F x (L - 1) scores it already made (1,066 lines today). Root: `study` keeps
@@ -1877,7 +1877,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       counting score over a three-setting family on three lines is asked once per setting and line, and the rows are unchanged.
       Model: sonnet.
       {id: grid-transfer-scores-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_setting_on_each_line_once}
-- [ ] **A line whose worker died never stops the trawl's board** (pattern 20, one line never stops the rest; pattern 10): `trawl.board`
+- [x] **A line whose worker died never stops the trawl's board** (pattern 20, one line never stops the rest; pattern 10): `trawl.board`
       writes nothing when any line died running alone ("N lines died; the last board stands"), so one line too hungry for its
       share (1 of 642 logged passes had one) freezes the board for every other line at each pass. Root: the board is written over
       the lines that finished, each died line its rows' named FAULT ("its worker died running it alone"), counted apart; a pass
