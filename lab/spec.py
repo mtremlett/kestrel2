@@ -50,6 +50,7 @@ class Holding(enum.Enum):
 
     NEXT_OPEN = "next_open"  #: decided at a close, bought at the next open, sold by stop or rule
     OVERNIGHT = "overnight"  #: bought at the close, sold at the next open: one night, no stop
+    SAME_DAY = "same_day"  #: decided at a close, bought at the next open, sold at that day's close
 
 
 def _holding(row: Mapping[str, Any]) -> Holding:

@@ -200,8 +200,9 @@ def _judged(
 def write(path: Path, board: list[Winner | Refused]) -> None:
     """The board as the ladder reads it: `winners` and `refused`, each line once."""
     lines = [f"{one.line}/{one.row}" for one in board]
-    if len(set(lines)) != len(lines):
-        raise ValueError(f"a line and row twice on one board: {sorted(lines)[:3]}...")
+    doubled = sorted({pair for pair in lines if lines.count(pair) > 1})
+    if doubled:
+        raise ValueError(f"a line and row twice on one board: {doubled}")
     rows: dict[str, list[dict[str, object]]] = {"winners": [], "refused": []}
     for one in board:
         rows["winners" if isinstance(one, Winner) else "refused"].append(asdict(one))

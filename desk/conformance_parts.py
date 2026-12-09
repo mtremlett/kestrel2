@@ -151,7 +151,7 @@ def _live(line: Line, today: date, home: Path) -> Decimal:
     found = venues.hours(line.venue, today)
     try:
         today_bars = hot_bars.five(home / keeper.HOT, line, found.open, found.close)
-    except (LookupError, FileNotFoundError):  # the store holds no bar of today: refused below
+    except LookupError:  # the line was never kept: refused below; a missing store file is raised
         today_bars = ()
     if not today_bars:
         raise Unpriced(f"{line.symbol}: the store holds no price of today, {today}, to size it at")

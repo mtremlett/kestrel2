@@ -39,6 +39,16 @@ def test_a_run_is_sized_from_the_stores_bar_and_never_asks_the_archive(
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
 
 
+def test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    held: dict[Line, tuple[Bar, ...]] = {VUAG: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
+    monkeypatch.setattr(keeper, "saved", lambda _home, _day, _lines: (held, frozenset()))
+    with pytest.raises(FileNotFoundError, match="no store has been written there") as e:
+        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    assert keeper.HOT in str(e.value)
+
+
 def test_a_gap_under_the_last_close_puts_the_stop_under_the_market_not_the_close(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
