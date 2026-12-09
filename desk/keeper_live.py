@@ -70,14 +70,18 @@ def round_(
     back: Ask,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
-    line the stream holds minutes of today is folded from them and kept as ROLLUP_1M; every
-    other line is asked of the history and kept as IBKR's: each marked as it was made."""
+    line with streamed minutes today is folded from them (ROLLUP_1M); a US line in session with
+    none is refused by name, never asked of the history; any other is asked of it (IBKR's)."""
     ordered = sorted(mine, key=lambda line: line != YARDSTICK)
     held = {line: streamed(hot, line, now) for line in ordered}
     made: dict[Line, tuple[Five, ...]] = {
         line: folded(line, held[line]) for line in ordered if held[line]
     }
-    answers = archive.gather([line for line in ordered if line not in made], now, ask)
+    mute = [
+        ln for ln in ordered if ln not in made and ln.venue == "US" and venues.open_at("US", now)
+    ]
+    answers = archive.gather([ln for ln in ordered if ln not in made and ln not in mute], now, ask)
+    answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
     faults = bars.keep(hot, answers, bars.Source.IBKR)
     faults.update(bars.keep(hot, made, bars.Source.ROLLUP_1M))

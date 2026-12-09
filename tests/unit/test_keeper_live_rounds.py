@@ -32,7 +32,7 @@ def test_every_line_in_session_is_asked_its_five_minute_bar(tmp_path: Path) -> N
     )
 
 
-def test_a_us_line_is_folded_from_its_streamed_minutes_and_any_other_is_asked_of_the_history(
+def test_a_us_line_is_folded_from_its_streamed_minutes_and_a_mute_one_is_named_never_asked(
     tmp_path: Path,
 ) -> None:
     us = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)  # New York in session
@@ -61,9 +61,10 @@ def test_a_us_line_is_folded_from_its_streamed_minutes_and_any_other_is_asked_of
 
     told = keeper_live.rounds(hot, lines, us, history, lambda *_: (), keeper.SETTLED)
     got = {line: bars.sources(hot, line, bars.FIVE) for line in lines}
-    assert [sum(n.values()) for n in got.values()] == [2, 2, 1]
+    assert [sum(n.values()) for n in got.values()] == [2, 2, 0]
     assert [bars.Source.ROLLUP_1M in n for n in got.values()] == [True, True, False]
-    assert asked == ["U2"] and "3 of 3 lines kept" in told[0][0] and not told[0][1]
+    assert asked == [] and "2 of 3 lines kept" in told[0][0] and not told[0][1]
+    assert "U2: no streamed minutes this session" in told[0][0]
     first = bars.five(hot, lines[0], us - timedelta(minutes=10), us)[0]
     assert (first.open, first.high, first.low, first.close, first.volume) == (
         Decimal(10),
@@ -96,3 +97,16 @@ def test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed
     told = keeper_live.rounds(hot, lines, us, stalled, lambda *_: (), keeper.SETTLED)
     assert "3 of 3 lines kept" in told[0][0] and not told[0][1]
     assert all(bars.sources(hot, line, bars.FIVE) == {bars.Source.ROLLUP_1M: 2} for line in lines)
+
+
+def test_a_us_line_settled_after_the_close_is_asked_of_the_history_and_kept_as_ibkrs(
+    tmp_path: Path,
+) -> None:
+    after = datetime(2026, 11, 16, 21, 10, tzinfo=UTC)  # New York closed at 21:00, inside SETTLED
+    line = Line("U0", "US", "USD", 1)
+    hot = tmp_path / keeper.HOT
+    seven = Decimal(7)
+    five = Five(after - timedelta(minutes=15), seven, seven, seven, seven, 1)
+    told = keeper_live.rounds(hot, [line], after, lambda *_: (five,), lambda *_: (), keeper.SETTLED)
+    assert bars.sources(hot, line, bars.FIVE) == {bars.Source.IBKR: 1}
+    assert "1 of 1 lines kept" in told[0][0]
