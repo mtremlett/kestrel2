@@ -237,6 +237,21 @@ def open_at(venue: str, moment: datetime) -> Hours | None:
 #: Scheduled central-bank decision days, as the banks publish them: the Fed for New York, the
 #: Bank of England for London. A year not listed is refused, never guessed.
 DECISIONS = {
+    #: 2019 to 2023, read 9 Dec 2026: the Fed's per-year historical calendars (2019, 2020) and
+    #: fomccalendars.htm (2021-23), each meeting's day two, 2020's cancelled 17-18 March
+    #: included as scheduled (its 2 and 15 March calls were unscheduled); the Bank of England's
+    #: MPC voting-history workbook (mpcvoting.xlsx), its scheduled days, never the special
+    #: meetings of 11 and 19 March 2020.
+    ("US", 2019): "01-30 03-20 05-01 06-19 07-31 09-18 10-30 12-11",
+    ("US", 2020): "01-29 03-18 04-29 06-10 07-29 09-16 11-05 12-16",
+    ("US", 2021): "01-27 03-17 04-28 06-16 07-28 09-22 11-03 12-15",
+    ("US", 2022): "01-26 03-16 05-04 06-15 07-27 09-21 11-02 12-14",
+    ("US", 2023): "02-01 03-22 05-03 06-14 07-26 09-20 11-01 12-13",
+    ("LSE", 2019): "02-07 03-21 05-02 06-20 08-01 09-19 11-07 12-19",
+    ("LSE", 2020): "01-30 03-26 05-07 06-18 08-06 09-17 11-05 12-17",
+    ("LSE", 2021): "02-04 03-18 05-06 06-24 08-05 09-23 11-04 12-16",
+    ("LSE", 2022): "02-03 03-17 05-05 06-16 08-04 09-22 11-03 12-15",
+    ("LSE", 2023): "02-02 03-23 05-11 06-22 08-03 09-21 11-02 12-14",
     #: federalreserve.gov/monetarypolicy/fomccalendars.htm, read 8 Dec 2026: each meeting's day
     #: two; 2025's 22 Aug notation vote (the strategy statement) is not a decision day.
     ("US", 2024): "01-31 03-20 05-01 06-12 07-31 09-18 11-07 12-18",
