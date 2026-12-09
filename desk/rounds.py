@@ -30,6 +30,9 @@ from desk.orders import is_zoo
 from desk.running_notes import MACHINERY, ORDERS, VENUES, Desk, _note, notes
 from desk.store import Bar
 
+#: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
+KILLED_ON = "KILLED"
+
 
 def _pending(root: Path, now: datetime, seen: watch.Look | None, once: bool = True) -> list[str]:
     """The venues whose round is owed now: in continuous trading, with no round of today's on
@@ -109,14 +112,25 @@ def _trade(
     step: list[book.Sent] | None,
 ) -> Sequence[book.Sent]:
     """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
-    and the rules the INCUBATE file names (incubation.handed; no file: none, the switch off). A file
-    it refuses is told and incubates nothing: machinery never stops the desk's day (pattern 20)."""
+    the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
+    strategies the KILLED file names (_killed: none buys; a name no rule bears is told). A file it
+    refuses is told and hands nothing: machinery never stops the desk's day (pattern 20)."""
     today, live = now.date(), _live(desk.hot, saved, now)
     rates, incubating = desk.rates(today), tuple[incubation.Incubated, ...]()
+    killed = frozenset[str]()
     try:
         incubating = incubation.handed(desk.root)
     except ValueError as refused:  #: his file names a rule wrongly: told, the desk's day goes on
         tell(f"{incubation.INCUBATE_ON} refused", f"{refused}; nothing incubates today.")
+    try:
+        killed = _killed(desk.root)
+    except (OSError, ValueError) as refused:  #: unreadable: told, the desk's day goes on
+        tell(f"{KILLED_ON} refused", f"{refused}; no strategy is held back as killed this round.")
+    if stray := sorted(killed - incubation.rules().keys()):  #: misnamed: told, the rest held back
+        tell(
+            f"{KILLED_ON} refused",
+            f"{', '.join(stray)}: no rule of the desk's; the rest held back.",
+        )
     return day.trade(
         desk.root,
         saved,
@@ -125,11 +139,25 @@ def _trade(
         today,
         rates,
         tell,
+        killed=killed,
         zoo=desk.zoo,
         step=step,
         live=live,
         incubating=incubating,
     )
+
+
+def _killed(root: Path) -> frozenset[str]:
+    """THE LADDER'S KILL VERDICTS (R-RUNGS-7): each line of the KILLED_ON file a strategy's name,
+    written by lab.promotion; a line of more than one word is refused by name. No file: none."""
+    path = root / KILLED_ON
+    if not path.exists():
+        return frozenset()
+    text = path.read_text(encoding="utf-8-sig")  # bounded: one line per strategy the desk has
+    names = [line.split() for line in text.splitlines()]
+    if wrong := [" ".join(words) for words in names if len(words) > 1]:
+        raise ValueError(f"{path}: {wrong[0]!r} is not one strategy's name")
+    return frozenset(words[0] for words in names if words)
 
 
 def _round(
