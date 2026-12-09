@@ -74,6 +74,7 @@ def _place(
     order: Order | Sale,
     door: paper.Door,
     times: order_times.Times,
+    alone: bool = False,
 ) -> tuple[str, str | None, tuple[str, ...]]:
     """Send an order over an open connection, once, and read the broker's word of it: the
     number it went under, the state the broker says it is over in (filled, or cancelled), or
@@ -83,13 +84,16 @@ def _place(
     both on. The reading ends when the order is over, or when the gateway has said nothing
     for as long as an order is given to fill (paper.FILL_SECONDS): the order is then not over
     (None), and is the desk's to cancel. A gateway that hangs up first is an error: the order
-    may have arrived. The moments it was sent, accepted and filled are taken down (times)."""
+    may have arrived. A buy that leaves the line short or flat (alone) goes without a stop,
+    as a sale does: a stop on no shares could fire as a fresh short sale. The moments it was sent,
+    accepted and filled are taken down (times)."""
     wire = times.watch(wire)
     first, ref, shares = paper.start(wire, send, door), order.order_id, order.quantity
     number, numbers = str(first), [str(first)]
     times.sent(number)
-    if isinstance(order, Sale):
-        send(parts.message(number, listed, ("SELL", *MARKET), shares, ref))
+    if alone or not isinstance(order, Order):
+        action = "SELL" if isinstance(order, Sale) else "BUY"
+        send(parts.message(number, listed, (action, *MARKET), shares, ref))
     else:
         numbers.append(str(first + 1))
         buy = parts.message(number, listed, ("BUY", *MARKET), shares, ref, "0")
@@ -218,10 +222,12 @@ class Paper:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
         was, before = self._before(listed, order)
+        alone = isinstance(order, Sale) or was + order.quantity <= 0
+        new = None if alone else new
         ref, times = order.order_id, order_times.Times(self._stamp, self._door.client)
         try:
             number, last, notices = paper.dial(
-                lambda wire, send: _place(wire, send, listed, order, self._door, times),
+                lambda wire, send: _place(wire, send, listed, order, self._door, times, alone),
                 _wait(self._door),
             )
             silent = last is None
