@@ -9,6 +9,7 @@ import zipfile
 from contextlib import closing
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,14 +19,15 @@ import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 import pytest
 
 from desk import archive, backfill, bars, history, venues
-from desk.bars import Source
+from desk.bars import Five, Source
 from desk.lines import LINES, Line
 from desk.store import Bar, Refused
-from lab import headstart_days
+from lab import headstart_days, headstart_hours
 
 BA = Line("BA", "US", "USD", 1)
 DAYS = venues.sessions("US", date(2026, 8, 3), date(2026, 11, 12))
 TODAY = date(2026, 11, 13)
+ONE = partial(headstart_days.one, day=TODAY)
 SHAPE = "(ticker, timeframe, ts, open, high, low, close, volume)"
 
 
@@ -60,7 +62,7 @@ def test_the_daily_rows_alone_enter_a_fresh_day_wins_and_a_second_run_adds_nothi
     held[0] = _fresh(held[0].day, str(Decimal(held[0].close) + Decimal("0.5")))  # they disagree
     with bars.writing(path) as round_:
         round_.daily(BA, held)
-    said = headstart_days.main(old, path, [BA], TODAY)
+    said = headstart_days.main(old, path, [BA], ONE)
     kept = {bar.day: bar for bar in bars.daily(path, BA)}
     assert set(kept) == set(DAYS)  # no quarantined day, and no 5m row read as a day
     assert kept[held[0].day] == held[0]  # the fresh one stays
@@ -71,7 +73,7 @@ def test_the_daily_rows_alone_enter_a_fresh_day_wins_and_a_second_run_adds_nothi
     }
     assert f"BA: {len(DAYS) - 5} days filled from {DAYS[0]}" in said
     assert "1 of 5 days held differ" in said
-    assert headstart_days.main(old, path, [BA], TODAY) == "BA: already in"
+    assert headstart_days.main(old, path, [BA], ONE) == "BA: already in"
     assert capsys.readouterr().out.count("BA:") == 2
 
 
@@ -96,10 +98,10 @@ def test_stooq_stores_daily_rows_enter_under_their_source_but_not_adjusted_ones(
         round_.daily(BA, held)
     _stooq(tmp_path / "adjusted", 0.8)
     _stooq(tmp_path / "traded", 1)
-    said = headstart_days.main(tmp_path / "adjusted", path, [BA], TODAY)
+    said = headstart_days.main(tmp_path / "adjusted", path, [BA], ONE)
     assert "refused" in said
     assert "the one store would park it" in said
-    assert headstart_days.main(tmp_path / "traded", path, [BA], TODAY).startswith("BA: ")
+    assert headstart_days.main(tmp_path / "traded", path, [BA], ONE).startswith("BA: ")
     assert bars.sources(path, BA, bars.DAILY)[Source.STOOQ_DAILY] == len(DAYS) - 30 - 1
     assert DAYS[3] not in {bar.day for bar in bars.daily(path, BA)}  # the spoilt row stays out
 
@@ -112,9 +114,9 @@ def test_ibkr_stores_daily_rows_enter_under_the_brokers_source(tmp_path: Path) -
         round_.daily(
             BA, [_fresh(d, str(100 + n)) for n, d in enumerate(DAYS) if n >= len(DAYS) - 5]
         )
-    assert headstart_days.main(folder, path, [BA], TODAY).startswith("BA: ")
+    assert headstart_days.main(folder, path, [BA], ONE).startswith("BA: ")
     assert bars.sources(path, BA, bars.DAILY)[Source.IBKR_DAILY] == len(DAYS) - 6
-    assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
 
 
 def test_the_matrices_daily_arrays_enter_under_their_source_and_a_hole_is_left(
@@ -135,13 +137,13 @@ def test_the_matrices_daily_arrays_enter_under_their_source_and_a_hole_is_left(
         round_.daily(
             BA, [_fresh(d, str(100 + n)) for n, d in enumerate(DAYS) if n >= len(DAYS) - 5]
         )
-    said = headstart_days.main(folder, path, [BA], TODAY)
+    said = headstart_days.main(folder, path, [BA], ONE)
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY) == {
         Source.ARCHIVE: 5,
         Source.MATRIX_DAILY: len(DAYS) - 6,
     }
-    assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
 
 
 def test_mark_the_trends_daily_files_enter_under_their_source_and_a_hole_is_left(
@@ -164,13 +166,13 @@ def test_mark_the_trends_daily_files_enter_under_their_source_and_a_hole_is_left
         round_.daily(
             BA, [_fresh(d, str(100 + n)) for n, d in enumerate(DAYS) if n >= len(DAYS) - 5]
         )
-    said = headstart_days.main(folder, path, [BA], TODAY)
+    said = headstart_days.main(folder, path, [BA], ONE)
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY) == {
         Source.ARCHIVE: 5,
         Source.TREND_DAILY: len(DAYS) - 6,
     }
-    assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
 
 
 def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_path: Path) -> None:
@@ -188,10 +190,10 @@ def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_pat
         round_.daily(
             BA, [_fresh(d, str(100 + n)) for n, d in enumerate(DAYS) if n >= len(DAYS) - 5]
         )
-    said = headstart_days.main(folder, path, [BA], TODAY)
+    said = headstart_days.main(folder, path, [BA], ONE)
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY)[Source.STOOQ_RAW] == len(DAYS) - 6
-    assert headstart_days.main(folder, path, [BA], TODAY) == "BA: already in"
+    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
 
 
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,3 +230,14 @@ def test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_sto
     assert said.startswith("quality: RED, 1 bars backfilled,") and said.count("\n") == 1
     assert "VHYG: 1 sessions missing, the first 2026-11-12" in said and "unfilled 1" in said
     assert code == 1  # the quality job's own line and exit code: red, VHYG's hole named
+
+
+def test_the_head_starts_ask_held_and_go_line_by_line_through_one_door(tmp_path: Path) -> None:
+    path, at = tmp_path / "market.db", datetime(2026, 10, 20, 15, tzinfo=UTC)
+    with bars.writing(path) as round_:
+        round_.daily(BA, [_fresh(date(2026, 10, 20), "100")])
+    assert not headstart_days.held(path, BA, "1h", Source.STOOQ_HOURLY)  # no hour held yet
+    one = Five(at, *(Decimal(100),) * 4, 9)
+    assert headstart_hours.enter(BA, (one,), path, "1h", Source.STOOQ_HOURLY).startswith("BA: 1 ")
+    assert headstart_days.held(path, BA, "1h", Source.STOOQ_HOURLY)
+    assert not hasattr(headstart_hours, "held") and not hasattr(headstart_hours, "main")

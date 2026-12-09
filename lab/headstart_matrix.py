@@ -12,6 +12,7 @@ import re
 import sqlite3
 import sys
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -42,7 +43,7 @@ def one(line: Line, old: Path, path: Path) -> str:
     left, one the arrays do not hold is said."""
     said = []
     for span in ENDS:
-        if headstart_hours.held(path, line, span, Source.MATRIX_INTRADAY):
+        if headstart_days.held(path, line, span, Source.MATRIX_INTRADAY):
             said.append(f"{span} already in")
             continue
         try:
@@ -65,7 +66,7 @@ def trend(line: Line, old: Path, path: Path) -> str:
     source, said in one line: a span already in is left, off-mark rows are counted refused."""
     said = []
     for span in TREND:
-        if headstart_hours.held(path, line, span, Source.DATABASE):
+        if headstart_days.held(path, line, span, Source.DATABASE):
             said.append(f"{span} already in")
             continue
         try:
@@ -91,13 +92,13 @@ def whole(register: Path, path: Path, lines: list[Line], day: date) -> str:
     for old in stores:
         got = []
         if old.suffix == ".db" or headstart_days._daily(old):  # noqa: SLF001  # the one test of form
-            got.append(headstart_days.main(old, path, lines, day))
+            got.append(headstart_days.main(old, path, lines, partial(headstart_days.one, day=day)))
         if (old / "freq=h").is_dir():
-            got.append(headstart_hours.main(old, path, lines))
+            got.append(headstart_days.main(old, path, lines, headstart_hours.one))
         if old.suffix == ".db":
-            got.append(headstart_hours.main(old, path, lines, trend))
+            got.append(headstart_days.main(old, path, lines, trend))
         if old.name == "stooq_store_matrix":
-            got.append(headstart_hours.main(old, path, lines, one))
+            got.append(headstart_days.main(old, path, lines, one))
         text = "\n".join(got)
         counts = (
             sum(int(n) for n in FILLED.findall(text)),
@@ -116,6 +117,6 @@ if __name__ == "__main__":
         OLDS = [p for p in FOUND if p.name == "stooq_store_matrix"]
         OLDS or sys.exit("headstart_matrix: the register tags no matrices store IMPORT")
         for OLD in OLDS:
-            headstart_hours.main(OLD, DATA / bars.LIVE, headstart_days.order(), one)
+            headstart_days.main(OLD, DATA / bars.LIVE, headstart_days.order(), one)
     except (OSError, ValueError, sqlite3.Error, bars.NoRound) as reason:
         sys.exit(f"headstart_matrix: {type(reason).__name__}: {reason}")
