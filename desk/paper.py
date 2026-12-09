@@ -83,9 +83,10 @@ UNASKED = "-1"  #: the number a fill carries when no question of the desk's aske
 #: News of the gateway's price feeds, which this door does not read; any other news stops
 #: it, that it cannot look lines up (2157) included: nothing it then says of a line is sound.
 FEEDS = frozenset({"2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"})
-#: News that the gateway's own link broke (1100, 2110, 2157): what it did with an order sent just
-#: before is unknown, so it is Disconnected, never a plain error (that turns the kill switch on).
-LINK = frozenset({"1100", "2110", "2157"})
+#: News that the gateway's own link broke or came back (1100, 1101, 1102, 2110, 2157): what it did
+#: with an order sent just before is unknown, so it is Disconnected, never a plain error (that
+#: turns the kill switch on).
+LINK = frozenset({"1100", "1101", "1102", "2110", "2157"})
 CANCELLED = "202"  #: its notice that an order was cancelled: news of an order, and no fault
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one

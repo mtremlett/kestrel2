@@ -4,6 +4,8 @@ and, for the pre-flight before the open, each price database whole by SQLite's o
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -13,9 +15,10 @@ from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
-from desk import venues
-from desk.bars import EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
+from desk import lines, store, store_parts, store_scope, venues
+from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
 from desk.collector import PRICE
 from desk.lines import LINES, TRADED, Line
 from desk.snapshot import DATABASES
@@ -38,25 +41,88 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     return len(every_day), [f.what for f in cleaned(line, every_day, end, end)[1]]
 
 
+#: what a line's held rows come to, in one SQL pass that builds no bar: a changed, added or
+#: restated row moves one of these sums
+_PRINT = (
+    "SELECT count(*), total(at), min(at), max(at), total(volume), total(CAST(open AS REAL)),"
+    " total(CAST(high AS REAL)), total(CAST(low AS REAL)), total(CAST(close AS REAL)),"
+    " total(length(source)), (SELECT count(*) FROM withdrawn w WHERE w.venue = b.venue"
+    " AND w.symbol = b.symbol AND w.span = b.span) FROM bar b"
+    " WHERE venue = ? AND symbol = ? AND span = ?"
+)
+_SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps its work
+
+
+def _rules() -> str:
+    """The store rules' code as one key: the files that judge a bar, hashed, so that a change
+    to any of them re-judges every line (C7)."""
+    digest = hashlib.sha256()
+    for module in (store, store_parts, store_scope, venues, lines, sys.modules[__name__]):
+        with Path(str(module.__file__)).open("rb") as source:
+            digest.update(hashlib.file_digest(source, "sha256").digest())
+    return digest.hexdigest()
+
+
+def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[float]:
+    """A held line's rows of the span the audit reads (the five-minute's, else the daily's),
+    summed in the database, read only."""
+    read = FIVE if span == FIVE else DAILY
+    with closing(
+        sqlite3.connect(f"{files(path)[read].as_uri()}?mode=ro", uri=True, timeout=WAIT)
+    ) as db:
+        return list(db.execute(_PRINT, (venue, symbol, read)).fetchone())
+
+
 def audit(path: Path) -> str:
     """Every line and ticker the store (its short database at path) holds, re-checked
-    read-only: one line of counts and faults by kind, the worst three lines named."""
+    re-judged: one line of counts and faults by kind, the worst three lines named. A line
+    whose held rows and whose rules' code are as the last audit left them is not read again:
+    its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
     for file in files(path).values():
         with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held:
             keys += held.execute("SELECT venue, symbol, span FROM held ORDER BY 1, 2, 3")
-    total, kinds, worst = 0, Counter[str](), Counter[str]()
+    memory, rules = path.with_name("audit_lines.json"), _rules()
+    kept = _recalled(memory, rules)
+    total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
     for venue, symbol, span in keys:
-        count, found = _audited(path, venue, symbol, span)
+        name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
+        if name not in kept or kept[name][0] != now:
+            kept[name] = [now, *_audited(path, venue, symbol, span)]
+            judged += 1
+            if judged % _SAVE_EVERY == 0:
+                _keep(memory, rules, kept)
+        _, count, found = kept[name]
         total += count
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)
         worst[f"{symbol} on {venue} ({span})"] = len(found)
+    _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"
     return (
         f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
         f" ({by_kind}); worst: {named}"
     )
+
+
+def _keep(memory: Path, rules: str, kept: dict[str, Any]) -> None:
+    """Save each line's fingerprint, count and faults under the rules' key."""
+    with memory.open("w", encoding="utf-8") as saved:  # a cut write is no memory, see _recalled
+        json.dump({"rules": rules, "lines": kept}, saved)
+
+
+def _recalled(memory: Path, rules: str) -> dict[str, Any]:
+    """What the last audit kept under these rules; a missing, unreadable or misshapen file is
+    no memory, so every line is judged afresh."""
+    try:
+        with memory.open(encoding="utf-8") as opened:
+            old = json.load(opened)
+        lines_kept = old["lines"] if old["rules"] == rules else {}
+        if not all(isinstance(v, list) and len(v) == 3 for v in lines_kept.values()):
+            return {}
+        return dict(lines_kept)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 class Broken(ValueError):
@@ -138,11 +204,9 @@ def canary(data: Path, day: date) -> str:
 
 
 if __name__ == "__main__":
-    store = (
-        Path(os.environ.get("KESTREL2_DATA") or sys.exit("audit: KESTREL2_DATA is unset")) / LIVE
-    )
+    live = Path(os.environ.get("KESTREL2_DATA") or sys.exit("audit: KESTREL2_DATA is unset")) / LIVE
     if sys.argv[1:] != ["--audit"]:
         sys.exit("usage: KESTREL2_DATA=<data folder> python -m desk.audit --audit")
-    if not all(file.is_file() for file in files(store).values()):
-        sys.exit(f"bars --audit: no store at {store}")
-    sys.stdout.write(f"{audit(store)}\n")
+    if not all(file.is_file() for file in files(live).values()):
+        sys.exit(f"bars --audit: no store at {live}")
+    sys.stdout.write(f"{audit(live)}\n")

@@ -29,7 +29,7 @@ import ast
 import hashlib
 import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
@@ -93,6 +93,7 @@ class Key:
     cell: Cell
     code: str  #: sha256 of the code that produced the record
     data: str  #: sha256 of every bar the rule was shown
+    rates: str = ""  #: sha256 of the pound rates the cell read; empty where none were given
 
     def rung(self, module: str) -> Key:
         """The key of what the rung in that module makes of what this key names: its code is
@@ -346,24 +347,49 @@ def _over(bar: Bar, divisor: Decimal) -> Bar:
     return replace(bar, open=ratio, high=ratio, low=ratio, close=ratio)
 
 
-def key(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None = None) -> Key:
+def _rates_version(cell: Cell, rates: Mapping[date, Decimal] | None) -> str:
+    """The hash of the pound rates of the cell's window, day by day: a pound line reads none."""
+    if rates is None or cell.line.currency == "GBP":
+        return ""
+    rows = (f"{day} {rates[day]}" for day in sorted(rates) if cell.start <= day <= cell.end)
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()
+
+
+def key(
+    cell: Cell,
+    bars: Sequence[Bar],
+    feed: Sequence[Bar] | None = None,
+    rates: Mapping[date, Decimal] | None = None,
+) -> Key:
     """The key the cell's record from these bars would carry, without running the rule."""
-    return _keyed(cell, bars, feed, _decided(cell, bars, feed))
+    return _keyed(cell, bars, feed, _decided(cell, bars, feed), rates)
 
 
-def _keyed(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None, read: Sequence[Bar]) -> Key:
+def _keyed(
+    cell: Cell,
+    bars: Sequence[Bar],
+    feed: Sequence[Bar] | None,
+    read: Sequence[Bar],
+    rates: Mapping[date, Decimal] | None = None,
+) -> Key:
     """The key for the bars the rule decided on: hashed once per line while they are the line's
     own, anew while they are a ratio's."""
-    return Key(
-        cell, LOADED, _data_version(read) if feed is not None else _version(cell, bars, read)
-    )
+    data = _data_version(read) if feed is not None else _version(cell, bars, read)
+    return Key(cell, LOADED, data, _rates_version(cell, rates))
 
 
-def run(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None = None) -> Record:
+def run(
+    cell: Cell,
+    bars: Sequence[Bar],
+    feed: Sequence[Bar] | None = None,
+    rates: Mapping[date, Decimal] | None = None,
+) -> Record:
     """The cell's record from the line's bars, oldest first; bars after its end are not read.
     A ratio row also takes its feed (see `_decided`) and its key carries the feed's data."""
     read = _decided(cell, bars, feed)
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
-    return Record(_keyed(cell, bars, feed, read), inside, _trades(cell, read, feed is not None))
+    return Record(
+        _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None)
+    )
