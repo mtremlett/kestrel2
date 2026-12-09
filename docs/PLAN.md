@@ -2022,6 +2022,37 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **The transfer study never runs a ratio or breadth row on share prices** (card writer, Wed 9 Dec 19:3x; canon B6, pattern 14's
+      5 Dec twin: Mansfield and Zweig fed share prices): `transfer.families` (lab/transfer.py:102) makes a family of every
+      row the daily door names, and the door names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads
+      breadth), measured on main 9 Dec; `scorer` runs their cells with no feed, so they decide on the line's own prices and
+      the study scores, fits and sends on settings no ratio ever made. Root, in the one place the study takes its rows:
+      `families` keeps only catalogue rows read on their own prices (`spec.reads is Reads.OWN`), as `lab/ladder_epon.py`
+      does. Gate, written first: a book holding a ratio row and a breadth row gives no family of either. Model: sonnet.
+      {id: grid-transfer-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_ratio_or_breadth_row_is_never_a_transfer_family}
+- [ ] **A line whose every setting failed is a fault in the transfer study, never "no plateau"** (card writer, Wed 9 Dec
+      19:3x; pattern 10, the silent failure): `transfer.study` (lab/transfer.py:146-150) drops every score that is a reason in
+      words, so a line where every cell of a family failed has an empty surface and is counted in `bare`, and `counts`
+      reports it as "lines with no plateau", a research finding, while it is a fault. Root: `Study` counts such a line
+      as `faulted` apart from `bare`, and `counts` names both. Gate, written first: a family on a line where every setting's
+      score is a reason in words is counted faulted, never bare. Model: sonnet.
+      {id: grid-transfer-faulted-not-bare; after: grid-transfer-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_line_whose_every_setting_failed_is_counted_faulted_never_bare}
+- [ ] **His held lines never run a ratio or breadth row on share prices** (card writer, Wed 9 Dec 19:3x; canon B6, pattern 14's
+      5 Dec twin): `rulebook.held_cells` (lab/rulebook.py:154) makes a cell of every rule the daily door names on each of
+      his 22 lines, `mansfield_rs_momentum` and `zweig_breadth_thrust` among them (measured on main 9 Dec), and the
+      sweep's pass runs them with no feed, so they decide on the line's own prices and are entered as trials. Root:
+      `held_cells` leaves out catalogue rows not read on their own prices (`spec.reads is Reads.OWN`), as
+      `lab/ladder_epon.py` does. Gate, written first: a book holding a ratio row and a breadth row gives no held cell of
+      either. Model: sonnet.
+      {id: grid-held-cells-own-prices; after: grid-rulebook-made-by-spec; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_held_cells_never_hold_a_ratio_or_breadth_row}
+- [ ] **A torn line in the week's log never stops the read of the seven days** (card writer, Wed 9 Dec 19:3x; pattern 10,
+      STATUS GRID found, not fixed: 'a torn `week.jsonl` line needs hand-mending'): a pass killed mid-write leaves its line
+      without its newline; `sweep.week` (lab/sweep.py:307) appends the next pass's line straight onto it, so the torn half
+      and the new line become one line mid-file, and `unbroken` (through `batch.rows`) raises on it from then on, so
+      grid-week's tick can never be read. Root: `week` starts its line on a new line when the log ends torn, and
+      `unbroken` reads a line that is not whole as a break in the run, never a stop. Gate, written first: a log holding
+      a torn line then a pass written by `week` reads unbroken from after the tear. Model: sonnet.
+      {id: grid-week-log-torn-line; after: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_torn_line_in_the_weeks_log_is_a_break_never_a_stop}
 
 ### The rungs lane's book
 
