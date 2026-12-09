@@ -152,6 +152,13 @@ def _variant(name: str, folder: Path | None) -> type[Rule]:
         return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
 
 
+def daily(folder: Path | None = None) -> dict[str, type[Rule]]:
+    """THE ONE DAILY DOOR: the book's rules whose declaration is a daily bar, and no other. Each
+    daily job (the grid's week, `held_cells`) reads the book through it, so a rule on 5-minute
+    bars never reaches one."""
+    return {n: r for n, r in rules(folder).items() if r.declared.bar is Timeframe.DAILY}
+
+
 def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
     """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
     register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
@@ -162,6 +169,6 @@ def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell
     return tuple(
         Cell(name, line, start, end)
         for line in universe.WATCHLIST
-        for name, make in rules(folder).items()
-        if make.declared.bar is Timeframe.DAILY and name not in VARIANTS
+        for name in daily(folder)
+        if name not in VARIANTS
     )
