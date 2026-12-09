@@ -441,6 +441,11 @@ def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyP
         assert won["answer"] == "PASS" and won["every"] is False, "no promotion past the plateau"
         said = {name: Answer[a] for name, (a, _) in won["rungs"].items()}  #: its FAULT among
         assert verdict.one_answer(said, None) == "PASS", "the plateau is no input of the answer"
+        passing.setattr(verdict, "scorecard", lambda *_: "DOUBT")  #: every rung gates, no PASS
+        short = _judge()  #: (the yearly under the bills alike): its plateau unrun, never promoted
+        kept = {name: (Answer[a], why) for name, (a, why) in short["rungs"].items()}
+        assert verdict.gates(kept) and short["answer"] == "DOUBT" and len(asked) == 1, short
+        assert "plateau" in short["unrun"] and short["every"] is False, "promoted, plateau unrun"
         passing.setattr(verdict, "shuffled", lambda *_: None)  #: every rung passed, no answer:
         none = _judge()  #: its plateau unrun, and never promoted
         assert "answer" not in none and "plateau" in none["unrun"] and none["every"] is False
