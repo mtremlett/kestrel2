@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from test_orders import FIXED, at_fees
 
-from desk import book, day, day_money, halt, venues
+from desk import book, book_parts2, day, day_money, halt, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
@@ -62,7 +62,10 @@ MARKET = {
 }
 
 ARCHIVE_LINES = {line.symbol: line for line in ARCHIVE}
-FIVE = Settings(Decimal(10_000), new_lines=5, correlation=Decimal(2))  #: A to D, F move alike
+#: A to D, F move alike, five room-sized buys (2% each to a 10% stop): the correlation and
+#: open-risk caps are test_book's (money-heat-cap), never these days'
+ROOM = Settings(Decimal(10_000), open_risk=Decimal(1))
+FIVE = replace(ROOM, new_lines=5, correlation=Decimal(2))
 
 
 def _trade(
@@ -125,7 +128,7 @@ def test_the_day_sells_what_each_rule_holds_then_buys_from_the_book_after_each_s
     hand, first = Pretend(ARCHIVE, {}), next(iter(ARCHIVE))  #: A, bought by hand before the day
     hand.open(DAYS[21])
     order = Order("x-hand-A", first, 1, Decimal(10), Decimal(1), Decimal(9))
-    book.send(tmp_path / "hand", hand, order, Settings(Decimal(10_000)))
+    book.send(tmp_path / "hand", hand, order, ROOM)
     held = _trade(tmp_path / "hand", hand, DAYS[21])[0]  #: a line held is not bought: said so
     assert held.blocker is Blocker.HELD and "A is held already" in str(held.reason)
 
@@ -200,6 +203,8 @@ def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     before = {shared if line.symbol == "A" else line: bars for line, bars in before.items()}
     before[held] = tuple(replace(b, day=on) for b, on in zip(before[shared], DAYS, strict=False))
     book._record(tmp_path, [Fill("z.1", f"{DAYS[0]}-bollinger-Z", "Z", 5, Decimal(10), DAYS[0])])
+    buy = Order(f"{DAYS[0]}-bollinger-Z", held, 5, Decimal(10), Decimal("0.79"), Decimal(9))
+    book_parts2.rest(tmp_path, buy)  #: as its send kept it: its open risk counted at its own rate
     broker = Pretend({**ARCHIVE, held: before[held]}, {})
     broker.inject("Z", 5)
     broker.open(DAYS[21])
@@ -270,7 +275,7 @@ def test_a_day_the_book_is_not_the_brokers_buys_nothing_and_sells_only_lines_tha
     broker.open(DAYS[21])
     broker.inject("Z", 5)  #: bought by hand: a line the day has no order for
     stale = {line: bars[:20] for line, bars in ARCHIVE.items()}  #: no bar yet for the day before
-    room, pounds = Settings(Decimal(10_000)), {"GBP": Decimal(1)}
+    room, pounds = ROOM, {"GBP": Decimal(1)}
     assert day.trade(tmp_path, stale, broker, room, DAYS[21], pounds) == (), "decided on old bars"
     unread = halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD]  #: no silence: every line is named
     assert [b.order_id for b in unread] == list("ABCDHFG")
@@ -298,7 +303,7 @@ def test_a_day_the_book_is_not_the_brokers_buys_nothing_and_sells_only_lines_tha
     assert [b.order_id for b in opened[Blocker.UNREAD]] == ["G"]
     dying.open(DAYS[22])  #: the fill it died on is the broker's alone: the first record its day's
     with pytest.raises(ValueError, match="no record yet for .*2025, 2, 4"):
-        day.publish(tmp_path / "dying", MARKET, dying, Settings(Decimal(10_000)), DAYS[22])
+        day.publish(tmp_path / "dying", MARKET, dying, ROOM, DAYS[22])
     part = Pretend(ARCHIVE, {"A": Fault.PARTIAL, "C": Fault.CRASH})
     part.open(DAYS[21])
     with pytest.raises(Crash):
@@ -346,7 +351,7 @@ def test_interest_is_its_own_column_beside_profit_at_risk_free(tmp_path: Path) -
 def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
     tmp_path: Path,
 ) -> None:
-    broker, capital = Pretend(MARKET, {}), Settings(Decimal(10_000))
+    broker, capital = Pretend(MARKET, {}), ROOM
     pounds = [
         tuple(map(Decimal, row.split())) for row in ("15 12.40 12.40 0 0", "15 12.16 16.04 0 0")
     ]
@@ -401,7 +406,7 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
 def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_not_count(
     tmp_path: Path,
 ) -> None:
-    broker, capital = Pretend(MARKET, {}), Settings(Decimal(10_000))
+    broker, capital = Pretend(MARKET, {}), ROOM
     early = datetime(2025, 2, 3, 18, tzinfo=UTC)
     called = halt.call(tmp_path, early, "the market fell 5%")
     quiet = _run(tmp_path, broker, DAYS[21])
@@ -443,7 +448,7 @@ def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_
 def test_a_day_whose_book_is_not_the_brokers_names_the_lines_and_withholds_its_profit(
     tmp_path: Path,
 ) -> None:
-    after, capital = date(2025, 2, 6), Settings(Decimal(10_000))  #: a day more, no price moving
+    after, capital = date(2025, 2, 6), ROOM  #: a day more, no price moving
     longer = {line: (*bars, replace(bars[-1], day=after)) for line, bars in MARKET.items()}
     broker = Pretend(longer, {})
     assert _run(tmp_path, broker, DAYS[21]).mismatches == ()
@@ -488,7 +493,7 @@ def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later
     tmp_path: Path,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
-    broker, capital = Pretend(MARKET, {}), Settings(Decimal(10_000))
+    broker, capital = Pretend(MARKET, {}), ROOM
     broker.open(DAYS[21])
     _trade(tmp_path, broker, DAYS[21])  #: the desk dies before the day's record
     with pytest.raises(ValueError, match="the day is over"):  #: with no record yet, all the same
@@ -540,7 +545,7 @@ def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later
 def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     tmp_path: Path,
 ) -> None:
-    dollar, capital, (fri, mon) = Line("U", "US", "USD", 1), Settings(Decimal(10_000)), DAYS[19:21]
+    dollar, capital, (fri, mon) = Line("U", "US", "USD", 1), ROOM, DAYS[19:21]
     #: three days' closes, each a dollar over its open
     closes = zip(DAYS[18:21], map(Decimal, (50, 51, 52)), strict=True)
     held = tuple(Bar(on, c - 1, c + 1, c - 2, c, 10**7) for on, c in closes)
@@ -611,7 +616,7 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
         for on, c in closes
     )
     held = (bars[0], replace(bars[1], close=Decimal(45)), bars[3])  #: +1R on Thursday's close
-    archive, capital = {line: bars, stale: held, YARDSTICK: bars}, Settings(Decimal(10_000))
+    archive, capital = {line: bars, stale: held, YARDSTICK: bars}, ROOM
     broker, at = Pretend(archive, {}), {"GBP": Decimal(1)}
     broker.open(thu)
     for x in (line, stale):
@@ -637,7 +642,7 @@ def test_a_backtest_day_sells_a_third_at_1r_as_the_round_does(tmp_path: Path) ->
 def test_a_holding_whose_stop_was_lost_is_on_that_days_list_with_the_stop_to_put_back(
     tmp_path: Path,
 ) -> None:
-    broker, room = Pretend(ARCHIVE, {}), Settings(Decimal(10_000))
+    broker, room = Pretend(ARCHIVE, {}), ROOM
     broker.open(DAYS[21])
     _trade(tmp_path, broker, DAYS[21])
     lost, more, half = (broker._stops[symbol] for symbol in "ACD")
@@ -693,9 +698,7 @@ def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_p
     stray = Pretend(MARKET, {})  #: a holding nobody's book owns is still named
     stray.inject("Y", 2)
     stray.inject("Z", 5)
-    assert day.publish(
-        tmp_path / "d2", MARKET, stray, Settings(Decimal(10_000)), DAYS[21]
-    ).mismatches == ("Y",)
+    assert day.publish(tmp_path / "d2", MARKET, stray, ROOM, DAYS[21]).mismatches == ("Y",)
 
 
 @pytest.mark.parametrize("close", [Decimal(0), Decimal(-1)])
@@ -722,7 +725,7 @@ def test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it(tmp_p
     money yet counted as dealt: its pounds were lost to every later record (money-fill-no-rate)."""
     dollar, capital, (fri, mon, tue) = (
         Line("U", "US", "USD", 1),
-        Settings(Decimal(10_000)),
+        ROOM,
         DAYS[19:22],
     )
     held = tuple(

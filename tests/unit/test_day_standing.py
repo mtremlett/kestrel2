@@ -740,13 +740,13 @@ def _kept_two_days(root: Path, zoo_close: int | None) -> None:
     book.record_rates(root, MON, {"GBP": Decimal(1)})
     book.record_rates(root, TUE, {"GBP": Decimal(1)})
     broker.open(MON)
-    for order_id, line, size in (
-        ("20251110-trend-D", dk, 10),
-        ("20251110-inc_x-I", inc, 10),
-        ("20251110-zoo_x-Z-0800B", zo, 1),
-        ("20251110-zoo_x-T-0800B", tr, 1),
+    for order_id, line, size, stop in (
+        ("20251110-trend-D", dk, 10, 25),  #: 250 pounds at risk, within 3% (money-heat-cap)
+        ("20251110-inc_x-I", inc, 10, 5),
+        ("20251110-zoo_x-Z-0800B", zo, 1, 5),
+        ("20251110-zoo_x-T-0800B", tr, 1, 5),
     ):
-        book.send(root, broker, Order(order_id, line, size, *map(Decimal, (50, 1, 5))), ROOM)
+        book.send(root, broker, Order(order_id, line, size, *map(Decimal, (50, 1, stop))), ROOM)
     book.send(root, broker, orders.Sale("20251110-zoo_x-T-0800S", tr, 1), ROOM)
     day.publish(root, archive, broker, ROOM, MON)
     broker.open(TUE)

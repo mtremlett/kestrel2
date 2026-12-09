@@ -50,6 +50,7 @@ from rehearsal import CLEAN, LINES, SESSIONS  # noqa: E402  the path above comes
 
 MARKET = {**CLEAN, YARDSTICK: CLEAN[LINES[1]]}  #: the yardstick among its lines, as the scenes'
 ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.79")}
+WIDE = replace(ROOM, open_risk=Decimal(1))  #: lines side by side: the cap is test_book's
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}

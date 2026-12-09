@@ -95,6 +95,22 @@ def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: 
     assert (book.positions(tmp_path), book.summed(tmp_path)) == ({}, {"A": -1})
 
 
+def test_a_buy_past_three_percent_open_risk_never_reaches_the_broker(tmp_path: Path) -> None:
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+
+    def buy(name: str, line: Line, stop: int) -> book.Sent:
+        order = Order(name, line, 10, Decimal(50), Decimal(1), Decimal(stop))
+        return book.send(tmp_path, broker, order, ROOM)
+
+    for n, line in enumerate(SIX[:3]):  #: 10 x (50 - 43): 70 pounds at risk each, 210 in all
+        buy(f"o-{n}", line, 43)
+    with pytest.raises(Stopped, match="310 pounds of open risk, over 3%"):  #: 100 more
+        buy("o-3", SIX[3], 40)
+    assert broker.submitted() == ("o-0", "o-1", "o-2"), "a buy past the cap reached the broker"
+    assert buy("o-4", SIX[3], 45).filled == 10, "a buy within the cap (260 pounds) refused"
+
+
 def test_the_ledger_is_opened_once_until_it_is_written_never_twice_a_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -592,7 +608,9 @@ def test_a_fill_the_broker_reports_and_the_send_path_never_recorded_is_booked_by
     assert book.positions(tmp_path) == {}, "nothing booked before the reconcile"
     assert book.reconcile(tmp_path, broker) == (), "the book is the broker's once it has collected"
     assert book.positions(tmp_path) == {"A": 10} and book.fills(tmp_path) == broker.fills()
-    assert _send(tmp_path, broker, "o-3", n=1).filled == 1, "the next send is not refused"
+    order, room = Order("o-3", A, 1, *map(Decimal, (50, 1, 45))), Settings(Decimal(20_000))
+    assert book.send(tmp_path, broker, order, room).filled == 1, "the next send is not refused"
+    #: 505 pounds at risk (no stop kept for 10 of A: all 500 at risk) is within 3% of 20,000
 
 
 def test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles(
