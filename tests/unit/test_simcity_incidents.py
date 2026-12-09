@@ -35,6 +35,7 @@ from desk import (
     orders,
     paper,
     placing,
+    pnl,
     simcity,
     simcity_incidents,
     simcity_night,
@@ -784,3 +785,12 @@ def test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades(
         (2, lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r),
     ):
         assert _nights(monkeypatch, tmp_path, night, broken, (BRIEF, (s,))) == {s % 2: False}
+
+
+def test_the_bases_promise_hands_the_hourly_report_its_own_day_figure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """9 Dec: pnl's second sum made wrong, the promise holds on the day figure it hands pnl."""
+    gain = pnl._gain  # noqa: SLF001
+    monkeypatch.setattr(pnl, "_gain", lambda *a: (gain(*a)[0], Decimal(-7)))
+    assert simcity_incidents._bases()  # noqa: SLF001

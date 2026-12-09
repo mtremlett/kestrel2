@@ -251,10 +251,12 @@ def _bases() -> bool:
     buy = Fill("e3", "o3", _EQQQ.symbol, 1, Decimal(310), mon)
     closes = {_LINE.symbol: Decimal(100), _EQQQ.symbol: Decimal(300)}
     last = {_LINE.symbol: Decimal(101), _EQQQ.symbol: Decimal(312)}
+    own = Decimal("11.04")  #: the day's record's figure, as the desk hands its own (pnl.told)
     text = pnl.report(datetime(2026, 11, 16, 14, tzinfo=UTC), fri, LINES, {_LINE.symbol: 10},
-                      [buy], closes, last, {}, Decimal(1000), pnl.Mood.TRADING)  # fmt: skip
+                      [buy], closes, last, {}, Decimal(1000), pnl.Mood.TRADING, own)  # fmt: skip
     rows = [x for x in text.splitlines() if " sh " in x]
-    return len(rows) == 2 and all("since" in x for x in rows) and "since bought" in text
+    told = "Day +£11.04 since Fri close" in text
+    return told and len(rows) == 2 and all("since" in x for x in rows) and "since bought" in text
 
 
 def _lives(
