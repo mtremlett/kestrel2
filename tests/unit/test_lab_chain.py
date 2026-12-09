@@ -115,20 +115,39 @@ def test_the_centre_of_a_block_is_reported_never_the_best_corner(
     assert not chain.centre(spec, lone).passed
 
 
-def test_the_report_names_each_line_and_counts_every_trial(tmp_path: Path) -> None:
+def _register(home: Path, count: int) -> None:
+    """The EPON set's register with `count` trials entered, as its run leaves it."""
+    plan = ladder_set_epon.EPON
+    register = home / "ladder" / f"{plan.stem}.trials.jsonl"
+    register.parent.mkdir(parents=True, exist_ok=True)
+    trials.start(register)
+    trials.ask(register, plan.question)
+    trials.enter(register, plan.question, [f"t{n}" for n in range(count)])
+
+
+def test_the_chain_report_counts_the_trials_its_variants_added(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from test_lab_ladder import EDGE, VUSA, _door
 
-    sets = tmp_path / "ladder" / "sets"
-    sets.mkdir(parents=True)
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    book = _door({VUSA: EDGE})
+    own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
+    ladder.run(tmp_path, book, {}, own, plan=ladder_set_epon.EPON)  # the set's table: 1 trial
     rows = [
         {"rule": "donchian_channel_breakout", "cells": [{"cell": ["d", "VUSA", "LSE", *WINDOW]}]}
     ]
-    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 99}))
-    path = chain.report(tmp_path, _door({VUSA: EDGE}), {}, "EPON")
+    sets = tmp_path / "ladder" / "sets"
+    sets.mkdir(parents=True)
+    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 1}))
+    added = len(chain.cells({"rules": rows}))
+    chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
+    path = chain.report(tmp_path, book, {}, "EPON")
     data = json.loads(path.with_suffix(".json").read_text())
-    assert path.name == "EPON-chain.md" and data["trials"] == 99
+    assert path.name == "EPON-chain.md" and data["trials"] == 1 + added > 1
     assert data["status"] == "PRE-REVIEW" and len(data["rows"]) == 1
-    assert "PRE-REVIEW" in path.read_text() and "VUSA" in path.read_text()
+    assert f"Judged against {1 + added} trials." in path.read_text() and "VUSA" in path.read_text()
 
 
 def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
@@ -143,6 +162,7 @@ def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
     ]
     table = sets / "EPON.json"
     table.write_text(json.dumps({"rules": rows, "trials": 99}))
+    _register(tmp_path, 99)
     ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
     monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
     ran: list[str] = []
@@ -198,6 +218,7 @@ def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
     sets = tmp_path / "ladder" / "sets"
     sets.mkdir(parents=True)
     (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 9}))
+    _register(tmp_path, 9)
     chain.report(tmp_path, _door({research: EDGE}), {}, "EPON")
     said = json.loads((sets / "EPON-chain.json").read_text())["rows"]
     assert [r["line"] for r in said] == [["AZN", "LSE"], ["ZZZ9", "LSE"]]
