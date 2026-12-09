@@ -1645,7 +1645,7 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a sell stop under client 232 for no more than the conformance ledger holds is told as conformance's, and a check
       whose door is 232 settles its held lines as 223's does. Model: sonnet.
       {id: paper-clearance-conformance-ids; after: paper-clearance-short-line; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_the_us_conformance_runs_own_client_is_told_as_conformances_never_a_strangers}
-- [ ] **The records backup keeps his release of the fall halt beside the csv records** (DQ-05, DQ-09; his word is a record): `records_kept._copy`
+- [x] **The records backup keeps his release of the fall halt beside the csv records** (DQ-05, DQ-09; his word is a record): `records_kept._copy`
       copies `*.csv` and the mornings' blockers only, so `fall_release.txt` (`day_parts.FALL_RELEASE`, his date from which the 15% fall
       counts) is never copied, and a restore after a lost disk drops his release, the fall halt then held against a total he lifted. The copy
       takes the release by its one name (`day_parts.FALL_RELEASE`, never a second spelling) with its hash, when the records folder holds one.
