@@ -110,6 +110,22 @@ def _flag(data: Path, state: dict[str, Any]) -> None:
     fresh.replace(data / FLAG)
 
 
+def _name_the_killed(data: Path, now: datetime) -> None:
+    """A flag still busy and older than twice REFRESH is a pass killed outright (no `finally`
+    ran): the next pass says so in the log, with the last time it renewed the flag."""
+    flag = data / FLAG
+    text = flag.read_text(encoding="utf-8") if flag.exists() else "{}"  # bounded: one line
+    state = json.loads(text)
+    if state.get("busy") and now - datetime.fromisoformat(state["at"]) > 2 * REFRESH:
+        line = {
+            "killed": "a pass killed outright",
+            "last_renewed": state["at"],
+            "named": now.isoformat(),
+        }
+        with (data / LOG).open("a", encoding="utf-8") as log:
+            log.write(json.dumps(line) + "\n")
+
+
 @dataclass
 class _Pass(Generic[T]):
     work: Callable[[Sequence[T]], None]
@@ -195,6 +211,7 @@ def run(
 ) -> Report[T]:
     """One pass: work (a module's function) called on every cell of todo, a batch to a worker."""
     started = clock()
+    _name_the_killed(data, started)
     ceiling = int(machine.memory()[0] * CEILING)
     machine.limit(ceiling, ceiling // max(1, threads - 1))
     state = _Pass(work, machine, threads, ceiling // max(1, threads - 1), todo)
