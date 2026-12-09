@@ -592,6 +592,31 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
+- [ ] **Every line the keeper keeps hot is named when its daily prices stop, not only the traded ones** (DQ-01; his ten
+      studied lines and 3ANT are kept daily, `every=POLLED_LINES`, but `stale` reads TRADED alone, so a zoo line whose
+      bars stop is never told). Gate: a studied line whose newest daily bar precedes its venue's last session appears
+      in the keeper's MISSED stale lines; a traded line's wording unchanged
+      {id: data-stale-every-polled; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_a_studied_line_whose_daily_bars_stop_is_named_stale}
+- [ ] **A missing daily price can be filled by name for any line the keeper keeps, his studied lines too** (DAT-02; the
+      backfill command looks symbols up in TRADED only, so `python -m desk.backfill 3ANT <day>` dies on a bare KeyError).
+      Gate: the command fills a studied line's missing day through the one writer; a symbol on no line of the master is
+      refused naming the symbol, never a KeyError
+      {id: data-backfill-any-polled; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_command_fills_a_studied_lines_missing_day_and_names_an_unknown_symbol}
+- [ ] **Each line the keeper keeps hot has its daily volatility recorded, not only the traded ones** (REG-01; the zoo's
+      studied lines get no weather reading, so REG-07 will have nothing to judge their sizing on). Gate: the weather
+      command records a volatility file for a studied line; the market's trend and breadth stay read over the
+      traded lines, unchanged
+      {id: data-weather-every-polled; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_the_weather_command_records_volatility_for_every_polled_line}
+- [ ] **Earnings dates kept for every US line the keeper keeps hot, at no extra call** (BIC-06; the Finnhub and Alpha
+      Vantage calendars are one call each and already return every symbol, but `collector.US` keeps only the traded
+      lines', so a watched name's results day (MSFT, META...) is dropped). Gate: a calendar row for a watched US line
+      is kept as an EARNINGS fact; the number of calls asked is unchanged
+      {id: data-earnings-every-polled; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_earnings_dates_are_kept_for_every_polled_us_line_at_no_extra_call}
+- [ ] **A market whose five-minute round lands no bar from any line is told as missed** (R-MONEY-29: he is told when a
+      whole venue is not heard from; today a round is a miss only when the broker refuses every line, so a round of
+      empty answers reads 'no bar landed' and passes as fine). Gate: a round taken in session after the venue's first
+      five-minute bar has ended, every line answering with no bar, returns a miss; a round with one bar landed does not
+      {id: data-venue-silent-round; files: desk/keeper_live.py, tests/unit/test_keeper_live_rounds.py; check: tests/unit/test_keeper_live_rounds.py::test_a_venue_round_in_session_where_no_line_lands_a_bar_is_a_miss}
 
 ## Phase 2 — the money path, in simulation
 
