@@ -1484,7 +1484,7 @@ his PC with the desk's own client id (222), never 4001.
       kill switch on a blip the desk can ride. Both join LINK, read as link news with their own words. Gate, written first:
       a 1101 and a 1102 mid-send are link news, never a kill. Model: sonnet.
       {id: paper-link-codes-1101; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_gateways_1101_and_1102_are_link_news_never_a_kill}
-- [ ] **A conformance run's shares are its own fills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the root of paper-conformance-beside-zoo's three blocked
+- [x] **A conformance run's shares are its own fills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the root of paper-conformance-beside-zoo's three blocked
       reviews): the run reads its shares of a line as the account less the desk's and the zoo's, so a neighbour's buy or
       sale mid-run moves them, and a share it left behind bars every later run. It reads them from its own fills on its
       tape (`conformance_tape`), never from the account's remainder. Gate, written first: a zoo buy of the same line
@@ -1498,6 +1498,9 @@ his PC with the desk's own client id (222), never 4001.
       DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
       fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
       {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
+- [ ] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
+      Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
+      {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
 
 ## Phase 4 — the ladder
 
@@ -1705,6 +1708,19 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
       written first: a set table of N trials whose chain sweeps V variants reports N + V trials. Model: sonnet.
       {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
+- [ ] **The trawl takes only the rows the one daily door hands it** (R-RUNGS-71, the trawl named; canon A2, pattern 8): the
+      9 Dec ruling sends every daily job through `rulebook.daily`, yet `trawl.main` reads `rulebook.specs()` whole
+      (lab/trawl.py:379) and `plan` makes every row a daily cell (:114), so a row whose rule declares other bars would be
+      run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
+      first: a book holding a row whose rule declares 5-minute bars plans no cell and no trial of it. Model: sonnet.
+      {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
+- [ ] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
+      keeps a daily and an hourly cell apart (grid-trawl-cell-span), but `batch.row` (lab/batch.py:141) names a cell by
+      rule, symbol, venue and window only, so both are one journal row: `run` writes the second as a change of the
+      first and every reader of the journal takes one for the other. Root: `row` adds the span for a non-daily cell
+      only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
+      an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
+      {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
 
 ### The rungs lane's book
 
@@ -2233,18 +2249,18 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `_group` ends), in the pool, never a bigger PEAK. Gate, written first: after N and after 10N lines' groups a
       worker holds the same bounded count of lines' bars. Model: opus.
       {id: rungs-epon-memory; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_worker_holds_no_lines_bars_after_its_group_ends}
-- [ ] **A group that dies is a fault row on every cell it held** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the EPON MemoryError rows): `_group`'s catch
+- [x] **A group that dies is a fault row on every cell it held** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the EPON MemoryError rows): `_group`'s catch
       writes `{"error": "MemoryError: ", "tried": ...}` with no key, so the cells it held are neither answered nor counted
       as faults, and the set's 1% fault count (L20) never sees them. A group that raises writes one FAULT row for each of
       its cells, its key and the error's words, and the pass goes on. Gate, written first: a planted MemoryError in a
       group of three cells gives three FAULT rows with their keys. Model: opus.
       {id: rungs-group-fault-keeps-keys; after: rungs-epon-memory; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells}
-- [ ] **The fit rung's memo is bounded** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 26, beside rungs-epon-memory): `rung_fit._HELD` keeps every
+- [x] **The fit rung's memo is bounded** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 26, beside rungs-epon-memory): `rung_fit._HELD` keeps every
       running rule's days by name and bars for the life of a worker and never evicts. It keeps at most the lines of the
       rule in hand. Gate, written first: after fitting 10 lines and after 100, `_HELD` holds no more than its bound.
       Model: sonnet.
       {id: rungs-fit-memo-bounded; files: lab/rung_fit.py, tests/unit/test_lab_rung_fit.py; check: tests/unit/test_lab_rung_fit.py::test_the_fit_memo_holds_no_more_than_its_bound_however_many_lines}
-- [ ] **The ladder's kill verdicts kept for the desk** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-7's lab half, STR-17): `promotion.killed(candidates,
+- [x] **The ladder's kill verdicts kept for the desk** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-7's lab half, STR-17): `promotion.killed(candidates,
       fills, trips)` judges which promoted strategies broke their kill numbers, but nothing keeps the answer where the
       desk, which may not import lab/, can read it. `python -m lab.promotion killed <root>` writes `KILLED` beside
       `INCUBATE`, one strategy name a line, whole or not at all; money-rounds-read-killed reads it. Running it each round
@@ -2256,7 +2272,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       bills months (the USBILL line, R-RUNGS-68); a cell with no bills month is a named gap, never a pass. Gate, written
       first: a rule whose trades each gain less than the bills over their days is never PASS at rung 3. Model: opus.
       {id: rungs-cash-hurdle-wired; files: lab/verdict.py, lab/verdict_parts.py, lab/ladder.py, lab/ladder_parts.py, lab/rung.py, lab/rung_ci.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_rung_ci.py; check: tests/unit/test_lab_verdict.py::test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three}
-- [ ] **Stoch RSI quick on his rows' path** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from RUNGS's found, not fixed, #3242): `StochRsi`
+- [x] **Stoch RSI quick on his rows' path** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from RUNGS's found, not fixed, #3242): `StochRsi`
       builds a Fraction per bar through `RsiReader.bounds` (0.94 s over 1,200 bars), so every Stoch RSI row of the trawl
       pays it per variant. Its bounds are read in exact integers or Decimals once a window, as `_Rsi` was made exact and
       quick (R-RUNGS-66), every known answer kept. Gate, written first: the Stoch RSI's known answers hold and 1,200 bars
@@ -2492,6 +2508,19 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
+- [ ] **The trawl runs round the clock, one pass after another** (his ask, 29 Nov 18:3x; re-cut of runner-trawl-job, whose claim lacked hourly.py): one `Job("trawl", ...)` line in `daily.py`
+      runs `-m lab.trawl standard <grid store> <trawl kept> <DATA>` (the three folders `lab/trawl.py`'s main requires), every=60 so a finished pass starts the next a minute later,
+      low=True (below-normal priority), its own job beside the ladder, never chained under it; subtract a line elsewhere in daily.py first (the ratchet). Its drive fails first on a planted finished pass with no successor started
+      {id: runner-trawl-pass-job; files: runner:daily.py, drives:drive_trawlpass.py; check: drives:drive_trawlpass.py}
+- [ ] **His hourly report shows the trawl's pace and hours left** (his ask, 29 Nov 18:3x; second half of runner-trawl-job): the hourly reads the running pass's newest
+      `trawl <pass>: <done>/<total> cells, <r> cells/s, <h> h left` line (`lab/trawl.py` tick) and prints it; no pass running says so; its drive plants a pass log and fails while the line is missing
+      {id: runner-trawl-hourly; files: runner:hourly.py, drives:drive_trawlhourly.py; after: runner-trawl-pass-job; check: drives:drive_trawlhourly.py}
+- [ ] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
+      writes the session's `state/writers.json` row (its box's runner: files) before `runner.session` and drops it in a `finally` at the run's end, temp-then-replace; its drive fails first on a run that leaves its row behind
+      {id: runner-writers-row; files: runner:runnerlane.py, drives:drive_writersrow.py; check: drives:drive_writersrow.py}
+- [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
+      so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
+      {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; after: runner-writers-row; check: drives:drive_writerswait.py}
 
 ## The requirements
 

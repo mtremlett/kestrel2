@@ -96,13 +96,6 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
             Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
         Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET)
-    ceiling = Settings(CAPITAL).peak_fall * CAPITAL  #: the desk's AG-05, read, never typed
-    for fall in ("0", "-1", "NaN", "Infinity", str(ceiling + 1)):
-        with pytest.raises(ValueError, match=f"a fall of .* to {ceiling}, the desk's AG-05"):
-            Kill(Decimal(fall), 4)
-    assert Kill(ceiling, 1).fall == ceiling, "the desk-wide stop's own fall is the loosest"
-    with pytest.raises(ValueError, match="losing trades in a row"):
-        Kill(Decimal(300), 0)
     #: the condition is written before the first paper buy, sold since or still held
     for early in ([_trip(0, 3, "50")], []):
         with pytest.raises(ValueError, match="bought on .* not after its kill condition"):
@@ -118,6 +111,28 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
         promotion.standing(ON_PAPER, [], _run("50"))
 
 
+def test_a_candidate_declares_its_kill_numbers() -> None:
+    """STR-17: before paper the plan names each graduate with both kill numbers, a fall no deeper
+    than the desk's AG-05 and a row of losers; either missing or out of bounds, no paper day."""
+    plan = f"- [ ] its box {{graduate: {RULE}; declared: {DAY}; fall: 300; losers: 4}}\n"
+    assert promotion.named(plan)[RULE][1] == Kill(Decimal(300), 4), "both numbers, the plan's"
+    ceiling = Settings(CAPITAL).peak_fall * CAPITAL  #: the desk's AG-05, read, never typed
+    for fall in ("0", "-1", "NaN", "Infinity", str(ceiling + 1)):
+        with pytest.raises(ValueError, match=f"a fall of .* to {ceiling}, the desk's AG-05"):
+            Kill(Decimal(fall), 4)
+    assert Kill(ceiling, 1).fall == ceiling, "the desk-wide stop's own fall is the loosest"
+    with pytest.raises(ValueError, match="losing trades in a row"):
+        Kill(Decimal(300), 0)
+    for wrong, said in (
+        (plan.replace("300", "9" * 9), "a fall of"),
+        (plan.replace("losers: 4", "losers: 0"), "losing trades in a row"),
+        (plan.replace("fall: 300; ", ""), "a graduate is named as"),
+        (plan.replace("; losers: 4", ""), "a graduate is named as"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            promotion.named(wrong)
+
+
 def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
     plan = f"- [ ] its box {{graduate: {RULE}; declared: {DAY}; fall: 300; losers: 4}}\n"
     assert promotion.graduate(plan, _row(), SET) == ON_PAPER, "the plan's day and condition"
@@ -128,8 +143,6 @@ def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
     for wrong, said in (
         (plan * 2, "named twice"),
         (plan.replace(RULE, "a_hunch"), "no strategy of the desk's"),
-        (plan.replace("300", "9" * 9), "a fall of"),
-        (plan.replace("; losers: 4", ""), "a graduate is named as"),
         (plan.replace(f"{DAY}", "1 Jan"), "a graduate is named as"),
     ):
         with pytest.raises(ValueError, match=said):
