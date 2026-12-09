@@ -8,7 +8,8 @@
                               changed against origin/main: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
                               --changed, then commit the changed paths, push and open the
-                              pull request with its Claim line and the train label: one command
+                              pull request, Claim, title, Ticks (--ticks <id>, or
+                              KESTREL2_TICKS; --body <file> for a fuller text): one command
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
                               side, and the unit tests in parts; its job named "check"
@@ -113,6 +114,13 @@ def ship(
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
     do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
     return 0
+
+
+def said_for(title: str, body: str | None, ticks: str, env_ticks: str) -> str:
+    """The pull request's text: the session's own file when given, else the title and the
+    `Ticks:` line of the box named by --ticks or the runner's KESTREL2_TICKS."""
+    box = ticks or env_ticks
+    return body if body is not None else f"{title}\n\n" + (f"Ticks: {box}\n" if box else "")
 
 
 def _do(command: list[str]) -> None:
@@ -319,6 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ship", metavar="TITLE", help="--changed, then commit, push and open")
     parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
+    parser.add_argument("--ticks", default="", help="with --ship: the box id, else $KESTREL2_TICKS")
     parser.add_argument(
         "--body", type=Path, help="with --ship: the session's Ticks, Status, Scoreboard, Decisions"
     )
@@ -331,9 +340,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.ship:
-        if not args.claim or args.body is None:
-            parser.error("--ship needs --claim (the card's files) and --body (the session's text)")
-        said = args.body.read_text(encoding="utf-8")  # bounded: one pull request's text
+        if not args.claim:
+            parser.error("--ship needs --claim (the card's files)")
+        text = args.body.read_text(encoding="utf-8") if args.body else None  # one PR's text
+        said = said_for(args.ship, text, args.ticks, os.environ.get("KESTREL2_TICKS", ""))
         branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
         return ship(args.ship, args.claim, changed(), said, _check, _do, branch)
     if args.scenes:

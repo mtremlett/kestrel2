@@ -155,7 +155,7 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
-- [ ] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+- [x] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
       first'; the probe evidence is on paper-us-rtvolume-door): every US five-minute round since 23 Nov kept 0 of 9
       lines because the gateway's US history farm is broken, while RTVolume streams every trade. `keeper_live.built`
       folds trades into one-minute bars and `streamed_round` takes a `Stream`, but nothing in desk/ supplies one, and
@@ -554,6 +554,30 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       while a writer holds or migrates the store. Gate, written first: with a writer's round open on a short database made
       before the marks, a reader opens it and reads its bars inside its wait, and the store is unchanged by the read. Model: opus.
       {id: data-reader-never-writes; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing}
+- [ ] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
+      to 1983 then drop `_us_sessions`'): `venues.sessions("US", ...)` refuses any year before 1993, so the index's
+      1983-1992 sessions live in a second calendar in lab/universe_history.py. The US calendar answers from 1983 with
+      its holiday rule and Hurricane Gloria (27 Sep 1985) shut; London still refuses before 1993 (its closures then are
+      unrecorded); `store.py`'s read of `SESSION_YEARS` unchanged. Gate, written first: US 1985 sessions answered,
+      Gloria and Good Friday shut, London 1990 refused by name. Model: sonnet.
+      {id: data-us-calendar-from-1983; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_us_calendar_answers_from_1983_with_gloria_shut_and_london_still_refuses_before_1993}
+- [ ] **The index reads its sessions from the one calendar** (B3; after the US calendar runs from 1983): `enter_index`
+      checks the S&P table against `venues.sessions("US", ...)`; `_us_sessions` and `GLORIA` are deleted (less code,
+      the second calendar gone). Gate, written first: the module holds no calendar of its own and a table missing
+      Gloria's neighbour is refused by its date as today. Model: haiku.
+      {id: data-index-one-calendar; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-us-calendar-from-1983; check: tests/unit/test_lab_universe_history.py::test_the_index_reads_its_us_sessions_from_the_one_calendar}
+- [ ] **The collector's macro series are read back as known at a moment** (REG-07, BIC-06): the collector keeps FRED's
+      T10Y2Y, BAMLH0A0HYM2 and VIXCLS daily, but only earnings has a reader (`known`). `collector.macro(root, series,
+      moment)` gives each dated value from raw answers fetched at or before the moment, a later fetch never seen,
+      FRED's '.' (no value) left out, never a zero. Gate, written first: two fetches a day apart; asked between them,
+      only the first's values. Model: sonnet.
+      {id: data-macro-known-at-moment; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment}
+- [ ] **The weather records the yield curve, credit spread and VIX each day** (REG-07, after the macro reader): the
+      daily weather names volatility, trend and breadth only. `record_market` also writes each day's T10Y2Y,
+      BAMLH0A0HYM2 and VIXCLS as `collector.macro` knew them at that day's close; a day with no value is written
+      blank, never carried forward. Gate, written first: a planted store with a later fetch; the day's row holds only
+      what was known by its close, a second run adds nothing. Model: sonnet.
+      {id: data-weather-macro; files: desk/weather.py, tests/unit/test_weather.py; after: data-macro-known-at-moment; check: tests/unit/test_weather.py::test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_by_its_close}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1463,7 +1487,7 @@ his PC with the desk's own client id (222), never 4001.
       short sale. A buy whose fill leaves the account holding none of the line goes alone, and `settle` leaves no stop on
       it. Gate, written first: a one-share buy of a line held at -1 sends no stop and leaves the line under none. Model: opus.
       {id: paper-buyback-no-stop; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_buy_that_leaves_a_line_flat_rests_no_stop}
-- [ ] **The supervisor gives the step the time its fills may take** (coordinator cards, Wed 9 Dec 10:4x; pattern 24, R-RUNNER-402):
+- [x] **The supervisor gives the step the time its fills may take** (coordinator cards, Wed 9 Dec 10:4x; pattern 24, R-RUNNER-402):
       the supervisor's one job, the desk's step (`supervisor.JOBS`), is ended at 4 minutes, while a round may send
       `paper.MAX_ORDERS` (7) market orders each waiting `paper.FILL_SECONDS` (120 s) inside `paper.STEP_SECONDS` (900 s):
       once the supervisor runs the desk, London's round would die mid-send as on 20 Nov 08:22. Root: the step's limit is
@@ -1507,7 +1531,7 @@ his PC with the desk's own client id (222), never 4001.
       DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
       fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
       {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
-- [ ] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
+- [x] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
 - [ ] **A day's record is owed when the store holds its closes, never by the clock alone** (card writer, Wed 9 Dec 12:4x, his "we
@@ -1706,21 +1730,21 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
       door, is the record the run returned, its key's code and data included. Model: sonnet.
       {id: grid-batch-record-door; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_row_reads_back_as_the_record_its_cell_ran}
-- [ ] **The transfer study fits each catalogue row's settings** (coordinator cards, Wed 9 Dec 10:4x; R-GRID-1, R-RUNNER-82):
+- [x] **The transfer study fits each catalogue row's settings** (coordinator cards, Wed 9 Dec 10:4x; R-GRID-1, R-RUNNER-82):
       `transfer.families` gives the five alone, each at its published setting with no grid, so the study fits nothing
       and only re-scores the published five (its docstring: 'until R-GRID-1 gives more'). Each daily catalogue row
       with settings (`rulebook.daily`) becomes a family whose grid is the chain's (`rulebook.ranges`: its published
       value and a step either side), each setting named as the variant `rulebook.rule` resolves. Gate, written first:
       a catalogue row with one setting gives a family of three settings, each named a variant the book resolves. Model: sonnet.
       {id: grid-transfer-catalogue-grids; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_catalogue_row_is_a_family_of_its_chain_settings}
-- [ ] **A cell of an intraday span never runs on daily bars** (coordinator cards, Wed 9 Dec 10:4x; pattern 10, BT-04; the
+- [x] **A cell of an intraday span never runs on daily bars** (coordinator cards, Wed 9 Dec 10:4x; pattern 10, BT-04; the
       trawl box's remains: 'non-daily spans wait on the cell reading Timed bars'): a `Cell` may name `1h` or `5m`, but
       `cell.run` takes whatever bars it is given, so an hourly cell handed a line's daily bars runs and is kept as an
       hourly result. Until the cell reads its span's own bars, `run` refuses a cell whose span is not the daily one,
       naming the cell and its span. Gate, written first: an hourly cell given daily bars is refused by name and keeps
       no record. Model: sonnet.
       {id: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_an_hourly_cell_given_daily_bars_is_refused_by_name}
-- [ ] **The fast grid is driven at its edges** (coordinator cards, Wed 9 Dec 10:4x; canon B2 parity; STATUS GRID found, not
+- [x] **The fast grid is driven at its edges** (coordinator cards, Wed 9 Dec 10:4x; canon B2 parity; STATUS GRID found, not
       fixed: 'Grid breaks no series found can show'): the parity test draws archive-like prices only, so a run of equal
       closes, prices near `grid.EXACT` over `LINEAR`, and a tie at the margin are never shown it. A seeded draw of such
       series: after every bar the grid holds what the desk's engine holds, or refuses with `TooClose`; never a third
@@ -1756,6 +1780,42 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
       an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
+- [ ] **A variant asked by name is one class, its book read once** (card writer, Wed 9 Dec 12:1x; speed-up, the trawl's plan
+      and every cell; pattern 26): each `rulebook.rule` call reads and hashes the 133 KB `catalogue.toml` again (0.35 ms),
+      and a variant (`row[settings]`) is built anew each time through `_variant` (4.5 ms; `rule(v) is rule(v)` is False),
+      while every `Cell` asks it on creation: a standard trawl plan spends about 7 s a line on it. Root: `_read` keys the
+      file by its size and modified time first, hashing its bytes only when they move (a file younger than
+      `cell.RACY_NS` read each time, as `cell._read` does), and a made variant is kept beside its row's classes under the
+      same key. Gate, written first: 1,000 asks for one variant read the book's bytes once and give one class; an edit
+      is read again. Model: sonnet.
+      {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
+- [ ] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
+      the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
+      20 lines a standard plan took 50 s, so on the store's 3,541 lines each plan costs most of an hour and holds about
+      2.8 million cells. Root: `run` takes the plan made once by its caller, and the board reads that same plan. Gate,
+      written first: a pass handed a plan runs exactly its cells and enters exactly its trials, and `main` plans once.
+      Model: sonnet.
+      {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_runs_the_plan_it_is_handed_made_once}
+- [ ] **A worker loads the cell in a fraction of a second** (card writer, Wed 9 Dec 12:1x; speed-up, R-GRID-7; every
+      auto-tune batch and every ladder pool worker is a fresh process): importing `lab.cell` takes 1.5 s, 0.9 s of it
+      `rungs()` (lab/cell.py:227) even with the import graph in hand, for `_file` lists each folder afresh (22,047
+      `_listed` calls) and each rung's `code_version` stats every file again (5,516 stats for 55 rungs). Root: one
+      folder listing and one read of each file serve the whole of `rungs()`; the versions it gives are unchanged.
+      Gate, written first: `rungs()` over a planted tree lists each folder once and reads each file once, and gives
+      the versions it gave before. Model: sonnet.
+      {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
+- [ ] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
+      variants named; canon A2, pattern 8): `chain._walk` (lab/chain.py:63) reads `rulebook.specs()` whole, so a row
+      whose rule declares other bars would be chained into variants run, and counted as trials, on daily bars, as the
+      trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
+      first: a set table naming a row whose rule declares 5-minute bars chains no variant of it. Model: sonnet.
+      {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
+- [ ] **A board refused for a pair written twice names that pair** (card writer, Wed 9 Dec 12:1x; canon A4 errors say
+      which ids, pattern 10): `trawl_board.write` (lab/trawl_board.py:203) refuses a board with one line and row twice,
+      but its words show the first three pairs in sorted order, not the doubled one, so the fault cannot be found from
+      them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
+      sorts last is refused naming that pair. Model: haiku.
+      {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
 
 ### The rungs lane's book
 
