@@ -215,14 +215,14 @@ def board(
     """The pass's board written beside its register: each died line's rows a FAULT (its journal
     is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
     line judged by itself (`judged`), its family the row's every look in the register, as set
-    TRAWL counts it
-    (`trials.family`). A winner on a line set TRAWL does not take (taken: its store's lines,
-    `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds one. Its one
-    line of counts is returned."""
+    TRAWL counts it (`trials.family`). A winner on a line set TRAWL does not take (taken: its
+    store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
+    one. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[Line, Mapping[Setting, Verdict]]] = {}  #: each row's whole surfaces
     failed, journal = 0, partial(sweep.journal, kept)
     rows = families(book, register)
+    refusals = {row: unproven(row) for row, spec in book.items() if spec.ranges}  # once a row
     for line, planned in cells.items():  # a line's rows together: its bars and journal read once
         if line in died:  # its journal is partial: each row its FAULT, the other lines judged
             on = f"{line.symbol}.{line.venue}"
@@ -232,7 +232,9 @@ def board(
         read = cache(partial(trawl_board.outcomes, journal(line)))
         for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy in names]
-            one, short, tried = judged(row, book[row], line, todo, read, family, judging)
+            one, short, tried = judged(
+                row, book[row], line, todo, read, family, judging, refusals.get(row)
+            )
             if tried:
                 whole.setdefault(row, {})[line] = tried
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
@@ -263,6 +265,15 @@ def families(book: Mapping[str, Spec], register: Path) -> dict[str, tuple[int, s
     }
 
 
+def unproven(row: str) -> str | None:
+    """The first rung's refusal of a row's rule (`published.proven`, asked once a row), or None."""
+    try:
+        published.proven(row)
+    except ValueError as why:
+        return str(why)
+    return None
+
+
 def judged(
     row: str,
     spec: Spec,
@@ -271,20 +282,19 @@ def judged(
     read: Callable[[], trawl_board.Outcomes],
     family: int,
     judging: Judging,
+    refusal: str | None,
 ) -> tuple[trawl_board.Winner | trawl_board.Refused, int, Mapping[Setting, Verdict]]:
     """One row on one line, its cells that failed or never ran, and its whole surface (empty
-    when it has none). Refused in words: a row with
-    no ranges, a rule the first rung cannot judge (`published.proven`), a surface short of a
-    setting. A row whose judging raises (its journal or bars refused or locked, bars changed under a
-    kept cell, too few to fold) is a FAULT row naming the error, counted apart, never a refusal
-    and never the end of the board (pattern 20)."""
+    when it has none). Refused in words: a row with no ranges, a rule the first rung cannot
+    judge (its `refusal`, from `unproven`), a surface short of a setting. A row whose judging
+    raises (its journal or bars refused or locked, bars changed under a kept cell, too few to
+    fold) is a FAULT row naming the error, counted apart, never a refusal and never the end of
+    the board (pattern 20)."""
     on, (judge, walk, rerun, _) = f"{line.symbol}.{line.venue}", judging
     if not spec.ranges:
         return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0, {}
-    try:
-        published.proven(row)
-    except ValueError as why:  #: the first rung's own refusal of the rule, before any cell
-        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {why}"), 0, {}
+    if refusal is not None:  #: the first rung's own refusal of the rule, before any cell
+        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {refusal}"), 0, {}
     try:
         laid = trawl_board.laid(lambda _: read(), {line: todo}, {row: spec}, judge)
         tried = laid.tried.get((row, on), {})
