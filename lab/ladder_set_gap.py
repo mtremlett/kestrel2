@@ -55,27 +55,28 @@ def sides(c: Cell, bars: Sequence[Bar], pounds: Rates) -> dict[str, list[Decimal
     done = rung.priced(cell.run(c, bars), bars, Settings(CAPITAL), pounds)
     read = cell.shown(c, bars)
     inside = [bar.day for bar in read if bar.day >= c.start]
-    cut, trend = inside[len(inside) // 2], _trending(read)
     split: dict[str, list[Decimal]] = {}
-    for one in done:
-        filled = one.held[0]
-        for side in (
-            "whole",
-            SPLITS[1][filled >= cut],
-            WEEK[filled.weekday()],
-            trend[one.trade.bought],
-        ):
-            split.setdefault(side, []).append(one.gain)
+    with localcontext(ARITHMETIC):  #: Wilder's averages and each gain, as the cell's and the rung's
+        cut, trend = inside[len(inside) // 2], _trending(read)
+        for one in done:
+            filled = one.held[0]
+            for side in (
+                "whole",
+                SPLITS[1][filled >= cut],
+                WEEK[filled.weekday()],
+                trend[one.trade.bought],
+            ):
+                split.setdefault(side, []).append(one.gain)
     return split
 
 
 def _trending(read: Sequence[Bar]) -> dict[date, str]:
     """Each session's ADX regime from the bars up to its close: a trend, a range, or none yet
-    while Wilder's average has fewer than its two runs of days behind it."""
+    before Wilder's average holds its first n spreads (each from a move, so bar 2n - 1)."""
     adx = AdxOver(*ADX)
     sides = SPLITS[3]
     return {
-        bar.day: sides[0] if adx.see(bar, False) else sides[1 + (n < 2 * ADX[0])]
+        bar.day: sides[0] if adx.see(bar, False) else sides[1 + (n < 2 * ADX[0] - 1)]
         for n, bar in enumerate(read)
     }
 

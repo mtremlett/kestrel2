@@ -583,6 +583,12 @@ def test_set_gap_judges_overnight_and_same_day_on_his_lines(tmp_path: Path) -> N
     for rule, symbol in itertools.product(ladder_set_gap.NIGHT_AND_DAY, ("NVDA", "MU")):
         for side in ("whole", "in-sample", "out-of-sample", "Mon", "Fri", "trend", "range"):
             assert f"| {rule} | {symbol} | {side} | " in table
+    ten = Decimal(10)  #: highs and lows that zig-zag: no direction, a range from Wilder's first ADX
+    zig = [
+        Bar(date(2020, 1, 1) + timedelta(n), ten, ten + 1 - n % 2, ten - 1 - n % 2, ten, 1)
+        for n in range(40)
+    ]
+    assert list(ladder_set_gap._trending(zig).values()) == ["no ADX yet"] * 27 + ["range"] * 13
     wholes = []  #: every trade once on one side of each split; a night never priced as a day
     for rule in ladder_set_gap.NIGHT_AND_DAY:
         split = ladder_set_gap.sides(Cell(rule, nvda, START, END), book[nvda], pounds)
