@@ -531,7 +531,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `history.in_currency`, kept for one test. The test reads `history.in_currency` and the alias goes. Gate, written
       first: the backfill names no unit rule of its own. Model: haiku.
       {id: data-unit-rule-one-home; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_backfill_keeps_no_second_name_for_the_unit_rule}
-- [ ] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
+- [x] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
       fixed: '`history.run` checks the desk round once, not per page'): `history.run` asks `quiet` once, then pages
       back line after line, so a long pull started before 08:00 still asks the broker inside the desk's round, on the
       account the desk then owns. `pull` asks `quiet` before each ask, ends at a round and leaves the asks not made for
@@ -1485,14 +1485,14 @@ his PC with the desk's own client id (222), never 4001.
       read from `paper.STEP_SECONDS`, its one home, never typed beside it. Gate, written first: the step's limit holds
       MAX_ORDERS fill waits plus the margin. Model: sonnet.
       {id: paper-supervisor-step-limit; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_the_steps_limit_holds_every_fill_wait_a_round_may_take}
-- [ ] **His phone is told when a daily message never went** (coordinator cards, Wed 9 Dec 10:4x; STATUS PAPER found, not
+- [x] **His phone is told when a daily message never went** (coordinator cards, Wed 9 Dec 10:4x; STATUS PAPER found, not
       fixed: `messenger.watch` has no caller): the alarm on silence (`messenger.watch`: a morning or evening message
       owed and not delivered, told once) is asked by nothing, so a desk that died before its evening message says
       nothing at all. The watcher, run from outside the desk, asks it on each look beside the supervisor's lock. Gate,
       written first: a look after the evening's hour with no evening message on the record sends the silence alarm
       once, and a second look sends nothing more. Model: sonnet.
       {id: paper-watcher-tells-silence; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_look_tells_him_once_of_a_daily_message_never_delivered}
-- [ ] **How long a market order waits for its fill is measured** (coordinator cards, Wed 9 Dec 10:4x; R-PAPER-34, canon A4
+- [x] **How long a market order waits for its fill is measured** (coordinator cards, Wed 9 Dec 10:4x; R-PAPER-34, canon A4
       measure before tuning): `paper.FILL_SECONDS` (120 s) is a guess, while `order_times.csv` keeps each order's sent
       and fill moments unread. `order_times` gives each kept order's seconds from sent to its first fill, an order never
       filled named as such, never given a time; FILL_SECONDS is set from it by a later card. Gate, written first: a
@@ -1525,6 +1525,35 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
+- [ ] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
+      only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
+      desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
+      left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
+      order is sent for it, and every long line is still sold. Model: sonnet.
+      {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
+- [ ] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
+      several of them beside STEP_MARGIN, not yet summed"): `MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS` is 7,
+      but each order's conversation may also wait `CLOSE_SECONDS` (2 s) for the gateway's close, so 7 x 122 s = 854 s eats
+      14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
+      CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
+      each with its close, leave STEP_MARGIN whole. Model: opus (money path).
+      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
+- [ ] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
+      hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
+      a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
+      A line the store never kept (`LookupError`) stays Unpriced; a missing store file is raised naming its path. Gate,
+      written first: a run whose live store file does not exist raises naming that path, and the O380 no-price run is unchanged. Model: sonnet.
+      {id: paper-conformance-store-missing; files: desk/conformance_parts.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage}
+- [ ] **The gateway reads the one calendar's UK clock itself, with no wrapper of its own** (CANON A1.3 less code, B3 one
+      calendar): `gateway._uk` only calls `venues.uk_time`; `known` and `reminder` call `uk_time` directly and `_uk` goes, no
+      behaviour moves. Gate, written first: the gateway module keeps no `_uk`, and its UK-clock test still passes. Model: haiku.
+      {id: paper-gateway-no-uk-wrapper; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
+- [ ] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
+      paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
+      the formula, a second home for the cap that turns red on any tuning of FILL_SECONDS. It asserts the step's budget
+      holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
+      still passes. Model: haiku.
+      {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
 
 ## Phase 4 — the ladder
 
@@ -2196,7 +2225,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       box's, so this box cuts it, as the ceiling says ('cut it, never raise it'): the test asks each rule for a cell and
       a first-rung answer, so judge it on less (a shorter planted span, say), every assertion kept, until it runs in
       at most half its 86 s alone. Then commit the kept branch with the cut and ship; nothing else changes.
-      {id: rungs-reference-lines; after: rungs-line-for-parts, rungs-line-for-sets, rungs-line-for-studies; files: tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_known_answer.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder.py::test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines}
+      {id: rungs-reference-lines; after: rungs-line-for-parts, rungs-line-for-sets, rungs-line-for-studies; files: lab/ladder.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_known_answer.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder.py::test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines}
 - [x] **A pre-registered family is charged only its own trials** (O231 (2), coordinator 545, 4 Dec; canon B6): a family
       {id: rungs-family-own-trials; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_preregistered_family_counts_only_its_own_trials}
 
@@ -2346,7 +2375,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-plateau-only-passers; after: rungs-cash-hurdle-wired; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_failing_a_later_rung_asks_no_plateau}
 - [ ] **His three stops are building blocks a catalogue row can name** (his backtest spec of 29 Nov, the TRAWL; STATUS RUNGS found, not fixed, Blocks: "the stops are not yet in BLOCKS"): `lab/block_stops.py`'s `WALKED_STOPS` (fixed_stop, support_trail, atr_ratchet), each held to its known bar by rungs-trawl-block-stops, are not in `lab.blocks.BLOCKS`, so no row can name one and his stop rows cannot be written. BLOCKS takes them in, and the fast engine judges a row with a walked stop bar by bar through `SpecRule`, as it already does for Darvas (the level depends on the position held). The fast-engine coverage test lists them among the blocks that need a position. Gate, written first: a row naming `highest_high` and `fixed_stop` parses, trades its hand-worked case, and the fast engine agrees with the desk on it. Model: sonnet.
       {id: rungs-stops-in-blocks; files: lab/blocks.py, lab/fast.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_blocks.py::test_his_three_stops_are_blocks_a_catalogue_row_can_name}
-- [ ] **The fast ADX hands a long flat run to the desk, never misfires** (B2: a second engine matches the desk or is refused; STATUS RUNGS found, not fixed, Blocks: "the fast ADX can lose its ratio to underflow"): `lab/fast_trend.py` `adx_over` smooths the up and down moves in floating point, which decays to nothing after about a thousand flat bars, while the desk's exact smoothing keeps their ratio. Seen on main, 9 Dec: n 2, pct 20, seven moving bars then 1,300 flat ones, and desk and fast disagree at bars 1,082-1,084 with no TooClose. Where the smoothed moves have underflowed after a move was seen, the fast ADX raises `TooClose` so the desk decides; every known answer is kept. Gate, written first: that series, through the fast engine, matches the desk bar for bar or is refused. Model: sonnet.
+- [x] **The fast ADX hands a long flat run to the desk, never misfires** (B2: a second engine matches the desk or is refused; STATUS RUNGS found, not fixed, Blocks: "the fast ADX can lose its ratio to underflow"): `lab/fast_trend.py` `adx_over` smooths the up and down moves in floating point, which decays to nothing after about a thousand flat bars, while the desk's exact smoothing keeps their ratio. Seen on main, 9 Dec: n 2, pct 20, seven moving bars then 1,300 flat ones, and desk and fast disagree at bars 1,082-1,084 with no TooClose. Where the smoothed moves have underflowed after a move was seen, the fast ADX raises `TooClose` so the desk decides; every known answer is kept. Gate, written first: that series, through the fast engine, matches the desk bar for bar or is refused. Model: sonnet.
       {id: rungs-fast-adx-flat-run; files: lab/fast_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses}
 - [ ] **The wall says what his hand signals tell** (R-RUNGS-59, opened 4 Dec 12:30 UK, #3089; A4: the manifest names the one thing each module owns): `manifest/rungs.toml`'s line for `lab/hand_signals.py` still says "his three trend rules, daily only", but the module now tells each line's chosen rule on daily and hourly bars and the zoo's daily rules. That one line is corrected, a module line edited in place as the lane wall allows. Gate, written first: a test reads the manifest's line for `lab/hand_signals.py` and finds the chosen rule, hourly bars and the zoo named, and "daily only" gone. Model: haiku.
       {id: rungs-hand-signals-wall-line; files: manifest/rungs.toml, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo}

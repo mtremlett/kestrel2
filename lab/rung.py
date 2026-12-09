@@ -359,18 +359,30 @@ def noise_band(cells: int, rate: float, miss: float = MISS) -> tuple[int, int]:
 class Rung:
     """A rung as its module declares it, in `RUNG`: its name, its bar in words, and its one
     judging function, which reads the first rung's verdict (the priced trades) and answers. A
-    rung that also needs the bars and the day's rates (the block bootstrap) gives `redrawn`."""
+    rung that also needs the bars and the day's rates (the block bootstrap) gives `redrawn`; one
+    that a rule must clear beyond cash (rung 3, R-MONEY-65) gives `cash`, read with the bills
+    line's months too."""
 
     name: str
     bar: str
     read: Callable[[Verdict], tuple[Answer, str]]
     redrawn: Callable[[Verdict, Sequence[Bar], Rates], tuple[Answer, str]] | None = None
+    cash: Callable[[Verdict, Sequence[Bar], Rates, Rates], tuple[Answer, str]] | None = None
 
     def judge(
         self, first: Verdict, bars: Sequence[Bar] = (), rates: Rates = NO_RATES
     ) -> tuple[Answer, str]:
         """The rung's answer on the first rung's verdict, the bars that made it and the rates."""
         return self.redrawn(first, bars, rates) if self.redrawn else self.read(first)
+
+    def cleared(
+        self, first: Verdict, bars: Sequence[Bar], rates: Rates, months: Rates
+    ) -> tuple[Answer, str]:
+        """The rung as the ladder reads a cell: `judge`, or `cash` on the bills line's `months`
+        (each month's first day, its rate in percent a year), a month it lacks refused by name."""
+        return (
+            self.cash(first, bars, rates, months) if self.cash else self.judge(first, bars, rates)
+        )
 
     @property
     def code(self) -> str:
