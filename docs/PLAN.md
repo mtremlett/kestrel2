@@ -586,7 +586,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `headstart_days.held(path, line, span, source)` is the one door: False where the store never held the span, and `headstart_days.one` asks it. `headstart_days.main(old, path, lines, doing)` is the one loop. `headstart_hours.held` and `headstart_hours.main` are deleted, and `headstart_matrix.py`, the `__main__` blocks and the days tests call the one door (the days run passes its day in through `doing`). Nothing else changes: each line's result reads word for word as before.
       Gate, written first: on an empty store `headstart_days.held` says False for a line's 1h bars and True after `headstart_hours.enter` fills them, and `headstart_hours` defines neither `held` nor `main`. Model: haiku.
       {id: data-headstart-one-door; files: lab/headstart_days.py, lab/headstart_hours.py, lab/headstart_matrix.py, tests/unit/test_lab_headstart_days.py, tests/unit/test_lab_headstart_hours.py; check: tests/unit/test_lab_headstart_days.py::test_the_head_starts_ask_held_and_go_line_by_line_through_one_door}
-- [ ] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
+- [x] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
       Gate, written first: `desk.history` defines no `lacks`. Model: haiku.
       {id: data-history-no-lacks; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_history_client_keeps_no_unused_lacks_question}
 - [ ] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
@@ -1658,7 +1658,7 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a records folder with a ledger csv and his fall_release.txt backs up both, each verified against its hash, and the
       drill restores it. Model: sonnet.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
-- [ ] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
+- [x] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
       `running_notes._note` reads every note ever kept and rewrites the whole of `running.csv` through `book._write` for each new one,
       and twelve places in the step call it. On his PC the record is 450 KB in 864 notes (9 Dec 18:06), swapped out whole each time while
       the step's own readers hold it. Root: `_note` appends its one row, writing the header only when the file is new. The told-once rule (ONCE)
@@ -1986,7 +1986,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       their own prices (`spec.reads is Reads.OWN`). Gate, written first: a book holding a ratio row and a breadth row plans
       no cell and no trial of either. Model: sonnet.
       {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
-- [ ] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
+- [x] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
       winner records how many trials it was picked from): `transfer.study` (lab/transfer.py:125) takes each line's plateau
       centre out of the family's whole grid, but `Row` holds the setting, its t and its answer only, so a fit chosen
       from 27 settings reads like a published rule tried once. Root: `Row` carries `tried`, the settings its setting was
@@ -2386,7 +2386,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         no lane's alone; no branch of its work survives, its 12:43 session deleted the only one, a copy of #3942. The
         bar a row names is three lanes' work, carded in order: money-five-minute-bar, rungs-spec-declares-span,
         grid-rulebook-made-by-spec; this card is the rows alone, once a 5-minute row reaches no daily job)
-        {id: rungs-trawl-rows-vwap-session; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-vwap, grid-one-daily-door, grid-rulebook-made-by-spec; check: tests/unit/test_lab_catalogue.py::test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused}
+        {id: rungs-trawl-rows-vwap-session; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_vwap.py, lab/fast_vwap.py, lab/spec.py, lab/ladder_set_var.py, tests/unit/test_lab_variants.py; after: rungs-trawl-rows-vwap, grid-one-daily-door, grid-rulebook-made-by-spec; check: tests/unit/test_lab_catalogue.py::test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused}
   - [x] **A row says the bar it trades on** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx): every
         catalogue row is made a rule declaring daily bars whatever it trades on, and the rule class is built in two
         places (`lab/variants.py` `rule`, `lab/rulebook.py` `_made`). A row may name `span` ("1d", the default, or
@@ -2657,7 +2657,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       test. The same assertions: 9 judged now, 10 trials, at least 10 tapes, PRE-REVIEW, the centre. Gate, written first: each
       variant's cell is shown at most 2,400 days (counted); acceptance, the sweep test's call under 60 s loaded (seconds in the PR). Model: sonnet.
       {id: rungs-pool-sweep-quick; files: tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_sweeps_variants_each_judge_at_most_2400_days}
-- [ ] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
+- [x] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
       loaded against the 200 s ceiling): 40 cells (every EPON rule on VUSA and ISF) judged one after another on `_waves` from 1 Oct
       2019 to the window's end, 2,600 days: 62.7 s profiled, 38 s of it 4 passing cells' 100 shuffles each, 8.9 s the table's
       baskets. The waves begin as late as LAD-09 allows (each line, ISF 200 days after VUSA, still trading in every one of its five
@@ -2673,8 +2673,13 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       6 lines by the frame; where `_marks` of one cell is still the cost, the same cell's marks are made once a pool call, never per
       copy. The same assertions: bounded peak, PASS for the many, THIN for two, the pinned figures; no ceiling raised. Gate,
       written first: the test itself, renamed `test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two`; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
-      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
-- [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
+      Re-cut (coordinator 508, 9 Dec 19:2x; its #4131 BLOCKed blind, its 19:22 run BLOCKED on this card): the test KEEPS its name
+      (ticked rungs-epon-cell-memory names it; a rename reddens test_every_ticked_box_names_a_test_that_exists). The blind
+      review's two findings are the gate: the pool holds at least two DISTINCT cells (different windows or lines), so a
+      regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
+      cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
+      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
+- [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
       3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
       the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
@@ -2711,6 +2716,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       lines and table come from `lab.intraday` (patched there, the patch is seen by `scalping.judge_set`), and `lab.scalping` defines no
       `HELD`, `FAR`, `lines` or `trial`; it fails today. Acceptance: lab/ falls by about 40 lines. Model: sonnet.
       {id: rungs-scalp-one-set-door; files: lab/scalping.py, lab/intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_scalping.py::test_set_scalp_lists_its_lines_and_writes_its_table_through_the_intraday_door}
+- [ ] **The lab makes room: the stop-rule study, never run, goes; the hand signals keep their own ATR window** (room card, Wed 9 Dec 19:xx; lab/ at 20,458 of 20,500, 7 riding, room 35; canon A1.3 no dead code; precedent rungs-bets-unread-go):
+      `lab/stop_rules.py` (R-RUNNER-408, pre-registered 21 Nov, DECISIONS) has had no caller and no command for 18 days: its `judge`, `side`
+      and `gains` are reached only by `tests/unit/test_lab_stop_rules.py`, so the study has never produced its answer, and its 129 lines count
+      against the lab ceiling. The one thing another module reads is `WINDOW` (20): `lab/hand_signals.py`'s first stop. Give the hand signals
+      their own `STOP_WINDOW = 20` beside `STOP_ATRS` (their stops unchanged, every existing hand-signal test green unedited), drop the import,
+      then delete `lab/stop_rules.py`, `tests/unit/test_lab_stop_rules.py` and its line in `manifest/rungs.toml`; git keeps the study for the
+      card that runs it through the ladder. Record the options (wire it to a command, or delete it) and the reason in `docs/lanes/rungs.md`.
+      Gate, written first: the hand signals' first stop reads `hand_signals.STOP_WINDOW` (20) and `importlib.util.find_spec("lab.stop_rules")`
+      is None; it fails today. Acceptance: lab/ falls by about 128 lines, to about 20,330. Model: haiku.
+      {id: rungs-stop-study-unrun-go; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, manifest/rungs.toml, docs/lanes/rungs.md; check: tests/unit/test_lab_hand_signals.py::test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept}
 
 ## Phase 5 — the edge
 

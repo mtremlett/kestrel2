@@ -11,7 +11,10 @@ same. A trial that can no longer pass is stopped there: its answer is the full r
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import random
+import sys
 from collections.abc import Sequence
 from decimal import Decimal
 
@@ -20,11 +23,13 @@ from desk.store import Bar
 from lab import cell, tape, trials
 from lab.cell import Cell
 from lab.reproduce import Reproduction
-from lab.rung import Rates, judge
+from lab.rung import Rates, judge, judged
 
 SHUFFLES = 100
 SHARE = Decimal("0.05")  #: at most this share of shuffles, itself among them, does as well
 MOST_AS_GOOD = int(SHARE * (SHUFFLES + 1))  #: the most as good, itself among them, that passes
+#: the code that draws a history, this module's text: an edited draw keeps a tape of its own (S5)
+DRAW = hashlib.sha256(inspect.getsource(sys.modules[__name__]).encode()).hexdigest()
 
 
 def share(
@@ -35,11 +40,12 @@ def share(
     own = _t(c, bars, settings, rates, made)
     if own is None:
         return Decimal(1)
-    rng = random.Random(trials.name(c))  # noqa: S311 - a repeatable draw, not a secret
+    order = trials.name(c)
+    rng = random.Random(order)  # noqa: S311 - a repeatable draw, not a secret
     shown = cell.shown(c, bars)  #: only the cell's own days are drawn: none after its end (B3)
     moves = _moves(shown)
     as_good = 1  #: the trial itself
-    with tape.resamples(c, shown) as resampled:  #: one tape for the cell's shuffles (S5)
+    with tape.resamples(c, shown, f"{order} {DRAW}") as resampled:  #: one tape a cell (S5)
         for _ in range(SHUFFLES):
             rng.shuffle(moves)
             got = _t(c, _history(shown, moves), settings, rates, made, resampled)
@@ -68,8 +74,11 @@ def _t(
     made: Sequence[Reproduction],
     run: tape.Run | None = None,
 ) -> Decimal | None:
-    """The trial's standard errors on these bars, its trades from `run` (the cell engine's)."""
-    return judge((run or cell.run)(c, bars), bars, settings, rates, made).t
+    """The trial's standard errors on these bars; a history's from `run`, its trades made from
+    them, priced on them as they are: cut to the cell's end once, hashed never (O410)."""
+    if run is None:
+        return judge(cell.run(c, bars), bars, settings, rates, made).t
+    return judged(run(c, bars), bars, settings, rates, made).t
 
 
 def _moves(bars: Sequence[Bar]) -> list[tuple[Decimal, ...]]:
