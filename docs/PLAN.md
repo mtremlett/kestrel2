@@ -1173,6 +1173,33 @@ day's trading and reconciliation are built, and any broker can stand behind them
       five-minute rule never trades on daily bars. The five and the zoo declare as before; nothing they trade moves.
       Gate, written first: a rule declaring five-minute bars is refused by `decide` with its name. Model: sonnet.
       {id: money-five-minute-bar; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine}
+- [ ] **SimCity's night is red when a world's book ends unlike the broker's on more than 5% of its days** (O231 (5); canon A7, pattern 10: a limit
+      nothing calls): `simcity_faults.unreconciled` was built and tested by money-simcity-unreconciled-limit, but `simcity._night` never calls
+      it, so a world whose book is not the broker's on most days (1,638 of 1,939 in the 1 Dec run) still reads GREEN. Root: `_night` gives
+      each world's lived records to `unreconciled` (a day's cause is its `mismatches`, "" when alike) and adds any RED line to `broken`. A
+      seeded world that turns red is the finding, named in the PR, never the limit moved. Gate, written first: a night with one world
+      unlike the broker on 2 of its 10 days is RED and names its unreconciled days. Model: sonnet.
+      {id: money-unreconciled-night; files: desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_world_whose_book_ends_unlike_the_broker_past_the_limit_turns_the_night_red}
+- [ ] **A stop's sale first read by the send path or the kill switch is judged against the gap limit** (STP-10; cut from money-time-gaps,
+      whose run ended BLOCKED on desk/kill.py, a MONEY file): `book._compare` calls `collect(root, broker)` bare, so a gapped stop sale first
+      read by `book.send`'s comparison or by `kill.pull`'s reconcile is written to the ledger unjudged; `day._stand_down`'s second
+      judgement is the only net, which is why it cannot be deleted. Root: `_compare` and `reconcile` pass the lines, settings and tell
+      their caller has to `collect`; `send` passes its order's line, and `kill.pull` (with its drill and SimCity's night) passes the
+      desk's. Then money-time-gaps is `_stand_down`'s deletion alone. Gate, written first: a stop sold past the gap limit, first read when
+      the next buy is sent, halts buying once, naming the sale. Opus build, A6 blind review (money path).
+      {id: money-gap-judged-every-read; files: desk/book.py, desk/kill.py, desk/simcity_night.py, tests/unit/test_book_gap.py; check: tests/unit/test_book_gap.py::test_a_stop_sold_past_the_gap_limit_first_read_by_a_send_halts_buying_once}
+- [ ] **Each round trip's profit is whole pennies, rounded once at its source** (canon B4, one rounding policy; STATUS found, not fixed:
+      "its own MONEY card"): `book_fills.round_trips` keeps gross, costs and profit at 28 digits, so SimCity's profit cuts are summed under a
+      60-digit context (`simcity_checks.py:147`) to agree. Root: each trip's gross and each line of its costs is rounded by `orders.pennies`
+      as it is made, and its profit is their difference; the 60-digit context goes. A RUNGS test whose trip figure moves is named in the
+      PR, never edited here. Gate, written first: a trip priced at a many-digit rate is whole pennies and its profit is gross less costs
+      exactly. Opus build, A6 blind review (money path).
+      {id: money-trip-pennies; files: desk/book_fills.py, desk/simcity_checks.py, tests/unit/test_book_invariants.py; check: tests/unit/test_book_invariants.py::test_a_round_trips_gross_costs_and_profit_are_whole_pennies_and_add_up}
+- [ ] **An ATR asked over a window of no bars is refused naming the line, never a bare Decimal error** (canon A4, fail loudly; STATUS
+      found, not fixed): `orders.atr` divides by `window`, so a window of 0 raises `decimal.InvalidOperation` with no line or window named.
+      Root: `atr` raises `ValueError` naming the line's symbol and the window when the window is under one bar, beside its short-of-bars
+      refusal. Gate, written first: `atr(line, bars, 0)` raises naming the symbol and the window. Model: haiku.
+      {id: money-atr-window-named; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_an_atr_over_a_window_under_one_bar_is_refused_naming_the_line}
 
 ## Phase 3 — the money path, on paper
 
