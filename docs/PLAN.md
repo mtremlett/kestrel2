@@ -531,7 +531,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `history.in_currency`, kept for one test. The test reads `history.in_currency` and the alias goes. Gate, written
       first: the backfill names no unit rule of its own. Model: haiku.
       {id: data-unit-rule-one-home; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_backfill_keeps_no_second_name_for_the_unit_rule}
-- [ ] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
+- [x] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
       fixed: '`history.run` checks the desk round once, not per page'): `history.run` asks `quiet` once, then pages
       back line after line, so a long pull started before 08:00 still asks the broker inside the desk's round, on the
       account the desk then owns. `pull` asks `quiet` before each ask, ends at a round and leaves the asks not made for
@@ -1461,7 +1461,7 @@ his PC with the desk's own client id (222), never 4001.
       read from `paper.STEP_SECONDS`, its one home, never typed beside it. Gate, written first: the step's limit holds
       MAX_ORDERS fill waits plus the margin. Model: sonnet.
       {id: paper-supervisor-step-limit; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_the_steps_limit_holds_every_fill_wait_a_round_may_take}
-- [ ] **His phone is told when a daily message never went** (coordinator cards, Wed 9 Dec 10:4x; STATUS PAPER found, not
+- [x] **His phone is told when a daily message never went** (coordinator cards, Wed 9 Dec 10:4x; STATUS PAPER found, not
       fixed: `messenger.watch` has no caller): the alarm on silence (`messenger.watch`: a morning or evening message
       owed and not delivered, told once) is asked by nothing, so a desk that died before its evening message says
       nothing at all. The watcher, run from outside the desk, asks it on each look beside the supervisor's lock. Gate,
