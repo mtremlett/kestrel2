@@ -2719,7 +2719,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       lines and table come from `lab.intraday` (patched there, the patch is seen by `scalping.judge_set`), and `lab.scalping` defines no
       `HELD`, `FAR`, `lines` or `trial`; it fails today. Acceptance: lab/ falls by about 40 lines. Model: sonnet.
       {id: rungs-scalp-one-set-door; files: lab/scalping.py, lab/intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_scalping.py::test_set_scalp_lists_its_lines_and_writes_its_table_through_the_intraday_door}
-- [ ] **The lab makes room: the stop-rule study, never run, goes; the hand signals keep their own ATR window** (room card, Wed 9 Dec 19:xx; lab/ at 20,458 of 20,500, 7 riding, room 35; canon A1.3 no dead code; precedent rungs-bets-unread-go):
+- [x] **The lab makes room: the stop-rule study, never run, goes; the hand signals keep their own ATR window** (room card, Wed 9 Dec 19:xx; lab/ at 20,458 of 20,500, 7 riding, room 35; canon A1.3 no dead code; precedent rungs-bets-unread-go):
       `lab/stop_rules.py` (R-RUNNER-408, pre-registered 21 Nov, DECISIONS) has had no caller and no command for 18 days: its `judge`, `side`
       and `gains` are reached only by `tests/unit/test_lab_stop_rules.py`, so the study has never produced its answer, and its 129 lines count
       against the lab ceiling. The one thing another module reads is `WINDOW` (20): `lab/hand_signals.py`'s first stop. Give the hand signals
