@@ -62,6 +62,16 @@ def folded(line: Line, held: Sequence[Timed]) -> tuple[Five, ...]:
     )
 
 
+def unfolded(lines: Sequence[Line], now: datetime) -> tuple[list[Line], list[Line]]:
+    """The US lines in session with no streamed bar: those to refuse by name, and those still
+    waiting for the session's first whole five-minute bar (owed nothing yet, so no miss)."""
+    opened = venues.open_at("US", now)
+    if opened is None:
+        return [], []
+    mine = [ln for ln in lines if ln.venue == "US"]
+    return ([], mine) if now < opened.open + live.BAR + STRAGGLE else (mine, [])
+
+
 def round_(
     hot: Path,
     mine: Sequence[Line],
@@ -77,10 +87,10 @@ def round_(
     made: dict[Line, tuple[Five, ...]] = {
         line: fives for line in ordered if (fives := folded(line, held[line]))
     }
-    mute = [
-        ln for ln in ordered if ln not in made and ln.venue == "US" and venues.open_at("US", now)
-    ]
-    answers = archive.gather([ln for ln in ordered if ln not in made and ln not in mute], now, ask)
+    mute, waits = unfolded([ln for ln in ordered if ln not in made], now)
+    answers = archive.gather(
+        [ln for ln in ordered if ln not in made and ln not in mute and ln not in waits], now, ask
+    )
     answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
     faults = bars.keep(hot, answers, bars.Source.IBKR)

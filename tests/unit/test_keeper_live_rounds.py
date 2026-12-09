@@ -114,3 +114,24 @@ def test_a_us_line_settled_after_the_close_is_asked_of_the_history_and_kept_as_i
     told = keeper_live.rounds(hot, [line], after, lambda *_: (five,), lambda *_: (), keeper.SETTLED)
     assert bars.sources(hot, line, bars.FIVE) == {bars.Source.IBKR: 1}
     assert "1 of 1 lines kept" in told[0][0]
+
+
+def test_a_us_open_with_no_whole_five_minute_bar_yet_is_no_miss_and_asks_nothing(
+    tmp_path: Path,
+) -> None:
+    lines = [Line(f"U{k}", "US", "USD", 1) for k in range(2)]
+    asked: list[str] = []
+
+    def history(line: Line, _when: datetime) -> tuple[Five, ...]:
+        asked.append(line.symbol)
+        return ()
+
+    for minutes, miss in ((0, False), (6, True)):
+        at = datetime(2026, 11, 16, 14, 30, tzinfo=UTC) + timedelta(minutes=minutes, seconds=1)
+        told = keeper_live.rounds(
+            tmp_path / keeper.HOT, lines, at, history, lambda *_: (), keeper.SETTLED
+        )
+        assert (
+            told[0][1] is miss
+        )  # at the open nothing is owed; a bar's wait over, silence is a miss
+    assert asked == []
