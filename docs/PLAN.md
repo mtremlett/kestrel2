@@ -2577,6 +2577,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `orders.size`) prices a shuffle's trades without a second sizing home (A4). The same assertions, at both rates; 'the doubled
       rates never reached the ladder' still holds. Gate, written first: the doubled run simulates no history its desk-rates run did
       (counted); acceptance, the doubled-rates test's call under 60 s on the loaded PC. Model: opus (the ladder).
+      Widened (coordinator 508, 9 Dec 18:0x): its 18:03 run's ship refused on the same file's
+      `test_every_rung_of_the_map_has_a_known_answer_row_that_passes` (238-461 s loaded, 117 s on GitHub, over the 200 s
+      ceiling): that test is cut too, its every rung still proved by its known-answer row, so the file ships under the
+      ceiling on the loaded PC; the work so far is the branch's local commit 9dcd3ab8.
       {id: rungs-known-doubled-quick; files: tests/unit/test_lab_rung_known_answer.py, lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung_known_answer.py::test_the_doubled_rates_run_simulates_no_history_again}
 - [ ] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 358 s loaded against the 200 s ceiling): ten donchian variants are judged by two spawned pool workers at
