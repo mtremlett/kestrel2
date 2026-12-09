@@ -30,6 +30,7 @@ from desk import (
     running,
     running_notes,
     venues,
+    watch,
 )
 from desk.bars import Five, writing
 from desk.book import Switch
@@ -521,3 +522,18 @@ def test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades(
         monkeypatch.setattr(clearance, "check", lambda *_, f=found: Mock(found=f))
         assert running._clean(desk, Mock(), LISTED, MON) is goes
     assert running_notes.notes(tmp_path)[0].words.startswith("The paper account differs")
+
+
+def test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path)
+    owed = {"watch 10:05 CRASH": "no line", "watch THREE EMERGENCY": "403"}
+    look = watch.Look(MON, (), {}, unsent=owed)
+    monkeypatch.setattr(watch, "look", Mock(return_value=look))
+    work = Mock()
+    monkeypatch.setattr(running, "_work", work)
+    with pytest.raises(messenger.Undelivered, match="CRASH: no line; watch THREE EMERGENCY: 403"):
+        _step(monkeypatch, desk, MON)
+    work.assert_called_once_with(desk, MON, look)  #: the rounds went first
+    assert running_notes.notes(tmp_path)[0].what == f"{running_notes.TROUBLE} Undelivered"

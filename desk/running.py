@@ -269,6 +269,8 @@ def step(desk: Desk, now: datetime) -> None:
             _work(desk, now, seen)
         if unseen:
             raise unseen
+        if seen and seen.unsent:  #: the rounds are done: a down phone door is told, never silent
+            raise messenger.Undelivered("; ".join(f"{n}: {why}" for n, why in seen.unsent.items()))
     except Exception as fault:
         kind = type(fault).__name__
         _note(desk.root, now, f"{TROUBLE} {kind}", FAILED.format(kind, fault, _where(fault)))
