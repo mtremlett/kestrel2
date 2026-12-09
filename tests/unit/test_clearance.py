@@ -15,7 +15,6 @@ from test_reports import AAPL, IITU, LISTED, OURS
 
 from desk import book, clearance, listing, paper
 from desk.clearance import Check
-from desk.lines import LINES
 from desk.orders import Refused
 from desk.paper import Account, Holding
 
@@ -90,7 +89,7 @@ def _check(patch: pytest.MonkeyPatch, root: Path, at: datetime, account: Account
     """The day's check at a moment: the door lists the desk's lines, then gives the account,
     the newest thing read."""
     answers = iter((LISTED, account))
-    patch.setattr(listing, "read", lambda lines, _door: next(answers) if lines is LINES else {})
+    patch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
     patch.setattr(paper, "read", lambda _door: next(answers))
     return clearance.check(root, at, DOOR)
 
@@ -244,9 +243,7 @@ def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_f
     bare = Account((TEN,), ())
     odd = Account((TEN,), (replace(OURS, shares=Decimal(4)),))
     answers = iter((LISTED, bare, LISTED, bare, LISTED, odd))
-    monkeypatch.setattr(
-        listing, "read", lambda lines, _door: next(answers) if lines is LINES else {}
-    )
+    monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
     monkeypatch.setattr(paper, "read", lambda _door: next(answers))
     mine = paper.Door(int(clearance.CONFORMANCE))
     assert clearance.check(tmp_path, NOW, mine).found == ()
