@@ -1501,6 +1501,35 @@ his PC with the desk's own client id (222), never 4001.
 - [ ] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
+- [ ] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
+      only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
+      desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
+      left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
+      order is sent for it, and every long line is still sold. Model: sonnet.
+      {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
+- [ ] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
+      several of them beside STEP_MARGIN, not yet summed"): `MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS` is 7,
+      but each order's conversation may also wait `CLOSE_SECONDS` (2 s) for the gateway's close, so 7 x 122 s = 854 s eats
+      14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
+      CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
+      each with its close, leave STEP_MARGIN whole. Model: opus (money path).
+      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
+- [ ] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
+      hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
+      a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
+      A line the store never kept (`LookupError`) stays Unpriced; a missing store file is raised naming its path. Gate,
+      written first: a run whose live store file does not exist raises naming that path, and the O380 no-price run is unchanged. Model: sonnet.
+      {id: paper-conformance-store-missing; files: desk/conformance_parts.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage}
+- [ ] **The gateway reads the one calendar's UK clock itself, with no wrapper of its own** (CANON A1.3 less code, B3 one
+      calendar): `gateway._uk` only calls `venues.uk_time`; `known` and `reminder` call `uk_time` directly and `_uk` goes, no
+      behaviour moves. Gate, written first: the gateway module keeps no `_uk`, and its UK-clock test still passes. Model: haiku.
+      {id: paper-gateway-no-uk-wrapper; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
+- [ ] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
+      paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
+      the formula, a second home for the cap that turns red on any tuning of FILL_SECONDS. It asserts the step's budget
+      holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
+      still passes. Model: haiku.
+      {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
 
 ## Phase 4 — the ladder
 
