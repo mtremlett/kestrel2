@@ -1160,7 +1160,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       sum. It passes the day figure from its own record, as `running` does, so PAPER can make `own` required. Gate,
       written first: the promise's call to `pnl.report` carries a day figure. Model: sonnet.
       {id: money-incident-day-figure; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_bases_promise_hands_the_hourly_report_its_own_day_figure}
-- [ ] **The desk can name a five-minute bar** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx; B2
+- [x] **The desk can name a five-minute bar** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx; B2
       one engine): `desk/strategy.py` `Timeframe` holds DAILY alone, so no rule, his session VWAP rows among them, can
       say it trades on five-minute bars, and a lab row on them would pass as a daily rule. `Timeframe` gains
       FIVE_MINUTES; the daily engine (`decide`, `today`) refuses a rule declaring it, naming the rule, so a
@@ -1652,6 +1652,20 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a records folder with a ledger csv and his fall_release.txt backs up both, each verified against its hash, and the
       drill restores it. Model: sonnet.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
+- [ ] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
+      `running_notes._note` reads every note ever kept and rewrites the whole of `running.csv` through `book._write` for each new one,
+      and twelve places in the step call it. On his PC the record is 450 KB in 864 notes (9 Dec 18:06), swapped out whole each time while
+      the step's own readers hold it. Root: `_note` appends its one row, writing the header only when the file is new. The told-once rule (ONCE)
+      still reads the day's notes, and no note's words or order change. Gate, written first: with a record of 500 earlier notes, keeping one more
+      leaves the earlier bytes exactly as they were, never asks `book._write` (monkeypatched to raise), and `notes` reads all 501 in order. Model: sonnet.
+      {id: paper-running-notes-append; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_is_appended_and_the_record_before_it_is_never_rewritten}
+- [ ] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
+      `records_kept._copy` clears a stopped run's half-built `<stamp>.partial` with `shutil.rmtree(..., ignore_errors=True)`, so a leftover
+      that cannot be removed (a file held open on Windows) passes silently, and the copy then fails on `mkdir` with a FileExistsError that never says
+      why. Root: a leftover that exists is removed with errors raised, naming its path; none is a quiet start. Gate, written first: with a
+      leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
+      PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
+      {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
 
 ## Phase 4 — the ladder
 
@@ -1958,6 +1972,29 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
       asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
+- [ ] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
+      and Zweig fed share prices): `trawl.daily_rows` (lab/trawl.py:102) keeps every row the daily door names, and the door
+      names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth), so the trawl runs them on the
+      line's own prices, enters them as trials and may board a winner no ratio ever made. `lab/ladder_epon.py` already leaves
+      such rows out for this reason. Root, in the one place the trawl takes its rows: `daily_rows` keeps only rows read on
+      their own prices (`spec.reads is Reads.OWN`). Gate, written first: a book holding a ratio row and a breadth row plans
+      no cell and no trial of either. Model: sonnet.
+      {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
+- [ ] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
+      winner records how many trials it was picked from): `transfer.study` (lab/transfer.py:125) takes each line's plateau
+      centre out of the family's whole grid, but `Row` holds the setting, its t and its answer only, so a fit chosen
+      from 27 settings reads like a published rule tried once. Root: `Row` carries `tried`, the settings its setting was
+      chosen from (the grid's size; 1 for a rule as published), and `report` shows it in the table and the data. Gate,
+      written first: a three-setting family fitted on one line gives rows that each name 3 settings tried, and a published
+      rule's rows name 1. Model: sonnet.
+      {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
+- [ ] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
+      second path to one answer): `trawl_board.judge` (lab/trawl_board.py:125) calls `plateau.choose` only to name the
+      line, then `_judged` calls it again on the same surface, so every row on every line of the store's 3,541 lays out
+      and searches its surface twice. Root: `_judged` takes the line from the centre it chose, and `judge` chooses
+      nothing itself; every board row reads as before. Gate, written first: judging one surface asks `plateau.choose`
+      once, and its winner is unchanged. Model: haiku.
+      {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
 
 ### The rungs lane's book
 
@@ -2577,8 +2614,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `orders.size`) prices a shuffle's trades without a second sizing home (A4). The same assertions, at both rates; 'the doubled
       rates never reached the ladder' still holds. Gate, written first: the doubled run simulates no history its desk-rates run did
       (counted); acceptance, the doubled-rates test's call under 60 s on the loaded PC. Model: opus (the ladder).
+      Widened (coordinator 508, 9 Dec 18:0x): its 18:03 run's ship refused on the same file's
+      `test_every_rung_of_the_map_has_a_known_answer_row_that_passes` (238-461 s loaded, 117 s on GitHub, over the 200 s
+      ceiling): that test is cut too, its every rung still proved by its known-answer row, so the file ships under the
+      ceiling on the loaded PC; the work so far is the branch's local commit 9dcd3ab8.
       {id: rungs-known-doubled-quick; files: tests/unit/test_lab_rung_known_answer.py, lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung_known_answer.py::test_the_doubled_rates_run_simulates_no_history_again}
-- [ ] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+- [x] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 358 s loaded against the 200 s ceiling): ten donchian variants are judged by two spawned pool workers at
       below-normal priority (by design, `ladder_pool.BELOW_NORMAL`), so on the loaded PC the lanes starve them: 101 s profiled, 93 s
       of it the parent waiting. Each variant judges VUSA's EDGE, 6,200 days (`_walk(1, push, push, days=3100)`), through every rung.
@@ -2596,6 +2637,22 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       table. Gate, written first: no canary line begins earlier than its five folds need (read from the folds rung); acceptance,
       the canary's call under 60 s on the loaded PC (its seconds in the PR). Model: sonnet.
       {id: rungs-canary-quick; files: tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_canary_judges_no_day_before_its_five_folds_need}
+- [ ] **The pool's memory test in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 279.6 s loaded against the 200 s
+      ceiling): `test_a_rules_pool_peaks_the_same_whatever_its_line_count` pools one 1,500-day line 15 times (1, 2 and 12 lines), each
+      pass marking the same cell's every day again (`folds._marks`), though its peak memory is proved by two counts alone. The test pools
+      2 and 6 lines (still a tripled count, peak under the ceiling and within 10% of the small pool's), its pinned years regenerated at
+      6 lines by the frame; where `_marks` of one cell is still the cost, the same cell's marks are made once a pool call, never per
+      copy. The same assertions: bounded peak, PASS for the many, THIN for two, the pinned figures; no ceiling raised. Gate,
+      written first: the test itself, renamed `test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two`; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
+      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
+- [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
+      ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
+      3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
+      the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
+      cells already judged (the calibration's, the noise copy of the edge's walk) are kept, never judged twice. The same assertions:
+      realised within `power.WITHIN`, both bars met, no FAULT; no bar, seed count or rung loosened. Gate, written first: the test
+      itself; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
+      {id: rungs-power-curve-quick; files: tests/unit/test_lab_power.py, lab/power.py; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_on_the_days_five_folds_need_passes_four_in_five_and_noise_one_in_twenty}
 - [x] **A row with several filters holds in the fast engine as the desk holds it** (R-RUNGS-58, opened 3 Dec 23:00 UK, #2929; B2: a second engine matches the desk or is refused; card writer, Wed 9 Dec 15:5x): a catalogue row may write `filters`, 1 to 5 names all of which must hold (`lab/spec.py`, `Spec.filters` after `Spec.filter`), and `SpecRule` asks every one before it buys; `lab/fast.py` `held` fires only `spec.filter`, so a row whose second filter forbids a day buys there in the fast engine and not in the desk's. `held` ANDs the firing of each of `spec.filters` (`Shared.fires` by its name and parameters, one working shared between rows) with the first filter's, or a row with a filter the fast engine has no firing for walks through `SpecRule` as a positioned row does; every existing row's answer is unchanged. Gate, written first: a hand-built row with two filters, the second false on a day the entry and the first filter fire, gives the same holdings in `fast.held` as in `SpecRule`, bar by bar. Model: sonnet.
       {id: rungs-fast-every-filter; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_row_with_two_filters_holds_as_the_desk_holds_it}
 - [ ] **An RSI rule's buy and sell read one RSI** (STATUS RUNGS Found, not fixed, Blocks: `RsiUnder` reads its own RSI; canon A4 one home, pattern 8): `rsi_under` in `lab/blocks.py` works its RSI on the desk's `_Wilder` pair, while `rsi_over` reads `lab/block_oscillators.py`'s shared `_Rsi`, so the catalogue's RSI rows (entry `rsi_under`, exit `rsi_over`) compute it twice a bar, two ways that can disagree at the level.
@@ -2615,6 +2672,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `test_every_regime_and_weather_module_is_read_by_the_ladder`); it fails today and passes once it is gone. lab/ falls to 20,104.
       Record the options (wire it in, or delete it) and the reason in the rungs part of DECISIONS. Model: haiku.
       {id: rungs-bets-unread-go; files: lab/bets.py, tests/unit/test_lab_bets.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_the_books_concentration_is_read_by_a_verdict_or_not_kept}
+- [ ] **The lab makes room: set SCALP lists its lines and writes its table through set INTRADAY's one door** (room card, Wed 9 Dec 18:xx; lab/ at 20,441 of 20,500, room 59; canon A4 one home, pattern 8, A1.3 less code):
+      `lab/scalping.py` keeps its own copy of `lab/intraday.py`'s set machinery: the `HELD` query, `FAR`, `lines(home)` (only the span
+      differs: `store.FIVE` against "1m"), `trial(rule, line)` (only the span's word differs) and the whole table half of `judge_set`
+      (header, rungs built, trial count, rows, PASS count). It already imports `judged`, `priced` and `register` from there. `intraday.lines`
+      and `intraday.trial` take the span (and the rules) as parameters, and one `intraday.written(home, tag, question, entered, head, rows)` writes
+      any set's table; SCALP's round-trip cost and edge-needed columns arrive as extra cells of its rows. Scalping's copies are deleted.
+      Every table's text and every trial's name stay word for word, so no register's count changes. Gate, written first: set SCALP's
+      lines and table come from `lab.intraday` (patched there, the patch is seen by `scalping.judge_set`), and `lab.scalping` defines no
+      `HELD`, `FAR`, `lines` or `trial`; it fails today. Acceptance: lab/ falls by about 40 lines. Model: sonnet.
+      {id: rungs-scalp-one-set-door; files: lab/scalping.py, lab/intraday.py, tests/unit/test_lab_scalping.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_scalping.py::test_set_scalp_lists_its_lines_and_writes_its_table_through_the_intraday_door}
 
 ## Phase 5 — the edge
 
@@ -2849,7 +2916,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
       writes the session's `state/writers.json` row (its box's runner: files) before `runner.session` and drops it in a `finally` at the run's end, temp-then-replace; its drive fails first on a run that leaves its row behind
       {id: runner-writers-row; files: runner:runnerlane.py, drives:drive_writersrow.py; check: drives:drive_writersrow.py}
-- [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
+- [x] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
       so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
       {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; after: runner-writers-row; check: drives:drive_writerswait.py}
 - [ ] **The trawl runs round the clock, its job never held by its own run condition** (his ask, 29 Nov 18:3x; re-cut of runner-trawl-pass-job, BLOCKED red on drive_gates and drive_train): one `Job("trawl", ("-m", "lab.trawl", "standard", <DATA/grid/store>, <DATA/trawl>, <DATA>), "lab/trawl.py", EVERY_DAY, every=60, low=True)` line in `daily.py`
