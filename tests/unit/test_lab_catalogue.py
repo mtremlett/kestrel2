@@ -52,6 +52,9 @@ def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
 # Each row's decisions on the five fixture series, hashed: the proof of identical trades that
 # outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
 PINNED: dict[str, str] = {
+    "avwap_mean_revert_high": "f9269728170b6ee9",
+    "avwap_mean_revert_low": "f3cb9f3285adc89a",
+    "avwap_mean_revert_week": "07c66b93a3cd2056",
     "bb_squeeze_breakout": "e85e357b6f9daccf",
     "bll_moving_average": "4fab7fe6f28a97c1",
     "bll_range_break": "a12800c338d9dabb",
@@ -215,6 +218,22 @@ def test_his_mean_revert_rows_trade_their_cases() -> None:
     rsi = Spec.parse({"name": "rsi_mean_revert", **BOOK["rsi_mean_revert"]})
     levels = rsi.ranges[("entry", "pct")], rsi.ranges[("exit", "pct")]
     assert levels == ((20, 27, 35), (65, 72, 80)) and rsi.params["stop"] == rsi.params["filter"]
+
+
+#: His AVWAP_MEAN_REVERT on daily bars, one row an anchor (the session's rows are intraday only)
+HIS_VWAP = tuple(f"avwap_mean_revert_{anchor}" for anchor in ("week", "low", "high"))
+
+
+def test_his_vwap_rows_trade_their_cases() -> None:
+    """His anchored VWAP rows trade their cases, never a published rule: a close more than 0.2,
+    1 or 2 per cent under the VWAP since the week's first bar or the last 5, 20 or 40-bar swing
+    low or high buys; a close back at or over that VWAP sells."""
+    _his_rows_trade(HIS_VWAP)
+    assert not set(HIS_VWAP) & (set(RULES) | set(ladder_epon.eponymous()))
+    for name in HIS_VWAP:
+        ranges = Spec.parse({"name": name, **BOOK[name]}).ranges
+        assert ranges[("entry", "pct")] == (Decimal("0.2"), Decimal(1), Decimal(2)), name
+        assert ranges.get(("entry+exit", "n"), (5, 20, 40)) == (5, 20, 40), name
 
 
 def _his_rows_trade(names: tuple[str, ...]) -> None:

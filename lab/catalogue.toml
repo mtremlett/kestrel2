@@ -893,6 +893,74 @@ exit = { pct = [65, 72, 80] }
 bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [21, 19, 20], [19, 17, 18], [24, 22, 23]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
 
+# His anchored VWAP rows on daily bars (TRAWL, rungs-trawl-rows-vwap), from the same old catalogue,
+# so marked QUARRY: AVWAP_MEAN_REVERT, one row an anchor, the buy measured from the average its
+# sell reads. A case's bars all trade 1000 shares, so its VWAP is the mean of their typical prices
+[avwap_mean_revert_week]
+entry = "under_avwap_week"
+exit = "back_over_avwap_week"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, AVWAP_MEAN_REVERT_WEEK: buy a close more than its distance under the volume-weighted average price anchored to the week's first bar, sell a close back at or over it; the distance 0.2 to 2 per cent, tried at 0.2, 1 and 2 (his session anchor is intraday only, his earnings anchor not built)"
+
+[avwap_mean_revert_week.params]
+entry = { pct = "1" }
+exit = {}
+
+# his three distances: 3 trials
+[avwap_mean_revert_week.ranges]
+entry = { pct = ["0.2", "1", "2"] }
+
+# Wednesday 1 Jan 2020 starts the case in its week: typical 10, the VWAP 10 (no buy); 9 takes it
+# to 9.5, the close 5.3% under (buy); 11 takes it to 10, the close back over (sell)
+[[avwap_mean_revert_week.cases]]
+bars = [[11, 9, 10], [10, 8, 9], [12, 10, 11]]
+wants = [0, 1, 0]
+
+[avwap_mean_revert_low]
+entry = "under_avwap_low"
+exit = "back_over_avwap_low"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, AVWAP_MEAN_REVERT_LOW: buy a close more than its distance under the volume-weighted average price anchored to the last swing low, the latest bar of the lowest low of its lookback, sell a close back at or over it; the distance 0.2 to 2 per cent, tried at 0.2, 1 and 2, the lookback 5, 10, 20, 30 or 40 bars (tried at 5, 20 and 40) (his session anchor is intraday only, his earnings anchor not built)"
+
+[avwap_mean_revert_low.params]
+entry = { n = 20, pct = "1" }
+exit = { n = 20 }
+
+# the entry and the exit read one anchor, so its lookback ranges in both at once: 9 trials
+[avwap_mean_revert_low.ranges]
+"entry+exit" = { n = [5, 20, 40] }
+entry = { pct = ["0.2", "1", "2"] }
+
+# 20 bars of 10, then a low of 6 anchors the VWAP at its own typical price, 25/3, the close 9
+# over it; 12 takes it to 10.17; 9 to 9.78, the close 8% under (buy); 12 to 10.33 (sell)
+[[avwap_mean_revert_low.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [10, 6, 9], [13, 11, 12], [10, 8, 9], [13, 11, 12]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[avwap_mean_revert_high]
+entry = "under_avwap_high"
+exit = "back_over_avwap_high"
+stop = "no_stop"
+filter = "no_filter"
+source = "QUARRY: the operator's backtest spec, 29 Nov, AVWAP_MEAN_REVERT_HIGH: buy a close more than its distance under the volume-weighted average price anchored to the last swing high, the latest bar of the highest high of its lookback, sell a close back at or over it; the distance 0.2 to 2 per cent, tried at 0.2, 1 and 2, the lookback 5, 10, 20, 30 or 40 bars (tried at 5, 20 and 40) (his session anchor is intraday only, his earnings anchor not built)"
+
+[avwap_mean_revert_high.params]
+entry = { n = 20, pct = "1" }
+exit = { n = 20 }
+
+# the entry and the exit read one anchor, so its lookback ranges in both at once: 9 trials
+[avwap_mean_revert_high.ranges]
+"entry+exit" = { n = [5, 20, 40] }
+entry = { pct = ["0.2", "1", "2"] }
+
+# 20 bars of 10, then a high of 14 anchors the VWAP at 13; 11 takes it to 12, the close 8.3%
+# under (buy); a high of 14 again, the latest, anchors it at 13, the close at it (sell)
+[[avwap_mean_revert_high.cases]]
+bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [14, 12, 13], [12, 10, 11], [14, 12, 13]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
 # Row 101 of set-catalogue.md (GAP 1), the control every overnight row must beat after costs: no
 # exit block sells it, its overnight holding does, at the next open (lab/cell.py, lab/rung.py)
 [overnight_baseline]
