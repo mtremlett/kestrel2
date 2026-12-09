@@ -75,7 +75,7 @@ def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[float]:
 
 def audit(path: Path) -> str:
     """Every line and ticker the store (its short database at path) holds, re-checked
-    read-only: one line of counts and faults by kind, the worst three lines named. A line
+    re-judged: one line of counts and faults by kind, the worst three lines named. A line
     whose held rows and whose rules' code are as the last audit left them is not read again:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
@@ -83,11 +83,7 @@ def audit(path: Path) -> str:
         with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held:
             keys += held.execute("SELECT venue, symbol, span FROM held ORDER BY 1, 2, 3")
     memory, rules = path.with_name("audit_lines.json"), _rules()
-    kept: dict[str, Any] = {}
-    if memory.is_file():
-        with memory.open(encoding="utf-8") as opened:
-            old = json.load(opened)
-        kept = old["lines"] if old["rules"] == rules else {}
+    kept = _recalled(memory, rules)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
     for venue, symbol, span in keys:
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
@@ -111,8 +107,22 @@ def audit(path: Path) -> str:
 
 def _keep(memory: Path, rules: str, kept: dict[str, Any]) -> None:
     """Save each line's fingerprint, count and faults under the rules' key."""
-    with memory.open("w", encoding="utf-8") as saved:
+    with memory.open("w", encoding="utf-8") as saved:  # a cut write is no memory, see _recalled
         json.dump({"rules": rules, "lines": kept}, saved)
+
+
+def _recalled(memory: Path, rules: str) -> dict[str, Any]:
+    """What the last audit kept under these rules; a missing, unreadable or misshapen file is
+    no memory, so every line is judged afresh."""
+    try:
+        with memory.open(encoding="utf-8") as opened:
+            old = json.load(opened)
+        lines_kept = old["lines"] if old["rules"] == rules else {}
+        if not all(isinstance(v, list) and len(v) == 3 for v in lines_kept.values()):
+            return {}
+        return dict(lines_kept)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 class Broken(ValueError):

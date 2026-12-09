@@ -107,3 +107,6 @@ def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
     monkeypatch.setattr(audit, "_rules", lambda: "another rule")
     audit.audit(store)
     assert len(read) == 4
+    (store.with_name("audit_lines.json")).write_text('{"rules": "x"', encoding="utf-8")
+    assert audit.audit(store) == first
+    assert len(read) == 7
