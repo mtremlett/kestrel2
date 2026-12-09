@@ -1624,7 +1624,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       calls (the trawl reads through `laid`), goes; that test keeps its name and reads through `laid`. Gate, written
       first: a kept cell reads back on the board exactly as the batch ran it. Model: sonnet.
       {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it}
-- [ ] **A pass that dies still leaves its line** (coordinator cards, Wed 9 Dec 08:4x; pattern 10, a silent failure):
+- [x] **A pass that dies still leaves its line** (coordinator cards, Wed 9 Dec 08:4x; pattern 10, a silent failure):
       `tune.run` appends its `passes.jsonl` line (peaks, workers, cells died) only when the pass ends well; a
       pass that raises or is stopped leaves no trace of its peaks or of how it ended. The line is written however the
       pass ends, naming the error that ended it, and the error still raises. Gate, written first: a stopped pass's line
