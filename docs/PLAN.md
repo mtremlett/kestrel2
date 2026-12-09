@@ -1566,7 +1566,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-rulebook-one-class; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_catalogue_rule_asked_twice_is_one_class_read_once}
 - [x] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
       {id: grid-board-journal-once; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_reads_each_lines_journal_once_whatever_its_rows}
-- [ ] A transfer score that could not be judged keeps its reason in words in the study, never a bare NONE (pattern 10):
+- [x] A transfer score that could not be judged keeps its reason in words in the study, never a bare NONE (pattern 10):
       lab/transfer.py:138-143 returns None both for a batch `Failed` (its `error` thrown away) and for any `ladder.FAILED`
       exception, so `_row` (:91-99) writes `answer None, refusal None` and `counts` (:153) shows only "NONE n". Root:
       `Score` returns a verdict or the reason in words, and `_row` writes it as the row's `refusal`, as for REFUSED.
