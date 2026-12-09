@@ -114,9 +114,8 @@ def _name_the_killed(data: Path, now: datetime) -> None:
     """A flag still busy and older than twice REFRESH is a pass killed outright (no `finally`
     ran): the next pass says so in the log, with the last time it renewed the flag."""
     flag = data / FLAG
-    state = {}
-    if flag.exists():
-        state = json.loads(flag.read_text(encoding="utf-8"))  # bounded: one line, the busy flag
+    text = flag.read_text(encoding="utf-8") if flag.exists() else "{}"  # bounded: one line
+    state = json.loads(text)
     if state.get("busy") and now - datetime.fromisoformat(state["at"]) > 2 * REFRESH:
         line = {
             "killed": "a pass killed outright",
