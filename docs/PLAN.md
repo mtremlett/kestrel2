@@ -2486,6 +2486,45 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       every trade; the manifest lines for lab/blocks.py and lab/block_base.py drop 'sizing'. Gate, written first: a
       row naming `size = "volatility_size"` is refused with those words. Model: sonnet.
       {id: rungs-size-one-home; files: lab/block_base.py, lab/blocks.py, lab/spec.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_spec.py, manifest/rungs.toml; check: tests/unit/test_lab_spec.py::test_a_row_naming_a_size_is_refused_for_the_desks_one_sizer}
+- [ ] **The shuffle's known answer in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+      ladder pre-flight red on time alone, 259 s loaded against the 200 s ceiling, his 7 Dec 'tests take seconds'; pattern 26): profiled
+      9 Dec, 105 s quiet, 88 s of it the shuffle rung on the crowd's 4 passing lines, 100 histories of 6,200 days each. Per history:
+      `tape.resampled` keys it by hashing every bar (`cell.key`, 18 s), though a history is a pure function of the cell's own bars,
+      the trial's name and its index; `cell.shown` cuts the cell's bars again (7.7 s); the history is rebuilt in Decimal (7.4 s). The
+      resample tape is keyed by the cell's own data version and the shuffle's index, never a hash of each history; the shown bars
+      are cut once a cell. If still over a minute loaded, the crowd is judged on two of its US lines and their noise (each line is
+      judged alone, so two prove 'every line' as four do), its 6,200 days kept (its regime windows need them). The same assertions;
+      no rung, SHUFFLES or share loosened. Gate, written first: a cell's 100 shuffles hash no history (counted); acceptance, the known
+      answer's call under 60 s on the loaded PC (its seconds in the PR). Model: opus (the ladder).
+      {id: rungs-shuffle-quick; files: lab/shuffle.py, lab/tape.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_tape.py, tests/unit/test_lab_ladder_known_answer.py; check: tests/unit/test_lab_shuffle.py::test_a_cells_hundred_shuffles_hash_no_history}
+- [ ] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+      pre-flight, 313.5 s loaded against the 200 s ceiling): in the module's run the desk's rates are cached by earlier tests, so the
+      call is the paid and churner cases judged again at twice the rates, each in a fresh home: every cell and every one of the paid
+      edge's 4 x 100 shuffled histories simulated again, though a tape is keyed by the rule's code, the engine's, the bars and the
+      window, never the cost rates (the tape module's key). The doubled run starts from its case's tapes at the desk's rates, so only the
+      pricing runs again; where that is still over a minute, `rung._price` (62 s of 167 profiled, 210,796 calls to the desk's
+      `orders.size`) prices a shuffle's trades without a second sizing home (A4). The same assertions, at both rates; 'the doubled
+      rates never reached the ladder' still holds. Gate, written first: the doubled run simulates no history its desk-rates run did
+      (counted); acceptance, the doubled-rates test's call under 60 s on the loaded PC. Model: opus (the ladder).
+      {id: rungs-known-doubled-quick; files: tests/unit/test_lab_rung_known_answer.py, lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung_known_answer.py::test_the_doubled_rates_run_simulates_no_history_again}
+- [ ] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+      pre-flight, 358 s loaded against the 200 s ceiling): ten donchian variants are judged by two spawned pool workers at
+      below-normal priority (by design, `ladder_pool.BELOW_NORMAL`), so on the loaded PC the lanes starve them: 101 s profiled, 93 s
+      of it the parent waiting. Each variant judges VUSA's EDGE, 6,200 days (`_walk(1, push, push, days=3100)`), through every rung.
+      The sweep's book is a shorter walk (EDGE's last 2,400 days, as `test_lab_ladder_known_answer._answers` cuts it, its market
+      ISF alike), chosen so its plateau's centre is entry.n=20,exit.n=20 by the plateau's own rule, never the priority raised for the
+      test. The same assertions: 9 judged now, 10 trials, at least 10 tapes, PRE-REVIEW, the centre. Gate, written first: each
+      variant's cell is shown at most 2,400 days (counted); acceptance, the sweep test's call under 60 s loaded (seconds in the PR). Model: sonnet.
+      {id: rungs-pool-sweep-quick; files: tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_sweeps_variants_each_judge_at_most_2400_days}
+- [ ] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
+      loaded against the 200 s ceiling): 40 cells (every EPON rule on VUSA and ISF) judged one after another on `_waves` from 1 Oct
+      2019 to the window's end, 2,600 days: 62.7 s profiled, 38 s of it 4 passing cells' 100 shuffles each, 8.9 s the table's
+      baskets. The waves begin as late as LAD-09 allows (each line, ISF 200 days after VUSA, still trading in every one of its five
+      folds, 2021-25), and the cells that pass are judged on no more days than that; rungs-shuffle-quick's cheaper shuffles add to it
+      and are not waited for. The same assertions: 40 cells, FAULT 0, published, the reproduced known answer, every EPON rule in the
+      table. Gate, written first: no canary line begins earlier than its five folds need (read from the folds rung); acceptance,
+      the canary's call under 60 s on the loaded PC (its seconds in the PR). Model: sonnet.
+      {id: rungs-canary-quick; files: tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_canary_judges_no_day_before_its_five_folds_need}
 
 ## Phase 5 — the edge
 
