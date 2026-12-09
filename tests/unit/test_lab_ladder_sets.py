@@ -371,6 +371,12 @@ def test_epon_publishes_with_under_one_percent_faults() -> None:
     assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
 
 
+FOLDED = (
+    END.year - 1 - folds.YEARS + 1
+)  #: the first of the five fold years (END falls before 31 Dec)
+EARLIEST = date(FOLDED, 1, 1) - timedelta(378)  #: the least warm-up a rule needs to trade in it
+
+
 def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     """A line every EPON rule trades in every year to the window's end: a slow wave (a year's
     momentum turns), a fast one (new highs, pullbacks, undercut lows), every 90 days 30 still
@@ -393,6 +399,14 @@ def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     return tuple(out)
 
 
+def test_the_canary_judges_no_day_before_its_five_folds_need() -> None:
+    """O410: a canary line begins no earlier than its first fold year less the warm-up the rules
+    need (the folds rung's own YEARS), and each wave's first day is that one."""
+    assert date(END.year, 12, 31) > END
+    assert date(2019, 12, 20) == EARLIEST
+    assert _waves(9, EARLIEST)[0].day == EARLIEST
+
+
 def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -409,7 +423,7 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     known = replace(_figure(reproduce.Fill.CLOSE, *AT_CLOSE), line=sgln)
     monkeypatch.setattr(reproduce, "FIGURES", (*reproduce.FIGURES, known))
     monkeypatch.setattr(reproduce, "KNOWN", known.strategy)
-    book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
+    book = {VUSA: _waves(9, EARLIEST), ISF: _waves(10, EARLIEST + timedelta(200))}
     never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
     assert never.trades[-1].sold is None
     door = _door(book | {sgln: _bars()})  #: the known answer's line, never a cell of the set
