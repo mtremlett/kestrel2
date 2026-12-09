@@ -22,7 +22,7 @@ from desk.strategy import ARITHMETIC
 from lab import fast
 from lab.block_base import Block, Kind
 from lab.block_stops import WALKED_STOPS
-from lab.blocks import BLOCKS, SIZES, LogSlope, VolatilitySize
+from lab.blocks import BLOCKS, LogSlope
 from lab.spec import Spec
 
 
@@ -148,14 +148,8 @@ def test_block_fires_on_the_bars_its_definition_fixes(
 
 
 def test_every_block_has_its_kind_and_parameters_in_range() -> None:
-    spots = (*BLOCKS.values(), *SIZES.values())
-    assert {s.kind for s in spots} == set(Kind)
-    assert (
-        {s.kind for s in SIZES.values()}
-        == {Kind.SIZE}
-        == set(Kind) - {s.kind for s in BLOCKS.values()}
-    )
-    assert all(p.low < p.high for s in spots for p in s.params.values())
+    assert {s.kind for s in BLOCKS.values()} == set(Kind)
+    assert all(p.low < p.high for s in BLOCKS.values() for p in s.params.values())
 
 
 def _ran(*steps: Callable[[], object]) -> int:
@@ -194,23 +188,6 @@ def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
                     assert abs(got - walked) <= Decimal("1E-25"), (n, i)
                     assert (got > 0) == (walked > 0), (n, i)  # the sign the rule fires on
     assert len(set(cost.values())) == 1, cost  # a bar's work does not grow with the window
-
-
-def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
-    def size(n: int, closes: tuple[int, ...]) -> list[int]:
-        sizer, sized = VolatilitySize(n), []
-        for close in closes:
-            c = Decimal(close)
-            assert not sizer.see(Bar(date(2020, 1, 1), c, c, c, c, 1000), holding=False)
-            sized.append(sizer.shares(Decimal(1000)))
-        return sized
-
-    assert size(2, (100, 110, 99)) == [0, 0, 71]  # +10%, -10%: 1000 / (99 x 0.1414)
-    assert size(2, (50, 100, 110, 99)) == [0, 0, 14, 71]  # the oldest close drops out
-    with pytest.raises(ValueError, match="positive risk, price and volatility"):
-        size(2, (100, 100, 100))  # a line that never moved has no risk to size by
-    with pytest.raises(ValueError, match="two or more"):
-        VolatilitySize(1)
 
 
 def test_the_lab_takes_only_its_score_from_the_retiring_clenow_desk_module() -> None:
