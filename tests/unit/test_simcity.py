@@ -53,6 +53,7 @@ ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.7
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
+BRIEF = {x: [b for b in bars if b.day <= SESSIONS[30]] for x, bars in MARKET.items()}
 WORLD = simcity_world._Counted  #: a world's broker, kept for a test that puts another in its place
 
 

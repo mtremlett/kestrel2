@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import MARKET, NOW, RATES, ROOM, SHORT
+from test_simcity import BRIEF, MARKET, NOW, RATES, ROOM, SHORT
 
 from desk import (
     bars,
@@ -749,10 +749,10 @@ def _nights(
     tmp_path: Path,
     night: tuple[str, Callable[[Any, date], Any], Callable[[Any, date, Any], int]],
     broken: Callable[[Any, pytest.MonkeyPatch, Any], Any] = lambda _w, _m, record: record,
-    seeds: tuple[int, ...] = (1, 2, 3),
+    lives: tuple[simcity.Archive, tuple[int, ...]] = (SHORT, (1, 2, 3)),
 ) -> dict[int, bool]:
     """Each night's promise by the night met, its day lived then `broken`; every session kept."""
-    (title, incident, which), kept = night, dict[int, list[bool]]()
+    (title, incident, which), (market, seeds), kept = night, lives, dict[int, list[bool]]()
 
     def lived(life: Any, on: date) -> object:
         real, _ = life.live, life.kept.pop(title, None)
@@ -764,8 +764,8 @@ def _nights(
 
     monkeypatch.setattr(simcity, "EVENTS", ((title, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), SHORT, ROOM, RATES, NOW, seeds)
-    every = sorted({b.day for x in SHORT.values() for b in x if b.day > SHORT[YARDSTICK][0].day})
+    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), market, ROOM, RATES, NOW, seeds)
+    every = sorted({b.day for x in market.values() for b in x if b.day > market[YARDSTICK][0].day})
     assert all([r.day for r in day.records(home / "worlds" / str(s))] == every for s in seeds)
     return {met: all(each) for met, each in kept.items()}
 
@@ -784,17 +784,17 @@ def test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades(
     assert _nights(monkeypatch, tmp_path, night, blind) == {0: False, 1: False, 2: False}
 
 
-def test_a_cut_history_night_leaves_its_record_and_the_next_day_trades(
+def test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """4 Dec: a held line's history cut short is named once, its money untouched; the rest fill."""
-    night = STORE_FAULTED, one_line_store, lambda w, _on, _hurt: w.seed
-    assert _nights(monkeypatch, tmp_path, night) == {1: True, 2: True, 3: True}
-    for broken in (
-        lambda _w, _m, r: replace(r, stopped=1),
-        lambda _w, m, r: m.setattr(halt, "morning", lambda *_a: {}) or r,
-        lambda w, m, r: m.setattr(w.pretend, "holdings", tuple) or r,
-        lambda w, m, r: m.setattr(w.pretend, "resting_stops", lambda _zoo: {}) or r,
-        lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r,
+    """4 Dec: a held line cut short (even seeds) or gone from LINES is named once; the rest fill."""
+    night = STORE_FAULTED, one_line_store, lambda w, _on, _hurt: w.seed % 2
+    assert _nights(monkeypatch, tmp_path, night, lives=(BRIEF, (1, 2, 3))) == {0: True, 1: True}
+    for s, broken in (
+        (2, lambda _w, _m, r: replace(r, stopped=1)),
+        (3, lambda _w, m, r: m.setattr(halt, "morning", lambda *_a: {}) or r),
+        (2, lambda w, m, r: m.setattr(w.pretend, "holdings", tuple) or r),
+        (3, lambda w, m, r: m.setattr(w.pretend, "resting_stops", lambda _zoo: {}) or r),
+        (2, lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r),
     ):
-        assert _nights(monkeypatch, tmp_path, night, broken, (3,)) == {3: False}
+        assert _nights(monkeypatch, tmp_path, night, broken, (BRIEF, (s,))) == {s % 2: False}
