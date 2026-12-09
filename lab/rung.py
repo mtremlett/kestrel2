@@ -155,6 +155,22 @@ def judge(
 
     published.proven(record.key.cell.strategy)
     behind = reproduce.settled(record.key.cell.strategy, reproduced)  #: before anything is priced
+    try:
+        done = priced(record, bars, settings, rates)
+    except Declined as error:  #: the one place the sizing's refusal is judged: as REFUSED
+        return Verdict(
+            record.key.rung(__name__), orders.BROKER, (), None, Answer.FAULT, behind, str(error)
+        )
+    return verdict(record.key, done, reproduced)
+
+
+def priced(
+    record: Record, bars: Sequence[Bar], settings: Settings, rates: Rates
+) -> tuple[Priced, ...]:
+    """The record's trades whose buy filled, priced on the bars that made it as its rule's own
+    spec holds them (a rule with no spec row: next open); the sizing's refusal raised. Its rule's
+    publication is not asked: `judge` asks it, and only a study that gives no verdict reads this
+    (set GAP's controls, `lab/ladder_set_gap.py`)."""
     if cell.key(record.key.cell, bars) != record.key:
         raise ValueError(f"{record.key.cell}: these bars or this code did not make the record")
     read = cell.shown(record.key.cell, bars)
@@ -163,13 +179,7 @@ def judge(
     price = _PRICE[Holding.NEXT_OPEN if spec is None else spec.holding]
     done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
-        try:
-            priced = tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
-        except Declined as error:  #: the one place the sizing's refusal is judged: as REFUSED
-            return Verdict(
-                record.key.rung(__name__), orders.BROKER, (), None, Answer.FAULT, behind, str(error)
-            )
-        return verdict(record.key, priced, reproduced)
+        return tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
 
 
 def planted(priced: Sequence[Priced]) -> tuple[Decimal, ...]:

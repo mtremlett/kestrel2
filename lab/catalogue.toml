@@ -977,3 +977,20 @@ source = "QUARRY: row 101 of set-catalogue.md, the overnight baseline (R6 ON00, 
 [[overnight_baseline.cases]]
 bars = [[11, 9, 10], [12, 10, 11], [10, 8, 9]]
 wants = [1, 1, 1]
+
+# His same-day holding (set GAP, his 'Yes, card it' 29 Nov): the day beside row 101's night, sold
+# by its holding at the close of the day it was bought (lab/cell.py, lab/rung.py)
+[same_day_baseline]
+entry = "every_close"
+exit = "no_exit"
+stop = "no_stop"
+filter = "no_filter"
+holding = "same_day"
+source = "QUARRY: the same-day holding, row 101's twin for set GAP (his 29 Nov, O158): buy every eligible line at every next open, no filter at all, sold at that day's close"
+
+[same_day_baseline.params]
+
+# it wants every close it is shown: each is the next session's day of its own
+[[same_day_baseline.cases]]
+bars = [[11, 9, 10], [12, 10, 11], [10, 8, 9]]
+wants = [1, 1, 1]
