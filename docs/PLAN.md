@@ -1652,6 +1652,20 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a records folder with a ledger csv and his fall_release.txt backs up both, each verified against its hash, and the
       drill restores it. Model: sonnet.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
+- [ ] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
+      `running_notes._note` reads every note ever kept and rewrites the whole of `running.csv` through `book._write` for each new one,
+      and twelve places in the step call it. On his PC the record is 450 KB in 864 notes (9 Dec 18:06), swapped out whole each time while
+      the step's own readers hold it. Root: `_note` appends its one row, writing the header only when the file is new. The told-once rule (ONCE)
+      still reads the day's notes, and no note's words or order change. Gate, written first: with a record of 500 earlier notes, keeping one more
+      leaves the earlier bytes exactly as they were, never asks `book._write` (monkeypatched to raise), and `notes` reads all 501 in order. Model: sonnet.
+      {id: paper-running-notes-append; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_is_appended_and_the_record_before_it_is_never_rewritten}
+- [ ] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
+      `records_kept._copy` clears a stopped run's half-built `<stamp>.partial` with `shutil.rmtree(..., ignore_errors=True)`, so a leftover
+      that cannot be removed (a file held open on Windows) passes silently, and the copy then fails on `mkdir` with a FileExistsError that never says
+      why. Root: a leftover that exists is removed with errors raised, naming its path; none is a quiet start. Gate, written first: with a
+      leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
+      PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
+      {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
 
 ## Phase 4 — the ladder
 
