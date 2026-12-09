@@ -16,7 +16,7 @@ from lab.block_trend import SupertrendDown, SupertrendUp
 from lab.fast_bands import Params
 from lab.fast_oscillators import _rsi_over
 from lab.fast_parts import Fire, _ema, _under_ema
-from lab.grid import MARGIN, Bools, Floats, Prices, _carried, _late, _sure, _wilder
+from lab.grid import MARGIN, Bools, Floats, Prices, TooClose, _carried, _late, _sure, _wilder
 
 
 def _gap(p: Prices, n: int, slow: int) -> Floats:
@@ -100,12 +100,16 @@ def rsi_at_or_under(p: Prices, params: Params) -> Bools:
 
 def adx_over(p: Prices, params: Params) -> Bools:
     """Whether Wilder's `n`-bar average directional index is over `pct`, bar by bar: the
-    smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved."""
+    smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved. A
+    long flat run decays the smoothed moves past floating point's smallest number, where their
+    ratio is lost (the desk's exact smoothing keeps it): after a move, that is refused."""
     n, pct = int(params["n"]), int(params["pct"])
     rise, fall = np.diff(p.high), -np.diff(p.low)
     up = _wilder(np.where(rise > np.maximum(fall, 0), rise, 0), n)
     down = _wilder(np.where(fall > np.maximum(rise, 0), fall, 0), n)
     both = up + down
+    if (np.logical_or.accumulate(both > 0) & (both < np.finfo(np.float64).tiny)).any():
+        raise TooClose("the smoothed moves decayed past floating point after a move")
     spread = 100 * np.abs(up - down) / np.where(both == 0, 1, both)
     adx = _wilder(spread, n)
     return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
