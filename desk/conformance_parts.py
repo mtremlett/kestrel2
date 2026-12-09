@@ -230,13 +230,19 @@ def _gate(side: Side, run: Plan) -> str:
 
 def _restop(side: Side, run: Plan) -> str:
     """THE ZOO BUY'S STOP MOVED, on whichever side it rests (the zoo's own, or the desk's as at
-    IDTL), down a hundredth of its level: the line is held and stays stopped; else an error."""
+    IDTL), down a hundredth of its level: the same side still rests a stop on the line after
+    the move, else an error; then the share is sold."""
     symbol, broker = run.zoo.line.symbol, cast(Restopping, side.broker)
-    rests = [zoo for zoo, stops in enumerate(broker.sides()) if symbol in dict(stops)]
-    if not rests:
+
+    def resting() -> list[int]:  # the sides (0 the desk's, 1 the zoo's) that rest a stop on it
+        return [n for n, stops in enumerate(broker.sides()) if symbol in dict(stops)]
+
+    if not (before := resting()):
         raise ValueError(f"{run.zoo.order_id}: no stop rests on {symbol} to be moved")
     level = (run.zoo.stop * Decimal("0.99")).quantize(Decimal("0.01"))
-    broker.restop(symbol, level, bool(rests[0]))
+    broker.restop(symbol, level, bool(before[0]))
+    if resting() != before:
+        raise ValueError(f"{run.zoo.order_id}: the stop on {symbol} was lost in its move")
     return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
