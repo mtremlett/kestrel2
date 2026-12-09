@@ -592,6 +592,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
+- [ ] **The lab makes room: the FTSE review reader, which has no announcement to read, goes** (room card, Wed 9 Dec 20:xx; lab/ at 20,483 of 20,500, 10 riding, room 7; canon A1.3 no dead code; precedent rungs-bets-unread-go):
+      `lab/members_feed.py`'s `announced`, `review` and `fetch_review` join a FTSE review's announcement text to the page's two revisions
+      through `lab/members.py`'s `reconcile` (with `Disagreement` and `_named`), yet no desk or lab module calls any of them: the announcement
+      has no free source (the module's own `UNMEASURED`, R-DATA-72 "announcement reader open"), so they are reached only by tests, about 50
+      lines against the lab ceiling. Delete those six, the now-unused `Change` import, and the two tests that drive them
+      (`test_a_review_is_taken_when_its_announcement_and_the_page_agree_and_a_difference_is_named`,
+      `test_a_fetched_review_asks_for_the_day_before_and_the_day`, the review half of the planted-disagreement test), and reword the two
+      module docstrings to say the announcements have no reader. `drift`, `revision_url`, `fetch` and `page_members` stay, every nightly-line
+      test green and unedited. Git keeps the reader for the card that finds an announcement source. Record the options (keep it waiting for a
+      source, or delete it) and the reason in `docs/lanes/data.md`. Gate, written first: `lab.members_feed` defines no `review`, `fetch_review`
+      or `announced`, and `lab.members` no `reconcile` or `Disagreement`; it fails today. Acceptance: lab/ falls by about 50 lines. Model: haiku.
+      {id: data-review-reader-unfed-go; files: lab/members.py, lab/members_feed.py, tests/unit/test_lab_members.py, tests/unit/test_lab_members_feed.py, docs/lanes/data.md; check: tests/unit/test_lab_members_feed.py::test_the_nightly_line_is_the_feeds_one_door_and_no_unfed_review_reader_is_kept}
 
 ## Phase 2 — the money path, in simulation
 
