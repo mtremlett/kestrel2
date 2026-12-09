@@ -2679,7 +2679,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
       cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
       {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
-- [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
+- [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
       3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
       the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
