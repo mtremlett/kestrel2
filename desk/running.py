@@ -24,7 +24,8 @@ What a step owes, in this order, and only of a gateway that says it is ready:
   paper switch (ZOO_ON) the zoo's rules too, one share each, said to be a MACHINERY TEST,
   NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling).
 - THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD); a session the desk missed gets its own first.
+  (keeper.HELD) and the price store has readied the day (else it waits, he is told
+  once); a session the desk missed gets its own first.
 
 Then, whatever happened, he is told through the desk's one voice (desk/messenger.py): the
 morning and evening messages, a gateway to look at, his weekly login and each thing on the
@@ -87,6 +88,10 @@ UNDRILLED = (
 )
 ZOO_ON = "zoo-on-paper"  #: the one paper switch: this file in the desk's root turns the zoo on
 DOWN_MARK = "gateway_down"  #: the file at root holding when the Gateway was first found down
+NOT_READIED = (
+    "today's record waits: the price store has not readied the day yet, so the rounds run and "
+    "the record is made at the first step after it does: {}"
+)
 UNASKED = Known(State.UNWELL, gateway.UNWELL.format("the desk's knock on it failed"))
 
 
@@ -130,11 +135,13 @@ def down_since(root: Path, known: Known, now: datetime) -> datetime | None:
     return datetime.fromisoformat(mark.read_text())  # bounded: one timestamp, never grows
 
 
-def _owed(root: Path, now: datetime) -> list[date]:
+def _owed(desk: Desk, now: datetime) -> list[date]:
     """The sessions whose record is owed now, oldest first: each since the last record (with
     none yet, since the ledger's first fill, or today), today's only once every venue that
-    traded today has had its closes kept (keeper.HELD), or the price store's door refuses."""
-    kept, today = day.records(root), now.date()
+    traded today is past its auction and the price store's door serves it (desk.held): a
+    store not yet readied leaves the record owed, and he is told once what it lacks."""
+    root, today = desk.root, now.date()
+    kept = day.records(root)
     first = min((fill.day for fill in book.fills(root)), default=today)
     since = kept[-1].day if kept else min(first, today) - DAY
     traded = {on for venue in VENUES for on in venues.sessions(venue, since + DAY, today)}
@@ -143,6 +150,12 @@ def _owed(root: Path, now: datetime) -> list[date]:
         for venue in VENUES
         if venues.sessions(venue, today, today)
     )
+    if shut and today in traded:
+        try:
+            desk.held(today + DAY)
+        except keeper.Stale as unready:
+            _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(unready))
+            shut = False
     return [on for on in sorted(traded) if on < today or shut]
 
 
@@ -182,7 +195,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     root = desk.root
     due, owed, last = (
         rounds._pending(root, now, seen),
-        _owed(root, now),
+        _owed(desk, now),
         clearance.checks(root)[-1:],
     )
     checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
