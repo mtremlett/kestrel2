@@ -163,7 +163,7 @@ def test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars() -> None:
     from desk import gateway, venues  # noqa: PLC0415 - the clock's two homes set side by side
 
     assert not hasattr(gateway, "_uk")
-    assert gateway.uk_time is venues.uk_time
+    assert vars(gateway)["uk_time"] is venues.uk_time
 
 
 def test_the_gateways_uk_clock_changes_at_one_in_the_morning_utc_as_the_calendars() -> None:
@@ -175,4 +175,4 @@ def test_the_gateways_uk_clock_changes_at_one_in_the_morning_utc_as_the_calendar
         datetime(2026, 10, 25, 0, 30, tzinfo=UTC),  # before 01:00 UTC: still BST, 01:30
         datetime(2026, 10, 25, 1, 30, tzinfo=UTC),  # after: GMT, 01:30
     ):
-        assert gateway.uk_time(moment).utcoffset() == venues.uk_time(moment).utcoffset()
+        assert vars(gateway)["uk_time"](moment).utcoffset() == venues.uk_time(moment).utcoffset()
