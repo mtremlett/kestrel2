@@ -1,5 +1,6 @@
 """rung_ci - THE LADDER'S THIRD RUNG: is the mean gain of a rule's trades, after costs, clear
-of nothing by its whole confidence interval?
+of nothing by its whole confidence interval? The ladder reads it beyond the bills (`cleared`,
+R-MONEY-65): each trade's gain less what cash in bills earned over its days held.
 
 The interval is the mean plus and minus T_PASS standard errors (Wasserman, All of Statistics,
 6.3.2), the sample's own deviation estimating the spread. The rung answers on the whole interval,
@@ -37,9 +38,10 @@ trades were sized at, by the numpy that draws, and by each day's rate for a line
 
 FAILING FAIRLY (LAD-06). Where the first rung found too few trades, or none, the answer is the
 first rung's and nothing is drawn; days too few to fill BLOCKS blocks are THIN, never a fail.
-The draw is seeded by the cell's name, so a cell judged again is drawn the same. `RUNG.judge` is
-where it is called (decision e): a PASS of the interval stands only if the redrawn blocks pass
-too, else it is DOUBT, the interval holding nothing once the days' runs are kept.
+The draw is seeded by the cell's name, so a cell judged again is drawn the same. `RUNG.judge` and
+`RUNG.cleared` are where it is called (decision e): a PASS of the interval stands only if the
+redrawn blocks pass too, else it is DOUBT, the interval holding nothing once the days' runs are
+kept.
 """
 
 from __future__ import annotations
@@ -180,9 +182,24 @@ def bootstrap_key(record: Record, rates: Rates) -> str:
 
 
 def _drawn(first: rung.Verdict, bars: Sequence[Bar], rates: Rates) -> tuple[Answer, str]:
-    """The interval rung's answer, its PASS held to the block bootstrap's: a share of redrawn
-    histories above RATE that made nothing turns it to DOUBT."""
-    answer, words = _judged(first)
+    """The interval rung's answer on nothing, held to the block bootstrap's (`_held`)."""
+    return _held(_judged(first), first, bars, rates)
+
+
+def _cash(
+    first: rung.Verdict, bars: Sequence[Bar], rates: Rates, months: Rates
+) -> tuple[Answer, str]:
+    """RUNG 3 AS THE LADDER READS IT (R-RUNGS-67): the interval beyond the bills (`cleared`), held
+    to the block bootstrap's (`_held`), so a rule earning less than cash is never PASS."""
+    return _held(cleared(first, months), first, bars, rates)
+
+
+def _held(
+    said: tuple[Answer, str], first: rung.Verdict, bars: Sequence[Bar], rates: Rates
+) -> tuple[Answer, str]:
+    """An interval's PASS held to the block bootstrap's: a share of redrawn histories above RATE
+    that made nothing turns it to DOUBT."""
+    answer, words = said
     if answer is not Answer.PASS:
         return answer, words
     drawn = bootstrap(first, bars, rates)
@@ -193,4 +210,6 @@ def _drawn(first: rung.Verdict, bars: Sequence[Bar], rates: Rates) -> tuple[Answ
     return Answer.DOUBT, f"{words}; but {drawn.share:.3f} of redrawn runs of days made nothing"
 
 
-RUNG = Rung("ci", f"the mean gain is clear of nothing by {T_PASS} standard errors", _judged, _drawn)
+RUNG = Rung(
+    "ci", f"the mean gain is clear of the bills by {T_PASS} standard errors", _judged, _drawn, _cash
+)

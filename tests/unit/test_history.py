@@ -208,6 +208,17 @@ def test_a_run_asks_each_timeframe_over_one_conversation_and_not_in_a_round(
         history.run(asks, keep, DAY, datetime(2026, 11, 16, 8, 0, tzinfo=UTC))
 
 
+def test_a_pull_that_reaches_a_desk_round_asks_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(conversation(TAPE, EMPTY, NONE), print))
+    ticks = iter([0.0, 0.0, 600.0, 600.0, 600.0])  # begun, then ten minutes on: 08:05 is a round
+    kept: list[history.Ask] = []
+    keep = lambda line, frame, _: kept.append((line, frame))  # noqa: E731
+    asks = [(VUAG, "1d"), (VUAG, "1wk"), (IDTL, "1d")]
+    at = datetime(2026, 11, 16, 7, 55, tzinfo=UTC)
+    assert history.run(asks, keep, DAY, at, lambda _: None, clock=lambda: next(ticks)) == 1
+    assert kept == asks[:1]
+
+
 def test_a_pull_and_a_live_round_in_one_process_each_start_as_their_own_client(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

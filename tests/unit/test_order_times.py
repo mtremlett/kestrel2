@@ -101,3 +101,19 @@ def test_each_orders_first_fill_moment_is_read_back_from_the_kept_times(tmp_path
             times.note(event, SHARES if event == "fill" else "")
         times.keep(tmp_path, order_id)
     assert order_times.first_fills(tmp_path) == {"filled": T0 + timedelta(seconds=3)}
+
+
+def test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_one_named(
+    tmp_path: Path,
+) -> None:
+    stamps = iter(T0 + timedelta(seconds=s) for s in (0, 3, 9, 16, 17, 20))
+    for order_id, events in (
+        ("a", ("sent", "fill")),
+        ("b", ("sent", "fill", "fill")),
+        ("c", ("sent",)),
+    ):
+        times = order_times.Times(lambda: next(stamps), paper.DESK)
+        for event in events:
+            times.note(event)
+        times.keep(tmp_path, order_id)
+    assert order_times.waits(tmp_path) == ({"a": 3.0, "b": 7.0}, ("c",))

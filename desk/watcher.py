@@ -17,6 +17,8 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
+from desk import messenger
+from desk.messenger import Post
 from desk.supervisor import Held, _only
 
 WATCHER_NOTE = (
@@ -57,18 +59,20 @@ def watched(root: Path, now: datetime, say: Callable[[str, str], object]) -> boo
     return True
 
 
+def look(root: Path, now: datetime, post: Post) -> bool:
+    """ONE LOOK AT BOTH SILENCES: the supervisor gone (`watched`), and a daily message owed and
+    never delivered (`messenger.watch`, told once each). Given back: whether the supervisor is gone.
+    """
+    gone = watched(root, now, partial(messenger.send, root, now, post=post))
+    messenger.watch(root, now, post)
+    return gone
+
+
 def main(argv: Sequence[str], clock: Clock = _now) -> int:
     """THE COMMAND LINE (WATCHER_USAGE): one look; 1 when the supervisor is gone and he is told."""
     match argv:
         case [root]:
-            from desk import (
-                messenger,  # noqa: PLC0415 - the door is opened only for a look that tells
-            )
-
-            post, now = messenger.telegram(os.environ), clock()
-            return int(
-                watched(Path(root), now, partial(messenger.send, Path(root), now, post=post))
-            )
+            return int(look(Path(root), clock(), messenger.telegram(os.environ)))
         case _:
             raise SystemExit(WATCHER_USAGE)
 
