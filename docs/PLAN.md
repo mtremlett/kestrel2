@@ -2263,7 +2263,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       holding first: every holding but next-open is one trade per day the rule wants in. When it is ticked, this box
       starts from that branch, merged with main
       {id: holding-same-day; after: grid-same-day-nights; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close}
-- [ ] His own tickers, overnight against same-day (his 'Yes, card it' Sun 29 Nov 12:3x, O158): set GAP on his
+- [x] His own tickers, overnight against same-day (his 'Yes, card it' Sun 29 Nov 12:3x, O158): set GAP on his
       22 lines (3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG ICDU IUSU ICSU
       IESU PLTR, each the store holds), row 101's overnight baseline and the same-day holding judged on each, after
       costs, in-sample and out-of-sample side by side, by weekday and by ADX regime, its trial count kept. Research
