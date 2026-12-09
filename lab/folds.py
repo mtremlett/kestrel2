@@ -224,11 +224,12 @@ def pool(
         y: (_Stretch(None, date(y - 1, 12, 31)), _Stretch(date(y, 1, 1), date(y, 12, 31)))
         for y in range(first, last + 1)
     }
-    for (c, _), copies in groupby(cells, key=lambda line: (line[0], id(line[1]))):
-        same = [*copies]  #: a line pooled more than once is marked once a call (O410)
-        marked = _marks(c, same[0][1], settings, rates, reproduced)
-        for stretch in (s for two in folded.values() for s in two for _ in same):
-            stretch.add(*marked)  #: a line's marks at a time, summed into each year (O360)
+    for _, same in groupby(cells, key=lambda line: (line[0], id(line[1]))):
+        (c, bars), *copies = same  #: a line pooled more than once is marked once a call (O410)
+        marked = _marks(c, bars, settings, rates, reproduced)
+        for stretch in (s for two in folded.values() for s in two):
+            for _copy in range(1 + len(copies)):  #: summed into each year and let go (O360)
+                stretch.add(*marked)
 
     def year(y: int, inside: _Stretch, out: _Stretch) -> Year:
         lines, trades, t, mean = out.figures()
