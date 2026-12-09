@@ -240,7 +240,7 @@ class Paper:
             ):  #: the broker found it working, and cancelled it for the desk
                 report = _withdrawn(report, _wait(self._door))
             moved = sum(fill.quantity for fill in report.fills)
-            held, stops = on(paper.read(self._door), listed, self._door)
+            held, stops = on(account := paper.read(self._door), listed, self._door)
             if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
                 raise Unprotected(
                     f"{ref}: the broker's last word of it was {last}, its fills come to {moved} "
@@ -253,7 +253,7 @@ class Paper:
             raise
         finally:
             times.keep(self._root, ref)
-        self.settle(listed, held, stops, parts.due(before, held, moved, new))
+        self.settle(listed, held, stops, parts.due(before, self._own(account, listed), moved, new))
         if report.reason is None or not notices:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
@@ -304,10 +304,13 @@ class Paper:
             raise Refused(f"{order_id}: not sent, {where}")
         apart = {x.contract for x in self._listings.values() if isinstance(x, Listing)}
         apart.discard(listed.contract)  # another line of the desk's: its orders refuse it alone
+        theirs = [o for o in told.others if reports.stop_to_sell(o) and o.state in reports.HELD]
+        covering = theirs if isinstance(order, Order) else []  #: only a buy goes beside them
         shut = [
             o
             for o in told.unsettled + told.others
             if o.state not in OVER and o.contract not in apart
+            if not (o.client == str(self._other()) and o in covering)
         ]
         if idle := [f"{o.ref} ({o.state})" for o in shut]:
             raise Refused(
@@ -330,8 +333,19 @@ class Paper:
 
     def _putback(self, listed: Listing, stop: Stop) -> None:
         """Put a line under its stop again, for the shares the account now holds."""
-        held, stops = on(paper.read(self._door), listed, self._door)
-        self.settle(listed, held, stops, parts.due(stop, held, 0, None))
+        account = paper.read(self._door)
+        held, stops = on(account, listed, self._door)
+        self.settle(listed, held, stops, parts.due(stop, self._own(account, listed), 0, None))
+
+    def _own(self, account: paper.Account, listed: Listing) -> Decimal:
+        """The shares of a line this side's stop is due for: those held less what the other
+        side's resting stops already cover (paper.covered), never a stop over both."""
+        held = on(account, listed, self._door)[0]
+        return held - paper.covered(account, listed.contract, self._other(), reports.HELD)
+
+    def _other(self) -> int:
+        """The other side's client id: the zoo's, to the desk's door; the desk's, to the zoo's."""
+        return paper.DESK if self._door.client == paper.ZOO_CLIENT else paper.ZOO_CLIENT
 
     def settle(
         self, listed: Listing, held: Decimal, stops: Sequence[Resting], due: Stop | None

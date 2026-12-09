@@ -15,11 +15,15 @@ from test_placing import (
     BARE,
     BUY_IT,
     CANCEL_7,
+    CHILD,
     EMPTY,
     ENDED_7,
+    FILL,
+    FILLING,
     HELD,
     ID,
     RESTS,
+    SALE,
     _msg,
     _paper,
     _ready,
@@ -133,3 +137,26 @@ def test_a_stops_move_counts_the_other_sides_cover_through_paper_covered(
     _paper().restop("IITU", Decimal("33"))
     assert asked == [paper.ZOO_CLIENT]  #: the other side's cover is asked of paper.covered
     assert _msg(AT_STOP | {20: "3300.00", 1: "41", 17: "6"}) in sent  #: 26 held less 20
+
+
+def test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    zoo = _order(
+        "8",
+        "SELL STP 3600.0",
+        "20261113-zoo_rsi2-IITU-stop",
+        "PreSubmitted",
+        1,
+        str(paper.ZOO_CLIENT),
+    )
+    before = _account([_but(HELD, 14, "1")], *zoo)  #: the zoo holds one share under its own stop
+    after = _account([_but(HELD, 14, "27")], *CHILD, *zoo)  #: the desk bought 26 beside it
+    did = [[DONE, ("102",)], [BOUGHT, END]]
+    sent = _gateway(monkeypatch, [], before, FILLING, after, *did, after)
+    assert _paper(_ready(tmp_path)).place(BUY_IT).fills == (FILL,)
+    assert sent[6:] == [ACCOUNT]  #: the desk's stop for 26 stands: none for 27 is sent
+    sold = _gateway(monkeypatch, [], before)  #: a sale beside the zoo's stop is still refused
+    with pytest.raises(placing.Refused, match="open at the broker on IITU"):
+        _paper(_ready(tmp_path)).place(SALE)
+    assert sold == [b"", ACCOUNT]
