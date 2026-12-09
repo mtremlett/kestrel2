@@ -46,22 +46,20 @@ the one number the desk has already set beyond every day of its history
 (`desk/emergency.py`), and the line opens that far below its last close TIMES ITS LEVERAGE,
 read from the instrument master: a line of three times opens three tenths down, one of five
 times at half. It is tried on every night each judged trade was held, the shares sold at that
-open, as the desk sells everything in a black swan. Its cost is the night's own, below the
-capital the trade was given: what the shares were worth at the close, or what they cost if
-less, less what they brought at the open after the costs of a sale that slips as a stop's sale
-does. Open profit given back is not a loss of the capital given, and what the trade had lost
-before that night is not the gap's. The worst of those nights is what a black swan's night,
-in its market's terms, would take from this rule on this line. It is not the most a night can
-take: one company's shares have fallen further in a night than the whole market ever has, and those
+open, as the desk sells everything in a black swan. Its cost is the night's own, below the capital
+the trade was given: what the shares were worth at the close, or what they cost if less, less what
+they brought at the open after the costs of a sale that slips as a stop's sale does. What the trade
+had lost before that night is not the gap's. The worst of those nights is what a black swan's night,
+in its market's terms, would take from this rule on this line. It is not the most a night can take:
+one company's shares have fallen further in a night than the whole market ever has, and those
 nights are in the bars only where an episode holds them. On a line not in pounds the close is
 at the night's rate and the open at the morning's, so that night's own move of the currency
 is in the figure, as it would be in the money.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
 a part of the capital the strategy is given: one line's share, the capital over its holdings,
-the room the first rung sized its trades from (a whole position lost is past it, never within).
-`Stressed.judged` passes it at or under, fails it above, naming the scenario, the pounds and the
-limit. Nothing tested gives THIN, never a pass,
+the room the first rung sized its trades from. `Stressed.judged` passes it at or under, fails it
+above, naming the scenario, the pounds and the limit. Nothing tested gives THIN, never a pass,
 and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
 line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
 the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
