@@ -357,7 +357,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       run from 06:15 on 30 Nov (done in #2783; check moved to the test #2783 extended, coordinator 499). The held IBKR bar stays and no tolerance is loosened (pattern 13: a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
-- [ ] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
+- [x] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
       UK-listed twins an ISA can hold: VUAG (S&P 500), EQQQ (Nasdaq 100) and IDTL (US
       Treasuries 20+ years), each on the London venue; every line carries an ISA and
       retail-buyable flag; the "simply holding the market" yardstick re-pointed (UNI-09)
@@ -609,7 +609,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
       guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
       {id: data-stamp-duty-default; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
-- [ ] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
+- [x] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
       an ISA eligibility change on any line held or researched raises an alert (BIC-11)
       {id: data-lifecycle; files: desk/lifecycle.py, tests/unit/test_lifecycle.py; after: data-isa-twins; check: tests/unit/test_lifecycle.py::test_an_issuer_closure_on_a_held_line_raises_an_alert}
 - [x] Disk watched; old research files roll off by rule (OPS-07)
@@ -1186,7 +1186,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
   - [x] The zoo's sale sells the zoo's shares only: a zoo rule's or stop's sale of a line the desk also holds is sized
       from the zoo's side (`book.side`), never `held[symbol]`; the desk's shares and stop are untouched.
       {id: zoo-own-side-sale; after: zoo-own-side-counts; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share}
-  - [ ] The zoo's buy is judged on the zoo's holding: 'held already' for a zoo buy reads the zoo's own shares, so the
+  - [x] The zoo's buy is judged on the zoo's holding: 'held already' for a zoo buy reads the zoo's own shares, so the
       zoo buys a line the desk holds (one share, within its pounds, the one risk gate judging it).
       {id: zoo-own-side; after: zoo-own-side-sale; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding}
 - [x] The pretend broker: fills at the day's prices, rejects, partial fills, disconnection,
@@ -2951,10 +2951,14 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] P1 a fast engine for rows, vectorised in `lab/`, matching the desk's engine on the
         golden fixture (canon B2) or removed; indicators computed once per ticker and shared
         {id: rungs-fast-engine; files: lab/fast.py, tests/unit/test_lab_fast.py; after: rungs-blocks; check: tests/unit/test_lab_fast.py::test_the_fast_engine_matches_the_desk_on_the_golden_fixture}
-  - [ ] GC the grid chained onto each set: rows swept over their ranges and the research
+  - [x] GC the grid chained onto each set: rows swept over their ranges and the research
         universe, through the same tapes and rungs, the plateau's centre reported (canon B6)
         (waits on R-RUNGS-50: its session said so in #2636. GRID built the chain, #2617; the real ladder still refuses its variant names until a row's ranges have one home. Runner ops proposes re-pointing this box's check and files to the chain's own test and module, #2652; judging the variants on the real store waits on the EPON rerun, R-RUNGS-40)
-        {id: rungs-grid-chain; waits: R-RUNGS-50; files: lab/ladder_set_epon.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre}
+        (wait MET, coordinator Wed 9 Dec 01:xx: #2718 answered R-RUNGS-54, "same as R-RUNGS-50": one home for a row's
+        ranges, `rulebook.ranges`, which `lab/chain.py` sweeps and `rulebook.rule` resolves, so
+        'donchian_channel_breakout[entry.n=13,exit.n=13]' is a rule on main (`test_the_book_resolves_every_variant_the_chain_names`);
+        R-RUNGS-40 met 4 Dec and EPON landed (#3888). Both requests ticked in STATUS; the box is offered as it stands)
+        {id: rungs-grid-chain; files: lab/ladder_set_epon.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre}
 - [x] Each indicator known-answer tested against a published reference series (STR-14).
       Built: moving average, Bollinger deviation, Wilder smoothing (#145); true range, RSI gains
       and losses, channel (#154): five tables, 250 printed numbers; the tables now in lab/published_tables.py and the RSI held to cs-rsi.xls's 19 printed rows (#1640). Built: the band line held to StockCharts' printed Lower Band, 23 rows (#1707); every table also run while a rule is holding (#1749). Retired (coordinator 100, 22 Nov 23:0x): Supertrend's carried band and a fresh-low table, for which no free printed worked example was found; no paid data before profit (his 22 Nov), not a hard line. Supertrend stays held to its reference script's carried bands (lab/published.py, supertrend_10_3)
@@ -3078,7 +3082,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Met by #3339: `ladder_set_epon.GRID` (= `universe.RUSSELL`) is left out of `store`'s held lines, so EPON, its
       pre-flight and every set reading `store` see the lists EPON was judged ready on; grid-trawl-pass lifts it
       {id: rungs-epon-lines; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_epon.py::test_a_line_only_the_russell_list_holds_is_never_an_epon_cell}
-- [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
+- [x] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
       the one template, each with its author's source, instrument, period and published
       figure written down, so that reproduction can run (the old desk's never did, for want
@@ -3144,7 +3148,13 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       costs whole, daily bars only. Gate, written first: hand-worked prices; future-blind (the day-t decision
       identical without bars from t on) (chat 507, 8 Dec: its afters dropped: row 101 shares no file with it, and a new
       holding value leaves every row that names none, EPON's among them, unmoved)
-      {id: holding-same-day; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close}
+      WAITS ON GRID (coordinator, Wed 9 Dec 01:xx; its run RUNGS-20261208T152357 ended BLOCKED on `lab/cell.py`, GRID's):
+      the pricing is built on lane/rungs-1208-152350-s7 (429a7e5f, hand-worked prices, seen red first), but its blind
+      review refused it: `lab/cell.py` `_trades` pairs a same-day rule's turns as one long trade, so five days wanted
+      in a row would be priced as one, silently. R-RUNGS-72 asks GRID for the cell's half, named so it needs no new
+      holding first: every holding but next-open is one trade per day the rule wants in. When it is ticked, this box
+      starts from that branch, merged with main
+      {id: holding-same-day; waits: R-RUNGS-72; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close}
 - [ ] His own tickers, overnight against same-day (his 'Yes, card it' Sun 29 Nov 12:3x, O158): set GAP on his
       22 lines (3LGO IBIT VUAG IITU 5QQQ AI3 3SMH SOX4 SPCX MUSK NVDA 3NVD MU 2MU AMD 3AMD VHYG ICDU IUSU ICSU
       IESU PLTR, each the store holds), row 101's overnight baseline and the same-day holding judged on each, after
@@ -3251,9 +3261,18 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         STOCH_RSI_MEAN_REVERT, WILLIAMS_R_MEAN_REVERT and MFI_MEAN_REVERT. Gate: the seven rows parse and trade
         their cases
         {id: rungs-trawl-rows-revert; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-macd-cci; check: tests/unit/test_lab_catalogue.py::test_his_mean_revert_rows_trade_their_cases}
-  - [ ] TRAWL, his VWAP rows: VWAP_MEAN_REVERT (session, intraday spans only) and AVWAP_MEAN_REVERT (session, week,
-        swing high and low anchors). Gate: the rows parse and trade their cases, and a daily span is refused
+  - [x] TRAWL, his anchored VWAP rows on daily bars: AVWAP_MEAN_REVERT anchored to the week and to the last swing high
+        and low, with a sell when the close is back at or over the VWAP and his distance 0.2% to 2% (tried at 0.2%, 1%
+        and 2%). Gate: the rows parse and trade their cases.
+        RE-CUT (coordinator, Wed 9 Dec 01:xx; two endings, the last RUNGS-20261208T154049 BLOCKED on `lab/rulebook.py`,
+        GRID's): the session-anchored rows are intraday only, and every daily job reads the book's rows through the
+        rulebook, so they moved to the box below, which waits on GRID; these daily rows fit this box's files alone
         {id: rungs-trawl-rows-vwap; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/spec.py, tests/unit/test_lab_spec.py, lab/block_vwap.py, lab/fast_vwap.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_variants.py; after: rungs-trawl-block-vwap, rungs-trawl-rows-revert; check: tests/unit/test_lab_catalogue.py::test_his_vwap_rows_trade_their_cases}
+  - [ ] TRAWL, his session VWAP rows, intraday only: VWAP_MEAN_REVERT and AVWAP_MEAN_REVERT anchored to the session.
+        A row names its span, its rule declares that bar (`SpecRule.declared`), and a daily span is refused, so the
+        rulebook's one daily door (R-RUNGS-71) never hands it to a daily job. Gate: the rows trade their intraday cases
+        and a daily span is refused
+        {id: rungs-trawl-rows-vwap-session; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-rows-vwap; waits: R-RUNGS-71; check: tests/unit/test_lab_catalogue.py::test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused}
   - [x] TRAWL, a spec of 3 to 5 filters: a row may name `filters = [...]`, all of which must hold, so INDICATOR_COMBO
         is a row like any other. A single `filter` reads as before. Gate: a three-filter row buys only when all three hold
         {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
@@ -3375,6 +3394,15 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] The power study and the reproductions find SPY through `market.line_for`.
       {id: rungs-line-for-studies; after: rungs-line-for; files: lab/power.py, lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/market.py, lab/rung.py; check: tests/unit/test_lab_reproduce.py::test_the_reproduction_finds_spy_held_only_among_the_reference_lines}
   - [ ] The ladder's own tests hold with SPY and QQQ out of LINES (this box's gate, written first).
+      FREED (coordinator, Wed 9 Dec 01:xx; six endings, the last RUNGS-20261209T001054 BLOCKED on the EPON test file):
+      the code is done on its kept branch lane/rungs-1209-001040-s1 (`lab/ladder.py`'s market read through
+      `market.line_for`, inside the lane's wall since O403 R2, and this gate, seen red first; blind review APPROVE on the
+      diff). Its three ships were refused by one test alone, the real-desk EPON run
+      (`test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_rung_answer`): 211 and 228 s on the
+      loaded PC against BUDGET's 200 s ceiling, 75 s on GitHub (main run 48199261791), 86 s alone. Its file is this
+      box's, so this box cuts it, as the ceiling says ('cut it, never raise it'): the test asks each rule for a cell and
+      a first-rung answer, so judge it on less (a shorter planted span, say), every assertion kept, until it runs in
+      at most half its 86 s alone. Then commit the kept branch with the cut and ship; nothing else changes.
       {id: rungs-reference-lines; after: rungs-line-for-parts, rungs-line-for-sets, rungs-line-for-studies; files: tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_known_answer.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder.py::test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines}
 - [x] **A pre-registered family is charged only its own trials** (O231 (2), coordinator 545, 4 Dec; canon B6): a family
       of at most ten rules registered before any run is corrected for luck by its own trial count, never the whole
@@ -3469,7 +3497,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       and down both to pass, but breakout rules make no down-day trades (5,446 rows), against `lab/regime.py`'s own
       rule, which has no caller; its printed text contradicts its label (754 rows). One home (A1). Model: sonnet.
       {id: rungs-regime-one; files: lab/rung_regimes.py, lab/regime.py, lab/verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_regime.py; after: rungs-shuffle-thin, rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_regimes.py::test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days}
-- [ ] **The windows rung graded, never failed on a raw answer** (O314; rest of rungs-regime-one, #3458): `_cut_at`
+- [x] **The windows rung graded, never failed on a raw answer** (O314; rest of rungs-regime-one, #3458): `_cut_at`
       and `Regimes.answer` in `lab/rung_regimes.py` read the two halves' raw answers, so a true t=3 edge over 60 trades
       fails 192 of 300 runs; read them through `graded` (FAIL only at -2 standard errors). The golden noise row's
       "regimes" becomes DOUBT ("first window DOUBT, second DOUBT"); its plain-English reason in DECISIONS (B5).
@@ -3480,6 +3508,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rung, a test driving a one-window edge through `gates` in `tests/unit/test_lab_verdict.py`; #3477's branch is the start.
       RE-CUT (card factory, Tue 8 Dec; closed unlanded twice, #3477, #3563): its mechanism is rungs-declared-one-answer's,
       a real row never counting a declared rung's WEAK; this box goes after it, and #3563's branch then lands as it is.
+      FREED (coordinator, Wed 9 Dec 01:xx; its four endings, the last RUNGS-20261209T005318 BLOCKED on this file): #3563
+      went red on the churn guard alone (`lab/rung_regimes.py` fixed a third time in ten changes: #2278, #3458, this);
+      the ops PR "free the RUNGS lane after EPON" names the file in pattern 14 with its mechanism, so the guard passes.
+      Start from #3563's branch (lane/rungs-1207-223236-s7), merge main, title it `fix`; nothing else changes.
       {id: rungs-regime-graded; files: lab/rung_regimes.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_rung_golden.py, lab/verdict.py, tests/unit/test_lab_verdict.py, docs/DECISIONS.md; after: rungs-regime-one, rungs-declared-one-answer; check: tests/unit/test_lab_rung_regimes.py::test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail}
 - [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (O314, LAD-06; 4,475 rows). Model: haiku.
       {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}

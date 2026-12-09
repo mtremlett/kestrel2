@@ -107,9 +107,15 @@ def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
     both hold counts apart on each; shares held that no fill gives a side are the desk's. The gate
     counts a buy's holdings and room by it; a sale (its rule's, a stop's or go flat's) meets the
     whole book, so every share can be sold."""
-    own, shares = side_of(order_id), _holding(root)[1]
+    return own(root, held, side_of(order_id))
+
+
+def own(root: Path, held: Mapping[str, int], one: Side) -> dict[str, int]:
+    """Of the lines held, each one side's own shares (_hold); shares no fill gives a side are the
+    desk's (side)."""
+    shares = _holding(root)[1]
     unowned = {s: n - sum(shares[s, on] for on in Side) for s, n in held.items()}
-    mine = {s: shares[s, own] + (unowned[s] if own is Side.DESK else 0) for s in held}
+    mine = {s: shares[s, one] + (unowned[s] if one is Side.DESK else 0) for s in held}
     return {symbol: n for symbol, n in mine.items() if n > 0}
 
 

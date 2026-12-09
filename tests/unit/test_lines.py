@@ -123,7 +123,7 @@ def test_the_lines_record_what_a_second_source_confirmed() -> None:
     assert moves == {"2MU": 4, "5QQQ": 2, "SGLN": 1, "AAPL": 1, "NVDA": 2, "AMD": 2}
 
 
-def test_spy_and_qqq_are_read_as_reference_series_and_refused_as_traded_lines() -> None:
+def test_spy_and_qqq_are_price_references_never_traded_lines() -> None:
     assert {line.symbol for line in REFERENCE} == LEAVING
     traded = [require_traded(line) for line in LINES if line not in REFERENCE]
     assert traded and all(line.retail for line in traded), "a retail customer can buy each"

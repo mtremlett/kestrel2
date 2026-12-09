@@ -7,25 +7,38 @@ import importlib
 import operator
 import sys
 from collections import Counter
-from collections.abc import MutableMapping, Sequence
+from collections.abc import Callable, MutableMapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
 from itertools import accumulate
+from pathlib import Path
 from typing import cast
 
 import pytest
 from test_lab_rung import _walk
 
 import lab
-from desk import lines, venues
-from desk.lines import LINES
+from desk import keeper, lines, venues
+from desk.lines import LINES, Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
+from lab import (
+    cell,
+    ladder,
+    ladder_parts,
+    ladder_table,
+    published,
+    reproduce,
+    rung,
+    shiller,
+    trials,
+    verdict,
+)
 from lab.bills import RATE_LINE
 from lab.cell import Cell
+from lab.ladder_set_epon import EPON
 from lab.published import Case, Published
 from lab.published_epon import EPONYMOUS_PUBLISHED, TESTED
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
@@ -410,3 +423,44 @@ def test_the_reproduction_finds_spy_held_only_among_the_reference_lines(
         monkeypatch.setattr(lab, name, getattr(lab, name, None), raising=False)  #: restored
     assert spy == importlib.import_module("lab.power").BESIDE
     assert spy == importlib.import_module("lab.reproduce").FIGURES[0].line
+
+
+def test_the_epon_table_publishes_only_behind_connors_double_7_reproduced_on_spy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """EPON's verified known answer (chat 507, 8 Dec): Connors' Double 7 on SPY, his own figure,
+    made afresh from the set's own door, stands behind every EPON table; missed, or its bars not
+    held, the table is NOT PUBLISHED, each number named. A planted figure stands in for SPY."""
+    (known,) = (f for f in reproduce.FIGURES if f.strategy == reproduce.KNOWN)
+    assert (known.strategy, known.line.symbol) == ("connors_double_7", "SPY")
+    assert EPON.known and not ladder.FIRST.known  #: a set that names no known answer waits on none
+    met, missed = (_figure(fill, *AT_CLOSE) for fill in (Fill.CLOSE, Fill.NEXT_OPEN))
+    monkeypatch.setattr(reproduce, "KNOWN", met.strategy)
+    table = tmp_path / "ladder" / "sets" / "EPON.md"
+    (tmp_path / "ladder").mkdir()
+    for plan in (EPON, ladder.FIRST):  #: each set's register begun, its question asked
+        trials.start(register := tmp_path / "ladder" / f"{plan.stem}.trials.jsonl")
+        trials.ask(register, plan.question)
+
+    def _door(book: dict[Line, tuple[Bar, ...]]) -> Callable[[Line], Sequence[Bar]]:
+        def bars(line: Line) -> Sequence[Bar]:
+            if line not in book:
+                raise keeper.Stale(f"{line.symbol}: no bars are held")
+            return book[line]
+
+        return bars
+
+    for figure, book, shown in (
+        (met, {VUSA: _bars()}, True),
+        (missed, {VUSA: _bars()}, False),
+        (met, {}, False),
+    ):
+        monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+        judged = ((), [met.strategy], ())
+        said = ladder_table.publish(tmp_path, _door(book), {}, judged, "n", EPON, 1)
+        text = table.read_text("utf-8")
+        assert ("## NOT PUBLISHED" in text, "NOT PUBLISHED" in said) == (not shown,) * 2, said
+        assert ("- reproduced: the author's result, a planted author" in text) is shown
+    assert "NOT PUBLISHED: breakout_20_10 not reproduced: VUSA: no bars are held" in said
+    first = ladder_table.publish(tmp_path, _door({}), {}, judged, "n", ladder.FIRST, 1)
+    assert "NOT PUBLISHED" not in first  #: the first set publishes as it did

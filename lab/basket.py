@@ -59,7 +59,7 @@ from typing import Any
 from desk.command import CAPITAL
 from desk.lines import Line
 from desk.store import Bar
-from lab import deflated, ladder_parts, rung, verdict
+from lab import batch, deflated, ladder_parts, rung, verdict
 from lab.cell import Cell
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
 
@@ -164,7 +164,7 @@ def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
     return judge(*days(basket, against))
 
 
-NAME = ("BASKET", "all lines pooled")  #: the line and the venue of a basket's cell in the table
+NAME = ("BASKET", "all lines pooled")  #: the line and venue of a basket's cell, its window after
 PLATEAU = "plateau"  #: the plateau rung (L17), as `verdict.judge` names it on a line
 RETAIL = "retail"  #: the basket's own rung beside its market (`grade`, rung 12 of the map)
 NOT_SAID = "not judged on the basket: nothing goes forward without it"
@@ -261,7 +261,7 @@ def row(
         unrun["unwired"] = f"{ladder_parts.UNWIRED}: {modules}"
     return {
         "set": tag,
-        "cell": [rule, *NAME],
+        "cell": [rule, *NAME, *batch.row(basket.key.cell)[3:]],  #: a cell's shape, its window
         "trials": looks,
         "trades": len(basket.trades),
         "rungs": verdict.reported(rungs),

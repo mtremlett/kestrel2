@@ -17,10 +17,19 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 
 
-def _holders(root: Path) -> dict[str, str]:
-    """Each line's last buyer among the desk's strategies; a stranger's buy holds for none."""
-    buys = {f.symbol: strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
-    return {symbol: h for symbol, h in buys.items() if h != "stranger"}
+def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
+    """Each line one side holds (book.side, its own shares), by that side's last buy of it: the
+    rule holding it and the day it was bought, apart from any other side's holding of the line
+    (zoo-own-side); a stranger's buy holds for none."""
+    held = book.own(root, book.positions(root), side)
+    buys = {
+        f.symbol: f for f in book.fills(root) if f.quantity > 0 and book.side_of(f.order_id) is side
+    }
+    return {
+        s: (strategy_of(f.order_id), f.day)
+        for s, f in buys.items()
+        if s in held and strategy_of(f.order_id) != "stranger"
+    }
 
 
 def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
