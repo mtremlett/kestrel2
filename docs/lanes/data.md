@@ -794,3 +794,7 @@ The keeper keeps no record of a failed round. Options: (A) the hover asks the Ga
 ### 2026-12-09 — a resident `keeper --stream` holds the US trades (DATA, data-us-stream-keeper)
 
 Options: (A) one resident conversation, client 231, asking every US line's RTVolume and keeping ended minutes each minute (chosen; his "fix US trading first"); (B) a short call per line, which loses the trades between calls. The broker-silence item stays the coordinator's: it needs FAILURE_PATTERNS.md, outside every claim. Check: `test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id`.
+
+### 2026-12-09 — the lifecycle watch is a pure alert function (DATA, data-lifecycle)
+
+`desk/lifecycle.py`: a Notice (symbol, kind, day, source) on a held or researched line is one alert; others raise nothing. Options: (A) pure function over notices handed in (chosen: a vendor feed of notices is a boundary and a later box); (B) fetch issuer notices now (no free source named, refused). His standing "always go with recommended". data-quality-broker-silence stays held: it needs FAILURE_PATTERNS.md, outside the claim; the coordinator writes the pattern-15 twin line first.
