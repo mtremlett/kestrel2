@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import tomllib
 from dataclasses import astuple, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
@@ -152,6 +153,12 @@ def test_it_imports_no_broker_order_book_or_placing_module() -> None:
     assert not named & {"broker", "orders", "book", "placing", "paper", "desk.broker"}
     reached = {(n.module, a.name) for n in froms if n.module in DOORS for a in n.names}
     assert reached <= {("desk.orders", "atr")}, "of the order modules, the one ATR's figure alone"
+
+
+def test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo() -> None:
+    wall = tomllib.loads((Path(__file__).parents[2] / "manifest" / "rungs.toml").read_text("utf-8"))
+    line = wall["modules"]["lab/hand_signals.py"]
+    assert all(w in line for w in ("chosen rule", "hourly", "zoo")) and "daily only" not in line
 
 
 def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -> None:
