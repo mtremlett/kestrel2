@@ -781,7 +781,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       raises, never an empty answer. Gate, written first: a planted earnings day and an FOMC day both named,
       a plain day ()
       {id: data-events-calendar; files: desk/events.py, tests/unit/test_events.py; after: data-earnings-as-known; check: tests/unit/test_events.py::test_a_day_with_earnings_and_a_bank_decision_names_both_as_known_then}
-- [ ] **A canary bar compared across two sources before the open** (Phase 3 pre-flight, OPS-04, DQ-03; 804):
+- [x] **A canary bar compared across two sources before the open** (Phase 3 pre-flight, OPS-04, DQ-03; 804):
       `audit.canary(data, day)` sets each line the collector priced that day (`fact` kind `price`) beside the
       store's daily close at `store.AGREE`: all agree is green with its count, one apart is RED naming the line
       and both prices, no second opinion is UNKNOWN, never green (pattern 10). Gate, written first: a planted 3% gap
@@ -1978,7 +1978,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [ ] **The paper door reads a US line's every trade, read-only** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+- [x] **The paper door reads a US line's every trade, read-only** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
       first'; the first of three, DATA's data-us-stream-keeper and data-us-five-from-stream follow; PAPER's because
       `desk/paper.py` is PAPER's file): probes on paper port 4002, 8 Dec 20:4x-21:05, found the gateway's US history
       farm broken (2105 'ushmds broken', euhmds OK, so London works), AAPL's five-minute history timing out (162
