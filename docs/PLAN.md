@@ -1173,6 +1173,43 @@ day's trading and reconciliation are built, and any broker can stand behind them
       five-minute rule never trades on daily bars. The five and the zoo declare as before; nothing they trade moves.
       Gate, written first: a rule declaring five-minute bars is refused by `decide` with its name. Model: sonnet.
       {id: money-five-minute-bar; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine}
+- [ ] **An intraday buy is refused by the trend and market filters, as every daily buy is** (his 26 Nov ruling, R-RUNNER-544;
+      STATUS MONEY "open: intraday zoo buys (`desk/bar_rounds.py`, 5/15-minute)"): the desk's, the zoo's and the
+      incubation's daily buys all ask `trend.refusal`; `bar_rounds._order` asks only `day.refusal`, so a five-minute zoo
+      buy goes through on a line under its 200-day average, or while its venue's index line is. Root: `_order` asks
+      `trend.refusal` with the line's daily bars and the step's daily bars by symbol (`desk.held(today)`), after the
+      daily refusals and before sizing; sales untouched. Gate, written first: a zoo rule's intraday buy on a line whose
+      daily closes sit under their 200-day average is answered GATE naming the average, and nothing reaches the broker.
+      {id: money-intraday-trend-filters; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_on_a_line_under_its_200_day_average_is_refused_by_the_trend_filter}
+- [ ] **The book's heat counts each side's shares from its own newest buy and its own stop** (his 22 Nov ruling, zoo-own-side;
+      pattern 8): `day_money.heat` keys the newest buy by symbol across every side, so one zoo share bought after a desk
+      holding prices all the desk's shares at the zoo's buy and the zoo's stop. `restop._newest` already reads each
+      side's newest buy apart (`book.own`, `book.side_of`). Root: heat sums each side's own shares times its own fall
+      (buy price to that buy's kept stop, or its worst gap since), the per-side reading restop makes, never a second
+      one. Gate, written first: a desk holding of 100 shares bought at 10 with its stop at 9, beside a zoo share bought
+      later at 10.50 with its stop at 10.40, gives a heat of 100.10 pounds at a rate of 1, never 10.10.
+      {id: money-heat-each-side; files: desk/day_money.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_heat_counts_each_sides_shares_from_its_own_newest_buy_and_stop}
+- [ ] **The zoo's pounds count its lines at the zoo's own buy price, never the desk's** (his 22 Nov ruling, zoo-own-side;
+      pattern 8): `day_zoo._zoo_full` prices each zoo holding at `last`, the newest buy of that symbol by any side,
+      so a desk buy of a line the zoo holds moves the zoo's total and can refuse or pass a zoo buy wrongly. Root: the
+      price of a zoo holding is the zoo's own newest buy of it (`book.side_of(...) is book.Side.ZOO`). Gate, written
+      first: a zoo share bought at 10 beside a later desk buy of the same line at 500 counts 10 pounds in the zoo's
+      total, and the next zoo buy within ZOO_DAY's capital is sent.
+      {id: money-zoo-pounds-own-buys; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_the_zoos_pounds_count_its_lines_at_its_own_buy_price_never_the_desks}
+- [ ] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe):
+      `handpark.park` writes nothing when the symbol is already parked, so his hand park of a line the crash watch
+      parked is dropped without a word, and when the watch's `_unpark` releases its own row the line is bought again
+      though he parked it. Root: one row per (symbol, who); `park` keeps a row unless that same parker has it,
+      `release` takes back only the caller's rows, and `parked` names every parker's words of a symbol. Gate, written
+      first: parked by the watch, then by him, then released by the watch: still parked, with his words.
+      {id: money-park-each-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_both_release_it}
+- [ ] **The lines a side sold today are asked by its book side, one name for whose a fill is** (his 22 Nov ruling; pattern 8,
+      two homes for one fact): `day_send._sold`, `_sold_any` and `_sold_by` name sides by the strings "zoo", "inc"
+      and "desk" through `book.kind`, while the book's one type is `book.Side` (`book.side_of`), which `_holders` in the
+      same module already reads. Root: `_sold_by(root, day, *sides: book.Side)` compares `book.side_of(f.order_id)`;
+      `_sold` and `_sold_any` pass Sides; no string side is left in the module. Gate, written first: a zoo sale today
+      is named by `_sold_by(root, day, book.Side.ZOO)` and not by `_sold_by(root, day, book.Side.DESK)`.
+      {id: money-sold-by-side; files: desk/day_send.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_the_lines_a_side_sold_today_are_asked_by_its_book_side}
 
 ## Phase 3 — the money path, on paper
 
