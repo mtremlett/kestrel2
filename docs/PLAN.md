@@ -1131,7 +1131,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       killed. Gate, written first: a round hands `day.trade` exactly the names the KILLED file holds. The PR's Ticks: line
       names R-RUNGS-7 too. Opus build, A6 blind review (money path).
       {id: money-rounds-read-killed; files: desk/rounds.py, tests/unit/test_rounds_killed.py; check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names} Met by #3917 (card writer, 9 Dec 10:0x: its check passes on main)
-- [ ] **A held line missing from LINES never stops the day's record** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 20; money-incident-one-line-store's
+- [x] **A held line missing from LINES never stops the day's record** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 20; money-incident-one-line-store's
       23:35 run): the day's record (its worth, then its heat; the FX, interest and per-side parts read the same way) looks
       each held line up in LINES and raises on one that has left, so one line ends every line's record. The record names
       that line once, as a fault on its own row, and keeps every other figure; one place, never a patch per function
@@ -1248,7 +1248,52 @@ his PC with the desk's own client id (222), never 4001.
       Done: `python -m desk.supervisor install ROOT` makes both schtasks, each starting in the code folder (#2102, #2110). Remains: he runs it once from an administrator console on his PC (tasks run as that user, so KESTREL2_DATA and Telegram settings are seen)
       (plan steward, 27 Nov: his yes is recorded, after-first-light.md line 487, Sun 22 Nov 09:5x, "Yes, add it"; no question waits. The wait stays for his hand, not his answer: `schtasks /SC ONSTART` runs only from a console he opens as administrator (desk/supervisor.py:31), and no session may elevate or enter his password, hard line: credentials)
       (coordinator 320, 28 Nov: the supervisor is the desk's one scheduler, DECISIONS 28 Nov 'one owner of the desk's schedule'; once this box ticks, the runner's `daily.py` JOBS stand-in is retired, never before)
-      {id: paper-supervisor-windows; files: desk/supervisor.py, tests/unit/test_supervisor.py; waits: operator; check: tests/unit/test_supervisor.py::test_the_install_receipt_proves_both_tasks_started_at_boot}
+      {id: paper-supervisor-windows; files: desk/supervisor.py, tests/unit/test_supervisor.py; waits: operator; after: paper-supervisor-revives, paper-supervisor-job-keys; check: tests/unit/test_supervisor.py::test_the_install_receipt_proves_both_tasks_started_at_boot}
+- [ ] **Two steps never run at once, whoever starts them** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x "We must always
+      be able to trade"; pattern 8: today the step's one-at-a-time lock is held by the supervisor's `work`, not the step):
+      `python -m desk.running` takes the desk root's step lock itself, for its whole life, so a step the runner starts
+      while the supervisor's step runs (the hand-over from one scheduler to the other) leaves at once, sends nothing and
+      ends with a code that says another step is running. This is what lets the supervisor take the trading clock while
+      the runner's stand-in still runs, with no gap and no double round. Gate, written first: a second step started
+      beside a running one sends no order and says why. Model: opus (the money path; A6 blind review).
+      {id: paper-step-one-lock; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_second_step_beside_a_running_one_sends_nothing_and_says_why}
+- [ ] **A long job never delays the step** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; pattern 20): `supervisor.attend`
+      runs each due job to its end, one after another, so a job of hours (the US stream keeper, 6 h 45 m) would hold the
+      step for its whole life. Each due job is started in its own process and not waited on; a look only starts what is
+      due and keeps the receipt of each run that has ended; one of each job at a time stays the system's lock. Gate,
+      written first: with a job that runs for an hour started, the step is still started at each five minutes, each
+      with its receipt. Model: opus.
+      {id: paper-supervisor-side-by-side; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-step-one-lock; check: tests/unit/test_supervisor.py::test_a_long_job_never_delays_the_step}
+- [ ] **The desk trades only the code the deployer named** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; pattern 8: two homes
+      for "which code trades", the runner's GO-rehearsed commit and the supervisor's own `git pull` of main): the supervisor
+      never pulls main. At its safe point (every job's lock held) it reads one file in the desk's root naming a commit, the
+      deploy, and moves its code folder to that commit; a deploy it cannot reach, or none, is a receipt of the job "update"
+      and the code it runs stays. The deployer (the runner, after a GO rehearsal) only writes that file; it starts no
+      round. Gate, written first: a merge on main that no deploy names never reaches the code folder, and a named one does
+      at the next safe point. Model: opus.
+      {id: paper-supervisor-deployed; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-supervisor-side-by-side; check: tests/unit/test_supervisor.py::test_the_code_moves_only_to_the_commit_the_deploy_names}
+- [ ] **The supervisor holds the whole trading clock** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; today the runner's
+      job clock starts the pre-flight and the keepers, so a runner restart paused the desk 07:50-08:24 and 12:22-12:34):
+      the supervisor's register (`supervisor.JOBS`) holds every job a trading day needs, each with its days, its hours on
+      the London clock (the desk's one calendar: summer time moves none of them) and its limit: the step, the morning's
+      pre-flight, the keeper, the live keeper, the US stream keeper and the evening roll, as the runner runs them today.
+      Health and the hourly `tell` read them from the same register. Gate, written first: a weekday in summer time and
+      one in winter time each start the pre-flight once at 07:15 London and the step every five minutes in its hours.
+      Model: opus.
+      {id: paper-supervisor-trading-jobs; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-supervisor-side-by-side; check: tests/unit/test_supervisor.py::test_every_job_a_trading_day_needs_runs_on_the_london_clock}
+- [ ] **A job is given only the desk's own keys** (coordinator cards, Wed 9 Dec 13:1x; canon A4, no secrets; his Windows
+      environment holds the Trading 212 and OpenAI keys and a mail password, which the runner strips today): each job's
+      process gets an environment with the desk's data folder and only the keys its job names (the phone's pair for the
+      step and the pre-flight, the mail keys where set), never any other key of his. Gate, written first: with a
+      Trading 212 key in the supervisor's own environment, no job's process can read it, and the step reads the phone's
+      pair. Model: opus.
+      {id: paper-supervisor-job-keys; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-supervisor-trading-jobs; check: tests/unit/test_supervisor.py::test_a_jobs_process_is_given_only_the_keys_its_job_names}
+- [ ] **A supervisor that left is back within a minute** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x): it leaves when its
+      own file changed and on an error of its own, and only Windows starts it, at boot. `install` makes its task run every
+      minute as well as at boot; the supervisor's lock turns a second one away at once, so the desk is never left with
+      none for more than a minute. Gate, written first: the install's supervisor task repeats each minute and a second
+      supervisor started beside a live one leaves without a receipt. Model: sonnet.
+      {id: paper-supervisor-revives; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-supervisor-deployed; check: tests/unit/test_supervisor.py::test_the_supervisor_task_repeats_each_minute_and_a_second_leaves_at_once}
 - [x] The running process always on main's latest code, and a money-path change reaching
       it only at a safe point, never mid-send (OPS-05, OPS-16) (#752: the supervisor pulls main fast-forward only between runs with every job's lock held; a failed pull is a receipt and the old code runs on; remains: Windows starting the supervisor)
       {id: paper-on-main; files: desk/supervisor.py, tests/unit/test_supervisor.py}
@@ -1498,7 +1543,7 @@ his PC with the desk's own client id (222), never 4001.
       filled named as such, never given a time; FILL_SECONDS is set from it by a later card. Gate, written first: a
       record of two filled orders and one unfilled gives the two waits and names the third unfilled. Model: sonnet.
       {id: paper-order-waits-measured; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_one_named}
-- [ ] **A moved desk holding is said by one function** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS PAPER found,
+- [x] **A moved desk holding is said by one function** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS PAPER found,
       not fixed: `tape.moved` is unused): `conformance_tape.moved` copies `conformance._moved` word for word but reads
       the account through no door, and nothing calls it. It goes; `conformance._moved` stays the one home. Gate, written
       first: the tape has no `moved`. Model: haiku.
@@ -2355,7 +2400,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `INCUBATE`, one strategy name a line, whole or not at all; money-rounds-read-killed reads it. Running it each round
       is runner ops'. Gate, written first: a candidate past its fall is the one name the file holds. Model: opus.
       {id: rungs-killed-file; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_killed_candidate_is_the_one_name_the_killed_file_holds}
-- [ ] **Rung 3 clears only a rule that beats the bills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-67, R-MONEY-65, BIC-03; a relaxed-logic item):
+- [x] **Rung 3 clears only a rule that beats the bills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-67, R-MONEY-65, BIC-03; a relaxed-logic item):
       `rung_ci.cleared` reads the interval on what each trade made beyond the bills over its days held, but no verdict
       calls it, so a rule earning less than cash can PASS rung 3. The verdict reads rung 3 through `cleared` with the
       bills months (the USBILL line, R-RUNGS-68); a cell with no bills month is a named gap, never a pass. Gate, written
@@ -2373,12 +2418,41 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       last, only for a cell no other rung has failed; every verdict's answer is unchanged (the golden run holds). Gate,
       written first: a cell failing the stress rung asks no plateau and keeps its FAIL. Model: opus (the ladder).
       {id: rungs-plateau-only-passers; after: rungs-cash-hurdle-wired; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_failing_a_later_rung_asks_no_plateau}
-- [ ] **His three stops are building blocks a catalogue row can name** (his backtest spec of 29 Nov, the TRAWL; STATUS RUNGS found, not fixed, Blocks: "the stops are not yet in BLOCKS"): `lab/block_stops.py`'s `WALKED_STOPS` (fixed_stop, support_trail, atr_ratchet), each held to its known bar by rungs-trawl-block-stops, are not in `lab.blocks.BLOCKS`, so no row can name one and his stop rows cannot be written. BLOCKS takes them in, and the fast engine judges a row with a walked stop bar by bar through `SpecRule`, as it already does for Darvas (the level depends on the position held). The fast-engine coverage test lists them among the blocks that need a position. Gate, written first: a row naming `highest_high` and `fixed_stop` parses, trades its hand-worked case, and the fast engine agrees with the desk on it. Model: sonnet.
+- [x] **His three stops are building blocks a catalogue row can name** (his backtest spec of 29 Nov, the TRAWL; STATUS RUNGS found, not fixed, Blocks: "the stops are not yet in BLOCKS"): `lab/block_stops.py`'s `WALKED_STOPS` (fixed_stop, support_trail, atr_ratchet), each held to its known bar by rungs-trawl-block-stops, are not in `lab.blocks.BLOCKS`, so no row can name one and his stop rows cannot be written. BLOCKS takes them in, and the fast engine judges a row with a walked stop bar by bar through `SpecRule`, as it already does for Darvas (the level depends on the position held). The fast-engine coverage test lists them among the blocks that need a position. Gate, written first: a row naming `highest_high` and `fixed_stop` parses, trades its hand-worked case, and the fast engine agrees with the desk on it. Model: sonnet.
       {id: rungs-stops-in-blocks; files: lab/blocks.py, lab/fast.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_blocks.py::test_his_three_stops_are_blocks_a_catalogue_row_can_name}
 - [x] **The fast ADX hands a long flat run to the desk, never misfires** (B2: a second engine matches the desk or is refused; STATUS RUNGS found, not fixed, Blocks: "the fast ADX can lose its ratio to underflow"): `lab/fast_trend.py` `adx_over` smooths the up and down moves in floating point, which decays to nothing after about a thousand flat bars, while the desk's exact smoothing keeps their ratio. Seen on main, 9 Dec: n 2, pct 20, seven moving bars then 1,300 flat ones, and desk and fast disagree at bars 1,082-1,084 with no TooClose. Where the smoothed moves have underflowed after a move was seen, the fast ADX raises `TooClose` so the desk decides; every known answer is kept. Gate, written first: that series, through the fast engine, matches the desk bar for bar or is refused. Model: sonnet.
       {id: rungs-fast-adx-flat-run; files: lab/fast_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses}
-- [ ] **The wall says what his hand signals tell** (R-RUNGS-59, opened 4 Dec 12:30 UK, #3089; A4: the manifest names the one thing each module owns): `manifest/rungs.toml`'s line for `lab/hand_signals.py` still says "his three trend rules, daily only", but the module now tells each line's chosen rule on daily and hourly bars and the zoo's daily rules. That one line is corrected, a module line edited in place as the lane wall allows. Gate, written first: a test reads the manifest's line for `lab/hand_signals.py` and finds the chosen rule, hourly bars and the zoo named, and "daily only" gone. Model: haiku.
+- [x] **The wall says what his hand signals tell** (R-RUNGS-59, opened 4 Dec 12:30 UK, #3089; A4: the manifest names the one thing each module owns): `manifest/rungs.toml`'s line for `lab/hand_signals.py` still says "his three trend rules, daily only", but the module now tells each line's chosen rule on daily and hourly bars and the zoo's daily rules. That one line is corrected, a module line edited in place as the lane wall allows. Gate, written first: a test reads the manifest's line for `lab/hand_signals.py` and finds the chosen rule, hourly bars and the zoo named, and "daily only" gone. Model: haiku.
       {id: rungs-hand-signals-wall-line; files: manifest/rungs.toml, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo}
+- [ ] **The first rung's pricing has a module of its own** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; A4 one owner per
+      concept; RUNGS cards queue on `lab/rung.py`: cash-hurdle, then holding-same-day): `lab/rung.py` holds two concepts, a
+      trade priced at the desk's fills under each holding model (`Priced`, `rate`, the next-open and overnight pricing)
+      and the judgment against chance with the rung registry. The pricing moves, unchanged, to `lab/priced.py` (never a
+      `rung_` name: `rung.found` reads those as rungs); its callers import it from there, with no copy or re-export left in
+      `lab/rung.py`; GRID's modules read only `Rates`, `Verdict`, `Answer` and `judge`, which stay, so no GRID file changes. A
+      pure move: every known answer and golden verdict holds, and lab/ lines stay at or under main's (the
+      new module's docstring is the paragraph moved, its imports paid by the ones `lab/rung.py` no longer needs). Kept
+      cells are judged again once, as any edit of `lab/rung.py` does. Gate, written first: the pricing is defined in
+      `lab/priced.py` alone and `lab/rung.py` defines none of it. Model: sonnet.
+      {id: rungs-split-rung; files: lab/rung.py, lab/priced.py, manifest/rungs.toml, lab/basket.py, lab/bets.py, lab/calibration.py, lab/folds.py, lab/holding.py, lab/intraday.py, lab/ladder_preflight.py, lab/market.py, lab/rung_costs.py, lab/rung_cpcv.py, lab/rung_regimes.py, lab/scalping.py, lab/stop_rules.py, lab/stress.py, tests/unit/test_lab_*.py; after: holding-same-day; check: tests/unit/test_lab_rung.py::test_the_first_rungs_pricing_has_one_home_outside_the_rung}
+- [ ] **What a row says of time has a module of its own** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; A4; RUNGS cards
+      queue on `lab/spec.py`: holding-same-day, then rungs-trawl-rows-vwap-session): `lab/spec.py` parses a row, ranges its
+      settings and runs it, and also owns how a row holds its trade (`Holding`) and which bars it decides on (`Reads`,
+      `ratio_bars`), the two parts each new holding or bar kind changes. Those move, unchanged, to `lab/spec_time.py`;
+      `Spec.parse` reads them from there and RUNGS's callers import them from there, no copy left; GRID's `lab/cell.py`
+      keeps `from lab.spec import Holding, Reads`, which `lab/spec.py` names as explicit exports, as `ladder.rungs_built`
+      is (the lane wall keeps GRID's file out of this box). A pure move: every known
+      answer holds and lab/ lines stay at or under main's. Gate, written first: `Holding` and `Reads` are defined in
+      `lab/spec_time.py` alone. Model: sonnet.
+      {id: rungs-split-spec; files: lab/spec.py, lab/spec_time.py, manifest/rungs.toml, lab/hand_choice.py, lab/ladder_epon.py, lab/rung.py, tests/unit/test_lab_*.py; after: holding-same-day; check: tests/unit/test_lab_spec.py::test_a_rows_holding_and_reads_have_one_home_outside_the_spec}
+- [ ] **A cell's row has a module of its own** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x; A4; patterns 14 and 18:
+      `lab/ladder.py` took the cash hurdle's months, the pound's gap and each new key part in turn): `lab/ladder.py` holds
+      the first set's plan, the run over its cells and the command, and also a cell's row: its key from everything it
+      read, kept, judged, or refused with its reason (`_one` and what only it calls). The row moves, unchanged, to
+      `lab/ladder_row.py`; the run calls it there, no copy left. A pure move: every set's known answers and the golden run
+      hold and lab/ lines stay at or under main's. Gate, written first: the row's key is built in `lab/ladder_row.py`
+      alone and `lab/ladder.py` builds none. Model: sonnet.
+      {id: rungs-split-ladder; files: lab/ladder.py, lab/ladder_row.py, manifest/rungs.toml, lab/ladder_pool.py, lab/power.py, tests/unit/test_lab_ladder*.py; check: tests/unit/test_lab_ladder.py::test_a_cells_row_is_built_in_its_own_module_and_the_ladder_builds_none}
 
 ## Phase 5 — the edge
 
@@ -2516,6 +2590,17 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   Not a lane card (coordinator 803, 7 Dec 21:2x): its files are guards, which no lane may change; DATA ended BLOCKED on
   tests/guards/test_o231_register.py twice. An operator seat builds it (O353), check:
   tests/guards/test_o231_register.py::test_every_o231_item_names_its_box_or_g_row
+- [ ] **A change to the plan alone runs only the fast check** (coordinator cards, Wed 9 Dec 13:1x, his 13:0x "We must always
+  be able to trade"; build speed, O231's kind; tightening: no step is dropped from any change that touches code): a
+  `docs(plan)` pull request waits about 10 minutes for the unit, types and scenes steps on GitHub though it changes no
+  line they read. `python check.py --only <step>` reads the change's paths against its base once; when every one is
+  under `docs/`, the unit, types and scenes steps pass at once saying "docs only: nothing of theirs changed", while
+  format, lint and the guards (the plan's own guards among them) run in full. A change with any path outside `docs/`,
+  and every push to main, runs every step as today; the required check stays the one aggregate. Gate, written first:
+  a change of `docs/PLAN.md` alone runs only format, lint and the guards, and the same change with one `desk/` file
+  runs every step. Not a lane card: its files are guards (`check.py`, `.github/workflows/check.yml`,
+  `tests/guards/test_workflow.py`), which no lane may change. An operator seat builds it (O353), check:
+  tests/guards/test_workflow.py::test_a_change_to_docs_alone_runs_only_the_fast_steps
 - [ ] **A lane ships in one command** (O352, his 'I need commits to be easy'): `python check.py --ship "<title>"`
   runs `--changed`, refuses red, commits only the paths changed against origin/main, refuses any path outside
   the session's Claim, pushes with its errors shown, and opens the PR with its Claim line and the `train`
