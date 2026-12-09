@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from desk.lines import Line
+from desk.spans import DAILY
 from desk.store import Bar
 from lab import cell, universe
 from lab.cell import Cell, Key, Record, Trade
@@ -139,9 +140,16 @@ def _load(row: dict[str, Any]) -> tuple[int, tuple[Trade, ...]]:
 
 
 def row(todo: Cell) -> list[str]:
-    """A cell as the journal names it: its strategy, its line by symbol and venue, its window."""
+    """A cell as the journal names it: its strategy, its line by symbol and venue, its window,
+    and its timeframe when not daily (so every daily row keeps its name)."""
     line, window = todo.line, [todo.start.isoformat(), todo.end.isoformat()]
-    return [todo.strategy, line.symbol, line.venue, *window]
+    return [
+        todo.strategy,
+        line.symbol,
+        line.venue,
+        *window,
+        *([] if todo.span == DAILY else [todo.span]),
+    ]
 
 
 def _day(day: date | None) -> str | None:

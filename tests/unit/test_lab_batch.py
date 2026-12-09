@@ -165,6 +165,24 @@ def test_the_resume_holds_only_records_the_loaded_code_can_reuse(tmp_path: Path)
     assert _lines(journal)[0] == old, "the journal itself is untouched"
 
 
+def test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows(tmp_path: Path) -> None:
+    hourly = Cell(HELD.strategy, HELD.line, HELD.start, HELD.end, span="1h")
+    journal = tmp_path / "journal"
+    batch.run((HELD, hourly), _reader(), journal)
+    kept = batch.rows(journal)
+    assert len(kept) == 2 and kept[0]["cell"] != kept[1]["cell"]
+    assert batch.row(HELD) == [
+        HELD.strategy,
+        "AAPL",
+        HELD.line.venue,
+        *map(str, (HELD.start, HELD.end)),
+    ]
+    assert [batch.record(c, r).key.cell for c, r in zip((HELD, hourly), kept, strict=True)] == [
+        HELD,
+        hourly,
+    ]
+
+
 def test_a_journal_row_reads_back_as_the_record_its_cell_ran(tmp_path: Path) -> None:
     journal = tmp_path / "journal"
     ran = batch.run((HELD,), _reader(), journal)[0]
