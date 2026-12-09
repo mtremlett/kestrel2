@@ -2055,6 +2055,42 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **A line's memo goes when its bars grow, prices and hash alike** (card writer, Wed 9 Dec 20:3x; pattern 8, two homes for
+      one rule; pattern 26's memo): `cell._version` checks the bars object and its length before reusing the hash, but
+      `cell._prices` (lab/cell.py:293) checks only the object and the end. So if the same bars list grows by a bar inside
+      the window, the record has a fresh hash but trades on the old prices. Root: one memo keyed by the bars object, its
+      length and the end holds both the digest and the `grid.Prices`, and `_PRICED` goes. Gate, written first: a bars list
+      that grows by one bar inside a cell's window gives the record a fresh run gives. Model: sonnet.
+      {id: grid-cell-one-memo; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_grown_bars_list_gives_the_record_a_fresh_run_gives}
+- [ ] **A line whose settings all failed is named as failed, never as no plateau** (card writer, Wed 9 Dec 20:3x; pattern
+      10, the silent failure): `transfer.study` (lab/transfer.py:140) drops each setting whose cell failed, and a line with
+      none left counts as `bare`, the same as one that showed no plateau, so faults read as a research finding and their
+      words are lost. Root: such a line gives one row naming its first failure (answer None, the refusal its words),
+      counted apart in `Study` and in `counts`. Gate, written first: a family whose every setting fails on one line gives
+      that line a row naming the failure, and `bare` counts 0. Model: sonnet.
+      {id: grid-transfer-names-failed-line; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_line_whose_settings_all_failed_is_named_never_bare}
+- [ ] **Two passes never run at once, each under its own ceiling** (card writer, Wed 9 Dec 20:3x; lane objective: a pass can
+      never take the PC down; canon B1-style refusal by name): the week holds `sweep.alone(kept)` and the trawl its own
+      folder's lock, so the two can run together, each allowed 95% of memory, and the first to end marks the one shared flag
+      not busy while the other still runs. Root, in `tune.run` (lab/tune.py:188), before the try: a flag that is busy and
+      younger than twice REFRESH refuses the new pass, naming that flag's time, and leaves the flag as it was. The session
+      records the decision in the grid part of DECISIONS. Gate, written first: a flag busy 5 minutes ago refuses the pass by
+      name, runs no work and leaves the flag busy; a flag 25 minutes old still lets the pass run. Model: sonnet.
+      {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_is_refused_by_name_while_another_holds_the_flag}
+- [ ] **A row its order rules leave empty is refused by name, never planned as nothing** (card writer, Wed 9 Dec 20:3x;
+      pattern 10; LAD-13, never cut silently): `presets.settings` (lab/presets.py:68) filters the preset's values through
+      `spec.ordered` and returns an empty tuple when none is kept, so the trawl plans no cell and no trial of that row and
+      nobody is told. Root: `settings` refuses a row with no setting left, naming the row and the preset, as it refuses a row
+      over the budget. Gate, written first: a row whose order rule rejects every kept value is refused naming the row.
+      Model: haiku.
+      {id: grid-presets-refuses-empty-row; files: lab/presets.py, tests/unit/test_lab_presets.py; check: tests/unit/test_lab_presets.py::test_a_row_its_order_rules_leave_empty_is_refused_by_name}
+- [ ] **The board never judges a cell kept under other code** (card writer, Wed 9 Dec 20:3x; pattern 8, the batch's resume
+      already keeps only `cell.LOADED` rows; pattern 20): `trawl_board.laid` (lab/trawl_board.py:97) takes each cell's last
+      journal row whatever code wrote it. An older row is judged as today's, and a surface mixing two codes makes
+      `plateau.choose` raise, which stops the whole board. Root: `laid` names a cell whose last row was written by another
+      code as failed ("kept under code <short id>, not run by this code") and lays no verdict for it. Gate, written first: a
+      journal whose cell's last row carries another code lays nothing for it and names it in `failed`. Model: sonnet.
+      {id: grid-board-old-code-failed; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_failed_never_judged}
 
 ### The rungs lane's book
 
