@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import random
@@ -13,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from desk import messenger
+from desk import bars, messenger
 from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import (
@@ -27,6 +28,7 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
+    ladder_set_gap,
     ladder_set_lev,
     ladder_set_var,
     ladder_sets,
@@ -39,6 +41,7 @@ from lab import (
     scalping,
     transfer,
     trials,
+    universe,
     variants,
     verdict,
 )
@@ -551,3 +554,36 @@ def test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_unc
     assert capsys.readouterr().out == "stopped after a unit: STOP\n"
     _, notes = ladder_survivors.survivors(["breakout_20_10"], [STAYS, LONDON], {"SP500": RECORD})
     assert ladder_survivors.survivorship_said(notes, 2).startswith("survivorship: 1 of 2 lines not")
+
+
+def test_set_gap_judges_overnight_and_same_day_on_his_lines(tmp_path: Path) -> None:
+    """His card (29 Nov, O158): set GAP is his lines the store holds, in his order; row 101's
+    overnight baseline and the same-day holding on each, priced after costs and judged by the
+    first rung's rule whole, in-sample beside out-of-sample, by weekday and by ADX regime, every
+    trade once on one side of each split, and every side judged entered as a trial."""
+    from test_lab_ladder import NOISE, _door
+    from test_lab_rung import _walk
+
+    nvda, mu = (next(x for x in universe.WATCHLIST if x.symbol == s) for s in ("NVDA", "MU"))
+    with bars.writing(tmp_path / bars.LIVE) as opened:  #: his two, and a line that is not his
+        for line in (mu, universe.UNIVERSE[0], nvda):
+            opened.days(line, NOISE[:3])
+    assert ladder_set_gap.his(tmp_path) == (nvda, mu)  #: his order, never the store's
+    book = {x: _walk(n, 0, days=1500) for n, x in ((3, nvda), (4, mu))}
+    book = {x: tuple(replace(b, volume=10**6) for b in walk) for x, walk in book.items()}
+    pounds = {b.day: Decimal("0.8") for walk in book.values() for b in walk}
+    amd = next(x for x in universe.WATCHLIST if x.symbol == "AMD")  #: held, with no bar: FAULT
+    said = ladder_set_gap.gap(tmp_path, _door(book | {amd: ()}), pounds, (nvda, mu, amd))
+    path = tmp_path / "ladder" / "sets" / "GAP.md"
+    count = trials.count(tmp_path / "ladder" / "GAP.trials.jsonl", ladder_set_gap.GAP_SET.question)
+    assert said == f"SET GAP: 6 cells on 3 lines, FAULT 2, {count} trials, table {path}"
+    table = path.read_text("utf-8")
+    assert count == table.count("\n| ") - 4 >= 4 * 10 and "RESEARCH ONLY" in table
+    assert table.count("| AMD | FAULT: same_day_baseline on AMD on US, ") == 1
+    for rule, symbol in itertools.product(ladder_set_gap.NIGHT_AND_DAY, ("NVDA", "MU")):
+        for side in ("whole", "in-sample", "out-of-sample", "Mon", "Fri", "trend", "range"):
+            assert f"| {rule} | {symbol} | {side} | " in table
+    for rule in ladder_set_gap.NIGHT_AND_DAY:  #: every trade once on one side of each split
+        split = ladder_set_gap.sides(Cell(rule, nvda, START, END), book[nvda], pounds)
+        sums = {sum(len(split.get(s, [])) for s in group) for group in ladder_set_gap.SPLITS}
+        assert len(sums) == 1 and sums.pop() > 1000
