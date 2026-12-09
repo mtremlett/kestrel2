@@ -377,13 +377,7 @@ class Paper:
         listed = side._listed(symbol, "moved")
         account = paper.read(side._door)
         held, stops = on(account, listed, side._door)
-        beside = (
-            o for o in account.orders if o.contract == listed.contract and o.client == str(other)
-        )
-        covered = sum(
-            (o.left for o in beside if o.state in reports.HELD and reports.stop_to_sell(o)),
-            Decimal(0),
-        )
+        covered = paper.covered(account, listed.contract, other, reports.HELD)
         side.settle(listed, held, stops, parts.moved(listed, held - covered, stops, level))
 
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
