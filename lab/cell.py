@@ -266,7 +266,8 @@ def _data_version(bars: Sequence[Bar]) -> str:
 
 
 #: Each (line, end) hashed once: the bars object it was hashed from, its length, the digest.
-#: Another bars object for the same line (a placebo's) is not the same bars: it is hashed again.
+#: Another bars object for the same line (a placebo's) is not the same bars: it is hashed again,
+#: and the memo keeps only the last bars' entries.
 _HASHED: dict[tuple[Line, date, str], tuple[Sequence[Bar], int, str]] = {}
 
 
@@ -278,6 +279,8 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     if memo is not None and memo[0] is bars and memo[1] == len(bars):
         return memo[2]
     version = _data_version(read)
+    if any(held[0] is not bars for held in _HASHED.values()):
+        _HASHED.clear()  #: a worker holds one line's prices at a time (pattern 26)
     _HASHED[at] = (bars, len(bars), version)
     return version
 
