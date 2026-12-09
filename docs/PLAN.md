@@ -1652,6 +1652,14 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a records folder with a ledger csv and his fall_release.txt backs up both, each verified against its hash, and the
       drill restores it. Model: sonnet.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
+- [ ] **Conformance knows the desk's London round runs from 09:00, never 08:00** (pattern 8, two homes for one fact; R-RUNNER-453's 09:00 start, #2068):
+      `conformance_tape.ROUNDS` (the desk round's hours, when no conformance run begins and the day's cancelled orders are not read) types
+      London's as 08:00-08:30, while `conformance_tape.STARTS` (read by `rounds`) starts London's round at 09:00 UK: a London run may begin at
+      09:05 beside the desk's own orders on the one account, and is barred 08:00-08:30 for nothing. Root: each round is its venue's
+      `STARTS` for half an hour, derived, never typed beside it; history.py's and `_stalled`'s readings follow with no edit. The two
+      "08:00-08:30" sentences in desk/conformance.py are found, not fixed (that file is paper-conformance-own-client's). Gate, written
+      first: on a London trading day a round is found at 09:05 UK and none at 08:10 UK, and the US round at 14:35 UK is unchanged. Model: sonnet.
+      {id: paper-tape-rounds-from-starts; files: desk/conformance_tape.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_desk_round_is_its_venues_start_for_half_an_hour_london_from_nine}
 
 ## Phase 4 — the ladder
 
