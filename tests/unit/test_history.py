@@ -304,6 +304,18 @@ def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
     assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
 
 
+def test_a_monitor_pass_that_reaches_a_desk_round_asks_the_broker_no_more(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    dialled: list[object] = []
+    monkeypatch.setattr(paper, "dial", lambda talk: dialled.append(talk))
+    ticks = iter((0.0, 1800.0))  # made at 07:30, its first ask half an hour on: the 08:00 round
+    pull = history.recent(
+        MONDAY_NOON.replace(hour=7, minute=30), tmp_path, clock=lambda: next(ticks)
+    )
+    assert "not asked" in str(pull(VUAG, "5m")) and not dialled
+
+
 def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
     #: O75, 28 Nov: as paper 4002 answered FERG (10 March 2021, 14:30 UTC, NYSE's open); every
     #: hole of FERG's, DATA's, POLN's, SUPN's and PNN's lies before its first bar, and a page
