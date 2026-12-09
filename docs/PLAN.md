@@ -1428,7 +1428,7 @@ his PC with the desk's own client id (222), never 4001.
       sides. Gate, written first: a line short one share in both the book and the account is no difference, and one short
       in the book alone still is. Model: opus (paper path).
       {id: paper-clearance-short-line; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_short_in_both_the_book_and_the_account_is_no_difference}
-- [ ] **A buy that leaves a line flat rests no stop** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review): `placing` sends every
+- [x] **A buy that leaves a line flat rests no stop** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review): `placing` sends every
       buy with its stop, so a buy-back from -1 to 0 rests a stop on no shares, which a later price could fire as a fresh
       short sale. A buy whose fill leaves the account holding none of the line goes alone, and `settle` leaves no stop on
       it. Gate, written first: a one-share buy of a line held at -1 sends no stop and leaves the line under none. Model: opus.
