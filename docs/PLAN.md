@@ -545,6 +545,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       and its reasons first when red, else `green`. Gate, written first: a red record run leaves `RED: ...` as the file's
       last line and a green one `green`. Model: sonnet.
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
+- [ ] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
+      8 Dec 14:00, desk-day FAILED: `StoreWait: pid 56324 (running.py) waited 5.0 seconds for market_live.db`, one round lost):
+      #3671 landed 13:48 and the runner restarted on it 13:59; `bars.opened`, the one opener for readers and writers alike,
+      runs `BEGIN IMMEDIATE` and marks every day (`MARK_ALL`) on a short database made before the marks, and adds any newer
+      table, so the first readers after a deploy queue on a write lock that WAL never asks of a reader. The store's tables
+      and marks change only inside a writer's round (`bars.writing`); a reader's open writes nothing, so it reads at once
+      while a writer holds or migrates the store. Gate, written first: with a writer's round open on a short database made
+      before the marks, a reader opens it and reads its bars inside its wait, and the store is unchanged by the read. Model: opus.
+      {id: data-reader-never-writes; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing}
 - [ ] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
       to 1983 then drop `_us_sessions`'): `venues.sessions("US", ...)` refuses any year before 1993, so the index's
       1983-1992 sessions live in a second calendar in lab/universe_history.py. The US calendar answers from 1983 with
@@ -1131,7 +1140,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       killed. Gate, written first: a round hands `day.trade` exactly the names the KILLED file holds. The PR's Ticks: line
       names R-RUNGS-7 too. Opus build, A6 blind review (money path).
       {id: money-rounds-read-killed; files: desk/rounds.py, tests/unit/test_rounds_killed.py; check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names} Met by #3917 (card writer, 9 Dec 10:0x: its check passes on main)
-- [ ] **A held line missing from LINES never stops the day's record** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 20; money-incident-one-line-store's
+- [x] **A held line missing from LINES never stops the day's record** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 20; money-incident-one-line-store's
       23:35 run): the day's record (its worth, then its heat; the FX, interest and per-side parts read the same way) looks
       each held line up in LINES and raises on one that has left, so one line ends every line's record. The record names
       that line once, as a fault on its own row, and keeps every other figure; one place, never a patch per function
@@ -1525,6 +1534,32 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
+- [ ] **A day's record is owed when the store holds its closes, never by the clock alone** (card writer, Wed 9 Dec 12:4x, his "we
+      must always be able to trade"; pattern 20; outage 8 Dec 21:43-21:55, desk-day FAILED three steps in a row,
+      `keeper.Stale: AAPL: no US bars before 2026-12-09 are held: last readied for 2026-12-08`, raised at `running._work`'s
+      `day.publish`): `running._owed` calls today's record owed at each venue's auction plus `keeper.HELD`, a guess beside
+      the keeper's own word, so a US refresh that is late (that evening IBKR gave no US data) failed every step until it came.
+      A session is owed only once the price store's door would serve it; until then the step is done, the record still
+      owed, and he is told once which venue the store has not readied. Gate, written first: a step past the auction whose
+      store has not readied the venue runs its rounds, publishes nothing, names the venue once, and publishes the day at
+      the step after the store readies it. Model: opus (money path, A6 blind review).
+      {id: paper-record-owed-when-held; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done}
+- [ ] **A venue the keeper has not readied leaves out only its own lines** (card writer, Wed 9 Dec 12:4x; pattern 20, "one line
+      never stops the desk"; the 24 Nov morning and 8 Dec 21:43 met it): the desk's price door (`command._desk`'s
+      `keeper.saved(home, lines=TRADED)`) refuses every line when one venue is a session short, so a US refresh missed
+      overnight would stop London's 08:00 round too. The door reads each venue apart: a venue the keeper refuses as Stale
+      puts its own lines among the parked (the round already names them, and a held one's resting stop), its words kept
+      once in a note, and every other venue's lines are served. Gate, written first: with the US venue a session short and
+      London readied, the desk's door serves every London line and parks every US line, naming the US venue once. Model: opus.
+      {id: paper-stale-venue-own-lines; after: paper-record-owed-when-held; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines}
+- [ ] **Each market's conformance run has its own gateway client id** (card writer, Wed 9 Dec 12:4x; pattern 18, one id per job;
+      outage 8 Dec 15:05, conformance-us NOT BEGUN: `326: Unable to connect as the client id is already in use`): London's
+      and the US's runs both talk as `conformance.CLIENT` (223), and in the hours both markets trade (14:30-16:30 UK) one
+      run still at work refuses the other. The US run takes its own id from a free row of the gateway's table (232 is
+      free on main), the London run keeps 223, and no id of desk/live.py's, desk/paper.py's or desk/history.py's is
+      reused. Gate, written first: the London and the US runs open their doors under two ids, neither used by another job.
+      Model: sonnet.
+      {id: paper-conformance-own-client; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_each_markets_run_talks_to_the_gateway_under_its_own_client_id}
 - [ ] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
       only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
       desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
@@ -2377,7 +2412,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-stops-in-blocks; files: lab/blocks.py, lab/fast.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_blocks.py::test_his_three_stops_are_blocks_a_catalogue_row_can_name}
 - [x] **The fast ADX hands a long flat run to the desk, never misfires** (B2: a second engine matches the desk or is refused; STATUS RUNGS found, not fixed, Blocks: "the fast ADX can lose its ratio to underflow"): `lab/fast_trend.py` `adx_over` smooths the up and down moves in floating point, which decays to nothing after about a thousand flat bars, while the desk's exact smoothing keeps their ratio. Seen on main, 9 Dec: n 2, pct 20, seven moving bars then 1,300 flat ones, and desk and fast disagree at bars 1,082-1,084 with no TooClose. Where the smoothed moves have underflowed after a move was seen, the fast ADX raises `TooClose` so the desk decides; every known answer is kept. Gate, written first: that series, through the fast engine, matches the desk bar for bar or is refused. Model: sonnet.
       {id: rungs-fast-adx-flat-run; files: lab/fast_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses}
-- [ ] **The wall says what his hand signals tell** (R-RUNGS-59, opened 4 Dec 12:30 UK, #3089; A4: the manifest names the one thing each module owns): `manifest/rungs.toml`'s line for `lab/hand_signals.py` still says "his three trend rules, daily only", but the module now tells each line's chosen rule on daily and hourly bars and the zoo's daily rules. That one line is corrected, a module line edited in place as the lane wall allows. Gate, written first: a test reads the manifest's line for `lab/hand_signals.py` and finds the chosen rule, hourly bars and the zoo named, and "daily only" gone. Model: haiku.
+- [x] **The wall says what his hand signals tell** (R-RUNGS-59, opened 4 Dec 12:30 UK, #3089; A4: the manifest names the one thing each module owns): `manifest/rungs.toml`'s line for `lab/hand_signals.py` still says "his three trend rules, daily only", but the module now tells each line's chosen rule on daily and hourly bars and the zoo's daily rules. That one line is corrected, a module line edited in place as the lane wall allows. Gate, written first: a test reads the manifest's line for `lab/hand_signals.py` and finds the chosen rule, hourly bars and the zoo named, and "daily only" gone. Model: haiku.
       {id: rungs-hand-signals-wall-line; files: manifest/rungs.toml, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo}
 
 ## Phase 5 — the edge

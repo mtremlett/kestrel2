@@ -13,6 +13,8 @@ from functools import cache
 HOURS_YEARS = range(2010, 2030)  #: the years whose hours below are complete
 #: The years whose closures below are complete: the daily history begins on 29 January 1993.
 SESSION_YEARS = range(1993, 2030)
+#: New York's closures are complete from 1983; London's before 1993 are unrecorded.
+CALENDAR_YEARS = {"LSE": SESSION_YEARS, "US": range(1983, 2030)}
 
 #: Closures no rule predicts: royal occasions, state funerals, a storm.
 EXTRA = {
@@ -26,6 +28,7 @@ EXTRA = {
         date(2023, 5, 8),
     },
     "US": {
+        date(1985, 9, 27),  #: Hurricane Gloria
         date(1994, 4, 27),
         *(date(2001, 9, n) for n in range(11, 15)),
         date(2004, 6, 11),
@@ -116,10 +119,11 @@ RULES: dict[str, Callable[[int], set[date]]] = {"LSE": _lse, "US": _us}
 
 @cache
 def _shut(venue: str, year: int) -> frozenset[date]:
-    if venue not in RULES or year not in SESSION_YEARS:
+    if venue not in RULES or year not in CALENDAR_YEARS[venue]:
+        known = CALENDAR_YEARS.get(venue, SESSION_YEARS)
         raise ValueError(
             f"no calendar for venue {venue!r} in {year}: known {sorted(RULES)}, "
-            f"{SESSION_YEARS.start}-{SESSION_YEARS.stop - 1}"
+            f"{known.start}-{known.stop - 1}"
         )
     extra = {day for day in EXTRA[venue] if day.year == year}
     return frozenset(RULES[venue](year) | extra)
