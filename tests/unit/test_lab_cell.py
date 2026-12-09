@@ -199,6 +199,18 @@ def test_a_lines_bars_are_hashed_once_per_end_and_the_keys_are_the_same(
     assert cell.key(cells[0], moved).data != fresh[0].data
 
 
+def test_the_data_memo_holds_only_the_last_lines_bars() -> None:
+    """Pattern 26 (EPON, 8 Dec): a worker keyed on three lines holds the third line's bars alone."""
+    lines = [line for line in LINES if line.symbol != "AAPL"][:2] + [AAPL]
+    books = [_bars([10] * 20 + [9 + n, 11, 12, 13, 14]) for n, _ in enumerate(lines)]
+    cells = [replace(_cell(0, 24), line=line) for line in lines]
+    fresh = [cell.key(c, b) for c, b in zip(cells, books, strict=True)]
+    cell._HASHED.clear()
+    assert [cell.key(c, b) for c, b in zip(cells, books, strict=True)] == fresh
+    assert {entry[0] is books[2] for entry in cell._HASHED.values()} == {True}
+    assert [cell.key(c, books[2]) for c in cells[2:]] == fresh[2:]  #: repeat keys hash once
+
+
 def test_a_window_with_no_bars_is_refused() -> None:
     bars = _bars(SHAPE)
     with pytest.raises(ValueError, match="AAPL on US.*no bars"):
