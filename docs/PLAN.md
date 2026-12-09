@@ -1454,6 +1454,9 @@ his PC with the desk's own client id (222), never 4001.
       DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
       fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
       {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
+- [ ] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
+      Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
+      {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
 
 ## Phase 4 — the ladder
 
