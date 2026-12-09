@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from desk import audit, bars, collector
-from desk.lines import LINES
+from desk.lines import LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import Bar
 
@@ -78,3 +79,31 @@ def test_a_canary_close_apart_from_its_second_source_is_red_naming_both(tmp_path
     _canary_store(tmp_path / "none", {})
     with pytest.raises(audit.Unknown, match="no second opinion for 2026-12-08"):
         audit.canary(tmp_path / "none", DAY)
+
+
+def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second audit with nothing changed answers the same line and reads no line's bars; one
+    restated line is read again alone; a changed rule reads every line."""
+    store, ten = tmp_path / "bars.db", Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(store) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, read = audit.audit(store), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    assert audit.audit(store) == first
+    assert read == []
+    with bars.writing(store) as round_:
+        round_.daily(LINES[1], [replace(days[0], close=ten + 1, high=ten + 2)])
+    assert audit.audit(store) == first
+    assert read == [LINES[1]]
+    monkeypatch.setattr(audit, "_rules", lambda: "another rule")
+    audit.audit(store)
+    assert len(read) == 4
