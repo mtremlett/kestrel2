@@ -18,6 +18,7 @@ from test_placing import (
     CHILD,
     EMPTY,
     ENDED_7,
+    ENDED_42,
     FILL,
     FILLING,
     HELD,
@@ -165,3 +166,9 @@ def test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone
     _gateway(monkeypatch, [], stale)
     with pytest.raises(Refused, match="cover 1 shares and the account holds 0"):
         _paper(_ready(tmp_path)).place(BUY_IT)
+    old = _order("7", "SELL STP", "b-stop", "PreSubmitted")
+    was = _account([_but(HELD, 14, "11")], *old, *zoo)  #: the desk's ten under its old stop
+    more = _account([_but(HELD, 14, "37")], *CHILD, *old, *zoo)
+    sent = _gateway(monkeypatch, [], was, FILLING, more, *did, more, RESTS, [ENDED_7, ENDED_42])
+    assert _paper(_ready(tmp_path)).place(BUY_IT).fills == (FILL,)
+    assert _msg(AT_STOP | {17: "36"}) in sent  #: 37 held less the zoo's one
