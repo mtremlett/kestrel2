@@ -155,7 +155,7 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
-- [ ] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+- [x] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
       first'; the probe evidence is on paper-us-rtvolume-door): every US five-minute round since 23 Nov kept 0 of 9
       lines because the gateway's US history farm is broken, while RTVolume streams every trade. `keeper_live.built`
       folds trades into one-minute bars and `streamed_round` takes a `Stream`, but nothing in desk/ supplies one, and
@@ -1454,7 +1454,7 @@ his PC with the desk's own client id (222), never 4001.
       short sale. A buy whose fill leaves the account holding none of the line goes alone, and `settle` leaves no stop on
       it. Gate, written first: a one-share buy of a line held at -1 sends no stop and leaves the line under none. Model: opus.
       {id: paper-buyback-no-stop; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_buy_that_leaves_a_line_flat_rests_no_stop}
-- [ ] **The supervisor gives the step the time its fills may take** (coordinator cards, Wed 9 Dec 10:4x; pattern 24, R-RUNNER-402):
+- [x] **The supervisor gives the step the time its fills may take** (coordinator cards, Wed 9 Dec 10:4x; pattern 24, R-RUNNER-402):
       the supervisor's one job, the desk's step (`supervisor.JOBS`), is ended at 4 minutes, while a round may send
       `paper.MAX_ORDERS` (7) market orders each waiting `paper.FILL_SECONDS` (120 s) inside `paper.STEP_SECONDS` (900 s):
       once the supervisor runs the desk, London's round would die mid-send as on 20 Nov 08:22. Root: the step's limit is
@@ -1498,7 +1498,7 @@ his PC with the desk's own client id (222), never 4001.
       DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
       fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
       {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
-- [ ] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
+- [x] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
 
@@ -1678,7 +1678,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       value and a step either side), each setting named as the variant `rulebook.rule` resolves. Gate, written first:
       a catalogue row with one setting gives a family of three settings, each named a variant the book resolves. Model: sonnet.
       {id: grid-transfer-catalogue-grids; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_catalogue_row_is_a_family_of_its_chain_settings}
-- [ ] **A cell of an intraday span never runs on daily bars** (coordinator cards, Wed 9 Dec 10:4x; pattern 10, BT-04; the
+- [x] **A cell of an intraday span never runs on daily bars** (coordinator cards, Wed 9 Dec 10:4x; pattern 10, BT-04; the
       trawl box's remains: 'non-daily spans wait on the cell reading Timed bars'): a `Cell` may name `1h` or `5m`, but
       `cell.run` takes whatever bars it is given, so an hourly cell handed a line's daily bars runs and is kept as an
       hourly result. Until the cell reads its span's own bars, `run` refuses a cell whose span is not the daily one,
