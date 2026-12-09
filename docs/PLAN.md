@@ -1573,7 +1573,7 @@ his PC with the desk's own client id (222), never 4001.
       once in a note, and every other venue's lines are served. Gate, written first: with the US venue a session short and
       London readied, the desk's door serves every London line and parks every US line, naming the US venue once. Model: opus.
       {id: paper-stale-venue-own-lines; after: paper-record-owed-when-held; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines}
-- [x] **Each market's conformance run has its own gateway client id** (card writer, Wed 9 Dec 12:4x; pattern 18, one id per job;
+- [ ] **Each market's conformance run has its own gateway client id** (card writer, Wed 9 Dec 12:4x; pattern 18, one id per job;
       outage 8 Dec 15:05, conformance-us NOT BEGUN: `326: Unable to connect as the client id is already in use`): London's
       and the US's runs both talk as `conformance.CLIENT` (223), and in the hours both markets trade (14:30-16:30 UK) one
       run still at work refuses the other. The US run takes its own id from a free row of the gateway's table (232 is
