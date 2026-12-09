@@ -1606,14 +1606,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `sweep.held` skips `.faults` stems the store no longer writes, and its test plants `ZZZ.faults.csv`. Both go.
       Gate, written first: every bars file in the folder is a held line. Model: haiku.
       {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
-- [ ] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
+- [x] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
       remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
       board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
       also writes, for each ranged row, its one generic row (a winner, or refused in words: under two lines, ticker-
       specific, a fault), its walk folding the row's lines pooled, never one line's bars. Gate, written first: a
       two-line pass whose one setting wins on both lines writes a `generic` winner beside the two lines' rows. Model: opus.
       {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_holds_each_rows_generic_setting_beside_its_lines}
-- [ ] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
+- [x] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
       how a journal row becomes a cell's `Record` has two homes, the batch's resume and the trawl's board, which
       reaches into the batch's private loader. The batch gives one public door that turns a cell and its kept row into
       its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
