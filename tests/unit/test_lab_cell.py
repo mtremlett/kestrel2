@@ -337,10 +337,9 @@ def test_a_same_day_rule_in_three_days_running_is_three_trades(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Any holding but next_open is flat at every close: three days wanted in is three trades."""
-    import enum
     from dataclasses import replace as swap
 
-    same_day = enum.Enum("Holding", {"SAME_DAY": "same_day"}).SAME_DAY  #: RUNGS adds the member
+    same_day: Any = object()  #: a holding that is not next_open: RUNGS adds the member
     spec = swap(rulebook.specs()["bll_moving_average"], holding=same_day)
     monkeypatch.setattr(rulebook, "specs", lambda: {"bll_moving_average": spec})
     bars = _bars([10] * 200 + [11, 12, 13, 5, 5])
