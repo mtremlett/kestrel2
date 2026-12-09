@@ -20,7 +20,7 @@ import pytest
 from desk import audit, bars
 from desk.bars import Five, Source
 from desk.bars_form import form
-from desk.lines import LINES, Line
+from desk.lines import LINES, REFERENCE, TAG, YARDSTICK, Line
 from desk.spans import Timed
 from desk.store import Bar, Refused
 
@@ -59,17 +59,28 @@ def test_the_store_is_two_databases_long_and_short_and_no_other_file(tmp_path: P
             assert held.execute("SELECT DISTINCT span FROM bar").fetchall() == [(span,)]
 
 
-def test_total_return_is_the_adjusted_twin_of_a_reference_series_else_the_line(
-    tmp_path: Path,
-) -> None:
-    store, ref = tmp_path / "bars.db", next(line for line in LINES if not line.retail)
-    twin = replace(ref, symbol=ref.symbol + "-ADJUSTED")
+def test_total_return_holds_dividend_events_and_splits(tmp_path: Path) -> None:
+    """A reference series' total return is its twin as the archive adjusts it (each day scaled
+    by the events after it): a dividend's day keeps the payout, a split's day shows no fall,
+    while its price history shows both. The yardstick, which accumulates, is read as held."""
+    store, ref = tmp_path / "bars.db", REFERENCE[0]
+    paid, ratio, raw = Decimal(2), Decimal(2), (Decimal(100), Decimal(99), Decimal(50))
+    factors = ((1 - paid / raw[0]) / ratio, 1 / ratio, Decimal(1))  # ex-dividend day 2, 2:1 day 3
+    held = [Bar(date(2026, 3, 2 + n), *(close,) * 4, 900) for n, close in enumerate(raw)]
+    twin = [
+        replace(bar, open=bar.close * f, high=bar.close * f, low=bar.close * f, close=bar.close * f)
+        for bar, f in zip(held, factors, strict=True)
+    ]
     with bars.writing(store) as round_:
-        round_.daily(ref, _days(3))
-        round_.daily(twin, _days(2))
-        round_.daily(US, _days(1))
-    assert bars.total_return(store, ref) == bars.daily(store, twin) == _days(2)
-    assert bars.total_return(store, US) == _days(1)
+        round_.daily(ref, held)
+        round_.daily(replace(ref, symbol=ref.symbol + TAG), twin)
+        round_.daily(YARDSTICK, held)
+        round_.daily(replace(YARDSTICK, symbol=YARDSTICK.symbol + TAG), twin)
+    total = [bar.close for bar in bars.total_return(store, ref)]
+    assert total[1] / total[0] == raw[1] / (raw[0] - paid)  # the payout kept
+    assert total[2] / total[1] == raw[2] * ratio / raw[1]  # the split unseen
+    assert [bar.close for bar in bars.daily(store, ref)] == list(raw)  # the price shows both
+    assert bars.total_return(store, YARDSTICK) == bars.daily(store, YARDSTICK) == tuple(held)
 
 
 def test_what_is_written_is_read_back_exactly_and_each_line_apart(tmp_path: Path) -> None:
@@ -144,6 +155,21 @@ def test_a_store_made_before_withdrawals_is_read_and_gains_the_table(tmp_path: P
     assert bars.daily(store, US) == days
     with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
         assert raw.execute("SELECT count(*) FROM withdrawn").fetchone() == (0,)
+
+
+def test_the_broker_replaced_days_are_read_by_the_corrections_index_never_a_scan(
+    tmp_path: Path,
+) -> None:
+    store, days = tmp_path / "bars.db", _days(3)
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.daily(US, days)
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as old:  # made before the index
+        old.execute("DROP INDEX IF EXISTS correction_key")
+    assert bars.moved_off(store, US) == []  # the first open gains it
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
+        plan = [row[-1] for row in raw.execute("EXPLAIN QUERY PLAN " + bars.OFF_IBKR, (0,) * 5)]
+    assert plan[0].startswith("SEARCH k USING INDEX correction_key"), plan
+    assert not [step for step in plan if step.startswith("SCAN")], plan
 
 
 def test_a_bar_is_kept_with_its_source_and_only_a_fresh_source_restates(tmp_path: Path) -> None:

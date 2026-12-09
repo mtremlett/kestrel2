@@ -13,10 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import Rule, _run
-from lab import ladder_epon, rulebook
-from lab.spec import Spec, SpecRule, ratio_bars
+from lab import cell, ladder_epon, rulebook
+from lab.blocks import BLOCKS
+from lab.fast import FIRES
+from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
 RULES = rulebook.eponymous()
@@ -49,11 +52,15 @@ def _twin(name: str, counts: dict[date, tuple[int, int]]) -> Rule:
 # Each row's decisions on the five fixture series, hashed: the proof of identical trades that
 # outlives its Python twin (rungs-rows-as-rules). A changed hash is a changed rule (B5, DECISIONS).
 PINNED: dict[str, str] = {
+    "avwap_mean_revert_high": "f9269728170b6ee9",
+    "avwap_mean_revert_low": "f3cb9f3285adc89a",
+    "avwap_mean_revert_week": "07c66b93a3cd2056",
     "bb_squeeze_breakout": "e85e357b6f9daccf",
     "bll_moving_average": "4fab7fe6f28a97c1",
     "bll_range_break": "a12800c338d9dabb",
     "bollinger_squeeze": "17ee5331ac438f40",
     "cci_mean_revert": "add178c2b54e9a4b",
+    "cci_trend": "1751a2f194f87683",
     "clenow_momentum": "445d61ba0c4fa625",
     "connors_double_7": "024d7ff4fd3d7a03",
     "connors_percent_b": "c0a6ebcfcd27e3f4",
@@ -68,6 +75,7 @@ PINNED: dict[str, str] = {
     "dual_momentum": "2553c4ba7cffd393",
     "ema_pullback_reclaim": "56d07c90f1632f4d",
     "ema_cross": "a55efe7b2b9a83b8",
+    "ema_distance_revert": "29779dbaa882d034",
     "faber_tactical": "e3e740cd7dc9a946",
     "kell_breakout": "6524f0498454f29a",
     "keltner_breakout": "fbba47faa19282c8",
@@ -90,9 +98,11 @@ PINNED: dict[str, str] = {
 
 
 ZWEIG = "zweig_breadth_thrust"  # the last row proven (#1382): its own check closes B4's parity
+#: Rows sold by their holding at the next open, never by the desk engine's exit: judged on nights
+NIGHTS = {name for name, row in BOOK.items() if row.get("holding") == Holding.OVERNIGHT.value}
 
 
-@pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG}))
+@pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG} - NIGHTS))
 def test_each_spec_decides_as_its_python_rule_and_its_pin_on_every_day(name: str) -> None:
     """Every other row trades as its Python twin and its pin on the five fixture series."""
     _decides_as_its_twin_and_pin(name)
@@ -119,6 +129,23 @@ def _decides_as_its_twin_and_pin(name: str) -> None:
         print_.update(repr(mine).encode())
     assert seen >= {"BUY", "SELL"}, f"{name}: the five fixture series never buy and sell"
     assert PINNED.get(name) == print_.hexdigest()[:16], f"{name}: {print_.hexdigest()[:16]}"
+
+
+def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
+    """Row 101 of set-catalogue.md, the control: bought at every close, each a trade of its own
+    sold at the next open, on every fixture series (the last close still held); no exit block of
+    its own sells it, so none is left beside it (R-RUNNER-600), and it is never a published rule."""
+    spec = rulebook.specs()["overnight_baseline"]
+    assert spec.holding is Holding.OVERNIGHT and {spec.name} == NIGHTS
+    assert "row 101 of set-catalogue.md" in spec.source and spec.params["exit"] == {}
+    assert "overnight_baseline" not in ladder_epon.eponymous()
+    assert "after_one_night" not in BLOCKS.keys() | FIRES.keys()
+    for seed in range(5):
+        bars = _bars(seed, 300)
+        days = [bar.day for bar in bars]
+        at = cell.Cell(spec.name, next(x for x in LINES if x.symbol == "VUSA"), days[0], days[-1])
+        held = cell.run(at, bars)
+        assert held.trades == tuple(map(cell.Trade, days, [*days[1:], None])), seed
 
 
 def test_quarry_rows_carry_hand_derived_cases() -> None:
@@ -163,17 +190,19 @@ def test_his_four_breakout_rows_trade_their_cases() -> None:
     assert squeeze[("entry", "k")] == keltner[("entry", "mult")] == HIS_WIDTHS
 
 
-#: His MACD and CCI rows today's blocks express; CCI_TREND and EMA_DISTANCE_REVERT wait on theirs
-HIS_MACD_CCI = ("macd_zero_cross", "cci_mean_revert")
+HIS_MACD_CCI = ("macd_zero_cross", "cci_trend", "cci_mean_revert", "ema_distance_revert")
 
 
-def test_his_macd_zero_cross_and_cci_mean_revert_rows_trade_their_cases() -> None:
-    """His MACD zero cross and CCI mean-revert rows trade their cases, never a published rule;
-    the CCI buys under minus 100 to 150 and sells over 50 to 100, his levels at its ends."""
+def test_his_macd_and_cci_rows_trade_their_cases() -> None:
+    """His MACD, CCI and distance rows trade their cases, never a published rule: the CCI buys
+    under minus 100 to 150 and sells over 50 to 100, or buys crossing over 50 to 100; the close
+    buys 0.5 to 1.5 per cent under its average, his distances at their ends."""
     _his_rows_trade(HIS_MACD_CCI)
     assert not set(HIS_MACD_CCI) & (set(RULES) | set(ladder_epon.eponymous()))
-    cci = Spec.parse({"name": "cci_mean_revert", **BOOK["cci_mean_revert"]}).ranges
+    trend, cci, off = (Spec.parse({"name": n, **BOOK[n]}).ranges for n in HIS_MACD_CCI[1:])
     assert cci[("entry", "level")] == (100, 125, 150) and cci[("exit", "level")] == (50, 75, 100)
+    assert trend[("entry", "level")] == (50, 75, 100)
+    assert off[("entry", "pct")] == (Decimal("0.5"), Decimal(1), Decimal("1.5"))
 
 
 #: His mean-revert rows the variants test's book (BOOK_HELD) holds room for; six wait on more
@@ -189,6 +218,22 @@ def test_his_mean_revert_rows_trade_their_cases() -> None:
     rsi = Spec.parse({"name": "rsi_mean_revert", **BOOK["rsi_mean_revert"]})
     levels = rsi.ranges[("entry", "pct")], rsi.ranges[("exit", "pct")]
     assert levels == ((20, 27, 35), (65, 72, 80)) and rsi.params["stop"] == rsi.params["filter"]
+
+
+#: His AVWAP_MEAN_REVERT on daily bars, one row an anchor (the session's rows are intraday only)
+HIS_VWAP = tuple(f"avwap_mean_revert_{anchor}" for anchor in ("week", "low", "high"))
+
+
+def test_his_vwap_rows_trade_their_cases() -> None:
+    """His anchored VWAP rows trade their cases, never a published rule: a close more than 0.2,
+    1 or 2 per cent under the VWAP since the week's first bar or the last 5, 20 or 40-bar swing
+    low or high buys; a close back at or over that VWAP sells."""
+    _his_rows_trade(HIS_VWAP)
+    assert not set(HIS_VWAP) & (set(RULES) | set(ladder_epon.eponymous()))
+    for name in HIS_VWAP:
+        ranges = Spec.parse({"name": name, **BOOK[name]}).ranges
+        assert ranges[("entry", "pct")] == (Decimal("0.2"), Decimal(1), Decimal(2)), name
+        assert ranges.get(("entry+exit", "n"), (5, 20, 40)) == (5, 20, 40), name
 
 
 def _his_rows_trade(names: tuple[str, ...]) -> None:

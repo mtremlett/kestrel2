@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from importlib import import_module
 from pathlib import Path
 
 import desk
-from desk import book, strategy, trend
+from desk import book, goflat, strategy, trend, venues
 from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
@@ -71,25 +71,28 @@ def is_incubating(order_id: str) -> bool:
 
 
 def held(root: Path) -> dict[str, int]:
-    """The lines held on the incubation line, by the side of each line's last buy."""
-    owner = {f.symbol: is_incubating(f.order_id) for f in book.fills(root) if f.quantity > 0}
-    return {s: n for s, n in book.positions(root).items() if owner.get(s, False)}
+    """The lines held on the incubation line: its own shares of each (book.own), apart from the
+    desk's or the zoo's shares of the same line (zoo-own-side)."""
+    return book.own(root, book.positions(root), book.Side.INC)
 
 
 def standing(root: Path, day: date) -> Standing:
     """WHERE THE INCUBATION STANDS, ON ITS OWN SIDE ALONE (never the desk's loss, never its record):
-    the pounds its closed round trips lost on the last day one closed this ISO week before today
-    (none if none did, as the desk's), and over that week, after every cost, so the gate's loss
-    limits stop it as they stop the desk; its new lines are those it first bought today."""
-    closed = [t for t in book.round_trips(root, TRADED) if is_incubating(t.buy.order_id)]
-    this = day.isocalendar()[:2]
-    made = {t.sell.day: Decimal(0) for t in closed if t.sell.day < day}
-    for t in closed:
-        if t.sell.day in made:
-            made[t.sell.day] += t.profit
-    weekly = {d: m for d, m in made.items() if d.isocalendar()[:2] == this}
-    week = sum(weekly.values(), Decimal(0))
-    last = weekly[max(weekly)] if weekly else Decimal(0)
+    the net pounds its round trips lost that closed in their venue's session before today (none
+    if none did, as the desk's), and over today's ISO week, after every cost, so the gate's loss
+    limits stop it as they stop the desk (pattern 27: an older loss is the week's, never the
+    day's); its new lines are those it first bought today."""
+    closed = [
+        t
+        for t in book.round_trips(root, TRADED)
+        if is_incubating(t.buy.order_id) and t.sell.day < day
+    ]
+    venue, this = {line.symbol: line.venue for line in TRADED}, day.isocalendar()[:2]
+    week = sum((t.profit for t in closed if t.sell.day.isocalendar()[:2] == this), Decimal(0))
+    before = {
+        v: venues.sessions(v, day - goflat.DAYS, day - timedelta(1))[-1] for v in venue.values()
+    }
+    last = sum((t.profit for t in closed if t.sell.day >= before[venue[t.sell.symbol]]), Decimal(0))
     new = {
         f.symbol
         for f in book.fills(root)
@@ -128,8 +131,8 @@ def trade(
     for mine in rules:
         for symbol in sorted(mine.symbols & due.keys()):
             line, held = due[symbol], book.positions(root)
-            last = symbol in held and _holders(root).get(symbol) == INC + mine.name
-            opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}.get(symbol)
+            holder, opened = _holders(root, book.Side.INC).get(symbol, ("", None))
+            last = holder == INC + mine.name
             with localcontext(strategy.ARITHMETIC):
                 *_, d = strategy._run(mine.name, mine.rule(), symbol, archive[line], last, opened)
             if d.action is Action.HOLD:
@@ -138,7 +141,7 @@ def trade(
             name = order_id_of(own)
             made = book.intend(root, name, (own.strategy, symbol, d.day), archive[line][-1])
             if d.action is Action.SELL:
-                sale = Sale(name, line, held[symbol], session=d.day)
+                sale = Sale(name, line, book.side(root, held, name)[symbol], session=d.day)
                 answer = _send(root, broker, sale, SMALL, told[1], None, round_=sent)
             elif no := trend.refusal(name, line, archive[line], by_symbol):
                 answer = book.Sent(name, 0, *no)  #: his 26 Nov trend and market filters

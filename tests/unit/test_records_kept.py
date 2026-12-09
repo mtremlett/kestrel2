@@ -42,3 +42,20 @@ def test_back_up_refuses_with_nothing_to_copy_or_for_a_moment_already_kept(tmp_p
     back_up(root, NOW, data)
     with pytest.raises(FileExistsError, match="already kept"):
         back_up(root, NOW, data)
+
+
+def test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records(
+    tmp_path: Path,
+) -> None:
+    data, root = _desk(tmp_path)
+    (root / "blocked").mkdir()
+    (root / "blocked" / "2026-11-13.csv").write_text("order_id,why\nx1,halt\n", encoding="utf-8")
+    first, second = back_up(root, NOW, data)
+    for copy in (first, second):
+        kept = copy / "blocked" / "2026-11-13.csv"
+        assert kept.read_text(encoding="utf-8") == "order_id,why\nx1,halt\n"
+        assert verify(copy) == 3  # two records and one morning's list, each hashed
+    assert drill(data, NOW, tmp_path / "scratch") == 3
+    (second / "blocked" / "2026-11-13.csv").write_text("order_id,why\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="2026-11-13.csv"):
+        verify(second)  # a damaged list is caught like any record

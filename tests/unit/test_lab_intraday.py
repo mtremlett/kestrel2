@@ -178,3 +178,14 @@ def test_the_set_runs_two_rules_on_two_lines_and_counts_every_trial_before_judgi
         == 4
     )
     assert (table.count("THIN"), table.count("FAULT")) == (2, 2)  # the band never trades a day
+
+
+def test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again(
+    tmp_path: Path,
+) -> None:
+    table = tmp_path / "ladder" / "sets" / "INTRADAY.md"
+    table.parent.mkdir(parents=True)
+    table.write_text("# SET INTRADAY\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="INTRADAY.md"):  # its luck count would start at 0
+        lab_intraday.register(tmp_path, "INTRADAY", lab_intraday.QUESTION, ["a trial"])
+    assert not (tmp_path / "ladder" / "INTRADAY.trials.jsonl").exists()

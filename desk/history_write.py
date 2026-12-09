@@ -218,21 +218,27 @@ def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
 
 def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     """THE COMMAND: `[ASKS]` (LIMIT unless said) of the asks not yet held are made of the broker
-    and written; says how many were made. Not in a desk round (exit 1, nothing sent)."""
+    and written; says how many were made, and names each line listed with no unit as a FAULT.
+    Not in a desk round (exit 1, nothing sent)."""
     path, limit = home / bars.LIVE, int(wanted[0]) if wanted else LIMIT
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
         listed = listing.kept(home, now, TRADED, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
-        lines = [line for line in TRADED if line.symbol in units]  # else its unit is unknown
+        lines = [line for line in TRADED if line.symbol in units]
+        unlisted = [
+            f"{u.line.symbol}: {u.reason}"
+            for u in listed.values()
+            if isinstance(u, listing.Unlisted)
+        ]
         asks = history.plan(lines, held(path, lines))
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit)
         rolled, faults = green(path, lines, now)
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
-    sys.stderr.writelines(f"FAULT {f}\n" for f in faults)
+    sys.stderr.writelines(f"FAULT {f}\n" for f in unlisted + faults)
     sys.stdout.write(f"{made} asks made, {len(asks) - made} to go, {rolled} rolled\n")
     return 0
 

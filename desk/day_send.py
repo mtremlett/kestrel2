@@ -17,10 +17,19 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 
 
-def _holders(root: Path) -> dict[str, str]:
-    """Each line's last buyer among the desk's strategies; a stranger's buy holds for none."""
-    buys = {f.symbol: strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
-    return {symbol: h for symbol, h in buys.items() if h != "stranger"}
+def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
+    """Each line one side holds (book.side, its own shares), by that side's last buy of it: the
+    rule holding it and the day it was bought, apart from any other side's holding of the line
+    (zoo-own-side); a stranger's buy holds for none."""
+    held = book.own(root, book.positions(root), side)
+    buys = {
+        f.symbol: f for f in book.fills(root) if f.quantity > 0 and book.side_of(f.order_id) is side
+    }
+    return {
+        s: (strategy_of(f.order_id), f.day)
+        for s, f in buys.items()
+        if s in held and strategy_of(f.order_id) != "stranger"
+    }
 
 
 def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
@@ -66,8 +75,8 @@ def _send(
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (filled or refused there), the order is CARRIED."""
-    if sum(a.blocker in (None, Blocker.BROKER) for a in round_) >= paper.MAX_ORDERS:
+    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
+    if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
     try:
@@ -77,6 +86,18 @@ def _send(
     except Refused as refused:
         sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
     return replace(sent, asked=order.quantity)
+
+
+def _asked(round_: Sequence[book.Sent]) -> int:
+    """The times a round's answers asked the broker (filled or refused there): an id answered
+    again after it reached the broker (a fill, or done) is its old report, never a new ask."""
+    reached: set[str] = set()
+    asks = 0
+    for a in round_:
+        asks += a.blocker in (None, Blocker.BROKER) and a.order_id not in reached
+        if a.filled or a.blocker is None:
+            reached.add(a.order_id)
+    return asks
 
 
 def _sold(root: Path, day: date, zoo: bool) -> set[str]:

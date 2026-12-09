@@ -17,7 +17,6 @@ from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import (
-    ZOO,
     ZOO_DAY,
     Order,
     Refused,
@@ -42,15 +41,22 @@ def _yields(
     sold: list[book.Sent],
 ) -> None:
     """THE ZOO AND THE INCUBATION YIELD (his 22 Nov; #2843): a line a desk rule buys today that a
-    zoo or an incubating rule holds is first sold out of that side, under its rule's id, intended,
-    chained and added to the round's (sold)."""
+    zoo or an incubating rule holds is first sold out of that side, its side's own shares alone
+    (book.side), under its rule's id, intended, chained and added to the round's (sold)."""
     (day, tell), lines = told, {line.symbol: line for line in archive}
-    held, holders = book.positions(root), _holders(root)
-    wanted = {d.symbol: d.day for d in decided if d.action is Action.BUY and d.symbol in held}
+    held = book.positions(root)
+    apart = {**_holders(root, book.Side.INC), **_holders(root, book.Side.ZOO)}
+    desks = book.own(root, held, book.Side.DESK)  #: a line the desk holds: its buy is refused
+    wanted = {
+        d.symbol: d.day
+        for d in decided
+        if d.action is Action.BUY and d.symbol in apart and d.symbol not in desks
+    }
     for symbol, on in wanted.items():  #: once a line, dated as the buy: the paper door's session
-        if (holder := holders.get(symbol, "")).startswith((ZOO, book.INC)):
-            zoo = order_id_of(Decision(holder, symbol, on, Action.SELL))
-            sale = Sale(zoo, lines[symbol], held[symbol], session=on)
+        holder = apart[symbol][0]
+        zoo = order_id_of(Decision(holder, symbol, on, Action.SELL))
+        if own := book.side(root, held, zoo).get(symbol):
+            sale = Sale(zoo, lines[symbol], own, session=on)  #: its side's shares, not the desk's
             made = book.intend(root, zoo, (holder, symbol, on), archive[sale.line][-1])
             sent = _send(root, broker, sale, settings, tell, None, round_=sold)
             answer = _answer(root, day, sent)
@@ -70,25 +76,26 @@ def _zoo(
 ) -> None:
     """THE ZOO'S DAILY ROUND, A MACHINERY TEST, NOT EVIDENCE OF AN EDGE (his 22 Nov ruling): after
     the desk's own orders, each zoo daily rule (intraday.ZOO_DAILY) decides on each zoo line due
-    today, holding what it bought; a sale sells it, a buy is one share, refused as the desk's are,
-    through the one gate on the zoo's own allowance (ZOO_DAY, standing of the zoo alone). Each
-    answer is added to the round's (sent), after the desk's, under the round's one cap (_send)."""
+    today, holding what it bought; a sale sells the zoo's own shares (book.side), a buy is one
+    share, refused as the desk's are, through the one gate on the zoo's own allowance (ZOO_DAY,
+    standing of the zoo alone). Each answer is added to the round's (sent), after the desk's,
+    under the round's one cap (_send)."""
     lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
-    held, holders = book.positions(root), _holders(root)
-    opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}
+    held, holders = book.positions(root), _holders(root, book.Side.ZOO)
     by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
     for name, rule in intraday.ZOO_DAILY.items():
         for symbol in lines:
-            line, last = due[symbol], symbol in held and holders.get(symbol) == name
+            own = book.side(root, held, order_id_of(Decision(name, symbol, day, Action.HOLD)))
+            line, (holder, opened) = due[symbol], holders.get(symbol, ("", None))
             with localcontext(strategy.ARITHMETIC):
-                *_, d = strategy._run(name, rule(), symbol, archive[line], last, opened.get(symbol))
+                *_, d = strategy._run(name, rule(), symbol, archive[line], holder == name, opened)
             if d.action is Action.HOLD:
                 continue
             made = book.intend(
                 root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1]
             )
             if d.action is Action.SELL:
-                sale = Sale(order_id_of(d), line, held[symbol], session=d.day)
+                sale = Sale(order_id_of(d), line, own[symbol], session=d.day)  #: the zoo's alone
                 answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
             elif no := trend.refusal(order_id_of(d), line, archive[line], by_symbol):
                 answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
@@ -133,11 +140,12 @@ def _zoo_buy(
     round_: Sequence[book.Sent],
     rates: Mapping[str, Decimal],
 ) -> book.Sent:
-    """A zoo rule's buy: one share, refused as the desk's own buy is (a line the desk holds stays
-    refused: the zoo's sale would sell its shares), sized on the zoo's side, within its pounds."""
+    """A zoo rule's buy: one share, refused as the desk's own buy is, 'held already' read on the
+    zoo's own side (zoo-own-side: a line the desk holds is bought beside it, each side's shares,
+    holder and stop apart), sized on the zoo's side, within its pounds."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
-    if no := refusal(root, name, line, held):
+    if no := refusal(root, name, line, mine):
         return book.Sent(name, 0, *no)
     if d.symbol in _sold_any(root, day):
         return book.Sent(

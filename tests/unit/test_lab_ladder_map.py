@@ -35,14 +35,14 @@ def test_the_map_names_its_rungs_once_each_to_files_there_or_marked_unbuilt() ->
     assert not missing, f"named as built and not there (build it, or mark it unbuilt): {missing}"
 
 
-def test_a_row_is_built_exactly_when_its_module_declares_a_rung_and_the_count_reads_that() -> None:
+def test_rungs_built_counts_each_row_whose_module_declares_a_rung() -> None:
     """A row owes `no RUNG` exactly when its module declares none, so the map says built or not
-    as the code does; the count is the modules that declare one (`lab/folds.py` counted as built
-    while declaring none until 22 November)."""
+    as the code does (`lab/folds.py` counted built while declaring none until 22 Nov); the count
+    is rows, so rows 3 and 11 on `lab/rung_ci.py` are two rungs built (one module to 8 Dec)."""
     rows = re.findall(r"lab/(\w+)\.py, \S+( - no RUNG)?", "\n".join(ladder_map.rows()))
     wrong = [m for m, owed in rows if hasattr(import_module(f"lab.{m}"), "RUNG") == bool(owed)]
     assert not wrong, f"the map's built-or-not disagrees with the module's RUNG: {wrong}"
-    assert ladder.rungs_built() == (7, 15)  #: costs, ci, regimes, cpcv, liquidity, fit, late
+    assert ladder.rungs_built() == (8, 15)  #: costs, ci, regimes, cpcv, bootstrap, liq, fit, late
 
 
 def test_the_ladders_docstring_holds_no_rung_map_so_a_new_rung_never_edits_it() -> None:

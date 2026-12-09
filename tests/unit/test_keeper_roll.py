@@ -78,23 +78,11 @@ def test_a_round_leaves_each_rolled_span_as_fresh_as_its_base(tmp_path: Path) ->
         assert got[-1].start + timedelta(minutes=length) == ends  # the base's last bar is in it
 
 
-def test_every_keeper_round_leaves_its_newest_five_minute_bar_in_the_long_database(
-    tmp_path: Path,
-) -> None:
-    now, price = datetime(2026, 11, 16, 10, 5, tzinfo=UTC), Decimal(5)
-    line, newest = Line("BBB", "LSE", "GBP", 1), datetime(2026, 11, 16, 10, tzinfo=UTC)
-    planted = (Five(newest, price, price, price, price, 1),)
-    keeper.keep(tmp_path, now, [line], lambda _line, _day: (), lambda _line, _at: planted)
-    with closing(sqlite3.connect(bars.files(tmp_path / keeper.HOT)[bars.DAILY])) as long:
-        seen = long.execute("SELECT COUNT(*) FROM bar WHERE span = ?", (bars.FIVE,)).fetchone()
-    assert seen == (1,)
-
-
-def test_a_round_rolls_only_the_week_kept_hot_and_the_nightly_roll_everything(
+def test_a_roll_from_a_moment_copies_only_from_it_and_the_nightly_roll_everything(
     tmp_path: Path,
 ) -> None:
     """Every round copied the whole live store (2.5 million rows on 27 Nov) and the keeper ran out
-    of its 240 seconds 10 times in 27: a round copies the week, the nightly `--roll` the rest."""
+    of its 240 seconds 10 times in 27: a roll given a moment copies from it, `--roll` the rest."""
     hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
     line, old = Line("BBB", "LSE", "GBP", 1), now - keeper_live.RECENT - timedelta(minutes=15)
     with bars.writing(hot, Source.IBKR) as kept:

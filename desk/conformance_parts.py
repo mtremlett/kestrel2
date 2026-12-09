@@ -31,6 +31,7 @@ def known() -> tuple[Line, ...]:
 
 
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
+BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
@@ -129,6 +130,10 @@ def _last(line: Line, today: date, home: Path) -> Bar:
     return bars[-1]
 
 
+class Unpriced(Refused):
+    """A line with no price of today: left out; every line so, the run does nothing (O380)."""
+
+
 def _live(line: Line, today: date, home: Path) -> Decimal:
     """The latest price the store holds of today's session (its last five-minute bar), the live
     price orders.size takes as its market; none held, the line is refused: a stop sized from an
@@ -139,7 +144,7 @@ def _live(line: Line, today: date, home: Path) -> Decimal:
     except (LookupError, FileNotFoundError):  # the store holds no bar of today: refused below
         today_bars = ()
     if not today_bars:
-        raise Refused(f"{line.symbol}: the store holds no price of today, {today}, to size it at")
+        raise Unpriced(f"{line.symbol}: the store holds no price of today, {today}, to size it at")
     return today_bars[-1].close
 
 
@@ -165,9 +170,10 @@ def plan(
     given a seed, the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
-    the first refusal is raised); and one share of the line to be refused. Every order id
-    carries the stamp: book.send answers an id the broker already knows from the broker's word
-    of it, so a second run of a day on the first's ids would send nothing."""
+    the first refusal that is no outage is raised, or every line's when none has a price of today);
+    and one share of the line to be refused. Every order id carries the stamp: book.send answers an
+    id the broker already knows from the broker's word of it, so a second run of a day on the
+    first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
@@ -176,8 +182,10 @@ def plan(
             found[each] = _drawable(each, today, fx[each.currency], home)
         except (Barless, Refused) as e:
             gaps.append(e)
-    if not found:
-        raise gaps[0]
+    if not found:  #: any fault but an outage of today's prices is the run's, whatever the order
+        faults = [gap for gap in gaps if not isinstance(gap, Unpriced)]
+        none = Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
+        raise faults[0] if faults else none
     bars = {line: bar for line, (bar, _) in found.items()}
     line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
     if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
@@ -234,7 +242,7 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
         ("a refusal", lambda side: _gate(side, run)),
         ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
         ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
-        ("a buy of the desk's size, a part fill if given", lambda side: _send(side, run.second)),
+        (BOUGHT, lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
     )
@@ -265,11 +273,17 @@ def live(side: Side, run: Plan, note: Callable[[str, str], None]) -> list[str]:
     return failed
 
 
-def pretend(run: Plan, price: Decimal | None = None, rests: bool = False) -> dict[str, str]:
+def pretend(
+    run: Plan, price: Decimal | None = None, rests: bool = False, bought: int = 0, sold: int = 0
+) -> dict[str, str]:
     """The run at the pretend broker: the sizing prices, a refusal, and the stop triggered at
     the price given, the real stop's fill (a stop put above the market sells at the market, as
     IBKR's does); without one, a fall to the stop's own level. With rests, the stop is left
-    resting unsold, as London's rested on 16 November: the last step then sells the shares."""
+    resting unsold, as London's rested on 16 November: the last step then sells the shares.
+    Given the shares the real buy and the real stop filled (a part fill, its rest withdrawn:
+    IDTL's buy and IB1T's stop, 8 Dec), it fills those, never all the order asked."""
+    if bought:
+        run = replace(run, second=replace(run.second, quantity=bought))
     today, buy = run.today, run.second
     at = buy.stop if price is None else price
     bars = {buy.line: (Bar(today, *(buy.price,) * 4, 0), Bar(today + DAY, *(at,) * 4, 0))}
@@ -280,9 +294,13 @@ def pretend(run: Plan, price: Decimal | None = None, rests: bool = False) -> dic
     def fall(_: Order) -> None:
         if rests:
             return
+        if sold:  #: the real stop sold only part: the pretend's rests below the bar, the part sold
+            broker.restop(buy.line.symbol, Decimal(0))
         broker.open(today + DAY)
         if broker.holdings():  #: the stop above the market: it sells at once, at that bar
-            broker.place(Sale(f"{buy.order_id}-stop", buy.line, buy.quantity, session=today))
+            broker.place(
+                Sale(f"{buy.order_id}-stop", buy.line, sold or buy.quantity, session=today)
+            )
 
     with TemporaryDirectory() as scratch:
         live(Side(Path(scratch), broker, lambda: (), fall), run, said.__setitem__)

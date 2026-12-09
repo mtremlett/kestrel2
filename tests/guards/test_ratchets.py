@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import json
 import re
 import subprocess
 from collections import Counter
@@ -515,3 +516,31 @@ def test_suppressions_never_rise_and_never_without_a_reason() -> None:
             f"that grew (main, now): {grown}. Fix the finding instead of switching its check "
             "off; a suppression that must stay names its rules and why: `# noqa: S603 - why`."
         )
+
+
+#: an open box of the plan: a checklist line not yet ticked
+OPEN_BOX = re.compile(r"^\s*- \[ \] ", re.MULTILINE)
+
+
+def _open_boxes(plan: str) -> int:
+    """The plan's open boxes."""
+    return len(OPEN_BOX.findall(plan))
+
+
+def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
+    """WORK IN PROGRESS HAS A CEILING (his Tue 8 Dec 11:3x: 'We are adding more cards than we are
+    implementing. This is the same trap as before that leads to bloat, sprawl and doom loops').
+    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling never
+    rises against main: a new card is paid for by a tick, a merge or a deleted box, so finishing
+    always outruns carding. Cutting one box into pieces deletes the box it cuts."""
+    budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+    ceiling = budget["max_open_plan_boxes"]
+    now = _open_boxes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    assert now <= ceiling, (
+        f"docs/PLAN.md holds {now} open boxes over its ceiling of {ceiling} (BUDGET.json "
+        "max_open_plan_boxes): finish, merge or delete a box for each one you add"
+    )
+    was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_open_plan_boxes", ceiling)
+    assert (
+        ceiling <= was
+    ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"

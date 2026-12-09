@@ -22,7 +22,6 @@ from desk.orders import (
     Settings,
     is_zoo,
     size,
-    strategy_of,
     zoo_level,
 )
 from desk.risk import Exposure
@@ -117,12 +116,12 @@ def _rule_round(
     the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
-    owner = {f.symbol: strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
     pool = intraday.zoo_lines() if machine else LINES
     lines = {ln.symbol: ln for ln in pool if ln.venue == venue}
     room = ZOO_DAY if machine else desk.room
     bars = _latest(desk, lines, make().span, now)
-    mine = {s: owner[s] for s in held if s in owner}
+    side = book.Side.ZOO if machine else book.Side.DESK  #: each side's own holder (zoo-own-side)
+    mine = {s: holder for s, (holder, _) in day._holders(root, side).items()}
     for d in intraday.today(venue, bars, mine, {name: make}):
         if d.action is Action.HOLD:
             continue
@@ -181,18 +180,21 @@ def _order(
     held: Mapping[str, int],
     candles: Sequence[Candle] = (),
 ) -> Order | Sale | str:
-    """An intraday decision's order, under its bar's id; or, of a buy refused, why. A zoo buy rests
+    """An intraday decision's order, under its bar's id; or, of a buy refused, why (its line's
+    currency with no rate in pounds today among them, before sizing). A zoo buy rests
     2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
     today = d.at.date()
     if d.action is Action.SELL:
-        return Sale(oid, line, held[d.symbol], session=today)
+        return Sale(oid, line, book.side(desk.root, held, oid)[d.symbol], session=today)
     if no := day.refusal(desk.root, oid, line, held):  #: the daily buy's own refusals
         return no[0]
+    if (rate := desk.rates(today).get(line.currency)) is None:  #: as the daily round's Fault
+        return f"{oid}: not sent, no rate in pounds for {line.currency} today"
     buy, mine = Decision(d.strategy, d.symbol, today, d.action), book.side(desk.root, held, oid)
     level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
     try:
         return replace(
-            size(buy, line, close, desk.rates(today)[line.currency], room, mine, level=level),
+            size(buy, line, close, rate, room, mine, level=level),
             order_id=oid,
         )
     except Refused as refused:

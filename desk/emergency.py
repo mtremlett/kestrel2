@@ -25,7 +25,7 @@ bar is new enough, within its session, is the crash watch's to say: it holds the
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
@@ -192,21 +192,3 @@ def measure(line: Line, bars: Sequence[Bar], newest: Five) -> Fall:
     closes = [bar.close for bar in month]
     below = [max(Decimal(0), 1 - price / close) for close in (closes[-1], max(closes))]
     return Fall(line, day, *below)
-
-
-def alarms(falls: Iterable[Fall]) -> tuple[Fall, ...]:
-    """The falls that are one of the three, the gravest first: a crash or a black swan, the
-    market's, is what the desk does as a whole, and each emergency names a line of its own.
-    They are one session's, one to a line, and the market's fall is among them: a market nobody
-    read is not a calm one. With no market to read (London shut, New York open) each fall's own
-    level still stands, and the caller reads those and says the market is unread."""
-    read, order = tuple(falls), list(Level)
-    lines, days = {fall.line for fall in read}, {fall.on for fall in read}
-    if len(lines) != len(read) or YARDSTICK not in lines or len(days) != 1:
-        raise Unread(
-            f"{len(read)} falls of {len(lines)} lines and {len(days)} days, the market's"
-            f" ({YARDSTICK.symbol}) {'among' if YARDSTICK in lines else 'not among'} them: there"
-            " must be one fall to a line, the market's with them, and one day"
-        )
-    grave = [(order.index(level), fall) for fall in read if (level := fall.level) is not None]
-    return tuple(fall for _, fall in sorted(grave, key=lambda ranked: -ranked[0]))
