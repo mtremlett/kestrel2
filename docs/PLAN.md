@@ -586,6 +586,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `headstart_days.held(path, line, span, source)` is the one door: False where the store never held the span, and `headstart_days.one` asks it. `headstart_days.main(old, path, lines, doing)` is the one loop. `headstart_hours.held` and `headstart_hours.main` are deleted, and `headstart_matrix.py`, the `__main__` blocks and the days tests call the one door (the days run passes its day in through `doing`). Nothing else changes: each line's result reads word for word as before.
       Gate, written first: on an empty store `headstart_days.held` says False for a line's 1h bars and True after `headstart_hours.enter` fills them, and `headstart_hours` defines neither `held` nor `main`. Model: haiku.
       {id: data-headstart-one-door; files: lab/headstart_days.py, lab/headstart_hours.py, lab/headstart_matrix.py, tests/unit/test_lab_headstart_days.py, tests/unit/test_lab_headstart_hours.py; check: tests/unit/test_lab_headstart_days.py::test_the_head_starts_ask_held_and_go_line_by_line_through_one_door}
+- [ ] **The lab makes room: the old hourly and matrix stores enter only through the head start's one run** (room card, Wed 9 Dec 18:xx; lab/ at 20,441 of 20,500, room 49; canon A1.3 less code, A4 scripts only call the package, pattern 8 two homes):
+      `lab/headstart_hours.py` and `lab/headstart_matrix.py` each keep a `__main__` block that reads the data register, picks its own stores and
+      loops them, a second and third way to start a job `python -m lab.headstart` already runs through `headstart_matrix.whole` (which takes the
+      hourly store and the matrices in the same pass). Both blocks and their `os`, `sqlite3` and `sys` imports are deleted, with the docstring's
+      `python -m` line. `headstart_matrix.one` and `headstart_matrix.trend` are one loop written twice (span already in, span not held, enter and say);
+      one `_spans(line, old, path, source, read, spans)` walks the spans and both call it. Every line each says stays word for word, so `whole`'s counts do not change.
+      Gate, written first: `whole` on a register tagging an hourly store and a matrix store fills both under their sources, and neither module holds a
+      top-level `if __name__` block (read by `ast`); it fails today. Record the options (keep the per-store runs, or one run) and the reason in the data part of DECISIONS. Acceptance: lab/ falls by about 35 lines. Model: haiku.
+      {id: data-headstart-one-run; files: lab/headstart_hours.py, lab/headstart_matrix.py, tests/unit/test_lab_headstart_matrix.py; check: tests/unit/test_lab_headstart_matrix.py::test_the_hourly_and_matrix_stores_enter_only_through_the_head_starts_one_run}
 
 ## Phase 2 — the money path, in simulation
 
