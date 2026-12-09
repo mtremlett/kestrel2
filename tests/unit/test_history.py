@@ -362,3 +362,8 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
     with pytest.raises(Busy, match="09:00-09:30"):
         history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))
+
+
+def test_the_history_client_keeps_no_unused_lacks_question() -> None:
+    """The archive question `lacks` had no caller since #751: the client defines none."""
+    assert not hasattr(history, "lacks")
