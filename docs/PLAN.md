@@ -1607,10 +1607,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [ ] **The sweep forgets the store's old faults file** (coordinator cards, Wed 9 Dec 07:xx, O406; DATA's request 61, canon A4 no dead code):
       `sweep.held` skips `.faults` stems the store no longer writes, and its test plants `ZZZ.faults.csv`. Both go.
       Gate, written first: every bars file in the folder is a held line. Model: haiku.
-      Waits for him (card writer, 9 Dec 10:0x): #3927 was closed on its blind review's BLOCK, the grid's store folder
-      still holds 1,066 orphan `*.faults.csv` notes (348 LSE, 718 US), so dropping the filter sweeps each as a phantom
-      ticker; deleting them is deleting data, his hard line. Lifted when the folder holds none.
-      {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; waits: operator; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
+      The 1,066 orphan `*.faults.csv` notes (348 LSE, 718 US) that made #3927 sweep phantom tickers were moved, never
+      deleted (his hard line), to kestrel2_data/archive/grid-store-orphan-faults-20261209 (coordinator 508, 9 Dec 10:1x):
+      the grid's store folder holds none, so dropping the filter is safe.
+      {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
 - [x] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
       remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
       board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
