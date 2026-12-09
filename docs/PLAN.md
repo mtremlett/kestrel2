@@ -2925,7 +2925,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       with no `needs=` word (lab/trawl.py takes its preset as a positional choice, so a needs word is never in its text and `has_command` holds the job back, which is the likely drive_gates red); drive_gates gains `ok("trawl runs on main", "trawl" not in gated)`;
       before the change run drive_train on master: if it is red there it is not this box's block, and the ending says so instead of ending BLOCKED; subtract a line in daily.py first (the ratchet). Its drive fails first on a planted finished pass with no successor started a minute later
       {id: runner-trawl-round-the-clock; files: runner:daily.py, drives:drive_gates.py, drives:drive_trawlround.py; check: drives:drive_trawlround.py}
-- [ ] **Each lane keeps five cards ahead, never only refilled at none** (CLAUDE.md FLOW 'Cards ahead: 5 startable per lane'; O407): `actors.cards` starts the card writer when a lane's READY list in `governor.VERDICT` has
+- [x] **Each lane keeps five cards ahead, never only refilled at none** (CLAUDE.md FLOW 'Cards ahead: 5 startable per lane'; O407): `actors.cards` starts the card writer when a lane's READY list in `governor.VERDICT` has
       fewer than 5 boxes for 10 minutes, not only when it is empty (its key `short:<lane>` replaces `zero:<lane>`), and the prompt says how many are wanted (5 minus READY); the AGAIN and LOOK spacing is unchanged; subtract first (the ratchet).
       Its drive plants a lane with 2 READY for 10 minutes and fails while no writer starts; 5 READY starts none
       {id: runner-five-ahead; files: runner:actors.py, drives:drive_fiveahead.py; check: drives:drive_fiveahead.py}
