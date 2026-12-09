@@ -151,25 +151,58 @@ def judge(
 ) -> Verdict:
     """The record's trades priced on the bars that made it, as its rule's own spec holds them
     (a rule with no spec row: next open); none before its reproductions."""
+    return judged(record, _read(record, bars), settings, rates, reproduced)
+
+
+def judged(
+    record: Record,
+    read: Sequence[Bar],
+    settings: Settings,
+    rates: Rates,
+    reproduced: Sequence[Reproduction] = (),
+) -> Verdict:
+    """`judge` on the bars the rule was shown, which the caller made the record from: a
+    shuffle's history, run or read back by its tape (`lab/tape.py`), is never hashed again."""
     from lab import reproduce  # it reads lab.market, which imports this module: read when asked
 
     published.proven(record.key.cell.strategy)
     behind = reproduce.settled(record.key.cell.strategy, reproduced)  #: before anything is priced
+    try:
+        done = _trades_priced(record, read, settings, rates)
+    except Declined as error:  #: the one place the sizing's refusal is judged: as REFUSED
+        return Verdict(
+            record.key.rung(__name__), orders.BROKER, (), None, Answer.FAULT, behind, str(error)
+        )
+    return verdict(record.key, done, reproduced)
+
+
+def priced(
+    record: Record, bars: Sequence[Bar], settings: Settings, rates: Rates
+) -> tuple[Priced, ...]:
+    """The record's trades whose buy filled, priced on the bars that made it as its rule's own
+    spec holds them (a rule with no spec row: next open); the sizing's refusal raised. Its rule's
+    publication is not asked: `judge` asks it, and only a study that gives no verdict reads this
+    (set GAP's controls, `lab/ladder_set_gap.py`)."""
+    return _trades_priced(record, _read(record, bars), settings, rates)
+
+
+def _read(record: Record, bars: Sequence[Bar]) -> tuple[Bar, ...]:
+    """The bars the record's rule was shown, refused unless they and this code made it."""
     if cell.key(record.key.cell, bars) != record.key:
         raise ValueError(f"{record.key.cell}: these bars or this code did not make the record")
-    read = cell.shown(record.key.cell, bars)
+    return cell.shown(record.key.cell, bars)
+
+
+def _trades_priced(
+    record: Record, read: Sequence[Bar], settings: Settings, rates: Rates
+) -> tuple[Priced, ...]:
+    """`priced` on the bars the rule was shown."""
     at = {bar.day: n for n, bar in enumerate(read)}
     spec = rulebook.specs().get(record.key.cell.strategy.partition("[")[0])
     price = _PRICE[Holding.NEXT_OPEN if spec is None else spec.holding]
     done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
-        try:
-            priced = tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
-        except Declined as error:  #: the one place the sizing's refusal is judged: as REFUSED
-            return Verdict(
-                record.key.rung(__name__), orders.BROKER, (), None, Answer.FAULT, behind, str(error)
-            )
-        return verdict(record.key, priced, reproduced)
+        return tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
 
 
 def planted(priced: Sequence[Priced]) -> tuple[Decimal, ...]:

@@ -21,8 +21,9 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import fast
 from lab.block_base import Block, Kind
+from lab.block_oscillators import RsiReader, share_rsi
 from lab.block_stops import WALKED_STOPS
-from lab.blocks import BLOCKS, SIZES, LogSlope, VolatilitySize
+from lab.blocks import BLOCKS, LogSlope
 from lab.spec import Spec
 
 
@@ -148,14 +149,8 @@ def test_block_fires_on_the_bars_its_definition_fixes(
 
 
 def test_every_block_has_its_kind_and_parameters_in_range() -> None:
-    spots = (*BLOCKS.values(), *SIZES.values())
-    assert {s.kind for s in spots} == set(Kind)
-    assert (
-        {s.kind for s in SIZES.values()}
-        == {Kind.SIZE}
-        == set(Kind) - {s.kind for s in BLOCKS.values()}
-    )
-    assert all(p.low < p.high for s in spots for p in s.params.values())
+    assert {s.kind for s in BLOCKS.values()} == set(Kind)
+    assert all(p.low < p.high for s in BLOCKS.values() for p in s.params.values())
 
 
 def _ran(*steps: Callable[[], object]) -> int:
@@ -194,23 +189,6 @@ def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
                     assert abs(got - walked) <= Decimal("1E-25"), (n, i)
                     assert (got > 0) == (walked > 0), (n, i)  # the sign the rule fires on
     assert len(set(cost.values())) == 1, cost  # a bar's work does not grow with the window
-
-
-def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
-    def size(n: int, closes: tuple[int, ...]) -> list[int]:
-        sizer, sized = VolatilitySize(n), []
-        for close in closes:
-            c = Decimal(close)
-            assert not sizer.see(Bar(date(2020, 1, 1), c, c, c, c, 1000), holding=False)
-            sized.append(sizer.shares(Decimal(1000)))
-        return sized
-
-    assert size(2, (100, 110, 99)) == [0, 0, 71]  # +10%, -10%: 1000 / (99 x 0.1414)
-    assert size(2, (50, 100, 110, 99)) == [0, 0, 14, 71]  # the oldest close drops out
-    with pytest.raises(ValueError, match="positive risk, price and volatility"):
-        size(2, (100, 100, 100))  # a line that never moved has no risk to size by
-    with pytest.raises(ValueError, match="two or more"):
-        VolatilitySize(1)
 
 
 def test_the_lab_takes_only_its_score_from_the_retiring_clenow_desk_module() -> None:
@@ -266,3 +244,18 @@ def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
         for n, (h, lo, c) in enumerate(spec.cases[0].bars)
     ]
     assert fast.held(spec, fast.Shared(case)).tolist() == list(map(bool, spec.cases[0].wants))
+
+
+def test_an_rsi_rows_entry_and_exit_read_one_rsi() -> None:
+    """An RSI row's entry `rsi_under` and exit `rsi_over` of one `n` share one RSI, worked once a
+    bar (rungs-rsi-under-one-rsi): closes 10, 11, 10 give exactly 50, neither under nor over it,
+    and a 9 then Wilder's 25, under it."""
+    entry, leave = BLOCKS["rsi_under"].make(n=2, pct=50), BLOCKS["rsi_over"].make(n=2, pct=50)
+    share_rsi((entry, leave))
+    assert isinstance(entry, RsiReader) and isinstance(leave, RsiReader)
+    assert entry.rsi is leave.rsi
+    fired = ""
+    for n, c in enumerate(map(Decimal, (10, 11, 10, 9))):
+        bar = Bar(date(2020, 1, 1) + timedelta(n), c, c, c, c, 1000)
+        fired += f"{entry.see(bar, False):d}{leave.see(bar, True):d}"
+    assert fired == "00000010"

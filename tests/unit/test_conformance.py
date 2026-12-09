@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -21,8 +22,10 @@ from desk import (
     command,
     conformance,
     conformance_tape,
+    history,
     keeper,
     listing,
+    live,
     paper,
     placing,
 )
@@ -423,6 +426,25 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     assert ["a desk round runs" in line for line in said[2:]] == [True] * 3
     with pytest.raises(SystemExit, match="--conformance london"):
         _run(tmp_path, MON, "paris")
+
+
+def test_each_markets_run_talks_to_the_gateway_under_its_own_client_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+    both = MON.replace(hour=15, minute=35)  #: London and New York both trade
+    seen = {}
+    for market in ("london", "us"):
+        SEEN.clear()
+        with suppress(ValueError):  #: the fixture lists no plain US line: the door was seen by then
+            _run(tmp_path, both, market)
+        seen[market] = set(SEEN)
+    SEEN.clear()
+    assert seen == {"london": {223}, "us": {232}}
+    assert {*conformance.CLIENTS.values()}.isdisjoint(
+        {paper.DESK, paper.ZOO_CLIENT, history.CLIENT, live.CLIENT, live.MINUTE_CLIENT}
+        | {live.STREAM_CLIENT, *live.POLLED_CLIENTS.values()}
+    )
 
 
 def test_a_reasons_read_that_times_out_marks_the_reason_unread_and_the_run_goes_on(

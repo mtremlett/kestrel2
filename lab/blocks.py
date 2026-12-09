@@ -2,10 +2,10 @@
 shown every bar after its close, answering whether it fires. The indicators are the desk's
 own proven parts (`desk.strategy`'s windows, held to the published tables), never copied.
 
-Five kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
+Four kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
 a held position has lost too much; a FILTER allows or forbids a buy. A block compares the bar
 with what it saw BEFORE it, then takes it in. One not yet fed enough bars does not fire (a
-filter then forbids). A SIZE block never fires: it says how many shares a buy takes.
+filter then forbids). No block sizes a trade: the desk's sizer (`desk.orders.size`) does.
 """
 
 from __future__ import annotations
@@ -14,11 +14,9 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
-from itertools import pairwise
 
-from desk.risk import shares_for_risk, volatility
 from desk.store import Bar
-from desk.strategy import ZERO, _Wilder, _Window, rsi
+from desk.strategy import ZERO, _Window
 from lab.block_bands import (
     CloseOverBandAfterSqueeze,
     CloseOverEmas,
@@ -275,24 +273,6 @@ class _Keltner(Block):
         return close > typical + width if self._upper else close < typical - width
 
 
-class RsiUnder(Block):
-    """Fires when Wilder's `n`-bar RSI of the close, this bar's included, is under `pct`; with
-    no loss in the window it is 100, and an RSI of exactly `pct` is not under."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        self._gain, self._loss, self._under = _Wilder(n), _Wilder(n), Decimal(pct)
-        self._last: Decimal | None = None
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
-        last, self._last = self._last, bar.close
-        if last is None:
-            return False
-        gain = self._gain.add(max(bar.close - last, ZERO))
-        loss = self._loss.add(max(last - bar.close, ZERO))
-        return gain is not None and loss is not None and rsi(gain, loss) < self._under
-
-
 class CloseUnderCloseAgo(Block):
     """Fires on a close under the close `n` bars before: a loser of the last `n` sessions."""
 
@@ -351,31 +331,6 @@ class Never(Block):
         return False
 
 
-class VolatilitySize(Block):
-    """The SIZING block: shares whose one-day typical move is the pounds of risk allowed, the
-    move read from the last n close-to-close returns. The desk's own rule (`desk.risk`), never
-    a copy, so the lab sizes as the desk will: before n returns are seen it sizes nothing, and a
-    window that never moved has no risk to size by, so it refuses (ValueError), as the desk does.
-    Shown bars through the one block interface, so the registry can hold it; it never fires."""
-
-    def __init__(self, n: int) -> None:
-        if n < 2:
-            raise ValueError(f"volatility sizing needs a window of two or more returns, got {n}")
-        self.n, self.closes = n, deque[Decimal](maxlen=n + 1)
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Takes in the next bar's close; a sizer never fires."""
-        self.closes.append(bar.close)
-        return False
-
-    def shares(self, risk: Decimal) -> int:
-        """Shares to buy at the last close for this much risk; 0 until n returns are seen."""
-        if len(self.closes) <= self.n:
-            return 0
-        moves = tuple(float(b / a - 1) for a, b in pairwise(self.closes))
-        return shares_for_risk(risk, self.closes[-1], volatility(moves))
-
-
 _DAYS = Param(int, 2, 400)
 _PCT = Param(int, 1, 50)
 _AGO = Param(int, 1, 50)
@@ -406,7 +361,6 @@ BLOCKS: Mapping[str, Spot] = {
         Kind.ENTRY, PercentBUnderRun, {"n": _DAYS, "pct": _LOW, "run": _AGO}
     ),
     "percent_b_over": Spot(Kind.EXIT, PercentBOver, {"n": _DAYS, "pct": _HIGH}),
-    "rsi_under": Spot(Kind.ENTRY, RsiUnder, {"n": _DAYS, "pct": _PCT}),
     "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": _DAYS}),
     "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": _DAYS}),
     "close_near_range_low": Spot(Kind.ENTRY, CloseNearRangeLow, {"n": _DAYS, "pct": _PCT}),
@@ -441,6 +395,3 @@ BLOCKS: Mapping[str, Spot] = {
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
     **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }
-#: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
-#: firing for the fast engine to match (`lab.fast`) and no place among the four that decide.
-SIZES: Mapping[str, Spot] = {"volatility_size": Spot(Kind.SIZE, VolatilitySize, {"n": _DAYS})}

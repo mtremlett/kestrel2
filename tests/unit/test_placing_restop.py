@@ -114,3 +114,22 @@ def test_a_zoo_buys_stop_rests_on_the_zoos_side_and_is_moved_there(
     sent = _gateway(monkeypatch, working)
     other = placing.Paper(LISTED, tmp_path, lambda: AT, paper.Door(conformance.CLIENT))
     assert other.cancel() == () and sent == [ACCOUNT]  #: another door never cancels the zoo's
+
+
+def test_a_stops_move_counts_the_other_sides_cover_through_paper_covered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = _order("7", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 25)
+    zoo = _order("8", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted", 1, str(paper.ZOO_CLIENT))
+    asked: list[int] = []
+
+    def planted(*args: object) -> Decimal:
+        asked.append(int(str(args[2])))
+        return Decimal(20)
+
+    monkeypatch.setattr(paper, "covered", planted)
+    held = _order("41", "SELL STP", f"{ID}-stop", "PreSubmitted", 6)[1]
+    sent = _gateway(monkeypatch, _account([HELD], *desk, *zoo), [held], [ENDED_7])
+    _paper().restop("IITU", Decimal("33"))
+    assert asked == [paper.ZOO_CLIENT]  #: the other side's cover is asked of paper.covered
+    assert _msg(AT_STOP | {20: "3300.00", 1: "41", 17: "6"}) in sent  #: 26 held less 20

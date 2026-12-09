@@ -81,9 +81,20 @@ def notes(root: Path) -> tuple[Note, ...]:
 
 
 def _note(root: Path, now: datetime, what: str, words: str) -> None:
-    """Keep one thing done; of those told once a day (ONCE), the first alone."""
-    kept = notes(root)
-    if what.split()[0] in ONCE and any((n.what, n.at.date()) == (what, now.date()) for n in kept):
+    """Keep one thing done, added to the record, never rewriting it; of those told once a day
+    (ONCE), the first alone. The header is written only when the file is new."""
+    path = root / NOTES
+    if what.split()[0] in ONCE and any(
+        (n.what, n.at.date()) == (what, now.date()) for n in notes(root)
+    ):
         return
-    rows = ((n.at.isoformat(), n.what, n.words) for n in (*kept, Note(now, what, words)))
-    book._write(root / NOTES, [HEAD, *rows])
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as kept:
+            if next(csv.reader(kept), None) != list(HEAD):
+                raise ValueError(f"{path}: not the record of what the desk did, so nothing is done")
+        rows = [(now.isoformat(), what, words)]
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = [HEAD, (now.isoformat(), what, words)]
+    with path.open("a", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(rows)

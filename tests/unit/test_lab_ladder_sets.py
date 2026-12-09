@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import random
@@ -13,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from desk import messenger
+from desk import bars, messenger
 from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import (
@@ -27,6 +28,7 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
+    ladder_set_gap,
     ladder_set_lev,
     ladder_set_var,
     ladder_sets,
@@ -39,6 +41,7 @@ from lab import (
     scalping,
     transfer,
     trials,
+    universe,
     variants,
     verdict,
 )
@@ -229,6 +232,19 @@ def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path:
     assert said.count("against trend's") == 3
 
 
+def test_set_var_enters_no_quarry_rows_variants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B6, one family per question: a ranged QUARRY row (`ladder_epon.QUARRY`) is never VAR's."""
+    published, old = [s for s in rulebook.specs().values() if s.ranges][:2]
+    quarry = replace(old, source=f"{ladder_epon.QUARRY} the old desk's family")
+    monkeypatch.setattr(rulebook, "specs", lambda *_: {s.name: s for s in (published, quarry)})
+    made = len(variants.variants(published))
+    assert ladder_set_var.entered(tmp_path).startswith(f"SET VAR: {made} variants entered, {made}")
+    register = tmp_path / "ladder" / "VAR.trials.jsonl"
+    assert trials.count(register, ladder_set_var.VAR.question) == made
+
+
 def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -259,7 +275,9 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     assert "SET SCALP: stub\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
-    made = variants.family(rulebook.specs())  #: every ranged row's variants, each a trial
+    quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
+    published = {n: s for n, s in rulebook.specs().items() if not s.source.startswith(quarry)}
+    made = variants.family(published)  #: every ranged published row's variants, each a trial
     assert len(made) > 12 and len({v.spec.name for v in made}) == len(made)
     for _ in range(2):  #: entered again, counted once
         assert ladder.door(env, ["variants"]) == 0  #: VAR's own results, never EPON's
@@ -368,6 +386,12 @@ def test_epon_publishes_with_under_one_percent_faults() -> None:
     assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
 
 
+FOLDED = (
+    END.year - 1 - folds.YEARS + 1
+)  #: the first of the five fold years (END falls before 31 Dec)
+EARLIEST = date(FOLDED, 1, 1) - timedelta(378)  #: the least warm-up a rule needs to trade in it
+
+
 def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     """A line every EPON rule trades in every year to the window's end: a slow wave (a year's
     momentum turns), a fast one (new highs, pullbacks, undercut lows), every 90 days 30 still
@@ -390,6 +414,14 @@ def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     return tuple(out)
 
 
+def test_the_canary_judges_no_day_before_its_five_folds_need() -> None:
+    """O410: a canary line begins no earlier than its first fold year less the warm-up the rules
+    need (the folds rung's own YEARS), and each wave's first day is that one."""
+    assert date(END.year, 12, 31) > END
+    assert date(2019, 12, 20) == EARLIEST
+    assert _waves(9, EARLIEST)[0].day == EARLIEST
+
+
 def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -406,7 +438,7 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     known = replace(_figure(reproduce.Fill.CLOSE, *AT_CLOSE), line=sgln)
     monkeypatch.setattr(reproduce, "FIGURES", (*reproduce.FIGURES, known))
     monkeypatch.setattr(reproduce, "KNOWN", known.strategy)
-    book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
+    book = {VUSA: _waves(9, EARLIEST), ISF: _waves(10, EARLIEST + timedelta(200))}
     never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
     assert never.trades[-1].sold is None
     door = _door(book | {sgln: _bars()})  #: the known answer's line, never a cell of the set
@@ -551,3 +583,45 @@ def test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_unc
     assert capsys.readouterr().out == "stopped after a unit: STOP\n"
     _, notes = ladder_survivors.survivors(["breakout_20_10"], [STAYS, LONDON], {"SP500": RECORD})
     assert ladder_survivors.survivorship_said(notes, 2).startswith("survivorship: 1 of 2 lines not")
+
+
+def test_set_gap_judges_overnight_and_same_day_on_his_lines(tmp_path: Path) -> None:
+    """His card (29 Nov, O158): set GAP is his lines the store holds, in his order; row 101's
+    overnight baseline and the same-day holding on each, priced after costs and judged by the
+    first rung's rule whole, in-sample beside out-of-sample, by weekday and by ADX regime, every
+    trade once on one side of each split, and every side judged entered as a trial."""
+    from test_lab_ladder import NOISE, _door
+    from test_lab_rung import _walk
+
+    nvda, mu = (next(x for x in universe.WATCHLIST if x.symbol == s) for s in ("NVDA", "MU"))
+    with bars.writing(tmp_path / bars.LIVE) as opened:  #: his two, and a line that is not his
+        for line in (mu, universe.UNIVERSE[0], nvda):
+            opened.days(line, NOISE[:3])
+    assert ladder_set_gap.his(tmp_path) == (nvda, mu)  #: his order, never the store's
+    book = {x: _walk(n, 0, days=1500) for n, x in ((3, nvda), (4, mu))}
+    book = {x: tuple(replace(b, volume=10**6) for b in walk) for x, walk in book.items()}
+    pounds = {b.day: Decimal("0.8") for walk in book.values() for b in walk}
+    amd = next(x for x in universe.WATCHLIST if x.symbol == "AMD")  #: held, with no bar: FAULT
+    said = ladder_set_gap.gap(tmp_path, _door(book | {amd: ()}), pounds, (nvda, mu, amd))
+    path = tmp_path / "ladder" / "sets" / "GAP.md"
+    count = trials.count(tmp_path / "ladder" / "GAP.trials.jsonl", ladder_set_gap.GAP_SET.question)
+    assert said == f"SET GAP: 6 cells on 3 lines, FAULT 2, {count} trials, table {path}"
+    table = path.read_text("utf-8")
+    assert count == table.count("\n| ") - 4 >= 4 * 10 and "RESEARCH ONLY" in table
+    assert table.count("| AMD | FAULT: same_day_baseline on AMD on US, ") == 1
+    for rule, symbol in itertools.product(ladder_set_gap.NIGHT_AND_DAY, ("NVDA", "MU")):
+        for side in ("whole", "in-sample", "out-of-sample", "Mon", "Fri", "trend", "range"):
+            assert f"| {rule} | {symbol} | {side} | " in table
+    ten = Decimal(10)  #: highs and lows that zig-zag: no direction, a range from Wilder's first ADX
+    zig = [
+        Bar(date(2020, 1, 1) + timedelta(n), ten, ten + 1 - n % 2, ten - 1 - n % 2, ten, 1)
+        for n in range(40)
+    ]
+    assert list(ladder_set_gap._trending(zig).values()) == ["no ADX yet"] * 27 + ["range"] * 13
+    wholes = []  #: every trade once on one side of each split; a night never priced as a day
+    for rule in ladder_set_gap.NIGHT_AND_DAY:
+        split = ladder_set_gap.sides(Cell(rule, nvda, START, END), book[nvda], pounds)
+        sums = {sum(len(split.get(s, [])) for s in group) for group in ladder_set_gap.SPLITS}
+        assert len(sums) == 1 and sums.pop() > 1000
+        wholes.append(split["whole"])
+    assert len(wholes[0]) == len(wholes[1]) and wholes[0] != wholes[1]
