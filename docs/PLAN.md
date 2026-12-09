@@ -1593,7 +1593,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-resume-loaded-only; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_the_resume_holds_only_records_the_loaded_code_can_reuse}
 - [x] **A same-day holding is one trade a day in the cell** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-72, for holding-same-day): `cell._trades`
       {id: grid-same-day-nights; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_same_day_rule_in_three_days_running_is_three_trades}
-- [ ] **One daily door to the rule book** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-71, for rungs-trawl-rows-vwap-session): each daily job (the
+- [x] **One daily door to the rule book** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-71, for rungs-trawl-rows-vwap-session): each daily job (the
       grid's week, the trawl, the variants set, `held_cells`) picks the book's daily rows its own way, so a session-VWAP
       row could reach a daily job. One function in `lab/rulebook.py` hands every daily job the rows whose rule declares a
       daily bar, and each job reads through it. Gate, written first: a row declaring 5-minute bars never reaches a daily
@@ -1611,14 +1611,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       still holds 1,066 orphan `*.faults.csv` notes (348 LSE, 718 US), so dropping the filter sweeps each as a phantom
       ticker; deleting them is deleting data, his hard line. Lifted when the folder holds none.
       {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; waits: operator; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
-- [ ] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
+- [x] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
       remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
       board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
       also writes, for each ranged row, its one generic row (a winner, or refused in words: under two lines, ticker-
       specific, a fault), its walk folding the row's lines pooled, never one line's bars. Gate, written first: a
       two-line pass whose one setting wins on both lines writes a `generic` winner beside the two lines' rows. Model: opus.
       {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_holds_each_rows_generic_setting_beside_its_lines}
-- [ ] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
+- [x] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
       how a journal row becomes a cell's `Record` has two homes, the batch's resume and the trawl's board, which
       reaches into the batch's private loader. The batch gives one public door that turns a cell and its kept row into
       its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
@@ -2161,7 +2161,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-survivors-left-out-once; files: lab/ladder_survivors.py, tests/unit/test_lab_ladder_survivors.py; check: tests/unit/test_lab_ladder_survivors.py::test_a_left_out_line_is_counted_left_out_never_also_not_corrected}
 - [x] The set table's "rungs built: n of m" counts both sides in rows of the rung map (printed at the head of every set
       {id: rungs-built-counts-rows; files: lab/ladder_map.py, tests/unit/test_lab_ladder_map.py; check: tests/unit/test_lab_ladder_map.py::test_rungs_built_counts_each_row_whose_module_declares_a_rung}
-- [ ] **EPON's workers stay inside their memory** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 26): the 8 Dec 23:09 EPON run wrote 47 MemoryError rows
+- [x] **EPON's workers stay inside their memory** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 26): the 8 Dec 23:09 EPON run wrote 47 MemoryError rows
       (connors_rsi2 ISF LSE, clenow_momentum), a worker at 19 GB, 659 of 39,300 cells in seven hours. The mechanism: pool
       workers live the whole pass (`ladder_pool._pool` builds its executor with no `max_tasks_per_child`) while
       `cell._HASHED` (GRID's, never evicted) keeps every line's bars each worker has seen, about seven lists for each of

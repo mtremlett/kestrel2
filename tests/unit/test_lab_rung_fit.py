@@ -117,3 +117,18 @@ def test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it(
     assert record.trades[-1].sold is None
     fit = rung_fit.judge(_first(record, record.trades), cut)
     assert fit.answer is Answer.FAIL and fit.correlation == pytest.approx(1.0, abs=1e-9), fit
+
+
+def test_the_fit_memo_holds_no_more_than_its_bound_however_many_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker fits line after line: the running rules' days are kept for the line in hand
+    only, never for every line it was shown (pattern 26)."""
+    monkeypatch.setattr(rung_fit, "RUNNING", {"copy": Copy})
+    monkeypatch.setattr(rung_fit, "_HELD", {})
+    for n in range(100):
+        bars = BARS[: 3000 + n]  #: each a line of its own: its own bars, its own hash
+        record = cell.run(Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day), bars)
+        fit = rung_fit.judge(_first(record, [t for t in record.trades if t.sold]), bars)
+        assert fit.answer is Answer.FAIL, (n, fit)
+        assert n + 1 not in (10, 100) or len(rung_fit._HELD) <= len(rung_fit.RUNNING), n
