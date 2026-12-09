@@ -13,11 +13,14 @@ from __future__ import annotations
 import json
 import math
 import random
+import shutil
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cache
+from pathlib import Path
 from statistics import fmean
 from typing import Any, ClassVar
 
@@ -31,7 +34,7 @@ from desk import orders, orders_parts
 from desk.lines import LINES, Line
 from desk.store import Bar
 from desk.strategy import CLOSES, STRATEGIES, Declared, Rule, Timeframe
-from lab import ladder, ladder_map, ladder_table, rulebook, tape, verdict
+from lab import cell, ladder, ladder_map, ladder_table, rulebook, tape, verdict
 from lab.cell import Cell
 from lab.published import PUBLISHED
 from lab.published_case import FIRST, Published, known
@@ -49,6 +52,7 @@ DART = 0.1  #: the drift-rider's chance a day of going in, or out
 HOLD, GAIN = 10, 0.0068  #: case a: the bars a trade is held, and its line's gain on each of them
 Rows = Sequence[Mapping[str, Any]]
 BOOK = frozenset(rulebook.rules())  #: the book as the desk holds it, read before any plant
+SIMULATED: Counter[tuple[str, int]] = Counter()  #: histories the engine ran, by case and rates
 
 
 @dataclass(frozen=True)
@@ -323,14 +327,24 @@ def judged(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable[..., R
     the ladder's door lets it in."""
     with pytest.MonkeyPatch.context() as patch:
         plant(patch)
+        homes: dict[tuple[str, int], Path] = {}
 
         @cache
         def rows(case: str, times: int) -> Rows:
+            if times != 1:  #: a tape keeps trades, never money: the desk-rates run's are this one's
+                rows(case, 1)
             with pytest.MonkeyPatch.context() as rates:
                 dearer(rates, times)
-                return judge(case)
+                bare = cell.run  #: under the tapes: a call here is a history simulated
 
-        def judge(case: str) -> Rows:
+                def engine(*args: Any) -> cell.Record:
+                    SIMULATED[case, times] += 1
+                    return bare(*args)
+
+                rates.setattr(cell, "run", engine)
+                return judge(case, times)
+
+        def judge(case: str, times: int) -> Rows:
             name, basket = case.removesuffix(" basket"), case.endswith(" basket")
             rule, make = CASES[name]
             walks = make()
@@ -342,7 +356,10 @@ def judged(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Callable[..., R
                 walks = {line: bars for line, bars in walks.items() if line in US}
                 todo = [Cell(rule, line, ladder.START, ladder.END) for line in walks]
                 return ladder_table.baskets(door, pounds, todo, [rule], ladder.FIRST)
-            home = tmp_path_factory.mktemp(name)
+            home = homes[case, times] = tmp_path_factory.mktemp(name)
+            if times != 1:
+                tapes = Path(ladder.FOLDER, tape.FOLDER)
+                shutil.copytree(homes[case, 1] / tapes, home / tapes)
             ladder.run(home, door, pounds, todo)
             lines = (home / "ladder" / "set1.jsonl").read_text().splitlines()
             got = [json.loads(line) for line in lines]
@@ -442,3 +459,12 @@ def test_the_known_answers_hold_at_doubled_cost_rates(judged: Callable[..., Rows
         edges = [r["rungs"]["costs"][1].split()[4] for r in rows["churner"]]
         assert all(0 <= float(edge) < 1 and "-" not in edge for edge in edges), edges
     assert judged("paid") != judged("paid", 2), "the doubled rates never reached the ladder"
+    assert SIMULATED["paid", 1] > 0 and not SIMULATED["paid", 2], "a kept history run again"
+
+
+def test_the_doubled_rates_run_simulates_no_history_again(judged: Callable[..., Rows]) -> None:
+    """A tape is keyed by the rule's code, the engine's, the bars and the window, never the cost
+    rates (`lab/tape.py`): the doubled run prices its case's kept tapes again and simulates none of
+    the histories its desk-rates run did (the paid edge's shuffles too: the test above)."""
+    judged("churner", 2)
+    assert SIMULATED["churner", 1] > 0 and not SIMULATED["churner", 2], SIMULATED
