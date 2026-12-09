@@ -185,6 +185,8 @@ def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_i
     )
     assert rounds == 1
     assert paper.message(paper.START, 2, live.STREAM_CLIENT, "") in b"".join(sent)
+    others = [paper.DESK, paper.ZOO_CLIENT, live.CLIENT, *live.POLLED_CLIENTS.values()]
+    assert live.STREAM_CLIENT not in others
     for line, price in zip(us, (10, 20), strict=True):
         kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
         assert [(b.start.minute, int(b.close)) for b in kept] == [(0, price)]
