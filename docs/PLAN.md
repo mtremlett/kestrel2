@@ -2022,6 +2022,47 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **The transfer study never fits a ratio or breadth row on share prices** (card writer, Wed 9 Dec 21:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
+      and Zweig fed share prices): `transfer.families` (lab/transfer.py:102) makes a family of every row the daily door names,
+      so `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth) are fitted and scored on each line's
+      own prices, the study's own test naming Zweig as its one-setting family. Root, where the study takes its rows: a row
+      becomes a family only when it reads its own prices (`row.reads is Reads.OWN`), as `lab/ladder_epon.py` and the trawl's
+      card do; the test's one-setting example moves to an own-price row. Gate, written first: the families hold no row that reads
+      a ratio or breadth, and every family left resolves as before. Model: sonnet.
+      {id: grid-transfer-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_ratio_or_breadth_row_is_never_a_transfer_family}
+- [ ] **A pass refused its memory ceiling still logs its line** (card writer, Wed 9 Dec 21:xx; pattern 10, the silent failure; the
+      module's own promise, 'one line to passes.jsonl, however it ends'): `tune.run` (lab/tune.py:213-217) names a killed pass,
+      reads the PC and sets the Job Object's limit before its `try`, so a pass Windows refuses its ceiling (or a flag it cannot
+      read) raises with no line in `passes.jsonl` and no 'not busy' flag. Root: everything after `started` sits inside the one
+      `try` whose `except` logs and whose `finally` clears the flag. Gate, written first: a machine whose `limit` raises leaves a
+      `passes.jsonl` line naming that error, the error still raises, and the flag reads not busy. Model: sonnet.
+      {id: grid-tune-logs-refused-ceiling; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_refused_its_ceiling_still_logs_its_line_and_clears_the_flag}
+- [ ] **A cell's key names the Python and numpy that made it** (card writer, Wed 9 Dec 21:xx; canon B5, pattern 5; STATUS GRID found, not fixed:
+      'Cell key leaves out Python version'): `cell.code_version` (lab/cell.py:236) hashes only the files' text, so a record kept
+      under one interpreter or numpy (the PC's) is reused under another (GitHub's, an upgrade), and the fast grid's floating point
+      is numpy's. Root: the code version also hashes `sys.version` and numpy's version, once, as the process loads; every key
+      changes once. Gate, written first: one tree's code version differs under two planted runtimes and is equal under the same.
+      Model: sonnet.
+      {id: grid-code-names-python; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_changes_with_the_python_and_numpy_that_run_it}
+- [ ] **The rule book is read once while unchanged, and the last variant asked is kept** (re-cut of grid-rulebook-variant-once, whose
+      block was inside the lane; speed-up, pattern 26; O360): `rulebook._read` (lab/rulebook.py:64) reads and hashes the 133 KB
+      `catalogue.toml` on every ask, and `rule(row[settings])` builds the variant anew each time (`rule(v) is rule(v)` is False),
+      while every `Cell` asks on creation. Keeping every variant broke O360's peak test (a cell's nine variants must peak as one,
+      `tests/unit/test_lab_fast.py`). Root: `_read` keys the file by size and modified time first, hashing its bytes only when they
+      move (a file younger than `cell.RACY_NS` read each time), and `_variant` keeps the last variant made only (one entry, as
+      `cell._HASHED`): the trawl's plan asks one setting on every line in turn. Replaces grid-rulebook-variant-once. Gate, written
+      first: 1,000 asks for one variant read the book's bytes once and give one class; asking another lets the first go; an edit
+      is read again. Model: sonnet.
+      {id: grid-rulebook-book-by-stat; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_an_unchanged_book_is_read_once_and_only_the_last_variant_is_kept}
+- [ ] **The fast grid holds RSI(2) through a run of unchanged closes** (card writer, Wed 9 Dec 21:xx; canon B2; STATUS GRID found, not
+      fixed: 'The grid refuses runs of equal closes'): measured on a seeded line, 25 unchanged closes in a row pass and 30 raise
+      `TooClose`, so each such line's rsi2 cell falls to the desk's engine (0.12 s against about 3 ms on 5,000 bars). `_rsi2`
+      (lab/grid.py:114) judges `loss - 19 * gain` against the largest price so far, while with no change both Wilder averages
+      halve exactly (a zero change and a halving add no rounding), shrinking below that margin with their sign unchanged.
+      Root: the doubt judged is the Wilder average of each change's doubt (nought on a day of no change), never the
+      largest price. Gate, written first: a line whose close stands still 40 days is held by the grid, never refused, and after
+      every bar holds what the desk's engine holds. Model: opus.
+      {id: grid-rsi-flat-closes; files: lab/grid.py, tests/unit/test_lab_grid.py; check: tests/unit/test_lab_grid.py::test_a_run_of_unchanged_closes_is_held_by_the_grid_as_the_desk_holds_it}
 
 ### The rungs lane's book
 
