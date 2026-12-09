@@ -384,3 +384,8 @@ Options and choices, each with his "always go with recommended":
 
 - Decided: `lab/transfer.py` takes the ladder's door (`history_bars.reader`) and makes each rule's reproductions once via `ladder_parts._made`, as montecarlo does.
 - Restarting the grid week job and re-dating grid-week's wait is runner ops' alone (his "always go with recommended"), outside the claim; taken as recommended and left under Remains.
+
+### 2026-12-09 — an unjudged transfer score keeps its reason (#3712), and the grid-week ruling
+
+- Decided: #3712 restored by merging main (its one red was the churn guard, answered by pattern 8's twin naming `lab/transfer.py`, #3908). Options: close it, or land it; landed, as the work was green on every other step.
+- His standing ruling ("please always go with recommended to avoid waiting for me to attend"): restart the grid week job on a clone of current main, then re-date grid-week's wait to the restart date plus seven days. It needs the runner and `docs/PLAN.md`, both outside a lane's claim: left to runner ops, recommended option taken.
