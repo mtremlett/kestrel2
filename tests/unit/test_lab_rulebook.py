@@ -186,3 +186,18 @@ def test_a_five_minute_row_never_reaches_a_daily_job(
     assert {*STRATEGIES} <= {*rulebook.daily(tmp_path)}
     day = date(2026, 1, 5)
     assert all(c.strategy != "session_vwap" for c in rulebook.held_cells(day, day, tmp_path))
+
+
+def test_the_daily_door_leaves_out_a_row_on_five_minute_bars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = CATALOGUE.read_text("utf-8")
+    one = text[
+        text.index("[donchian_channel_breakout]") : text.index("[connors_three_day_high_low]")
+    ]
+    row = one.replace("donchian_channel_breakout", "planted_row")
+    book = tmp_path / "book.toml"
+    book.write_text(row.replace("]", ']\nspan = "5m"', 1), "utf-8")
+    monkeypatch.setattr(rulebook, "CATALOGUE", book)
+    assert rulebook.rule("planted_row").declared.bar.name == "FIVE_MINUTES"
+    assert "planted_row" in rulebook.rules() and "planted_row" not in rulebook.daily()
