@@ -126,8 +126,8 @@ GOLDEN = [
             "late": ("FAIL", "the first rung did not pass it, so nothing is priced a bar late"),
             "liquidity": ("FAIL", "the first rung did not pass it, so its volume is not read"),
             "regimes": (
-                "DOUBT",
-                "first window DOUBT, second DOUBT, cut at 2018-06-08; both must pass",
+                "FAIL",
+                "first window FAIL, second DOUBT, cut at 2018-06-08; both must pass",
             ),
         },
     ),

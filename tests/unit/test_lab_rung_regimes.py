@@ -118,7 +118,7 @@ def test_a_line_whose_bars_end_before_the_set_end_answers_thin_cut_at_its_own_la
 def test_known_answer_thirty_trades_a_window_worked_by_hand() -> None:
     #: first window: 15 gains of +2% and 15 of 0, mean 1%, spread 1% * sqrt(30/29), so t = sqrt(29)
     #: = 5.385: PASS. second window: 15 of +1% and 15 of -1%, mean 0, t = 0: FAIL. A trade bought on
-    #: the cut day itself is the second window's: the whole is the least graded, DOUBT
+    #: the cut day itself is the second window's: the whole is the least, FAIL
     def priced(gains: list[str], start: date) -> list[Priced]:
         days = [(start + timedelta(n),) * 2 for n in range(len(gains))]
         return [
@@ -131,28 +131,36 @@ def test_known_answer_thirty_trades_a_window_worked_by_hand() -> None:
     done = rung_regimes.apart(KEY, [*won, *flat], CUT)
     assert (len(done.first.trades), len(done.second.trades)) == (30, 30)
     assert abs(done.first.t - Decimal(29).sqrt()) < Decimal("1e-9") and done.second.t == 0  # type: ignore[operator]
-    assert (done.first.answer, done.second.answer) == (Answer.PASS, Answer.FAIL)
-    assert done.answer is Answer.DOUBT  #: graded: t = 0 is short of the bar, not 2 errors below
+    assert (done.first.answer, done.second.answer, done.answer) == (
+        Answer.PASS,
+        Answer.FAIL,
+        Answer.FAIL,
+    )
 
 
 def test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail() -> None:
-    #: a t=3 edge over 60 trades is about 2.1 standard errors in each window of 30: graded, a
-    #: window short of T_PASS is DOUBT, read the same by `Regimes.answer` and the ladder's `RUNG`
+    #: O314: a t=3 edge over 60 trades is about 2.1 errors a window of 30, and the raw answers
+    #: failed two in three; `windowed` FAILS a window only where it bled, read alike by `apart` and
+    #: the ladder's `RUNG`, and PASSES exactly where both raw answers do (noise passes no more
+    #: often). An edge in one window alone, nothing in the other, still FAILS about half the time
     rng = random.Random(13)  # noqa: S311 - a repeatable test sample, not a secret
     whole = Key(
         Cell("breakout_20_10", line_of("VUSA"), CUT - timedelta(500), CUT + timedelta(500)),
         "tape",
         "data",
     )
-    said = []
-    for _ in range(300):
-        priced = tuple(_priced(rng, 3 / 60**0.5, 30, 30))
-        ladder = rung_regimes.RUNG.judge(rung.verdict(whole, priced))
-        assert ladder[0] is rung_regimes.apart(whole, priced, CUT).answer, ladder
-        said.append(ladder[0])
-    assert Answer.FAIL not in said and 0.15 <= said.count(Answer.PASS) / 300 <= 0.6, said
-    lost = rung_regimes.apart(KEY, _priced(rng, -1.0, 30, 30), CUT)
-    assert lost.answer is Answer.FAIL, lost
+    edge, failed = 3 / 60**0.5, []
+    for first, second in ((edge, edge), (2 * edge, 0.0)):
+        said = []
+        for _ in range(300):
+            priced = (*_priced(rng, first, 30, 0), *_priced(rng, second, 0, 30))
+            split = rung_regimes.apart(whole, priced, CUT)
+            assert rung_regimes.RUNG.judge(rung.verdict(whole, priced))[0] is split.answer
+            raw = min(split.first.answer, split.second.answer)
+            assert (split.answer is Answer.PASS) is (raw is Answer.PASS), split
+            said.append(split.answer)
+        failed.append(said.count(Answer.FAIL))
+    assert failed[0] <= 15 and failed[1] >= 120, failed  #: raw: 213 and 295 of 300
 
 
 def test_power_case_a_real_edge_over_sixty_trades_is_never_failed_by_the_weather() -> None:
