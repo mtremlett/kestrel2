@@ -81,6 +81,7 @@ VWAP_FIRES: Mapping[str, Volumed] = {
     "under_avwap_week": _vwap("week", sell=False),
     "under_avwap_low": _vwap("low", sell=False),
     "under_avwap_high": _vwap("high", sell=False),
+    "back_over_vwap": _vwap("session", sell=True),
     "back_over_avwap_week": _vwap("week", sell=True),
     "back_over_avwap_low": _vwap("low", sell=True),
     "back_over_avwap_high": _vwap("high", sell=True),
