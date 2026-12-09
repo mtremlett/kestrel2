@@ -50,8 +50,12 @@ def test_a_us_line_is_folded_from_its_streamed_minutes_and_a_mute_one_is_named_n
                 keeper_live.MINUTES,
                 [minute(us - timedelta(minutes=10 - k), k) for k in range(10)],
             )
-        # the third line's only minute is yesterday's: today's stream has not reached it
-        held.timed(lines[2], keeper_live.MINUTES, [minute(us - timedelta(days=1), 0)])
+        # the third line's stream began late: three minutes, short of any whole five-minute bar
+        held.timed(
+            lines[2],
+            keeper_live.MINUTES,
+            [minute(us - timedelta(minutes=10 - k), k) for k in range(3)],
+        )
     asked: list[str] = []
 
     def history(line: Line, _when: datetime) -> tuple[Five, ...]:

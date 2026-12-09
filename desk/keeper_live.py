@@ -75,7 +75,7 @@ def round_(
     ordered = sorted(mine, key=lambda line: line != YARDSTICK)
     held = {line: streamed(hot, line, now) for line in ordered}
     made: dict[Line, tuple[Five, ...]] = {
-        line: folded(line, held[line]) for line in ordered if held[line]
+        line: fives for line in ordered if (fives := folded(line, held[line]))
     }
     mute = [
         ln for ln in ordered if ln not in made and ln.venue == "US" and venues.open_at("US", now)
