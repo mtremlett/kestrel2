@@ -19,8 +19,11 @@ import pytest
 from desk.eponymous_clenow_momentum import score
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
+from lab import fast
 from lab.block_base import Block, Kind
+from lab.block_stops import WALKED_STOPS
 from lab.blocks import BLOCKS, SIZES, LogSlope, VolatilitySize
+from lab.spec import Spec
 
 
 def _fire(name: str, bars: list[tuple[int, int, int]], holding: bool = False, **params: int) -> str:
@@ -240,3 +243,26 @@ def test_no_two_rungs_functions_share_one_body() -> None:
             if sum(1 for s in body for _ in ast.walk(s)) >= 10:
                 key = "".join(ast.dump(s, annotate_fields=False) for s in body)
                 assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name
+
+
+def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
+    """A row names `highest_high` and `fixed_stop` (3 per cent): bought on the close of 12, its
+    stop is 11.64; a close of 11.7 holds and a close of 11.64 sells, by the desk and the fast
+    engine alike (rungs-stops-in-blocks)."""
+    assert {name: BLOCKS[name] for name in WALKED_STOPS} == WALKED_STOPS
+    bars = [[11, 9, 10]] * 3 + [[13, 11, 12], [12, 11, "11.7"], [12, 11, "11.64"]]
+    spec = Spec.parse(
+        {
+            "name": "his fixed stop",
+            **{"entry": "highest_high", "exit": "no_exit", "stop": "fixed_stop"},
+            "filter": "no_filter",
+            "params": {"entry": {"n": 3}, "exit": {}, "stop": {"pct": 3}, "filter": {}},
+            "source": "his backtest spec, 29 Nov",
+            "cases": [{"bars": bars, "wants": [0, 0, 0, 1, 1, 0]}],
+        }
+    )
+    case = [
+        Bar(date(2020, 1, 1) + timedelta(n), c, h, lo, c, 1000)
+        for n, (h, lo, c) in enumerate(spec.cases[0].bars)
+    ]
+    assert fast.held(spec, fast.Shared(case)).tolist() == list(map(bool, spec.cases[0].wants))
