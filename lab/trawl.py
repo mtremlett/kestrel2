@@ -69,6 +69,7 @@ FAULT = "fault: "  #: a board row whose judging raised: counted apart from the r
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
 #: a sum that cannot be made, a locked or broken database (`StoreWait`), a read that finds no
 #: bar (`universe.read`'s FileNotFoundError); a bug stays loud
+DIED = "its worker died running it alone"  #: a line whose worker died: no row judged
 UNTAKEN = "but set TRAWL's store does not hold the line"  #: a win the ladder cannot take
 JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error, OSError)
 
@@ -211,24 +212,22 @@ def board(
     died: Sequence[Line],
     taken: Collection[str],
 ) -> str:
-    """The pass's board written beside its register, only when every line finished, so a pass
-    cut short never replaces the last whole board: each row on each line judged by itself
-    (`judged`), its family the row's every look in the register, as set TRAWL counts it
+    """The pass's board written beside its register: each died line's rows a FAULT (its journal
+    is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
+    line judged by itself (`judged`), its family the row's every look in the register, as set
+    TRAWL counts it
     (`trials.family`). A winner on a line set TRAWL does not take (taken: its store's lines,
     `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds one. Its one
     line of counts is returned."""
-    if died:
-        return f"trawl board: not written, {len(died)} lines died; the last board stands"
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[Line, Mapping[Setting, Verdict]]] = {}  #: each row's whole surfaces
     failed, journal = 0, partial(sweep.journal, kept)
-    rows = {  # each row's family (one read a row) and its strategies' names
-        row: (len(trials.family([register], row)), {v.spec.name for v in variants.variants(spec)})
-        if spec.ranges
-        else (0, {spec.name})
-        for row, spec in book.items()
-    }
+    rows = families(book, register)
     for line, planned in cells.items():  # a line's rows together: its bars and journal read once
+        if line in died:  # its journal is partial: each row its FAULT, the other lines judged
+            on = f"{line.symbol}.{line.venue}"
+            made += [trawl_board.Refused(on, row, f"{FAULT}{DIED}") for row in rows]
+            continue
         # its journal read at its first row; a refused read is each row's own FAULT
         read = cache(partial(trawl_board.outcomes, journal(line)))
         for row, (family, names) in rows.items():
@@ -252,6 +251,16 @@ def board(
         f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
         f"{failed} cells failed"
     )
+
+
+def families(book: Mapping[str, Spec], register: Path) -> dict[str, tuple[int, set[str]]]:
+    """Each row's family (one register read a row) and its strategies' names."""
+    return {
+        row: (len(trials.family([register], row)), {v.spec.name for v in variants.variants(spec)})
+        if spec.ranges
+        else (0, {spec.name})
+        for row, spec in book.items()
+    }
 
 
 def judged(
