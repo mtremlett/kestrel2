@@ -386,6 +386,8 @@ def run(
 ) -> Record:
     """The cell's record from the line's bars, oldest first; bars after its end are not read.
     A ratio row also takes its feed (see `_decided`) and its key carries the feed's data."""
+    if cell.span != DAILY:
+        raise ValueError(f"{cell}: run reads daily bars only, never the {cell.span} bars it names")
     read = _decided(cell, bars, feed)
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
