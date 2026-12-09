@@ -20,7 +20,7 @@ from typing import Any
 from desk import lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
 from desk.collector import PRICE
-from desk.lines import LINES, TRADED, Line
+from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import AGREE
 from desk.store import _clean as cleaned
@@ -28,11 +28,12 @@ from desk.store import _clean as cleaned
 
 def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:
     """One held line and span through the checks that let its bars in: how many bars, and
-    every fault. A research ticker is no frozen line, so it is checked as a plain one."""
+    every fault. A polled line (held, watched or studied) is judged on its own facts; only a ticker
+    the master does not hold is checked as a plain one."""
     if venue not in venues.RULES:
         return 0, [f"no calendar for venue {venue}"]
     plain = Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1)
-    line = next((x for x in TRADED if (x.venue, x.symbol) == (venue, symbol)), plain)
+    line = next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
         return len(every), checked(line, every)[1]
