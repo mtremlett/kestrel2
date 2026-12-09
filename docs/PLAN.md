@@ -2657,7 +2657,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       test. The same assertions: 9 judged now, 10 trials, at least 10 tapes, PRE-REVIEW, the centre. Gate, written first: each
       variant's cell is shown at most 2,400 days (counted); acceptance, the sweep test's call under 60 s loaded (seconds in the PR). Model: sonnet.
       {id: rungs-pool-sweep-quick; files: tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_sweeps_variants_each_judge_at_most_2400_days}
-- [ ] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
+- [x] **The EPON canary in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's pre-flight, 477.8 s
       loaded against the 200 s ceiling): 40 cells (every EPON rule on VUSA and ISF) judged one after another on `_waves` from 1 Oct
       2019 to the window's end, 2,600 days: 62.7 s profiled, 38 s of it 4 passing cells' 100 shuffles each, 8.9 s the table's
       baskets. The waves begin as late as LAD-09 allows (each line, ISF 200 days after VUSA, still trading in every one of its five
