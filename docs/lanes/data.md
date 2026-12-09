@@ -790,3 +790,7 @@ The runner's data-quality-broker-silence item needs FAILURE_PATTERNS.md, outside
 ### 2026-12-05 — the hover asks the Gateway itself (DATA, #3362)
 
 The keeper keeps no record of a failed round. Options: (A) the hover asks the Gateway directly (chosen, inside the claim); (B) read a keeper file (needs keeper.py, outside the claim). A restarting Gateway also reads UNKNOWN: the broker is unreachable then too. "Since when" is kept in the alarm's state file (key silent). Check: `test_an_unreachable_broker_makes_the_hover_unknown_never_fresh`.
+
+### 2026-12-09 — a resident `keeper --stream` holds the US trades (DATA, data-us-stream-keeper)
+
+Options: (A) one resident conversation, client 231, asking every US line's RTVolume and keeping ended minutes each minute (chosen; his "fix US trading first"); (B) a short call per line, which loses the trades between calls. The broker-silence item stays the coordinator's: it needs FAILURE_PATTERNS.md, outside every claim. Check: `test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id`.

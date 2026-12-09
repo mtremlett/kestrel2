@@ -106,6 +106,7 @@ def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
         "history": history.CLIENT,
         "five-minute round": live.CLIENT,
         "minute round": default,
+        "resident stream": live.STREAM_CLIENT,
         **{f"polled {m}": c for m, c in live.POLLED_CLIENTS.items()},
     }
     assert len(set(ids.values())) == len(ids), ids

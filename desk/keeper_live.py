@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Sequence
-from contextlib import closing
-from datetime import datetime, timedelta
+from contextlib import closing, suppress
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
-from desk import archive, bars, live, venues
+from desk import archive, bars, listing, live, paper, venues
 from desk.bars import Five
-from desk.lines import YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
 from desk.store import Refused
 
@@ -204,6 +204,82 @@ def streamed_round(
         f"(over {STREAMS}), {len(stale)} stale, {refusals} pacing refusals"
     )
     return words, len(mine), refusals
+
+
+class Tape:
+    """THE TRADES HELD IN MEMORY: each line's streamed trades, read off the gateway's ticks."""
+
+    def __init__(self, found: dict[Line, listing.Listing]) -> None:
+        self.by_id = {str(n): (line, one) for n, (line, one) in enumerate(found.items(), 1)}
+        self.held: dict[str, list[Quote]] = {}
+
+    def ask(self, send: paper.Send) -> None:
+        """Every line's trades asked, each under its own number."""
+        for number, (line, one) in self.by_id.items():
+            asked = paper._asked(line, one.contract, one.exchange)
+            send(paper.message(paper.ASK_TRADES, 11, number, *asked, 0, paper.RT_TRADES, 0, 0, ""))
+
+    def take(self, fields: list[str]) -> None:
+        """One message of the gateway: a trade tick is held, news of the feeds passed over, any
+        other message refused in the door's words."""
+        if fields and fields[0] != paper.TICK_STRING and fields[0] not in paper.TICKS:
+            paper.other(fields)
+        elif fields[3:4] == [paper.RT_VOLUME]:
+            if len(fields) != 5:
+                raise ValueError(f"a trade tick of a shape the desk does not read: {fields}")
+            line, one = self.by_id[fields[2]]
+            if (trade := paper._trade(fields[4])) is not None:
+                quote = (trade[0], trade[1] / one.magnifier, trade[2])
+                self.held.setdefault(line.symbol, []).append(quote)
+
+    def since(self, line: Line, moment: datetime) -> tuple[Quote, ...]:
+        """The line's trades from a moment on; the older ones are dropped."""
+        self.held[line.symbol] = [q for q in self.held.get(line.symbol, ()) if q[0] >= moment]
+        return tuple(self.held[line.symbol])
+
+
+def hold(
+    hot: Path,
+    found: dict[Line, listing.Listing],
+    clock: Callable[[], datetime],
+    over: Callable[[datetime], bool],
+) -> int:
+    """THE RESIDENT STREAM: one conversation as the stream's own client (live.STREAM_CLIENT)
+    asks every trade of each listed line (RTVolume, read-only) and holds them in memory; each
+    time the clock reaches a new minute `streamed_round` keeps the ended ones as one-minute
+    bars, until `over(now)`; the streams are stopped and the rounds made are given. A quiet
+    gateway is no fault (a step's wait ends); a hung-up or odd one is, and ends the process."""
+    tape = Tape(found)
+
+    def talk(wire: BinaryIO, send: paper.Send) -> int:
+        paper.start(wire, send, paper.Door(live.STREAM_CLIENT))
+        tape.ask(send)
+        rounds, minute = 0, clock().replace(second=0, microsecond=0)
+        while not over(now := clock()):
+            with suppress(TimeoutError):  # reason: a quiet gateway; the minute may have turned
+                tape.take(paper.receive(wire))
+            if (this := now.replace(second=0, microsecond=0)) > minute:
+                minute, rounds = this, rounds + 1
+                streamed_round(hot, list(found), now, tape.since)
+        for number in tape.by_id:
+            send(paper.message(paper.STOP_TRADES, 1, number))
+        return rounds
+
+    return paper.dial(talk, seconds=live.QUIET)
+
+
+def resident(home: Path, hot: Path, now: datetime) -> str:
+    """`keeper --stream`: the US lines the broker lists, held as streams until New York's last
+    minute has settled; in words. Out of session it holds nothing and ends at once."""
+    us = [line for line in TRADED if line.venue == "US"]
+    listed = listing.kept(home, now, us, paper.Door(live.STREAM_CLIENT))
+    found = {line: one for line in us if isinstance(one := listed[line.symbol], listing.Listing)}
+
+    def over(at: datetime) -> bool:
+        return not (venues.open_at("US", at) or venues.open_at("US", at - live.MINUTE - STRAGGLE))
+
+    rounds = hold(hot, found, lambda: datetime.now(UTC), over) if not over(now) else 0
+    return f"stream: {len(found)} of {len(us)} US lines held, {rounds} minutes kept"
 
 
 NEW = (  #: each changed day's bars from a moment on that the long one lacks, every span the short

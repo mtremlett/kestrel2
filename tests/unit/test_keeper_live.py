@@ -1,15 +1,21 @@
 """keeper_live: a line with no one-minute history yet is started from IBKR, not a failure."""
 
+import io
 import sqlite3
 import time
+from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import BinaryIO
 
-from desk import bars, keeper, keeper_live, live
+import pytest
+
+from desk import bars, keeper, keeper_live, live, paper
 from desk.bars import Five, Source
-from desk.lines import Line
+from desk.lines import TRADED, Line
+from desk.listing import Listing
 from desk.spans import Timed
 
 
@@ -147,3 +153,38 @@ def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: P
         gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(now),))
         gone.execute("DROP TABLE rolled")
     assert keeper_live.roll(hot).startswith("roll: 1 bars")  # each day it holds marked once
+
+
+def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fake door streams trades for two US lines: each ended minute is kept as a one-minute
+    bar, the forming one is not, and the stream starts and asks as its own client id."""
+    told = ["176|20261117 15:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    for number, cost, second in ((1, "10", 10), (2, "20", 20), (1, "11", 65)):
+        stamp = 1794927600 + second  # 2026-11-17 15:00:00 UTC
+        told.append(f"46|1|{number}|48|{cost};5;{stamp}000;9;1.0;true")
+    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
+    sent: list[bytes] = []
+
+    def dial(talk: Callable[[BinaryIO, paper.Send], int], seconds: float) -> int:
+        assert seconds == live.QUIET  # a quiet gateway ends a step's wait, never the stream
+        return talk(wire, sent.append)
+
+    monkeypatch.setattr(paper, "dial", dial)
+    start = datetime(2026, 11, 17, 15, 0, 30, tzinfo=UTC)
+    times = iter(start + timedelta(seconds=20 * k) for k in range(9))
+    us = [line for line in TRADED if line.venue == "US"][:2]
+    found = {
+        ln: Listing(ln, str(n), "SMART", 1, ((Decimal(0), Decimal("0.01")),))
+        for n, ln in enumerate(us, 1)
+    }
+    hot = tmp_path / keeper.HOT
+    rounds = keeper_live.hold(
+        hot, found, lambda: next(times), lambda t: t >= start + timedelta(seconds=80)
+    )
+    assert rounds == 1
+    assert paper.message(paper.START, 2, live.STREAM_CLIENT, "") in b"".join(sent)
+    for line, price in zip(us, (10, 20), strict=True):
+        kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
+        assert [(b.start.minute, int(b.close)) for b in kept] == [(0, price)]
