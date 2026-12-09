@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import time
 import tomllib
 from dataclasses import replace
 from datetime import date
@@ -56,21 +57,32 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
 #: The book read once per text of the file: its rows as written, as proven specs and as the
 #: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
 #: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
-_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
+_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]], dict[str, type[Rule]]]
 _made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
+#: Each file's size and modified time at its last hash: unmoved, it is not read again; one younger
+#: than `lab.cell.RACY_NS` (which imports this module) is read each time, an edit inside a tick.
+_STAMPS: dict[Path, tuple[tuple[int, int], str]] = {}
+_RACY_NS = 2_000_000_000
 
 
 def _read(book: Path | None) -> _Book:
     """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
-    answers) and the class each makes, read again only when the file's bytes change (S1)."""
+    answers) and the class each makes, then the variants made so far (filled by `_variant`),
+    read again only when the file's bytes change (S1)."""
     path = book or CATALOGUE
+    stat = path.stat()
+    stamp = (stat.st_size, stat.st_mtime_ns)
+    if (seen := _STAMPS.get(path)) is not None and seen[0] == stamp:
+        return _SPEC_BOOKS[path, seen[1]]
     text = path.read_bytes()  # bounded: the spec book, one file of the code
     at = (path, hashlib.sha256(text).hexdigest())
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
+        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()}, {})
+    if time.time_ns() - stat.st_mtime_ns > _RACY_NS:
+        _STAMPS[path] = (stamp, at[1])
     return _SPEC_BOOKS[at]
 
 
@@ -133,15 +145,19 @@ def ranges(spec: Spec) -> Ranges:
 
 
 def _variant(name: str, folder: Path | None) -> type[Rule]:
-    """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
-    book = specs(folder=folder)
-    try:
-        return variants.rule(book, name)
-    except ValueError:
-        row = book.get(name.partition("[")[0])
-        if row is None:
-            raise
-        return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
+    """A variant of a row, by the row's own ranges, else the chain's (a step either side); made
+    once per text of the book, so a variant asked twice is one class."""
+    kept = _read(None)[3]
+    if name not in kept:
+        book = specs(folder=folder)
+        try:
+            kept[name] = variants.rule(book, name)
+        except ValueError:
+            row = book.get(name.partition("[")[0])
+            if row is None:
+                raise
+            kept[name] = variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
+    return kept[name]
 
 
 def daily(folder: Path | None = None) -> dict[str, type[Rule]]:

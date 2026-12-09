@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -146,6 +147,32 @@ def test_a_catalogue_rule_asked_twice_is_one_class_read_once(
     assert rulebook.specs(book) == first and parsed[0] == once, "the same text parsed again"
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     assert rulebook.specs(book)["donchian_channel_breakout"].source.startswith("R. Faith")
+
+
+def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pattern 26: a variant asked by name is one class and the book's bytes are read once, not
+    on each ask (every cell asks); an edited book is read again."""
+    book = tmp_path / "catalogue.toml"
+    text = CATALOGUE.read_text(encoding="utf-8")
+    book.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(rulebook, "CATALOGUE", book)
+    name = next(iter(variants.family(rulebook.specs()))).spec.name
+    reads, real = [0], Path.read_bytes
+
+    def counted(self: Path) -> bytes:
+        reads[0] += self == book
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counted)
+    os.utime(book, (1, 1))  # an old file: its size and time say it has not moved
+    rulebook.rule(name)
+    reads[0] = 0
+    assert len({rulebook.rule(name) for _ in range(1000)}) == 1
+    assert reads[0] == 0, f"the book's bytes read {reads[0]} times for 1,000 asks"
+    book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
+    assert rulebook.specs()["donchian_channel_breakout"].source.startswith("R. Faith")
 
 
 def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path) -> None:
