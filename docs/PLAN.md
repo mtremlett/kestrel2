@@ -592,6 +592,26 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
+- [ ] **The research list's advances and declines counted by the weather's one tally** (A1.3 less code; pattern 8 two homes): `lab/universe_parts.breadth` keeps its own up/down tally beside `desk/weather.moves`, one count written twice.
+      `breadth` still reads each line through `read` (no change of scale counts as a move, a line with no bar left out) and hands the bars to `weather.moves`; its own loop is deleted. Every answer stays as today: days sorted, a day with no move absent.
+      Gate, written first: with `weather.moves` replaced by a stub, `breadth` answers from the stub. Model: haiku.
+      {id: data-breadth-one-tally; files: lab/universe_parts.py, tests/unit/test_lab_universe_parts.py; check: tests/unit/test_lab_universe_parts.py::test_the_research_lists_breadth_counts_through_the_weathers_one_tally}
+- [ ] **The collector keeps the three-month VIX each day** (REG-07, BIC-06; the weather's open 'VIX term structure'): FRED's VIXCLS is kept but not its three-month twin, so the curve of fear cannot be read later, and free history not kept cannot be bought back.
+      `collector.SERIES` adds VXVCLS (CBOE S&P 500 3-Month Volatility Index), fetched and read as every FRED series is.
+      Gate, written first: a run's FRED requests name VXVCLS. Model: haiku.
+      {id: data-collector-vix-three-month; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_the_collector_asks_fred_for_the_three_month_vix}
+- [ ] **The weather records the three-month VIX beside the VIX** (REG-07; the weather's open 'VIX term structure'): `weather.MACRO` holds T10Y2Y, BAMLH0A0HYM2 and VIXCLS only.
+      It adds VXVCLS, so each day's market row holds both ends of the term structure as `collector.macro` knew them at that day's close, blank when none; the ratio stays the reader's.
+      Gate, written first: planted raw fetches of VIXCLS and VXVCLS; the day's row holds both, and a second run adds nothing. Model: haiku.
+      {id: data-weather-vix-term; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_weather_records_the_three_month_vix_beside_the_vix}
+- [ ] **Four inverse funds in the research list, each factor cited from its issuer** (R-RUNGS-22, now that R-RUNGS-21 lets a Line state an inverse): SQQQ, SPXU, SH and SDS join the research list as US lines with `leverage` the magnitude and `stated` and `cited` the signed factor (-3, -3, -1, -2).
+      `source` quotes the ProShares page with the date read, never the name; a fund whose page cannot be read is left out and named in the PR.
+      Gate, written first: the four are in `universe.UNIVERSE`, each inverse, with its factor and a cited source. Model: sonnet.
+      {id: data-inverse-research-lines; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_the_research_list_holds_four_inverse_funds_each_cited_by_its_issuer}
+- [ ] **The keeper's live round names a closed Gateway port as its cause** (R-PAPER-44, its keeper half; the quality monitor's half is built): with the paper Gateway's port closed, `keeper --live` lists every line as refused, so the alarm reads as twenty faults, not one cause.
+      `--live` asks `gateway.known(now)` first (handed in, as the daily broker is, so no test knocks a port); when not ready, no line is asked and the one MISSED line says `broker unreachable: <its words>`.
+      Gate, written first: a not-ready gateway handed in; nothing is asked and the missed line names it. Model: sonnet.
+      {id: data-keeper-gateway-closed; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_a_live_round_with_the_gateway_port_closed_names_that_cause_and_asks_no_line}
 
 ## Phase 2 — the money path, in simulation
 
