@@ -19,7 +19,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import supervisor
+from desk import paper, supervisor
 from desk.supervisor import DONE, ENDED, LATE, LOGIN, NOTHING, OVERRAN, Held, Job, Receipt
 
 REPO = Path(__file__).resolve().parents[2]
@@ -404,3 +404,11 @@ def test_install_makes_windows_start_the_supervisor_at_boot_and_tell_every_hour(
         f'cmd /c cd /d "{supervisor.CODE}" && "py.exe" -m desk.supervisor run "{tmp_path}"'
     )
     assert hourly[-1].endswith(f'tell "{tmp_path}"')
+
+
+def test_the_steps_limit_holds_every_fill_wait_a_round_may_take() -> None:
+    """Pattern 24: the step ends at paper.STEP_SECONDS, its one home, never a number typed here."""
+    (step,) = (job for job in supervisor.JOBS if job.module == "desk.running")
+    waits = paper.MAX_ORDERS * paper.FILL_SECONDS + paper.STEP_MARGIN
+    assert step.limit == timedelta(seconds=paper.STEP_SECONDS)
+    assert step.limit.total_seconds() >= waits
