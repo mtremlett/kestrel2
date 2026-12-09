@@ -32,6 +32,7 @@ RETRY = timedelta(minutes=30)
 FAILED = (ValueError, OSError, keeper.Stale)  #: what may leave a cell unjudged; all else is a bug
 REGISTERS = "*.trials.jsonl"  #: every register in the ladder's folder, whichever set began it
 UNWIRED = "the ladder does not yet judge by these modules, which declare no RUNG"
+NOT_PUBLISHED = "NOT PUBLISHED"  #: a set's table withheld: by its FAULT share or its known answer
 
 
 @dataclass
@@ -187,5 +188,5 @@ def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
             )
     faulted = sum(any(a == Answer.FAULT.name for a, _ in r.values()) for r in judged)
     if not (published := folds.published(faulted, len(judged))):
-        said.append(f"NOT PUBLISHED: {faulted} of {len(judged)} cells FAULT")
+        said.append(f"{NOT_PUBLISHED}: {faulted} of {len(judged)} cells FAULT")
     return said, published

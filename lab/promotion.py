@@ -189,7 +189,7 @@ def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
 def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
     """Refused unless the row is a basket's (a line alone promotes nothing) saying every rung
     asked of it (`basket.asked`)."""
-    if tuple((ladder.get("cell") or [""])[1:]) != basket.NAME:
+    if tuple((ladder.get("cell") or [""])[1:3]) != basket.NAME:
         raise ValueError(
             f"{strategy} has not passed the ladder: {ladder.get('cell')} is no basket's row, "
             f"and a line alone promotes nothing"
@@ -218,9 +218,9 @@ class Incubating(_OnPaper):
         if self.rule not in RULES:
             raise ValueError(f"{self.rule}: no strategy of the desk's to incubate")
         cell, said = list(self.ladder.get("cell") or []), self.ladder.get("answer")
-        if said != INCUBATE or cell[1:] != list(basket.NAME):
+        if said != INCUBATE or cell[1:3] != list(basket.NAME):
             raise ValueError(
-                f"{self.rule}: {said} on {cell[1:]} is not the ladder's {INCUBATE} on its "
+                f"{self.rule}: {said} on {cell[1:3]} is not the ladder's {INCUBATE} on its "
                 "pooled basket"
             )
         judged = self.ladder.get("trials")

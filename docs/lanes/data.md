@@ -790,3 +790,7 @@ The runner's data-quality-broker-silence item needs FAILURE_PATTERNS.md, outside
 ### 2026-12-05 — the hover asks the Gateway itself (DATA, #3362)
 
 The keeper keeps no record of a failed round. Options: (A) the hover asks the Gateway directly (chosen, inside the claim); (B) read a keeper file (needs keeper.py, outside the claim). A restarting Gateway also reads UNKNOWN: the broker is unreachable then too. "Since when" is kept in the alarm's state file (key silent). Check: `test_an_unreachable_broker_makes_the_hover_unknown_never_fresh`.
+
+### 2026-12-09 — the lifecycle watch is a pure alert function (DATA, data-lifecycle)
+
+`desk/lifecycle.py`: a Notice (symbol, kind, day, source) on a held or researched line is one alert; others raise nothing. Options: (A) pure function over notices handed in (chosen: a vendor feed of notices is a boundary and a later box); (B) fetch issuer notices now (no free source named, refused). His standing "always go with recommended". data-quality-broker-silence stays held: it needs FAILURE_PATTERNS.md, outside the claim; the coordinator writes the pattern-15 twin line first.
