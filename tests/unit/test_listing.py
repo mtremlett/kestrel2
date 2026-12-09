@@ -246,6 +246,27 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
         listing.kept(tmp_path, at, (IITU, AAPL))
 
 
+def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    asked: list[list[str]] = []
+    every = {"IITU": IN_PENCE, "AAPL": IN_CENTS}
+
+    def read(lines: Iterable[Line], _door: paper.Door | None) -> dict[str, Listing | Unlisted]:
+        wanted = [line.symbol for line in lines]
+        asked.append(wanted)
+        return {symbol: every[symbol] for symbol in wanted}
+
+    monkeypatch.setattr(listing, "read", read)
+    at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
+    assert listing.kept(tmp_path, at, (IITU, AAPL)) == every
+    assert listing.kept(tmp_path, at, (AAPL,)) == {"AAPL": IN_CENTS} and asked == [["IITU", "AAPL"]]
+    (tmp_path / listing.KEPT / "2026-11-16.json").unlink()
+    assert listing.kept(tmp_path, at, (AAPL,)) == {"AAPL": IN_CENTS}
+    assert listing.kept(tmp_path, at, (IITU, AAPL)) == every
+    assert listing.kept(tmp_path, at, (AAPL, IITU)) == every and asked[1:] == [["AAPL"], ["IITU"]]
+
+
 @pytest.mark.parametrize(
     ("symbol", "theirs"),
     [("RR", "RR."), ("BT-A", "BT.A"), ("IITU", "IITU"), ("3LGO", "3LGO")],
