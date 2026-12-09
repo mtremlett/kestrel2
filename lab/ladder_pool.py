@@ -173,7 +173,8 @@ class Yielding:
                 self.running += 1
         for fn, arg, mine in sent:
             try:
-                self.pool.submit(fn, arg).add_done_callback(partial(self._end, mine=mine))
+                done = self.pool.submit(partial(_forgetting, fn), arg)  #: no bars kept after
+                done.add_done_callback(partial(self._end, mine=mine))
             except BaseException as error:  # noqa: BLE001 - handed on to the waiting future
                 with self.lock:  #: it never reached a worker
                     self.running -= 1
@@ -311,6 +312,17 @@ def _group(task: Task) -> list[verdict.Row]:
             rows.append(_broke(c, tagged, now, f"{type(error).__name__}: {error}"))
         _beat()
     return rows
+
+
+def _forgetting(job: Callable[[Any], Any], arg: Any) -> Any:
+    """A worker's task, then each of `cell`'s memos whose bars only it holds dropped (pattern 26):
+    it kept every line's bars a worker read for its whole pass (8 Dec EPON, a worker at 19 GB)."""
+    done, memo = job(arg), cell._HASHED  #: the task's locals are gone
+    memos = Counter(id(entry[0]) for entry in memo.values())
+    alone = [at for at, e in memo.items() if sys.getrefcount(e[0]) - 1 <= memos[id(e[0])]]
+    for at in alone:  #: `getrefcount` saw its own argument and the memos, nothing else
+        del memo[at]
+    return done
 
 
 def _broke(c: Cell, tagged: tuple[int | str, int], now: datetime, why: str) -> verdict.Row:

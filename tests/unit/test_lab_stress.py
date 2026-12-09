@@ -54,11 +54,12 @@ def _rates(bars: Sequence[Bar]) -> dict[date, Decimal]:
     return {bar.day: Decimal(n % 7 + 3) / 10 for n, bar in enumerate(bars)}
 
 
-def _took(symbol: str, shares: int, close: str, opened: str) -> Decimal:
-    """What a night's gap takes from shares held after a close: the fall, and the sale at the
-    morning's open priced as a stop's, at the desk's own rates."""
+def _took(symbol: str, shares: int, held: str, opened: str) -> Decimal:
+    """What a night's gap takes from shares held at the night's close or their cost, whichever
+    is less (open profit is not the capital given): the fall, and the sale at the morning's
+    open priced as a stop's, at the desk's own rates."""
     sale = orders.charges(line_of(symbol), Leg.STOP, shares, Decimal(opened), Decimal(1))
-    return shares * (Decimal(close) - Decimal(opened)) + sale.total
+    return shares * (Decimal(held) - Decimal(opened)) + sale.total
 
 
 def _marked(found: Stressed, bars: Sequence[Bar], rates: rung.Rates = POUND) -> None:
@@ -89,7 +90,7 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
     sold = Decimal("1797.12")
     made = sold - 2112 - _charged(Decimal("2054.40"), sold, stopped=True).total
     assert (may.episode.name, may.trades, may.made) == (MAY, (trade,), made)
-    assert found.worst == -made / 10_000 and found.verdict.answer is Answer.THIN
+    assert found.worst == -made / 2_000 and found.verdict.answer is Answer.THIN
     #: a dollar line: each close and each fill at its own day's rate, the dollar's move in it
     _marked(_stress(bars, "AAPL", _rates(bars)), bars, _rates(bars))
     for late in range(-4, 5):  #: bought or sold before it, on its first day, its last, after
@@ -104,7 +105,7 @@ def test_an_episode_is_replayed_in_pounds_after_costs() -> None:
         assert found.episodes[0].trades and found.episodes[0].made, "the 2008 crash, traded"
         assert found.gap is not None and found.worst is not None
         costs = [found.gap.lost, *(-replay.made for replay in found.episodes if replay.made)]
-        assert found.worst == max(costs) / 10_000 > 0
+        assert found.worst == max(costs) / 2_000 > 0
 
 
 def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -> None:
@@ -146,20 +147,25 @@ def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -
         stress.judge(cut, bars[:100], TEN_K, POUND)
 
 
-def test_the_worst_scenario_is_judged_against_a_fifth_of_the_capital() -> None:
+def test_the_gap_limit_is_capital_over_holdings_so_a_gap_past_a_lines_share_fails() -> None:
+    """His 20% is of the capital a strategy is given: one line's share, capital over holdings
+    (a fifth of the account), so a whole position lost in a night is past it, never within."""
     found = _stress(_flash())
-    assert Decimal("0.2") == stress.STRESS_LIMIT and found.capital == 10_000
+    assert Decimal("0.2") == stress.STRESS_LIMIT and found.share == 10_000 / TEN_K.holdings
+    assert found.gap is not None
+    gap = found.gap
 
-    def lose(pounds: int) -> Stressed:
+    def lose(pounds: int, lost: int | None = None) -> Stressed:
         crash = replace(found.episodes[3], made=Decimal(-pounds))
-        return replace(found, episodes=(*found.episodes[:3], crash), gap=None)
+        night = None if lost is None else replace(gap, lost=Decimal(lost))
+        return replace(found, episodes=(*found.episodes[:3], crash), gap=night)
 
-    assert lose(1900).judged()[0] is Answer.PASS
-    answer, why = lose(2100).judged()
+    assert lose(390).judged()[0] is Answer.PASS and lose(400).judged()[0] is Answer.PASS
+    answer, why = lose(410).judged()
     assert answer is Answer.FAIL and why == (
-        f"worst: {CRASH} lost 2,100.00 pounds; the limit is 2,000.00; untested: {GFC}, {AUGUST}"
+        f"worst: {CRASH} lost 410.00 pounds; the limit is 400.00; untested: {GFC}, {AUGUST}"
     )
-    assert lose(2000).judged()[0] is Answer.PASS
+    assert lose(410).worst == Decimal("0.205") and lose(-10, 401).judged()[0] is Answer.FAIL
     assert replace(found, episodes=(), gap=None).judged()[0] is Answer.THIN
 
 
@@ -169,43 +175,42 @@ def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones() -> None:
     tested a gap within the limit is THIN, never a pass (untested is not survived); one past it
     still fails."""
     plain, geared = _stress(_flash()), _stress(_flash(), "3LGO")
-    assert plain.gap is not None and geared.gap is not None and plain.capital == geared.capital
+    assert plain.gap is not None and geared.gap is not None and plain.share == geared.share
 
-    def share(gap: Gap) -> Decimal:
-        return gap.lost / (gap.trade.shares * 11)  #: of the pounds held at the night's close
-
-    assert Decimal("2.9") < share(geared.gap) / share(plain.gap) < Decimal("3.1")
-    assert abs(geared.gap.lost - plain.gap.lost) < plain.gap.lost / 20 < plain.capital / 5
+    close = Decimal("10.60")  #: the worst night's, January's trade, both lines
+    assert (close - geared.gap.open) == 3 * (close - plain.gap.open) == 3 * close * stress.FALL
+    assert abs(geared.gap.lost - plain.gap.lost) < plain.gap.lost / 20 < plain.share / 5
     early = _bars([10] * 20 + [10.4, 11, 11.5, 9.4, 9.4])  #: one trade, in early 2010
     for alone in (_stress(early), _stress(early, "3LGO")):
         assert alone.untested == (GFC, MAY, AUGUST, CRASH) and alone.gap is not None
         answer, why = alone.judged()
         assert answer is Answer.THIN and why.startswith("worst: only the gap was tested"), why
-        assert (
-            replace(alone, gap=replace(alone.gap, lost=Decimal(2_001))).judged()[0] is Answer.FAIL
-        )
+        assert replace(alone, gap=replace(alone.gap, lost=Decimal(401))).judged()[0] is Answer.FAIL
 
 
 def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_worst_night() -> None:
     assert TENTH == stress.FALL
     bars = _flash()
     plain = _stress(bars)
-    #: held after a close of 11, its 192 shares worth 2,112: it opens a tenth down at 9.90
-    #: and they bring 1,900.80, less a sale that slips as a stop's
-    took = _took("VUSA", 192, "11", "9.90")
-    assert plain.gap == Gap(bars[124].day, Decimal("9.90"), plain.verdict.trades[1], took)
-    #: a line of three times opens three tenths down: 63 shares worth 693 open at 7.70 and
-    #: bring 485.10, less the sale's costs, the spread and the slippage thrice as wide
+    #: held after a close of 10.60, its 192 shares bought at 10.50 for 2,016: the 0.10 of open
+    #: profit is not the capital given; it opens a tenth down at 9.54 and they bring 1,831.68,
+    #: less a sale that slips as a stop's. May's trade, bought at 10.70 and closed at 11, takes
+    #: less: its fall to 9.90 gives 0.30 back above what it cost
+    took = _took("VUSA", 192, "10.50", "9.54")
+    assert plain.gap == Gap(bars[22].day, Decimal("9.54"), plain.verdict.trades[0], took)
+    #: a line of three times opens three tenths down: 63 shares bought for 661.50 open at 7.42
+    #: and bring 467.46, less the sale's costs, the spread and the slippage thrice as wide
     geared = _stress(bars, "3LGO")
-    thrice = geared.verdict.trades[1]
-    assert (thrice.shares, thrice.held) == (63, (bars[123].day, bars[126].day))
+    thrice = geared.verdict.trades[0]
+    assert (thrice.shares, thrice.held) == (63, (bars[21].day, bars[24].day))
     assert geared.gap == Gap(
-        bars[124].day, Decimal("7.70"), thrice, _took("3LGO", 63, "11", "7.70")
+        bars[22].day, Decimal("7.42"), thrice, _took("3LGO", 63, "10.50", "7.42")
     )
-    #: every night it was held and no other: its last, before the stop sold it, after a close
-    #: of 11.50; and never the night before the buy filled, though that close of 10.40 is higher
+    #: every night it was held and no other, never the night before the buy filled, though that
+    #: close of 10.40 is higher; bought at 10.70, the night after 11 takes most, as 11.50's
+    #: open of 10.35 is only 0.35 under the cost; one bought at 10.30 counts its lower close
     for closes, morning, price, close in (
-        ([10.4, 11, 11.5, 9.4, 9.4], 23, "10.35", "11.5"),
+        ([10.4, 11, 11.5, 9.4, 9.4], 22, "9.90", "10.70"),
         ([10.4, 10.2, 10.2, 9.2, 9.2], 22, "9.18", "10.2"),
     ):
         one = _stress(_bars([10] * 20 + closes))
@@ -222,7 +227,8 @@ def test_the_gap_is_a_black_swans_fall_in_a_night_times_the_leverage_on_the_wors
         for n in range(at[p.held[0]], at[p.held[1]]):
             opened, rate = walk[n].close * (1 - TENTH), rates[walk[n + 1].day]
             sold = orders.charges(AAPL, Leg.STOP, p.shares, opened, rate).total
-            takes.append(p.shares * (walk[n].close * rates[walk[n].day] - opened * rate) + sold)
+            held = min(p.shares * walk[n].close * rates[walk[n].day], p.paid)
+            takes.append(held - p.shares * opened * rate + sold)
     assert found.gap is not None and found.gap.lost == max(takes) > 0
 
 

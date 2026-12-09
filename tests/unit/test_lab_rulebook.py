@@ -161,3 +161,28 @@ def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path
     trials.start(register)
     trials.ask(register, "his 22")
     assert trials.enter(register, "his 22", [trials.name(c) for c in made]) == len(made)
+
+
+FIVE_MINUTE = """
+from dataclasses import replace
+from desk.strategy import STRATEGIES
+
+class Session(STRATEGIES["breakout_20_10"]):
+    declared = replace(STRATEGIES["breakout_20_10"].declared, bar="five_minute")
+
+EPONYMOUS = {"session_vwap": Session}
+"""
+
+
+def test_a_five_minute_row_never_reaches_a_daily_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "eponymous_session.py").write_text(FIVE_MINUTE)
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(tmp_path)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))
+    importlib.invalidate_caches()
+    assert "session_vwap" in rulebook.rules(tmp_path), "the book holds it"
+    assert "session_vwap" not in rulebook.daily(tmp_path)
+    assert {*STRATEGIES} <= {*rulebook.daily(tmp_path)}
+    day = date(2026, 1, 5)
+    assert all(c.strategy != "session_vwap" for c in rulebook.held_cells(day, day, tmp_path))

@@ -22,7 +22,18 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
+from desk import (
+    archive,
+    backfill,
+    bars,
+    command,
+    coverage,
+    gateway,
+    history,
+    history_write,
+    keeper,
+    venues,
+)
 from desk.bars import Source
 from desk.gateway import Known
 from desk.keeper_receipt import RECEIPTS
@@ -724,6 +735,18 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
     return 0 if " green," in said else 1
 
 
+def record_run(home: Path, ask: backfill.Ask, now: datetime) -> str:
+    """The record run: `check_records` over the hot store, its one line (`RED: ` and the reasons
+    when red, else `green`) appended to the quality record the pre-flight reads."""
+    red = check_records(home / keeper.HOT, LINES, ask, now)
+    said = "RED: " + "; ".join(red) if red else "green"
+    with (home / dict(command.JOB_RECORDS)["the quality record"]).open(
+        "a", encoding="utf-8"
+    ) as kept:
+        kept.write(said + "\n")
+    return said
+
+
 if __name__ == "__main__":
     home, now = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
     if sys.argv[1:] == ["table"]:
@@ -741,9 +764,9 @@ if __name__ == "__main__":
         sys.stdout.write(f"sources: {counts}; replaced: {'; '.join(replaced) or 'none'}\n")
         sys.exit(0)
     if sys.argv[1:] == ["record"]:
-        red = check_records(home / keeper.HOT, LINES, backfill._broker(home, now), now)
-        sys.stdout.write("record: " + ("RED: " + "; ".join(red) if red else "green") + "\n")
-        sys.exit(1 if red else 0)
+        said = record_run(home, backfill._broker(home, now), now)
+        sys.stdout.write(f"record: {said}\n")
+        sys.exit(1 if said.startswith("RED") else 0)
     if sys.argv[1:2] == ["rolloff"]:
         gone, left = rolloff(Path(sys.argv[2]), home)
         sys.stdout.write(f"rolloff: {len(gone)} duplicates deleted; for his yes: {left}\n")
