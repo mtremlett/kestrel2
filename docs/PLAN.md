@@ -1708,7 +1708,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
       written first: a set table of N trials whose chain sweeps V variants reports N + V trials. Model: sonnet.
       {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
-- [ ] **The trawl takes only the rows the one daily door hands it** (R-RUNGS-71, the trawl named; canon A2, pattern 8): the
+- [x] **The trawl takes only the rows the one daily door hands it** (R-RUNGS-71, the trawl named; canon A2, pattern 8): the
       9 Dec ruling sends every daily job through `rulebook.daily`, yet `trawl.main` reads `rulebook.specs()` whole
       (lab/trawl.py:379) and `plan` makes every row a daily cell (:114), so a row whose rule declares other bars would be
       run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
