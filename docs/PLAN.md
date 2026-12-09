@@ -88,11 +88,13 @@ The machinery that refuses, before any desk code.
 - [x] Twelve guards, each driven against a deliberate violation
 - [x] GitHub runs the check on a clean machine with no access to the operator's PC
 - [x] A phase-by-phase size ceiling, and a module manifest that walls the core
-- [ ] The documents: this one, the canon, the scenes, the architecture
+- [x] The documents: this one, the canon, the scenes, the architecture (met: all on main, the set pinned by
+      tests/guards/test_guards.py::test_the_document_set_is_fixed)
 - [x] The scenes approved by the operator
 - [x] The scenes written as failing tests
 - [ ] A git hook running the fast check before each commit
-- [ ] An independent reviewer that never sees the reasoning
+- [x] An independent reviewer that never sees the reasoning (met: the runner's blind review, O244, on every
+      landed desk/ or lab/ change; its BLOCK closed #3927)
 - [x] One Telegram line to the operator for each change that lands on main (his request,
       13 November: he follows progress without reading GitHub)
 - [ ] **Self-contained and portable** (his ruling, 14 November): the desk runs only from its
@@ -1078,14 +1080,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-grimes-wide-unread; files: desk/grimes.py, tests/unit/test_grimes.py; check: tests/unit/test_grimes.py::test_a_bar_with_fewer_than_ten_bars_before_it_or_none_with_a_range_is_never_read_as_wide}
 - [x] The emergencies' ranking has one home, the crash watch's own (canon A1.3, pattern 8): `emergency.alarms`
       {id: money-alarms-one-home; files: desk/emergency.py, tests/unit/test_emergency.py; check: tests/unit/test_emergency.py::test_emergency_offers_only_what_the_crash_watch_reads}
-- [ ] **The desk reads the strategies the ladder killed** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-7, STR-17, LAD-11): `day.trade(killed=...)`
+- [x] **The desk reads the strategies the ladder killed** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-7, STR-17, LAD-11): `day.trade(killed=...)`
       refuses a killed strategy's buys (#519), but its one caller, `rounds._trade`, never passes it, so a strategy past
       its kill numbers would still buy. desk/ may not import lab/, so the numbers cross in a file: rungs-killed-file keeps
       `KILLED` (one strategy name a line) beside `INCUBATE`; `rounds._trade` reads it as it reads INCUBATE
       (`incubation.handed`), tells him once when the file is unreadable, and passes the set. No file is no strategy
       killed. Gate, written first: a round hands `day.trade` exactly the names the KILLED file holds. The PR's Ticks: line
       names R-RUNGS-7 too. Opus build, A6 blind review (money path).
-      {id: money-rounds-read-killed; files: desk/rounds.py, tests/unit/test_rounds_killed.py; check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names}
+      {id: money-rounds-read-killed; files: desk/rounds.py, tests/unit/test_rounds_killed.py; check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names} Met by #3917 (card writer, 9 Dec 10:0x: its check passes on main)
 - [ ] **A held line missing from LINES never stops the day's record** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; pattern 20; money-incident-one-line-store's
       23:35 run): the day's record (its worth, then its heat; the FX, interest and per-side parts read the same way) looks
       each held line up in LINES and raises on one that has left, so one line ends every line's record. The record names
@@ -1373,10 +1375,10 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **The hourly P&L's tests follow the desk's cost rates** (coordinator 647, 5 Dec 04:0x; one home per number, A4): #3263's measured 0.11% spread and slippage turned five tests in tests/unit/test_pnl.py red, each pinning a figure worked out at 0.05%. Gate, written first: each expected figure is worked out from the desk's own rates (imported from the orders' parts module, never copied) and passes at today's and at doubled rates; no figure loosened
       {id: paper-pnl-follows-rates; files: tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_figures_hold_at_doubled_cost_rates}
 
-- [ ] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
+- [x] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
       buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
       agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
-      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
+      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it} Met by #3889 (card writer, 9 Dec 10:0x: its check passes on main)
 
 - [x] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
       {id: paper-conformance-unpriced; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line}
@@ -1605,7 +1607,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [ ] **The sweep forgets the store's old faults file** (coordinator cards, Wed 9 Dec 07:xx, O406; DATA's request 61, canon A4 no dead code):
       `sweep.held` skips `.faults` stems the store no longer writes, and its test plants `ZZZ.faults.csv`. Both go.
       Gate, written first: every bars file in the folder is a held line. Model: haiku.
-      {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
+      Waits for him (card writer, 9 Dec 10:0x): #3927 was closed on its blind review's BLOCK, the grid's store folder
+      still holds 1,066 orphan `*.faults.csv` notes (348 LSE, 718 US), so dropping the filter sweeps each as a phantom
+      ticker; deleting them is deleting data, his hard line. Lifted when the folder holds none.
+      {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; waits: operator; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
 - [ ] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
       remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
       board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
@@ -1841,7 +1846,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       kill numbers need a ladder-passed candidate (#413)
       (waits on R-RUNGS-7: its session said so in #1604)
       {id: rungs-promotion; files: lab/promotion.py, tests/unit/test_lab_promotion.py;
-      after: rungs-killed-file, money-rounds-read-killed; check: tests/unit/test_lab_promotion.py::test_a_candidate_declares_its_kill_numbers}
+      after: rungs-killed-file; check: tests/unit/test_lab_promotion.py::test_a_candidate_declares_its_kill_numbers}
 - [x] **The kill fall's ceiling is his AG-05, 15% of the paper capital** (coordinator 549, Fri 4 Dec; O233, his ruling
       'at most 15% below the high'): lab/promotion.py's `DEEPEST` (1,500 pounds, the old AG-05 on 10,000) becomes the desk's AG-05
       {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite}
