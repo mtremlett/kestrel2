@@ -2581,7 +2581,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] **His hourly report shows the trawl's pace and hours left** (his ask, 29 Nov 18:3x; second half of runner-trawl-job): the hourly reads the running pass's newest
       `trawl <pass>: <done>/<total> cells, <r> cells/s, <h> h left` line (`lab/trawl.py` tick) and prints it; no pass running says so; its drive plants a pass log and fails while the line is missing
       {id: runner-trawl-hourly; files: runner:hourly.py, drives:drive_trawlhourly.py; after: runner-trawl-pass-job; check: drives:drive_trawlhourly.py}
-- [ ] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
+- [x] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
       writes the session's `state/writers.json` row (its box's runner: files) before `runner.session` and drops it in a `finally` at the run's end, temp-then-replace; its drive fails first on a run that leaves its row behind
       {id: runner-writers-row; files: runner:runnerlane.py, drives:drive_writersrow.py; check: drives:drive_writersrow.py}
 - [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
