@@ -67,9 +67,7 @@ def test_a_good_row_is_a_frozen_spec_holding_its_parameters() -> None:
         (_row(cases=[{"bars": [[1, 1]], "wants": [0]}]), "[high, low, close]"),
         (_row(source=" "), "a name and a source"),
         (_row(name="r[entry.n=3]"), "a variant's"),
-        (_row(size="highest_high", params={**ROW["params"], "size": {"n": 3}}), "not a size"),
         (_row(params={**ROW["params"], "size": {"n": 3}}), "params are given"),
-        (_row(size="volatility_size"), "takes parameters"),
         (_row(holding="weekly"), "holding 'weekly' is none of"),
     ],
 )
@@ -85,28 +83,20 @@ def test_a_decimal_parameter_is_read_from_text_and_the_stop_trails() -> None:
     assert Spec.parse(row).params["stop"]["pct"] == Decimal(10)
 
 
-def test_a_named_size_block_sizes_the_buy_and_a_row_without_one_names_none() -> None:
-    rule = SpecRule(
-        Spec.parse(_row(size="volatility_size", params={**ROW["params"], "size": {"n": 2}}))
-    )
-    for close in (100, 110, 99):
-        rule.step(
-            Bar(
-                date(2020, 1, 1), Decimal(close), Decimal(close), Decimal(close), Decimal(close), 1
-            ),
-            holding=False,
-        )
-    assert rule.shares(Decimal(1000)) == 71  # the sizing block's own known answer
-    with pytest.raises(ValueError, match="names no size"):
-        SpecRule(Spec.parse(ROW)).shares(Decimal(1000))
+def test_a_row_naming_a_size_is_refused_for_the_desks_one_sizer() -> None:
+    """A trade's size has one home, the desk's sizer (`desk.orders.size`): a row naming its own
+    is refused, so the lab never sizes a trade the desk could not place."""
+    row = _row(size="volatility_size", params={**ROW["params"], "size": {"n": 2}})
+    with pytest.raises(ValueError, match="the desk's sizer sizes every trade"):
+        Spec.parse(row)
 
 
 def test_the_desk_engine_steps_a_bar_without_rebuilding_its_state() -> None:
-    """A bar calls each of the rule's six blocks' `see` once and nothing else: no table of the
+    """A bar calls each of the rule's five blocks' `see` once and nothing else: no table of the
     places, list of the filters or arithmetic built per bar (counted, never timed)."""
-    row = _row(filters=["close_above_average", "no_filter"], size="volatility_size")
+    row = _row(filters=["close_above_average", "no_filter"])
     del row["filter"]
-    row["params"] = {**ROW["params"], "size": {"n": 2}, "filters": [{"n": 2}, {}]}
+    row["params"] = {**ROW["params"], "filters": [{"n": 2}, {}]}
     rule, calls, step = SpecRule(Spec.parse(row)), [], SpecRule.step.__code__
 
     def called(frame: FrameType, event: str, arg: Any) -> None:
@@ -121,7 +111,7 @@ def test_the_desk_engine_steps_a_bar_without_rebuilding_its_state() -> None:
         sys.setprofile(called)
         rule.step(bar, holding=False)
         sys.setprofile(None)
-    assert calls == (["see"] * 6 + ["__exit__"]) * 2  # the arithmetic left, never rebuilt
+    assert calls == (["see"] * 5 + ["__exit__"]) * 2  # the arithmetic left, never rebuilt
 
 
 def test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar(

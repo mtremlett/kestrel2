@@ -199,6 +199,18 @@ def test_a_lines_bars_are_hashed_once_per_end_and_the_keys_are_the_same(
     assert cell.key(cells[0], moved).data != fresh[0].data
 
 
+def test_the_data_memo_holds_only_the_last_lines_bars() -> None:
+    """Pattern 26 (EPON, 8 Dec): a worker keyed on three lines holds the third line's bars alone."""
+    lines = [line for line in LINES if line.symbol != "AAPL"][:2] + [AAPL]
+    books = [_bars([10] * 20 + [9 + n, 11, 12, 13, 14]) for n, _ in enumerate(lines)]
+    cells = [replace(_cell(0, 24), line=line) for line in lines]
+    fresh = [cell.key(c, b) for c, b in zip(cells, books, strict=True)]
+    cell._HASHED.clear()
+    assert [cell.key(c, b) for c, b in zip(cells, books, strict=True)] == fresh
+    assert {entry[0] is books[2] for entry in cell._HASHED.values()} == {True}
+    assert [cell.key(c, books[2]) for c in cells[2:]] == fresh[2:]  #: repeat keys hash once
+
+
 def test_a_window_with_no_bars_is_refused() -> None:
     bars = _bars(SHAPE)
     with pytest.raises(ValueError, match="AAPL on US.*no bars"):
@@ -317,6 +329,37 @@ def test_the_code_version_reads_an_unchanged_file_once(
     assert read == [], "an unchanged file read again"
     _tree(tmp_path, {"lab/cost.py": "C = 2"})  #: the same size, a newer time
     assert cell.rungs(tmp_path)["lab.ladder"] != before and set(read) == {"cost.py"}
+
+
+def test_the_rungs_list_each_folder_once_and_read_each_file_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """grid-rungs-one-walk: every worker loads `rungs()`, which listed each folder again for each
+    module asked and stat-ed each file again for each rung. Fresh files (read at every ask) too."""
+    ladder = "from lab import cell, cost, luck"
+    files = {"lab/__init__.py": "", "lab/cell.py": "from desk import store", "lab/cost.py": ""}
+    _tree(tmp_path, files | {"lab/ladder.py": ladder, "lab/luck.py": "from lab import cell, cost"})
+    _tree(tmp_path, {"desk/__init__.py": "", "desk/store.py": ""})
+    listed: list[str] = []
+    read: list[str] = []
+    scandir, read_bytes = os.scandir, Path.read_bytes
+
+    def listing(folder: Path) -> Any:
+        listed.append(str(folder))
+        return scandir(folder)
+
+    def reading(path: Path) -> bytes:
+        read.append(str(path))
+        return read_bytes(path)
+
+    monkeypatch.setattr(os, "scandir", listing)
+    monkeypatch.setattr(Path, "read_bytes", reading)
+    versions = cell.rungs(tmp_path)
+    assert set(versions) == {"lab.ladder", "lab.luck"}
+    assert len(listed) == len(set(listed)), f"{listed}: a folder listed again"
+    assert len(read) == len(set(read)), f"{read}: a file read again"
+    monkeypatch.undo()
+    assert versions["lab.luck"] == cell.code_version(tmp_path, "lab.luck")
 
 
 def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(

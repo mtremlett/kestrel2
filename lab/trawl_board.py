@@ -27,6 +27,7 @@ out-of-sample t side by side, and every line refused with its reason.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
@@ -200,8 +201,9 @@ def _judged(
 def write(path: Path, board: list[Winner | Refused]) -> None:
     """The board as the ladder reads it: `winners` and `refused`, each line once."""
     lines = [f"{one.line}/{one.row}" for one in board]
-    if len(set(lines)) != len(lines):
-        raise ValueError(f"a line and row twice on one board: {sorted(lines)[:3]}...")
+    doubled = sorted(pair for pair, times in Counter(lines).items() if times > 1)
+    if doubled:
+        raise ValueError(f"a line and row twice on one board: {doubled}")
     rows: dict[str, list[dict[str, object]]] = {"winners": [], "refused": []}
     for one in board:
         rows["winners" if isinstance(one, Winner) else "refused"].append(asdict(one))

@@ -346,26 +346,41 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     return int(not kept)
 
 
-def known(root: Path, symbol: str, moment: datetime) -> tuple[date, ...]:
-    """The line's earnings dates as the collector knew them at a moment (BIC-06): its raw answers
-    fetched at or before then, re-read through each source's own read; a later one never seen."""
+def _told_by(root: Path, kind: str, moment: datetime) -> Iterator[Fact]:
+    """Every fact of a kind re-read, oldest fetch first, from the raw answers fetched at or before
+    a moment (BIC-06): each source's own read; a later fetch is never seen."""
     if moment.tzinfo is None:
         raise ValueError(f"a moment in no time zone: {moment}")
-    by_name = {source.name: source for source in SOURCES if source.kind == EARNINGS}
+    by_name = {source.name: source for source in SOURCES if source.kind == kind}
     marks = ",".join("?" * len(by_name))  # only marks enter the text; the names are bound
     address = (root / bars.HISTORY).as_uri() + "?mode=ro"  # read only: a missing store is loud
     with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
         rows = store.execute(  # one UTC isoformat both sides, so the text orders as the time
             f"SELECT source, subject, fetched, body FROM raw WHERE source IN ({marks})"  # noqa: S608 marks only
-            " AND fetched <= ?",
+            " AND fetched <= ? ORDER BY fetched",
             (*by_name, moment.astimezone(UTC).isoformat()),
         ).fetchall()
-    told: set[str] = set()
     for name, subject, fetched, body in rows:
         source, day = by_name[name], _last_session(datetime.fromisoformat(fetched))
-        facts = source.read(subject, source.parse(body), day)
-        told |= {fact.at for fact in facts if fact.subject == symbol}
+        yield from source.read(subject, source.parse(body), day)
+
+
+def known(root: Path, symbol: str, moment: datetime) -> tuple[date, ...]:
+    """The line's earnings dates as the collector knew them at a moment (BIC-06)."""
+    told = {f.at for f in _told_by(root, EARNINGS, moment) if f.subject == symbol}
     return tuple(sorted(date.fromisoformat(at) for at in told))
+
+
+def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decimal], ...]:
+    """A macro series as the collector knew it at a moment (REG-07): each dated value from the
+    raw answers fetched at or before then, a revision by the latest such fetch; FRED's '.' (no
+    value) is never read, so no zero. A monthly series' 'YYYY-MM' is dated its first day."""
+    held = {f.at: Decimal(f.value) for f in _told_by(root, MACRO, moment) if f.subject == series}
+    return tuple(
+        sorted(
+            (date.fromisoformat(f"{at}-01" if len(at) == 7 else at), v) for at, v in held.items()
+        )
+    )
 
 
 if __name__ == "__main__":

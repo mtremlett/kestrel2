@@ -356,6 +356,22 @@ def test_a_share_dearer_than_a_fifth_of_his_pot_is_refused_by_the_desks_sizing(
     assert verdict.cell_line(refused)[1].startswith("refused by the desk's sizing")
 
 
+def test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SPY and QQQ are reference series, never traded: the ladder finds its market beside them."""
+    from desk import lines
+
+    traded = tuple(x for x in LINES if x not in lines.REFERENCE)
+    for module in (lines, ladder):  #: every module that bound the list reads it without them
+        monkeypatch.setattr(module, "LINES", traded, raising=False)
+    assert not {"SPY", "QQQ"} & {x.symbol for x in lines.LINES}
+    pounds = {bar.day: Decimal("0.8") for bar in EDGE}
+    ladder.run(tmp_path, _door({AAPL: EDGE, SPY: NOISE}), pounds, _set(AAPL))
+    (row,) = _rows(tmp_path)
+    assert row.get("error") is None and "refused" not in row, row
+
+
 def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: Path) -> None:
     vuag = next(line for line in LINES if line.symbol == "VUAG")
     pounds = {bar.day: Decimal("0.8") for bar in EDGE}
