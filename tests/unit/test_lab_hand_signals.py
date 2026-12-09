@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import re
 import tomllib
@@ -12,6 +13,8 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
+
+import pytest
 
 from desk import bars, messenger
 from desk.spans import Timed
@@ -141,6 +144,16 @@ def test_a_bar_not_yet_finished_says_nothing() -> None:
     assert not _mine(_newest(LINE, shifted, morning))
     assert _mine(_newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
 
+
+
+def test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: the stop-rule study was never run (rungs-stop-study-unrun-go): its window is the signals' own
+    assert hand_signals.STOP_WINDOW == 20 and importlib.util.find_spec("lab.stop_rules") is None
+    monkeypatch.setattr(hand_signals, "STOP_WINDOW", 10)
+    (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    assert buy.levels.stop != Decimal("7.95"), "a shorter window moves the first stop"
 
 DOORS = {f"desk.{m}" for m in ("broker", "orders", "book", "placing", "paper")}
 
