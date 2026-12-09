@@ -126,7 +126,7 @@ def test_a_us_open_with_no_whole_five_minute_bar_yet_is_no_miss_and_asks_nothing
         asked.append(line.symbol)
         return ()
 
-    for minutes, miss in ((0, False), (6, True)):
+    for minutes, miss in ((0, False), (6, False), (7, True)):
         at = datetime(2026, 11, 16, 14, 30, tzinfo=UTC) + timedelta(minutes=minutes, seconds=1)
         told = keeper_live.rounds(
             tmp_path / keeper.HOT, lines, at, history, lambda *_: (), keeper.SETTLED

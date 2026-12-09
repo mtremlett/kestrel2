@@ -64,12 +64,13 @@ def folded(line: Line, held: Sequence[Timed]) -> tuple[Five, ...]:
 
 def unfolded(lines: Sequence[Line], now: datetime) -> tuple[list[Line], list[Line]]:
     """The US lines in session with no streamed bar: those to refuse by name, and those still
-    waiting for the session's first whole five-minute bar (owed nothing yet, so no miss)."""
+    waiting for the session's first whole five-minute bar, which the stream lands at the minute
+    turn after it ends (owed nothing yet, so no miss)."""
     opened = venues.open_at("US", now)
     if opened is None:
         return [], []
     mine = [ln for ln in lines if ln.venue == "US"]
-    return ([], mine) if now < opened.open + live.BAR + STRAGGLE else (mine, [])
+    return ([], mine) if now < opened.open + live.BAR + live.MINUTE + STRAGGLE else (mine, [])
 
 
 def round_(
