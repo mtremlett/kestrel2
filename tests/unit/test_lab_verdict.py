@@ -432,13 +432,18 @@ def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(plateau, "of", lambda *_: plateau.Surface((), {}, ()))
     graded = _judge(sour=True)
     assert graded["answer"] == "FAIL" and "plateau" in graded["unrun"] and not asked, graded
+    assert graded["every"] is False, "a cell short of a PASS is never promoted, plateau unrun"
     with monkeypatch.context() as passing:  #: a cell no other rung failed builds its plateau,
         passing.setattr(verdict, "_folded", lambda *_: (Answer.PASS, "won"))  #: and its FAULT
         passing.setattr(verdict, "_weathered", lambda *_: (Answer.PASS, "won"))  #: denies it
         won = _judge()
         assert won["rungs"]["plateau"][0] == "FAULT" and asked == [CELL.strategy], won
         assert won["answer"] == "PASS" and won["every"] is False, "no promotion past the plateau"
-    assert "plateau" not in (*verdict.HARD, *verdict.SCORED), "judged last, never in the answer"
+        said = {name: Answer[a] for name, (a, _) in won["rungs"].items()}  #: its FAULT among
+        assert verdict.one_answer(said, None) == "PASS", "the plateau is no input of the answer"
+        passing.setattr(verdict, "shuffled", lambda *_: None)  #: every rung passed, no answer:
+        none = _judge()  #: its plateau unrun, and never promoted
+        assert "answer" not in none and "plateau" in none["unrun"] and none["every"] is False
     monkeypatch.setattr(plateau, "of", lambda *_: plateau.Fixed("none", {}))  #: FIXED: judged
     assert _judge(sour=True)["rungs"]["plateau"][0] == "FAULT" and len(asked) == 2, "a failed cell"
     monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
