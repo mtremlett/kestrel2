@@ -214,6 +214,20 @@ def test_a_rule_in_one_family_is_refused_a_second_family(register: Path) -> None
     trials.ask(register, "B", family=["z"])
 
 
+def test_a_family_tried_in_another_sets_register_is_refused(register: Path, tmp_path: Path) -> None:
+    #: B6 (#3081): the ladder keeps a register a set, so a rule looked at under EPON, or another
+    #: set's family, opens no fresh family here; the caller hands the registers, none is guessed
+    epon = tmp_path / "epon.jsonl"
+    trials.start(epon)
+    trials.ask(epon, "EPON", family=["kept"])
+    trials.ask(epon, ASKED)
+    trials.enter(epon, ASKED, ["turtle_soup 1a2b on VUAG"])
+    for rules in (["turtle_soup"], ["kept", "fresh"]):
+        with pytest.raises(ValueError, match=rf"\['{rules[0]}'\] tried before"):
+            trials.ask(register, "q", family=rules, others=[epon])
+    trials.ask(register, "q", family=["fresh"], others=[epon])
+
+
 def test_a_family_rule_is_one_word_or_refused(register: Path) -> None:
     #: B6: a rule tried before never escapes its luck count by a trailing word in a new family
     trials.enter(register, ASKED, ["turtle_soup 1a2b on VUAG"])

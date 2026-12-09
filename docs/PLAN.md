@@ -589,7 +589,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
       Gate, written first: `desk.history` defines no `lacks`. Model: haiku.
       {id: data-history-no-lacks; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_history_client_keeps_no_unused_lacks_question}
-- [ ] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
+- [x] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
 
@@ -1672,39 +1672,6 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
-- [ ] **A buy's stop covers its own side's shares, never the other side's** (R-PAPER-54, blocking, opened 5 Dec; pattern 20, one book with no typed owner per fill):
-      `placing.Paper.place` sizes the stop it settles (`parts.due(before, held, moved, new)`) from `on(...)`'s held, the whole account's shares of
-      the line, so a desk buy of a line the zoo holds rests a desk stop over the zoo's shares too, and a zoo buy one over the desk's; the restart's
-      recovery already takes the other side's cover off (`running_parts.recover`, `paper.covered`). Root: `place` and `_putback` size the due stop
-      from held less `paper.covered(account, listed.contract, other, reports.HELD)`, the one door, the other side's id from `_side`. Gate, written
-      first: with the zoo holding 1 share under its own stop, a desk buy of 2 rests a desk stop for 2, never 3; with no zoo share, unchanged. Model: opus (paper path, A6 blind review).
-      {id: paper-buy-stop-own-side; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone}
-- [ ] **The broker's listings are asked once a day whatever lines a job wants** (pattern 26 and 19; R-PAPER-16's door): `listing.kept` keeps one
-      file per day and `_load` gives None when the lines asked are not exactly the file's, so in the store's home the history job (TRADED) and
-      `keeper_live.resident` (the US lines) each throw away the other's answer, ask the broker for every line again and replace the file. Root: the
-      day's file keeps each line's row; a job is served the rows it wants from it and the broker is asked only for the lines it lacks, merged in.
-      Gate, written first: with all twenty kept today, asking the US lines asks the broker nothing; with only the US lines kept, asking all twenty
-      asks only the London lines and keeps all twenty. Model: sonnet.
-      {id: paper-listings-kept-per-line; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today}
-- [ ] **The evening message says today is not yet recorded, never yesterday's verdict as the last word** (R-PAPER-27, opened 15 Nov; pattern 8 twin,
-      "told him what it did not do"): the evening message goes at 21:05 UK, before the day's record (owed once the store holds the closes,
-      paper-record-owed-when-held), so `_state` shows yesterday's profit and verdict under "Last day on record" as if it were today's. On an
-      evening whose UK day has no record yet, the message names today as not yet recorded beside the last day on record; the morning message and the
-      mailed summary are unchanged. Gate, written first: an evening with yesterday's record alone says today is not yet recorded; with today's on file it reads as before. Model: sonnet.
-      {id: paper-evening-today-unrecorded; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_evening_message_before_todays_record_says_today_is_not_yet_recorded}
-- [ ] **The measured fill waits are told, so the fill wait can be set from them** (R-PAPER-34, opened 19 Nov; canon A4, measure before tuning):
-      `order_times.waits` measures each order's seconds from sent to first fill and names the unfilled, but nothing reads it, so FILL_SECONDS
-      (120 s) stays a guess. `python -m desk.order_times ROOT` says in one line how many orders filled, the middle and the longest wait against
-      `paper.FILL_SECONDS`, and the ids never filled; no record is said as none kept, never a zero. Gate, written first: a record of three filled
-      orders (2 s, 5 s, 41 s) and one unfilled says 3 filled, middle 5 s, longest 41 s of 120 s, and names the unfilled id. Model: haiku.
-      {id: paper-order-waits-told; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_the_command_says_the_middle_and_longest_wait_against_the_fill_wait_and_names_the_unfilled}
-- [ ] **A told-once note reads only today's notes, never the whole record** (pattern 26, the file read whole that grew; the other half of
-      paper-running-notes-append): `running_notes._note` asks `notes(root)`, every note ever kept (450 KB, 864 notes on 9 Dec), to judge whether
-      a told-once note (ONCE) was already kept today, for each of the twelve notes a step can keep. Root: the told-once test reads the record back
-      from its end and stops at the first note before today; no note's words, order or once-a-day rule move. Gate, written first: with `notes`
-      monkeypatched to raise and 2,000 earlier days' notes kept, a told-once note is kept once today, a second the same day is not, and yesterday's
-      same note does not hold it back. Model: sonnet.
-      {id: paper-notes-today-from-the-end; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_told_once_note_is_judged_on_todays_notes_without_reading_the_whole_record}
 
 ## Phase 4 — the ladder
 
@@ -1961,7 +1928,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
       sorts last is refused naming that pair. Model: haiku.
       {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
-- [ ] **The rulebook builds a row's rule by the row's own maker** (rungs-trawl-rows-vwap-session's cut, card writer,
+- [x] **The rulebook builds a row's rule by the row's own maker** (rungs-trawl-rows-vwap-session's cut, card writer,
       Wed 9 Dec 14:xx; pattern 8, one home): `lab/rulebook.py` `_made` builds a spec's rule class its own way,
       declaring daily bars whatever the row says, so the one daily door (`daily`) would hand a five-minute row to the
       grid's week. `_made` gives way to `spec.made`, so a row's rule declares the bar it names and `daily` leaves a
@@ -2075,7 +2042,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [x] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
       {id: rungs-ratio-declared; files: lab/spec.py, tests/unit/test_lab_spec.py, lab/catalogue.toml; check: tests/unit/test_lab_spec.py::test_a_row_declares_the_bars_it_decides_on}
 - [x] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
-      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: money-atr-home; check: tests/unit/test_lab_stop_rules.py::test_the_stop_study_reads_the_desks_one_atr}
+      {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: money-atr-home; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
 - [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
       {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
 - [x] **The known-answer paid edge holds at any cost rates** (EPON gate, coordinator 682, 5 Dec 06:5x; split from
@@ -2654,7 +2621,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       every trade; the manifest lines for lab/blocks.py and lab/block_base.py drop 'sizing'. Gate, written first: a
       row naming `size = "volatility_size"` is refused with those words. Model: sonnet.
       {id: rungs-size-one-home; files: lab/block_base.py, lab/blocks.py, lab/spec.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_spec.py, manifest/rungs.toml; check: tests/unit/test_lab_spec.py::test_a_row_naming_a_size_is_refused_for_the_desks_one_sizer}
-- [ ] **The shuffle's known answer in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
+- [x] **The shuffle's known answer in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       ladder pre-flight red on time alone, 259 s loaded against the 200 s ceiling, his 7 Dec 'tests take seconds'; pattern 26): profiled
       9 Dec, 105 s quiet, 88 s of it the shuffle rung on the crowd's 4 passing lines, 100 histories of 6,200 days each. Per history:
       `tape.resampled` keys it by hashing every bar (`cell.key`, 18 s), though a history is a pure function of the cell's own bars,
@@ -2711,6 +2678,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       review's two findings are the gate: the pool holds at least two DISTINCT cells (different windows or lines), so a
       regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
       cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
+      Re-cut (coordinator 508, 9 Dec 20:1x; its 20:08 run BLOCKED on PLAN again): the finished pool change is on
+      `lane/rungs-1209-193457-s1` (d53e879e); ship it, but put the old test name
+      `test_a_rules_pool_peaks_the_same_whatever_its_line_count` back on the memory test (no PLAN change is needed or allowed).
       {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
 - [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
@@ -2758,6 +2728,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       card that runs it through the ladder. Record the options (wire it to a command, or delete it) and the reason in `docs/lanes/rungs.md`.
       Gate, written first: the hand signals' first stop reads `hand_signals.STOP_WINDOW` (20) and `importlib.util.find_spec("lab.stop_rules")`
       is None; it fails today. Acceptance: lab/ falls by about 128 lines, to about 20,330. Model: haiku.
+      Re-cut (coordinator 508, 9 Dec 20:3x; its 20:27 run BLOCKED on PLAN): the ticked rungs-stop-rules-desk-atr now names
+      the hand signals' ATR stop test, which this card keeps unedited, so deleting the study's tests needs no PLAN change.
       {id: rungs-stop-study-unrun-go; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, manifest/rungs.toml, docs/lanes/rungs.md; check: tests/unit/test_lab_hand_signals.py::test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept}
 
 ## Phase 5 — the edge

@@ -27,7 +27,7 @@ A PRE-REGISTERED FAMILY (O231 (2); canon B6) is a question opened with its rules
 ten, before any of them was run: no trial of any of them is in the register yet. Its trials are
 its rules' alone, and its winner is charged its own count, never the whole register's: the
 family was fixed before a result could choose it, so the other questions' trials are no looks
-at it. A rule tried, or another family's, is no family: one more look at a question asked.
+at it. A rule tried, or another family's, in any register the desk keeps, is no family.
 
 The register holds one JSON line per question and per trial, appended and forced to disk
 before `enter` returns. A line a stop cut short is an entry that never finished: it is cut
@@ -44,13 +44,11 @@ while that pair reaches LINK, so no chain of likenesses joins two strangers and 
 towards more looks, on purpose. A rule run the other way round is another look: its Sharpe is
 as likely to be the lucky best. The paper picks the number of clusters by a score blind to
 how alike the trials are: tried on fifty strangers it most often calls them two clusters, and
-it cannot answer on copies; the level fixed here answers both. (`lab/bets.py` clusters a
-book's lines the other way, by a chain and either sign, towards fewer bets: there the danger
-is a book called more spread than it is; here, a set called fewer looks than it took.) As in
-the paper, a cluster's returns are its trials' weighed by one over each one's variance, THE
-EFFECTIVE NUMBER OF TRIALS is the clusters, and THE SPREAD is the variance of the clusters'
-Sharpes, restated from a day to the picked trial's own trades (the paper's yearly variance
-over its trades a year).
+it cannot answer on copies; the level fixed here answers both: the danger here is a set
+called fewer looks than it took. As in the paper, a cluster's returns are its trials'
+weighed by one over each one's variance, THE EFFECTIVE NUMBER OF TRIALS is the clusters,
+and THE SPREAD is the variance of the clusters' Sharpes, restated from a day to the picked
+trial's own trades (the paper's yearly variance over its trades a year).
 
 THE PICK INSIDE A CLUSTER IS LUCK TOO. The paper judges a cluster's own returns; the desk
 judges the one trial picked, and the best of fifty near-copies stands above their cluster by
@@ -151,10 +149,16 @@ def start(register: Path) -> None:
         out.write(HEAD)
 
 
-def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
+def ask(
+    register: Path, question: str, family: Sequence[str] = (), others: Sequence[Path] = ()
+) -> None:
     """The question opened, with no trial yet; refused if it has been asked before. Given a
-    family, its trials are those rules' alone, each never tried nor another family's (B6)."""
+    family, its trials are those rules' alone, each never tried nor another family's (B6), in
+    this register or in the others the caller hands, as `family` takes them: one a set (#3081)."""
     entered, held, text = _read(register)
+    books: list[Mapping[str, Iterable[str]]] = [entered, held]
+    for other in others:
+        books += _read(other)[:2]
     if not question or question != question.strip() or question in entered:
         raise ValueError(f"{question!r}: asked already, or not a plain question")
     if isinstance(family, str) or (
@@ -162,7 +166,7 @@ def ask(register: Path, question: str, family: Sequence[str] = ()) -> None:
     ):
         raise ValueError(f"{question!r}: a family is 1 to 10 one-word rules, each once: {family}")
     #: a variant is tried, or another family's, when its row is, as `family` counts it
-    if met := sorted({r for t in _all(entered, held) for r in family if _of(t, r.split("[")[0])}):
+    if met := sorted({r for t in _all(*books) for r in family if _of(t, r.split("[")[0])}):
         raise ValueError(f"{question!r}: {met} tried before, or another family's: one each")
     _append(register, text, [{"question": question} | ({"family": [*family]} if family else {})])
 

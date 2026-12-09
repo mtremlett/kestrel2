@@ -3,10 +3,12 @@ its market fails, and a planted edge of its own passes."""
 
 from __future__ import annotations
 
+import ast
 import math
 import random
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from test_lab_ladder import CALIBRATED_COSTS, EDGE, ISF, NOISE, _door, _set, rated
@@ -201,3 +203,18 @@ def test_a_symbol_out_of_lines_is_found_among_the_reference_lines(
     assert market.line_for("SPY") == spy  #: SPY out of LINES is still the market, read as reference
     with pytest.raises(ValueError, match="NOPE: in neither"):
         market.line_for("NOPE")
+
+
+def test_the_books_concentration_is_read_by_a_verdict_or_not_kept() -> None:
+    """The book's concentration (its independent bets) counts against the lab's ceiling only
+    if another lab module reads it: unread, it is dead code (canon A1.3), kept in git alone."""
+    lab = Path(market.__file__).parent
+    read = {
+        alias.name if node.module == "lab" else node.module
+        for p in lab.glob("*.py")
+        if p.stem != "bets"
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    assert not (lab / "bets.py").exists() or {"bets", "lab.bets"} & read

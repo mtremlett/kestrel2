@@ -961,34 +961,6 @@ entry = { pct = ["0.2", "1", "2"] }
 bars = [[11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [11, 9, 10], [14, 12, 13], [12, 10, 11], [14, 12, 13]]
 wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
 
-# His session VWAP, intraday only (TRAWL, rungs-trawl-rows-vwap-session): VWAP_MEAN_REVERT, and
-# AVWAP_MEAN_REVERT anchored to the session, are one rule, so one row (two would count one rule's
-# trials twice, B6). It trades five-minute bars, its case one session's; named daily it is refused
-# (each bar its own session). Unranged: no set judges five-minute rows yet, so none counts a trial
-[vwap_mean_revert]
-entry = "under_vwap"
-exit = "back_over_vwap"
-stop = "no_stop"
-filter = "no_filter"
-span = "5m"
-source = "QUARRY: the operator's backtest spec, 29 Nov, VWAP_MEAN_REVERT, and AVWAP_MEAN_REVERT anchored to the session: buy a five-minute close more than its distance under the volume-weighted average price since the session's first bar, sell a close back at or over it; the distance 0.2 to 2 per cent, here 1 (his 0.2, 0.5, 1, 1.5 and 2 wait on a set that judges five-minute rows)"
-
-[vwap_mean_revert.params]
-entry = { pct = "1" }
-exit = {}
-
-# the session's first bar is its own VWAP, 29/3: its close 9 is 6.9% under (buy); 11 takes it
-# to 31/3, the close back over (sell)
-[[vwap_mean_revert.cases]]
-bars = [[12, 8, 9], [12, 10, 11]]
-wants = [1, 0]
-
-# one session: typical 10, the VWAP 10 (no buy); 9 takes it to 9.5, the close 5.3% under (buy;
-# on daily bars, its own session, 9 is at its VWAP); 11 takes it to 10, the close back over (sell)
-[[vwap_mean_revert.cases]]
-bars = [[11, 9, 10], [10, 8, 9], [12, 10, 11]]
-wants = [0, 1, 0]
-
 # Row 101 of set-catalogue.md (GAP 1), the control every overnight row must beat after costs: no
 # exit block sells it, its overnight holding does, at the next open (lab/cell.py, lab/rung.py)
 [overnight_baseline]

@@ -13,8 +13,7 @@ filter as `filters`, 1 to 5 names all of which must hold (params["filters"] one 
 order; the first is its `filter`, the rest `filters`, never ranged), and may name its holding
 (`Holding`: how the first rung, `lab.rung`, fills it; next_open if unnamed), and may name the
 bars it reads (`Reads`: its line's own if unnamed; "ratio" names its `index` line), and the bar
-it trades on (`span`: "1d" if unnamed, or "5m", which a session block needs; `made` builds its
-rule declaring it). A spec with
+it trades on (`span`: "1d" if unnamed, or "5m"; `made` builds its rule declaring it). A spec with
 no case is refused. Out of the market it buys when its entry fires and its every filter allows;
 in it, it sells when its exit or its stop fires.
 """
@@ -35,7 +34,6 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC, RANGES, Declared, Rule, Timeframe
 from lab.block_base import Kind, Param
 from lab.block_oscillators import share_rsi
-from lab.block_vwap import SESSION
 from lab.blocks import BLOCKS
 
 PLACES = tuple(kind.value for kind in Kind)  #: the places that decide
@@ -67,13 +65,10 @@ def _holding(row: Mapping[str, Any]) -> Holding:
 ROW_SPANS = {"1d": Timeframe.DAILY, "5m": Timeframe.FIVE_MINUTES}  #: a row's bars
 
 
-def _bar(row: Mapping[str, Any], blocks: set[str]) -> Timeframe:
-    """The bar a row trades on, daily when it names none, or refused: a span unknown, or daily
-    for a row naming a block anchored to the session (`block_vwap.SESSION`)."""
+def _bar(row: Mapping[str, Any]) -> Timeframe:
+    """The bar a row trades on, daily when it names none, or refused."""
     if (named := row.get("span", "1d")) not in ROW_SPANS:
         raise ValueError(f"spec {row['name']}: span {named!r} is none of {sorted(ROW_SPANS)}")
-    if ROW_SPANS[named] is Timeframe.DAILY and (session := sorted(blocks & SESSION)):
-        raise ValueError(f"spec {row['name']}: {session} read a session, intraday only; span 5m")
     return ROW_SPANS[named]
 
 
@@ -293,7 +288,7 @@ class Spec:
             filters=filters,
             reads=reads,
             index=index,
-            span=_bar(row, {n for n, _ in (*chosen.values(), *filters)}),
+            span=_bar(row),
             **{place: chosen[place][0] for place in PLACES},
         )
         spec.hold_cases()
@@ -304,13 +299,11 @@ class Spec:
         return _holds(self.order, self.ranges, setting)
 
     def hold_cases(self) -> None:
-        """Refuse the spec unless its rule gives each of its own known answers: a case's bars a
-        day each, or on five-minute bars one session's."""
-        apart = int(self.span is Timeframe.DAILY)
+        """Refuse the spec unless its rule gives each of its own known answers."""
         for n, case in enumerate(self.cases):
             rule, holding, said = SpecRule(self), False, []
             for k, (high, low, close) in enumerate(case.bars):
-                bar = Bar(_DAY + timedelta(k * apart), close, high, low, close, 1000)
+                bar = Bar(_DAY + timedelta(k), close, high, low, close, 1000)
                 holding = rule.step(bar, holding)
                 said.append(holding)
             if tuple(said) != case.wants:

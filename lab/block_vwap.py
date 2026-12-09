@@ -21,9 +21,6 @@ from lab.block_base import Block, Kind, Param, Spot
 Sum = Decimal | int  #: the desk's decimals, or the fast engine's whole numbers of a place
 Test = Callable[[Sum, int, Sum], bool]  #: a close, the volume since the anchor, its worth
 _DISTANCE = Param(Decimal, 0, 50)  #: per cent under the average: his 0.2 to 2
-#: The blocks anchored to the session: on daily bars each bar is its own session, its average
-#: only its own typical price, so a row naming one trades five-minute bars (`lab.spec`)
-SESSION = frozenset({"under_vwap", "back_over_vwap"})
 
 
 def weight(bar: Bar) -> Decimal:
@@ -94,7 +91,6 @@ def table(days: Param) -> Mapping[str, Spot]:
         "under_avwap_week": Spot(Kind.ENTRY, lambda pct: _Since(monday, under(pct)), off),
         "under_avwap_low": Spot(Kind.ENTRY, lambda n, pct: _Swing(n, False, under(pct)), swing),
         "under_avwap_high": Spot(Kind.ENTRY, lambda n, pct: _Swing(n, True, under(pct)), swing),
-        "back_over_vwap": Spot(Kind.EXIT, lambda: _Since(lambda day: day, back), {}),
         "back_over_avwap_week": Spot(Kind.EXIT, lambda: _Since(monday, back), {}),
         "back_over_avwap_low": Spot(Kind.EXIT, lambda n: _Swing(n, False, back), {"n": days}),
         "back_over_avwap_high": Spot(Kind.EXIT, lambda n: _Swing(n, True, back), {"n": days}),
