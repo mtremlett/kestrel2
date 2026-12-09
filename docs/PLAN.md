@@ -1658,7 +1658,7 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: a records folder with a ledger csv and his fall_release.txt backs up both, each verified against its hash, and the
       drill restores it. Model: sonnet.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
-- [ ] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
+- [x] **The desk's record of what it did is added to, never rewritten whole** (pattern 26, the file read whole that grew; pattern 19, replaced while read; R-PAPER-17's half, "two writers gave an unreadable record (running.csv)"):
       `running_notes._note` reads every note ever kept and rewrites the whole of `running.csv` through `book._write` for each new one,
       and twelve places in the step call it. On his PC the record is 450 KB in 864 notes (9 Dec 18:06), swapped out whole each time while
       the step's own readers hold it. Root: `_note` appends its one row, writing the header only when the file is new. The told-once rule (ONCE)
@@ -1986,7 +1986,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       their own prices (`spec.reads is Reads.OWN`). Gate, written first: a book holding a ratio row and a breadth row plans
       no cell and no trial of either. Model: sonnet.
       {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
-- [ ] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
+- [x] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
       winner records how many trials it was picked from): `transfer.study` (lab/transfer.py:125) takes each line's plateau
       centre out of the family's whole grid, but `Row` holds the setting, its t and its answer only, so a fit chosen
       from 27 settings reads like a published rule tried once. Root: `Row` carries `tried`, the settings its setting was
