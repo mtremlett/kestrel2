@@ -473,7 +473,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-events-calendar; files: desk/events.py, tests/unit/test_events.py; after: data-earnings-as-known; check: tests/unit/test_events.py::test_a_day_with_earnings_and_a_bank_decision_names_both_as_known_then}
 - [x] **A canary bar compared across two sources before the open** (Phase 3 pre-flight, OPS-04, DQ-03; 804):
       {id: data-canary-two-sources; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_canary_close_apart_from_its_second_source_is_red_naming_both}
-- [ ] **The morning audit re-reads only what changed** (pattern 26, coordinator 829 Tue 8 Dec): store-audit, every
+- [x] **The morning audit re-reads only what changed** (pattern 26, coordinator 829 Tue 8 Dec): store-audit, every
       held line's whole history through `store._clean` each morning, grew with the store (21 Nov 2,943 lines 17 M bars;
       7 Dec 19,350 lines 90.6 M bars, 06:30-08:39) and on 8 Dec hit its 3 h limit (09:18, `store._entered`). `audit.audit`
       keeps each line's counts and faults keyed by the line's held rows and the store rules' code, and re-judges a line
@@ -509,7 +509,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-tier-c-ibkr-first; files: desk/tiers.py, tests/unit/test_tiers.py; check: tests/unit/test_tiers.py::test_every_other_ticker_takes_its_daily_bars_from_the_broker_first}
 - [x] Rollup refuses a base timeframe it does not know, never reading it as one-minute bars (canon A2): rollup.py:48
       {id: data-rollup-base-known; files: desk/rollup.py, tests/unit/test_rollup.py; check: tests/unit/test_rollup.py::test_a_base_timeframe_the_store_does_not_know_is_refused_never_read_as_one_minute_bars}
-- [ ] **The Fed's and the Bank of England's decision days from 2019** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; Q8): SimCity lives every trading day
+- [x] **The Fed's and the Bank of England's decision days from 2019** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; Q8): SimCity lives every trading day
       from 2019 and `venues.DECISIONS` holds 2024 on, so money-no-entry-into-event's gate refused every SimCity buy before
       2024 (its runs of 8 and 9 Dec: 0 round trips in 29 days). Each year 2019 to 2023 of each bank's scheduled decision
       days, from federalreserve.gov's FOMC historical calendars and the Bank of England's MPC dates, its source and read
@@ -1433,7 +1433,7 @@ his PC with the desk's own client id (222), never 4001.
       short sale. A buy whose fill leaves the account holding none of the line goes alone, and `settle` leaves no stop on
       it. Gate, written first: a one-share buy of a line held at -1 sends no stop and leaves the line under none. Model: opus.
       {id: paper-buyback-no-stop; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_buy_that_leaves_a_line_flat_rests_no_stop}
-- [ ] **The gateway's 1101 and 1102 are link news** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-MONEY-75, pattern 23): `paper.LINK` is {1100, 2110, 2157},
+- [x] **The gateway's 1101 and 1102 are link news** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-MONEY-75, pattern 23): `paper.LINK` is {1100, 2110, 2157},
       so 1101 (connection restored, data lost) and 1102 (restored, data kept) reach `book._place`'s catch-all and pull the
       kill switch on a blip the desk can ride. Both join LINK, read as link news with their own words. Gate, written first:
       a 1101 and a 1102 mid-send are link news, never a kill. Model: sonnet.
