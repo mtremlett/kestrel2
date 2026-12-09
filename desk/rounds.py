@@ -50,9 +50,9 @@ def _pending(root: Path, now: datetime, seen: watch.Look | None, once: bool = Tr
 
 def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[str]]:
     """THE ROUND OWED ONCE MORE (R-RUNNER-395): of a venue still trading whose round is on the
-    record and not yet made again, the symbols of today's orders the desk ITSELF cancelled,
+    record and not yet made again, the symbols of orders the desk ITSELF cancelled today,
     or the round cap carried (the morning's list), with nothing filled under the id or its -r1;
-    only those go again, as <id>-r1."""
+    only those go again (book.send: <id>-r1 for one the broker holds cancelled, else its id)."""
     path = root / book.CANCELS
     if seen is None:
         return {}
@@ -71,13 +71,12 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
             continue
         if f"{ORDERS.format(venue)} again" in done:
             continue
-        stamp = f"{now:%Y%m%d}-"
         cut = {
             line.symbol
             for line in TRADED
             if line.venue == venue
             for oid in mine
-            if oid.startswith(stamp) and oid.endswith(f"-{line.symbol}")
+            if oid.endswith(f"-{line.symbol}")  #: dated its bar's session: no date stamp
             if not {oid, f"{oid}-r1"} & filled
         }
         if cut:

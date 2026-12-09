@@ -1,0 +1,97 @@
+"""day_zoo: the zoo's daily round buys, sells and yields on the zoo's own shares of a line, never
+the desk's (zoo-own-side-sale, zoo-own-side)."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from desk import book, day, day_zoo, intraday, restop
+from desk.broker import Pretend
+from desk.lines import Line
+from desk.orders import ZOO_DAY, Order, Settings
+from desk.store import Bar
+from desk.strategy import Action, Decision
+
+MON, TUE, LINE = date(2025, 11, 10), date(2025, 11, 11), Line("A", "LSE", "GBP", 1)
+P = Decimal(50)
+BARS = {LINE: tuple(Bar(d, P, P, P, P, 10**7) for d in (MON, TUE))}
+
+
+class _In:
+    """Always in the market."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return True
+
+
+class _Out:
+    """Never in the market: what it holds, it sells."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002  # a double: it reads nothing
+        return False
+
+
+def test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The desk holds ten of A and the zoo one: the zoo rule's own sale sells the zoo's one share
+    (book.side), never all eleven held, the desk's ten and its stop untouched; and a desk rule's
+    buy of A, refused as held already, never makes the zoo yield its share (zoo-own-side)."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_out": _Out})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    left = []
+    for n in range(2):
+        root, broker, sent = tmp_path / str(n), Pretend(BARS, {}), list[book.Sent]()
+        broker.open(MON)
+        for oid, shares, room in (("desk", 10, Settings(Decimal(10_000))), ("zoo_out", 1, ZOO_DAY)):
+            order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
+            assert book.send(root, broker, order, room).filled == shares
+        broker.open(TUE)
+        if n == 0:  #: the zoo rule's own sale
+            day_zoo._zoo(root, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent)
+        else:  #: a desk rule's buy of A, which the desk holds
+            wanted = [Decision("desk", "A", TUE, Action.BUY)]
+            day_zoo._yields(root, broker, ZOO_DAY, (TUE, None), wanted, BARS, sent)
+        left.append(([(s.order_id, s.filled) for s in sent], book.positions(root), broker.sides()))
+    assert left == [
+        ([("20251111-zoo_out-A", 1)], {"A": 10}, ((("A", 10),), ())),
+        ([], {"A": 11}, ((("A", 10),), (("A", 1),))),
+    ]
+
+
+def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The desk holds ten of A: 'held already' for the zoo rule's buy reads the zoo's own shares,
+    none, so it buys one share through the one gate (ZOO_DAY) and rests its own stop. Each side
+    keeps its own holder and opening day (day._holders), so the desk's rule still holds A, and
+    its sale sells its own ten alone, the zoo's one share and stop left."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    broker, sent, room, rates = (
+        Pretend(BARS, {}),
+        list[book.Sent](),
+        Settings(P * 200),
+        {"GBP": P / P},
+    )
+    broker.open(MON)
+    desk = Order("20251110-desk-A", LINE, 10, *map(Decimal, (50, 1, 45)))
+    assert book.send(tmp_path, broker, desk, room).filled == 10
+    broker.open(TUE)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, rates, sent)
+    holders = [day._holders(tmp_path, side) for side in (book.Side.DESK, book.Side.ZOO)]
+    newest = restop._newest(tmp_path)  #: each side's own stop moves by its own buy
+    out = [Decision("desk", "A", TUE, Action.SELL)]
+    day._orders(
+        tmp_path, broker, room, TUE, None, frozenset(), out, {"A": LINE}, BARS, rates, sent, None
+    )
+    assert ([(s.order_id, s.filled) for s in sent], holders) == (
+        [("20251111-zoo_in-A", 1), ("20251111-desk-A", 10)],
+        [{"A": ("desk", MON)}, {"A": ("zoo_in", TUE)}],
+    )
+    assert newest == {"20251110-desk-A": ("A", 10, P, MON), "20251111-zoo_in-A": ("A", 1, P, TUE)}
+    assert (book.positions(tmp_path), broker.sides()) == ({"A": 1}, ((), (("A", 1),)))

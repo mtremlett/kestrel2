@@ -56,7 +56,9 @@ def store(home: Path) -> Store:
     return Store(partial(history_bars.reader, home), history_bars.pounds(home), held)
 
 
-EPON = Plan("EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON")
+EPON = Plan(
+    "EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON", True
+)
 
 
 def epon(
