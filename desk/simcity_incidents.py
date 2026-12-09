@@ -603,3 +603,30 @@ def sized_stop(life: _Life, on: date) -> None:
         vars(listing)["read"], vars(paper)["read"], vars(book)["positions"] = real
     life.promise(SIZED_STOP, found.found == ())  #: the preflight's check names nothing
     life.live(on)
+
+
+ROUND_LOCK = "a keeper round beside a held lock on the long database ends, its bars kept"
+
+
+def round_beside_lock(life: _Life, on: date) -> None:
+    """1 December, job:keeper: OperationalError 'database is locked'. Its round copied the week
+    into the long database while another writer held that one, and the job died. A round never
+    rolls (O349): beside the held lock it must end, no line missed, its five-minute bar kept."""
+    hot = life.desk / f"round-lock-{on}" / keeper.HOT
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]  #: asks in session
+    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
+    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
+    with bars.writing(hot) as made:  # both databases made
+        made.five(YARDSTICK, ())
+    wait, bars.WAIT = bars.WAIT, 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=0)) as other:
+            other.execute("BEGIN IMMEDIATE")  #: the other writer's write, in flight all round
+            _, missed = keeper.keep(
+                hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
+                clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
+            )  # fmt: skip
+    finally:
+        bars.WAIT = wait
+    life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
+    life.live(on)
