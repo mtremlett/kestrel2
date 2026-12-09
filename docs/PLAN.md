@@ -592,6 +592,38 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
+- [ ] **The morning audit judges a studied or watched line by its own facts, never as a plain line** (B3: facts about a
+      ticker come from reference data, never its name or venue): `audit._audited` takes a held line from `TRADED`, and
+      any other line, his ten studied lines and 3ANT among them, is built as a one-times line in pounds or dollars
+      guessed from its venue, so a three-times product's real moves are judged as an ordinary line's faults. It looks
+      the line up in `lines.POLLED_LINES` first; only a line the master does not hold is checked as a plain one.
+      Gate, written first: a held three-times studied line's real 30% day is no fault in the audit. Model: sonnet.
+      {id: data-audit-polled-facts; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one}
+- [ ] **The backfill command fills any line the keeper polls, and names a symbol it does not know** (his 30 Nov ten;
+      canon A4 fail loudly): `python -m desk.backfill SYMBOL DAY` looks the symbol up in `TRADED` alone, so a studied or
+      watched line's missing day cannot be filled by hand and an unknown symbol ends in a bare KeyError. It reads
+      `lines.POLLED_LINES`, and a symbol not there is refused by name before anything is asked. Gate, written first:
+      the command fills a studied line's day from a fake source, and an unknown symbol exits 1 naming it. Model: haiku.
+      {id: data-backfill-polled-lines; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_command_fills_a_studied_lines_day_and_names_a_symbol_it_does_not_know}
+- [ ] **The monitor asks the broker first for every polled line's intraday gap** (CLAUDE.md: IBKR first for every
+      bar): `history.recent` reads the unit only from `listing.kept(home, now, TRADED, door)`, so a studied or watched
+      line is refused 'its unit is unknown' and every one of its gaps goes to the free archive. It reads the units of
+      `lines.POLLED_LINES`. Gate, written first: with a fake gateway and a listing for a studied line, `recent` returns
+      that line's broker bars, never the unit refusal. Model: sonnet.
+      {id: data-recent-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit}
+- [ ] **The broker's history pull reaches every polled line, not only the traded twenty** (CLAUDE.md: IBKR first for
+      every bar; his 30 Nov ten): `python -m desk.history_write` lists units, plans asks and rolls up for `TRADED`
+      alone, so his ten studied lines and 3ANT hold no deep IBKR history for the zoo and the ladder. It pulls
+      `lines.POLLED_LINES`, the unlisted still named as FAULT. Gate, written first: a fake listing and broker for a
+      traded and a studied line; the pull asks and writes both under IBKR. Model: sonnet.
+      {id: data-history-pull-polled; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_the_history_pull_asks_and_writes_every_polled_line_studied_too}
+- [ ] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
+      silent failure; pattern 20, one line never stops the desk): `quality.run`, the hover and the table read `LINES`,
+      so a studied line's gap is never found nor filled and the hover is green over it. They read
+      `lines.POLLED_LINES`; `record_run`, which the pre-flight reads before a buy, stays on `LINES`. Gate, written
+      first: a store whose studied line lacks a day; the monitor's run names that line, and the record run's lines are
+      the traded ones only. Model: sonnet.
+      {id: data-quality-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded}
 
 ## Phase 2 — the money path, in simulation
 
