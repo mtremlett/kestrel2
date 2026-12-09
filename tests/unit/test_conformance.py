@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -525,17 +526,38 @@ def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
     assert all(i.endswith("-ISF") for i in broker.submitted())
 
 
-def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
+def _stop(symbol: str, contract: str, client: int, state: str = "PreSubmitted") -> paper.Resting:
+    """A stop of 5 shares resting at the broker for one side of the account."""
+    five, at = Decimal(5), Decimal(100)
+    args = ("1", "9", str(client), "DU1", symbol, "SELL", five, "STP", contract, "d", state, five)
+    return paper.Resting(*args, at)
+
+
+def test_a_run_trades_beside_a_desk_that_holds_every_plain_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    broker = _world(monkeypatch)
-    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
-    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
+    broker, doors = _world(monkeypatch), list[paper.Door]()
+    five = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
+    stops = (_stop("ISF", "2", paper.DESK), _stop("VUAG", "3", paper.ZOO_CLIENT))
+    account = paper.Account(five, stops)
+    monkeypatch.setattr(paper, "whole", lambda _door=None: account)
+
+    def take(_l: object, _r: object, _c: object, door: paper.Door) -> Pretend:
+        doors.append(door)
+        return broker
+
+    monkeypatch.setattr(placing, "Paper", take)
     assert _run_soak(tmp_path, MON, "london") == 0
     said = capsys.readouterr().out
-    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
-    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
-    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
+    assert "8 of 8 steps done" in said and "FIRST-LIGHT FAULT" not in said  # the desk's 5 unmoved
+    assert broker.submitted() and list(tmp_path.glob("conformance/trades-*"))
+    apart = doors[-1].apart  # the door the run traded through: the line it traded is read by
+    assert isinstance(apart, conformance_tape.Beside) and len(apart.shares) == 1  # its shares
+    traded = next(h for h in five if h.name in apart.shares)  # the desk's 5 of it are not its own
+    both = replace(traded, shares=Decimal(6))  # the run's one share, bought beside them
+    ours = _stop(traded.symbol, "2", 223)
+    read = paper.Account((*(h for h in five if h != traded), both), (*stops, ours))
+    assert apart.without(read) == paper.Account((replace(traded, shares=Decimal(1)),), (ours,))
 
 
 def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(

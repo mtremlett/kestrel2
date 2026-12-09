@@ -10,14 +10,14 @@ from __future__ import annotations
 import csv
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from datetime import time as hour
 from decimal import Decimal
 from itertools import islice
 from pathlib import Path
 
-from desk import paper, venues
+from desk import paper, reports, venues
 from desk.broker import Fill
 
 RUNS_HOME = "conformance"  #: its records' folder, beside the desk's (command.ROOT)
@@ -47,7 +47,7 @@ def share(
 ) -> tuple[dict[str, Decimal], set[str], tuple[str, ...]]:
     """The desk's share of the account, read whole before the run: what it holds, by the
     broker's name for each, and the lines (contracts) its side (the desk's and the zoo's) has
-    an order on.
+    an order on, but for a stop resting under a line it holds: the run trades beside that.
     mine is the run's own book by the broker's name (an earlier run's holding is its own, not the
     desk's, so it is no part of the share); a name both hold, in different shares, is named."""
     held = {h.name: h.shares for h in raw.holdings if h.shares and h.name not in mine}
@@ -57,7 +57,38 @@ def share(
         for h in raw.holdings
         if h.name in mine and h.shares != mine[h.name]
     )
-    return held, {o.contract for o in raw.orders if o.client in paper.SIDE}, overlap
+    stopped = {name.split()[0] for name in held}
+    busy = {
+        o.contract
+        for o in raw.orders
+        if o.client in paper.SIDE
+        and not (o.symbol in stopped and o.state in reports.HELD and reports.stop_to_sell(o))
+    }
+    return held, busy, overlap
+
+
+@dataclass(frozen=True)
+class Beside(paper.Apart):
+    """THE DESK'S SHARE, SET APART BY SHARES where the run trades a line the desk holds: that
+    line's holding is read less the desk's shares of it (what is left is the run's own), every
+    other held line is left out whole (paper.Apart)."""
+
+    shares: Mapping[str, Decimal] = field(default_factory=dict)
+
+    def without(self, account: paper.Account) -> paper.Account:
+        """The account less the desk's share: its orders, its other lines, its shares of the one."""
+        left = super().without(account)
+        own = (
+            replace(h, shares=h.shares - self.shares.get(h.name, Decimal(0))) for h in left.holdings
+        )
+        return paper.Account(tuple(h for h in own if h.shares), left.orders)
+
+
+def beside(door: paper.Door, held: Mapping[str, Decimal], name: str = "") -> paper.Door:
+    """The door with the desk's share (held) put apart; the line `name`, if the desk holds it, only
+    by its shares, so the run's own on it are read, and its fills and orders are the run's own."""
+    shares = {name: held[name]} if name in held else {}
+    return replace(door, apart=Beside(frozenset(held) - {name}, shares))
 
 
 def own_shares(fills: Iterable[Fill], *ids: str) -> Decimal:

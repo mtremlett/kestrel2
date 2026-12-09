@@ -437,6 +437,12 @@ def test_nothing_is_sent_without_a_drill_a_clean_day_a_ready_gateway_and_the_sto
     for order in either:
         _gateway(monkeypatch, shut)
         assert both._before(iitu, order)[0] == 26  # noqa: SLF001
+    # the conformance run's own stop, resting under the one share it bought of a line the desk
+    # holds, never bars the desk's buy or sale of it (a stop of the desk's own is read as ever)
+    run = _order("6", "SELL STP", "conf3-stop", "PreSubmitted", client="223")
+    for order in either:
+        _gateway(monkeypatch, _account([HELD], *run))
+        assert _paper(ready)._before(iitu, order)[0] == 26  # noqa: SLF001
     _gateway(monkeypatch, shut)
     with pytest.raises(Refused, match=r"on SMGB: .*conf3 .PreSubmitted"):
         both._before(smgb, replace(BUY_IT, line=SMGB))  # noqa: SLF001

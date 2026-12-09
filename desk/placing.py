@@ -144,6 +144,12 @@ def _rest(wire: BinaryIO, send: paper.Send, listed: Listing, stop: Stop, door: p
             raise Unprotected(f"{stop.ref}: the broker ended the stop, {word}; it said: {notices}")
 
 
+def _runs_stop(order: Resting) -> bool:
+    """A stop of the conformance run's own, resting under the one share it bought of a line the
+    desk holds: it never bars the desk's order on the line (it covers the run's share alone)."""
+    return order.client == clearance.CONFORMANCE and reports.stop_to_sell(order)
+
+
 def on(account: paper.Account, listed: Listing, door: paper.Door) -> tuple[Decimal, list[Resting]]:
     """A line in one reading of the account: the shares the account holds of it, and the
     door's own stops to sell open on it, held by the broker or not yet."""
@@ -307,7 +313,7 @@ class Paper:
         shut = [
             o
             for o in told.unsettled + told.others
-            if o.state not in OVER and o.contract not in apart
+            if o.state not in OVER and o.contract not in apart and not _runs_stop(o)
         ]
         if idle := [f"{o.ref} ({o.state})" for o in shut]:
             raise Refused(

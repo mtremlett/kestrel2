@@ -41,7 +41,6 @@ import os
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
@@ -248,7 +247,7 @@ def _noted(
     return rows, differ, note
 
 
-NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
+NO_LINE_FREE = "every plain line of the market has an order of the desk's on it"
 
 
 def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
@@ -260,17 +259,31 @@ def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
 
 def _plain(
     listed: Mapping[Line, Listing],
-    fits: tuple[str, int, bool],
+    market: str,
     busy: set[str],
     held: Mapping[str, Decimal],
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on."""
-    return [
+    """The venue's plain lines open to retail that have no order of the desk's on them: those it
+    does not hold, and only if it holds them all, the lines it holds (the run trades beside it)."""
+    open_ = [
         line
         for line in listed
-        if (line.venue, line.leverage, line.retail) == fits
-        if listed[line].contract not in busy and paper.own(line) not in held
+        if (line.venue, line.leverage, line.retail) == (MARKETS[market], 1, True)
+        and listed[line].contract not in busy
     ]
+    return [x for x in open_ if paper.own(x) not in held] or open_
+
+
+def _drawn(
+    plain: Sequence[Line], refused: Line, now: datetime, home: Path, seed: int | None
+) -> Plan | str:
+    """The run's plan, or the words of why none can be sized: a line of today has no price."""
+    try:
+        return plan(
+            plain, refused, now.date(), command.rates(home, now.date()), f"{now:%H%M}", home, seed
+        )
+    except Unpriced as unpriced:
+        return str(unpriced)
 
 
 def _told(
@@ -322,18 +335,17 @@ def trade(
     """THE COMMAND: whether all is well, and its one line (when, the module's words say). A soak's
     run is SEEDED: its line drawn by its moment in whole seconds, said, so it can be run again."""
     now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
-    seed, home = (int(now.timestamp()) if seeded else None), root.parent
+    seed = int(now.timestamp()) if seeded else None
     door = paper.Door(CLIENT)  #: this run's own client; its apart set once the desk's share is read
     if barred := _barred(root, market, now, door):
         return barred
-    today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
     account = paper.whole(door)
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
-    door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
+    door = tape.beside(door, held)  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
     try:
         settled = _settled(root, broker, door, account, now)
@@ -342,12 +354,13 @@ def trade(
     if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
-        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
-    try:  #: a data outage is data-hover's to say; with no price of today nothing can be sized
-        run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
-    except Unpriced as unpriced:
-        return True, NOTHING.format(market, unpriced)
+    if not (plain := _plain(listed, market, busy, held)) and _plain(listed, market, set(), {}):
+        return True, NOTHING.format(market, NO_LINE_FREE)  #: an order of the desk's is on each
+    run = _drawn(plain, refused, now, root.parent, seed)
+    if isinstance(run, str):  #: no price today: nothing is sized
+        return True, NOTHING.format(market, run)
+    door = tape.beside(door, held, paper.own(run.second.line))  #: the line's own shares are read
+    broker = placing.Paper(listings, root, clock, door)
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
