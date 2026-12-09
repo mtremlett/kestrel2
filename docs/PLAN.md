@@ -545,6 +545,30 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       and its reasons first when red, else `green`. Gate, written first: a red record run leaves `RED: ...` as the file's
       last line and a green one `green`. Model: sonnet.
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
+- [ ] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
+      to 1983 then drop `_us_sessions`'): `venues.sessions("US", ...)` refuses any year before 1993, so the index's
+      1983-1992 sessions live in a second calendar in lab/universe_history.py. The US calendar answers from 1983 with
+      its holiday rule and Hurricane Gloria (27 Sep 1985) shut; London still refuses before 1993 (its closures then are
+      unrecorded); `store.py`'s read of `SESSION_YEARS` unchanged. Gate, written first: US 1985 sessions answered,
+      Gloria and Good Friday shut, London 1990 refused by name. Model: sonnet.
+      {id: data-us-calendar-from-1983; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_us_calendar_answers_from_1983_with_gloria_shut_and_london_still_refuses_before_1993}
+- [ ] **The index reads its sessions from the one calendar** (B3; after the US calendar runs from 1983): `enter_index`
+      checks the S&P table against `venues.sessions("US", ...)`; `_us_sessions` and `GLORIA` are deleted (less code,
+      the second calendar gone). Gate, written first: the module holds no calendar of its own and a table missing
+      Gloria's neighbour is refused by its date as today. Model: haiku.
+      {id: data-index-one-calendar; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-us-calendar-from-1983; check: tests/unit/test_lab_universe_history.py::test_the_index_reads_its_us_sessions_from_the_one_calendar}
+- [ ] **The collector's macro series are read back as known at a moment** (REG-07, BIC-06): the collector keeps FRED's
+      T10Y2Y, BAMLH0A0HYM2 and VIXCLS daily, but only earnings has a reader (`known`). `collector.macro(root, series,
+      moment)` gives each dated value from raw answers fetched at or before the moment, a later fetch never seen,
+      FRED's '.' (no value) left out, never a zero. Gate, written first: two fetches a day apart; asked between them,
+      only the first's values. Model: sonnet.
+      {id: data-macro-known-at-moment; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment}
+- [ ] **The weather records the yield curve, credit spread and VIX each day** (REG-07, after the macro reader): the
+      daily weather names volatility, trend and breadth only. `record_market` also writes each day's T10Y2Y,
+      BAMLH0A0HYM2 and VIXCLS as `collector.macro` knew them at that day's close; a day with no value is written
+      blank, never carried forward. Gate, written first: a planted store with a later fetch; the day's row holds only
+      what was known by its close, a second run adds nothing. Model: sonnet.
+      {id: data-weather-macro; files: desk/weather.py, tests/unit/test_weather.py; after: data-macro-known-at-moment; check: tests/unit/test_weather.py::test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_by_its_close}
 
 ## Phase 2 — the money path, in simulation
 
