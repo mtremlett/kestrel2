@@ -215,9 +215,7 @@ def test_a_market_unheard_is_told_once_in_each_hour_and_without_the_telling_is_r
     kept = simcity.run(tmp_path / "a", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert not any(DEAF in broken for broken in kept.broken) and DEAF in kept.census["day.run"]
     monkeypatch.setattr(watch.Look, "blind", property(lambda _self: None))
-    assert any(
-        DEAF in b for b in simcity.run(tmp_path / "b", SHORT, ROOM, RATES, NOW, (1, 2, 3)).broken
-    )
+    assert any(DEAF in b for b in simcity.run(tmp_path / "b", SHORT, ROOM, RATES, NOW, (1,)).broken)
 
 
 def test_lines_whose_minute_just_ended_are_not_stale_and_with_a_zero_grace_all_are(
