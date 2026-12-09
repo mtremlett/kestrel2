@@ -178,18 +178,16 @@ def home(kept: Path, preset: presets.Preset) -> Path:
 
 
 def run(
-    book: Mapping[str, Spec],
+    made: Plan,
     preset: presets.Preset,
-    lines: Sequence[Line],
-    window: tuple[date, date],
     register: Path,
     path: Path,
     kept: Path,
     go: Go,
 ) -> tune.Report[Line]:
-    """One pass: the trials of every setting entered, then every cell run through `go` (the
-    auto-tune), in journals under kept for this preset; a second pass on them is refused."""
-    made = plan(book, preset, lines, *window)
+    """One pass of the plan its caller made once: the trials of every setting entered, then
+    every cell run through `go` (the auto-tune), in journals under kept for this preset; a
+    second pass on them is refused."""
     for question, names in made.trials.items():
         opened(register, question)
         trials.enter(register, question, names)
@@ -384,13 +382,13 @@ def main(argv: Sequence[str]) -> None:
 
     book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
     path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
-    report = run(book, preset, lines, window, register, path, args.kept, go)
+    made = plan(book, preset, lines, *window)
+    report = run(made, preset, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
-    made = plan(book, preset, lines, *window).cells
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
     judged = judging(sweep.reader(path), store.pounds)
     taken = {f"{line.symbol}.{line.venue}" for line in store.held}
-    said = board(book, made, register, home(args.kept, preset), judged, report.died, taken)
+    said = board(book, made.cells, register, home(args.kept, preset), judged, report.died, taken)
     sys.stdout.write(json.dumps({"preset": args.preset, "died": died, "board": said}) + "\n")
 
 
