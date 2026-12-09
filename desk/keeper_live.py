@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from desk import archive, bars, listing, live, paper, venues
+from desk import archive, bars, listing, live, paper, rollup, venues
 from desk.bars import Five
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
@@ -38,6 +38,31 @@ def recent(line: Line, now: datetime) -> tuple[Five, ...]:
     return archive.fetch_five(line, now, RECENT)
 
 
+def folded(hot: Path, history: Ask) -> Ask:
+    """A line's five-minute bars of today's session folded through `rollup` from the one-minute
+    bars the stream keeper holds: the history farm is not asked. A line the stream has never
+    held a minute of is asked of the history, as before the stream keeper."""
+
+    def ask(line: Line, now: datetime) -> tuple[Five, ...]:
+        opened = venues.open_at(line.venue, now)
+        try:
+            streamed = opened is not None and bars.newest(hot, line, MINUTES) is not None
+        except (FileNotFoundError, LookupError):  # the store has never held a minute of this line
+            streamed = False
+        if opened is None or not streamed:
+            return history(line, now)
+        held = bars.timed(hot, line, MINUTES, opened.open, now)
+        candles = [
+            rollup.Candle(b.start, b.open, b.high, b.low, b.close, b.volume, "ibkr") for b in held
+        ]
+        return tuple(
+            Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+            for c in rollup.rollup(line.venue, candles, "5m", "1m")
+        )
+
+    return ask
+
+
 def round_(
     hot: Path,
     mine: Sequence[Line],
@@ -46,9 +71,13 @@ def round_(
     back: Ask,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss."""
-    answers = archive.gather(sorted(mine, key=lambda line: line != YARDSTICK), now, ask)
+    streamed = mine[0].venue == "US" and venues.open_at("US", now) is not None
+    source = bars.Source.ROLLUP_1M if streamed else bars.Source.IBKR  # marked as it was made
+    answers = archive.gather(
+        sorted(mine, key=lambda line: line != YARDSTICK), now, folded(hot, ask) if streamed else ask
+    )
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
-    faulted = sum(bool(f) for f in bars.keep(hot, answers, bars.Source.IBKR).values()) - refused
+    faulted = sum(bool(f) for f in bars.keep(hot, answers, source).values()) - refused
     old = archive.gather(mine, now, back)
     gaps = sum(isinstance(answer, Refused) for answer in old.values())
     past = {
