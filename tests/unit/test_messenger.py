@@ -273,7 +273,7 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
         f"🌙 Evening Mon 16 Nov 21:05 UK\n⚠️ Paper Gateway not ready just now: ledger as last "
         f"read ({GONE.words[:-1]})\n🧾 Fills today\n🟢 bought 2 VUSA\n🔴 sold 4 AAPL\n"
         f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n{OFF}\n"
-        "📒 Held: AAPL 5, VUSA 12\n"
+        "📒 Held: AAPL 5, VUSA 12\n📅 Today Mon 16 Nov is not yet recorded\n"
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "
         "made £8.00\n🏁 Verdict: does not count · "
@@ -294,6 +294,23 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
     told = messenger.evening(clean.parent / "blocked", NINE, READY, _posts())
     assert told and "🚧 Blocked signals today: 3" in told.text
     assert "Net profit made £7.00" in told.text
+
+
+def test_the_evening_message_before_todays_record_says_today_is_not_yet_recorded(
+    tmp_path: Path,
+) -> None:
+    zero, costs = Decimal(0), Charges(*[Decimal(0)] * 5)
+    row = day.Record(date(2026, 11, 13), zero, costs, zero, (), zero, 0, (), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(row)])
+    told = messenger.evening(tmp_path, NINE, READY, _posts())
+    want = "📅 Today Mon 16 Nov is not yet recorded\n📅 Last day on record Fri 13 Nov"
+    assert told and want in told.text
+    row = day.Record(MON.date(), zero, costs, zero, (), zero, 0, (), 0)
+    book._write(tmp_path / "on" / day.RECORDS, [day.HEADER, day._row(row)])
+    told = messenger.evening(tmp_path / "on", NINE, READY, _posts())
+    assert told and "not yet recorded" not in told.text
+    morning = messenger.morning(tmp_path, MON, READY, _posts(), CAP)
+    assert morning and "not yet recorded" not in morning.text
 
 
 def test_each_daily_message_names_the_halts_in_force_beside_the_kill_switch(tmp_path: Path) -> None:
