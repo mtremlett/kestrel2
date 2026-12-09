@@ -163,7 +163,7 @@ def test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flag
     assert "earnings NVDA disagree" in err and "2026-11-19" in err and "2026-11-20" in err
 
 
-def test_two_vendors_told_on_different_days_are_compared_as_known(
+def test_earnings_dates_told_on_different_days_by_two_vendors_are_compared_as_known(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def _later(address: str) -> bytes:
