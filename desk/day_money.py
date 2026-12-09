@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, store_parts, venues
+from desk import book, book_fills, store_parts, venues
 from desk.broker import Fill
 from desk.lines import YARDSTICK, Line
 from desk.orders import pennies
@@ -17,6 +17,7 @@ from desk.store import Bar
 
 NO_CLOSE_OWED = ": no close owed"  #: no comma: the record is a comma file; one home for the wording
 NO_RATE_OWED = ": no rate in pounds owed"  #: its currency's rate missing for the day, one home
+LEFT_LINES = ": not in LINES"  #: a line held that has left LINES: a fault, never owed (is_owed)
 
 
 class CloseOwed(ValueError):
@@ -42,21 +43,29 @@ def worth(
     (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
     the next record opens from the last that carried one. A held line with no rate kept for the
     day is named alike (NO_RATE_OWED), never priced at a guessed rate, and the day goes on (5 Dec,
-    pattern 20). Of one side's lines alone if only names it, and of the fills a record counted."""
-    lines, priced, refused = {line.symbol: line for line in archive}, [], []
-    owner = book.owners(root, upto, counted)
-    for s, shares in book.positions(root, upto, counted=counted).items():
-        if only is not None and owner.get(s, book.Side.DESK) is not only:
-            continue
+    pattern 20). A held line that has left LINES is named (LEFT_LINES), never looked up
+    (book_fills.given). Of one side's lines alone if only names it, and of the fills a record
+    counted."""
+    (held, gone), owner = (
+        book_fills.given(root, archive, upto, counted),
+        book.owners(root, upto, counted),
+    )
+    mine = {
+        s
+        for s in (*gone, *(x.symbol for x in held))
+        if only in (None, owner.get(s, book.Side.DESK))
+    }
+    priced, refused = [], [s + LEFT_LINES for s in gone if s in mine]
+    for line, shares in ((x, n) for x, n in held.items() if x.symbol in mine):
         try:
-            pounds = rate(lines[s].currency, upto)
+            pounds = rate(line.currency, upto)
         except ValueError:  #: the rate's own word: none for that day, carried or not
-            refused.append(s + NO_RATE_OWED)
+            refused.append(line.symbol + NO_RATE_OWED)
             continue
         try:
-            priced.append(shares * close(archive, lines[s], upto) * pounds)
+            priced.append(shares * close(archive, line, upto) * pounds)
         except CloseOwed:
-            refused.append(s + NO_CLOSE_OWED)
+            refused.append(line.symbol + NO_CLOSE_OWED)
     return sum(priced, Decimal(0)), tuple(refused)
 
 
@@ -90,12 +99,15 @@ def heat(
     """The book's heat at a day's end, in pounds: each held line's shares times the larger of
     what falls from its newest buy's price to the stop kept for it, and the worst overnight
     gap down (a close to the next open) in its bars since that buy, at the caller's rate. None
-    if a held line's stop level was never kept or it has no rate for the day: not known."""
-    kept, lines = book.levels(root), {line.symbol: line for line in archive}
+    if a held line has left LINES (book_fills.given), its stop level was never kept or it has no
+    rate for the day: not known, never a guess that leaves it out."""
+    (held, gone), kept = book_fills.given(root, archive, upto), book.levels(root)
+    if gone:
+        return None
     buys = {f.symbol: f for f in book.fills(root) if f.quantity > 0 and f.day <= upto}
     heat = Decimal(0)
-    for symbol, shares in book.positions(root, upto).items():
-        buy, line = buys[symbol], lines[symbol]
+    for line, shares in held.items():
+        buy = buys[line.symbol]
         if (stop := kept.get(f"{buy.order_id}-stop")) is None:
             return None
         saved = archive[line]
