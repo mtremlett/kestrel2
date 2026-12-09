@@ -194,3 +194,14 @@ def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Pa
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     assert [r["line"] for r in refused if r["kind"] == "generic"] == ["ALL"]
     assert [r["reason"][:11] for r in refused if r["kind"] == "generic"] == ["under 2 lin"]
+
+
+def test_a_five_minute_rule_never_enters_the_trawls_daily_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    door = {n: r for n, r in rulebook.daily().items() if n != ROWS[1]}  # one row on other bars
+    monkeypatch.setattr(rulebook, "daily", lambda: door)
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
+    assert list(made.trials) == [f"trawl {ROWS[0]}"]
+    assert not any(ROWS[1] in t for ts in made.trials.values() for t in ts)

@@ -98,6 +98,12 @@ def label(cell: Cell, stop: presets.Overlay) -> str:
     return trials.name(cell) + ("" if stop is presets.Overlay.NONE else f", {stop.value} stop")
 
 
+def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
+    """The book's rows the one daily door names; a rule on other bars is never run or counted."""
+    door = rulebook.daily()
+    return {name: spec for name, spec in book.items() if spec.name in door}
+
+
 def plan(
     book: Mapping[str, Spec],
     preset: presets.Preset,
@@ -108,7 +114,7 @@ def plan(
     """Every cell of the pass and every trial it will try, from the book's rows and the lines."""
     cells: dict[Line, list[Cell]] = {line: [] for line in dict.fromkeys(lines)}
     asked: dict[str, list[str]] = {}
-    for spec in book.values():
+    for spec in daily_rows(book).values():
         for name, stops in settings(spec, preset).items():
             for line, made in cells.items():
                 one = Cell(name, line, start, end, span=DAILY)
@@ -376,7 +382,7 @@ def main(argv: Sequence[str]) -> None:
     def go(todo: Sequence[Line], each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
         return tune.run(todo, each, machine, args.data, threads)
 
-    book, preset = rulebook.specs(), presets.Preset[args.preset.upper()]
+    book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
     path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
     report = run(book, preset, lines, window, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
