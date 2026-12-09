@@ -1589,7 +1589,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       daily bar, and each job reads through it. Gate, written first: a row declaring 5-minute bars never reaches a daily
       job through the door. Model: sonnet.
       {id: grid-one-daily-door; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_five_minute_row_never_reaches_a_daily_job}
-- [ ] **A cell's key takes in the rates it was priced with** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-25, R-RUNGS-4, R-GRID-3; canon B5): `cell.Key`
+- [x] **A cell's key takes in the rates it was priced with** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-25, R-RUNGS-4, R-GRID-3; canon B5): `cell.Key`
       holds the cell, the code and the bars, never the pound rates, so a mended rate table reuses kept verdicts priced at
       the old rates. The key holds a hash of the rates the cell read. Gate, written first: two runs of one cell under
       different rate tables have different keys, and under the same table the same. Model: sonnet.
