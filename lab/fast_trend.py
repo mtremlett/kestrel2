@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from functools import partial
 
 import numpy as np
 
@@ -15,7 +16,7 @@ from lab.block_trend import SupertrendDown, SupertrendUp
 from lab.fast_bands import Params
 from lab.fast_oscillators import _rsi_over
 from lab.fast_parts import Fire, _ema, _under_ema
-from lab.grid import MARGIN, Bools, Floats, Prices, _carried, _late, _sure, _wilder
+from lab.grid import MARGIN, Bools, Floats, Prices, TooClose, _carried, _late, _sure, _wilder
 
 
 def _gap(p: Prices, n: int, slow: int) -> Floats:
@@ -32,16 +33,6 @@ def _cross(p: Prices, params: Params, over: bool) -> Bools:
     n, slow = int(params["n"]), int(params["slow"])
     gap = _gap(p, n, slow) if over else -_gap(p, n, slow)
     return _late(max(n, slow), (gap[1:] > 0) & (gap[:-1] <= 0), len(p.close))
-
-
-def ema_cross_over(p: Prices, params: Params) -> Bools:
-    """Whether the `n`-bar exponential average crossed over the `slow`-bar one, bar by bar."""
-    return _cross(p, params, over=True)
-
-
-def ema_cross_under(p: Prices, params: Params) -> Bools:
-    """Whether the `n`-bar exponential average crossed under the `slow`-bar one, bar by bar."""
-    return _cross(p, params, over=False)
 
 
 def _stacked(p: Prices, params: Params) -> tuple[int, Bools]:
@@ -102,16 +93,6 @@ def _rsi_cross(p: Prices, params: Params, over: bool) -> Bools:
     return fired
 
 
-def rsi_cross_over(p: Prices, params: Params) -> Bools:
-    """Whether Wilder's `n`-bar RSI crossed over `pct`, from at or under it, bar by bar."""
-    return _rsi_cross(p, params, over=True)
-
-
-def rsi_cross_under(p: Prices, params: Params) -> Bools:
-    """Whether Wilder's `n`-bar RSI fell to or under `pct`, from over it, bar by bar."""
-    return _rsi_cross(p, params, over=False)
-
-
 def rsi_at_or_under(p: Prices, params: Params) -> Bools:
     """Whether Wilder's `n`-bar RSI is seen and at or under `pct`, bar by bar."""
     return _late(int(params["n"]), ~_rsi_over(p, params)[int(params["n"]) :], len(p.close))
@@ -119,12 +100,16 @@ def rsi_at_or_under(p: Prices, params: Params) -> Bools:
 
 def adx_over(p: Prices, params: Params) -> Bools:
     """Whether Wilder's `n`-bar average directional index is over `pct`, bar by bar: the
-    smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved."""
+    smoothed up and down moves' spread over their sum, in per cent, 0 where neither moved. A
+    long flat run decays the smoothed moves past floating point's smallest number, where their
+    ratio is lost (the desk's exact smoothing keeps it): after a move, that is refused."""
     n, pct = int(params["n"]), int(params["pct"])
     rise, fall = np.diff(p.high), -np.diff(p.low)
     up = _wilder(np.where(rise > np.maximum(fall, 0), rise, 0), n)
     down = _wilder(np.where(fall > np.maximum(rise, 0), fall, 0), n)
     both = up + down
+    if (np.logical_or.accumulate(both > 0) & (both < np.finfo(np.float64).tiny)).any():
+        raise TooClose("the smoothed moves decayed past floating point after a move")
     spread = 100 * np.abs(up - down) / np.where(both == 0, 1, both)
     adx = _wilder(spread, n)
     return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
@@ -201,8 +186,8 @@ def supertrend_down(p: Prices, params: Params) -> Bools:
 
 #: The family's firings by name, spread into `lab.fast.FIRES`.
 TABLE: Mapping[str, Fire] = {
-    "ema_cross_over": ema_cross_over,
-    "ema_cross_under": ema_cross_under,
+    "ema_cross_over": partial(_cross, over=True),
+    "ema_cross_under": partial(_cross, over=False),
     "ema_stack": ema_stack,
     "ema_stack_broken": ema_stack_broken,
     "close_over_ema": close_over_ema,
@@ -210,11 +195,11 @@ TABLE: Mapping[str, Fire] = {
     "close_back_over_ema": close_over_ema,  #: the sell of his EMA_DISTANCE_REVERT
     "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
     "close_reclaims_ema": close_reclaims_ema,
-    "rsi_cross_over": rsi_cross_over,
-    "rsi_cross_under": rsi_cross_under,
+    "rsi_cross_over": partial(_rsi_cross, over=True),
+    "rsi_cross_under": partial(_rsi_cross, over=False),
     "rsi_at_or_under": rsi_at_or_under,
-    "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
-    "macd_under_zero": ema_cross_under,
+    "macd_over_zero": partial(_cross, over=True),  #: Appel's MACD crosses zero as its means cross
+    "macd_under_zero": partial(_cross, over=False),
     "adx_over": adx_over,
     "close_over_keltner_atr": close_over_keltner_atr,
     "supertrend_up": supertrend_up,

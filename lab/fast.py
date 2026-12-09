@@ -21,6 +21,7 @@ import numpy as np
 
 from desk.store import Bar
 from lab.block_daily import over_daily_ema
+from lab.block_stops import WALKED_STOPS
 from lab.fast_bands import Params
 from lab.fast_oscillators import OSCILLATOR_FIRES, OSCILLATOR_VOLUMED
 from lab.fast_parts import DATED, Fire, _top
@@ -178,11 +179,16 @@ def _walk(
     return np.array(out, dtype=np.bool_)
 
 
+#: The blocks whose firing depends on the position held: a row naming one is walked bar by bar
+#: through `SpecRule`, the desk's own reading of it.
+POSITIONED = frozenset({"darvas_box", "darvas_stop", *WALKED_STOPS})
+
+
 def held(spec: Spec, shared: Shared) -> Bools:
     """Whether the spec's rule is in the market after each bar of the line, as `SpecRule`
     holds it, or `TooClose` when floating point cannot be sure."""
-    if {"darvas_box", "darvas_stop"} & {spec.entry, spec.stop}:
-        rule, holding, out = SpecRule(spec), False, []  # the boxes depend on the position held
+    if POSITIONED & {spec.entry, spec.stop}:
+        rule, holding, out = SpecRule(spec), False, []
         for bar in shared.bars:
             holding = rule.step(bar, holding)
             out.append(holding)

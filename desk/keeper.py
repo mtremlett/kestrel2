@@ -344,7 +344,8 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
 
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
-    `--polled 5|15|60`: a ramped round; `--roll`: the live day copied to the long database."""
+    `--stream`: the US trades held; `--polled 5|15|60`: a ramped round; `--roll`: the live day
+    copied to the long database."""
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
@@ -352,6 +353,8 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
         done = [words]
+    elif args == ["--stream"]:
+        done = [keeper_live.resident(home, home / HOT, now)]
     elif len(args) == 2 and args[0] == "--polled":
         minutes = int(args[1])
         ask = live.minutes(home, home / HOT, client=live.POLLED_CLIENTS[minutes])

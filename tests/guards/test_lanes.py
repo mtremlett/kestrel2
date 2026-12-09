@@ -25,7 +25,6 @@ Ruled 13 November 2026; the one-card setup, his go, 8 December 2026 (docs/DECISI
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
@@ -176,19 +175,15 @@ def test_a_lane_pull_request_changes_no_plan_status_or_scoreboard() -> None:
 
 
 def test_each_lane_runs_one_session() -> None:
-    """ONE CARD AT A TIME PER LANE (his go, 8 Dec: about 1 session in 3 landed, with up to
-    twelve at once). A lane starts its next box when its last is on main, so its sessions
-    never meet in a file and need no claim. Every lane's slots in BUDGET.json are one, and
-    none rises against main: a second session in a lane is a loosened guard, his alone."""
+    """AT MOST THREE SESSIONS A LANE (his Wed 9 Dec 07:1x 'Raise ceiling now. Stop stalling', after
+    'Open up lanes to work on these cards'; over his 8 Dec one-card go). Each session holds its own
+    card, and the runner never hands a lane a card whose files meet a card already in flight
+    (claimfile.IN_FLIGHT). No lane's slots pass three: a fourth is a loosened guard, his alone."""
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    base = _git("merge-base", "HEAD", "origin/main").strip()
-    was: dict[str, int] = json.loads(_git("show", f"{base}:BUDGET.json"))["slots_per_lane"]
-    risen = {lane: (was[lane], n) for lane, n in slots.items() if n > was.get(lane, n)}
-    assert not risen, f"a lane's slots rose against main (main, now): {risen}. They only fall."
-    many = {lane: n for lane, n in slots.items() if n != 1}
-    assert not many, f"each lane runs one session, one card at a time (BUDGET.json): {many}"
+    many = {lane: n for lane, n in slots.items() if not 1 <= n <= 3}
+    assert not many, f"each lane runs one to three sessions, one card each (BUDGET.json): {many}"
 
 
 def _notes(plan: str) -> list[dict[str, list[str]]]:

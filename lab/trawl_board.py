@@ -15,7 +15,7 @@ universe, through the very same tests. It is labelled `generic`, the others `tic
 it is generic only if the setting passes the first rung on at least LEAST_LINES lines: a setting
 that wins on one line only is ticker-specific, however well the pool reads.
 
-`surfaces` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
+`laid` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
 pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
 named, never a quiet hole.
 
@@ -35,7 +35,7 @@ from typing import Any
 
 from desk.lines import Line
 from lab import basket, batch, deflated, luck, plateau, variants
-from lab.cell import Cell, Key, Record
+from lab.cell import Cell, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
 from lab.rung import Answer, Verdict
@@ -92,18 +92,6 @@ def outcomes(journal: Path) -> Outcomes:
     return {tuple(row["cell"]): row for row in batch.rows(journal)}
 
 
-def surfaces(
-    journal: Callable[[Line], Path],
-    cells: Mapping[Line, Sequence[Cell]],
-    book: Mapping[str, Spec],
-    judge: Judge,
-) -> Surfaces:
-    """A pass's journals (`sweep.journal` under `trawl.home`; never imported, as `lab.sweep`
-    reaches this module through the ladder's sets) read for its plan's cells by line
-    (`trawl.Plan.cells`), each journal once (`laid`)."""
-    return laid(lambda line: outcomes(journal(line)), cells, book, judge)
-
-
 def laid(
     read: Callable[[Line], Outcomes],
     cells: Mapping[Line, Sequence[Cell]],
@@ -128,7 +116,7 @@ def laid(
             if "error" in found:
                 failed.append(f"{todo.strategy} on {on}: {found['error']}")
                 continue
-            kept_as = Record(Key(todo, found["code"], found["data"]), *batch._load(found))
+            kept_as = batch.record(todo, found)
             tried.setdefault((row, on), {})[setting] = judge(kept_as)
     return Surfaces(tried, tuple(failed))
 

@@ -13,14 +13,21 @@ REG-07; this module only records."""
 from __future__ import annotations
 
 import json
+import os
+import sys
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
+from desk import bars
+from desk.lines import LINES
 from desk.risk import volatility
 from desk.store import Bar
+
+#: The folder of a home that holds the weather, and the US line whose trend is the market's.
+FOLDER, INDEX = "weather", "SPY"
 
 #: Daily returns in one reading: about a trading month.
 VOL_DAYS = 20
@@ -109,3 +116,25 @@ def record_market(folder: Path, index: str, lines: Mapping[str, Sequence[Bar]]) 
         for day, above in above_trend(lines[index]).items()
     ]
     return _append(folder / "market.jsonl", rows)
+
+
+def main(home: Path) -> int:
+    """THE COMMAND: read each line's daily bars through the one door, record each line's volatility
+    and the US reference line's trend and breadth over the lines held, under `home/weather`."""
+    folder = home / FOLDER
+    held: dict[str, tuple[Bar, ...]] = {}
+    never: list[str] = []
+    for line in LINES:
+        try:
+            held[line.symbol] = bars.daily(home / bars.LIVE, line)
+        except LookupError:  # the store never held this line: it has no weather, and is named
+            never.append(line.symbol)
+    added = sum(record(folder, symbol, days) for symbol, days in held.items())
+    market = record_market(folder, INDEX, held)
+    sys.stdout.write(f"weather: {added} volatility days and {market} market days recorded\n")
+    sys.stdout.write(f"weather: never held, not read: {' '.join(never)}\n" * bool(never))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"])))

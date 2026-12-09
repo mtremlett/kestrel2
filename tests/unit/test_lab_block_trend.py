@@ -156,3 +156,17 @@ def test_the_supertrend_block_matches_the_desk_rule() -> None:
         assert fired == [ups, downs], label
         answered += any(ups) and any(downs)
     assert answered, "a parity on nothing fired proves nothing"
+
+
+def test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses() -> None:
+    """Seven moving bars then 1,300 flat: the desk's exact smoothing keeps the moves' ratio, so
+    its ADX stays over; floating point decays it to nothing, so the fast engine refuses."""
+    params: Params = {"n": 2, "pct": 20}
+    for moves in ([10, 11, 12, 13, 12, 14, 15], [10, 9, 8, 9, 8, 7, 6]):
+        bars = _bars(moves + [moves[-1]] * 1300)
+        assert _desk("adx_over", params, bars)[-1] == len(bars) - 1, moves
+        try:
+            fired = fast.Shared(bars).fires("adx_over", params).nonzero()[0].tolist()
+        except grid.TooClose:
+            continue
+        assert fired == _desk("adx_over", params, bars), moves

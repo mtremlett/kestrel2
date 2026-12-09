@@ -6,8 +6,9 @@ one fitted is the centre of a plateau (`lab/plateau.py`), never the best score, 
 peak: a line whose settings show no plateau fits nothing and sends nothing on. The fitted
 setting is then scored, by the first rung and the desk's costs, on every OTHER line, so a
 setting is judged where it was not chosen. A rule with no other setting than its published one
-(the five today, until R-GRID-1 gives more) has no grid to fit: it is scored as published, on
-every line, and is named so.
+(the five) has no grid to fit: it is scored as published, on every line, and is named so. Each
+daily catalogue row with settings is a family of the chain's grid (`rulebook.ranges`, its
+published value and a step either side), each setting the variant `rulebook.rule` resolves.
 
 The cells are run by the batch service into the sweep's own journals, so a stopped study
 resumes at the first cell not kept. Nothing is chosen by eye and nothing is promoted: the
@@ -35,17 +36,18 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rung, sweep
+from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rulebook, rung, sweep
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
+from lab.spec import Spec
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
-#: A strategy on a line, judged by the first rung; None where it could not be judged.
-Score = Callable[[str, Line], Verdict | None]
+#: A strategy on a line, judged by the first rung; where it could not be judged, why in words.
+Score = Callable[[str, Line], Verdict | str]
 
 
 @dataclass(frozen=True)
@@ -68,7 +70,7 @@ class Row:
     line: str
     t: Decimal | None
     answer: str | None  #: None where the cell could not be judged; REFUSED where sizing declined
-    refusal: str | None = None  #: the words of the desk's refusal, for a REFUSED answer
+    refusal: str | None = None  #: the desk's refusal (REFUSED), or why no answer (pattern 10)
 
 
 @dataclass(frozen=True)
@@ -81,20 +83,35 @@ class Study:
 
 
 def families() -> tuple[Family, ...]:
-    """Every rule the desk's engine can make, at the settings it has: the published one."""
+    """The desk's five at their published setting, then each daily catalogue row with settings:
+    its grid the chain's, each setting named the variant the book resolves."""
 
     def published(name: str) -> Callable[[Setting], str]:
         return lambda _setting: name
 
-    return tuple(Family(name, (), published(name)) for name in STRATEGIES)
+    def variant(row: Spec, keys: Sequence[tuple[str, str]]) -> Callable[[Setting], str]:
+        def named(setting: Setting) -> str:
+            at = ",".join(f"{p}.{k}={v}" for (p, k), v in zip(keys, setting, strict=True))
+            return f"{row.name}[{at}]"
+
+        return named
+
+    made = [Family(name, (), published(name)) for name in STRATEGIES]
+    book = rulebook.specs()
+    for name in rulebook.daily():
+        row = book.get(name)  # a row with an order rule is no chain grid: the book cannot name it
+        grid = rulebook.ranges(row) if row and not row.order and name not in STRATEGIES else {}
+        if grid:
+            made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
+    return tuple(made)
 
 
 def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, score: Score) -> Row:
     found = score(family.named(setting), line)
     on = f"{line.symbol} on {line.venue}"
     at = None if fitted is None else f"{fitted.symbol} on {fitted.venue}"
-    if found is None:
-        return Row(family.rule, at, setting, on, None, None)
+    if isinstance(found, str):
+        return Row(family.rule, at, setting, on, None, None, found)
     answer = "REFUSED" if found.refused else found.answer.name
     return Row(family.rule, at, setting, on, found.t, answer, found.refusal)
 
@@ -110,7 +127,7 @@ def study(kinds: Sequence[Family], lines: Sequence[Line], score: Score) -> Study
             continue
         for line in lines:
             tried = {s: score(family.named(s), line) for s in product(*family.grid)}
-            surface = {s: v for s, v in tried.items() if v is not None}
+            surface = {s: v for s, v in tried.items() if isinstance(v, Verdict)}
             chosen = plateau.choose(family.grid, surface) if surface else None
             if chosen is None or not chosen.passed:
                 bare += 1
@@ -130,17 +147,17 @@ def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
 
     bars = sweep.reader(path)
 
-    def score(name: str, line: Line) -> Verdict | None:
+    def score(name: str, line: Line) -> Verdict | str:
         try:
             todo = Cell(name, line, ladder.START, ladder.END)
             sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
             (outcome,) = batch.run([todo], bars, sweep.journal(kept, line))
             if isinstance(outcome, Failed):
-                return None
+                return f"the cell failed: {outcome.error}"
             made = ladder_parts._made(name, behind, door)
             return rung.judge(outcome, bars(line), settings, rates, made)
-        except ladder.FAILED:
-            return None  # a line whose bars or rates cannot judge it is counted, not guessed
+        except ladder.FAILED as error:  # a line its bars or rates cannot judge: said, never guessed
+            return f"{type(error).__name__}: {error}"
 
     return score
 
@@ -159,7 +176,7 @@ def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
     """The study as a page and as data, both labelled."""
     table = ["| rule | fitted on | setting | scored on | t | answer |", "|---|---|---|---|---|---|"]
     for r in done.rows:
-        answer = f"REFUSED: {r.refusal}" if r.refusal else r.answer
+        answer = f"{r.answer or 'NONE'}: {r.refusal}" if r.refusal else r.answer
         cells = (r.rule, r.fitted or "as published", r.setting, r.line, r.t, answer)
         table.append("| " + " | ".join(str(c) for c in cells) + " |")
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]

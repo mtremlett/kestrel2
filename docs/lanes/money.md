@@ -8,14 +8,21 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-13 — summary: the first decisions; the book is the broker's, any broker behind the send path (folded 17 and 23 November, 9 December; git keeps every word)
-- Pretend broker: behaves as the paper one will, with its five faults. Send path: ask the broker first, gate second, a fill written once. Book: the ledger's fills, read by the gate. Day run: whose position, which day, which rate. Reconciliation: shares and stops checked before every order; scenes 6 and 7 together. One rule decides whether the book is the broker's, for every broker, and the send path, ledger and day run know a broker by five questions, each asked once (R-PAPER-2). Decided by the lane as the desk's mentor.
+### 2026-11-13 — summary of the first five decisions (folded 17 November; git keeps every word)
+- Pretend broker: behaves as the paper one will, with its five faults. Send path: ask the broker first, gate second, a fill written once. Book: the ledger's fills, read by the gate. Day run: whose position, which day, which rate. Reconciliation: shares and stops checked before every order; scenes 6 and 7 together.
+
+### 2026-11-13 — summary: the book is the broker's; any broker behind the send path (folded 23 November; git keeps every word)
+- One rule decides whether the book is the broker's, for every broker, and the send path, ledger and day run know a broker by five questions, each asked once (R-PAPER-2). Decided by the lane as the desk's mentor.
 
 ### 2026-11-13 — summary: the kill switch first, files err wide, each strategy declares itself (folded 27 November; git keeps every word)
-- The kill switch refuses on the send path (`desk/kill.py`, `desk/broker.py`), the gate staying a pure rule; costs wait for it; file lists err wide so a session is never stranded; each strategy declares what it is (#76, #92). Decided by the lane as the desk's mentor. Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
+- The kill switch refuses on the send path (`desk/kill.py`, `desk/broker.py`), the gate staying a pure rule; costs wait for it; file lists err wide so a session is never stranded; each strategy declares what it is (#76, #92). Decided by the lane as the desk's mentor.
 
-### 2026-11-14 — summary: the three emergencies in numbers; the day's record; the first money book (folded 1 and 3 December; git keeps every word)
+- Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
+
+### 2026-11-14 — summary: the three emergencies in numbers; the day's record (folded 1 December; git keeps every word)
 The emergencies (#108) are set on the series the desk reads (one line down 10% in a day, a crash 4% a day or 12% below the month's high, a black swan 10% or 30%), unread is never calm. The day's record (#114, #124) names a mismatch and withholds its profit, else shows profit after every cost beside the market's; no order for a day whose record is made.
+
+### 2026-11-14 — summary: the first money book's decisions (folded 3 December; git keeps every word)
 Invariants are seeded with the standard library's random numbers, not a new dependency, and equity is tested through the day's published record (37 breaks, 36 caught, #132). SimCity measures coverage by the profiler over six modules, lives one life, lands RED and pins it rather than mend outside its claim (#134); a hundred seeded worlds deal each line's months in an order of its own, faults drawn at the broker's door (#150). Halts are enforced at the send path, stop buys only, never expire, and err toward not counting the day (#148). A dead desk's working order is cancelled at the start of every send, not counted (#163). The crash watch runs in the desk's step, one halt per emergency, blind calls none and tells him once an hour (#172). The golden run waits until fills and limits stop moving (#130).
 
 ### 2026-11-14 — summary: the runner's notes, the public RSI and band, the lost stop, SimCity's night, the sixth rule, the pound's rate (folded 5 December; git keeps every word)
@@ -24,21 +31,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - The sixth frozen rule is a WIRING strategy, plain-average EMA seed, never an A-GATE candidate (#207). The pound's rate: carried at most 3 US sessions over a UK-only holiday (#208); `carry.pounds_per_dollar` from the closes, stale when no shared session lies between (#224).
 - SimCity worlds start each line at its own first bar; days before the yardstick's are skipped, never invented (#231).
 
-### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2 (folded 8 December; git keeps every word)
-- Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed.
-
-### 2026-11-15 — pound close fresh across one missing shared session (#257, R-RUNNER-84)
-- `SHARED_MISSING = 1` in `desk/carry.py`: one missing shared session is fresh, two stale. Fixes the US cell on 2019-05-23 with no dated exception.
-- Decided: The request said every existing test stays, but one assertion (close 2 Jun 2025, day 4 Jun) encoded zero tolerance. Options: keep it (rule unmeetable) or flip it (chosen).
-
-### 2026-11-15 — weekly_reversal_jegadeesh (#248, R-RUNNER-76)
-- `desk/eponymous_swing.py` (deleted 3 Dec, served by its catalogue row): buy a close under the close five sessions back, hold five, sell.
-- Decided: (1) Jegadeesh 1990 is monthly; the weekly form is Lehmann 1990; options 21 or 5 sessions, chose 5 as the name says. (2) Long-only keeps the loser leg of a long/short cross-section. (3) Private `_run`/`ARITHMETIC` imported from strategy.py to avoid a second decision loop.
-- Remains: Verify the paper's figures; wiring EPONYMOUS into the ladder.
-
-### 2026-11-15 — Connors %b (#256, R-RUNNER-61)
-- `ConnorsPercentB` in `desk/eponymous_connors.py`.
-- Decided: A flat 20-day window has no bands, so no %b: it resets the run of low days and forces no exit (options: treat as 0, which would buy flat markets, or undefined; chose undefined). Exit at the book's 0.8, not 0.5.
+### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b (folded 9 December; git keeps every word)
+- Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
 
 ### 2026-11-15 — Donchian fade in chop (#258, R-RUNNER-64)
 - `DonchianFadeChop`: buy at the 20-session low when the channel is a range, sell at the midpoint.
@@ -792,8 +786,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-09 - the zoo buys beside the desk; each side reads its own holder, opening day and shares (zoo-own-side)
 - 'Held already' for a zoo buy reads the zoo's own shares. Then every reader of a line's last buyer (`day_send._holders`, the day's and the intraday round's holders, the rules' opened day, incubation.held) every rule's sale (`day._orders`, `bar_rounds`, incubation) and the stop mover (`restop._newest`, each side's newest buy: its trail and thirds) read their own side (`book.own`), or the desk's rule would lose its line to the zoo's later buy and its sale sell the zoo's share (shown by the check: 11 sold of the desk's 10). Options: (a) flip the refusal alone (the desk's sale sells the zoo's share: refused); (b) every side's reading apart, one door. Taken (b). A desk rule's buy of a line the desk holds never makes the zoo yield (blind review: the buy is refused as held, the zoo's sale wasted; zoo-own-side-sale's yield row flipped to it); a line both the zoo and the incubation hold yields the zoo's share alone. `test_a_zoo_buy_of_a_line_the_desk_holds_stays_refused_until_shares_have_owners` is removed: it pinned the refusal only until this box. Check: tests/unit/test_day_zoo.py::test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding.
 
-### 2026-12-09 - the send path caps the desk's open risk at 3% of the capital; golden re-pinned (money-heat-cap)
-- `book.send` gives `book_parts2.at_risk` to `orders.gate`; `_place` keeps each buy's stop and rate through `book_parts2.rest`, the one writer. A desk buy past 3% is refused by name; sales, stops, the zoo's and the incubation's buys pass. Check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker.
-- Fixtures making room-sized buys (a fifth of the capital to a 10% stop: 2% each) were re-pinned, never the cap. Options: (a) shrink every fixture's orders (rewrites figures worked by hand); (b) where the cap is not the subject, widen it as FIVE already widens correlation (`open_risk=1`: test_day's ROOM, test_simcity_incidents' ROOM); (c) where one order breaks it, a tighter stop (test_day_standing's desk buy, stop 25: 250 pounds). Taken (b) and (c); scene 4 sends its five orders at a capital of 100,000; the no-rate test keeps its dollar buy's rate as its send would (rest), so only today's missing rate refuses A.
-- Golden run (B5): (310, 52, 31, -98.60, 330.23, 783.73) to (310, 63, 39, 1316.58, 377.58, 783.73). Uncapped, the desk held 16 look-alike lines into the Feb-Jun 2025 fall, lost about 1,630 pounds, passed its 15% fall halt and bought nothing after; capped, 8 of them lost about 840, the halt was never reached, and the summer rise was bought and sold in thirds (11 more fills, 8 more round trips). The market's figure is unchanged.
-- Found, not fixed: a held desk line whose buy predates kept rates and has no rate for its buy day, or is not in the master, is Unrated and refuses every desk buy until it is sold (the safe error, 5 Dec ruling); DECISIONS.md is outside this lane's claim, so the B5 entry lives here.
+### 2026-12-09 - the desk reads the strategies the ladder killed (money-rounds-read-killed)
+- `rounds._trade` hands `day.trade` the names of `KILLED` (`rounds.KILLED_ON`, one strategy a line, beside INCUBATE; lab.promotion writes it and may import desk, so the name has one home). No file: none killed. A file it cannot read, or a line of two words: told by name each round, and the day's buys go on with none held back. A name no rule of the desk's bears (`incubation.rules`, as INCUBATE's) is told by name and the rest still held back (blind review: a misspelt name kept a killed rule buying unseen). Found, not fixed: `killed` bars only the desk's own buys; an INC line of a killed rule still buys. Options: (a) every strategy held back (a file locked mid-write, pattern 19, would stop every buy of the day: pattern 20 refuses it); (b) the day goes on, told (the kill is paper research discipline, his message names it at once). Taken (b), his 13 Nov "always go with recommended". Check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names.

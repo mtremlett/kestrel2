@@ -11,7 +11,8 @@ import threading
 import time
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -32,10 +33,13 @@ from test_lab_ladder import _set as _cells
 from desk.lines import Line
 from desk.store import Bar
 from lab import (
+    batch,
+    cell,
     chain,
     folds,
     ladder,
     ladder_kept,
+    ladder_parts,
     ladder_pool,
     ladder_set_epon,
     ladder_set_first,
@@ -412,6 +416,47 @@ def test_a_worker_beats_after_each_cell_it_judges_and_each_part_it_warms(
     assert len(beats) == 2
     ladder_pool._warm((cells[0], 2023))  #: a fold year: in-sample and out-of-sample
     assert len(beats) == 4
+
+
+def test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 8 Dec EPON MemoryError rows: each cell of a group that raises is a FAULT row under its
+    key with the error's words, counted in the set's 1% (L20), and tried again next run."""
+    monkeypatch.setitem(ladder_pool._held, "bars", _book())
+    monkeypatch.setitem(ladder_pool._held, "pounds", {})
+    monkeypatch.setattr(ladder, "_one", lambda *_: (_ for _ in ()).throw(MemoryError("out")))
+    cells = _cells(VUSA, ISF, AAPL)
+    rows = ladder_pool._group((cells, cells, (1, 1), [None] * 3, FAULT_AT, Path("unused")))
+    assert [row["cell"] for row in rows] == [batch.row(c) for c in cells]
+    assert all(row["error"] == "MemoryError: out" and "key" not in row for row in rows)
+    said, shown = ladder_parts.faults(rows)
+    assert said[0] == "FAULT: 3 of 3 cells at rung worker: MemoryError: out" and not shown
+
+
+def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pattern 26 (8 Dec EPON, a worker at 19 GB): `cell`'s memo kept every line's bars a worker
+    read for its whole pass. After N cells' groups and warm-ups, and after 10N, it holds none;
+    bars the door still holds stay memoed, so the memo still answers."""
+    monkeypatch.setattr(cell, "_HASHED", {})
+    monkeypatch.setitem(ladder_pool._held, "pounds", {})
+    monkeypatch.setattr(ladder, "_one", lambda c, bars, *_: {"key": str(cell.key(c, bars(c.line)))})
+    monkeypatch.setattr(cell, "run", cell.key)  #: a warm-up hashes its bars as a run does
+    monkeypatch.setitem(ladder_pool._held, "bars", lambda _: list(EDGE))  #: a fresh read each time
+    (one,) = _cells(VUSA)
+    with ThreadPoolExecutor(1) as inner:
+        pool = ladder_pool.Yielding(inner, 1, PLENTY)  # type: ignore[arg-type]
+        for n in (2, 20):
+            group = [replace(one, end=one.end - timedelta(days=k)) for k in range(n)]
+            task = (group, group, (1, 1), [None] * n, FAULT_AT, Path("unused"))
+            assert all("key" in row for row in pool.submit(ladder_pool._group, task).result())
+            assert not cell._HASHED, f"after {n} cells' groups a worker holds {len(cell._HASHED)}"
+            for c in group:
+                pool.submit(ladder_pool._warm, (c, None)).result()
+                assert not cell._HASHED, "a warm-up's bars are held after it ends"
+        monkeypatch.setitem(ladder_pool._held, "bars", lambda _: EDGE)  #: bars the door holds
+        pool.submit(ladder_pool._group, task).result()
+    assert len(cell._HASHED) == 20
 
 
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:

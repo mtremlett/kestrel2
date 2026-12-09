@@ -23,7 +23,7 @@
     },
     "3-money-paper": {
       "product_lines": 30000,
-      "lab_lines": 20000
+      "lab_lines": 20500
     },
     "4-ladder": {
       "product_lines": 15000,
@@ -34,10 +34,12 @@
   "max_lines_per_lane_doc": 800,
   "max_lines_per_rulebook": {"CLAUDE.md": 80, "CANON.md": 200, "docs/FAILURE_PATTERNS.md": 221},
   "max_lines_per_function": 50,
+  "max_bytes_per_doc": {"docs/PLAN.md": 554824, "docs/STATUS.md": 142514, "docs/DECISIONS.md": 347987},
+  "bytes_why": "O231 (e), his 4 Dec: the documents every session reads; set 9 Dec at their size plus 2%, only falling",
   "max_open_plan_boxes": 128,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
-  "slots_per_lane": {"money": 1, "data": 1, "paper": 1, "grid": 1, "rungs": 1, "runner": 1},
-  "slots_why": "one card at a time per lane: a lane starts its next box when its last is on main (his go, 8 Dec)",
+  "slots_per_lane": {"money": 3, "data": 3, "paper": 3, "grid": 3, "rungs": 3, "runner": 1},
+  "slots_why": "up to three sessions a lane, each on its own card with disjoint files (his Wed 9 Dec 07:1x: 'Raise ceiling now. Stop stalling', after 'Open up lanes to work on these cards')",
   "counted": "*.py in desk/ and lab/, blank lines and comments included - the honest number"
 }

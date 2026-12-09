@@ -11,10 +11,11 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
-from desk.broker import Broker, Pretend
+from desk.broker import Broker, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
@@ -33,6 +34,13 @@ def known() -> tuple[Line, ...]:
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
 BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
+NO_FILL, NO_FILL_UNTRIED = (
+    "no fill",
+    "not tried: no fill",
+)  #: a buy the broker left unfilled, its sale
+FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
+ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
+NEEDS = {SALE: FIRST, MOVED: ZOO, TRIGGER: BOUGHT}  #: each step, and the buy whose fill it needs
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
@@ -49,6 +57,8 @@ class Plan:
     sale: Sale  #: of that share
     second: Order  #: the line at the desk's own size
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
+    zoo: Order  #: one share of the line, a zoo rule's buy (IDTL, 4 Dec): its stop is restopped
+    zoo_sale: Sale  #: of that share, once its stop is moved
 
 
 @dataclass(frozen=True)
@@ -200,7 +210,10 @@ def plan(
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
-    return Plan(today, refusal, first, sale, sized("conf3"), stamp)
+    gone = _named(line, today, f"zoo_conf5{its}")
+    zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
+    zoo = replace(sized("zoo_conf4"), quantity=1)
+    return Plan(today, refusal, first, sale, sized("conf3"), stamp, zoo, zoo_sale)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -222,6 +235,24 @@ def _gate(side: Side, run: Plan) -> str:
     return sent.reason or ""
 
 
+def _restop(side: Side, run: Plan) -> str:
+    """THE ZOO BUY'S STOP MOVED, on whichever side it rests (the zoo's own, or the desk's as at
+    IDTL), down a hundredth of its level: the same side still rests a stop on the line after
+    the move, else an error; then the share is sold."""
+    symbol, broker = run.zoo.line.symbol, cast(Restopping, side.broker)
+
+    def resting() -> list[int]:  # the sides (0 the desk's, 1 the zoo's) that rest a stop on it
+        return [n for n, stops in enumerate(broker.sides()) if symbol in dict(stops)]
+
+    if not (before := resting()):
+        raise ValueError(f"{run.zoo.order_id}: no stop rests on {symbol} to be moved")
+    level = (run.zoo.stop * Decimal("0.99")).quantize(Decimal("0.01"))
+    broker.restop(symbol, level, bool(before[0]))
+    if resting() != before:
+        raise ValueError(f"{run.zoo.order_id}: the stop on {symbol} was lost in its move")
+    return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
+
+
 def _leave(side: Side, run: Plan) -> str:
     """THE ACCOUNT PUT BACK: working orders cancelled, shares sold, the check clean; or an error."""
     did = [f"cancelled {name}" for name in side.broker.cancel()]
@@ -240,8 +271,10 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
     """The run's steps, each with its name: what it answers, or nothing beyond having been done."""
     return (
         ("a refusal", lambda side: _gate(side, run)),
-        ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
-        ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
+        (FIRST, lambda side: _send(side, run.first)),
+        (SALE, lambda side: _send(side, run.sale)),
+        (ZOO, lambda side: _send(side, run.zoo)),
+        (MOVED, lambda side: _restop(side, run)),
         (BOUGHT, lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
@@ -258,14 +291,27 @@ def _seen(side: Side, since: int) -> str:
     return "; ".join(f"{what}: {', '.join(of) or 'none'}" for what, of in left.items())
 
 
-def live(side: Side, run: Plan, note: Callable[[str, str], None]) -> list[str]:
-    """A RUN AT ONE BROKER: each step noted as it is done; the names of those that failed."""
-    steps, failed = _steps(run), list[str]()
+def live(
+    side: Side, run: Plan, note: Callable[[str, str], None], unfilled: frozenset[str] = frozenset()
+) -> list[str]:
+    """A RUN AT ONE BROKER: each step noted as it is done; the names of those that failed. A buy
+    the broker left unfilled (or, at the pretend, one given as unfilled) is a named no-fill, and
+    the step that needs its fill is not tried: no fill is the broker's, never a failure."""
+    steps, failed, empty = _steps(run), list[str](), set(unfilled)
+    buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
     for name, act in steps:
         since, said = len(book.fills(side.root)), UNTRIED
         try:
-            if not failed or name == steps[-1][0]:
-                said = f"{act(side) or 'done'}; {_seen(side, since)}"
+            if NEEDS.get(name) in empty:
+                said = NO_FILL_UNTRIED
+            elif not failed or name == steps[-1][0]:
+                said = NO_FILL if name in unfilled else (act(side) or "done")
+                if name in buys and not any(
+                    f.order_id == buys[name].order_id for f in book.fills(side.root)[since:]
+                ):
+                    empty.add(name)
+                    said = said if name in unfilled else f"{NO_FILL}: {said}"
+                said = f"{said}; {_seen(side, since)}"
         except Exception as fault:  # noqa: BLE001 - a step that fails is the run's finding, named
             said = f"{FAILED}{type(fault).__name__}: {fault}"
             failed.append(name)
@@ -274,7 +320,12 @@ def live(side: Side, run: Plan, note: Callable[[str, str], None]) -> list[str]:
 
 
 def pretend(
-    run: Plan, price: Decimal | None = None, rests: bool = False, bought: int = 0, sold: int = 0
+    run: Plan,
+    price: Decimal | None = None,
+    rests: bool = False,
+    bought: int = 0,
+    sold: int = 0,
+    unfilled: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """The run at the pretend broker: the sizing prices, a refusal, and the stop triggered at
     the price given, the real stop's fill (a stop put above the market sells at the market, as
@@ -303,5 +354,5 @@ def pretend(
             )
 
     with TemporaryDirectory() as scratch:
-        live(Side(Path(scratch), broker, lambda: (), fall), run, said.__setitem__)
+        live(Side(Path(scratch), broker, lambda: (), fall), run, said.__setitem__, unfilled)
     return said

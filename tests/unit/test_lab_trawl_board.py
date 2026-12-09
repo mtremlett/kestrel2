@@ -129,8 +129,8 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     rows[2] = {"cell": batch.row(cells[one][2]), "code": "c", "error": "ValueError: no bar"}
     text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
     (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
-    read = trawl_board.surfaces(
-        lambda line: sweep.journal(tmp_path, line),
+    read = trawl_board.laid(
+        lambda line: trawl_board.outcomes(sweep.journal(tmp_path, line)),
         cells,
         book,
         lambda r: _verdict(PASS, r.key.cell.strategy),
@@ -143,3 +143,25 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     }
     assert read.failed[0] == "faber_tactical[entry+exit.n=12] on AAA.US: ValueError: no bar"
     assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
+
+
+def test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it(tmp_path: Path) -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    line = Line("AAA", "US", "USD", 1)
+    cells = trawl.plan(book, presets.Preset.QUICK, (line,), *TEN_YEARS_FROM_2010).cells
+    kept = {"cell": batch.row(cells[line][0]), "code": "c", "data": "d", "bars": 9, "trades": []}
+    (tmp_path / "US").mkdir()
+    (tmp_path / "US" / "AAA.jsonl").write_text(json.dumps(kept) + "\n", encoding="utf-8")
+    seen: list[object] = []
+
+    def judge(record: object) -> Verdict:
+        seen.append(record)
+        return _verdict(PASS, "x")
+
+    trawl_board.laid(
+        lambda one: trawl_board.outcomes(sweep.journal(tmp_path, one)),
+        {line: cells[line][:1]},
+        book,
+        judge,
+    )
+    assert seen == [batch.record(cells[line][0], kept)]
