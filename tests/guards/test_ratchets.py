@@ -544,3 +544,27 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
     assert (
         ceiling <= was
     ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"
+
+
+#: the documents every session reads, each under a byte ceiling (O231 (e))
+BIG_DOCS = ("docs/PLAN.md", "docs/STATUS.md", "docs/DECISIONS.md")
+
+
+def test_the_big_documents_stay_under_their_byte_ceilings_and_the_ceilings_only_fall() -> None:
+    """EVERY SESSION READS THEM (O231 (e), his Fri 4 Dec 11:4x 'i agree to all of these'): a lane
+    session reads docs/PLAN.md whole, and a ticked box is dead weight in every session's context.
+    docs/PLAN.md, docs/STATUS.md and docs/DECISIONS.md each stay under BUDGET.json's
+    max_bytes_per_doc, and no ceiling rises against main: a document grows only into room another
+    change made by cutting it."""
+    caps: dict[str, int] = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))[
+        "max_bytes_per_doc"
+    ]
+    assert sorted(caps) == sorted(BIG_DOCS), f"the documents with a byte ceiling: {sorted(caps)}"
+    over = {doc: size for doc, cap in caps.items() if (size := (ROOT / doc).stat().st_size) > cap}
+    assert not over, (
+        f"over their byte ceilings {caps}: {over} (BUDGET.json max_bytes_per_doc). Cut a "
+        "settled entry or a ticked box's prose to make room; never raise the ceiling"
+    )
+    was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_bytes_per_doc", caps)
+    risen = {doc: (was[doc], cap) for doc, cap in caps.items() if doc in was and cap > was[doc]}
+    assert not risen, f"byte ceilings rose against main (main, now): {risen}: they only fall"
