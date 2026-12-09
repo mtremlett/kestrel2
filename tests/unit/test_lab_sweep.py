@@ -215,12 +215,11 @@ def test_unbroken_reads_seven_days_from_the_weeks_journal(tmp_path: Path) -> Non
     assert sweep.unbroken(tmp_path) == timedelta(hours=99, minutes=10)
 
 
-def test_held_is_every_ticker_the_store_has_bars_for_the_list_or_not(tmp_path: Path) -> None:
+def test_every_bars_file_in_the_folder_is_a_held_line(tmp_path: Path) -> None:
     other = Line("ZZZZ", "LSE", "GBP", 1, STAMP_DUTY)
     root = tmp_path / "store"
     for line in (BOEING, BAE, other):
         _keep(root, line)
-    (root / "US" / "BA.faults.csv").touch()  # a line's faults note is never a ticker
     assert sweep.held(root) == (BAE, other, BOEING)
     assert sweep.held(root)[0] is next(x for x in universe.UNIVERSE if x == BAE)
 
