@@ -13,12 +13,12 @@ from pathlib import Path
 
 from desk import keeper
 from desk.store import Bar
-from lab import basket, batch, ladder, market, tape, trials, verdict
+from lab import basket, batch, ladder, market, reproduce, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
-from lab.ladder_parts import FAILED, _made, _resolve, faults
+from lab.ladder_parts import FAILED, NOT_PUBLISHED, _made, _resolve, faults
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
@@ -48,18 +48,21 @@ def publish(
     short = [f"CUT SHORT: {named} not yet"] if left else []  #: said in the table and the reply
     count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
+    behind = [known(bars)] if plan.known else []  #: EPON's known answer, its line and its fate
+    stop, shown = stop + [k for k, met in behind if not met], shown and all(m for _, m in behind)
     if verdict.EASED:  #: easing 2: each rule's lines also judged pooled, one basket a rule
         rows += baskets(bars, pounds, todo, rules, plan, len(left))
     sets = home / FOLDER / "sets"
     table = verdict.write_table(
         sets, plan.tag, plan.question, rows, rules, count, ladder.rungs_built()
     )
-    withheld = [] if shown else ["", "## NOT PUBLISHED", "", *(f"- {line}" for line in stop)]
+    withheld = [] if shown else ["", f"## {NOT_PUBLISHED}", "", *(f"- {line}" for line in stop)]
     with table.open("a", encoding="utf-8") as out:
         out.write("\n## Survivorship\n\n" + "".join(f"- {note}\n" for note in notes))
+        out.write("".join(f"{NL}## The known answer{NL}{NL}- {k}{NL}" for k, _ in behind))
         out.write(NL.join(_authors(rules) + withheld + [f"{NL}## {s}" for s in short]) + NL)
     said = survivorship_said(notes, lines)
-    said += "" if shown else NL + stop[-1]
+    said += "".join(NL + line for line in stop if not shown and line.startswith(NOT_PUBLISHED))
     passed = sum(any(map(verdict.goes, mine)) for mine in verdict.by_rule(rows, rules).values())
     last_line = f"SET {plan.tag}: {len(rules)} rules, {passed} passed, table {table}"
     return NL.join([counts, said, tapes_held(home), *short, last_line])
@@ -77,6 +80,19 @@ def _whole(
     whole = [rule for rule in rules if rule not in out and (rule in held or not out)]
     left = [rule for rule in rules if rule in out]
     return ([c for c, _ in mine], whole, [row for _, row in mine]), left
+
+
+def known(bars: Bars) -> tuple[str, bool]:
+    """The known answer (`reproduce.KNOWN`) made afresh from the set's own door, said, and whether
+    it was reproduced: missed, or its bars not held, the table is NOT PUBLISHED by that line, and
+    the command ends 1 (`ladder.door`)."""
+    try:
+        made = _made(reproduce.KNOWN, {}, bars)
+    except FAILED as refused:  #: named in the table and its reply, never a table behind nothing
+        return f"{NOT_PUBLISHED}: {reproduce.KNOWN} not reproduced: {refused}", False
+    (one,) = made  #: the known answer is one figure on file; none or two is a bug, raised
+    said = reproduce.said(one)
+    return (said, True) if one.reproduced else (f"{NOT_PUBLISHED}: {said}", False)
 
 
 def _authors(rules: Sequence[str]) -> list[str]:

@@ -34,6 +34,7 @@ from lab import (
     ladder_table,
     market,
     members,
+    reproduce,
     rulebook,
     scalping,
     transfer,
@@ -77,15 +78,21 @@ def test_the_real_lists_trade_a_leaver_only_up_to_its_leaving() -> None:
 
 
 def _door(
-    home: Path, answers: list[str], monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...] = ()
+    home: Path,
+    answers: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    argv: tuple[str, ...] = (),
+    met: bool = True,
 ) -> int:
-    """The command, given argv, after set EPON's cells each hold one folds answer."""
+    """The command, given argv, after set EPON's cells each hold one folds answer, its known
+    answer reproduced (`met`) or missed (`test_lab_reproduce` makes it from planted bars)."""
     rows = [
         {"cell": ["r", f"L{i}"], "rungs": {"folds": [a, "no years"]}} for i, a in enumerate(answers)
     ]
     (home / "ladder").mkdir(parents=True)
     (home / "ladder" / "EPON.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
+    monkeypatch.setattr(ladder_table, "known", lambda _: ("NOT PUBLISHED: missed", met))
     return ladder.door({"KESTREL2_DATA": str(home)}, argv)
 
 
@@ -106,6 +113,8 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     assert _door(tmp_path / "b", ["FAIL"] * 3, monkeypatch) == 0
     assert "FAULT" not in capsys.readouterr().out
+    assert _door(tmp_path / "m", ["FAIL"] * 3, monkeypatch, met=False) == 1  #: known answer missed
+    assert "NOT PUBLISHED: missed" in capsys.readouterr().out
     for i, own in enumerate(("intraday", "scalping")):  #: a set with its own table: EPON unread
         assert _door(tmp_path / f"c{i}", ["FAULT"] * 3, monkeypatch, (own,)) == 0
         assert "FAULT" not in capsys.readouterr().out
@@ -381,19 +390,30 @@ def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     return tuple(out)
 
 
-def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(tmp_path: Path) -> None:
+def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The EPON canary (premortem, 29 Nov: 5.2% of sampled cells FAULT): every EPON rule on a
     London line and its market, ISF, which begins 200 days after it, with Raschke's rule still
     holding at the window's end (marked at its last close, never sold), faults on no cell and
-    publishes. LAD-09 stands: every rule trades in each of its five folds, or its cell FAULTs."""
+    publishes behind its known answer, a planted figure on a line of its own (SPY's fifteen
+    years are no fixture). LAD-09 stands: every rule trades in each of its five folds, or its
+    cell FAULTs."""
     from test_lab_ladder import ISF, VUSA, _door
+    from test_lab_reproduce import AT_CLOSE, _bars, _figure
 
+    sgln = next(line for line in LINES if line.symbol == "SGLN")
+    known = replace(_figure(reproduce.Fill.CLOSE, *AT_CLOSE), line=sgln)
+    monkeypatch.setattr(reproduce, "FIGURES", (*reproduce.FIGURES, known))
+    monkeypatch.setattr(reproduce, "KNOWN", known.strategy)
     book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
     never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
     assert never.trades[-1].sold is None
-    said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF], go=ladder.run)
+    door = _door(book | {sgln: _bars()})  #: the known answer's line, never a cell of the set
+    said = ladder_set_epon.epon(tmp_path, door, {}, [VUSA, ISF], go=ladder.run)
     table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
     assert "40 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
+    assert "- reproduced: the author's result, a planted author" in table
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 
