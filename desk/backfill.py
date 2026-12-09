@@ -23,7 +23,6 @@ from desk.bars import Source
 from desk.lines import POUND, TRADED, Line
 from desk.store import Bar, Refused
 
-in_currency = history.in_currency  #: the one unit rule lives in desk/history.py
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
 EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
