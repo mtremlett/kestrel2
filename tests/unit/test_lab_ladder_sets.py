@@ -583,7 +583,10 @@ def test_set_gap_judges_overnight_and_same_day_on_his_lines(tmp_path: Path) -> N
     for rule, symbol in itertools.product(ladder_set_gap.NIGHT_AND_DAY, ("NVDA", "MU")):
         for side in ("whole", "in-sample", "out-of-sample", "Mon", "Fri", "trend", "range"):
             assert f"| {rule} | {symbol} | {side} | " in table
-    for rule in ladder_set_gap.NIGHT_AND_DAY:  #: every trade once on one side of each split
+    wholes = []  #: every trade once on one side of each split; a night never priced as a day
+    for rule in ladder_set_gap.NIGHT_AND_DAY:
         split = ladder_set_gap.sides(Cell(rule, nvda, START, END), book[nvda], pounds)
         sums = {sum(len(split.get(s, [])) for s in group) for group in ladder_set_gap.SPLITS}
         assert len(sums) == 1 and sums.pop() > 1000
+        wholes.append(split["whole"])
+    assert len(wholes[0]) == len(wholes[1]) and wholes[0] != wholes[1]

@@ -92,9 +92,9 @@ def _rows(c: Cell, bars: Bars, pounds: Rates) -> list[tuple[str, str]]:
     said = []
     for side in (side for group in SPLITS for side in group if side in split):
         gains = split[side]
-        with localcontext(ARITHMETIC):
+        with localcontext(ARITHMETIC):  #: its mean, error and t, as the first rung's own
             found = rung.mean_and_error(gains) if len(set(gains)) > 1 else None
-        t = None if found is None else found[0] / found[1]
+            t = None if found is None else found[0] / found[1]
         mean = "-" if found is None else f"{found[0]:.4%}"
         shown = (mean, "-" if t is None else f"{t:.2f}", rung.decide(len(gains), t).name)
         said.append(
