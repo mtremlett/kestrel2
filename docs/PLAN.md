@@ -1457,7 +1457,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
       {id: grid-chain-real-door; files: tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_real_published_door}
-- [ ] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
+- [x] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
       runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
       index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
       carries the input's data version. After EPON's run ends (a lab/cell.py change re-keys every cell); then the two
