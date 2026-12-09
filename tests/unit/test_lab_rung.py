@@ -208,11 +208,17 @@ def test_a_same_day_holding_buys_at_the_open_and_sells_at_the_close() -> None:
         down = replace(bars[20], open=Decimal(opened), low=Decimal(low))
         (stopped,) = _nights((*bars[:20], down, *bars[21:]), 19, held=day)
         assert stopped.costs == _charged(199 * Decimal(opened), Decimal(sold), stopped=True)
-    #: future-blind: the day-21 decision is made without bar 21, and its price reads no bar after
-    whole, short = (
-        cell.run(Cell("breakout_20_10", VUSA, b[0].day, b[-1].day), b) for b in (bars, bars[:21])
-    )
-    assert whole.trades[0].bought == short.trades[0].bought == bars[20].day
+    #: future-blind: the same-day rule's day-21 decision is made without bar 21, and its price
+    #: reads no bar after its day
+    same = replace(next(iter(rulebook.specs().values())), holding=day)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rulebook, "specs", lambda: {"breakout_20_10": same})
+        whole, short = [
+            cell.run(Cell("breakout_20_10", VUSA, b[0].day, b[-1].day), b).trades
+            for b in (bars, bars[:21])
+        ]
+    assert [t.bought for t in whole] == [bars[20].day, bars[21].day], "one trade a day held"
+    assert [t.bought for t in short] == [bars[20].day]
     later = (replace(bars[22], open=Decimal(1), low=Decimal(1), close=Decimal(1)),)
     assert _nights((*bars[:22], *later), 20, held=day) == _nights(bars[:22], 20, held=day)
     assert _nights(bars[:21], 20, held=day) == ()
