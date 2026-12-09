@@ -2943,6 +2943,16 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       'held: <why>' and never leaves a blank after 'on'; a hold that waits for its card to change on main says so in the same words the stock line uses; `hourly.REFUSED`'s 'held on' match still counts it (read it as 'held').
       Its drive plants a set-aside hold with no `on` and fails while the stock line holds 'held on :'
       {id: runner-hold-words; files: runner:governor.py, drives:drive_holdwords.py; check: drives:drive_holdwords.py}
+- [ ] **A box never waits behind another's claim for an hour unsaid** (CLAUDE.md FLOW 'Builders: no box behind another's claim over 60 minutes'; pattern 10, fail loudly): when `slots._take` ends with
+      'no work free of the running claims (its holder: X)', it keeps when that lane's first box began waiting in `state/behind.json` (temp-then-replace, cleared when the lane takes work); at 60 minutes it says once in
+      runner.log '<box> behind <holder>'s claim <n> min', words `goals.flow` can read as it reads the train's; one home for the 60 (a named constant); subtract first (the ratchet).
+      Its drive plants a box behind a running claim for 61 minutes and fails while runner.log lacks the line; at 59 minutes nothing is said; a take clears the entry
+      {id: runner-claim-wait-said; files: runner:slots.py, drives:drive_claimwait.py; check: drives:drive_claimwait.py}
+- [ ] **New runner code never restarts the runner past six times a day** (CLAUDE.md FLOW 'Runner healthy: at most 6 restarts a day ... changes live batched in one sweep'; CANON Part C 'the runner changes once a day, in one batch'):
+      `vigil.code_live` counts today's 'runner back' lines in runner.log (London day, as `goals.flow` reads them); at 6 a new green head is not restarted onto: it says once 'new code <sha> waits: 6 restarts today, it goes live
+      with the next day's first sweep', and goes live then with every head after it in one restart; a crash's restart is never held; one home for the 6 (a named constant); subtract first (the ratchet).
+      Its drive plants 6 'runner back' lines today and a green new head, and fails while a restart starts; at 5 lines the restart starts; the next day's tick restarts once onto the newest head
+      {id: runner-restart-cap; files: runner:vigil.py, drives:drive_restartcap.py; check: drives:drive_restartcap.py}
 
 ## The requirements
 
