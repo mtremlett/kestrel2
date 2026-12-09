@@ -2055,6 +2055,21 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **Every daily rule of the book is in the transfer study, never left out unsaid** (Phase 5 candidates, R-RUNNER-82; pattern 10,
+      the silent failure): `transfer.families` (lab/transfer.py:102-106) makes a family only of a daily row with a chain grid,
+      so a ranged row with an order rule and a row with no settings are dropped with no word: on main today 6 of the book's
+      daily rows, his trend rows `ema_cross`, `triple_ema_stack`, `ema_pullback_reclaim`, `rsi_momentum_ema` and both
+      baselines, are never scored on any line. Root, in `families`: a book row with no grid the book can name is scored as
+      published, as the five are; a desk variant (`rule[setting]`) is no family of its own, its rule being one. Gate,
+      written first: `families()` holds `ema_cross` and `overnight_baseline` with no grid, and no name holding `[`. Model: sonnet.
+      {id: grid-transfer-every-daily-row; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_every_daily_rule_of_the_book_is_in_the_study}
+- [ ] **The trawl's board names the code that made it and its run** (canon B5, every run records its id and commit; the
+      transfer study's own stamp, grid-transfer-dated): `trawl_board.write` (lab/trawl_board.py:210) writes `winners` and
+      `refused` alone, so set TRAWL cannot tell a board made by old code, or an old pass, from today's. Root, in `write`:
+      the board also holds `code`, `cell.code_version(module="lab.trawl")`, and `run`, a hash of that code and its rows;
+      set TRAWL's reader takes `winners` as before. Gate, written first: a written board names the trawl's code version,
+      the same board written twice names one run, and a board with one row changed names another. Model: haiku.
+      {id: grid-board-names-code-and-run; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it_and_its_run}
 
 ### The rungs lane's book
 
