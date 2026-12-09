@@ -1672,6 +1672,40 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **A day's line listings are asked of the broker once, whatever lines each asker wants** (pattern 19, one shared file; pattern 8; R-PAPER-15):
+      `listing.kept` throws the day's saved listings away whenever they are not exactly the lines asked for, so the US stream
+      (`keeper_live.resident`, 9 US lines) and the store's pull (`history`, all 22) overwrite each other's file and ask the broker
+      by turns (measured 9 Dec: four calls, four asks, `[22, 9, 22, 9]`). Root: `_load` serves any lines the day's file already holds,
+      and a call needing more asks only for those and adds them to the file. A broken file still raises. Gate, written first: kept for
+      all lines, then the US lines, then all again asks the broker once; kept for the US lines and then all asks only for the lines
+      missing. Model: sonnet.
+      {id: paper-listings-kept-any-lines; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_days_kept_listings_serve_any_of_their_lines_and_ask_only_for_the_missing}
+- [ ] **A conformance run names a held line the desk does not know, never passes it in silence** (pattern 10, the silent failure; R-RUNNER-569):
+      `conformance_parts.settle` sells only the held lines found in `known()`, so a share of any other line in the run's book is
+      skipped without a word, and `_leave`'s `next(...)` fails on it as a bare StopIteration that names nothing. Root: one
+      lookup from a held symbol to its line, used by both, raises a named LookupError for a symbol the desk does not know. Settle
+      then sends nothing, the same as for an order the broker will not end. Gate, written first: a run's book holding one share of
+      a symbol outside `known()` makes settle raise naming that symbol, with no order sent. Model: opus (paper path).
+      {id: paper-conformance-unknown-held; files: desk/conformance_parts.py, tests/unit/test_conformance_parts.py; check: tests/unit/test_conformance_parts.py::test_settle_names_a_held_line_the_desk_does_not_know_and_sends_nothing}
+- [ ] **The rehearsal names a held line's order whose shares changed** (R-RUNNER-415, the account left as found; pattern 10):
+      `command_parts.Found.changes` compares each order found working on a held line by its broker id and price only, so an
+      order the rehearsal resized (still working, same price, other shares) passes as "as found". Root: an order found is also
+      compared by its shares and named "resized" with both counts. Holdings and the cancelled and moved words are unchanged.
+      Gate, written first: a found stop of 10 shares now working at 5 at the same price is named resized, and an unchanged one
+      names nothing. Model: sonnet.
+      {id: paper-rehearsal-resized-order; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_names_a_held_lines_order_whose_shares_changed}
+- [ ] **An order names a London line by the broker's own spelling, as every question does** (pattern 8, two homes for a line's name;
+      pattern 15, #2492 'RR.'): `listing.name` spells BT-A as BT.A and RR as RR. for every question to the broker, but
+      `placing_parts.message` places the order under `line.symbol` (BT-A), a second spelling the broker never answered to. Root:
+      the order's contract carries `listing.name(line)`. US lines and lines with longer names are unchanged. Gate, written first:
+      a buy of a London line spelt BT-A is sent as BT.A, and a US line's spelling is unchanged. Model: sonnet.
+      {id: paper-order-broker-spelling; files: desk/placing_parts.py, tests/unit/test_placing_parts.py; check: tests/unit/test_placing_parts.py::test_an_order_names_a_london_line_by_the_brokers_own_spelling}
+- [ ] **An SMTP_PORT that is no port is refused when the email door is made** (canon A2, validate once on entry; paper-smtp-port-on-entry's
+      other half): `messenger_parts.smtp` accepts any digits, so SMTP_PORT=70000 (or 0) passes the pre-flight's email probe and
+      fails only at the evening's first send (measured 9 Dec on Windows: reported as a refused connection, never as a bad
+      setting). Root: the port is accepted only in 1..65535, refused by name otherwise. Gate, written first: SMTP_PORT 0 and 70000
+      are each refused with a ValueError naming SMTP_PORT, and 587 still makes the door. Model: haiku.
+      {id: paper-smtp-port-range; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_outside_one_to_65535_is_refused_when_the_door_is_made}
 
 ## Phase 4 — the ladder
 
