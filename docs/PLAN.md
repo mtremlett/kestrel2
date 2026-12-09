@@ -1737,6 +1737,21 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **A rehearsal is refused while any market's fill window opens inside its longest run** (R-RUNNER-415; pattern 8, two homes for one number):
+      `trading_hours.RUN` is 30 minutes, "the rehearsal's longest run", while the rehearsal runs to `command.RUN_SECONDS` (3,300 s)
+      and the runner ends it at 3,600 s. On Mon 28 Dec 2026 (London shut, New York open) `trading` names no market at 08:10 UTC,
+      though New York's pre-market opens at 09:00 UTC, 50 minutes into a run that may last 55, so an order it sends could fill.
+      Root: RUN is the runner's whole hour, never under the rehearsal's own limit; no other margin moves. Gate, written first:
+      `trading` at 08:10 UTC on 28 Dec 2026 names New York, and RUN is at least `command.RUN_SECONDS`. Model: sonnet.
+      {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
+- [ ] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
+      "own temp name or one writer"): `listing.kept` writes every job's day file through one shared `<day>.tmp` before its replace, while
+      the desk step, the history pulls, the keeper's round and the resident stream all ask it on the first call of a day, so one
+      job's half-written copy fails another (the desk step's among them, before it trades). Root: each writer writes its own temporary
+      file in the folder and replaces from it, still one replace (`test_file_replaces_never_rise` unchanged); no retry, no sleep. Gate,
+      written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
+      listings and leaves the planted copy as it was. Model: sonnet.
+      {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
 
 ## Phase 4 — the ladder
 
