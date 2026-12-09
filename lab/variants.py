@@ -26,7 +26,7 @@ from itertools import product
 from types import MappingProxyType
 
 from desk.strategy import Rule
-from lab.spec import PLACES, Spec, SpecRule
+from lab.spec import PLACES, Spec, made
 
 
 @dataclass(frozen=True)
@@ -74,17 +74,6 @@ def find(specs: Mapping[str, Spec], name: str) -> Spec:
 
 
 def rule(specs: Mapping[str, Spec], name: str) -> type[Rule]:
-    """The variant of that name as a rule made with no arguments, as a cell makes one; it is
-    `SpecRule` by module and name, so the code key is that of the engine reading rows."""
-    spec = find(specs, name)
-
-    class Bound(SpecRule):
-        def __init__(self) -> None:
-            super().__init__(spec)
-
-    Bound.__module__, Bound.__name__, Bound.__qualname__ = (
-        SpecRule.__module__,
-        "SpecRule",
-        "SpecRule",
-    )
-    return Bound
+    """The variant of that name as a rule made with no arguments, as a cell makes one
+    (`spec.made`: declaring the bar its row trades on)."""
+    return made(find(specs, name))
