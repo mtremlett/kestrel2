@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import BinaryIO
 
 from desk import paper
+from desk.book_parts2 import _revision
 from desk.broker import Fill
 from desk.listing import Listing, Unlisted
 from desk.paper import Resting
@@ -205,8 +206,8 @@ def fills(
     in its line's currency, and everyone else's as given. listings is each line as the
     broker lists it now (listing.read). A fill of the desk's own that cannot be given whole
     and once is an error raised, never left out: on no listed line, not in whole shares, its
-    day not told on its exchange's clock, made before the line's last, or given twice or
-    beside the broker's correction of it (the same id but for its last part)."""
+    day not told on its exchange's clock, made before the line's last, or given twice. A fill the
+    broker corrects is read once, at its latest version (book_parts2._revision)."""
     own: list[Fill] = []
     others: list[Execution] = []
     last: dict[str, datetime] = {}
@@ -226,13 +227,16 @@ def fills(
             raise ValueError(f"a fill of the desk's own {wrong}: {e}")
         last[symbol] = e.made
         own.append(Fill(e.execution_id, e.ref, symbol, int(e.shares), price, e.made.date()))
-    made = Counter(fill.execution_id.rsplit(".", 1)[0] for fill in own)
-    twice = sorted(fill for fill, times in made.items() if times > 1)
+    versions = Counter(fill.execution_id for fill in own)
+    twice = sorted(fill for fill, times in versions.items() if times > 1)
     if twice:
-        raise ValueError(
-            f"fills of the desk's own given twice, or corrected by the broker: {twice}"
-        )
-    return Fills(tuple(own), tuple(others))
+        raise ValueError(f"fills of the desk's own given twice: {twice}")
+    latest: dict[str, Fill] = {}
+    for fill in own:
+        name = _revision(fill.execution_id)[0]
+        held = latest.get(name, fill)
+        latest[name] = max(held, fill, key=lambda f: _revision(f.execution_id)[1])
+    return Fills(tuple(latest.values()), tuple(others))
 
 
 def orders(
