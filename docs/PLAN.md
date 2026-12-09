@@ -1173,6 +1173,42 @@ day's trading and reconciliation are built, and any broker can stand behind them
       five-minute rule never trades on daily bars. The five and the zoo declare as before; nothing they trade moves.
       Gate, written first: a rule declaring five-minute bars is refused by `decide` with its name. Model: sonnet.
       {id: money-five-minute-bar; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine}
+- [ ] **SimCity's hourly-message promise hands the report its own day figure, its test in a file of its own** (re-cut of
+      money-incident-day-figure, whose runs ended BLOCKED ceiling: tests/unit/test_simcity_incidents.py holds 800 of its
+      800 lines, so the gate cannot be written there; the block is inside the lane). `simcity_incidents._bases`
+      (desk/simcity_incidents.py:254) calls `pnl.report` with no `own`, the one caller left leaning on pnl's second sum; it
+      passes the day figure its own fixture makes (its buy and closes), as `running` does, so PAPER can make `own`
+      required. Gate, written first in a new test file the lane owns: the promise's call to `pnl.report` carries a day
+      figure and still keeps its promise. Model: sonnet. Supersedes money-incident-day-figure.
+      {id: money-incident-day-figure-file; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents_bases.py; check: tests/unit/test_simcity_incidents_bases.py::test_the_bases_promise_hands_the_hourly_report_its_own_day_figure}
+- [ ] **The currency's share of the day is never priced at a line's older close** (BIC-04, canon B3; the owed-close day,
+      MONEY's found, not fixed): `day_money.fx_split` takes each line's `bars[-1].close` (desk/day_money.py:166), so a
+      held line owed its close is priced at its older bar while `worth` withholds the day for it. It reads each close
+      through `day_money.close`, the one door, and a line owed its close gives no split (None: not recorded, as for a
+      day with no rate), never a figure from a stale price. Gate, written first: a held line owed its close on the day
+      gives no currency split; with its close the split is as before.
+      {id: money-fx-split-owed-close; files: desk/day_money.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_a_held_line_owed_its_close_gives_no_currency_split_never_one_at_an_older_bar}
+- [ ] **An intraday order refused or carried is on the morning's list, as a daily one is** (R-MONEY-80; FIL-08, NS-06:
+      every blocker and every signal it blocked): `bar_rounds._rule_round` sends through `day._send` but never through
+      `day._answer` (desk/bar_rounds.py:143), so an intraday order the gate refuses, or the round's cap carries, is said
+      in the bar's note and missing from `halt.morning`, while the daily and zoo rounds list theirs. It answers through
+      `day._answer`, the one door; an intraday id is never sent again by the round owed again (its id ends in its bar).
+      Gate, written first: an intraday buy carried past the round's cap is on the morning's list as CARRIED.
+      {id: money-intraday-on-the-list; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_order_carried_past_the_rounds_cap_is_on_the_mornings_list}
+- [ ] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
+      MONEY's own writer): `halt._keep` (desk/halt.py:277) writes every halt, blocker list and hand-park record to the one
+      name `<file>.part`, so the crash watch and a desk step writing at once take each other's half-written part (a
+      corrupt record or Windows' "Access denied"). Each write uses its own part file in the same folder, then swaps it in
+      with the one replace; no retry, no sleep. The lost-update half (a reader-writer lock) stays under found, not fixed.
+      Gate, written first: a part file another writer left beside the halts is never taken, and the record is written whole.
+      {id: money-halt-own-part; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_whole}
+- [ ] **The fault matrix plays a link lost before the order is sent** (R-RUNNER-392, failure pattern 23's debt: the table
+      of everything the gateway can say, 7 of 325 cells built): the cells ("2110", "before transmit") and ("hang-up",
+      "before transmit") are played as 1100's is, the broker never receiving the order (`Fault.DISCONNECT` in
+      `simcity_faults.PLAYS`), and each keeps the four promises through the one send path: sent once, the book the
+      broker's, trading resumes, no kill switch. The count pin in the test moves to the cells built. Gate, written first:
+      both cells run and break no promise.
+      {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_link_lost_before_the_order_is_sent_keeps_every_promise}
 
 ## Phase 3 — the money path, on paper
 
