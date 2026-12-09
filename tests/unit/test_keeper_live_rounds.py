@@ -47,7 +47,10 @@ def test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed
                     Timed(
                         keeper_live.MINUTES,
                         us - timedelta(minutes=10 - k),
-                        *[Decimal(10 + k)] * 4,
+                        Decimal(10 + k),
+                        Decimal(10 + k),
+                        Decimal(10 + k),
+                        Decimal(10 + k),
                         5,
                     )
                     for k in range(10)
