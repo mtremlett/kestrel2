@@ -109,12 +109,13 @@ def test_the_pounds_gaps_are_filled_from_the_fed_and_a_day_it_lacks_is_named(
     assert backfill.fill_pound(path, table, date(2020, 1, 10))[0] == []
 
 
-def test_the_brokers_pence_are_turned_into_pounds_on_entry() -> None:
+def test_the_backfill_keeps_no_second_name_for_the_unit_rule() -> None:
+    assert not hasattr(backfill, "in_currency")
     pence = Bar(FRIDAY, Decimal("7791"), Decimal("7823"), Decimal("7626"), Decimal("7716"), 9)
     pounds = Bar(FRIDAY, Decimal("77.91"), Decimal("78.23"), Decimal("76.26"), Decimal("77.16"), 9)
-    assert backfill.in_currency([pence], 100) == [pounds]
-    assert backfill.in_currency([pounds], 1) == [pounds]
-    assert backfill.in_currency(Refused("no data"), 100) == Refused("no data")
+    assert history.in_currency([pence], 100) == [pounds]
+    assert history.in_currency([pounds], 1) == [pounds]
+    assert history.in_currency(Refused("no data"), 100) == Refused("no data")
 
 
 def _refused_then_filled(tmp: Path, monkeypatch: pytest.MonkeyPatch, cannot: Exception) -> None:
