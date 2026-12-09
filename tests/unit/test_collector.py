@@ -10,6 +10,7 @@ import os
 import sqlite3
 import sys
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from urllib.error import HTTPError
 
@@ -180,6 +181,25 @@ def test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment(tmp_path
     assert collector.known(tmp_path, "AAPL", NOW + week) == ()  # another line's dates are not its
     with pytest.raises(ValueError, match="no time zone"):
         collector.known(tmp_path, "NVDA", NOW.replace(tzinfo=None))
+
+
+def test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment(tmp_path: Path) -> None:
+    env, day = {"FRED_API_KEY": HIDDEN}, timedelta(days=1)
+
+    def _fred(rows: list[dict[str, str]]) -> collector.Ask:
+        return lambda _: json.dumps({"observations": rows}).encode()
+
+    first = [{"date": "2026-11-12", "value": "."}, {"date": "2026-11-13", "value": "4.1"}]
+    second = [{"date": "2026-11-13", "value": "4.2"}, {"date": "2026-11-16", "value": "4.3"}]
+    assert collector.run(tmp_path, env, NOW, _fred(first)) == 0
+    assert collector.run(tmp_path, env, NOW + day, _fred(second)) == 0
+    assert collector.macro(tmp_path, "VIXCLS", NOW - timedelta(seconds=1)) == ()
+    between = collector.macro(tmp_path, "VIXCLS", NOW + day / 2)  # '.' left out, never a zero
+    assert between == ((date(2026, 11, 13), Decimal("4.1")),)
+    later = collector.macro(tmp_path, "VIXCLS", NOW + day)
+    assert later == ((date(2026, 11, 13), Decimal("4.2")), (date(2026, 11, 16), Decimal("4.3")))
+    with pytest.raises(ValueError, match="no time zone"):
+        collector.macro(tmp_path, "VIXCLS", NOW.replace(tzinfo=None))
 
 
 def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_still_land(
