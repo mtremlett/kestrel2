@@ -304,6 +304,18 @@ def test_each_daily_message_names_the_halts_in_force_beside_the_kill_switch(tmp_
     assert evening and "🔌 Kill: off · halts: in force since 2026-11-16 06:00 UTC" in evening.text
 
 
+def test_the_morning_message_tells_each_halt_in_force_with_its_reason_and_days_run(
+    tmp_path: Path,
+) -> None:
+    (quiet := tmp_path / "quiet").mkdir()
+    plain = messenger.morning(quiet, MON, READY, _posts(), CAP)
+    assert plain and "HALT" not in plain.text
+    halt.call(tmp_path, MON - timedelta(days=2), "the broker's prices looked wrong")
+    told = messenger.morning(tmp_path, MON, READY, _posts(), CAP)
+    assert told and "HALT IN FORCE, day 3" in told.text
+    assert "the broker's prices looked wrong" in told.text
+
+
 def test_a_daily_message_not_delivered_by_its_hour_is_told_once(tmp_path: Path) -> None:
     post, late, nearly = _posts(), NINE.replace(minute=47), NINE.replace(minute=29, second=59)
     with pytest.raises(Undelivered):  # asked, and the door did not take it: that is silence too

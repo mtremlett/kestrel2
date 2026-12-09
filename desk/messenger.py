@@ -309,8 +309,11 @@ def morning(
     said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
     if not reasons and _awaiting(root, now):
         said = BEFORE_CHECK.format(gateway.WAKES)
-    lost = _lost(root, gateway._uk(now).date())
-    told = f"{opens}\n{said}\n{lost}{_gate(root)}\n{_state(root)}{_heat(root, capital)}"
+    today = gateway._uk(now).date()
+    why = halt.said(root, today)
+    halts = f"\n{why}" if why else ""
+    gate = f"{_lost(root, today)}{_gate(root)}{halts}"
+    told = f"{opens}\n{said}\n{gate}\n{_state(root)}{_heat(root, capital)}"
     return send(root, now, name, told, post)
 
 
