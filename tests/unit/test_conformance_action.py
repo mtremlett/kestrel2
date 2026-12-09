@@ -6,9 +6,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from test_conformance import ID, MON, PRETEND, _run, _world
+from test_conformance import ID, MON, PRETEND, _plan, _run, _world
 
 from desk import conformance, ended
+from desk.orders import is_zoo
 
 SIZE = 425  # the shares the pretend stop sells at his pot of 234,000 (a fifth, at 110 a share)
 
@@ -46,6 +47,20 @@ def test_a_stop_filled_though_the_runs_own_swap_cancelled_the_old_one_passes_wit
     monkeypatch.setattr(conformance, "reasons", lambda _door: swapped)
     assert _run(tmp_path, MON, "london") == 0
     assert "Cancelled by Trader" in next(tmp_path.rglob("trades-*.csv")).read_text()
+
+
+def test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The IDTL morning: a zoo rule's buy, its stop on a side, moved to a lower level, the
+    stop kept at the new level: the pretend's words of both steps, which the real run must meet."""
+    run = _plan(monkeypatch)
+    assert is_zoo(run.zoo.order_id) and run.zoo.quantity == 1
+    said = conformance.pretend(run)
+    bought = next(v for k, v in said.items() if k.startswith("a zoo buy"))
+    moved = next(v for k, v in said.items() if k.startswith("its stop moved"))
+    assert f"{run.zoo.order_id} +1" in bought and "held: VUAG 1; stops: VUAG 1" in bought
+    assert "stop moved to 98.01; " in moved and moved.endswith("held: none; stops: none")
 
 
 def test_a_stop_that_rests_unsold_at_the_real_broker_rests_at_the_pretend_one_and_the_run_passes(

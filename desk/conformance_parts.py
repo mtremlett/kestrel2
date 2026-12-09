@@ -11,10 +11,11 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
-from desk.broker import Broker, Pretend
+from desk.broker import Broker, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
@@ -49,6 +50,8 @@ class Plan:
     sale: Sale  #: of that share
     second: Order  #: the line at the desk's own size
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
+    zoo: Order  #: one share of the line, a zoo rule's buy (IDTL, 4 Dec): its stop is restopped
+    zoo_sale: Sale  #: of that share, once its stop is moved
 
 
 @dataclass(frozen=True)
@@ -200,7 +203,10 @@ def plan(
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
-    return Plan(today, refusal, first, sale, sized("conf3"), stamp)
+    gone = _named(line, today, f"zoo_conf5{its}")
+    zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
+    zoo = replace(sized("zoo_conf4"), quantity=1)
+    return Plan(today, refusal, first, sale, sized("conf3"), stamp, zoo, zoo_sale)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -220,6 +226,18 @@ def _gate(side: Side, run: Plan) -> str:
     if sent.blocker is not Blocker.GATE or sent.filled:
         raise ValueError(f"{sent.order_id}: the gate did not refuse it: {sent.reason}")
     return sent.reason or ""
+
+
+def _restop(side: Side, run: Plan) -> str:
+    """THE ZOO BUY'S STOP MOVED, on whichever side it rests (the zoo's own, or the desk's as at
+    IDTL), down a hundredth of its level: the line is held and stays stopped; else an error."""
+    symbol, broker = run.zoo.line.symbol, cast(Restopping, side.broker)
+    rests = [zoo for zoo, stops in enumerate(broker.sides()) if symbol in dict(stops)]
+    if not rests:
+        raise ValueError(f"{run.zoo.order_id}: no stop rests on {symbol} to be moved")
+    level = (run.zoo.stop * Decimal("0.99")).quantize(Decimal("0.01"))
+    broker.restop(symbol, level, bool(rests[0]))
+    return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
 def _leave(side: Side, run: Plan) -> str:
@@ -242,6 +260,8 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
         ("a refusal", lambda side: _gate(side, run)),
         ("a market buy at the open, its stop resting", lambda side: _send(side, run.first)),
         ("a sale, the stop cancelled first", lambda side: _send(side, run.sale)),
+        ("a zoo buy under its stop", lambda side: _send(side, run.zoo)),
+        ("its stop moved, then the share sold", lambda side: _restop(side, run)),
         (BOUGHT, lambda side: _send(side, run.second)),
         (TRIGGER, lambda side: side.fall(run.second)),
         ("the account left as found", lambda side: _leave(side, run)),
