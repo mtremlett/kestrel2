@@ -4,7 +4,7 @@ noise market), every rung the real one; the real run on the store's lines is the
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -27,19 +27,43 @@ BOOK = {
 WORLD = World(
     (AAPL, NVDA), {b.day: Decimal("0.8") for b in NOISE}, lambda: _door(BOOK | {SPY: NOISE})
 )
+#: the power curve's walks cut to the days its ladder reads (O410): the stress rung's 2020 crash,
+#: the rule trading half a year before it, and the folds rung's five whole years, 2021 to 2025
+READ = (date(2019, 7, 1), date(2025, 12, 31))
+CUT = {line: tuple(b for b in bars if READ[0] <= b.day <= READ[1]) for line, bars in BOOK.items()}
+FOLDED = replace(WORLD, real=lambda: _door(CUT | {SPY: NOISE}))
 
 
-def test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty() -> None:
+def test_a_sharpe_one_edge_on_the_days_five_folds_need_passes_four_in_five_and_noise_one_in_twenty() -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
     """The retail bars pre-registered (DECISIONS, 6 Dec): an edge calibrated to a yearly Sharpe
     of 1.2, after costs and rungs off, goes forward on at least four seeds in five; the same
-    walks with no edge planted, the one thing changed, on at most one in twenty."""
+    walks with no edge planted, the one thing changed, on at most one in twenty. Each walk holds
+    only the days its rungs read (O410): every seed and bar kept, a quarter of the days gone."""
+    assert max(map(len, CUT.values())) <= 2400 < min(map(len, BOOK.values())), "cut to the days"
     controls = (
         Control("edge", 1.2, seeds=5, bar=("least", 0.8)),
         Control("noise", None, seeds=20, bar=("most", 0.05)),
     )
-    edge, noise = power.curve(WORLD, controls, lambda _: ladder.run)
+    edge, noise = power.curve(FOLDED, controls, lambda _: ladder.run)
     assert abs(edge["realised"] / 1.2 - 1) <= power.WITHIN
     assert edge["met"] and noise["met"] and edge["faults"] == noise["faults"] == 0, (edge, noise)
+
+
+def test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty() -> None:
+    """The retail bars at their edges (DECISIONS, 6 Dec): the edge's is met at four seeds in five
+    gone forward and missed at three, noise's at one in twenty and missed at two; a FAULT among
+    the seeds withholds the bar, never meets it."""
+    edge = Control("edge", 1.2, seeds=5, bar=("least", 0.8))
+    noise = Control("noise", None, seeds=20, bar=("most", 0.05))
+
+    def met(control: Control, forward: int, faults: int = 0) -> object:
+        answers = [("PASS", "none")] * forward + [("FAULT", "fault")] * faults
+        return power._row(
+            control, 0, None, answers + [("FAIL", "first")] * (control.seeds - len(answers))
+        )["met"]
+
+    seen = [met(edge, 4), met(edge, 3), met(noise, 1), met(noise, 2), met(edge, 4, 1)]
+    assert seen == [True, False, True, False, None]
 
 
 def test_a_plant_keeps_each_years_moves_and_pays_its_push_on_the_rules_own_first_days() -> None:
