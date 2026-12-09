@@ -96,6 +96,20 @@ def test_a_declaration_that_makes_no_sense_cannot_be_made() -> None:
                 replace(good, **{name: value})
 
 
+def test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: B2: the daily engine trades daily bars alone, so a rule on five-minute bars (his session
+    #: VWAP rows) is refused by name, whole history or today, never run on daily bars
+    good = strategy.STRATEGIES["rsi2_pullback"]
+    fives = type("Fives", (good,), {"declared": replace(good.declared, bar=Timeframe.FIVE_MINUTES)})
+    monkeypatch.setattr(strategy, "STRATEGIES", {"vwap_fives": fives})
+    with pytest.raises(ValueError, match="vwap_fives declares five_minutes"):
+        strategy.decide({"A": _walk(1, 30)})
+    with pytest.raises(ValueError, match="vwap_fives declares five_minutes"):
+        strategy.today({"A": _walk(1, 30)}, {})
+
+
 class _Fickle:
     """A rule that answers by the toss of a coin, whatever it holds, and not always in the
     words a rule is allowed."""
