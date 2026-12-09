@@ -5,7 +5,6 @@ evening's five-minute bars enter through the daily store's checks, for good (DAT
 from __future__ import annotations
 
 import itertools
-import os
 import sqlite3
 import timeit
 from collections.abc import Callable, Iterator
@@ -256,24 +255,25 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
         bars.five(store, US, fives[0].start, NEXT)
 
 
-def test_a_reader_behind_a_held_write_ends_inside_its_limit_with_a_named_error(
+def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store = tmp_path / "bars.db"
+    store = tmp_path / bars.LIVE
     with bars.writing(store) as round_:
-        round_.daily(US, _days(5))
-    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as old:
-        old.execute("DROP TABLE withdrawn")  # a reader must now write the table: it waits
+        round_.five(US, _fives(3))
+    with closing(sqlite3.connect(store)) as old:  # a short database made before the marks
+        old.executescript("DROP TABLE changed; DROP TABLE rolled")
+    with closing(sqlite3.connect(store)) as old:
+        before = old.execute("SELECT name FROM sqlite_master ORDER BY name").fetchall()
     monkeypatch.setattr(bars, "WAIT", 0.2)
-    with closing(sqlite3.connect(tmp_path / bars.HISTORY, isolation_level=None)) as holder:
-        holder.execute("BEGIN IMMEDIATE")
+    with closing(sqlite3.connect(store, isolation_level=None)) as holder:
+        holder.execute("BEGIN IMMEDIATE")  # a writer's round, open
         began = timeit.default_timer()
-        with pytest.raises(bars.StoreWait) as caught:
-            bars.daily(store, US)
-        assert timeit.default_timer() - began < 2.0
-    named = str(caught.value)
-    assert f"pid {os.getpid()}" in named and bars.HISTORY in named
-    assert "waited 0.2 seconds" in named and "holder unknown" in named
+        shown = bars.five(store, US, _fives(3)[0].start, NEXT)
+        assert timeit.default_timer() - began < 0.2 and len(shown) == 3
+        holder.execute("ROLLBACK")
+    with closing(sqlite3.connect(store)) as after:
+        assert after.execute("SELECT name FROM sqlite_master ORDER BY name").fetchall() == before
 
 
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:
