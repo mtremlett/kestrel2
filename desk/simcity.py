@@ -104,6 +104,7 @@ MORNINGS = (
     (simcity_incidents.REFUSED_CANCEL, simcity_incidents.refused_cancel),
     (simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),
     (simcity_incidents.ROUND_LOCK, simcity_incidents.round_beside_lock),
+    (simcity_incidents.AUDIT_AGAIN, simcity_incidents.audit_again),
 )
 
 

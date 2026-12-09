@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from desk import (
+    audit,
     bars,
     book,
     book_parts,
@@ -629,4 +630,30 @@ def round_beside_lock(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
+    life.live(on)
+
+
+AUDIT_AGAIN = "a store audit with nothing changed since the last judges no line again, in its limit"
+
+
+def audit_again(life: _Life, on: date) -> None:
+    """28 November, store-audit: no end in its 10800 s (exit ?), judging every held line's whole
+    history afresh each morning. A store unchanged since the last audit is answered the same,
+    and no line of it judged again."""
+    hot = life.desk / f"audit-again-{on}" / bars.LIVE
+    with bars.writing(hot) as round_:
+        round_.daily(YARDSTICK, [Bar(on, *(Decimal(1),) * 4, 1)])
+    first, judged = audit.audit(hot), list[str]()
+    real: Callable[[Path, str, str, str], tuple[int, list[str]]] = vars(audit)["_audited"]
+
+    def counted(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:
+        judged.append(symbol)
+        return real(path, venue, symbol, span)
+
+    vars(audit)["_audited"] = counted  # each line judged again is counted
+    try:
+        again = audit.audit(hot)
+    finally:
+        vars(audit)["_audited"] = real
+    life.promise(AUDIT_AGAIN, again == first and not judged)
     life.live(on)
