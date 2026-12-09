@@ -18,8 +18,9 @@ hold it beside the other. Across lines is the desk's gate's and `lab/bets.py`'s,
 
 IT ONLY LOWERS A PASS (as the costs rung does): a cell the first rung did not pass keeps its
 answer, FAIL, THIN or FAULT, and no running rule is run for it (LAD-06). A running rule's days
-on a line's bars are run once a process, by the rule and the bars' own hash. A passed cell
-whose line never moved on the days it held has nothing to set beside a rule: THIN.
+on a line's bars are run once while the line is in hand, by the rule and the bars' own hash
+(kept for that line alone, pattern 26). A passed cell whose line never moved on the days it
+held has nothing to set beside a rule: THIN.
 """
 
 from __future__ import annotations
@@ -44,7 +45,8 @@ from lab.rung import Answer, Rates, Rung
 RUNNING: Mapping[str, type[Rule]] = STRATEGIES
 HALF_SHARED = 0.70  #: above it, about half of the rule's daily swings are already in the book
 TOO_CLOSE = float(Settings(CAPITAL).correlation)  #: the desk's own correlation gate, 0.90
-_HELD: dict[tuple[str, str], tuple[bool, ...]] = {}  #: a running rule's days, by its name, bars
+#: the running rules' days on the line in hand, by the rule's name and the bars' hash
+_HELD: dict[tuple[str, str], tuple[bool, ...]] = {}
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,8 @@ def _beside(
     rule, or the one a variant moves a setting of) and a rule that never held there passed over."""
     own = STRATEGIES.get(first.key.cell.strategy) or rulebook.rule(first.key.cell.strategy)
     found = []
+    if any(data != first.key.data for _, data in _HELD):
+        _HELD.clear()  #: a new line's bars: the last line's days go (pattern 26)
     for name, rule in RUNNING.items():
         if rule in own.__mro__:
             continue

@@ -3,6 +3,7 @@ written first, and none promoted but on thirty effective paper trades, net posit
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -20,7 +21,8 @@ from desk.command import CAPITAL
 from desk.incubation import INC
 from desk.lines import LINES
 from desk.orders import Settings
-from lab import basket, deflated, promotion, verdict
+from desk.rounds import KILLED_ON
+from lab import basket, deflated, ladder, promotion, trials, verdict
 from lab.basket import NAME as BASKET
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
@@ -338,3 +340,30 @@ def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> N
         Incubating(basket, DAY, ON_PAPER.kill, SET + 1)
     with pytest.raises(ValueError, match="has not passed the ladder"):
         Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
+
+
+def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:
+    #: R-RUNGS-7: the plan's graduates, each on the ladder's basket line that passes it, judged
+    #: on the ledger; the one past its fall (up 200, then 300 under it) is the file's one name
+    results = tmp_path / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
+    results.parent.mkdir()
+    rows = [_row(), _row("trend_50_200"), _row("faber_tactical", answer="THIN")]
+    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    trials.start(register := results.with_suffix(".trials.jsonl"))
+    trials.ask(register, ladder.FIRST.question)
+    trials.enter(register, ladder.FIRST.question, [f"trial {n}" for n in range(SET)])
+    plan = "".join(
+        f"{{graduate: {rule}; declared: {DAY}; fall: 300; losers: 4}}\n"
+        for rule in (RULE, "trend_50_200")
+    )
+    on_paper = promotion.graduates(plan, tmp_path)
+    assert on_paper == (ON_PAPER, replace(ON_PAPER, ladder=rows[1]))
+    for refused in ("faber_tactical", "darvas_box"):  #: a line that fails it, or none
+        with pytest.raises(ValueError, match=f"{refused}.* passed by no basket line"):
+            promotion.graduates(plan.replace(RULE, refused), tmp_path)
+    ledger = [*_run("200", "-100", "90", "-290"), _trip(20, 21, "50", rule="trend_50_200")]
+    fell = promotion.killed(on_paper, [trip.buy for trip in ledger], ledger)
+    promotion.keep(tmp_path, fell)
+    assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == f"{RULE}\n"
+    promotion.keep(tmp_path, frozenset())  #: none killed: the file holds no name, never stale
+    assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == ""
