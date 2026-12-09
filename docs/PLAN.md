@@ -2360,7 +2360,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         bar a row names is three lanes' work, carded in order: money-five-minute-bar, rungs-spec-declares-span,
         grid-rulebook-made-by-spec; this card is the rows alone, once a 5-minute row reaches no daily job)
         {id: rungs-trawl-rows-vwap-session; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-vwap, grid-one-daily-door, grid-rulebook-made-by-spec; check: tests/unit/test_lab_catalogue.py::test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused}
-  - [ ] **A row says the bar it trades on** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx): every
+  - [x] **A row says the bar it trades on** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx): every
         catalogue row is made a rule declaring daily bars whatever it trades on, and the rule class is built in two
         places (`lab/variants.py` `rule`, `lab/rulebook.py` `_made`). A row may name `span` ("1d", the default, or
         "5m"); `Spec.parse` refuses any other; one maker, `spec.made(spec)`, builds a spec's rule class declaring that
