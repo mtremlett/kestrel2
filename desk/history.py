@@ -17,7 +17,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 from typing import BinaryIO, TypeVar, cast
 
-from desk import conformance_tape, listing, paper, venues
+from desk import conformance_tape, listing, paper
 from desk.lines import POUND, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
@@ -275,12 +275,6 @@ def gather(
 
 #: The most lines one call asks the broker for: inside the keeper's four minutes.
 MOST = 12
-
-
-def lacks(line: Line, answer: Answer, day: date) -> bool:
-    """The archive gave nothing for a line, or lacks its venue's last session before day."""
-    last = venues.sessions(line.venue, day - timedelta(14), day - timedelta(1))[-1]
-    return isinstance(answer, Refused) or not answer or answer[-1].day < last
 
 
 RECENT = timedelta(days=30)  #: how far back the broker's daily bars are asked to join the archive's
