@@ -31,7 +31,8 @@ GOLDEN = [
         {
             "ci": (
                 "PASS",
-                "the mean gain lies in 0.0742 to 0.1703 after costs; needs above nothing",
+                "the mean gain beyond the bills lies in 0.0742 to 0.1703 after costs; "
+                "needs above nothing",
             ),
             "costs": ("PASS", "the edge holds to 25.6 times the costs; needs 2"),
             "cpcv": (
@@ -108,7 +109,8 @@ GOLDEN = [
         {
             "ci": (
                 "DOUBT",
-                "the mean gain lies in -0.0093 to 0.0091 after costs; needs above nothing",
+                "the mean gain beyond the bills lies in -0.0093 to 0.0091 after costs; "
+                "needs above nothing",
             ),
             "costs": ("FAIL", "the edge holds to 1.2 times the costs; needs 2"),
             "cpcv": (
