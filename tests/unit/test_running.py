@@ -22,6 +22,7 @@ from desk import (
     book,
     clearance,
     day,
+    keeper,
     kill,
     listing,
     messenger,
@@ -370,6 +371,31 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert "would send NO order today" in morning and told == unclean.words
 
 
+def test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, post = _desk(tmp_path, IITU=WEEK, VUAG=WEEK)
+    clearance._keep(tmp_path, (Check(MON, ()),))
+    held = desk.held
+    assert isinstance(held, Mock)
+    ready, store = held.return_value, {"readied": False}
+
+    def door(on: date) -> Any:  # the crash watch reads today's; only tomorrow's is not yet readied
+        if on > MON.date() and not store["readied"]:
+            raise keeper.Stale("AAPL: no US bars before 2026-11-17 are held: late")
+        return ready
+
+    held.side_effect = door
+    for later in (SHUT, SHUT + timedelta(minutes=5)):  # the step is done, the record still owed
+        assert _step(monkeypatch, desk, later) == [] and not day.records(tmp_path)
+    (told,) = (n for n in running_notes.notes(tmp_path) if "not readied" in n.what)
+    assert "AAPL: no US bars" in told.words  # said once, by name
+    store["readied"] = True  # the store readies it: the next step publishes the day
+    read: list[Said] = [[END], tp.EMPTY, [END], tp.EMPTY, tp.EMPTY]
+    _step(monkeypatch, desk, SHUT + timedelta(minutes=10), *read)
+    assert [r.day for r in day.records(tmp_path)] == [MON.date()]
+
+
 def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_first(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -404,8 +430,11 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
     assert [r.day for r in day.records(missed.root)] == days
     assert "📅 Last day on record Tue 17 Nov" in _told(tuesday)[-1]
     assert _told(asked) == [days[-1], *days[:2]]  # today's first, for the collect
-    assert _told(missed.held)[1:] == [  # after the crash watch's look
-        on + timedelta(days=1) for on in days
+    assert _told(missed.held)[
+        1:
+    ] == [  # after the crash watch's look: the store's word on today's, then each day's
+        days[-1] + timedelta(days=1),
+        *(on + timedelta(days=1) for on in days),
     ]
     assert [book.rate(missed.root, "GBP", on) for on in days] == [1, 1, 1]
 
