@@ -45,7 +45,6 @@ from desk import (
     clearance,
     gateway,
     halt,
-    history,
     keeper,
     kill,
     listing,
@@ -64,7 +63,6 @@ from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
 from desk.command_parts import rates as rates
-from desk.keeper import Broker
 from desk.lines import TRADED
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
@@ -113,13 +111,13 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     return messenger.with_mail(root, now, post, mail), mail
 
 
-def _desk(root: Path, post: messenger.Post, home: Path, broker: Broker | None = None) -> Desk:
+def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
     """The real doors, with the desk's records at root; the keeper's stores are in home."""
     return Desk(
         root,
         Settings(CAPITAL),
         post,
-        partial(rates, home, broker=broker),
+        partial(rates, home),
         home / keeper.HOT,
         partial(keeper.saved, home, lines=TRADED),  #: the master's every traded line
         paper.Door(paper.DESK),
@@ -406,7 +404,7 @@ def main(
     if not root.is_absolute():
         raise SystemExit(f"KESTREL2_DATA names no whole path to a folder: {root.parent}")
     post, mail = _doors(env, root, now)
-    desk = replace(_desk(root, post, root.parent, history.daily(now, home=root.parent)), mail=mail)
+    desk = replace(_desk(root, post, root.parent), mail=mail)
     match argv:
         case []:
             running.step(desk, now)
