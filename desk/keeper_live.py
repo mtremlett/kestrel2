@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from desk import archive, bars, listing, live, paper, venues
+from desk import archive, bars, listing, live, paper, rollup, venues
 from desk.bars import Five
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
@@ -38,6 +38,41 @@ def recent(line: Line, now: datetime) -> tuple[Five, ...]:
     return archive.fetch_five(line, now, RECENT)
 
 
+def streamed(hot: Path, line: Line, now: datetime) -> tuple[Timed, ...]:
+    """A US line's one-minute bars of today's session the stream keeper holds, up to now; none
+    out of session, for another venue, or for a line the stream has not held a minute of today."""
+    opened = venues.open_at(line.venue, now) if line.venue == "US" else None
+    if opened is None:
+        return ()
+    try:
+        return bars.timed(hot, line, MINUTES, opened.open, now)
+    except (FileNotFoundError, LookupError):  # the store has never held a minute of this line
+        return ()
+
+
+def folded(line: Line, held: Sequence[Timed]) -> tuple[Five, ...]:
+    """A line's five-minute bars (whole ones only) folded through `rollup` from its streamed
+    one-minute bars: the history farm is not asked."""
+    candles = [
+        rollup.Candle(b.start, b.open, b.high, b.low, b.close, b.volume, "ibkr") for b in held
+    ]
+    return tuple(
+        Five(c.start, c.open, c.high, c.low, c.close, c.volume)
+        for c in rollup.rollup(line.venue, candles, "5m", "1m")
+    )
+
+
+def unfolded(lines: Sequence[Line], now: datetime) -> tuple[list[Line], list[Line]]:
+    """The US lines in session with no streamed bar: those to refuse by name, and those still
+    waiting for the session's first whole five-minute bar, which the stream lands at the minute
+    turn after it ends (owed nothing yet, so no miss)."""
+    opened = venues.open_at("US", now)
+    if opened is None:
+        return [], []
+    mine = [ln for ln in lines if ln.venue == "US"]
+    return ([], mine) if now < opened.open + live.BAR + live.MINUTE + STRAGGLE else (mine, [])
+
+
 def round_(
     hot: Path,
     mine: Sequence[Line],
@@ -45,10 +80,23 @@ def round_(
     ask: Ask,
     back: Ask,
 ) -> tuple[str, bool]:
-    """A venue's five-minute round into the fast store, in words, and whether it was a miss."""
-    answers = archive.gather(sorted(mine, key=lambda line: line != YARDSTICK), now, ask)
+    """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
+    line with streamed minutes today is folded from them (ROLLUP_1M); a US line in session with
+    none is refused by name, never asked of the history; any other is asked of it (IBKR's)."""
+    ordered = sorted(mine, key=lambda line: line != YARDSTICK)
+    held = {line: streamed(hot, line, now) for line in ordered}
+    made: dict[Line, tuple[Five, ...]] = {
+        line: fives for line in ordered if (fives := folded(line, held[line]))
+    }
+    mute, waits = unfolded([ln for ln in ordered if ln not in made], now)
+    answers = archive.gather(
+        [ln for ln in ordered if ln not in made and ln not in mute and ln not in waits], now, ask
+    )
+    answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
-    faulted = sum(bool(f) for f in bars.keep(hot, answers, bars.Source.IBKR).values()) - refused
+    faults = bars.keep(hot, answers, bars.Source.IBKR)
+    faults.update(bars.keep(hot, made, bars.Source.ROLLUP_1M))
+    faulted = sum(bool(f) for f in faults.values()) - refused
     old = archive.gather(mine, now, back)
     gaps = sum(isinstance(answer, Refused) for answer in old.values())
     past = {
@@ -58,7 +106,12 @@ def round_(
         for line, answer in old.items()
     }
     bars.keep(hot, past, bars.Source.BACKFILL)
-    ends = [b.start + live.BAR for a in answers.values() if not isinstance(a, Refused) for b in a]
+    ends = [
+        b.start + live.BAR
+        for a in (*answers.values(), *made.values())
+        if not isinstance(a, Refused)
+        for b in a
+    ]
     late = "no bar landed"
     if ends:
         late = f"newest bar landed {(now - max(ends)).seconds // 60} minutes after it ended"

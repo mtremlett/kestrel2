@@ -545,7 +545,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       and its reasons first when red, else `green`. Gate, written first: a red record run leaves `RED: ...` as the file's
       last line and a green one `green`. Model: sonnet.
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
-- [ ] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
+- [x] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
       8 Dec 14:00, desk-day FAILED: `StoreWait: pid 56324 (running.py) waited 5.0 seconds for market_live.db`, one round lost):
       #3671 landed 13:48 and the runner restarted on it 13:59; `bars.opened`, the one opener for readers and writers alike,
       runs `BEGIN IMMEDIATE` and marks every day (`MARK_ALL`) on a short database made before the marks, and adds any newer
@@ -561,7 +561,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       unrecorded); `store.py`'s read of `SESSION_YEARS` unchanged. Gate, written first: US 1985 sessions answered,
       Gloria and Good Friday shut, London 1990 refused by name. Model: sonnet.
       {id: data-us-calendar-from-1983; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_us_calendar_answers_from_1983_with_gloria_shut_and_london_still_refuses_before_1993}
-- [ ] **The index reads its sessions from the one calendar** (B3; after the US calendar runs from 1983): `enter_index`
+- [x] **The index reads its sessions from the one calendar** (B3; after the US calendar runs from 1983): `enter_index`
       checks the S&P table against `venues.sessions("US", ...)`; `_us_sessions` and `GLORIA` are deleted (less code,
       the second calendar gone). Gate, written first: the module holds no calendar of its own and a table missing
       Gloria's neighbour is refused by its date as today. Model: haiku.
@@ -572,7 +572,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       FRED's '.' (no value) left out, never a zero. Gate, written first: two fetches a day apart; asked between them,
       only the first's values. Model: sonnet.
       {id: data-macro-known-at-moment; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment}
-- [ ] **The weather records the yield curve, credit spread and VIX each day** (REG-07, after the macro reader): the
+- [x] **The weather records the yield curve, credit spread and VIX each day** (REG-07, after the macro reader): the
       daily weather names volatility, trend and breadth only. `record_market` also writes each day's T10Y2Y,
       BAMLH0A0HYM2 and VIXCLS as `collector.macro` knew them at that day's close; a day with no value is written
       blank, never carried forward. Gate, written first: a planted store with a later fetch; the day's row holds only
@@ -1884,6 +1884,19 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       that raises still writes no board. The session records the changed behaviour in the grid part of DECISIONS. Gate, written
       first: a pass with one died line writes the other line's rows and names the died line as a fault. Model: sonnet.
       {id: grid-board-past-died-line; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written}
+- [ ] **A worker holds one line's prices at a time, never every line it has met** (pattern 26, EPON's 8 Dec MemoryError; canon A2, fix it where it is made):
+      `cell._HASHED` (lab/cell.py:270) keeps the bars object of every (line, end, span) it hashed for the life of a process, so a
+      worker holds every line's whole history it ever keyed; `lab/ladder_pool.py` `_forgetting` empties it from outside by
+      reference counts, a second home for the memo's rule. Root: the memo keeps only the last bars it hashed (one entry), so
+      repeat keys of one line still hash once and every key is unchanged; `_forgetting` goes later, in RUNGS's own card. Gate,
+      written first: cells keyed on three lines leave the memo holding the third line's bars alone, and its keys equal a fresh hash. Model: sonnet.
+      {id: grid-cell-memo-one-line; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_data_memo_holds_only_the_last_lines_bars}
+- [ ] **The board for the whole store is written in seconds** (speed-up, pattern 26; the trawl over the store's 3,541 lines): `trawl_board.write`
+      (lab/trawl_board.py:203) finds a doubled line and row by `lines.count(pair)` for every pair, so a board of rows by
+      3,541 lines makes about 10^10 comparisons before the ladder's `trawl-winners.json` is written. Root: the pairs are counted
+      once (one pass), and the refusal still names each pair written more than once. Gate, written first: a board of 100,000
+      distinct pairs is written within five seconds, and a doubled pair is still refused by name. Model: haiku.
+      {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds}
 
 ### The rungs lane's book
 
@@ -2298,7 +2311,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-line-for-sets; after: rungs-line-for; files: lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines}
   - [x] The power study and the reproductions find SPY through `market.line_for`.
       {id: rungs-line-for-studies; after: rungs-line-for; files: lab/power.py, lab/reproduce.py, tests/unit/test_lab_reproduce.py, lab/market.py, lab/rung.py; check: tests/unit/test_lab_reproduce.py::test_the_reproduction_finds_spy_held_only_among_the_reference_lines}
-  - [ ] The ladder's own tests hold with SPY and QQQ out of LINES (this box's gate, written first).
+  - [x] The ladder's own tests hold with SPY and QQQ out of LINES (this box's gate, written first).
       FREED (coordinator, Wed 9 Dec 01:xx; six endings, the last RUNGS-20261209T001054 BLOCKED on the EPON test file):
       the code is done on its kept branch lane/rungs-1209-001040-s1 (`lab/ladder.py`'s market read through
       `market.line_for`, inside the lane's wall since O403 R2, and this gate, seen red first; blind review APPROVE on the
