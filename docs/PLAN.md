@@ -2567,6 +2567,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       judged alone, so two prove 'every line' as four do), its 6,200 days kept (its regime windows need them). The same assertions;
       no rung, SHUFFLES or share loosened. Gate, written first: a cell's 100 shuffles hash no history (counted); acceptance, the known
       answer's call under 60 s on the loaded PC (its seconds in the PR). Model: opus (the ladder).
+      Unblocked (coordinator 508, 9 Dec 18:2x): its 18:17 run ended BLOCKED on docs/FAILURE_PATTERNS.md (the churn guard, a
+      third fix to lab/shuffle.py and lab/tape.py); both are now named under pattern 8's twins.
       {id: rungs-shuffle-quick; files: lab/shuffle.py, lab/tape.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_tape.py, tests/unit/test_lab_ladder_known_answer.py; check: tests/unit/test_lab_shuffle.py::test_a_cells_hundred_shuffles_hash_no_history}
 - [ ] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 313.5 s loaded against the 200 s ceiling): in the module's run the desk's rates are cached by earlier tests, so the
