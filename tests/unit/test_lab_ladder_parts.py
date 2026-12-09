@@ -74,6 +74,6 @@ def test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer(
     assert (judged["answer"], judged["every"]) == ("PASS", True), "two WEAK go forward"
     pool = verdict.Pool([], {}, "", False, frozenset(), {})
     regimes = Rung("regimes", "", lambda _: (third, ""))
-    done = ladder_parts._declared(judged, pool, c, (), {}, (), ((regimes,), ()))
+    done = ladder_parts._declared(judged, pool, c, (), {}, (), ((regimes,), ()), {})
     forward = third is Answer.PASS
     assert (done["answer"], done["every"]) == (("PASS", True) if forward else ("FAIL", False))
