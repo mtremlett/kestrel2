@@ -12,7 +12,7 @@ import csv
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 
 from desk import paper, reports
 
@@ -84,16 +84,43 @@ class _Watched:
         return data
 
 
+def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
+    """Each event's earliest moment per order, UTC, read once from the day's record; an order
+    with none of an event is absent from it. No record raises."""
+    firsts: dict[str, dict[str, datetime]] = {event: {} for event in events}
+    with (root / TIMES).open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            if row["event"] in firsts:
+                at = datetime.fromisoformat(row["at"])
+                if at.utcoffset() is None:
+                    raise ValueError(
+                        f"order {row['order_id']}: {row['event']} at {row['at']} has no zone"
+                    )
+                at = at.astimezone(UTC)
+                kept = firsts[row["event"]]
+                kept[row["order_id"]] = min(at, kept.get(row["order_id"], at))
+    return firsts
+
+
 def first_fills(root: Path) -> dict[str, datetime]:
     """Each order's first fill moment, UTC, read back from the day's record under the desk's
     root; an order with no fill is absent, never given a moment. No record raises."""
-    firsts: dict[str, datetime] = {}
-    with (root / TIMES).open(encoding="utf-8", newline="") as file:
-        for row in csv.DictReader(file):
-            if row["event"] == "fill":
-                at = datetime.fromisoformat(row["at"])
-                if at.utcoffset() is None:
-                    raise ValueError(f"order {row['order_id']}: fill at {row['at']} has no zone")
-                at = at.astimezone(UTC)
-                firsts[row["order_id"]] = min(at, firsts.get(row["order_id"], at))
-    return firsts
+    return _firsts(root, "fill")["fill"]
+
+
+class Waits(NamedTuple):
+    """Seconds from sent to first fill for each filled order, and the orders never filled."""
+
+    seconds: dict[str, float]
+    unfilled: tuple[str, ...]
+
+
+def waits(root: Path) -> Waits:
+    """How long each kept order waited from sent to its first fill; an order sent and never
+    filled is named, never given a time. No record raises."""
+    found = _firsts(root, "sent", "fill")
+    sent, filled = found["sent"], found["fill"]
+    return Waits(
+        {o: (filled[o] - sent[o]).total_seconds() for o in sent if o in filled},
+        tuple(o for o in sent if o not in filled),
+    )
