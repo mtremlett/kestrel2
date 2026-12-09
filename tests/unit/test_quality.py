@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from desk import backfill, bars, quality, venues
+from desk import backfill, bars, command, quality, venues
 from desk.gateway import Known, State
 from desk.lines import LINES
 from desk.spans import FIVE, Five, Timed
@@ -596,3 +596,17 @@ def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_bac
     with closing(sqlite3.connect(history)) as raw:
         kept = raw.execute("SELECT volume, source, replaced_by FROM correction").fetchall()
     assert kept == [(1000, "IBKR paper", "archive"), (7, "archive", "IBKR paper")]  # none deleted
+
+
+def test_a_record_run_keeps_its_one_line_for_the_preflight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(quality, "LINES", (SPY,))
+    held = {b.day: b for b in bars.daily(seeded(tmp_path, set()), SPY)}
+    day = quality._last_session(SPY, NOW)
+    off = replace(held[day], close=held[day].close + 20)
+    assert quality.record_run(tmp_path, lambda _l, _d: [held[day]], NOW) == "green"
+    assert command._record(tmp_path, "quality.record") == "green"
+    assert quality.record_run(tmp_path, lambda _l, _d: [off], NOW).startswith("RED: ")
+    with pytest.raises(ValueError, match="RED: SPY"):
+        command._record(tmp_path, "quality.record")
