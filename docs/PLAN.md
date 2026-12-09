@@ -554,7 +554,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       while a writer holds or migrates the store. Gate, written first: with a writer's round open on a short database made
       before the marks, a reader opens it and reads its bars inside its wait, and the store is unchanged by the read. Model: opus.
       {id: data-reader-never-writes; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing}
-- [ ] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
+- [x] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
       to 1983 then drop `_us_sessions`'): `venues.sessions("US", ...)` refuses any year before 1993, so the index's
       1983-1992 sessions live in a second calendar in lab/universe_history.py. The US calendar answers from 1983 with
       its holiday rule and Hurricane Gloria (27 Sep 1985) shut; London still refuses before 1993 (its closures then are
@@ -566,7 +566,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the second calendar gone). Gate, written first: the module holds no calendar of its own and a table missing
       Gloria's neighbour is refused by its date as today. Model: haiku.
       {id: data-index-one-calendar; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-us-calendar-from-1983; check: tests/unit/test_lab_universe_history.py::test_the_index_reads_its_us_sessions_from_the_one_calendar}
-- [ ] **The collector's macro series are read back as known at a moment** (REG-07, BIC-06): the collector keeps FRED's
+- [x] **The collector's macro series are read back as known at a moment** (REG-07, BIC-06): the collector keeps FRED's
       T10Y2Y, BAMLH0A0HYM2 and VIXCLS daily, but only earnings has a reader (`known`). `collector.macro(root, series,
       moment)` gives each dated value from raw answers fetched at or before the moment, a later fetch never seen,
       FRED's '.' (no value) left out, never a zero. Gate, written first: two fetches a day apart; asked between them,
@@ -1573,7 +1573,7 @@ his PC with the desk's own client id (222), never 4001.
       CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
       each with its close, leave STEP_MARGIN whole. Model: opus (money path).
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
-- [ ] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
+- [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
       hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
       a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
       A line the store never kept (`LookupError`) stays Unpriced; a missing store file is raised naming its path. Gate,
@@ -1818,7 +1818,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       same key. Gate, written first: 1,000 asks for one variant read the book's bytes once and give one class; an edit
       is read again. Model: sonnet.
       {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
-- [ ] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
+- [x] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
       the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
       20 lines a standard plan took 50 s, so on the store's 3,541 lines each plan costs most of an hour and holds about
       2.8 million cells. Root: `run` takes the plan made once by its caller, and the board reads that same plan. Gate,
