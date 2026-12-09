@@ -2185,7 +2185,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `_group` ends), in the pool, never a bigger PEAK. Gate, written first: after N and after 10N lines' groups a
       worker holds the same bounded count of lines' bars. Model: opus.
       {id: rungs-epon-memory; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_worker_holds_no_lines_bars_after_its_group_ends}
-- [ ] **A group that dies is a fault row on every cell it held** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the EPON MemoryError rows): `_group`'s catch
+- [x] **A group that dies is a fault row on every cell it held** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the EPON MemoryError rows): `_group`'s catch
       writes `{"error": "MemoryError: ", "tried": ...}` with no key, so the cells it held are neither answered nor counted
       as faults, and the set's 1% fault count (L20) never sees them. A group that raises writes one FAULT row for each of
       its cells, its key and the error's words, and the pass goes on. Gate, written first: a planted MemoryError in a
