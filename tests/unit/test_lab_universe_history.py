@@ -143,9 +143,21 @@ def test_the_index_command_puts_the_sp500_from_1983_in_the_store(tmp_path: Path)
             ValueError, match="twice" if extra.endswith("6") else "differ on 1983-01-08"
         ):
             universe_history.main(["index", str(given)], tmp_path / "bad")
-    assert date(1985, 9, 27) not in universe_history._us_sessions(
-        date(1985, 9, 24), date(1985, 9, 30)
-    )
+
+
+def test_the_index_reads_its_us_sessions_from_the_one_calendar(tmp_path: Path) -> None:
+    assert not hasattr(universe_history, "_us_sessions") and not hasattr(universe_history, "GLORIA")
+    first, last = date(1985, 9, 24), date(1985, 9, 30)
+    days = venues.sessions("US", first, last)
+    assert date(1985, 9, 27) not in days and len(days) == 4
+    given = tmp_path / "index.csv"
+    rows = [f"{d},100" for d in days]
+    given.write_text(chr(10).join(["Date,Close", *rows]), encoding="utf-8")
+    assert universe_history.main(["index", str(given)], tmp_path).startswith("SPX: 4 days")
+    rows.insert(2, "1985-09-27,100")
+    given.write_text(chr(10).join(["Date,Close", *rows]), encoding="utf-8")
+    with pytest.raises(ValueError, match="differ on 1985-09-27"):
+        universe_history.main(["index", str(given)], tmp_path / "other")
 
 
 def test_the_month_end_command_puts_its_line_from_january_1901_in_the_store(
