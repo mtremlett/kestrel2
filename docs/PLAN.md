@@ -1958,6 +1958,29 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
       asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
+- [ ] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
+      and Zweig fed share prices): `trawl.daily_rows` (lab/trawl.py:102) keeps every row the daily door names, and the door
+      names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth), so the trawl runs them on the
+      line's own prices, enters them as trials and may board a winner no ratio ever made. `lab/ladder_epon.py` already leaves
+      such rows out for this reason. Root, in the one place the trawl takes its rows: `daily_rows` keeps only rows read on
+      their own prices (`spec.reads is Reads.OWN`). Gate, written first: a book holding a ratio row and a breadth row plans
+      no cell and no trial of either. Model: sonnet.
+      {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
+- [ ] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
+      winner records how many trials it was picked from): `transfer.study` (lab/transfer.py:125) takes each line's plateau
+      centre out of the family's whole grid, but `Row` holds the setting, its t and its answer only, so a fit chosen
+      from 27 settings reads like a published rule tried once. Root: `Row` carries `tried`, the settings its setting was
+      chosen from (the grid's size; 1 for a rule as published), and `report` shows it in the table and the data. Gate,
+      written first: a three-setting family fitted on one line gives rows that each name 3 settings tried, and a published
+      rule's rows name 1. Model: sonnet.
+      {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
+- [ ] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
+      second path to one answer): `trawl_board.judge` (lab/trawl_board.py:125) calls `plateau.choose` only to name the
+      line, then `_judged` calls it again on the same surface, so every row on every line of the store's 3,541 lays out
+      and searches its surface twice. Root: `_judged` takes the line from the centre it chose, and `judge` chooses
+      nothing itself; every board row reads as before. Gate, written first: judging one surface asks `plateau.choose`
+      once, and its winner is unchanged. Model: haiku.
+      {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
 
 ### The rungs lane's book
 
