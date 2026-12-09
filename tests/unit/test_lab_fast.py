@@ -64,6 +64,9 @@ ROWS = (
     _row("stopped", 55, (LOW, TRAIL, ALL), stop={"pct": 10}),
     _row("tight", 10, (AVG, TRAIL, ABOVE), stop={"pct": "2.5"}, filter={"n": 10}),
     _row("filtered", 100, (LOW, TRAIL, ABOVE), stop={"pct": 1}, filter={"n": 50}),
+    _row("his fixed", 20, (LOW, "fixed_stop", ALL), stop={"pct": 3}),
+    _row("his trail", 20, (LOW, "support_trail", ALL), stop={"n": 5, "pct": "0.5"}),
+    _row("his ratchet", 20, (LOW, "atr_ratchet", ALL), stop={"n": 14, "k": 2, "step": 1}),
 )
 
 
@@ -108,6 +111,9 @@ def test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position() -
         "under_entry_low",
         "darvas_box",
         "darvas_stop",
+        "fixed_stop",
+        "support_trail",
+        "atr_ratchet",
         "breadth_thrust",  # on ratio bars, not price bars: the fast engine serves none
     }
     assert fast.Shared(_walk(1, 30)).fires("every_close", {}).all()  #: row 101's every close
