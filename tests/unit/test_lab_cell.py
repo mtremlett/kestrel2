@@ -20,7 +20,7 @@ from desk import strategy
 from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
-from lab import cell, grid, rulebook
+from lab import cell, grid, rulebook, spec
 from lab.cell import Cell, Trade, key
 
 START = date(2020, 1, 1)
@@ -333,6 +333,21 @@ def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(
     assert cell.run(_cell(0, 203, "bll_moving_average"), bars).trades[-1] == Trade(days[203], None)
 
 
+def test_a_same_day_rule_in_three_days_running_is_three_trades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Any holding but next_open is flat at every close: three days wanted in is three trades."""
+    from dataclasses import replace as swap
+
+    same_day: Any = object()  #: a holding that is not next_open: RUNGS adds the member
+    spec = swap(rulebook.specs()["bll_moving_average"], holding=same_day)
+    monkeypatch.setattr(rulebook, "specs", lambda: {"bll_moving_average": spec})
+    bars = _bars([10] * 200 + [11, 12, 13, 5, 5])
+    days = [bar.day for bar in bars]
+    got = cell.run(_cell(0, 204, "bll_moving_average"), bars).trades
+    assert got == tuple(Trade(days[n], days[n + 1]) for n in range(200, 203))
+
+
 def test_a_cells_key_names_its_span() -> None:
     daily, hourly = _cell(0, 24), replace(_cell(0, 24), span="1h")
     assert (daily.span, hourly.span) == ("daily", "1h") and daily != hourly
@@ -340,3 +355,38 @@ def test_a_cells_key_names_its_span() -> None:
     assert key(daily, _bars(SHAPE)).cell.span != key(hourly, _bars(SHAPE)).cell.span
     with pytest.raises(ValueError, match="no span the store holds"):
         replace(daily, span="3h")
+
+
+def test_a_cells_key_changes_with_the_rates_it_was_priced_with() -> None:
+    bars, c = _bars(SHAPE), _cell(0, 24)
+    rates = {_day(n): Decimal("0.8") for n in range(25)}
+    mended = {**rates, _day(3): Decimal("0.79")}
+    assert key(c, bars, rates=rates) == key(c, bars, rates=dict(rates))
+    assert key(c, bars, rates=rates) != key(c, bars, rates=mended)
+    assert cell.run(c, bars, rates=mended).key == key(c, bars, rates=mended)
+    assert key(c, bars, rates=mended).rung("lab.rung").rates == key(c, bars, rates=mended).rates
+    pound = replace(c, line=next(one for one in LINES if one.currency == "GBP"))
+    assert key(pound, bars, rates=rates) == key(pound, bars, rates=mended)
+
+
+def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
+    flat = _bars([100] * 300)
+    last = len(flat) - 1
+    steady, falling = _bars([100] * 300), _bars([100] * 297 + [50] * 3)
+    mansfield = Cell("mansfield_rs_momentum", AAPL, _day(0), _day(last))
+    #: one share, two index lines: two trade lists, and two keys
+    quiet, lifted = (cell.run(mansfield, flat, index) for index in (steady, falling))
+    assert quiet.trades == () and lifted.trades == (Trade(_day(297), None),)
+    assert quiet.key != lifted.key and quiet.key.data != lifted.key.data
+    assert key(mansfield, flat, falling) == lifted.key
+    #: a variant of a ratio row runs its own settings on the ratio, never the row's published ones
+    variant = Cell("mansfield_rs_momentum[entry.n=390,exit.n=260]", AAPL, _day(0), _day(last))
+    assert cell.run(variant, flat, falling).trades == ()
+    #: Zweig's row reads the breadth counts, never the share's price
+    counts = {_day(n): (3, 7) if n < 20 else (9, 1) for n in range(24)}
+    zweig = Cell("zweig_breadth_thrust", AAPL, _day(0), _day(23))
+    for share in (_bars([100] * 24), _bars(range(100, 124))):
+        assert cell.run(zweig, share, spec.ratio_bars(counts)).trades == (Trade(_day(23), None),)
+    #: a feed is given to a ratio row only
+    with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
+        cell.run(_cell(0, 24), _bars(SHAPE), steady)

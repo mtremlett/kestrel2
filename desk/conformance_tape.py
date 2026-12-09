@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from datetime import time as hour
@@ -18,6 +18,7 @@ from itertools import islice
 from pathlib import Path
 
 from desk import paper, venues
+from desk.broker import Fill
 
 RUNS_HOME = "conformance"  #: its records' folder, beside the desk's (command.ROOT)
 MARKETS = {"london": "LSE", "us": "US"}  #: the command's word for each venue
@@ -57,6 +58,12 @@ def share(
         if h.name in mine and h.shares != mine[h.name]
     )
     return held, {o.contract for o in raw.orders if o.client in paper.SIDE}, overlap
+
+
+def own_shares(fills: Iterable[Fill], *ids: str) -> Decimal:
+    """THE RUN'S OWN SHARES of a line: what its own orders (ids) bought less what they sold, from
+    its fills alone, never the account's remainder, which a neighbour's trades move."""
+    return Decimal(sum(f.quantity for f in fills if f.order_id in ids))
 
 
 def moved(held: Mapping[str, Decimal]) -> str:
