@@ -184,7 +184,7 @@ def test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it(tmp_path: Path)
     assert seen == [batch.record(cells[line][0], kept)]
 
 
-def test_judging_one_surface_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[int] = []
     real = plateau.choose
 
