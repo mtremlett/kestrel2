@@ -285,18 +285,16 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     return version
 
 
-#: The last line's grid prices, with the bars object and end they were made from: the five
-#: rules on one line and window share one making of them (pattern 26); other bars make them anew.
-_PRICED: list[tuple[Sequence[Bar], date, int, grid.Prices]] = []
+#: The last line's grid prices, kept with the bars object and end they came from (pattern 26).
+_PRICED: list[tuple[Sequence[Bar], date, grid.Prices]] = []
+Priced = Callable[[], grid.Prices] | None
 
 
 def _prices(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> grid.Prices:
-    """The grid's whole-step prices of `read`, made once per (bars object, end) at a time."""
-    if _PRICED and _PRICED[0][0] is bars and _PRICED[0][1:3] == (cell.end, len(bars)):
-        return _PRICED[0][3]
-    made = grid.prices(read)
-    _PRICED[:] = [(bars, cell.end, len(bars), made)]
-    return made
+    """The grid's whole-step prices of `read`, made once for the five rules, then reused."""
+    if not (_PRICED and _PRICED[0][0] is bars and _PRICED[0][1] == cell.end):
+        _PRICED[:] = [(bars, cell.end, grid.prices(read))]
+    return _PRICED[0][2]
 
 
 def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
@@ -309,12 +307,7 @@ def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
     return lambda: SpecRule(spec)
 
 
-def _held(
-    cell: Cell,
-    bars: Sequence[Bar],
-    fed: bool = False,
-    prices: Callable[[], grid.Prices] | None = None,
-) -> list[bool]:
+def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = None) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
     if cell.strategy in STRATEGIES:
@@ -345,10 +338,7 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
 
 
 def _trades(
-    cell: Cell,
-    bars: Sequence[Bar],
-    fed: bool = False,
-    prices: Callable[[], grid.Prices] | None = None,
+    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = None
 ) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
     if spec is not None and spec.holding is not Holding.NEXT_OPEN:
