@@ -285,6 +285,20 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     return version
 
 
+#: The last line's grid prices, with the bars object and end they were made from: the five
+#: rules on one line and window share one making of them (pattern 26); other bars make them anew.
+_PRICED: list[tuple[Sequence[Bar], date, int, grid.Prices]] = []
+
+
+def _prices(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> grid.Prices:
+    """The grid's whole-step prices of `read`, made once per (bars object, end) at a time."""
+    if _PRICED and _PRICED[0][0] is bars and _PRICED[0][1:3] == (cell.end, len(bars)):
+        return _PRICED[0][3]
+    made = grid.prices(read)
+    _PRICED[:] = [(bars, cell.end, len(bars), made)]
+    return made
+
+
 def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
     """The rule a cell runs. A ratio row given its feed runs as its spec reads it, even
     where a Python port of the author's rule (one that needs the counts itself) shares the name.
@@ -295,12 +309,14 @@ def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
     return lambda: SpecRule(spec)
 
 
-def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> list[bool]:
+def _held(
+    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: grid.Prices | None = None
+) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
     if cell.strategy in STRATEGIES:
         with suppress(grid.TooClose):  #: floating point cannot call it: the desk's engine does
-            held: list[bool] = grid.held(cell.strategy, grid.prices(bars)).tolist()
+            held: list[bool] = grid.held(cell.strategy, prices or grid.prices(bars)).tolist()
             return held
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
@@ -323,11 +339,13 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
     return tuple(Trade(day, after.get(day)) for day in wanted if day >= cell.start)
 
 
-def _trades(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> tuple[Trade, ...]:
+def _trades(
+    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: grid.Prices | None = None
+) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
     if spec is not None and spec.holding is not Holding.NEXT_OPEN:
         return _nights(cell, bars)
-    held = _held(cell, bars, fed)
+    held = _held(cell, bars, fed, prices)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
     before = [False, *held[:-1]]
     turns = [bar.day for bar, now, was in zip(bars, held, before, strict=True) if now != was]
@@ -410,6 +428,7 @@ def run(
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
+    made = _prices(cell, bars, read) if feed is None and cell.strategy in STRATEGIES else None
     return Record(
-        _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None)
+        _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None, made)
     )
