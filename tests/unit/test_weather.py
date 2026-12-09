@@ -128,3 +128,19 @@ def test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_b
         ]
         assert rows["2024-02-27"][series] == ""  # no value that day: blank, never carried
     assert weather.record_market(tmp_path, tmp_path, "INDEX", lines) == 0
+
+
+def test_each_days_advances_and_declines_are_recorded_beside_its_breadth(tmp_path: Path) -> None:
+    _macro(tmp_path)
+    flat = [100 + n for n in range(49)]  # fifty days: the index's first trend reading is the last
+    lines = {
+        "INDEX": _bars(flat + [150]),
+        "UP": _bars(flat + [150]),
+        "DOWN": _bars(flat + [10]),
+        "SAME": _bars(flat + [flat[-1]]),
+        "NEW": _bars(flat + [1])[49:],  # no previous close that day: in neither
+    }
+    assert weather.record_market(tmp_path, tmp_path, "INDEX", lines) == 1
+    assert weather.record_market(tmp_path, tmp_path, "INDEX", lines) == 0
+    (row,) = map(json.loads, (tmp_path / "market.jsonl").read_text().splitlines())
+    assert (row["advances"], row["declines"]) == ("2", "1")
