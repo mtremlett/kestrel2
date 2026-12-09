@@ -124,8 +124,6 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path, go)
     first, _, rerun, _ = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
     taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
-    cut = trawl.board(book, made, register, kept, judging, lines[:1], taken)
-    assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
     said = trawl.board(book, made, register, kept, judging, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
@@ -159,6 +157,26 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
     assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
+
+
+def test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written(
+    tmp_path: Path,
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:2], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    trials.start(register)
+    died = lines[:1]
+    judging = trawl.judging(lambda _l: (), POUND)
+    said = trawl.board(book, made, register, tmp_path, judging, died, ())
+    assert said.startswith("trawl board: 0 winners, 4 refused, 2 faulted")  # the other line judged
+    board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    on = f"{died[0].symbol}.{died[0].venue}"
+    other = f"{lines[1].symbol}.{lines[1].venue}"
+    assert {r["line"] for r in board["refused"]} == {on, "ALL", other}
+    assert [r["reason"] for r in board["refused"] if r["line"] == on] == [
+        f"{trawl.FAULT}its worker died running it alone"
+    ] * len(ROWS)
 
 
 def _walked(v: Any) -> Walked[Any]:
