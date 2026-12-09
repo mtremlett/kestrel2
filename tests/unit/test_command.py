@@ -4,6 +4,7 @@ the day's pounds per dollar, with the archive and the Gateway played at their ow
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
@@ -140,19 +141,20 @@ def test_the_dollar_band_has_one_home_desk_lines() -> None:
     assert not hasattr(command_parts, "DOLLARS")
 
 
+def test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask() -> None:
+    for door in (command.rates, command._desk):
+        assert not [p for p in inspect.signature(door).parameters if "broker" in p]
+
+
 def test_the_pound_is_read_from_the_price_store_alone_the_broker_and_archive_never_asked(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     today = MON.date()
     monkeypatch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
-
-    def broker(*_: object) -> dict[Line, Answer]:
-        pytest.fail("the broker was asked")
-
     with bars.writing(tmp_path / keeper.HOT) as round_:
         round_.daily(command.POUND, [_flat(FRI, "1.25")])
     desk = tmp_path / "desk"
-    assert command.rates(tmp_path, today, broker) == {"GBP": 1, "USD": Decimal("0.8")}
+    assert command.rates(tmp_path, today) == {"GBP": 1, "USD": Decimal("0.8")}
     book.record_rates(desk, today, {"USD": Decimal("0.75")})  # a file's rate is not asked first
     assert command.rates(tmp_path, today)["USD"] == Decimal("0.8")
     rehearsal = desk / command.REHEARSALS / "20261122T180044"  # records deeper than the store

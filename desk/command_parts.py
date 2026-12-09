@@ -10,17 +10,16 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import keeper
-from desk.keeper import Broker
 from desk.lines import POUND as POUND
 from desk.paper import Account, Apart
 
 POUND_LOG = "pound.log"  #: the log the preflight reads
 
 
-def rates(home: Path, day: date, broker: Broker | None = None) -> dict[str, Decimal]:  # noqa: ARG001 - command._desk still passes it
+def rates(home: Path, day: date) -> dict[str, Decimal]:
     """A DAY'S POUNDS PER UNIT OF EACH CURRENCY: the dollar's from the one door for prices, the
     keeper's store in home (market_history.db, market_live.db), never the IBKR, the archive or a
-    file asked first; `broker` is no longer asked, and a pound not held fresh is a ValueError (the
+    file asked first; no broker is given, and a pound not held fresh is a ValueError (the
     preflight names it). Home is named, never guessed from the desk's records: a rehearsal's
     records sit deeper than the store (Sun 22 Nov 18:00 NO-GO)."""
     try:
