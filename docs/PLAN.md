@@ -1691,7 +1691,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       series: after every bar the grid holds what the desk's engine holds, or refuses with `TooClose`; never a third
       answer. A break found is fixed in `lab/grid.py` at its source. Gate, written first: the edge draw. Model: sonnet.
       {id: grid-parity-edge-series; files: lab/grid.py, tests/unit/test_lab_grid.py; check: tests/unit/test_lab_grid.py::test_on_flat_runs_and_huge_prices_the_grid_holds_what_the_desk_holds_or_refuses}
-- [ ] **The board reads a pass one way** (coordinator cards, Wed 9 Dec 08:4x; canon A2, no second code path): the board
+- [x] **The board reads a pass one way** (coordinator cards, Wed 9 Dec 08:4x; canon A2, no second code path): the board
       reads kept rows through the batch's door, never its private loader, and `trawl_board.surfaces`, which only a test
       calls (the trawl reads through `laid`), goes; that test keeps its name and reads through `laid`. Gate, written
       first: a kept cell reads back on the board exactly as the batch ran it. Model: sonnet.
