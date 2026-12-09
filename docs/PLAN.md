@@ -3078,7 +3078,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Met by #3339: `ladder_set_epon.GRID` (= `universe.RUSSELL`) is left out of `store`'s held lines, so EPON, its
       pre-flight and every set reading `store` see the lists EPON was judged ready on; grid-trawl-pass lifts it
       {id: rungs-epon-lines; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_epon.py::test_a_line_only_the_russell_list_holds_is_never_an_epon_cell}
-- [ ] **The eponymous strategies through the ladder first**, before any grid exploration:
+- [x] **The eponymous strategies through the ladder first**, before any grid exploration:
       the twenty-one published rules the old desk listed, ported one at a time as rules under
       the one template, each with its author's source, instrument, period and published
       figure written down, so that reproduction can run (the old desk's never did, for want
