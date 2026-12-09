@@ -326,6 +326,20 @@ def test_a_buy_goes_with_its_stop_and_the_line_is_left_under_one_stop_for_all_it
     assert "201: Order rejected" in str(broker.place(BUY_IT).reason) and sent[3] == CANCEL
 
 
+def test_a_buy_that_leaves_a_line_flat_rests_no_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    short, one = _account([_but(HELD, 14, "-1")]), _but(BOUGHT, 19, "1")
+    filled = _order("41", "BUY MKT", ID, "Filled", 0)[1]
+    did = [[DONE, ("102",)], [one, END]]
+    stream = [*_order("41", "BUY MKT", ID, "Submitted"), filled]
+    sent = _gateway(monkeypatch, [], short, stream, EMPTY, *did, EMPTY)
+    told = _paper(_ready(tmp_path)).place(replace(BUY_IT, quantity=1))
+    assert told.fills == (replace(FILL, quantity=1),)
+    # sent alone, as a sale is: no stop behind it, and none left resting on the flat line
+    assert sent == [b"", ACCOUNT, _msg({16: "BUY", 17: "1"}), *ASKED, ACCOUNT]
+
+
 def test_a_sale_takes_its_shares_off_the_stop_and_a_stop_not_settled_is_an_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
