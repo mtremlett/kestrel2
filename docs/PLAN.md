@@ -3261,7 +3261,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         STOCH_RSI_MEAN_REVERT, WILLIAMS_R_MEAN_REVERT and MFI_MEAN_REVERT. Gate: the seven rows parse and trade
         their cases
         {id: rungs-trawl-rows-revert; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; after: rungs-trawl-rows-macd-cci; check: tests/unit/test_lab_catalogue.py::test_his_mean_revert_rows_trade_their_cases}
-  - [ ] TRAWL, his anchored VWAP rows on daily bars: AVWAP_MEAN_REVERT anchored to the week and to the last swing high
+  - [x] TRAWL, his anchored VWAP rows on daily bars: AVWAP_MEAN_REVERT anchored to the week and to the last swing high
         and low, with a sell when the close is back at or over the VWAP and his distance 0.2% to 2% (tried at 0.2%, 1%
         and 2%). Gate: the rows parse and trade their cases.
         RE-CUT (coordinator, Wed 9 Dec 01:xx; two endings, the last RUNGS-20261208T154049 BLOCKED on `lab/rulebook.py`,
