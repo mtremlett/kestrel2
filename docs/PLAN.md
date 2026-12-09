@@ -519,14 +519,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       names FOMC on 31 Jul 2019 and 13 Dec 2023 and BoE on 1 Aug 2019 and 14 Dec 2023, and each of those years holds
       eight scheduled days a bank. Model: sonnet.
       {id: data-decision-days-2019; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_fed_and_boe_decision_days_are_known_from_2019}
-- [ ] **The market weather is recorded each day** (coordinator cards, Wed 9 Dec 10:4x; the weather box's 'Still to build:
+- [x] **The market weather is recorded each day** (coordinator cards, Wed 9 Dec 10:4x; the weather box's 'Still to build:
       the keeper calling record daily'; REG-07 reads it first): `weather.record` and `weather.record_market` exist and
       nothing calls them, so no reading of volatility, trend or breadth is ever kept. `python -m desk.weather HOME`
       reads the desk's lines through the one door (`bars.daily`), records each line's volatility and the US reference
       line's trend and breadth over them under HOME, and a second run the same day adds nothing; runner ops then
       schedule it. Gate, written first: two runs over a store of two lines keep each day once. Model: sonnet.
       {id: data-weather-recorded-daily; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_the_weather_command_records_each_lines_day_once_however_often_run}
-- [ ] **The unit rule has one home** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS DATA found, not fixed:
+- [x] **The unit rule has one home** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS DATA found, not fixed:
       '`backfill.in_currency` alias awaits `test_backfill.py`'): `backfill.in_currency` is a second name for
       `history.in_currency`, kept for one test. The test reads `history.in_currency` and the alias goes. Gate, written
       first: the backfill names no unit rule of its own. Model: haiku.
