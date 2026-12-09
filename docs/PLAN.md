@@ -1672,6 +1672,33 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
+- [ ] **A day's listings kept by two jobs at once never share one half-written file** (card writer, Wed 9 Dec 21:3x; R-PAPER-17, pattern 19):
+      `listing.kept` writes every job's answer to the one name `listings/<day>.tmp` before replacing the day's file, and five
+      jobs call it (the desk's step `running`, the day's check `clearance`, `history`, `history_write` and `keeper_live` each
+      minute), so two at once write over each other's half: one replaces the day's file with the other's rows, or fails. Root:
+      each writer's temporary file has a name of its own beside the day's file; the replace stays one (`test_file_replaces_never_rise`
+      unchanged). Gate, written first: with `listings/<day>.tmp` held by another writer (planted as a folder), `kept` still keeps
+      the day's listings and leaves that file as it was; the once-a-day and fewer-or-more-lines tests unchanged. Model: sonnet.
+      {id: paper-listings-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_two_writers_of_a_days_listings_never_share_one_half_written_file}
+- [ ] **A conformance leftover on a line the run no longer knows is named, never passed over** (card writer, Wed 9 Dec 21:3x; pattern 10, the silent failure):
+      `conformance_parts.settle` sells only the held lines `known()` lists, so a leftover share of a line since dropped from
+      LINES and REFERENCE is skipped with no word, the run trades beside it, and `_leave` then meets it at a bare `next(...)`,
+      a StopIteration that names nothing. Root: one lookup of a held symbol among `known()`, used by `settle` and `_leave`
+      alike, raises naming the symbol and its shares. Gate, written first: a conformance book holding 1 share of a symbol
+      outside `known()` makes `settle` raise naming it, nothing sent; a known leftover is still sold. Model: sonnet.
+      {id: paper-conformance-leftover-named; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_leftover_of_a_line_the_run_no_longer_knows_is_named_and_nothing_is_sent}
+- [ ] **The desk's record of what it did refuses a moment with no time zone, on entry** (card writer, Wed 9 Dec 21:3x; CANON B3 UTC inside, A2 validate once at the boundary):
+      `running_notes._note` writes whatever `now` it is given and `notes` reads each row's `at` back as written, so a moment
+      with no zone is kept and read without a word, and the told-once rule (ONCE, `n.at.date() == now.date()`) then compares a
+      wall clock with UTC. `messenger_parts.sound` already refuses a moment not in UTC for a message. `_note` refuses a `now`
+      not in UTC before writing, and `notes` raises on a row with no zone, naming the row. Gate, written first: `_note` given a
+      naive moment raises and leaves the record as it was; a record holding a naive row raises naming it. Model: sonnet.
+      {id: paper-notes-utc-only; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_moment_with_no_zone_is_refused_on_entry_and_never_kept}
+- [ ] **The rehearsal's window reads its hour from its one home** (card writer, Wed 9 Dec 21:3x; pattern 8, CANON A1.3): `trading_hours` types its
+      own `HOUR = timedelta(minutes=60)` beside `running_notes.HOUR`, the module it already imports VENUES from; its own goes and
+      no behaviour moves (a `refactor`, never a fix: the file holds two fixes in its last nine changes). Gate, written first:
+      `trading_hours.HOUR is running_notes.HOUR`, and the after-hours-past-midnight test unchanged. Model: haiku.
+      {id: paper-trading-hours-one-hour; files: desk/trading_hours.py, tests/unit/test_trading_hours.py; check: tests/unit/test_trading_hours.py::test_the_window_reads_its_hour_from_its_one_home}
 
 ## Phase 4 — the ladder
 
