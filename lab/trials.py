@@ -44,13 +44,11 @@ while that pair reaches LINK, so no chain of likenesses joins two strangers and 
 towards more looks, on purpose. A rule run the other way round is another look: its Sharpe is
 as likely to be the lucky best. The paper picks the number of clusters by a score blind to
 how alike the trials are: tried on fifty strangers it most often calls them two clusters, and
-it cannot answer on copies; the level fixed here answers both. (`lab/bets.py` clusters a
-book's lines the other way, by a chain and either sign, towards fewer bets: there the danger
-is a book called more spread than it is; here, a set called fewer looks than it took.) As in
-the paper, a cluster's returns are its trials' weighed by one over each one's variance, THE
-EFFECTIVE NUMBER OF TRIALS is the clusters, and THE SPREAD is the variance of the clusters'
-Sharpes, restated from a day to the picked trial's own trades (the paper's yearly variance
-over its trades a year).
+it cannot answer on copies; the level fixed here answers both: the danger here is a set
+called fewer looks than it took. As in the paper, a cluster's returns are its trials'
+weighed by one over each one's variance, THE EFFECTIVE NUMBER OF TRIALS is the clusters,
+and THE SPREAD is the variance of the clusters' Sharpes, restated from a day to the picked
+trial's own trades (the paper's yearly variance over its trades a year).
 
 THE PICK INSIDE A CLUSTER IS LUCK TOO. The paper judges a cluster's own returns; the desk
 judges the one trial picked, and the best of fifty near-copies stands above their cluster by
