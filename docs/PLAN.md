@@ -2001,7 +2001,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       nothing itself; every board row reads as before. Gate, written first: judging one surface asks `plateau.choose`
       once, and its winner is unchanged. Model: haiku.
       {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
-- [ ] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
+- [x] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
       speed-up, pattern 26, the same input re-made per caller): `cell._held` (lab/cell.py:303) calls `grid.prices(bars)`
       for each of the five on the same line and window, and `prices` turns every bar's high, low and close into exact
       whole steps: measured 24 ms on 5,000 bars against about 2 ms for each rule's `grid.held`, so five cells on one line
