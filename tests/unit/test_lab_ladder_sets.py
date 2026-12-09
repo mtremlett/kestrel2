@@ -232,6 +232,19 @@ def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path:
     assert said.count("against trend's") == 3
 
 
+def test_set_var_enters_no_quarry_rows_variants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B6, one family per question: a ranged QUARRY row (`ladder_epon.QUARRY`) is never VAR's."""
+    published, old = [s for s in rulebook.specs().values() if s.ranges][:2]
+    quarry = replace(old, source=f"{ladder_epon.QUARRY} the old desk's family")
+    monkeypatch.setattr(rulebook, "specs", lambda *_: {s.name: s for s in (published, quarry)})
+    made = len(variants.variants(published))
+    assert ladder_set_var.entered(tmp_path).startswith(f"SET VAR: {made} variants entered, {made}")
+    register = tmp_path / "ladder" / "VAR.trials.jsonl"
+    assert trials.count(register, ladder_set_var.VAR.question) == made
+
+
 def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -262,7 +275,9 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     assert "SET SCALP: stub\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
-    made = variants.family(rulebook.specs())  #: every ranged row's variants, each a trial
+    quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
+    published = {n: s for n, s in rulebook.specs().items() if not s.source.startswith(quarry)}
+    made = variants.family(published)  #: every ranged published row's variants, each a trial
     assert len(made) > 12 and len({v.spec.name for v in made}) == len(made)
     for _ in range(2):  #: entered again, counted once
         assert ladder.door(env, ["variants"]) == 0  #: VAR's own results, never EPON's
