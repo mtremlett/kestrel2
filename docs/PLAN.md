@@ -2651,6 +2651,22 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
       so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
       {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; after: runner-writers-row; check: drives:drive_writerswait.py}
+- [ ] **The trawl runs round the clock, its job never held by its own run condition** (his ask, 29 Nov 18:3x; re-cut of runner-trawl-pass-job, BLOCKED red on drive_gates and drive_train): one `Job("trawl", ("-m", "lab.trawl", "standard", <DATA/grid/store>, <DATA/trawl>, <DATA>), "lab/trawl.py", EVERY_DAY, every=60, low=True)` line in `daily.py`
+      with no `needs=` word (lab/trawl.py takes its preset as a positional choice, so a needs word is never in its text and `has_command` holds the job back, which is the likely drive_gates red); drive_gates gains `ok("trawl runs on main", "trawl" not in gated)`;
+      before the change run drive_train on master: if it is red there it is not this box's block, and the ending says so instead of ending BLOCKED; subtract a line in daily.py first (the ratchet). Its drive fails first on a planted finished pass with no successor started a minute later
+      {id: runner-trawl-round-the-clock; files: runner:daily.py, drives:drive_gates.py, drives:drive_trawlround.py; check: drives:drive_trawlround.py}
+- [ ] **Each lane keeps five cards ahead, never only refilled at none** (CLAUDE.md FLOW 'Cards ahead: 5 startable per lane'; O407): `actors.cards` starts the card writer when a lane's READY list in `governor.VERDICT` has
+      fewer than 5 boxes for 10 minutes, not only when it is empty (its key `short:<lane>` replaces `zero:<lane>`), and the prompt says how many are wanted (5 minus READY); the AGAIN and LOOK spacing is unchanged; subtract first (the ratchet).
+      Its drive plants a lane with 2 READY for 10 minutes and fails while no writer starts; 5 READY starts none
+      {id: runner-five-ahead; files: runner:actors.py, drives:drive_fiveahead.py; check: drives:drive_fiveahead.py}
+- [ ] **The train's alarm also goes when merges are slow at the median** (CLAUDE.md FLOW 'Merges flow: median handed to landed 20 minutes'): `goals`'s broken 'train' goal today fires only on a PR waiting over 30 minutes;
+      it also fires when the median minutes from 'handed' to '#n landed' over the last 24 h (runner.log's own words, `SAID`) is over 20, its words naming the median and the three slowest PRs; one home for the 20 (a named constant beside CARD).
+      Its drive plants a day of landings with a 25-minute median and fails while the goal is unbroken; a 15-minute median leaves it unbroken
+      {id: runner-merge-median; files: runner:goals.py, drives:drive_mergemedian.py; check: drives:drive_mergemedian.py}
+- [ ] **A held box says what lifts it, never 'held on :'** (pattern 10, fail loudly; the 9 Dec 13:1x card stock read 'runner-writers (held on : set aside ...)'): `governor.box_why` writes a hold with an empty `on` list as
+      'held: <why>' and never leaves a blank after 'on'; a hold that waits for its card to change on main says so in the same words the stock line uses; `hourly.REFUSED`'s 'held on' match still counts it (read it as 'held').
+      Its drive plants a set-aside hold with no `on` and fails while the stock line holds 'held on :'
+      {id: runner-hold-words; files: runner:governor.py, drives:drive_holdwords.py; check: drives:drive_holdwords.py}
 
 ## The requirements
 
