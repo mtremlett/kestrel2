@@ -313,11 +313,12 @@ def test_a_process_apart_from_the_desk_reads_the_account_less_the_desks_holdings
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     desks, mine = (replace(AAPL_STOP, client=str(paper.DESK + n)) for n in (0, 1))
-    account = Account((SMGB, replace(SMGB, symbol="XYZ")), (desks, mine))
+    zoos = replace(AAPL_STOP, client=str(paper.ZOO_CLIENT))  # the zoo's stop: the desk's side too
+    account = Account((SMGB, replace(SMGB, symbol="XYZ")), (desks, mine, zoos))
     monkeypatch.setattr(paper, "dial", lambda _talk: account)
     assert paper.read(paper.Door(paper.DESK)) == account  # every other door sees the whole
     apart = paper.Door(paper.DESK + 1, paper.Apart(frozenset({SMGB.name})))
-    assert paper.read(apart) == Account((replace(SMGB, symbol="XYZ"),), (mine,))
+    assert paper.read(apart) == Account((replace(SMGB, symbol="XYZ"),), (mine,))  # 7 Dec, VHYG
     assert paper.whole(apart) == account
 
 

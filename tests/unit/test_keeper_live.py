@@ -76,3 +76,74 @@ def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holde
         assert keeper_live.roll(hot).startswith("roll: 1 bars")
         assert time.monotonic() - began < bars.WAIT
         second.rollback()
+
+
+def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp(
+    tmp_path: Path,
+) -> None:
+    """Of 95 lines in session the first STREAMS (90) are streamed, the five left counted; each
+    one's trades build its ended one-minute bars; the forming minute's trades are asked again the
+    next round from the newest kept bar's end, never lost; a trade out of session (in the
+    evening's auction and before the open, from the first ask's EPOCH) is never kept as a bar;
+    New York's last minute, with no auction to wait in, is kept STRAGGLE after its close."""
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, 2, 30, tzinfo=UTC)
+    lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(95)]
+    at, asked = now.replace(second=0) - timedelta(minutes=2), []
+    trades = [(-62880, 99), (-7230, 99), (20, 7), (0, 5), (40, 4), (60, 6), (130, 9)]  # 10:02 forms
+
+    def stream(one: Line, since: datetime) -> tuple[keeper_live.Quote, ...]:
+        asked.append((one.symbol, since))
+        if one.symbol == "S1":
+            raise ValueError("420 pacing violation")
+        tape = ((at + timedelta(seconds=s), Decimal(p), 10) for s, p in trades)
+        return tuple(quote for quote in tape if quote[0] >= since)
+
+    words, streams, refusals = keeper_live.streamed_round(hot, lines, now, stream)
+    assert (streams, refusals, len(asked)) == (90, 1, 90) and "1 pacing refusals" in words
+    assert "5 in session not streamed" in words
+    trades += [(170, 11), (190, 3)]  # the stream's next trades: 10:02:50, and 10:03:10 forming
+    keeper_live.streamed_round(hot, lines, now + timedelta(minutes=1), stream)
+    kept = bars.timed(hot, lines[0], "1m", at - timedelta(days=1), now + timedelta(minutes=1))
+    assert asked[90] == ("S0", at + timedelta(minutes=2))
+    assert [(int(b.open), int(b.high), int(b.low), int(b.close), b.volume) for b in kept] == [
+        (5, 7, 4, 4, 30),
+        (6, 6, 6, 6, 10),
+        (9, 11, 9, 11, 20),
+    ]
+    assert keeper.pace(5, 100, refusals) == 50
+    us, close = Line("US1", "US", "USD", 1), datetime(2026, 11, 17, 21, tzinfo=UTC)
+    trades[:] = [(39570, 40)]  # 20:59:30, New York's last minute
+    for wait, held in ((keeper_live.STRAGGLE - timedelta(seconds=1), 0), (keeper_live.STRAGGLE, 1)):
+        keeper_live.streamed_round(hot, [us], close + wait, stream)
+        assert len(bars.timed(hot, us, "1m", close - timedelta(hours=1), close)) == held
+
+
+def test_the_roll_copies_from_the_oldest_day_the_long_database_lacks(tmp_path: Path) -> None:
+    """#3602 dropped two bars: one written 59 days back after the last roll (the daily audit) and
+    a filled recent hole. The days the long database lacks are the days the writer marked since the
+    last roll; `--roll` copies from the oldest of them, never from 1970: both bars reach the long
+    database, and a day untouched since the last roll is never read again."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    line, long = Line("BBB", "LSE", "GBP", 1), bars.files(tmp_path / keeper.HOT)[bars.DAILY]
+    hole, back, step = now - timedelta(days=1), now - timedelta(days=59), timedelta(minutes=5)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [Five(at, price, price, price, price, 1) for at in (now, hole + step)])
+    assert keeper_live.roll(hot).startswith("roll: 2 bars")
+    with closing(sqlite3.connect(long)) as gone, gone:  # the long one loses an untouched day's bar
+        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(now),))
+    with bars.writing(hot, Source.BACKFILL) as kept:  # the hole filled, the audit's old bar
+        kept.five(line, [Five(at, price, price, price, price, 1) for at in (hole, back)])
+    assert keeper_live.roll(hot).startswith("roll: 2 bars")
+    held = [b.start for b in bars.five(long, line, back, now + timedelta(1))]
+    assert held == [back, hole, hole + step]  # `now`'s day was never read again
+    assert keeper_live.roll(hot).startswith("roll: 0 bars")
+    hot.unlink()  # the short database made again, the long one's stamps kept: none is met again
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [Five(now, price, price, price, price, 1)])
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")
+    with closing(sqlite3.connect(hot)) as old, old:  # a short database made before its marks
+        old.execute("DROP TABLE changed")
+    with closing(sqlite3.connect(long)) as gone, gone:  # and a long one made before them
+        gone.execute("DELETE FROM bar WHERE at = ?", (bars._seconds(now),))
+        gone.execute("DROP TABLE rolled")
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")  # each day it holds marked once

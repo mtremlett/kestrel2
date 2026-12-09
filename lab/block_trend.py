@@ -16,6 +16,7 @@ from lab.block_oscillators import RsiReader
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
 _LEVEL = Param(int, 1, 99)  #: an RSI level: his RSI_MOMENTUM_EMA buys on crossing 45 to 60
+_OFF = Param(Decimal, 0, 50)  #: per cent off the average: his EMA_DISTANCE_REVERT 0.5 to 1.5
 
 
 class _Cross(Block):
@@ -72,23 +73,42 @@ class StackBroken(Stack):
         super().__init__(a, b, c, broken=True)
 
 
-class CloseOverEma(Block):
-    """Fires on a close over its `n`-bar exponential average, this bar's included."""
+class _TrueRange:
+    """Wilder's `n`-bar average of the true range: each bar's high less its low, or further
+    from the close before; None until its first `n` bars are seen."""
 
     def __init__(self, n: int) -> None:
-        self._ema = _Exponential(n)
+        self._range = _Wilder(n)
+        self._last: Decimal | None = None
+
+    def add(self, bar: Bar) -> Decimal | None:
+        """Takes in the bar; the average true range, this bar's included."""
+        spread = bar.high - bar.low
+        if self._last is not None:
+            spread = max(spread, abs(bar.high - self._last), abs(bar.low - self._last))
+        self._last = bar.close
+        return self._range.add(spread)
+
+
+class CloseOverEma(Block):
+    """Fires on a close over its `n`-bar exponential average plus `mult` of Wilder's `atr`-bar
+    average true range, this bar's included, not before both are seeded: Keltner's upper band
+    as it is drawn today; at `mult` 0, the average itself. A close on the band is not over."""
+
+    def __init__(self, n: int, atr: int = 1, mult: Decimal = ZERO) -> None:
+        self._ema, self._range, self._mult = _Exponential(n), _TrueRange(atr), mult
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        ema = self._ema.add(bar.close)
-        return ema is not None and bar.close > ema
+        ema, width = self._ema.add(bar.close), self._range.add(bar)
+        return ema is not None and width is not None and bar.close > ema + self._mult * width
 
 
 class CloseOffEma(Block):
     """Fires on a close more than `pct` per cent under its `n`-bar exponential average, this
     bar's included: the close's distance from its average, in per cent, past `pct` below it."""
 
-    def __init__(self, n: int, pct: int) -> None:
+    def __init__(self, n: int, pct: Decimal) -> None:
         self._ema, self._pct = _Exponential(n), pct
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
@@ -219,7 +239,9 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
         "ema_stack_broken": Spot(Kind.EXIT, StackBroken, {"a": days, "b": days, "c": days}),
         "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
-        "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": pct}),
+        "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": _OFF}),
+        #: his EMA_DISTANCE_REVERT's sell: the close back over the average its buy measured from
+        "close_back_over_ema": Spot(Kind.EXIT, CloseOverEma, {"n": days}),
         "close_under_ema_stop": Spot(Kind.STOP, CloseUnderEma, {"n": days}),
         "close_reclaims_ema": Spot(Kind.ENTRY, CloseReclaimsEma, {"n": days, "fast": days}),
         "rsi_cross_over": Spot(Kind.ENTRY, RsiCrossOver, {"n": days, "pct": _LEVEL}),
@@ -229,6 +251,9 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
         "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
         "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
+        "close_over_keltner_atr": Spot(
+            Kind.ENTRY, CloseOverEma, {"n": days, "atr": days, "mult": _MULT}
+        ),
         "supertrend_up": Spot(Kind.ENTRY, SupertrendUp, {"n": days, "mult": _MULT}),
         "supertrend_down": Spot(Kind.EXIT, SupertrendDown, {"n": days, "mult": _MULT}),
     }

@@ -4,6 +4,7 @@ auto-tune, each cell kept by its code and its bars, and only what changed run ag
 from __future__ import annotations
 
 import itertools
+import json
 import os
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from desk import strategy, venues
 from desk.bars import Source
 from desk.lines import STAMP_DUTY, Line
 from desk.store import Bar
-from lab import batch, cell, sweep, universe
+from lab import batch, cell, rulebook, sweep, trials, tune, universe
 
 DAY = date(2026, 11, 13)
 START = DAY - timedelta(200)
@@ -196,6 +197,24 @@ def test_a_week_is_pass_after_pass_and_its_log_shows_how_long_without_stopping(
     assert late == {"error": "TimeoutExpired: ended at its limit of 0:00:00.001000"}
 
 
+def test_unbroken_reads_seven_days_from_the_weeks_journal(tmp_path: Path) -> None:
+    def journal(*hours: int) -> None:  # one ten-minute pass at each hour, as the job writes
+        rows = [
+            {"started": (SATURDAY + timedelta(hours=h)).isoformat(), "ran": 1, "kept": 0,
+             "ended": (SATURDAY + timedelta(hours=h, minutes=10)).isoformat()}
+            for h in hours
+        ]  # fmt: skip
+        text = "".join(json.dumps(row) + chr(10) for row in rows)
+        (tmp_path / sweep.WEEK).write_text(text, encoding="utf-8")
+
+    journal(*range(7 * 24))  # a pass an hour for seven days: first start to last end
+    assert sweep.unbroken(tmp_path) == timedelta(days=6, hours=23, minutes=10)
+    journal(
+        *range(100), *range(102, 168)
+    )  # an hour missed breaks it: the longer part, the first, stands
+    assert sweep.unbroken(tmp_path) == timedelta(hours=99, minutes=10)
+
+
 def test_held_is_every_ticker_the_store_has_bars_for_the_list_or_not(tmp_path: Path) -> None:
     other = Line("ZZZZ", "LSE", "GBP", 1, STAMP_DUTY)
     root = tmp_path / "store"
@@ -216,10 +235,31 @@ def test_each_strategy_is_judged_on_its_declared_universe_and_the_transfer_study
     mine = strategy.STRATEGIES["trend_50_200"].declared.universe[0]
     assert len(sweep.declared()) == len(set(sweep.declared()))
     assert mine in sweep.declared() and BOEING not in sweep.declared()
-    names = [c.strategy for c in sweep.cells(mine, START, DAY)]
-    assert names == [*strategy.STRATEGIES, *strategy.VARIANTS]
+    names = [c.strategy for c in sweep.cells(mine, START, DAY)]  # a line he holds: the book after
+    assert names[: EACH + len(strategy.VARIANTS)] == [*strategy.STRATEGIES, *strategy.VARIANTS]
     assert sweep.cells(BOEING, START, DAY) == ()  # declared by none: no verdict is made there
     assert len(sweep.cells(BOEING, START, DAY, transfer=True)) == EACH
+
+
+def test_a_pass_runs_each_held_line_by_every_daily_rule_entered_as_a_trial_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ibit = next(line for line in universe.WATCHLIST if line.symbol == "IBIT")  # no rule declares it
+    kept, real = tmp_path / "kept", tune.run
+    _keep(tmp_path / "store", ibit)
+    book = [c.strategy for c in rulebook.held_cells(START, DAY) if c.line == ibit]
+
+    def tuned(*args: Any) -> Any:  # the auto-tune starts its workers: no cell has run yet
+        assert trials.count(kept / sweep.TRIALS, sweep.HIS_ASKED) == len(book) > EACH
+        assert not sweep.journal(kept, ibit).exists()
+        return real(*args)
+
+    monkeypatch.setattr(tune, "run", tuned)
+    done = _pass(tmp_path, (ibit,), transfer=False)
+    rows = {row["cell"][0]: row for row in batch.rows(sweep.journal(kept, ibit))}
+    assert ibit in sweep.declared() and set(rows) >= set(book) and done.cells == len(rows)
+    assert ibit not in rulebook.rule("connors_double_7").declared.universe  # not its line
+    assert "error" not in rows["connors_double_7"], "run on his line all the same"
 
 
 def test_a_variants_held_positions_are_the_desks_decisions_at_its_settings(

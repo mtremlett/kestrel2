@@ -27,7 +27,7 @@ from lab.fast_parts import DATED, Fire, _top
 from lab.fast_parts import FIRES as _PARTS
 from lab.fast_sequential import buy_countdown, sell_setup
 from lab.fast_trend import TABLE as _TREND
-from lab.fast_vwap import under_high_vwap, under_low_vwap, under_vwap, under_week_vwap
+from lab.fast_vwap import VWAP_FIRES
 from lab.grid import (
     DESK,
     EXACT,
@@ -92,7 +92,6 @@ FIRES: Mapping[str, Fire] = {
     **_PARTS,
     "ratio_over_average": _PARTS["close_over_average"],  #: on ratio bars
     "every_close": _PARTS["no_filter"],  #: the entry that buys every close
-    "after_one_night": _PARTS["no_filter"],  #: the exit that sells the bar after
     "trend_template": _trend_template,
     "turtle_soup": _turtle_soup,
     "td_buy_countdown": buy_countdown,
@@ -116,11 +115,8 @@ def _highest_high_on_volume(p: Prices, volumes: Floats, days: Floats, params: Pa
 #: The blocks that need the bars' volumes and days (ordinals) as well as their prices, by name.
 VOLUMED: Mapping[str, Callable[[Prices, Floats, Floats, Params], Bools]] = {
     "highest_high_on_volume": _highest_high_on_volume,
-    "under_vwap": under_vwap,
     "over_daily_ema": over_daily_ema,
-    "under_avwap_week": under_week_vwap,
-    "under_avwap_low": under_low_vwap,
-    "under_avwap_high": under_high_vwap,
+    **VWAP_FIRES,  #: the VWAP family, its own table in lab.fast_vwap
     **OSCILLATOR_VOLUMED,
 }
 

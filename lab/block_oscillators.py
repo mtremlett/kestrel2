@@ -13,7 +13,7 @@ from functools import partial
 
 from desk.store import Bar
 from desk.strategy import ZERO
-from lab.block_base import Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 
 
 class _Beyond(Block):
@@ -62,6 +62,21 @@ class Cci(_Beyond):
         n = len(self._values)
         spread = sum((abs(n * t - total) for t in self._values), ZERO)
         return bool(spread) and 200 * n * gap > 3 * self._level * spread
+
+
+class CciCrossOver(Cci):
+    """Fires on the bar Lambert's `n`-bar CCI goes over `level`, having been read and not over
+    it on the bar before (a window with no deviation reads not over): his CCI_TREND's buy."""
+
+    def __init__(self, n: int, level: int) -> None:
+        super().__init__(n, level, over=True)
+        self._was: bool | None = None
+
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        read = len(self._values) == self._values.maxlen
+        was, self._was = self._was, super().see(bar, holding)
+        return read and was is False and self._was
 
 
 class ZScore(_Beyond):
@@ -312,17 +327,22 @@ class Mfi(Block):
         return bool(moved) and (gap > 0 if self._over else gap < 0)
 
 
-_DAYS, _LEVEL, _Z = Param(int, 2, 400), Param(int, 0, 300), Param(Decimal, 0, 4)
+_LEVEL, _Z = Param(int, 0, 300), Param(Decimal, 0, 4)
 _UNDER, _OVER = Param(int, 1, 50), Param(int, 50, 99)
 #: The family's blocks by name, spread into `lab.blocks.BLOCKS` once.
 OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
-    "cci_under": Spot(Kind.ENTRY, partial(Cci, over=False), {"n": _DAYS, "level": _LEVEL}),
-    "cci_over": Spot(Kind.EXIT, partial(Cci, over=True), {"n": _DAYS, "level": _LEVEL}),
-    "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": _DAYS, "z": _Z}),
-    "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": _DAYS, "z": _Z}),
-    "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": _DAYS, "pct": _OVER}),
-    "stoch_rsi_under": Spot(Kind.ENTRY, partial(StochRsi, over=False), {"n": _DAYS, "pct": _UNDER}),
-    "stoch_rsi_over": Spot(Kind.EXIT, partial(StochRsi, over=True), {"n": _DAYS, "pct": _OVER}),
-    "mfi_under": Spot(Kind.ENTRY, partial(Mfi, over=False), {"n": _DAYS, "pct": _UNDER}),
-    "mfi_over": Spot(Kind.EXIT, partial(Mfi, over=True), {"n": _DAYS, "pct": _OVER}),
+    "cci_under": Spot(Kind.ENTRY, partial(Cci, over=False), {"n": DAYS_RANGE, "level": _LEVEL}),
+    "cci_over": Spot(Kind.EXIT, partial(Cci, over=True), {"n": DAYS_RANGE, "level": _LEVEL}),
+    "cci_cross_over": Spot(Kind.ENTRY, CciCrossOver, {"n": DAYS_RANGE, "level": _LEVEL}),
+    "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": DAYS_RANGE, "z": _Z}),
+    "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": DAYS_RANGE, "z": _Z}),
+    "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": DAYS_RANGE, "pct": _OVER}),
+    "stoch_rsi_under": Spot(
+        Kind.ENTRY, partial(StochRsi, over=False), {"n": DAYS_RANGE, "pct": _UNDER}
+    ),
+    "stoch_rsi_over": Spot(
+        Kind.EXIT, partial(StochRsi, over=True), {"n": DAYS_RANGE, "pct": _OVER}
+    ),
+    "mfi_under": Spot(Kind.ENTRY, partial(Mfi, over=False), {"n": DAYS_RANGE, "pct": _UNDER}),
+    "mfi_over": Spot(Kind.EXIT, partial(Mfi, over=True), {"n": DAYS_RANGE, "pct": _OVER}),
 }

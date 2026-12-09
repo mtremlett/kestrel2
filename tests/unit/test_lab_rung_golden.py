@@ -37,8 +37,8 @@ GOLDEN = [
             "cpcv": (
                 "PASS",
                 "58 trades in 6 stretches, 3 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 15, lost out-of-sample in 0 of those, a probability of "
-                "overfitting of 0.00; chosen in all and lost in none asked",
+                "chosen in-sample in 15, lost out-of-sample in 0 of those, a stretch "
+                "consistency of 1.00; chosen in all and lost in none asked",
             ),
             "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
             "fit": (
@@ -114,8 +114,8 @@ GOLDEN = [
             "cpcv": (
                 "FAIL",
                 "92 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 9, lost out-of-sample in 6 of those, a probability of "
-                "overfitting of 0.67; chosen in all and lost in none asked",
+                "chosen in-sample in 9, lost out-of-sample in 6 of those, a stretch "
+                "consistency of 0.33; chosen in all and lost in none asked",
             ),
             "fit": ("FAIL", "the first rung did not pass it, so no running rule is set beside it"),
             "first": (
@@ -127,7 +127,7 @@ GOLDEN = [
             "liquidity": ("FAIL", "the first rung did not pass it, so its volume is not read"),
             "regimes": (
                 "FAIL",
-                "first window FAIL, second FAIL, cut at 2018-06-08; both must pass",
+                "first window FAIL, second DOUBT, cut at 2018-06-08; both must pass",
             ),
         },
     ),
@@ -156,8 +156,8 @@ BASKET = (
         "cpcv": (
             "PASS",
             "148 trades in 6 stretches, 10 purged at the cuts; of 15 splits with 2 held out, "
-            "chosen in-sample in 15, lost out-of-sample in 0 of those, a probability of "
-            "overfitting of 0.00; chosen in all and lost in none asked",
+            "chosen in-sample in 15, lost out-of-sample in 0 of those, a stretch "
+            "consistency of 1.00; chosen in all and lost in none asked",
         ),
         "retail": (
             "PASS",

@@ -27,12 +27,14 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
+    ladder_set_lev,
     ladder_set_var,
     ladder_sets,
     ladder_survivors,
     ladder_table,
     market,
     members,
+    reproduce,
     rulebook,
     scalping,
     transfer,
@@ -76,16 +78,32 @@ def test_the_real_lists_trade_a_leaver_only_up_to_its_leaving() -> None:
 
 
 def _door(
-    home: Path, answers: list[str], monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...] = ()
+    home: Path,
+    answers: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    argv: tuple[str, ...] = (),
+    met: bool = True,
 ) -> int:
-    """The command, given argv, after set EPON's cells each hold one folds answer."""
+    """The command, given argv, after set EPON's cells each hold one folds answer, its known
+    answer reproduced (`met`) or missed (`test_lab_reproduce` makes it from planted bars)."""
     rows = [
         {"cell": ["r", f"L{i}"], "rungs": {"folds": [a, "no years"]}} for i, a in enumerate(answers)
     ]
     (home / "ladder").mkdir(parents=True)
     (home / "ladder" / "EPON.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
+    monkeypatch.setattr(ladder_table, "known", lambda _: ("NOT PUBLISHED: missed", met))
     return ladder.door({"KESTREL2_DATA": str(home)}, argv)
+
+
+def test_set_lev_holds_inverse_leveraged_lines() -> None:
+    def fund(symbol: str, factor: int) -> Line:
+        return Line(symbol, "US", "USD", abs(factor), stated=factor, cited=factor, source="page")
+
+    lines = (STAYS, fund("UP3", 3), fund("DN3", -3), fund("DN2", -2), fund("SH1", -1))
+    held = ladder_set_lev.leveraged(lines)
+    #: long and inverse alike; a plain or a 1x inverse fund is no leveraged line
+    assert [(line.symbol, line.inverse) for line in held] == [("UP3", 0), ("DN3", 1), ("DN2", 1)]
 
 
 def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end_green(
@@ -95,33 +113,47 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     assert _door(tmp_path / "b", ["FAIL"] * 3, monkeypatch) == 0
     assert "FAULT" not in capsys.readouterr().out
+    assert _door(tmp_path / "m", ["FAIL"] * 3, monkeypatch, met=False) == 1  #: known answer missed
+    assert "NOT PUBLISHED: missed" in capsys.readouterr().out
     for i, own in enumerate(("intraday", "scalping")):  #: a set with its own table: EPON unread
         assert _door(tmp_path / f"c{i}", ["FAULT"] * 3, monkeypatch, (own,)) == 0
         assert "FAULT" not in capsys.readouterr().out
 
 
-def test_a_basket_row_carries_the_market_its_lines_venue_is_set_beside(
-    monkeypatch: pytest.MonkeyPatch,
+def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from test_lab_ladder import EDGE, ISF, VUSA, _door
+    from test_lab_ladder import AAPL, EDGE, ISF, VUSA, _door
 
-    from lab import basket
-    from lab.cell import Cell
+    from desk import lines
+    from lab import basket, weather
 
-    seen: list[basket.Against | None] = []
-    row = basket.row
+    traded = tuple(x for x in LINES if x not in lines.REFERENCE)
+    for bound in (lines, ladder_table, ladder_set_epon):  #: SPY moved out of LINES for this box
+        monkeypatch.setattr(bound, "LINES", traded, raising=False)  #: the cell's own: its box's
+    spy = next(x for x in lines.REFERENCE if x.symbol == "SPY")  #: held only as a reference
+    seen, asked = list[basket.Against | None](), list[Line]()
+    row, pounds = basket.row, {bar.day: Decimal("0.8") for bar in EDGE}
 
-    def spy(*a: Any) -> Any:
+    def spied(*a: Any) -> Any:
         seen.append(a[5])
         return row(*a)
 
-    monkeypatch.setattr(basket, "row", spy)
-    todo = [Cell("breakout_20_10", VUSA, START, END)]
-    door = _door({VUSA: EDGE, ISF: EDGE})
-    ladder_table.baskets(door, {}, todo, ["breakout_20_10"], ladder_set_epon.EPON)
-    (against,) = seen
-    assert against is not None
-    assert (against.line, against.bars, against.rates) == (ISF, EDGE, {})
+    def read(one: Line) -> tuple[Bar, ...]:
+        asked.append(one)
+        return ()
+
+    monkeypatch.setattr(basket, "row", spied)
+    for line, beside in ((VUSA, ISF), (AAPL, spy)):  #: each basket beside its venue's market
+        todo = [Cell("breakout_20_10", line, START, END)]
+        door = _door({line: EDGE, beside: EDGE})
+        ladder_table.baskets(door, pounds, todo, ["breakout_20_10"], ladder_set_epon.EPON)
+        against = seen.pop()
+        assert against is not None
+        assert (against.line, against.bars, against.rates) == (beside, EDGE, pounds)
+    monkeypatch.setattr(weather, "contest", lambda *_: ())
+    ladder_set_epon.weather_line(tmp_path, read, [])
+    assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
 def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
@@ -238,12 +270,13 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     with pytest.raises(SystemExit, match="lab.transfer"):  #: set 2 before its study: refused
         ladder_sets.main(env, ["transfer"], door, lambda: noon)
     scored = [transfer.Row(r, None, (), "X on US", None, a) for r, a in TRANSFERRED]
-    page = transfer.report(transfer.Study(tuple(scored), 0, 0), 2)[1]
+    page = transfer.dated(*transfer.report(transfer.Study(tuple(scored), 0, 0), 2), noon)[1]
     (tmp_path / transfer.FOLDER).mkdir(parents=True)
     (study := tmp_path / transfer.FOLDER / f"{transfer.NAME}.json").write_text(json.dumps(page))
     for _ in range(2):  #: set 2 told once, its counts and its table said
         assert ladder_sets.main(env, ["transfer"], door, lambda: noon) == 0
-    assert len(phone) == 3 and phone[-1].startswith("set TRANSFER (PRE-REVIEW): 2 lines, 4 scores")
+    assert len(phone) == 3 and phone[-1].startswith("set TRANSFER (PRE-REVIEW, made ")
+    assert "2 lines, 4 scores" in phone[-1]
     assert (
         "SET TRANSFER: 3 rules, 1 scored PASS on a line, none goes forward (PRE-REVIEW"
         in (phone[-1])
@@ -357,19 +390,30 @@ def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     return tuple(out)
 
 
-def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(tmp_path: Path) -> None:
+def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The EPON canary (premortem, 29 Nov: 5.2% of sampled cells FAULT): every EPON rule on a
     London line and its market, ISF, which begins 200 days after it, with Raschke's rule still
     holding at the window's end (marked at its last close, never sold), faults on no cell and
-    publishes. LAD-09 stands: every rule trades in each of its five folds, or its cell FAULTs."""
+    publishes behind its known answer, a planted figure on a line of its own (SPY's fifteen
+    years are no fixture). LAD-09 stands: every rule trades in each of its five folds, or its
+    cell FAULTs."""
     from test_lab_ladder import ISF, VUSA, _door
+    from test_lab_reproduce import AT_CLOSE, _bars, _figure
 
+    sgln = next(line for line in LINES if line.symbol == "SGLN")
+    known = replace(_figure(reproduce.Fill.CLOSE, *AT_CLOSE), line=sgln)
+    monkeypatch.setattr(reproduce, "FIGURES", (*reproduce.FIGURES, known))
+    monkeypatch.setattr(reproduce, "KNOWN", known.strategy)
     book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
     never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
     assert never.trades[-1].sold is None
-    said = ladder_set_epon.epon(tmp_path, _door(book), {}, [VUSA, ISF], go=ladder.run)
+    door = _door(book | {sgln: _bars()})  #: the known answer's line, never a cell of the set
+    said = ladder_set_epon.epon(tmp_path, door, {}, [VUSA, ISF], go=ladder.run)
     table = (tmp_path / "ladder" / "sets" / "EPON.md").read_text("utf-8")
-    assert "42 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
+    assert "40 cells" in said and "FAULT 0;" in said and "NOT PUBLISHED" not in said + table
+    assert "- reproduced: the author's result, a planted author" in table
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 

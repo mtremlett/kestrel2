@@ -1,15 +1,34 @@
 """The trawl's pass: every setting is counted as a trial before the first cell is run."""
 
+import json
 import os
+import sqlite3
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
+from test_lab_plateau import _verdict
+from test_lab_rung import POUND, _walk, line_of
 
 from desk.lines import Line
-from lab import presets, rulebook, trawl, trials, tune
+from lab import (
+    batch,
+    cell,
+    ladder_set_trawl,
+    members,
+    presets,
+    rulebook,
+    sweep,
+    trawl,
+    trials,
+    tune,
+)
+from lab.folds import Fold, Walked
+from lab.ladder_set_trawl import BOARD, TRIALS
+from lab.presets import Preset
 from lab.universe import UNIVERSE
 
 WINDOW = (date(2020, 1, 1), date(2020, 12, 31))
@@ -57,3 +76,86 @@ def test_a_pass_reports_cells_per_second_and_its_eta(tmp_path: Path) -> None:
     assert first == again == "trawl quick: 10/36000 cells, 1.00 cells/s, 10.0 h left"
     assert second == "trawl quick: 50/36000 cells, 1.00 cells/s, 10.0 h left"
     assert trawl.hours_left(0, 100, 5.0) is None
+
+
+def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> None:
+    book = {
+        r: rulebook.specs()[r] for r in ("kell_breakout", "zweig_breadth_thrust")
+    }  #: unpublished
+    lines, register, kept = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS, tmp_path / "quick"
+    earns = _walk(7, 0.012)
+    window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
+    made = trawl.plan(book, Preset.QUICK, lines, *window).cells
+    trials.start(register)
+
+    def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
+        for line, cells in made.items():  # as the workers keep them; ISF's second setting fails
+            sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+            batch.run(cells, read, sweep.journal(kept, line))
+        failed = {"cell": batch.row(made[lines[1]][1]), "error": "no bar"}
+        with sweep.journal(kept, lines[1]).open("a", encoding="utf-8") as journal:
+            journal.write(json.dumps(failed) + "\n")
+        return done
+
+    done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+    trawl.run(book, Preset.QUICK, lines, window, register, tmp_path, tmp_path, go)
+    first, _, rerun = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
+    taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
+    cut = trawl.board(book, made, register, kept, judging, lines[:1], taken)
+    assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
+    said = trawl.board(book, made, register, kept, judging, (), taken)
+    board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
+    assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
+        ("VUSA.LSE", "worst fold THIN,"), ("VUSA.LSE", "the first rung c"),
+        ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c")]  # fmt: skip
+    assert said == "trawl board: 0 winners, 4 refused, 0 faulted, 1 cells failed"
+
+    for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
+        broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
+        said = trawl.board(book, made, register, kept, (first, broke, rerun), (), taken)
+        assert said == "trawl board: 0 winners, 3 refused, 1 faulted, 1 cells failed"
+    once = first(cell.run(made[lines[0]][4], earns))
+    again = rerun(once)
+    assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
+    later = (window[0], window[1] + timedelta(1))  # a pass over a later end, its trials entered
+    trawl.run(book, Preset.QUICK, lines, later, register, tmp_path, tmp_path, lambda *_: done)
+
+    def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
+        return _verdict("0.02", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
+
+    crowned = (passes, lambda v: Walked((Fold(v, v),)), lambda v: v)
+    said = trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"})  # VUSA's untaken
+    assert (
+        said.startswith("trawl board: 0 winners")
+        and trawl.UNTAKEN in (tmp_path / BOARD).read_text()
+    )
+    trawl.board(book, made, register, kept, crowned, (), taken)
+    won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
+    assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
+    assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
+
+
+def _raise(error: Exception, _: object) -> NoReturn:
+    raise error
+
+
+def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}  #: two rows the first rung judges
+    lines, register = UNIVERSE[:2], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    judging, read, rows = trawl.judging(lambda _line: (), POUND), list[Path](), batch.rows
+    trials.start(register)
+
+    def counted(journal: Path) -> list[dict[str, Any]]:
+        read.append(journal)
+        return rows(journal)
+
+    monkeypatch.setattr(batch, "rows", counted)
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert len(read) == len(lines) and said.startswith("trawl board: 0 winners, 4 refused")
+    monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert said == "trawl board: 0 winners, 0 refused, 4 faulted, 0 cells failed"

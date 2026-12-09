@@ -5,7 +5,7 @@ move, and only then."""
 
 from __future__ import annotations
 
-import ast
+import os
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -285,21 +285,32 @@ def test_a_rungs_key_ignores_the_modules_that_run_it_and_moves_with_those_that_j
     assert cell.rungs(tmp_path)["lab.ladder"] != before, "a judge changed"
 
 
-def test_the_code_versions_read_each_file_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    """R-GRID-7: loading took 9.4 minutes on a busy PC, as each rung's version parsed the lab again
-    (5,822 parses of about 80 files). The versions are unchanged; each file is parsed once."""
-    parsed: list[str] = []
-    real = ast.parse
+def test_the_code_version_reads_an_unchanged_file_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-GRID-7: loading took 9.4 minutes as each rung's version parsed the lab again; O352: each
+    `ladder.run` read and parsed its 141 files again, 1.6 to 2 s a run. Each file is read once
+    while its size and modified time stand; an edited one is read again."""
+    files = {"lab/__init__.py": "", "lab/cell.py": "", "lab/cost.py": "C = 1"}
+    _tree(tmp_path, files | {"lab/ladder.py": "from lab import cell, cost", "lab/luck.py": ""})
+    old = 1_700_000_000_000_000_000  #: older than one tick of the file system's clock
+    for path in tmp_path.rglob("*.py"):
+        os.utime(path, ns=(old, old))
+    read: list[str] = []
+    real = Path.read_bytes
 
-    def counting(source: str | bytes, filename: str = "<unknown>", *more: Any, **named: Any) -> Any:
-        parsed.extend(
-            [filename] if filename.endswith(".py") else []
-        )  # pytest's own reports parse too
-        return real(source, filename, *more, **named)
+    def counting(path: Path) -> bytes:
+        read.append(path.name)
+        return real(path)
 
-    monkeypatch.setattr(ast, "parse", counting)
-    assert cell.rungs() == cell.RUNGS
-    assert len(parsed) == len(set(parsed)), f"{len(parsed)} parses of {len(set(parsed))} files"
+    monkeypatch.setattr(Path, "read_bytes", counting)
+    before = cell.rungs(tmp_path)["lab.ladder"]
+    assert len(read) == len(set(read)), f"{len(read)} reads of {len(set(read))} files"
+    read.clear()
+    assert cell.rungs(tmp_path)["lab.ladder"] == before and cell.code_version(tmp_path)
+    assert read == [], "an unchanged file read again"
+    _tree(tmp_path, {"lab/cost.py": "C = 2"})  #: the same size, a newer time
+    assert cell.rungs(tmp_path)["lab.ladder"] != before and set(read) == {"cost.py"}
 
 
 def test_an_overnight_rule_is_flat_at_every_close_so_each_buy_is_one_night(

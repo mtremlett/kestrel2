@@ -5,13 +5,17 @@ table, which `lab.fast` spreads into its one list of firings."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
+from decimal import Decimal
 
 import numpy as np
 
+from desk.store import Bar
+from lab.block_trend import SupertrendDown, SupertrendUp
 from lab.fast_bands import Params
 from lab.fast_oscillators import _rsi_over
 from lab.fast_parts import Fire, _ema, _under_ema
-from lab.grid import Bools, Floats, Prices, _carried, _late, _sure, _wilder
+from lab.grid import MARGIN, Bools, Floats, Prices, _carried, _late, _sure, _wilder
 
 
 def _gap(p: Prices, n: int, slow: int) -> Floats:
@@ -71,10 +75,11 @@ def close_over_ema(p: Prices, params: Params) -> Bools:
 
 def close_off_ema(p: Prices, params: Params) -> Bools:
     """Whether the close is more than `pct` per cent under its `n`-bar exponential average:
-    100 times the average less the close, against `pct` times the average."""
-    n, pct = int(params["n"]), int(params["pct"])
+    100 times the average less the close, against `pct` times the average, both times `pct`'s
+    denominator, so half per cents compare whole."""
+    n, (top, bottom) = int(params["n"]), Decimal(params["pct"]).as_integer_ratio()
     close, mean = p.close[n - 1 :], _ema(p.close, n)
-    left, right = 100 * (mean - close), pct * mean
+    left, right = 100 * bottom * (mean - close), top * mean
     return _late(n - 1, _sure(p, left - right, left + right, np.inf) > 0, len(p.close))
 
 
@@ -125,33 +130,73 @@ def adx_over(p: Prices, params: Params) -> Bools:
     return _late(2 * n - 1, _sure(p, adx - pct, adx + pct, np.inf) > 0, len(p.close))
 
 
-def _supertrend(p: Prices, params: Params) -> tuple[Floats, Floats]:
-    """Each close from bar `n` against the day before's upper and lower bands of Seban's
-    Supertrend at `n` days and `mult` average true ranges, carried as the desk carries them
-    (`lab.grid`'s rule at 10 and 3), each sign sure: over the upper, and over the lower."""
-    n, mult = int(params["n"]), float(params["mult"])
+def _true_range(p: Prices) -> Floats:
+    """Each bar's true range: its own high less its low, or further from the close before."""
     high, low, close = p.high, p.low, p.close
     spread = high - low
     gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
     spread[1:] = np.maximum(spread[1:], gap)
-    width, middle = _wilder(spread, n), (high[n - 1 :] + low[n - 1 :]) / 2
+    return spread
+
+
+def close_over_keltner_atr(p: Prices, params: Params) -> Bools:
+    """Whether the close is over its `n`-bar exponential average plus `mult` of Wilder's
+    `atr`-bar average true range, bar by bar, from the bar that seeds both."""
+    n, atr, mult = int(params["n"]), int(params["atr"]), float(params["mult"])
+    first = max(n, atr) - 1
+    band = (
+        _ema(p.close, n)[first - n + 1 :] + mult * _wilder(_true_range(p), atr)[first - atr + 1 :]
+    )
+    close = p.close[first:]
+    return _late(first, _sure(p, close - band, close + band, np.inf) > 0, len(p.close))
+
+
+def _supertrend(p: Prices, params: Params) -> tuple[Bools, Bools]:
+    """Whether each close from bar `n` is over the day before's upper band of Seban's Supertrend
+    at `n` days and `mult` average true ranges, and under its lower, carried as the desk carries
+    them (`lab.grid`'s rule at 10 and 3), each sign sure. A close too near a band to call is
+    called by the blocks' own bands while the prices are whole, and refused (TooClose) if not."""
+    n, mult = int(params["n"]), float(params["mult"])
+    high, low, close = p.high, p.low, p.close
+    width, middle = _wilder(_true_range(p), n), (high[n - 1 :] + low[n - 1 :]) / 2
     upper = _carried(middle + mult * width, close[n - 1 :])
     lower = -_carried(mult * width - middle, -close[n - 1 :])
-    for band in (upper, lower):  #: whether each was carried, a close against its own day's
-        _sure(p, close[n - 1 : -1] - band[:-1], p.largest[n - 1 : -1], np.inf)
-    after, largest = close[n:], p.largest[n:]
-    over = _sure(p, after - upper[:-1], largest, np.inf)
-    return over, _sure(p, after - lower[:-1], largest, np.inf)
+    #: whether each band was carried (a close against its own day's), then each close against
+    #: the day before's bands
+    before, after, largest = close[n - 1 : -1], close[n:], p.largest[n:]
+    sides = [(before - band[:-1], p.largest[n - 1 : -1]) for band in (upper, lower)]
+    sides += [(after - band[:-1], largest) for band in (upper, lower)]
+    if p.whole and any((np.abs(side) < MARGIN * size).any() for side, size in sides):
+        return _exact_supertrend(p, n, Decimal(params["mult"]))
+    over, under = (_sure(p, side, size, np.inf) for side, size in sides[2:])
+    for side, size in sides[:2]:
+        _sure(p, side, size, np.inf)
+    total = len(close)
+    return _late(n, over > 0, total), _late(n, under < 0, total)
+
+
+def _exact_supertrend(p: Prices, n: int, mult: Decimal) -> tuple[Bools, Bools]:
+    """The Supertrend blocks' own firings on whole prices: the desk's 28 digits, which a power
+    of ten (the prices' last decimal place) leaves unchanged. The blocks read no day or volume."""
+    up, down = SupertrendUp(n, mult), SupertrendDown(n, mult)
+    columns = (p.high.tolist(), p.low.tolist(), p.close.tolist())
+    fired: list[tuple[bool, bool]] = []
+    for h, lo, c in zip(*columns, strict=True):
+        close = Decimal(int(c))
+        bar = Bar(date.min, close, Decimal(int(h)), Decimal(int(lo)), close, 0)
+        fired.append((up.see(bar, False), down.see(bar, False)))
+    over, under = np.array(fired, dtype=np.bool_).reshape(-1, 2).T
+    return over, under
 
 
 def supertrend_up(p: Prices, params: Params) -> Bools:
     """Whether the close is over the day before's upper Supertrend band, bar by bar."""
-    return _late(int(params["n"]), _supertrend(p, params)[0] > 0, len(p.close))
+    return _supertrend(p, params)[0]
 
 
 def supertrend_down(p: Prices, params: Params) -> Bools:
     """Whether the close is under the day before's lower Supertrend band, bar by bar."""
-    return _late(int(params["n"]), _supertrend(p, params)[1] < 0, len(p.close))
+    return _supertrend(p, params)[1]
 
 
 #: The family's firings by name, spread into `lab.fast.FIRES`.
@@ -162,6 +207,7 @@ TABLE: Mapping[str, Fire] = {
     "ema_stack_broken": ema_stack_broken,
     "close_over_ema": close_over_ema,
     "close_off_ema": close_off_ema,
+    "close_back_over_ema": close_over_ema,  #: the sell of his EMA_DISTANCE_REVERT
     "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
     "close_reclaims_ema": close_reclaims_ema,
     "rsi_cross_over": rsi_cross_over,
@@ -170,6 +216,7 @@ TABLE: Mapping[str, Fire] = {
     "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
     "macd_under_zero": ema_cross_under,
     "adx_over": adx_over,
+    "close_over_keltner_atr": close_over_keltner_atr,
     "supertrend_up": supertrend_up,
     "supertrend_down": supertrend_down,
 }

@@ -102,11 +102,13 @@ def rows(journal: Path) -> list[dict[str, Any]]:
 
 
 def _resume(journal: Path) -> tuple[Kept, dict[tuple[str, ...], dict[str, Any]], int]:
-    """The journal's records by key, each cell's last outcome there, and the journal's length
+    """The journal's records the loaded code can reuse by key (one under other code never
+    matches, so it is never built), each cell's last outcome there, and the journal's length
     up to a line a stop cut short."""
     whole = _whole(journal)
     kept = [json.loads(line) for line in whole.splitlines()]
-    found = {(*r["cell"], r["code"], r["data"]): _load(r) for r in kept if "error" not in r}
+    reusable = (r for r in kept if r["code"] == cell.LOADED and "error" not in r)
+    found = {(*r["cell"], r["code"], r["data"]): _load(r) for r in reusable}
     return found, {tuple(r["cell"]): r for r in kept}, len(whole)
 
 

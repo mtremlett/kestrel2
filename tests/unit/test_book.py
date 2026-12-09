@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, book_parts2, halt, orders
+from desk import book, book_fills, book_parts, book_parts2, day, halt, orders
 from desk.broker import Broker, Crash, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -90,8 +90,9 @@ def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: 
     (tmp_path / book.LEDGER).write_text(
         ",".join(book.COLUMNS) + "\nX,o,A,-1,5,2025-11-10\n", "utf-8"
     )
-    with pytest.raises(ValueError, match="A"):
-        book.positions(tmp_path)
+    #: a line sold short is held at none, never a ValueError that stops every line (8 Dec, MSTR):
+    #: its shortfall kept in the sum, for the day to name and park that line alone (day.short)
+    assert (book.positions(tmp_path), book.summed(tmp_path)) == ({}, {"A": -1})
 
 
 def test_the_ledger_is_opened_once_until_it_is_written_never_twice_a_call(
@@ -161,7 +162,7 @@ def test_the_zoo_side_reads_the_fills_once_a_buy_never_once_a_line(
         asked.append(1)
         return real(root)
 
-    monkeypatch.setattr(book, "fills", counted)
+    monkeypatch.setattr(book_fills, "fills", counted)
     mine = book.side(tmp_path, dict.fromkeys(names, 1), "d-rule-2")
     assert len(mine) == 150 and len(asked) == 1, f"{len(asked)} reads of the fills, not one"
 
@@ -420,8 +421,8 @@ def test_every_entry_of_the_brokers_is_the_books_own_shares_or_it_is_named(
 def test_the_round_trips_and_interest_carried_on_each_day_are_those_summed_afresh(
     tmp_path: Path,
 ) -> None:
-    """THE SUMS CARRIED ON (book._summed): asked each day, as SimCity asks, the round trips and
-    the interest taken on from the day before are those summed from nothing, to the last digit,
+    """THE SUMS CARRIED ON (book_fills._summed): asked each day, as SimCity asks, the round trips
+    and the interest taken on from the day before are those summed from nothing, to the last digit,
     through a fill learned late, dated days back, and a fill corrected in place."""
     days = [MON + timedelta(days=n) for n in range(40) if (MON + timedelta(days=n)).weekday() < 5]
     fill = partial(Fill, symbol="A", price=Decimal(50))
@@ -438,7 +439,7 @@ def test_the_round_trips_and_interest_carried_on_each_day_are_those_summed_afres
         book._record(tmp_path, made)
         for sums in (carried, afresh):
             if sums is afresh:
-                book._SUMS.clear()
+                book_fills._SUMS.clear()
             asked = book.interest(tmp_path, SIX, Decimal(90_000), Decimal("0.04"), first, on)
             sums.append((asked, book.round_trips(tmp_path, SIX)))
     assert carried == afresh and carried[-1][1], "a sum carried on is not the sum afresh"
@@ -522,7 +523,7 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
         read.append(1)
         return fills(root)
 
-    monkeypatch.setattr(book, "fills", counted)
+    monkeypatch.setattr(book_fills, "fills", counted)
     one = [
         book.interest(tmp_path, (share, dollar), Decimal(3650), Decimal("0.1"), d, d) for d in span
     ]
@@ -594,6 +595,20 @@ def test_a_fill_the_broker_reports_and_the_send_path_never_recorded_is_booked_by
     assert _send(tmp_path, broker, "o-3", n=1).filled == 1, "the next send is not refused"
 
 
+def test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles(
+    tmp_path: Path,
+) -> None:
+    """7 Dec (O366): book and broker both held 25 VHYG, the desk's stop 24 and the zoo's 1, yet
+    the book was 'not the broker's' on VHYG and the day published no profit."""
+    vhyg = Line("VHYG", "LSE", "GBP", 1)
+    broker = Pretend({vhyg: (_bar(MON, 49),)}, {})
+    broker.open(MON)
+    for name, n in (("20251110-s-VHYG", 24), ("20251110-zoo_x-VHYG", 1)):
+        broker.place(Order(name, vhyg, n, *map(Decimal, (50, 1, 45))))
+    assert [dict(side) for side in broker.sides()] == [{"VHYG": 24}, {"VHYG": 1}], "two sides"
+    assert book.reconcile(tmp_path, broker) == ()
+
+
 def test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book(tmp_path: Path) -> None:
     """7 Dec, SimCity world 35: a fill booked on a day with no kept rate refused every later day."""
     broker = Pretend(WEEK, {})
@@ -629,16 +644,29 @@ class _Gapped:
         return ()
 
 
+def _into(told: list[str], *words: str) -> None:
+    told.extend(words)
+
+
+def _stood_down(root: Path, stub: Broker, tell: Callable[..., None]) -> None:
+    day._stand_down(root, {line: () for line in SIX}, stub, Settings(Decimal(1000)), tell)
+
+
+@pytest.mark.parametrize("caller", ["collect", "stand_down"])
 @pytest.mark.parametrize(("price", "stands_down"), [(45, False), (44, True)])
-def test_a_stop_filled_past_its_level_beyond_the_gap_loss_stands_the_desk_down_at_collect(
-    tmp_path: Path, price: int, stands_down: bool
+def test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller(
+    tmp_path: Path, caller: str, price: int, stands_down: bool
 ) -> None:
     buy = Fill("1.1.01", "o-1", "A", 10, Decimal(50), MON)
     sale = Fill("2.1.01", "o-1-stop", "A", -10, Decimal(price), TUE)  #: limit 5% of 1,000 = 50
     told: list[str] = []
     book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
     stub: Broker = _Gapped(buy, sale)  # type: ignore[assignment]  # a stub broker
-    book.collect(tmp_path, stub, SIX, Settings(Decimal(1000)), lambda *w: told.extend(w))
+    tell = partial(_into, told)
+    if caller == "collect":
+        book.collect(tmp_path, stub, SIX, Settings(Decimal(1000)), tell)
+    else:
+        _stood_down(tmp_path, stub, tell)
     assert bool(halt.in_force(tmp_path)) is stands_down and bool(told) is stands_down
 
 
@@ -682,3 +710,13 @@ def test_a_holding_another_book_owns_beside_the_desk_is_not_a_difference(tmp_pat
     broker.inject("F", 2)  #: nobody's book
     assert book.reckon(tmp_path, broker)[1] == ("E", "F")
     assert book.reckon(tmp_path, broker, None, {"E": 7})[1] == ("F",), "only the stranger"
+
+
+def test_the_books_fills_live_in_their_own_module() -> None:
+    """THE BOOK SPLIT (money-split-day-book): whose each fill is, the shares held, a day's dealing,
+    the round trips, their stories and the interest are made in desk.book_fills alone, and the
+    book gives its callers the very same ones, so the send path's file has room to grow."""
+    sums: tuple[Any, ...] = (book.Side, book.side, book.holders, book.positions, book.dealt)
+    sums += (book.RoundTrip, book.round_trips, book.told, book.interest, book._rate_owed)
+    assert {made.__module__ for made in sums} == {"desk.book_fills"}
+    assert all(getattr(book_fills, made.__name__) is made for made in sums)

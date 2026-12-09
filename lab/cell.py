@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
+import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -108,19 +110,52 @@ class Record:
     trades: tuple[Trade, ...]
 
 
-def _file(root: Path, name: str) -> str | None:
+#: what one walk of the tree saw in each folder under its root: its files and its folders
+Listed = dict[str, tuple[set[str], set[str]]]
+
+
+def _listed(root: Path, folder: str, listed: Listed) -> tuple[set[str], set[str]]:
+    """The files and folders in a folder under root, each folder listed once a walk (O352)."""
+    if folder not in listed:
+        parent, _, leaf = folder.rpartition("/")
+        entries = (
+            list(os.scandir(root / folder))
+            if not folder or leaf in _listed(root, parent, listed)[1]
+            else []
+        )
+        listed[folder] = (
+            {entry.name for entry in entries if entry.is_file()},
+            {entry.name for entry in entries if entry.is_dir()},
+        )
+    return listed[folder]
+
+
+def _file(root: Path, name: str, listed: Listed | None = None) -> str | None:
     """The file under root that the dotted module name is loaded from, if it is one."""
     parts = name.split(".")
     for candidate in ("/".join(parts) + "/__init__.py", "/".join(parts) + ".py"):
-        if (root / candidate).is_file():
+        folder, _, leaf = candidate.rpartition("/")
+        if leaf in _listed(root, folder, {} if listed is None else listed)[0]:
             return candidate
     return None
 
 
-def _imports(root: Path, path: str) -> set[str]:
-    """Every file under root that the file at path imports, its packages included."""
-    names: set[str] = set()
-    for node in ast.walk(ast.parse((root / path).read_bytes(), path)):
+#: each file read, by its path: its size and modified time then, its text, the names it imports
+_SEEN: dict[Path, tuple[tuple[int, int], bytes, frozenset[str]]] = {}
+RACY_NS = 2_000_000_000  #: a file younger than this may change again within its time's tick
+
+
+def _read(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
+    """The file's text, a Windows line ending not a change, and the dotted names it imports, read
+    again only when its size or modified time moves. A file modified within RACY_NS is read every
+    time: an edit inside one tick of the file system's clock keeps both (O352)."""
+    file = root / path
+    stat = file.stat()
+    stamp = (stat.st_size, stat.st_mtime_ns)
+    if (seen := _SEEN.get(file)) is not None and seen[0] == stamp:
+        return seen[1], seen[2]
+    text, names = file.read_bytes(), set[str]()
+    for node in ast.walk(ast.parse(text, path)):
         if isinstance(node, ast.ImportFrom):
             if node.level:
                 raise ValueError(f"{path}: a relative import the code version cannot follow")
@@ -128,24 +163,29 @@ def _imports(root: Path, path: str) -> set[str]:
             names |= {module} | {f"{module}.{alias.name}" for alias in node.names}
         elif isinstance(node, ast.Import):
             names |= {alias.name for alias in node.names}
-    return set().union(*(_files(root, name) for name in names))
+    read = (text.replace(b"\r\n", b"\n"), frozenset(names))
+    if time.time_ns() - stat.st_mtime_ns > RACY_NS:
+        _SEEN[file] = (stamp, *read)
+    return read
 
 
-def _files(root: Path, name: str) -> set[str]:
+def _files(root: Path, name: str, listed: Listed | None = None) -> set[str]:
     """The files under root loaded to import the dotted name: its packages', and its own."""
     parts = name.split(".")
-    found = {_file(root, ".".join(parts[:n])) for n in range(1, len(parts) + 1)}
+    found = {_file(root, ".".join(parts[:n]), listed) for n in range(1, len(parts) + 1)}
     return {f for f in found if f is not None}
 
 
 def _closure(root: Path, graph: dict[str, set[str]], start: set[str], out: set[str]) -> set[str]:
     """The files reachable from start through the graph, never entering a file in `out`."""
     seen, waiting = set(), set(start)
+    listed: Listed = {}
     while waiting:
         path = waiting.pop()
         seen.add(path)
         if path not in graph:
-            graph[path] = _imports(root, path)
+            names = _read(root, path)[1]
+            graph[path] = set().union(*(_files(root, name, listed) for name in names))
         waiting |= graph[path] - seen - out
     return seen
 
@@ -175,10 +215,11 @@ def reached(
 def code_version(
     root: Path = ROOT, module: str = CELL, graph: dict[str, set[str]] | None = None
 ) -> str:
-    """sha256 of the text of every file reached; a Windows line ending is not a change."""
+    """sha256 of the text of every file reached; a Windows line ending is not a change. A file
+    whose size and modified time stand is not read again: an unchanged tree costs milliseconds."""
     digest = hashlib.sha256()
     for path in reached(root, module, graph):
-        digest.update((root / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+        digest.update(_read(root, path)[0] + b"\0")
     return digest.hexdigest()
 
 

@@ -31,9 +31,10 @@ def _trading(stops: Mapping[str, T], market: Archive, on: date) -> dict[str, T]:
 def _through(life: _Life, on: date) -> bool:
     """A held line opens below its resting stop: the stop sells at the open, not at its level,
     and the day's record counts the loss beyond the stop. False when no stop rests on a line
-    that trades today: still owed."""
+    that trades today: the day is lived plain, and the gap still owed."""
     stops = _trading(life.pretend.resting_stops(), life.market, on)
     if not stops:
+        life.live(on)  #: a holiday of the stopped lines is still a session to record
         return False
     symbol, (shares, level) = next(iter(stops.items()))
     start = pennies(level * BELOW)

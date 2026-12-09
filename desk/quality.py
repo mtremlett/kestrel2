@@ -15,19 +15,20 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
 from desk.bars import Source
 from desk.gateway import Known
+from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
-from desk.store import AGREE, Bar, Refused
+from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
 
 
@@ -47,9 +48,13 @@ def _through(line: Line, now: datetime) -> date:
     )
 
 
-def audit(path: Path, line: Line, now: datetime) -> list[str]:
-    """What is red about one line's daily bars as of now: its gaps, then each un-noted fault
-    the store's checks find on a day that is not itself a gap. A session closed by now counts."""
+Answered = Container[tuple[str, date]]  #: (symbol, day) holes every source answered empty
+
+
+def audit(path: Path, line: Line, now: datetime, answered: Answered = frozenset()) -> list[str]:
+    """What is red about one line's daily bars as of now: its gaps (but those every source
+    answered empty), then each un-noted fault the store's checks find on a day that is not
+    itself a gap. A session closed by now counts."""
     today, held = now.date(), backfill._held(path, line)
     if not held:
         return [f"{line.symbol}: holds no daily bar"]
@@ -59,15 +64,47 @@ def audit(path: Path, line: Line, now: datetime) -> list[str]:
         for f in cleaned(line, held, _through(line, now), today)[1]
         if not f.noted and f.day not in gaps
     ]
-    red = [f"{line.symbol}: {len(gaps)} sessions missing, the first {gaps[0]}"] if gaps else []
+    open_ = [day for day in gaps if (line.symbol, day) not in answered]
+    red = [f"{line.symbol}: {len(open_)} sessions missing, the first {open_[0]}"] if open_ else []
     return red + [f"{line.symbol}: {f.what}" for f in found]
 
 
-def gaps(path: Path, lines: Iterable[Line], today: date) -> list[tuple[Line, date]]:
-    """Every gap of every line, for the filler."""
+def gaps(
+    path: Path, lines: Iterable[Line], today: date, answered: Answered = frozenset()
+) -> list[tuple[Line, date]]:
+    """Every gap of every line, for the filler, but those every source answered empty."""
     return [
-        (line, day) for line in lines for day in _missing(line, backfill._held(path, line), today)
+        (line, day)
+        for line in lines
+        for day in _missing(line, backfill._held(path, line), today)
+        if (line.symbol, day) not in answered
     ]
+
+
+def named(path: Path, lines: Iterable[Line], today: date, kept: dict[tuple[str, date], str]) -> str:
+    """The holes still missing that every source answered empty, a line's once: how many, the
+    first, and when and of which sources it was asked; never red (O231 (4))."""
+    held = [(line, gaps(path, [line], today)) for line in lines]
+    found = [(line, [day for _, day in got if (line.symbol, day) in kept]) for line, got in held]
+    said = [
+        f"{line.symbol} {len(days)} sessions, the first {days[0]}, {kept[(line.symbol, days[0])]}"
+        for line, days in found
+        if days
+    ]
+    return f"; answered empty: {'; '.join(said)}" if said else ""
+
+
+NONE_HELD = (  #: `bars.rolled_day`'s words for holding no five-minute bar; reworded, they stay red
+    Refused("no five-minute bar was ever kept for the line"),
+    Refused("no five-minute bar held for the day"),
+)
+
+
+def _built(path: Path, line: Line, day: date) -> Answer:
+    """The day's bar built from the five-minute bars held for it: holding none is an empty
+    answer of the rollup, as an archive's with no bar is; any other refusal stays a refusal."""
+    got = bars.rolled_day(path, line, day)
+    return () if got in NONE_HELD else got
 
 
 def rolled(path: Path, line: Line, today: date) -> tuple[int, list[str]]:
@@ -276,35 +313,40 @@ def _pulled(line: Line, span: str) -> bool:
     )
 
 
+def _wants(why: str | None) -> bool:
+    """Whether a cell asks a pull: a gap or a stale span; a hole or a fault is not a pull's."""
+    return why is not None and kind(why) in ("gap", "stale")
+
+
+def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Timed | Five]) -> None:
+    """A pull's bars of one span written through the one writer under their source."""
+    with bars.writing(path, source) as opened:
+        if span == "5m":
+            opened.five(
+                line, [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got]
+            )
+        else:
+            opened.timed(line, span, cast(Sequence[Timed], got))  # only 5m comes as Five
+
+
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
-    pulls in order, the broker first and the free archives behind it, the first answer written
-    through the one writer under its own source; a fresh cell asks
-    nothing. What was written, in words."""
+    pulls in their rank, the broker first and the free archives behind it, each answer written
+    through the one writer under its own source until the cell is fresh: a feed that refuses
+    or answers behind is replaced by the next. A fresh cell asks nothing. What was written."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
-            if not _pulled(line, span):
-                continue
-            why = cell(path, line, span, now)
-            if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
+            if not _pulled(line, span) or not _wants(cell(path, line, span, now)):
                 continue
             for source, pull in pulls:
                 got = pull(line, span)
                 if isinstance(got, Refused) or not got:
                     continue
-                with bars.writing(path, source) as opened:
-                    if span == "5m":
-                        opened.five(
-                            line,
-                            [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got],
-                        )
-                    else:
-                        opened.timed(
-                            line, span, cast(Sequence[Timed], got)
-                        )  # only 5m comes as Five
+                _write(path, source, line, span, got)
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
-                break
+                if not _wants(cell(path, line, span, now)):
+                    break
     return wrote
 
 
@@ -323,11 +365,14 @@ def monitor(
     fill_cells(path, every, pulls, now)
     asks: backfill.Asks = (
         *backfill.ordered(broker, archived, local),
-        (Source.ROLLUP_5M, partial(bars.rolled_day, path)),
+        (Source.ROLLUP_5M, partial(_built, path)),
     )
-    wrote, named = backfill.fill(path, gaps(path, every, today), asks, today)
+    sources = [source for source, _ in asks]
+    asked = gaps(path, every, today, backfill.answered(path, sources, today))
+    wrote, unfilled = backfill.fill(path, asked, asks, today)
+    kept = backfill.answered(path, sources, today)
     built = [rolled(path, line, today) for line in every]
-    red = [why for line in every for why in audit(path, line, now)]
+    red = [why for line in every for why in audit(path, line, now, kept)]
     red += [why for _, faults in built for why in faults]
     red += [why for line in every for why in thin(path, line, today)]
     red += [why for line in every for why in volumes(path, line, today)]
@@ -338,9 +383,10 @@ def monitor(
     if not within:
         red.append(f"parked lines exceed {coverage.PARKED_CAP:.0%} of the lines")
     said = f"{len(wrote)} bars backfilled, {sum(n for n, _ in built)} rolled up, {score}"
+    told = named(path, every, today, kept)
     if not red:
-        return f"quality: green, {len(every)} lines, {said}"
-    return f"quality: RED, {said}; {'; '.join(red)}; unfilled {len(named)}"
+        return f"quality: green, {len(every)} lines, {said}{told}"
+    return f"quality: RED, {said}; {'; '.join(red)}; unfilled {len(unfilled)}{told}"
 
 
 def register(path: Path, lines: Iterable[Line]) -> tuple[str, list[str]]:
@@ -512,20 +558,65 @@ def silent_since(state: Path, broker: Known, now: datetime) -> datetime | None:
     return datetime.fromisoformat(held) if held else now
 
 
+class Emptied(NamedTuple):
+    """A venue whose five-minute round kept no line: since when, and the broker's words."""
+
+    since: datetime
+    venue: str
+    why: str
+
+
+ROUND = re.compile(r"(\w+): five-minute round: (\d+) of \d+ lines kept")
+BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
+FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
+
+
+def emptied(home: Path, now: datetime) -> Emptied | None:
+    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
+    such venue if several), and when its run of empty rounds began; None when every venue's newest
+    round kept lines or none ran within FRESH. The day's file is streamed whole, so the run's start
+    is never cut by a window; a round line in words it cannot read is a fault."""
+    days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
+    state: dict[str, tuple[datetime, int, str, datetime]] = {}  # newest round and its run's start
+    for row in days[0].open(encoding="utf-8") if days else []:
+        try:
+            call = json.loads(row)
+        except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
+            continue
+        at = datetime.fromisoformat(call["at"])
+        for words in (w for w in call["done"] if "five-minute round" in w):
+            if (m := ROUND.match(words)) is None:
+                raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
+            why = BROKER_WORDS.search(words)
+            run = state[m[1]][3] if m[1] in state and not int(m[2]) and not state[m[1]][1] else at
+            state[m[1]] = (at, int(m[2]), why[1] if why else words, run)
+    found = [
+        Emptied(run, venue, said)
+        for venue, (at, kept, said, run) in state.items()
+        if not kept and now - at <= FRESH
+    ]
+    return max(found, key=lambda e: e.since) if found else None
+
+
 def hover(
     paths: dict[str, Path],
     lines: Iterable[Line],
     now: datetime,
     broker: Known | None = None,
     since: datetime | None = None,
+    emptied: Emptied | None = None,
 ) -> tuple[str, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
     saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
     whether it is green: every golden line fresh at every span its venue supplies. When the broker
-    could not be reached the line says UNKNOWN, in its words and since when, never green."""
+    could not be reached, or the keeper's last round kept no line, the line says UNKNOWN, in the
+    words given and since when, never green."""
     if broker is not None and not broker.ready:
         began = (since or now).isoformat()
         return f"data quality UNKNOWN: broker unreachable since {began}: {broker.words}", False
+    if emptied is not None:
+        gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
+        return f"data quality UNKNOWN: {gone}: {emptied.why}", False
     held = list(lines)
     cells = [
         (f"{db}/{name}", line, why)
@@ -641,7 +732,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["hover"]:
         alarmed, broker = home / "hover_alarm.json", gateway.known(now)
         silent = silent_since(alarmed, broker, now)
-        said, ok = hover(databases(home), LINES, now, broker, silent)
+        said, ok = hover(databases(home), LINES, now, broker, silent, emptied(home, now))
         told = watch(alarmed, said, ok, now, silent)
         sys.stdout.write(announce(said, told))
         sys.exit(0 if ok else 1)

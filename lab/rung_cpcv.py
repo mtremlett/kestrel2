@@ -1,5 +1,5 @@
-"""rung_cpcv - THE LADDER'S EIGHTH RUNG: combinatorial purged cross-validation, and the
-probability that a rule was overfitted to the history it was chosen on (R-RUNNER-119).
+"""rung_cpcv - THE LADDER'S EIGHTH RUNG: combinatorial purged cross-validation, and how
+consistently a rule's stretches of history earn together (R-RUNNER-119).
 
 A rule that earned over its whole history may have earned it all in one lucky stretch. The
 first rung (`lab/rung.py`) cannot tell, for the total is the same; walking forward
@@ -18,16 +18,18 @@ under a hundred days) follows too closely on the stretch before: each spans thos
 A split purges a trade only where it cuts it, one stretch of its span in-sample and another
 held out; a trade whose span is all in-sample is in-sample, all held out is out-of-sample.
 
-THE PROBABILITY OF OVERFITTING is this rung's own figure for one rule, not Bailey's across a
-roster: of the splits the rule was chosen in, the share it then lost out-of-sample. Pooled
-over many rules of noise it is a half, though one tape's own swings from nothing to one; for
-an edge that is there throughout it is nothing.
+STRETCH CONSISTENCY is this rung's figure for one rule: of the splits the rule was chosen in,
+the share it then also earned in out-of-sample. It is never a probability of overfitting
+(O314): no choice is made among trials here, so it is blind to selection (52% of noise cells
+picked as first-rung passes passed it), which the luck and deflated rungs correct for (B6).
+Pooled over many rules of noise it is a half, though one tape's own swings from nothing to
+one; for an edge that is there throughout it is one.
 
 THE RUNG PASSES a rule chosen in every split and losing in none: any two stretches of its
 history earn together. A poor stretch fails it only when it loses as much as the next worst
 earns, or more; gains that are all one stretch's always do. Earning on every two held out is being
 chosen on every four (two pairs) where no trade spans a cut, so the answer is decided
-out-of-sample: the choosing is in the probability reported, not in the pass.
+out-of-sample: the choosing is in the consistency reported, not in the pass.
 
 ITS STATED RATE (RATE) is 1 in 32, and exact for gains with no edge that are symmetric about
 nothing where no trade spans a cut (one that does weighs in-sample in more splits). It passes
@@ -113,9 +115,10 @@ class Crossed:
         return sum(split.lost for split in self.splits)
 
     @property
-    def overfit(self) -> Fraction | None:
-        """The probability of overfitting; none where the rule was never chosen."""
-        return Fraction(self.lost, self.chosen) if self.chosen else None
+    def consistency(self) -> Fraction | None:
+        """The share of the splits it was chosen in that it also earned in, out-of-sample;
+        none where the rule was never chosen. Never a probability of overfitting (O314)."""
+        return Fraction(self.chosen - self.lost, self.chosen) if self.chosen else None
 
     @property
     def passed(self) -> bool:
@@ -128,11 +131,11 @@ class Crossed:
         cut = f"{self.trades} trades in {STRETCHES} stretches, {self.purged} purged at the cuts"
         if not self.splits:
             return f"{cut}; {rung.MIN_TRADES} trades asked, and a trade in every stretch"
-        odds = "never chosen" if self.overfit is None else f"{float(self.overfit):.2f}"
+        held = "never chosen" if self.consistency is None else f"{float(self.consistency):.2f}"
         return (
             f"{cut}; of {len(self.splits)} splits with {HELD_OUT} held out, chosen in-sample in "
-            f"{self.chosen}, lost out-of-sample in {self.lost} of those, a probability of "
-            f"overfitting of {odds}; chosen in all and lost in none asked"
+            f"{self.chosen}, lost out-of-sample in {self.lost} of those, a stretch "
+            f"consistency of {held}; chosen in all and lost in none asked"
         )
 
 

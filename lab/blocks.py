@@ -41,7 +41,7 @@ from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
-from lab.block_vwap import UnderSwingVwap, UnderVwap, UnderWeekVwap
+from lab.block_vwap import table as _vwap
 from lab.blocks_parts import BigMove, RisingScore
 from lab.blocks_parts import (
     LogSlope as LogSlope,  # noqa: PLC0414 - re-exported: callers import it from here
@@ -380,12 +380,13 @@ _PCT = Param(int, 1, 50)
 _AGO = Param(int, 1, 50)
 _HEAVY = Param(int, 101, 500)
 _LOW, _HIGH = Param(int, 1, 49), Param(int, 51, 99)
+_DEVS = Param(Decimal, 1, 4)  #: a band's deviations wide: Bollinger's 2, his 1.5 to 2.5
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": _DAYS}),
     "highest_high_on_volume": Spot(Kind.ENTRY, HighestHighOnVolume, {"n": _DAYS, "pct": _HEAVY}),
     "close_over_band_after_squeeze": Spot(
-        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": _DAYS, "look": _DAYS}
+        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": _DAYS, "look": _DAYS, "k": _DEVS}
     ),
     "close_over_rising_average": Spot(
         Kind.ENTRY, CloseOverRisingAverage, {"n": _DAYS, "ago": _AGO}
@@ -433,12 +434,8 @@ BLOCKS: Mapping[str, Spot] = {
     "darvas_stop": Spot(Kind.STOP, DarvasStop, {"n": _DAYS}),
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
-    "after_one_night": Spot(Kind.EXIT, Always, {}),  #: its sale, the bar after it bought
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
-    "under_vwap": Spot(Kind.ENTRY, UnderVwap, {}),
-    "under_avwap_week": Spot(Kind.ENTRY, UnderWeekVwap, {}),
-    "under_avwap_low": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=False), {"n": _DAYS}),
-    "under_avwap_high": Spot(Kind.ENTRY, partial(UnderSwingVwap, high=True), {"n": _DAYS}),
+    **_vwap(_DAYS),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
     **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }

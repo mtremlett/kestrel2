@@ -11,7 +11,19 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bar_rounds, bars, book, conformance_tape, day, halt, placing, restop, venues, watch
+from desk import (
+    bar_rounds,
+    bars,
+    book,
+    conformance_tape,
+    day,
+    halt,
+    incubation,
+    placing,
+    restop,
+    venues,
+    watch,
+)
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
@@ -38,9 +50,9 @@ def _pending(root: Path, now: datetime, seen: watch.Look | None, once: bool = Tr
 
 def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[str]]:
     """THE ROUND OWED ONCE MORE (R-RUNNER-395): of a venue still trading whose round is on the
-    record and not yet made again, the symbols of today's orders the desk ITSELF cancelled,
+    record and not yet made again, the symbols of orders the desk ITSELF cancelled today,
     or the round cap carried (the morning's list), with nothing filled under the id or its -r1;
-    only those go again, as <id>-r1."""
+    only those go again (book.send: <id>-r1 for one the broker holds cancelled, else its id)."""
     path = root / book.CANCELS
     if seen is None:
         return {}
@@ -59,13 +71,12 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
             continue
         if f"{ORDERS.format(venue)} again" in done:
             continue
-        stamp = f"{now:%Y%m%d}-"
         cut = {
             line.symbol
             for line in TRADED
             if line.venue == venue
             for oid in mine
-            if oid.startswith(stamp) and oid.endswith(f"-{line.symbol}")
+            if oid.endswith(f"-{line.symbol}")  #: dated its bar's session: no date stamp
             if not {oid, f"{oid}-r1"} & filled
         }
         if cut:
@@ -97,11 +108,27 @@ def _trade(
     tell: book.Tell,
     step: list[book.Sent] | None,
 ) -> Sequence[book.Sent]:
-    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74)."""
+    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
+    and the rules the INCUBATE file names (incubation.handed; no file: none, the switch off). A file
+    it refuses is told and incubates nothing: machinery never stops the desk's day (pattern 20)."""
     today, live = now.date(), _live(desk.hot, saved, now)
-    rates = desk.rates(today)
+    rates, incubating = desk.rates(today), tuple[incubation.Incubated, ...]()
+    try:
+        incubating = incubation.handed(desk.root)
+    except ValueError as refused:  #: his file names a rule wrongly: told, the desk's day goes on
+        tell(f"{incubation.INCUBATE_ON} refused", f"{refused}; nothing incubates today.")
     return day.trade(
-        desk.root, saved, broker, desk.room, today, rates, tell, zoo=desk.zoo, step=step, live=live
+        desk.root,
+        saved,
+        broker,
+        desk.room,
+        today,
+        rates,
+        tell,
+        zoo=desk.zoo,
+        step=step,
+        live=live,
+        incubating=incubating,
     )
 
 

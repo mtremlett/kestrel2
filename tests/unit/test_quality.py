@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from desk import bars, quality, venues
+from desk import backfill, bars, quality, venues
 from desk.gateway import Known, State
 from desk.lines import LINES
 from desk.spans import FIVE, Five, Timed
@@ -72,6 +72,48 @@ def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
     assert said.startswith(
         "quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 ses"
     )
+
+
+def test_a_hole_every_source_answered_empty_is_named_never_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A settled session every source in rank answered empty is kept with the sources and the day
+    asked, named once, never red and not asked again until its keep ends (O231 (4)); a hole a
+    source refused, one not yet settled, or one asked before a source was added, stays red."""
+    asked: list[date] = []
+
+    def empty(_line: object, day: date) -> list[Bar]:
+        asked.append(day)
+        return []
+
+    path = seeded(tmp_path / "a", {DAYS[1], DAYS[3], DAYS[5]})
+    at, price = datetime.combine(DAYS[0], time(15), UTC), Decimal(609)
+    with bars.writing(path, bars.Source.IBKR) as held:  # five-minute bars held, none on a hole
+        held.five(SPY, [Five(at, price, price, price, price, 10)])
+    said = quality.monitor(path, [SPY], empty, empty, NOW)
+    words = "asked 2026-11-17 of IBKR paper / archive, backfilled / rollup:5m"
+    assert "RED" in said and "SPY: 1 sessions missing, the first 2026-11-16" in said
+    assert said.endswith(f"; answered empty: SPY 2 sessions, the first 2026-11-10, {words}")
+    first = len(asked)
+    assert quality.monitor(path, [SPY], empty, empty, NOW) == said.replace(
+        "unfilled 3", "unfilled 1"
+    )
+    assert asked[first:] == [DAYS[5], DAYS[5]]  # the settled holes were never asked again
+    assert len(backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT - timedelta(1))) == 2
+    assert (
+        backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
+    )  # asked again once kept long
+    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
+    assert "SPY: 3 sessions missing, the first 2026-11-10" in added
+    half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
+    said = quality.monitor(
+        half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
+    )
+    assert "SPY: 1 sessions missing, the first 2026-11-12" in said
+    assert "answered empty: SPY 1 sessions, the first 2026-11-10" in said
+    monkeypatch.setattr(bars, "rolled_day", lambda *_: Refused("a partial session"))
+    said = quality.monitor(path := seeded(tmp_path / "c", {DAYS[1]}), [SPY], empty, empty, NOW)
+    assert "SPY: 1 sessions missing" in said and backfill.answered(path, (), TODAY) == {}
 
 
 def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Path) -> None:
@@ -366,6 +408,40 @@ def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Pat
     assert quality.silent_since(state, Known(State.READY, "ready"), NOW) is None
 
 
+def test_a_round_that_kept_no_line_makes_the_hover_unknown(tmp_path: Path) -> None:
+    path = seeded(tmp_path, set())
+    farm = "HMDS data farm connection is broken:ushmds"
+    ask = [
+        (
+            NOW - timedelta(minutes=m),
+            f"London: five-minute round: {k} of 13 lines kept, 0 of "
+            f"them with faults listed, {13 - k} refused by the broker ({farm}); late",
+        )
+        for m, k in ((15, 13), (10, 0), (5, 0), (0, 0))
+    ]
+    folder = tmp_path / "receipts"
+    folder.mkdir()
+    rows = [
+        json.dumps({"at": at.isoformat(), "done": [said], "missed": [], "pad": "x" * 40000})
+        for at, said in ask
+    ]
+    other = "New: five-minute round: 9 of 9 lines kept, 0 of them with faults listed, 0 refused"
+    rows.append(json.dumps({"at": NOW.isoformat(), "done": [other], "missed": []}))
+    (folder / f"{TODAY}.jsonl").write_text("".join(f"{r}\n" for r in rows), "utf-8")
+    empty = quality.emptied(tmp_path, NOW)
+    assert empty is not None and empty[0] == NOW - timedelta(minutes=10)  # since the first empty
+    said, ok = quality.hover({"live": path}, [SPY], NOW, emptied=empty)
+    assert not ok and "fresh" not in said
+    assert said == (
+        f"data quality UNKNOWN: London round kept no line since {empty[0].isoformat()}: {farm}"
+    )
+    (folder / f"{TODAY}.jsonl").write_text(f"{rows[0]}\n", "utf-8")
+    assert quality.emptied(tmp_path, NOW) is None  # a round that kept its lines
+    assert quality.hover({"live": path}, [SPY], NOW, emptied=None) == quality.hover(
+        {"live": path}, [SPY], NOW
+    )
+
+
 def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_not(
     tmp_path: Path,
 ) -> None:
@@ -426,8 +502,13 @@ def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fort
         assert quality.cell(path, SPY, "1wk", NOW) == why
 
 
-def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_gap_asks_nothing(
-    tmp_path: Path,
+P = Decimal(600)
+BEHIND = [Timed("15m", datetime(2026, 11, 13, 15, tzinfo=UTC), P, P, P, P, 5)]
+
+
+@pytest.mark.parametrize("broker", [Refused("no"), BEHIND])  # refusing, or answering behind
+def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
+    tmp_path: Path, broker: object
 ) -> None:
     path, asked = seeded(tmp_path, set()), []
     start = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
@@ -442,12 +523,12 @@ def test_an_intraday_gap_is_asked_of_the_broker_first_then_the_archive_and_no_ga
 
     here = [Timed("15m", start, one, one, one, one, 5)]
     pulls = (
-        (bars.Source.IBKR, pull("broker", Refused("no"))),
+        (bars.Source.IBKR, pull("broker", broker)),
         (bars.Source.BACKFILL, pull("archive", here)),
     )
     wrote = quality.fill_cells(path, [SPY], pulls, NOW)
     assert ("broker", "15m") in asked and ("archive", "15m") in asked
-    assert "SPY/15m: archive, backfilled" in wrote
+    assert "SPY/15m: archive, backfilled" in wrote and quality.cell(path, SPY, "15m", NOW) is None
     asked.clear()
     quality.fill_cells(path, [SPY], pulls, NOW)
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked

@@ -38,6 +38,7 @@ from lab import (
 from lab.cell import Cell
 from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Fill
+from lab.spec import Reads
 
 SGLN = next(line for line in LINES if line.symbol == "SGLN")  #: the planted author's market
 RULES = ("planted_breakout", "planted_trend")  #: two rules planted, each an old one by a new name
@@ -56,6 +57,7 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     figure = replace(_figure(Fill.CLOSE, *AT_CLOSE), strategy=RULES[0], line=SGLN)
     figure = replace(figure, start=DAYS[20], warm=AAPL)
     monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+    monkeypatch.setattr(reproduce, "KNOWN", figure.strategy)  #: the table publishes behind it
     two = [
         replace(b, open=2 * b.open, high=2 * b.high, low=2 * b.low, close=2 * b.close)
         for b in _author()
@@ -66,6 +68,7 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1] == f"SET EPON: 2 rules, 0 passed, table {table}"
     assert said.splitlines()[-2].startswith("tapes on disk: ") and " 0 files" not in said
+    assert "- reproduced: the author's result, a planted author" in table.read_text("utf-8")
     data = json.loads(table.with_suffix(".json").read_text())
     assert (data["status"], data["trials"], [r["rule"] for r in data["rules"]]) == (
         "PRE-REVIEW",
@@ -148,10 +151,9 @@ def test_the_set_from_the_specs_matches_the_python_rules_beside_rows_whose_file_
     empty = tmp_path / "empty.toml"
     empty.write_text("")
     python, both = ladder_epon.eponymous(book=empty), ladder_epon.eponymous()
-    assert both[: len(python)] == python  #: the one spec left out takes a breadth, run by a caller
-    left = {"zweig_breadth_thrust", *_quarry()}  #: a breadth taker and the QUARRY rows (B6)
-    assert set(rulebook.specs()) - set(both) == left
-    assert set(both) - set(python) == set(rulebook.specs()) - set(python) - left
+    assert both[: len(python)] == python
+    assert set(rulebook.specs()) - set(both) == _left()
+    assert set(both) - set(python) == set(rulebook.specs()) - set(python) - _left()
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
     rows = []
     for home, rules in ((tmp_path / "a", python), (tmp_path / "b", both)):
@@ -188,16 +190,39 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     assert all(figured.get(rule, "no published rule on file") in e for rule, e in why.items())
 
 
-def test_a_catalogue_row_with_no_python_file_is_listed_through_its_spec_not_refused(
-    tmp_path: Path,
+def test_a_row_that_reads_ratio_or_breadth_bars_is_left_out_of_epon_never_fed_share_prices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no eponymous file in the folder every spec row but QUARRY's is listed, no KeyError."""
-    assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs()) - _quarry()
+    """B3: a cell serves a line its own prices, so a book of Mansfield's row read on own bars, on
+    ratio bars and Zweig's on breadth lists the first alone; with no eponymous file in the folder
+    every real row but QUARRY's and those reading other bars is listed through its spec."""
+    text = rulebook.CATALOGUE.read_text(encoding="utf-8")
+    ratio = text[text.index("[mansfield_rs_momentum]") : text.index("[zweig_breadth_thrust]")]
+    breadth = text[text.index("[zweig_breadth_thrust]") : text.index("# QUARRY")]
+    own = ratio.replace('reads = "ratio"\nindex = "SPY"\n', "")
+    rows = {"own": own, "ratio": ratio, "breadth": breadth}
+    book = tmp_path / "book.toml"
+    book.write_text(
+        "".join(r.replace(r[1 : r.index("]")], f"planted_{n}") for n, r in rows.items())
+    )
+    assert ladder_epon.eponymous(tmp_path, book) == ("planted_own",)
+    assert set(ladder_epon.eponymous(tmp_path)) == set(rulebook.specs()) - _left()
+    twin = tmp_path / "twin"  #: a Python rule beside its ratio row is left out by its row too
+    twin.mkdir()
+    (twin / "eponymous_twin.py").write_text("class X: ...\nEPONYMOUS = {'planted_ratio': X}")
+    monkeypatch.setattr(desk, "__path__", [*desk.__path__, str(twin)])
+    monkeypatch.setattr(sys, "modules", dict(sys.modules))  #: the planted file leaves no trace
+    assert ladder_epon.eponymous(twin, book) == ("planted_own",)
 
 
-def _quarry() -> set[str]:
-    """The catalogue's QUARRY rows, by their mark: never in set EPON."""
-    return {n for n, s in rulebook.specs().items() if s.source.startswith(ladder_epon.QUARRY)}
+def _left() -> set[str]:
+    """The catalogue's rows never in set EPON: QUARRY's, by their mark (B6), and those reading
+    bars other than their line's own, which no cell serves (B3)."""
+    return {
+        n
+        for n, s in rulebook.specs().items()
+        if s.source.startswith(ladder_epon.QUARRY) or s.reads is not Reads.OWN
+    }
 
 
 def test_a_line_only_the_russell_list_holds_is_never_an_epon_cell(tmp_path: Path) -> None:

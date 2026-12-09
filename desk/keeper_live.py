@@ -8,7 +8,9 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import archive, bars, live, venues
 from desk.bars import Five
@@ -25,6 +27,10 @@ PER_RUN = (
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
+STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
+Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
+STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
+Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
 def recent(line: Line, now: datetime) -> tuple[Five, ...]:
@@ -147,38 +153,133 @@ def polled_round(
     return words, len(mine), refusals
 
 
-NEW = (  #: every span the short database holds, its bars from a moment on that the long one lacks;
-    # CROSS JOIN fixes the order: held lines first, each searched by key (unfixed, it scanned all)
-    "SELECT b.* FROM hot.held h CROSS JOIN hot.bar b ON b.venue = h.venue AND b.symbol = h.symbol"
-    " AND b.span = h.span AND b.at >= ? WHERE NOT EXISTS (SELECT 1 FROM main.bar d WHERE"
+def built(line: Line, quotes: Sequence[Quote], now: datetime) -> tuple[Timed, ...]:
+    """A line's one-minute bars built from its streamed trades: each minute ended STRAGGLE ago and
+    inside its venue's session (as live.minutes keeps one), its first, highest, lowest and last
+    price and summed size, oldest first; the forming minute, or one out of session, is not kept."""
+    minutes: dict[datetime, list[Quote]] = {}
+    for quote in sorted(quotes, key=lambda q: q[0]):  # stable: equal moments keep their order
+        start = quote[0].replace(second=0, microsecond=0)
+        session = venues.open_at(line.venue, start)
+        if start + live.MINUTE + STRAGGLE <= now and session and start < session.close:
+            minutes.setdefault(start, []).append(quote)
+    return tuple(
+        Timed(
+            MINUTES,
+            start,
+            q[0][1],
+            max(t[1] for t in q),
+            min(t[1] for t in q),
+            q[-1][1],
+            sum(t[2] for t in q),
+        )
+        for start, q in minutes.items()
+    )
+
+
+def streamed_round(
+    hot: Path, lines: Sequence[Line], now: datetime, stream: Stream
+) -> tuple[str, int, int]:
+    """One minute of the live streams: the first STREAMS lines in session (or whose last minute
+    is still settling: New York has no closing auction to wait in), each asked for its
+    trades from its newest kept minute's end (all it holds if none), so a forming minute's trades
+    are asked again when it has ended, never lost; built into ended one-minute bars kept as IBKR's.
+    The words (naming how many in session were not streamed), the streams and the pacing refusals
+    among them, which keeper.pace reads as a polled round's (a refusal halves)."""
+    settled = now - live.MINUTE - STRAGGLE
+    session = [
+        ln for ln in lines if venues.open_at(ln.venue, now) or venues.open_at(ln.venue, settled)
+    ]
+    mine = session[:STREAMS]
+
+    def ask(line: Line, when: datetime) -> tuple[Timed, ...]:
+        held = bars.newest(hot, line, MINUTES)
+        since = EPOCH + timedelta(seconds=held[0]) + live.MINUTE if held else EPOCH
+        return built(line, stream(line, since), when)
+
+    stale, _ = _asked(hot, mine, now, ask)
+    refusals = sum("pacing" in words.lower() for words in stale)
+    words = (
+        f"streamed: {len(mine)} lines, {len(session) - len(mine)} in session not streamed "
+        f"(over {STREAMS}), {len(stale)} stale, {refusals} pacing refusals"
+    )
+    return words, len(mine), refusals
+
+
+NEW = (  #: each changed day's bars from a moment on that the long one lacks, every span the short
+    # database holds; CROSS JOIN fixes the order: each changed day's bars searched by key, never
+    # a scan (4 Dec), and never a day at the stamp the long one rolled (#3602)
+    "SELECT b.* FROM hot.changed c CROSS JOIN hot.bar b ON b.venue = c.venue"
+    " AND b.symbol = c.symbol AND b.span = c.span AND b.at >= c.day * 86400"
+    " AND b.at < c.day * 86400 + 86400 AND b.at >= ?1 WHERE c.day >= ?1 / 86400 AND"
+    " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
+    " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
+    " AND NOT EXISTS (SELECT 1 FROM main.bar d WHERE"
     " d.venue = b.venue AND d.symbol = b.symbol AND d.span = b.span AND d.at = b.at AND"
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
     " (b.open, b.high, b.low, b.close, b.volume, b.source))"
 )
+DUE = (  #: the changed days a roll from a moment copies whole, each with the stamp it rolls
+    "SELECT c.venue, c.symbol, c.span, c.day, c.stamp FROM hot.changed c"
+    " WHERE c.day >= (? + 86399) / 86400 AND"  # a day begun at or after the moment
+    " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
+    " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
+)
+ROLLED = "REPLACE INTO rolled VALUES (?, ?, ?, ?, ?)"  #: each day at the stamp it was read
+LOCK = "DELETE FROM main.rolled WHERE 0"  #: writes nothing, takes the long database's lock
 NEW_HELD = (
     "SELECT h.* FROM hot.held h WHERE NOT EXISTS (SELECT 1 FROM main.held d WHERE"
     " d.venue = h.venue AND d.symbol = h.symbol AND d.span = h.span)"
 )
 
 
+def _found(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], list[Any]]:
+    """The changed days a roll from start marks rolled, their bars the long database lacks, and
+    the lines and spans it never held."""
+    return (
+        dst.execute(DUE, (start,)).fetchall(),
+        dst.execute(NEW, (start,)).fetchall(),
+        dst.execute(NEW_HELD).fetchall(),
+    )
+
+
+def _any(dst: sqlite3.Connection, query: str, args: tuple[int, ...]) -> bool:
+    """Whether a look finds a row, its cursor closed at once, so its read ends before the lock."""
+    with closing(dst.execute(query, args)) as found:
+        return found.fetchone() is not None
+
+
 def roll(hot: Path, since: datetime = EPOCH) -> str:
-    """The short database's bars of every span it holds, from since (all, by default: the nightly
-    `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing changed,
-    into the long one, which keeps every timeframe; in words. Only a bar the long one lacks or
-    holds differently is written, so its lock is taken for what is new, never for the week (the
-    greenkeeper writes it all day: O205). No list of spans is kept here (failure pattern 18)."""
+    """The short database's bars of every span it holds, from since (every day by default: the
+    nightly `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing
+    changed, into the long one, which keeps every timeframe; in words. Only a day the writer
+    changed since its last roll is read (bars.Round._landed marks it), and of it only a bar the
+    long one lacks or holds differently is written. It looks first without the long one's lock,
+    so a roll with nothing new never waits (the greenkeeper writes it all day: O205), then reads
+    again under it, so two rolls never cross (a bar's older value kept with its newer stamp); a
+    day begun before since is read, never marked rolled. No list of spans is kept here (failure
+    pattern 18)."""
     if not hot.is_file():
         raise FileNotFoundError(f"{hot}: no live day to roll")
-    with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=bars.WAIT)) as dst:
+    long = bars.files(hot)[bars.DAILY]
+    for file in (hot, long):  # each gains any newer table; the short one, its days marked
+        with closing(bars.opened(file)):
+            pass
+    rows: list[Any] = []
+    with closing(sqlite3.connect(long, timeout=bars.WAIT)) as dst:
         if dst.execute(bars.MADE).fetchone() is None:  # a first roll makes the long database
             with dst:
                 for table in bars.SCHEMA:
                     dst.execute(table)
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
-        rows = dst.execute(NEW, (int((since - EPOCH).total_seconds()),)).fetchall()
-        held = dst.execute(NEW_HELD).fetchall()
-        if rows or held:
+        start = int((since - EPOCH).total_seconds())
+        looks = ((DUE, (start,)), (NEW, (start,)), (NEW_HELD, ()))
+        if any(_any(dst, query, args) for query, args in looks):
+            dst.execute("BEGIN")
             with dst:
+                dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE would take the short one's
+                due, rows, held = _found(dst, start)  # one moment of both databases
                 dst.executemany(bars.HOLD, held)
                 dst.executemany(bars.PUT, rows)
+                dst.executemany(ROLLED, due)
     return f"roll: {len(rows)} bars of the live store copied to the long database"

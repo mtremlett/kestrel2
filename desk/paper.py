@@ -31,6 +31,7 @@ from desk.lines import Line
 HOST, PORT = "127.0.0.1", 4002  #: the paper port on this machine: the only door the desk dials
 DESK = 222  #: the desk's own client id at the gateway (docs/DECISIONS.md)
 ZOO_CLIENT = 224  #: the zoo's own client id: its stops rest under it
+SIDE = frozenset({str(DESK), str(ZOO_CLIENT)})  #: the desk's side of the account: its and the zoo's
 VERSION = "176"  #: the one version of the gateway's language the desk reads
 #: How long the knock and every conversation wait at each step; a gateway silent for longer has
 #: not answered. Measured 15 Nov 2026 (docs/DECISIONS.md, R-RUNNER-180): the knock 0.01 s and a
@@ -158,13 +159,14 @@ class Account:
 @dataclass(frozen=True)
 class Apart:
     """THE DESK'S SHARE of an account that conformance trades beside it: the holdings (by
-    Holding.name) the desk held when the run began, and the desk's own client's orders."""
+    Holding.name) the desk held when the run began, and the orders of the desk's side (SIDE:
+    its own client's and the zoo's)."""
 
     holdings: frozenset[str]
 
     def without(self, account: Account) -> Account:
         """The account less the desk's share: what is left is the process's own to judge."""
-        orders = tuple(o for o in account.orders if o.client != str(DESK))
+        orders = tuple(o for o in account.orders if o.client not in SIDE)
         return Account(tuple(h for h in account.holdings if h.name not in self.holdings), orders)
 
 
@@ -434,6 +436,22 @@ def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
         o
         for o in account.orders
         if o.symbol == symbol and o.kind == "STP" and o.client == str(client)
+    )
+
+
+def covered(account: Account, contract: object, client: int, held: Iterable[str]) -> Decimal:
+    """THE SHARES ONE SIDE'S STOPS COVER on a contract: what the client id's resting stops to
+    sell (in a state of held) still have to sell, so the other side's uncovered shares are the
+    line's held less this."""
+    states = frozenset(held)
+    return sum(
+        (
+            o.left
+            for o in account.orders
+            if o.contract == contract and o.client == str(client) and o.state in states
+            if (o.action, o.kind) == ("SELL", "STP")
+        ),
+        Decimal(0),
     )
 
 

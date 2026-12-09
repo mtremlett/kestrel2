@@ -11,10 +11,9 @@ and the capital it used (measured facts of its tape, never a guess here). Its pe
 that as a percent of its capital over those days, so its figure follows the capital. The
 set's number is the desk's: each rule's pounds a day, summed once each, as a percent of the
 desk's one `CAPITAL` (a percent of a smaller capital is never summed as the desk's). Rules
-that earn on the same days are one bet, so the sum is the most the set can say, and the
-verdict is read on it: FEASIBLE only with three passed rules and a sum at the A-GATE's percent
-a day (`TARGET`: its £100 a day over the desk's one `CAPITAL`, read, never a second number);
-otherwise it says which is short. It is a ceiling on what paper can show, never a promise of it.
+that earn on the same days are one bet, so the sum is the most the set can say. FEASIBLE only
+with three passed rules and the summed pounds a day, exact, at `POUNDS_A_DAY` (pounds with pounds,
+no last digit lost; `TARGET` is its percent, for the figure shown); else it says which is short.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 from desk.command import CAPITAL
 from lab import verdict
@@ -49,14 +49,9 @@ class Earned:
             raise ValueError(f"{self.rule}: capital must be above nothing, got {self.capital}")
 
     @property
-    def pounds_a_day(self) -> Decimal:
-        """Net pounds a day over its days."""
-        return self.pounds / self.days
-
-    @property
     def per_day(self) -> Decimal:
         """Net return a day over its days, as a percent of the capital it used."""
-        return self.pounds_a_day / self.capital * 100
+        return self.pounds / self.days / self.capital * 100
 
 
 @dataclass(frozen=True)
@@ -89,10 +84,11 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
         raise ValueError(f"records for rules the ladder has not passed: {', '.join(stray)}")
     if len(set(names)) != len(names):
         raise ValueError(f"two records for one rule among: {', '.join(names)}")
-    per_day = sum((one.pounds_a_day for one in earned), Decimal(0)) / CAPITAL * 100
+    pounds = sum((Fraction(one.pounds) / one.days for one in earned), Fraction(0))
+    per_day = Decimal(pounds.numerator) / pounds.denominator / CAPITAL * 100
     short: list[str] = []
     if len(passed) < NEEDED:
         short.append(f"{len(passed)} rules passed, {NEEDED} asked")
-    if per_day < TARGET:
+    if pounds < POUNDS_A_DAY:
         short.append(f"{per_day:.4f}% a day, {TARGET:.4f}% asked")
     return Feasibility(passed, per_day, tuple(short))

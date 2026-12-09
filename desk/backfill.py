@@ -2,11 +2,14 @@
 2026). The broker's bar first (source IBKR), the archive's (Yahoo) only for what the broker does
 not give (source BACKFILL), each judged by the one store beside the bars the long database holds
 and written through its one writer, only on a day it holds none. A second run writes nothing; a
-day neither source gives is named, never filled. The quality monitor calls `fill` for every hole.
+day neither source gives is named, never filled, and one every source answered empty is kept
+beside the database with the sources and the day asked (O231 (4)). The quality monitor calls `fill`
+for every hole.
 `python -m desk.backfill SYMBOL DAY...` asks the paper gateway (client 225) and the archive."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -23,6 +26,9 @@ from desk.store import Bar, Refused
 in_currency = history.in_currency  #: the one unit rule lives in desk/history.py
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
+EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
+EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: kept empty
+EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
 
 
 def _held(path: Path, line: Line) -> tuple[Bar, ...]:
@@ -39,7 +45,7 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
         return answer.reason
     given = [bar for bar in answer if bar.day == day]
     if not given:
-        return "it gave no bar for the day"
+        return EMPTY
     rates = keeper.pound_closes(path)
     kept, faults, _ = store.judge(line, [*_held(path, line), *given], today, rates)
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
@@ -63,7 +69,7 @@ def fill(
             bar.day == day for bar in _held(path, line)
         ):  # a day the one calendar names shut is never asked for
             continue
-        why = []
+        why, empty = [], bool(asks)
         for source, ask in asks:
             got = _accepted(path, line, day, ask(line, day), today)
             if isinstance(got, Bar):
@@ -72,9 +78,43 @@ def fill(
                 wrote.append(f"{line.symbol} {day}: {source.value}")
                 break
             why.append(f"{source.value}: {got}")
+            empty = empty and got == EMPTY
         else:
             named.append(f"{line.symbol} {day}: no source gives it ({'; '.join(why)})")
+            if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered empty
+                _keep_empty(path, line, day, asks, today)
     return wrote, named
+
+
+def answered_at(path: Path) -> Path:
+    """Where the holes every source answered empty are kept: beside the database, one a line."""
+    return path.with_suffix(".answered.jsonl")
+
+
+def _keep_empty(path: Path, line: Line, day: date, asks: Asks, today: date) -> None:
+    row = {"symbol": line.symbol, "day": str(day), "asked": str(today)}
+    sources = [source.value for source, _ in asks]
+    with answered_at(path).open("a", encoding="utf-8") as kept:
+        kept.write(json.dumps({**row, "sources": sources}) + "\n")
+
+
+def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[str, date], str]:
+    """Each (symbol, day) every one of the sources answered empty within EMPTY_KEPT of today, with
+    when and of which, in words; a hole asked before a source was added is not among them."""
+    want, file = {source.value for source in sources}, answered_at(path)
+    kept: dict[tuple[str, date], str] = {}
+    if not file.exists():
+        return kept
+    with file.open(encoding="utf-8") as rows:
+        for row in rows:
+            got = json.loads(row)
+            if (
+                want <= set(got["sources"])
+                and today < date.fromisoformat(got["asked"]) + EMPTY_KEPT
+            ):
+                said = f"asked {got['asked']} of {' / '.join(got['sources'])}"
+                kept[(got["symbol"], date.fromisoformat(got["day"]))] = said
+    return kept
 
 
 def fill_pound(path: Path, table: str, today: date) -> tuple[list[str], list[str]]:
@@ -114,10 +154,8 @@ def _broker(home: Path, now: datetime) -> Ask:
         try:
             got = history.gather((line,), day + timedelta(1), day, now)
             return history.priced(home, now, got, door)[line]
-        except (
-            TimeoutError
-        ) as silent:  # a silent gateway refuses this day only: the next source is asked
-            return Refused(f"the broker gave no answer for {line.symbol} {day}: {silent}")
+        except (history.Busy, OSError) as err:  # a desk round, a closed or silent gateway
+            return Refused(f"the broker was not asked for {line.symbol} {day}: {err}")
 
     return ask
 

@@ -13,6 +13,7 @@ import pytest
 
 from desk import book, book_parts, day, restop, venues
 from desk.broker import Fill, Pretend
+from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Order, Settings
 from desk.store import Bar
@@ -112,6 +113,30 @@ def test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves
     assert [c.args for c in broker.restop.call_args_list] == [("B", Decimal(9))]
 
 
+def test_a_held_line_missing_from_lines_is_named_and_every_other_stop_moves(
+    tmp_path: Path,
+) -> None:
+    """Pattern 20: a held line the list no longer names is one fault on the round's answers, its
+    stop left where the broker holds it, named once however often the step runs; the other line's
+    stop still moves. With no round to name it in, it is said by name once the rest have moved."""
+    fills = [
+        Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0]),
+        Fill("x-2", "d-rule-2", "B", 5, Decimal(10), DAYS[0]),
+    ]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5), ("B", 5)], []]
+    b, told = Line("B", "LSE", "GBP", 1), list[book.Sent]()
+    flat = {b: [Bar(DAYS[0], *(Decimal(10),) * 4, 10**7)]}
+    for _ in range(2):
+        moved = restop.move(tmp_path, broker, [b], flat, ROOM, told, DAYS[0])
+    assert moved == {} and [c.args for c in broker.restop.call_args_list] == [("B", Decimal(9))]
+    assert [(s.order_id, s.blocker) for s in told] == [("d-rule-1-stop", Blocker.UNREAD)]
+    assert "A: held but no longer in LINES" in str(told[0].reason)
+    with pytest.raises(ValueError, match="A: held but no longer in LINES"):
+        restop.move(tmp_path, broker, [b])
+
+
 def test_a_zoo_buy_sent_with_its_rules_level_keeps_it_through_its_first_restop(
     tmp_path: Path,
 ) -> None:
@@ -137,7 +162,7 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     broker.sides.return_value = [[("A", 5)], []]
     flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
     up = [*flat, Bar(DAYS[22], Decimal(10), Decimal(11), Decimal(10), Decimal(11), 10**7)]
-    trail = Decimal(11) - 3 * Decimal("1") / 22  #: one true range of 1 in the last 22
+    trail = Decimal("10.8636")  #: 11 less 3 x one true range of 1 in 22, floored to the grid
     assert restop.move(tmp_path, broker, [LINE], {LINE: up}) == {"A": trail}
     assert book.levels(tmp_path)["d-rule-1-stop"] == trail
     down = [*up, Bar(date(2025, 3, 3), *(Decimal(9),) * 4, 10**7)]

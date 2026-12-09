@@ -4,6 +4,11 @@
     python check.py           everything (the gate for a merge)
     python check.py --fast    format, lint and the guards only, for a commit hook
     python check.py --scenes  the north-star scenes alone, in plain English
+    python check.py --changed the fast check, then only the unit tests of the modules
+                              changed against origin/main: a lane's inner loop, in seconds
+    python check.py --ship "<title>" --claim <path or glob> ...
+                              --changed, then commit the changed paths, push and open the
+                              pull request with its Claim line and the train label: one command
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
                               side, and the unit tests in parts; its job named "check"
@@ -18,13 +23,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fnmatch
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -46,6 +52,93 @@ FULL: list[Step] = [
 ]
 
 UNIT_DIR = "tests/unit"
+#: The unit step of --changed: its files are added; the slowest twenty are named with their seconds.
+CHANGED_UNIT = ["pytest", "-q", "--durations=20", "-n", "auto"]
+PACKAGES = {"desk": "test_", "lab": "test_lab_"}  #: a package's modules, and their tests' prefix
+
+
+def changed_tests(paths: list[str]) -> list[str]:
+    """The unit test files of the changed paths, each once, in order: a module of desk/ or lab/
+    brings tests/unit/test_<stem>*.py (test_lab_<stem>*.py for lab/), a changed unit test file
+    itself; anything else (documents, guards, a module with no test of its own) brings none."""
+    unit, found = ROOT / UNIT_DIR, dict[str, None]()
+    for path in map(Path, paths):
+        prefix = PACKAGES.get(path.parent.as_posix()) if path.suffix == ".py" else None
+        if path.parent.as_posix() == UNIT_DIR and path.name.startswith("test_"):
+            files = [ROOT / path] if (ROOT / path).is_file() else []
+        else:
+            files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
+        found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
+    return list(found)
+
+
+def changed_steps(paths: list[str]) -> list[Step]:
+    """--changed: the fast check, then the unit tests of the changed paths, when there are any."""
+    tests = changed_tests(paths)
+    return [*FAST, *([("unit", [*CHANGED_UNIT, *tests])] if tests else [])]
+
+
+def outside(paths: list[str], claim: list[str]) -> list[str]:
+    """The changed paths no path or glob of the Claim covers (failure pattern 21)."""
+    return [p for p in paths if not any(fnmatch.fnmatchcase(p, c) for c in claim)]
+
+
+def ship(
+    title: str,
+    claim: list[str],
+    paths: list[str],
+    said: str,
+    check: Callable[[list[Step]], int],
+    do: Callable[[list[str]], object],
+    branch: str,
+) -> int:
+    """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
+    the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
+    check is red; else the changed paths alone are committed, pushed with their errors shown,
+    and the pull request opened with its Claim line first, then the session's own text (Ticks,
+    Status, Scoreboard, Decisions). No label: the runner arms a lane's pull request."""
+    if stray := outside(paths, claim):
+        print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
+        return 1
+    lines = [x for x in said.splitlines() if not x.startswith("Claim:")]
+    if not any(x.startswith("Ticks:") for x in lines):
+        print("\nSHIP REFUSED: the body has no 'Ticks:' line; nothing committed")
+        return 1
+    if check(changed_steps(paths)):
+        print("\nSHIP REFUSED: the check is red; nothing committed")
+        return 1
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines]) + "\n"
+    do(["git", "add", "--", *paths])
+    do(["git", "commit", "-m", title, "--", *paths])
+    do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
+    do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
+    return 0
+
+
+def _do(command: list[str]) -> None:
+    """One step of shipping, its output and errors shown; a failure stops the ship loudly."""
+    subprocess.run(command, cwd=ROOT, check=True)  # noqa: S603
+
+
+def _check(steps: list[Step]) -> int:
+    results: list[tuple[str, int, float]] = []
+    _steps(steps, results)
+    return _report(results)
+
+
+def _git(*args: str) -> list[str]:
+    """A git command's answer, word by word; a git that fails stops the check, never a pass."""
+    command = ["git", *args]  # noqa: S607 - git from PATH, as every session runs it
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S603
+    return done.stdout.split()
+
+
+def changed() -> list[str]:
+    """Every path changed against origin/main: committed since the branch left it, in the
+    working tree, and new files not yet added."""
+    base = _git("merge-base", "origin/main", "HEAD")[0]
+    return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
+
 
 #: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
 #: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
@@ -222,6 +315,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fast", action="store_true", help="format, lint and guards only")
     parser.add_argument("--scenes", action="store_true", help="the north-star scenes only")
     parser.add_argument(
+        "--changed", action="store_true", help="fast check + the changed modules' unit tests"
+    )
+    parser.add_argument("--ship", metavar="TITLE", help="--changed, then commit, push and open")
+    parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
+    parser.add_argument(
+        "--body", type=Path, help="with --ship: the session's Ticks, Status, Scoreboard, Decisions"
+    )
+    parser.add_argument(
         "--only", choices=[name for name, _ in FULL], help="one step of the full check"
     )
     parser.add_argument(
@@ -229,8 +330,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.ship:
+        if not args.claim or args.body is None:
+            parser.error("--ship needs --claim (the card's files) and --body (the session's text)")
+        said = args.body.read_text(encoding="utf-8")  # bounded: one pull request's text
+        branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
+        return ship(args.ship, args.claim, changed(), said, _check, _do, branch)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
+    elif args.changed:
+        steps = changed_steps(changed())
     elif args.only:
         steps = [step for step in FULL if step[0] == args.only]
     else:
