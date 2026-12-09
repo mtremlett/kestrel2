@@ -2711,6 +2711,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       review's two findings are the gate: the pool holds at least two DISTINCT cells (different windows or lines), so a
       regression keeping every line's marks alive still shows in the peak; and a count of `folds._marks` calls proves the same
       cell is marked once a pool call. Same assertions otherwise; no ceiling raised.
+      Re-cut (coordinator 508, 9 Dec 20:1x; its 20:08 run BLOCKED on PLAN again): the finished pool change is on
+      `lane/rungs-1209-193457-s1` (d53e879e); ship it, but put the old test name
+      `test_a_rules_pool_peaks_the_same_whatever_its_line_count` back on the memory test (no PLAN change is needed or allowed).
       {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_the_same_cell_pooled_again_is_marked_once_a_pool_call}
 - [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
       ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
