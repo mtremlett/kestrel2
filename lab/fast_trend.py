@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from functools import partial
 
 import numpy as np
 
@@ -32,16 +33,6 @@ def _cross(p: Prices, params: Params, over: bool) -> Bools:
     n, slow = int(params["n"]), int(params["slow"])
     gap = _gap(p, n, slow) if over else -_gap(p, n, slow)
     return _late(max(n, slow), (gap[1:] > 0) & (gap[:-1] <= 0), len(p.close))
-
-
-def ema_cross_over(p: Prices, params: Params) -> Bools:
-    """Whether the `n`-bar exponential average crossed over the `slow`-bar one, bar by bar."""
-    return _cross(p, params, over=True)
-
-
-def ema_cross_under(p: Prices, params: Params) -> Bools:
-    """Whether the `n`-bar exponential average crossed under the `slow`-bar one, bar by bar."""
-    return _cross(p, params, over=False)
 
 
 def _stacked(p: Prices, params: Params) -> tuple[int, Bools]:
@@ -100,16 +91,6 @@ def _rsi_cross(p: Prices, params: Params, over: bool) -> Bools:
     fired = np.zeros(len(p.close), dtype=np.bool_)
     fired[n + 1 :] = (above[n + 1 :] == over) & (above[n:-1] != over)
     return fired
-
-
-def rsi_cross_over(p: Prices, params: Params) -> Bools:
-    """Whether Wilder's `n`-bar RSI crossed over `pct`, from at or under it, bar by bar."""
-    return _rsi_cross(p, params, over=True)
-
-
-def rsi_cross_under(p: Prices, params: Params) -> Bools:
-    """Whether Wilder's `n`-bar RSI fell to or under `pct`, from over it, bar by bar."""
-    return _rsi_cross(p, params, over=False)
 
 
 def rsi_at_or_under(p: Prices, params: Params) -> Bools:
@@ -201,8 +182,8 @@ def supertrend_down(p: Prices, params: Params) -> Bools:
 
 #: The family's firings by name, spread into `lab.fast.FIRES`.
 TABLE: Mapping[str, Fire] = {
-    "ema_cross_over": ema_cross_over,
-    "ema_cross_under": ema_cross_under,
+    "ema_cross_over": partial(_cross, over=True),
+    "ema_cross_under": partial(_cross, over=False),
     "ema_stack": ema_stack,
     "ema_stack_broken": ema_stack_broken,
     "close_over_ema": close_over_ema,
@@ -210,11 +191,11 @@ TABLE: Mapping[str, Fire] = {
     "close_back_over_ema": close_over_ema,  #: the sell of his EMA_DISTANCE_REVERT
     "close_under_ema_stop": _under_ema,  #: the exit's close under its average, as a stop
     "close_reclaims_ema": close_reclaims_ema,
-    "rsi_cross_over": rsi_cross_over,
-    "rsi_cross_under": rsi_cross_under,
+    "rsi_cross_over": partial(_rsi_cross, over=True),
+    "rsi_cross_under": partial(_rsi_cross, over=False),
     "rsi_at_or_under": rsi_at_or_under,
-    "macd_over_zero": ema_cross_over,  #: Appel's MACD line crosses zero as its averages cross
-    "macd_under_zero": ema_cross_under,
+    "macd_over_zero": partial(_cross, over=True),  #: Appel's MACD crosses zero as its means cross
+    "macd_under_zero": partial(_cross, over=False),
     "adx_over": adx_over,
     "close_over_keltner_atr": close_over_keltner_atr,
     "supertrend_up": supertrend_up,
