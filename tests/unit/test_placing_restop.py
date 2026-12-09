@@ -31,6 +31,7 @@ from test_placing import (
 from test_reports import BOUGHT, DONE, END, LISTED
 
 from desk import conformance, history, live, paper, placing
+from desk.orders import Refused
 
 
 def test_a_resting_stop_is_moved_with_the_new_one_sent_before_the_old_is_cancelled(
@@ -157,6 +158,6 @@ def test_a_desk_buy_beside_the_zoos_shares_rests_a_stop_for_its_own_shares_alone
     assert _paper(_ready(tmp_path)).place(BUY_IT).fills == (FILL,)
     assert sent[6:] == [ACCOUNT]  #: the desk's stop for 26 stands: none for 27 is sent
     sold = _gateway(monkeypatch, [], before)  #: a sale beside the zoo's stop is still refused
-    with pytest.raises(placing.Refused, match="open at the broker on IITU"):
+    with pytest.raises(Refused, match="open at the broker on IITU"):
         _paper(_ready(tmp_path)).place(SALE)
     assert sold == [b"", ACCOUNT]
