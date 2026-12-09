@@ -64,6 +64,7 @@ class Judged(Protocol):
 
 
 J = TypeVar("J", bound=Judged)
+_Marked = tuple[Cell, dict[date, Decimal], tuple[date, ...]]  #: a line's daily marks and its buys
 
 
 @dataclass(frozen=True)
@@ -223,8 +224,10 @@ def pool(
         y: (_Stretch(None, date(y - 1, 12, 31)), _Stretch(date(y, 1, 1), date(y, 12, 31)))
         for y in range(first, last + 1)
     }
+    marked: _Marked | None = None
     for c, bars in cells:  #: one line's marks at a time, summed into each year and let go (O360)
-        marked = _marks(c, bars, settings, rates, reproduced)
+        if marked is None or marked[0] != c:  #: the same cell again: marked once a call (O410)
+            marked = _marks(c, bars, settings, rates, reproduced)
         for stretch in (s for two in folded.values() for s in two):
             stretch.add(*marked)
 
@@ -292,7 +295,7 @@ def _marks(
     settings: Settings,
     rates: Rates,
     reproduced: Sequence[Reproduction],
-) -> tuple[Cell, dict[date, Decimal], tuple[date, ...]]:
+) -> _Marked:
     """The line judged once over its whole window: what it made each day of the window (a day
     with nothing held, nothing), and the day each judged trade was bought."""
     verdict = rung.judge(cell.run(c, bars), bars, settings, rates, reproduced)
