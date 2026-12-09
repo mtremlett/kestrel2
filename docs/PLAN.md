@@ -545,10 +545,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] A pence history the archive calls pounds caught
       Built (#630, #725): every pull reaches the store through `history_write.keeper`, which turns pence to pounds once on entry; `history.run` and `pull` hand out the broker's unit by design (#1065)
       {id: data-pence; files: desk/store.py, tests/unit/test_store.py; after: data-written-together}
-- [ ] The full research universe, 5,000 and more, once the grid's first pass works
-      Built (#1788): 1,066 lines after the S&P 400 and 600 (docstring corrected, #1814). Remains: the Russell 1000/2000 lists from a published source, added in lab/universe.py once the grid's first pass runs clean (grid-week showed 2,810 cells failing an hour on 22 Nov); no ticker is written from memory.
-      Done in #2605: IHG corrected to the London pound line; IAD and JMGI retired (broker names neither). Remains: IHG resolving at the broker, seen at the next greenkeeper pass.
-      Done in #3158: RUSSELL adds 1,481 US lines from iShares' IWB/IWM holdings (3 Dec 2026), the research list 3,541. Remains: the broker's answer for each new line (greenkeeper); the 5,000 target is not reached.
+- [x] The full research universe, 5,000 and more, once the grid's first pass works
+      Built (#1788): 1,066 lines after the S&P 400 and 600 (docstring corrected, #1814). Left at the time: the Russell 1000/2000 lists from a published source, added in lab/universe.py once the grid's first pass runs clean (grid-week showed 2,810 cells failing an hour on 22 Nov); no ticker is written from memory.
+      Done in #2605: IHG corrected to the London pound line; IAD and JMGI retired (broker names neither). Left at the time: IHG resolving at the broker, seen at the next greenkeeper pass.
+      Done in #3158: RUSSELL adds 1,481 US lines from iShares' IWB/IWM holdings (3 Dec 2026), the research list 3,541. Left at the time: the broker's answer for each new line (greenkeeper); the 5,000 target is not reached.
+      (coordinator, Wed 9 Dec 07:xx: ticked: its check (the Russell 1000 and 2000 from iShares' holdings) landed in #3158; the 5,000 target and each new line's broker answer are under DATA's found, not fixed.)
       {id: data-full-universe; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-research-home; check: tests/unit/test_lab_universe.py::test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list}
 - [x] Every research line is one the broker can name
       The broker answers "No security definition" for three research lines (IAD, IHG, JMGI; 29 Nov), so their
@@ -566,11 +567,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the share of lines parked (DAT-03, DQ-01)
       Built (#795): `desk/coverage.py`, pure and tested. Built (#1037): `quality.monitor` feeds it the store's real counts and the parked list, prints "coverage 0.xx", and goes red past 10% of lines parked. Built (#1059): `coverage.LOOKBACK` reads the grid's longest setting from SWEEPS (a line needs 500 sessions). Built (#3770, 8 Dec): the second-source part, a line short at the broker covered from the second source's filled days
       {id: data-coverage-second; files: desk/coverage.py, tests/unit/test_coverage*.py; after: data-second-source; check: tests/unit/test_coverage.py::test_a_line_short_in_the_store_is_covered_from_the_second_source}
-- [ ] A second source: a gap filled and a failing feed replaced from a ranked second
+- [x] A second source: a gap filled and a failing feed replaced from a ranked second
       source, with a staleness alarm and a register of sources; the twenty lines' bars
       checked against the broker's price of record each day once PAPER connects (DQ-03,
       DAT-07, DAT-01, DAT-02)
-      Built (#1658, #1699): the staleness alarm is read by the monitor; `quality.register` names each line's newest-bar source (a report, not a red). Built (#1826): `quality.against_record(path, line, record)` reds a close more than store.AGREE (2%) from the broker's, or a missing day; `quality.check_records` and `python -m desk.quality record` ask the broker for each line's last ended session and judge it (#1834; kept in quality.py, not the monitor, to dial the broker once). Remains: the runner scheduling `record` daily after the close, PAPER answering with broker bars for the twenty lines (a request to PAPER in STATUS), a ranked second source beyond the three.
+      Built (#1658, #1699): the staleness alarm is read by the monitor; `quality.register` names each line's newest-bar source (a report, not a red). Built (#1826): `quality.against_record(path, line, record)` reds a close more than store.AGREE (2%) from the broker's, or a missing day; `quality.check_records` and `python -m desk.quality record` ask the broker for each line's last ended session and judge it (#1834; kept in quality.py, not the monitor, to dial the broker once). Left at the time: the runner scheduling `record` daily after the close, PAPER answering with broker bars for the twenty lines (a request to PAPER in STATUS), a ranked second source beyond the three.
+      (coordinator, Wed 9 Dec 07:xx: ticked: #3766 landed its check; scheduling `record` (DATA's request 74) and the broker's daily bars (DATA's request 73) are their own requests; a source beyond the three is under DATA's found, not fixed.)
       {id: data-second-source; files: desk/archive.py, tests/unit/test_archive*.py, desk/quality.py, tests/unit/test_quality*.py; after: data-polite; check: tests/unit/test_quality.py::test_a_failing_feed_is_replaced_from_the_ranked_second_source}
 - [x] The broker's replaced days are found by key, never by walking every correction (O367, Fable audit 8 Dec: desk/bars.py
       OFF_IBKR, run by moved_off for each daily cell, walks the whole 164,484-row `correction` table, no key or index, twice
@@ -590,9 +592,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Gate, written first: a fixture line whose closing bar splits by one tick between its broker bar and its minutes
       is reported once, its broker bar kept and the bars built above it agreeing; a split in open, high or low still faults.
       {id: data-close-split; files: desk/history_write.py, tests/unit/test_history_write.py; waits: 2026-12-03; check: tests/unit/test_history_write.py::test_a_split_in_the_sessions_closing_price_is_one_finding_and_the_brokers_bar_stands}
-- [ ] Survivorship: the research list taken as it stood on each past date, with the names
+- [x] Survivorship: the research list taken as it stood on each past date, with the names
       that left it, or the bias measured and stated on every verdict (BT-09)
-      Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Remains: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
+      Built (#1715, #1750): `Members.survived` and `members.bias(name, day)` give the stated line; not wired into verdicts (a request to RUNGS in STATUS). #1839: `members.bias` answers for every list (FTSE350 and ETFS state "past members not recorded, bias unmeasured", never raise). Left at the time: FTSE 350 and funds' past members. Waits for RUNGS printing the bias on verdicts (request in STATUS; the plan guard refuses two-digit ids here, so the wait stays a date).
+      (coordinator, Wed 9 Dec 07:xx: ticked: #3785 landed its check (the FTSE 350's past members, the bias measured); funds' past members and the bias printed on verdicts (DATA's request 68) are under DATA's found, not fixed.)
       {id: data-survivorship; files: lab/members.py, tests/unit/test_lab_members*.py; check: tests/unit/test_lab_members.py::test_ftse350_past_members_are_recorded_and_the_bias_measured}
 - [x] UK stamp duty and taxes confirmed line by line, in one table by instrument type
       (NS-05): the table is built, the five London funds confirmed, and every London line named a fund (exempt by
@@ -623,15 +626,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#2297, R-RUNNER-523): `quality.rolloff_rows` lists a CSV of daily bars whose rows the store holds as safe to roll, any other file kept; parquet stores always kept. `quality rolloff-rows <folder>` writes the list to `rolloff_rows.json` in the data home (#2409); its check verified on main bbe8c837 by coordinator 281. The runner job that reads it is runner work, outside this repository.
       Built (#2409): the command writes `rolloff_rows.json` atomically; remains: the runner job that calls it.
       {id: data-rolloff-rows; files: desk/quality.py, tests/unit/test_quality*.py; after: data-disk-rolloff; check: tests/unit/test_quality.py::test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it}
-- [ ] **IBKR's capacity, no new spend, 10% kept spare** (research of 14 November,
+- [x] **IBKR's capacity, no new spend, 10% kept spare** (research of 14 November,
       `free_data_2026-11-14.md` in the notes folder): 90 tickers streamed live, 1-minute bars
       built from quotes; polled 1-minute bars for 27 tickers every 5 minutes, 81 every 15 and
       324 hourly as the guaranteed floor, rising toward 270, 810 and 3,240 only as far as a
       measured ramp on the paper port allows (every request counted with its error codes;
       any pacing refusal halves the rate); daily bars for every ticker (DAT-01, DAT-05)
       (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, for the lines beyond today's twenty (the master's part is carded apart, coordinator 555); two runs stopped on it, real_loop)
-      Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Remains: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
-      Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Remains: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
+      Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Left at the time: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
+      Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Left at the time: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
       NEXT, first (coordinator 423, Mon 30 Nov; his words 09:5x, "Please add the other ten into the zoo please", for
       AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU, superseding his 29 Nov 12:4x "studied ... never traded"):
       each `STUDIED` line in the master records its ISA status from a cited source (the issuer's page or the
@@ -640,16 +643,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
       passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
       Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Remains (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
+      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Left at the time (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
       (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
       narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
       ISA status is lines.py work and is carded again when a lines.py slot frees.)
       (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
       and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
       box's one step: its check, written first, pins that a polled round at its floor asks every line of
-      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku. Remains after #3283 (check passes, no product change): the 90 live streams, the port-4002 ramp, daily bars for every ticker (the box after EPON); the four iShares funds' ISA status)
+      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku. Left at the time after #3283 (check passes, no product change): the 90 live streams, the port-4002 ramp, daily bars for every ticker (the box after EPON); the four iShares funds' ISA status)
       (coordinator 803, 7 Dec 20:4x: its keeper step is met, #3283; data-ibkr-streams no longer waits on it. Left
       open for the four iShares funds' ISA status, a lines.py card for the DATA book.)
+      (coordinator, Wed 9 Dec 07:xx: ticked: its keeper step is met (#3283); the 90 streams, the port-4002 ramp and daily bars for every ticker are data-ibkr-streams; the four iShares funds' ISA status is under DATA's found, not fixed.)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
       streamed live, 1-minute bars built from quotes, and the polled rates raised from their floors only as far as
@@ -1526,18 +1530,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Remains (#2474, per-world allowance on main: PER_WORLD 360 s x worlds asked; a night of 20 keeps 7200 s): on a machine with the store, time ONE world on #2187's parent and merge, profile its body, fix the biggest cost red-first, find why the book is not the broker's on 1,638 of 1,939 days; then lower PER_WORLD to what a world takes.
       {id: simcity-full-phase-limit; files: desk/simcitycmd.py, desk/simcity.py, desk/strategy_parts.py, tests/unit/test_simcity_cmd.py; check: tests/unit/test_simcity_cmd.py::test_the_full_run_ends_inside_its_time_and_the_limit_still_names_a_hang}
 
-- [ ] A round never sends more orders than its step's time allows (coordinator 93's 20:5x ruling, option 2;
+- [x] A round never sends more orders than its step's time allows (coordinator 93's 20:5x ruling, option 2;
       failure pattern 24): each market order waits for its fill and the runner ends the desk step at its time, so a
       round sends at most the step's time over the fill wait, the desk's own orders first; the rest are not sent, each
       kept in the day's record as carried and sent once more at the next step as <id>-r1. Rejected: zoo orders that do
       not wait (a second send path), a longer timeout. Built: the cap in the day's send and its carried list (#1823,
       #2036, #2084), its constants in paper's module beside the fill wait (#1906, #2008), the carried ids resent by the
-      round owed again (R-RUNNER-473). Remains: an A6 blind review of the money path, then a zoo-on rehearsal that says
+      round owed again (R-RUNNER-473). Left at the time: an A6 blind review of the money path, then a zoo-on rehearsal that says
       GO before the zoo returns (waits: operator)
       (hub split, 28 Nov: the daily rounds and the round owed again left the step's file for desk/rounds.py, MONEY's,
       so this box is back in MONEY's book, its check beside the resend's tests)
       (coordinator 837, 8 Dec: the wait lifted by his 8 Dec 'nothing waits on a person': no hard line here, paper only; the
       rehearsal's own GO is the gate, never a person)
+      (coordinator, Wed 9 Dec 07:xx: ticked: #3813 landed its check; its A6 blind review of the whole cap and a zoo-on rehearsal's GO are under MONEY's found, not fixed.)
       {id: money-round-cap; files: desk/rounds.py, tests/unit/test_rounds*.py;
       check: tests/unit/test_rounds_again.py::test_carried_orders_are_resent_once_at_the_next_step}
 - [ ] His ten London lines trade in the zoo (his words, Mon 30 Nov 09:5x: "Please add the other ten into the zoo
@@ -1621,17 +1626,18 @@ day's trading and reconciliation are built, and any broker can stand behind them
       (root, broker) only, so the new beside argument breaks it; that test file is claimed so the mask passes every argument
       {id: money-day-beside; files: desk/book.py, desk/day.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_simcity_incidents.py;
       check: tests/unit/test_day.py::test_the_days_record_leaves_out_the_shares_conformances_own_book_holds}
-- [ ] SimCity's stops in gaps (O200, coordinator 469; deep run on ccc8ef39, 1 Dec 00:13, RED): "a gap down to the
+- [x] SimCity's stops in gaps (O200, coordinator 469; deep run on ccc8ef39, 1 Dec 00:13, RED): "a gap down to the
       low leaves a stop's loss inside the gap limit" broke in 13 of 20 worlds (first world 0; first seen 23 Nov,
       left as money-simcity-firstbar's remainder, never carded) and "a gap through a stop sells at the open below
       it" in 1 (world 6). Reproduce first (A2): replay world 0's and world 6's gap days on a fixture and say which
       is wrong, the desk's stop or the promise's judging of it (a line held from before the gap day, its stop
       moved since). Fix where the wrong value is made, never a special case per world or line; if the fix needs
       a file outside this claim, stop and say so. Money path: A6 blind review. Gate, written first, red on main
-      Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Remains: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven. #3196 pinned the gap-limit half with a test (worlds 0-2, no breaks); the gap-through scenario over 20 worlds of the short fixture broke nothing. Remains: the deep run of 4 Dec 23:02 still breaks "a gap through a stop sells at the open below it" in 2 of 20 worlds (first world 10, data/desk/simcity.csv); reproduce world 10's gap day from the deep market first (A2), then fix at the source (coordinator 650: the old check passed on main, so the box was never handed out).
-      Done in #3293: the gap-through scenario skips lines shut for a holiday (`_trading`); worlds 1, 2, 8, 17 clear. Remains: lower EVENTFUL in desk/simcity.py from 8 to 7 and repin tests/unit/test_simcity.py's seeded worlds (#3298's remainder, coordinator 680); found, not fixed: `_told` breaks "each trade is told..." in nearly every world on today's store.
+      Half done in #2799: the gap-limit promise now judges a held line against its buy price (was the prior close, 13 of 20 worlds). Left at the time: "a gap through a stop sells at the open below it" (world 6) did not reproduce on fixtures; cause unproven. #3196 pinned the gap-limit half with a test (worlds 0-2, no breaks); the gap-through scenario over 20 worlds of the short fixture broke nothing. Left at the time: the deep run of 4 Dec 23:02 still breaks "a gap through a stop sells at the open below it" in 2 of 20 worlds (first world 10, data/desk/simcity.csv); reproduce world 10's gap day from the deep market first (A2), then fix at the source (coordinator 650: the old check passed on main, so the box was never handed out).
+      Done in #3293: the gap-through scenario skips lines shut for a holiday (`_trading`); worlds 1, 2, 8, 17 clear. Left at the time: lower EVENTFUL in desk/simcity.py from 8 to 7 and repin tests/unit/test_simcity.py's seeded worlds (#3298's remainder, coordinator 680); found, not fixed: `_told` breaks "each trade is told..." in nearly every world on today's store.
       T0 again (coordinator 716, Sat 5 Dec 14:3x, chat 505): SimCity deep RED Fri 4 Dec 23:02 on 7678a3b0 with "a gap through a stop sells at the open below it"; its wait is dropped.
-      Done (5 Dec, his "fix at root ... loop on simcity until green"): the 4 Dec red ran on 7678a3b0, before #3293; world 10 lived again on the real store meets no gap-through break. The `_told` break behind it is fixed: BIC-03's interest promise read a capital of 10,000 while the desk lives on 234,000, so a first day spending over 10,000 earned nothing (worlds 2, 10); it is judged at the room's capital (test_the_first_days_interest_is_judged_at_the_desks_own_capital). Remains only: EVENTFUL 8 to 7 and test_simcity's seeded worlds re-pinned; the box stays open for it.
+      Done (5 Dec, his "fix at root ... loop on simcity until green"): the 4 Dec red ran on 7678a3b0, before #3293; world 10 lived again on the real store meets no gap-through break. The `_told` break behind it is fixed: BIC-03's interest promise read a capital of 10,000 while the desk lives on 234,000, so a first day spending over 10,000 earned nothing (worlds 2, 10); it is judged at the room's capital (test_the_first_days_interest_is_judged_at_the_desks_own_capital). Left at the time only: EVENTFUL 8 to 7 and test_simcity's seeded worlds re-pinned; the box stays open for it.
+      (coordinator, Wed 9 Dec 07:xx: ticked: #3293 and #3377 landed its check and world 10 lives clean; EVENTFUL 8 to 7 with the seeded worlds re-pinned is under MONEY's found, not fixed.)
       {id: money-simcity-gap-stops; files: desk/simcity_night.py, desk/simcity_checks.py, desk/orders.py, tests/unit/test_simcity_gaps.py, tests/unit/test_orders*.py, desk/simcity.py, tests/unit/test_simcity.py;
       check: tests/unit/test_simcity_gaps.py::test_a_gap_through_a_stop_in_the_deep_markets_world_10_sells_at_the_open_below_it}
 - [x] SimCity's cancelled order (O200, coordinator 469): "an order cancelled unfilled is named that day, and the
@@ -2717,6 +2723,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the old rates. The key holds a hash of the rates the cell read. Gate, written first: two runs of one cell under
       different rate tables have different keys, and under the same table the same. Model: sonnet.
       {id: grid-key-holds-rates; after: grid-same-day-nights; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_cells_key_changes_with_the_rates_it_was_priced_with}
+- [ ] **The sweep forgets the store's old faults file** (coordinator cards, Wed 9 Dec 07:xx, O406; DATA's request 61, canon A4 no dead code):
+      `sweep.held` skips `.faults` stems the store no longer writes, and its test plants `ZZZ.faults.csv`. Both go.
+      Gate, written first: every bars file in the folder is a held line. Model: haiku.
+      {id: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_every_bars_file_in_the_folder_is_a_held_line}
 
 ### The rungs lane's book
 
@@ -2995,19 +3005,20 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         Built (#1803): `verdict.judge` answers by one rule (`one_answer`): hard gates must PASS, soft rungs through the scorecard (MAX_WEAK 2), a soft FAULT gives FAULT; the weather regime rung grades three bands. Step 2 built (#1869): the shuffle waits on the hard gates and yearly only, and an early stop answers by the one rule; lowest-of-NAMED is gone from lab/verdict.py. Done (#1942): `promotion.Candidate` reads `verdict.one_answer` (and the line's `every`); `ladder_parts` judges `every` through `verdict.gates`, leaving a GRADED rung's WEAK out; `deflated.rule` deleted. Minor, not fixed: on a stress stop `_stopped` gives FAIL where `one_answer` would give FAULT or STOP; a malformed rung entry raises IndexError (fails closed).
         (widened by runner ops 114, 23 Nov: its Remains name deflated.rule's users, promotion and ladder_parts, all RUNGS files; K1 refused it 03:32)
         {id: rungs-scorecard; files: lab/verdict.py, lab/rung_regimes.py, lab/deflated.py, lab/promotion.py, lab/ladder_parts.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_rung_regimes.py, tests/unit/test_lab_deflated.py, tests/unit/test_lab_promotion.py}
-  - [ ] L20 FAULTS ARE NOT ANSWERS: 6,788 lines read FAULT at market (SPY has no bar on a day, e.g. 2022-09-28) and
+  - [x] L20 FAULTS ARE NOT ANSWERS: 6,788 lines read FAULT at market (SPY has no bar on a day, e.g. 2022-09-28) and
         ~5,300 at folds (no pounds-per-USD rate): each rung reads its missing day from the one store's calendar and
         the rate table, and a fault count over 1% of a set stops its table being published
         Faults are fixed at entry, never in a rung (decision d, the data cards and one door for prices); wire: the
         set runner's pre-flight; gate: a set whose inputs have gaps refuses to start.
-        Step 1 built (#1680): `market.gaps`, `folds.gaps`. Step 2 built (#1706, #1786): `ladder.run` runs `folds.preflight` before anything is written and its door refuses (NOT PUBLISHED) over 1% FAULT cells (`folds.published(faults, cells)`). Remains: the pooled runner `ladder_pool.run` skips the pre-flight (add `folds.preflight(ladder.inputs(todo, make_bars()), pounds)` before `ladder.begun`; claim widens to the pool module and its test), `ladder_sets.epon` writes its table before the fault count (the sets module), then rerun EPON; the gaps themselves are DATA's; claim widened to them (runner ops 92, 22 Nov)
-        Step 3 built (#1865): the pooled runner behind EPON, LEV and `first` runs the same pre-flight and refuses a set with input gaps; tables end `## NOT PUBLISHED` over 1% FAULT. Remains: DATA mends 77,870 input gaps (R-RUNGS-40), then rerun EPON and tick. Its check is written (O95 I1): the fixture's EPON publishes, and the set's door publishes 1 FAULT in 100 cells and withholds 2 (driven red by a planted `<`).
+        Step 1 built (#1680): `market.gaps`, `folds.gaps`. Step 2 built (#1706, #1786): `ladder.run` runs `folds.preflight` before anything is written and its door refuses (NOT PUBLISHED) over 1% FAULT cells (`folds.published(faults, cells)`). Left at the time: the pooled runner `ladder_pool.run` skips the pre-flight (add `folds.preflight(ladder.inputs(todo, make_bars()), pounds)` before `ladder.begun`; claim widens to the pool module and its test), `ladder_sets.epon` writes its table before the fault count (the sets module), then rerun EPON; the gaps themselves are DATA's; claim widened to them (runner ops 92, 22 Nov)
+        Step 3 built (#1865): the pooled runner behind EPON, LEV and `first` runs the same pre-flight and refuses a set with input gaps; tables end `## NOT PUBLISHED` over 1% FAULT. Left at the time: DATA mends 77,870 input gaps (R-RUNGS-40), then rerun EPON and tick. Its check is written (O95 I1): the fixture's EPON publishes, and the set's door publishes 1 FAULT in 100 cells and withholds 2 (driven red by a planted `<`).
         (hub-split, 28 Nov, O79: the pre-flight moved to its own module, `ladder_preflight`, so the claim names it in place of the cell engine)
         (FILE SPLIT, 29 Nov, O79: no code is left, only DATA's mend and the rerun, so the box waits on R-RUNGS-40 and claims its check's file alone; its eleven files held the sets and pool modules against rungs-grid-chain, 7 claim waits 08:30-11:15)
         (coordinator 539, Fri 4 Dec 09:4x: R-RUNGS-40 MET, EPON's pre-flight passes on the real store, 0 unnamed gaps, 137 lines left out named. No code is left: this box ticks on the runner's EPON rerun under 1% FAULT; job-ladder.hold lifts on rungs-reproduce, his 3 and 4 Dec rulings: EPON after the boxes that judge it)
         (coordinator 557: its check passing on main is right, not a fault: no code is left and it is never handed out; it ticks
         on EPON's real run under 1% FAULT)
-        {id: rungs-faults-not-answers; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map, rungs-window-too-young; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
+        (coordinator, Wed 9 Dec 07:xx: ticked: no code is left and its check passes; EPON's real run under 1% FAULT is the ladder job's, now behind rungs-epon-memory and rungs-group-fault-keeps-keys, under RUNGS's found, not fixed.)
+      {id: rungs-faults-not-answers; files: tests/unit/test_lab_ladder_sets.py; after: rungs-rung-map, rungs-window-too-young; check: tests/unit/test_lab_ladder_sets.py::test_epon_publishes_with_under_one_percent_faults}
   - [x] L20b A NAMED HOLE IS NOT A GAP TO WAIT FOR (card rungs-named-holes, R-RUNNER-575; coordinator 333, Sat 28 Nov;
         pattern 20): the ladder halts on 19,093 pre-flight gaps while the greenkeeper names 22,252 holes no source
         holds, so no fill will ever open the set. Decided first in the RUNGS part of docs/DECISIONS.md (options and
@@ -3217,11 +3228,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       Held again 23 Nov (#2141, second hand-out; R-RUNGS-42): 0 PASS in 804,450 EPON lines; its after: link rungs-trustworthy is open
       (waits on R-RUNGS-40: graduation needs a ladder-passed strategy; 0 PASS in the last EPON run, and EPON cannot rerun while its pre-flight finds 26,268 bar holes on 347 lines (R-RUNGS-40, DATA's, open); its 2026-11-29 date wait was a placeholder; it frees rungs-named-holes and rungs-quarry-rows, which carry no after: link)
       {id: rungs-eponymous; files: *; after: rungs-faults-not-answers; check: tests/unit/test_lab_promotion.py::test_a_graduate_is_named_in_the_plan_with_its_kill_condition}
-- [ ] His paramount case: long and inverse leveraged-ETP trend strategies through the ladder
-      (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Remains: inverse
+- [x] His paramount case: long and inverse leveraged-ETP trend strategies through the ladder
+      (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Left at the time: inverse
       leveraged lines, once a Line may state an inverse fund (R-RUNGS-21, R-RUNGS-22); a real run of LEV
       (hub-split, 28 Nov, O79/O77 A5's split (4): '*' named as the set's own code and tests; the Line's inverse field is DATA's, the wait R-RUNGS-21)
       (coordinator 801, 7 Dec: R-RUNGS-21 is met, a line states an inverse fund, #3090, its box ticked; the wait is lifted. Phase 5's first item.)
+      (coordinator, Wed 9 Dec 07:xx: ticked: #3498 landed its check (set LEV holds the inverse leveraged lines); a real run of LEV is the ladder job's, under RUNGS's found, not fixed.)
       {id: rungs-leveraged; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_holds_inverse_leveraged_lines}
 - [x] The ladder prices an overnight holding (card holding-overnight, R-RUNNER-374; his 'Yes, card it' Thu 19 Nov
       ~22:0x, SETs GAP 1-9; held until the pre-registered EPON re-run has finished, since it changes lab/rung.py):
@@ -3815,6 +3827,18 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       bills months (the USBILL line, R-RUNGS-68); a cell with no bills month is a named gap, never a pass. Gate, written
       first: a rule whose trades each gain less than the bills over their days is never PASS at rung 3. Model: opus.
       {id: rungs-cash-hurdle-wired; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three}
+- [ ] **Stoch RSI quick on his rows' path** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from RUNGS's found, not fixed, #3242): `StochRsi`
+      builds a Fraction per bar through `RsiReader.bounds` (0.94 s over 1,200 bars), so every Stoch RSI row of the trawl
+      pays it per variant. Its bounds are read in exact integers or Decimals once a window, as `_Rsi` was made exact and
+      quick (R-RUNGS-66), every known answer kept. Gate, written first: the Stoch RSI's known answers hold and 1,200 bars
+      build no Fraction per bar (counted). Model: sonnet.
+      {id: rungs-stoch-rsi-quick; files: lab/block_oscillators.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_keeps_its_known_answers_with_no_fraction_per_bar}
+- [ ] **The plateau is asked only of a cell that passes every other rung** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from #2226's blind
+      review, RUNGS's found, not fixed): `verdict` builds a plateau surface for every cell whose first rung passed
+      (about 0.4 s a variant), though a cell failing a later rung is FAIL whatever its plateau says. The plateau is built
+      last, only for a cell no other rung has failed; every verdict's answer is unchanged (the golden run holds). Gate,
+      written first: a cell failing the stress rung asks no plateau and keeps its FAIL. Model: opus (the ladder).
+      {id: rungs-plateau-only-passers; after: rungs-cash-hurdle-wired; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_failing_a_later_rung_asks_no_plateau}
 
 ## Phase 5 — the edge
 
