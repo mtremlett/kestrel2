@@ -3025,6 +3025,11 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       with the next day's first sweep', and goes live then with every head after it in one restart; a crash's restart is never held; one home for the 6 (a named constant); subtract first (the ratchet).
       Its drive plants 6 'runner back' lines today and a green new head, and fails while a restart starts; at 5 lines the restart starts; the next day's tick restarts once onto the newest head
       {id: runner-restart-cap; files: runner:vigil.py, drives:drive_restartcap.py; check: drives:drive_restartcap.py}
+- [ ] **A re-cut box replaces the box it cuts, never sits beside it** (max_open_plan_boxes 127 of 128; the ceiling's own rule 'Cutting one box into pieces deletes the box it cuts' has no mechanism): `actors.insert` adds a re-cut and leaves the cut box open,
+      so runner-writers, runner-trawl-job and runner-trawl-pass-job are each counted beside the box that re-cut them. When the inserted box's text says 're-cut of <id>', the open box with that id is removed in the same edit, and every
+      `after: <id>` is pointed at the new box (runner-trawl-hourly's after becomes runner-trawl-round-the-clock); the card writer's next PR also removes the three already-cut open boxes on main (127 -> 124); a ticked box is never removed; subtract first (the ratchet).
+      Its drive inserts a planted 're-cut of x' box into a book holding an open x with a dependant on it, and fails while x is still open or the `after:` still names x
+      {id: runner-recut-deletes-cut; files: runner:actors.py, drives:drive_recutdeletes.py; check: drives:drive_recutdeletes.py}
 
 ## The requirements
 
