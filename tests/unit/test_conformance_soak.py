@@ -27,6 +27,11 @@ from desk.orders import Refused
 from desk.spans import Five
 
 
+def test_the_tape_keeps_no_copy_of_the_runs_moved_holding_check() -> None:
+    assert not hasattr(conformance_tape, "moved")
+    assert hasattr(conformance, "_moved")
+
+
 def test_two_rounds_of_a_day_send_distinct_ids_and_both_are_recorded_and_a_desk_round_refuses(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
