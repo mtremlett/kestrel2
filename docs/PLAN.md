@@ -2596,6 +2596,22 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       table. Gate, written first: no canary line begins earlier than its five folds need (read from the folds rung); acceptance,
       the canary's call under 60 s on the loaded PC (its seconds in the PR). Model: sonnet.
       {id: rungs-canary-quick; files: tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_canary_judges_no_day_before_its_five_folds_need}
+- [ ] **The pool's memory test in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 279.6 s loaded against the 200 s
+      ceiling): `test_a_rules_pool_peaks_the_same_whatever_its_line_count` pools one 1,500-day line 15 times (1, 2 and 12 lines), each
+      pass marking the same cell's every day again (`folds._marks`), though its peak memory is proved by two counts alone. The test pools
+      2 and 6 lines (still a tripled count, peak under the ceiling and within 10% of the small pool's), its pinned years regenerated at
+      6 lines by the frame; where `_marks` of one cell is still the cost, the same cell's marks are made once a pool call, never per
+      copy. The same assertions: bounded peak, PASS for the many, THIN for two, the pinned figures; no ceiling raised. Gate,
+      written first: the test itself, renamed `test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two`; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
+      {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py, lab/folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
+- [ ] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
+      ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
+      3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
+      the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
+      cells already judged (the calibration's, the noise copy of the edge's walk) are kept, never judged twice. The same assertions:
+      realised within `power.WITHIN`, both bars met, no FAULT; no bar, seed count or rung loosened. Gate, written first: the test
+      itself; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
+      {id: rungs-power-curve-quick; files: tests/unit/test_lab_power.py, lab/power.py; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_on_the_days_five_folds_need_passes_four_in_five_and_noise_one_in_twenty}
 - [ ] **A row with several filters holds in the fast engine as the desk holds it** (R-RUNGS-58, opened 3 Dec 23:00 UK, #2929; B2: a second engine matches the desk or is refused; card writer, Wed 9 Dec 15:5x): a catalogue row may write `filters`, 1 to 5 names all of which must hold (`lab/spec.py`, `Spec.filters` after `Spec.filter`), and `SpecRule` asks every one before it buys; `lab/fast.py` `held` fires only `spec.filter`, so a row whose second filter forbids a day buys there in the fast engine and not in the desk's. `held` ANDs the firing of each of `spec.filters` (`Shared.fires` by its name and parameters, one working shared between rows) with the first filter's, or a row with a filter the fast engine has no firing for walks through `SpecRule` as a positioned row does; every existing row's answer is unchanged. Gate, written first: a hand-built row with two filters, the second false on a day the entry and the first filter fire, gives the same holdings in `fast.held` as in `SpecRule`, bar by bar. Model: sonnet.
       {id: rungs-fast-every-filter; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_row_with_two_filters_holds_as_the_desk_holds_it}
 - [ ] **An RSI rule's buy and sell read one RSI** (STATUS RUNGS Found, not fixed, Blocks: `RsiUnder` reads its own RSI; canon A4 one home, pattern 8): `rsi_under` in `lab/blocks.py` works its RSI on the desk's `_Wilder` pair, while `rsi_over` reads `lab/block_oscillators.py`'s shared `_Rsi`, so the catalogue's RSI rows (entry `rsi_under`, exit `rsi_over`) compute it twice a bar, two ways that can disagree at the level.
