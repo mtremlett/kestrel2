@@ -92,6 +92,31 @@ def test_it_holds_what_the_desk_holds_on_prices_as_long_as_the_archives(seed: in
         assert True in states and False in states[states.index(True) :], f"{name} never traded"
 
 
+def _edge(seed: int) -> tuple[Bar, ...]:
+    """Whole prices at an edge: runs of equal closes, then bars that move a step or none,
+    at a level small, just under or just over where sums stop being exact (2**53 / 400)."""
+    rng = random.Random(seed)  # noqa: S311 - a repeatable test walk, not a secret
+    level = rng.choice((100, 2 * 10**13, 2 * 10**13 + 2 * 10**12, 10**13 * 3))
+    close, out = level, list[tuple[int, int, int]]()
+    while len(out) < 260:
+        if rng.random() < 0.3:
+            run = rng.randint(1, 12)
+            out += [(close, close, close)] * min(run, 260 - len(out))
+        close += rng.choice((-3, -1, 0, 0, 1, 2, 5)) * rng.choice((1, 1, 1000))
+        out.append((close + rng.choice((0, 0, 1, 7)), close - rng.choice((0, 0, 1, 7)), close))
+    return tuple(
+        Bar(START + timedelta(n), Decimal(c), Decimal(h), Decimal(lo), Decimal(c), 1)
+        for n, (h, lo, c) in enumerate(out)
+    )
+
+
+def test_on_flat_runs_and_huge_prices_the_grid_holds_what_the_desk_holds_or_refuses() -> None:
+    refused = Counter[str]()
+    for seed in range(40):
+        refused += _agree(_edge(seed), f"edge {seed}")
+    assert sum(refused.values()) > 0, "the draw never reached an edge the grid refuses"
+
+
 def test_a_tie_between_whole_prices_is_called_exactly() -> None:
     #: the desk's own hand-worked ties: a close exactly on its 200-day average, on its
     #: 20-day average, on a 20-day high and on a 10-day low
