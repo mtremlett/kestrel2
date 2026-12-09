@@ -1534,7 +1534,7 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **The day's pound takes no broker it never asks** (cards seat, Wed 9 Dec; CANON A1.3, dead wiring on the money path): `command_parts.rates` reads the pound from the price store alone (`keeper.pound`) yet still takes a `broker`, kept by a `noqa: ARG001` "command._desk still passes it"; `command._desk` takes a broker only to pass it there, and `command.main` builds `history.daily(...)` each step to hand it over unasked
       Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
-- [ ] **A day's record is owed when the store holds its closes, never by the clock alone** (card writer, Wed 9 Dec 12:4x, his "we
+- [x] **A day's record is owed when the store holds its closes, never by the clock alone** (card writer, Wed 9 Dec 12:4x, his "we
       must always be able to trade"; pattern 20; outage 8 Dec 21:43-21:55, desk-day FAILED three steps in a row,
       `keeper.Stale: AAPL: no US bars before 2026-12-09 are held: last readied for 2026-12-08`, raised at `running._work`'s
       `day.publish`): `running._owed` calls today's record owed at each venue's auction plus `keeper.HELD`, a guess beside
@@ -1825,7 +1825,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       written first: a pass handed a plan runs exactly its cells and enters exactly its trials, and `main` plans once.
       Model: sonnet.
       {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_runs_the_plan_it_is_handed_made_once}
-- [ ] **A worker loads the cell in a fraction of a second** (card writer, Wed 9 Dec 12:1x; speed-up, R-GRID-7; every
+- [x] **A worker loads the cell in a fraction of a second** (card writer, Wed 9 Dec 12:1x; speed-up, R-GRID-7; every
       auto-tune batch and every ladder pool worker is a fresh process): importing `lab.cell` takes 1.5 s, 0.9 s of it
       `rungs()` (lab/cell.py:227) even with the import graph in hand, for `_file` lists each folder afresh (22,047
       `_listed` calls) and each rung's `code_version` stats every file again (5,516 stats for 55 rungs). Root: one
@@ -1839,7 +1839,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
       first: a set table naming a row whose rule declares 5-minute bars chains no variant of it. Model: sonnet.
       {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
-- [ ] **A board refused for a pair written twice names that pair** (card writer, Wed 9 Dec 12:1x; canon A4 errors say
+- [x] **A board refused for a pair written twice names that pair** (card writer, Wed 9 Dec 12:1x; canon A4 errors say
       which ids, pattern 10): `trawl_board.write` (lab/trawl_board.py:203) refuses a board with one line and row twice,
       but its words show the first three pairs in sorted order, not the doubled one, so the fault cannot be found from
       them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
@@ -2133,7 +2133,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: holding-overnight; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open}
 - [x] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
       {id: holding-overnight-row101; after: holding-overnight; waits: R-RUNGS-53; files: lab/catalogue.toml, lab/blocks.py, lab/fast.py, tests/unit/test_lab_catalogue*.py, tests/unit/test_lab_fast*.py; check: tests/unit/test_lab_catalogue.py::test_the_overnight_baseline_buys_every_close_and_holds_one_night}
-- [ ] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
+- [x] The ladder prices a same-day holding (card holding-same-day, R-RUNNER-376, part 3 of 3): 'same_day' in the
       same holding model: decided before the open on data up to close[t-1], bought at open[t], sold at close[t],
       costs whole, daily bars only. Gate, written first: hand-worked prices; future-blind (the day-t decision
       identical without bars from t on) (chat 507, 8 Dec: its afters dropped: row 101 shares no file with it, and a new
