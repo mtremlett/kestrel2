@@ -16,18 +16,21 @@ import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
-from desk import bars
+from desk import bars, collector
 from desk.lines import LINES
 from desk.risk import volatility
 from desk.store import Bar
 
 #: The folder of a home that holds the weather, and the US line whose trend is the market's.
 FOLDER, INDEX = "weather", "SPY"
+
+#: The macro series each market day records, as the collector knew them at that day's close.
+MACRO = ("T10Y2Y", "BAMLH0A0HYM2", "VIXCLS")
 
 #: Daily returns in one reading: about a trading month.
 VOL_DAYS = 20
@@ -78,12 +81,17 @@ def breadth(lines: Mapping[str, Sequence[Bar]]) -> dict[date, Breadth]:
     return {day: _breadth([r[day] for r in readings if day in r]) for day in days}
 
 
+def _held(path: Path) -> set[str]:
+    """The days a file already holds."""
+    if not path.exists():
+        return set()
+    with path.open() as lines:
+        return {json.loads(line)["day"] for line in lines}
+
+
 def _append(path: Path, rows: Sequence[dict[str, str]]) -> int:
     """Append the rows whose day the file does not hold yet; the count added."""
-    held: set[str] = set()
-    if path.exists():
-        with path.open() as lines:
-            held = {json.loads(line)["day"] for line in lines}
+    held = _held(path)
     fresh = [row for row in rows if row["day"] not in held]
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as out:
@@ -100,10 +108,13 @@ def record(folder: Path, symbol: str, bars: Sequence[Bar]) -> int:
     return _append(folder / f"{symbol}.jsonl", rows)
 
 
-def record_market(folder: Path, index: str, lines: Mapping[str, Sequence[Bar]]) -> int:
-    """Append each day's index trend and breadth, read on `read` of the `of` lines given, to
-    `folder/market.jsonl`; the count added."""
+def record_market(folder: Path, root: Path, index: str, lines: Mapping[str, Sequence[Bar]]) -> int:
+    """Append each day's index trend and breadth, read on `read` of the `of` lines given, and the
+    MACRO series as the collector (in `root`) knew them at that day's close, to
+    `folder/market.jsonl`; a day with no value is blank, never carried; the count added."""
     shares = breadth(lines)
+    path = folder / "market.jsonl"
+    held = _held(path)
     rows = [
         {
             "day": day.isoformat(),
@@ -112,10 +123,20 @@ def record_market(folder: Path, index: str, lines: Mapping[str, Sequence[Bar]]) 
             "breadth": str(shares[day].share),
             "read": str(shares[day].read),
             "of": str(len(lines)),
+            **_macro_at(root, day),
         }
         for day, above in above_trend(lines[index]).items()
+        if day.isoformat() not in held
     ]
-    return _append(folder / "market.jsonl", rows)
+    return _append(path, rows)
+
+
+def _macro_at(root: Path, day: date) -> dict[str, str]:
+    """Each MACRO series' value dated `day`, as known by its close; blank when none."""
+    close = datetime.combine(day, time.max, UTC)
+    return {
+        series: str(dict(collector.macro(root, series, close)).get(day, "")) for series in MACRO
+    }
 
 
 def main(home: Path) -> int:
@@ -130,7 +151,7 @@ def main(home: Path) -> int:
         except LookupError:  # the store never held this line: it has no weather, and is named
             never.append(line.symbol)
     added = sum(record(folder, symbol, days) for symbol, days in held.items())
-    market = record_market(folder, INDEX, held)
+    market = record_market(folder, home, INDEX, held)
     sys.stdout.write(f"weather: {added} volatility days and {market} market days recorded\n")
     sys.stdout.write(f"weather: never held, not read: {' '.join(never)}\n" * bool(never))
     return 0
