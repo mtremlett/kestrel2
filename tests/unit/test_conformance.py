@@ -27,7 +27,7 @@ from desk import (
     placing,
 )
 from desk import conformance_parts as parts
-from desk.broker import Fill, Pretend
+from desk.broker import Fill, Pretend, Report
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
@@ -670,3 +670,40 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
         note(step, f"{said}; fills: {order_id} {shares:+} at {price}; held: whatever")
         assert f"{order_id} {shares:+} at " in beside[step]
     assert differ == []
+
+
+def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """IDTL, 9 Dec: the real buy was left unfilled and withdrawn; the sale then ran on a book
+    holding 0. Both sides name the step 'no fill', the sale 'not tried', no difference."""
+    run, steps = _plan(monkeypatch), list(PRETEND)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    first, sale = steps[1], steps[2]
+
+    class Unfilled(Pretend):
+        def place(self, order: Order | Sale) -> Report:
+            if order.order_id != run.first.order_id:
+                return super().place(order)
+            return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+
+    broker, real = Unfilled({}, {}), dict[str, str]()
+    broker.open(run.today)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    _, differ, note = conformance._noted(
+        tmp_path, tmp_path / "r.csv", run, conformance.pretend(run), _at(MON), paper.Door(0)
+    )
+
+    def both(step: str, said: str) -> None:
+        real[step] = said
+        note(step, said)
+
+    live = parts.live(side, run, both)
+    assert real[first].startswith("no fill: ") and real[sale] == parts.NO_FILL_UNTRIED
+    assert differ == [] and "no fill" not in live
+    note(
+        steps[3], "sent; fills: Q-9 +5 at 1; held: whatever"
+    )  #: a later divergence is still a difference
+    assert differ == [steps[3]]
+    sent = conformance.pretend(run, unfilled=frozenset({first}))
+    assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED
