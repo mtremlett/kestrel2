@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -153,23 +153,26 @@ RULES: dict[str, Callable[[str], IntradayRule]] = {
 }
 
 
-def lines(home: Path) -> tuple[Line, ...]:
-    """The lines the store holds five-minute bars for, the desk's own first, then the research
-    list's, as `history_bars.lines` reads the daily ones."""
+def lines(home: Path, span: str) -> tuple[Line, ...]:
+    """The lines the store holds bars of the span for (five-minute here, one-minute for set
+    SCALP), the desk's own first, then the research list's, as `history_bars.lines` reads the
+    daily ones."""
     file = history_bars.database(home)
     if not file.is_file():
-        raise FileNotFoundError(f"{file}: no live database to take the intraday set's lines from")
+        raise FileNotFoundError(f"{file}: no live database to take the {span} set's lines from")
     with closing(sqlite3.connect(file)) as held:
-        kept = set(held.execute(HELD, (store.FIVE,)).fetchall())
+        kept = set(held.execute(HELD, (span,)).fetchall())
     both = dict.fromkeys((*LINES, *universe.UNIVERSE))
     return tuple(line for line in both if (line.venue, line.symbol) in kept)
 
 
-def trial(rule: str, line: Line) -> str:
-    """A trial's name: the rule, the line and venue, and the hash of the rule's code, so a rule
-    that is changed is new trials, never a free second look."""
-    code = hashlib.sha256(inspect.getsource(RULES[rule]).encode()).hexdigest()[:12]
-    return f"{rule} {line.symbol} {line.venue} five-minute {code}"
+def trial(
+    rules: Mapping[str, Callable[[str], IntradayRule]], rule: str, line: Line, span: str
+) -> str:
+    """A trial's name: the rule, the line and venue, the span's word and the hash of the rule's
+    code, so a rule that is changed is new trials, never a free second look."""
+    code = hashlib.sha256(inspect.getsource(rules[rule]).encode()).hexdigest()[:12]
+    return f"{rule} {line.symbol} {line.venue} {span} {code}"
 
 
 def table(home: Path, tag: str) -> Path:
@@ -205,34 +208,44 @@ def _line_trades(
     return tuple(made)
 
 
+def written(
+    home: Path,
+    tag: str,
+    question: str,
+    entered: Path,
+    head: Sequence[str],
+    rows: Sequence[Sequence[str]],
+) -> str:
+    """Any set's table, written: its header, the rungs built, the question, the trials it is
+    judged against and a row of cells per rule and line, the answer the fourth; said back as
+    `<passed> passed, table <path>`."""
+    out_file = table(home, tag)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    built = ladder.rungs_built()
+    out = [f"# SET {tag} - {verdict_parts.STATUS}", "", f"rungs built: {built[0]} of {built[1]}"]
+    out += ["", question, f"Each is judged against {trials.count(entered, question)} trials.", ""]
+    out += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(row) + " |" for row in rows]
+    out_file.write_text(chr(10).join(out) + chr(10), encoding="utf-8")
+    passed = sum(row[3] == "PASS" for row in rows)
+    return f"{passed} passed, table {out_file}"
+
+
 def judge_set(home: Path, rates: Rates) -> str:
     """Set INTRADAY: both rules on each line, the trials entered first, the table written and
     `SET INTRADAY: <n> rules, <passed> passed, table <path>` said. A line the store cannot
     serve whole is a row that says why, never a guess."""
-    held = lines(home)
+    held = lines(home, store.FIVE)
     todo = [(rule, line) for rule in RULES for line in held]
-    entered = register(home, TAG, QUESTION, [trial(rule, line) for rule, line in todo])
+    named = [trial(RULES, rule, line, "five-minute") for rule, line in todo]
+    entered = register(home, TAG, QUESTION, named)
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
     for rule, line in todo:
+        where = f"{line.symbol} ({line.venue})"
         try:
             trades = _line_trades(path, rule, line, rates, settings)
-            answer = judged(trades)
-            rows.append((rule, line, f"{len(trades)} trades", answer.name))
+            rows.append((rule, where, f"{len(trades)} trades", judged(trades).name))
         except (ValueError, LookupError) as refusal:
-            rows.append((rule, line, "refused", str(refusal).replace("|", "/")))
-    written = table(home, TAG)
-    written.parent.mkdir(parents=True, exist_ok=True)
-    built = ladder.rungs_built()
-    out = [
-        f"# SET {TAG} - {verdict_parts.STATUS}",
-        "",
-        f"rungs built: {built[0]} of {built[1]}",
-        "",
-    ]
-    out += [QUESTION]
-    out += [f"Each is judged against {trials.count(entered, QUESTION)} trials.", ""]
-    out += ["| rule | line | trades | answer |", "|---|---|---|---|"]
-    out += [f"| {r} | {ln.symbol} ({ln.venue}) | {t} | {a} |" for r, ln, t, a in rows]
-    written.write_text(chr(10).join(out) + chr(10), encoding="utf-8")
-    passed = sum(a == "PASS" for *_, a in rows)
-    return f"SET {TAG}: {len(RULES)} rules, {passed} passed, table {written}"
+            rows.append((rule, where, "refused", str(refusal).replace("|", "/")))
+    head = ("rule", "line", "trades", "answer")
+    return f"SET {TAG}: {len(RULES)} rules, {written(home, TAG, QUESTION, entered, head, rows)}"
