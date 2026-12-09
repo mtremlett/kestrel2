@@ -2390,7 +2390,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `INCUBATE`, one strategy name a line, whole or not at all; money-rounds-read-killed reads it. Running it each round
       is runner ops'. Gate, written first: a candidate past its fall is the one name the file holds. Model: opus.
       {id: rungs-killed-file; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_killed_candidate_is_the_one_name_the_killed_file_holds}
-- [ ] **Rung 3 clears only a rule that beats the bills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-67, R-MONEY-65, BIC-03; a relaxed-logic item):
+- [x] **Rung 3 clears only a rule that beats the bills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-67, R-MONEY-65, BIC-03; a relaxed-logic item):
       `rung_ci.cleared` reads the interval on what each trade made beyond the bills over its days held, but no verdict
       calls it, so a rule earning less than cash can PASS rung 3. The verdict reads rung 3 through `cleared` with the
       bills months (the USBILL line, R-RUNGS-68); a cell with no bills month is a named gap, never a pass. Gate, written
