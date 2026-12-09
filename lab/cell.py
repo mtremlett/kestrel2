@@ -268,7 +268,8 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
 
 def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
     """The rule a cell runs. A ratio row given its feed runs as its spec reads it, even
-    where a Python port of the author's rule (one that needs the counts itself) shares the name."""
+    where a Python port of the author's rule (one that needs the counts itself) shares the name.
+    A variant (`row[settings]`) is already a SpecRule of its own settings: no lookup."""
     spec = rulebook.specs().get(cell.strategy)
     if not fed or spec is None or spec.reads is Reads.OWN:
         return rulebook.rule(cell.strategy)

@@ -367,6 +367,9 @@ def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
     assert quiet.trades == () and lifted.trades == (Trade(_day(297), None),)
     assert quiet.key != lifted.key and quiet.key.data != lifted.key.data
     assert key(mansfield, flat, falling) == lifted.key
+    #: a variant of a ratio row runs its own settings on the ratio, never the row's published ones
+    variant = Cell("mansfield_rs_momentum[entry.n=390,exit.n=260]", AAPL, _day(0), _day(last))
+    assert cell.run(variant, flat, falling).trades == ()
     #: Zweig's row reads the breadth counts, never the share's price
     counts = {_day(n): (3, 7) if n < 20 else (9, 1) for n in range(24)}
     zweig = Cell("zweig_breadth_thrust", AAPL, _day(0), _day(23))
