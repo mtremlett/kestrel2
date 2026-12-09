@@ -2428,6 +2428,19 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
       {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
+- [ ] **The trawl runs round the clock, one pass after another** (his ask, 29 Nov 18:3x; re-cut of runner-trawl-job, whose claim lacked hourly.py): one `Job("trawl", ...)` line in `daily.py`
+      runs `-m lab.trawl standard <grid store> <trawl kept> <DATA>` (the three folders `lab/trawl.py`'s main requires), every=60 so a finished pass starts the next a minute later,
+      low=True (below-normal priority), its own job beside the ladder, never chained under it; subtract a line elsewhere in daily.py first (the ratchet). Its drive fails first on a planted finished pass with no successor started
+      {id: runner-trawl-pass-job; files: runner:daily.py, drives:drive_trawlpass.py; check: drives:drive_trawlpass.py}
+- [ ] **His hourly report shows the trawl's pace and hours left** (his ask, 29 Nov 18:3x; second half of runner-trawl-job): the hourly reads the running pass's newest
+      `trawl <pass>: <done>/<total> cells, <r> cells/s, <h> h left` line (`lab/trawl.py` tick) and prints it; no pass running says so; its drive plants a pass log and fails while the line is missing
+      {id: runner-trawl-hourly; files: runner:hourly.py, drives:drive_trawlhourly.py; after: runner-trawl-pass-job; check: drives:drive_trawlhourly.py}
+- [ ] **A RUNNER session holds its files while it builds, and lets them go when it ends** (design item 8 (c); re-cut of runner-writers, whose claim lacked the run's start and end): `runnerlane.cycle`
+      writes the session's `state/writers.json` row (its box's runner: files) before `runner.session` and drops it in a `finally` at the run's end, temp-then-replace; its drive fails first on a run that leaves its row behind
+      {id: runner-writers-row; files: runner:runnerlane.py, drives:drive_writersrow.py; check: drives:drive_writersrow.py}
+- [ ] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
+      so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
+      {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; after: runner-writers-row; check: drives:drive_writerswait.py}
 
 ## The requirements
 
