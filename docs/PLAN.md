@@ -2186,7 +2186,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       calls it, so a rule earning less than cash can PASS rung 3. The verdict reads rung 3 through `cleared` with the
       bills months (the USBILL line, R-RUNGS-68); a cell with no bills month is a named gap, never a pass. Gate, written
       first: a rule whose trades each gain less than the bills over their days is never PASS at rung 3. Model: opus.
-      {id: rungs-cash-hurdle-wired; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three}
+      {id: rungs-cash-hurdle-wired; files: lab/verdict.py, lab/verdict_parts.py, lab/ladder.py, lab/ladder_parts.py, lab/rung.py, lab/rung_ci.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_rung_ci.py; check: tests/unit/test_lab_verdict.py::test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three}
 - [ ] **Stoch RSI quick on his rows' path** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from RUNGS's found, not fixed, #3242): `StochRsi`
       builds a Fraction per bar through `RsiReader.bounds` (0.94 s over 1,200 bars), so every Stoch RSI row of the trawl
       pays it per variant. Its bounds are read in exact integers or Decimals once a window, as `_Rsi` was made exact and
