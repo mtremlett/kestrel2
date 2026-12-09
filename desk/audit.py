@@ -11,12 +11,15 @@ import sys
 from collections import Counter
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from desk import venues
-from desk.bars import EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
-from desk.lines import TRADED, Line
+from desk.bars import EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
+from desk.collector import PRICE
+from desk.lines import LINES, TRADED, Line
 from desk.snapshot import DATABASES
+from desk.store import AGREE
 from desk.store import _clean as cleaned
 
 
@@ -88,6 +91,50 @@ def whole(data: Path) -> str:
     if red := [f"{name} RED: {said}" for name, said in verdicts.items() if said != "ok"]:
         raise Broken(f"price databases not whole: {'; '.join(red)}")
     return f"{len(verdicts)} price databases whole: {', '.join(verdicts)}"
+
+
+class Unknown(LookupError):
+    """No second opinion to set a store close beside: never green (pattern 10)."""
+
+
+def _close_of(data: Path, symbol: str, day: date) -> Decimal | None:
+    """The store's daily close of a line the desk trades on a day, None if it holds none."""
+    line = next((x for x in LINES if x.symbol == symbol), None)
+    try:
+        held = daily(data / LIVE, line, since=day) if line else ()
+    except LookupError:  # the store never held this line: no close to set beside
+        return None
+    return next((b.close for b in held if b.day == day), None)
+
+
+def canary(data: Path, day: date) -> str:
+    """Each line the collector priced for `day` (its `fact` rows of kind price) set beside the
+    store's daily close: all within `store.AGREE` is one green line with the count; one apart
+    raises `Broken` naming the line and both prices; no second opinion, or a line with no store
+    close, raises `Unknown`, never green."""
+    with closing(
+        sqlite3.connect(f"{(data / HISTORY).as_uri()}?mode=ro", uri=True, timeout=WAIT)
+    ) as db:
+        told = db.execute(
+            "SELECT subject, source, value FROM fact WHERE kind = ? AND at = ? ORDER BY 1, 2",
+            (PRICE, str(day)),
+        ).fetchall()
+    if not told:
+        raise Unknown(f"no second opinion for {day}: the collector priced no line")
+    red, blind = [], []
+    for symbol, source, value in told:
+        held = _close_of(data, symbol, day)
+        if held is None:
+            blind.append(symbol)
+        elif abs(Decimal(value) / held - 1) > AGREE:
+            red.append(f"{symbol} {day} store {held} against {source} {value}")
+    if red:
+        raise Broken(f"canary RED: {'; '.join(red)}")
+    if blind:
+        raise Unknown(
+            f"no second opinion for {day}: no store close of {', '.join(sorted(set(blind)))}"
+        )
+    return f"canary green: {len({symbol for symbol, _, _ in told})} lines agree on {day}"
 
 
 if __name__ == "__main__":
