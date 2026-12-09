@@ -2087,6 +2087,34 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
+      pattern 14's 5 Dec twin, fixed where the wrong value is made; canon A2): `cell._decided` (lab/cell.py) refuses a
+      feed given to an own-prices row, but a row declared on ratio or breadth bars (`spec.reads`, Mansfield and Zweig)
+      given no feed runs on the line's own prices and is kept as its result. Root: `_decided` refuses such a cell by
+      name, saying the bars it reads; the batch records it as a failed cell and carries on. The session notes in its PR
+      that his held pass names these cells failed until the daily door leaves them out. Gate, written first: a cell of
+      Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
+      {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
+- [ ] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
+      pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
+      Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
+      through `trawl.daily_rows`, the grid's one list of daily rows read on their own prices. The catalogue-grids test's
+      one-setting example becomes `avwap_mean_revert_week`, an own-prices row of one setting, its asserts unchanged.
+      Gate, written first: `families()` holds no ratio or breadth row. Model: sonnet.
+      {id: grid-transfer-own-prices-only; after: grid-trawl-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_holds_no_ratio_or_breadth_row}
+- [ ] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
+      which ids): `tune._log` (lab/tune.py) writes `passes.jsonl` with `died` as a count only, so the hourly log shows
+      that something died but never which line, and the next session reads every journal to find it. Root: the line
+      names each died item as text beside its count. Gate, written first: a pass where one item kills its worker logs a
+      line naming that item. Model: haiku.
+      {id: grid-tune-names-died; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_log_names_each_item_whose_worker_died}
+- [ ] **The grid's declared pass enters every cell it runs as a trial first** (card writer, Wed 9 Dec 23:4x; R-RUNGS-2,
+      canon B6, every winner counts the trials it was picked from): `sweep.run` (lab/sweep.py) enters only his held
+      cells (`his`) in the register, so the five's cells on the lines they declare run with no trial entered. Root:
+      `entered` takes every cell of the pass that the register can name, the desk's VARIANTS left out as
+      `rulebook.held_cells` leaves them (`trials.rule_hash` names no Variant). Gate, written first: a declared pass on a
+      line the five declare enters each of their cells before any runs. Model: sonnet.
+      {id: grid-sweep-enters-declared; after: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_declared_pass_enters_each_of_the_fives_cells_as_a_trial_first}
 
 ### The rungs lane's book
 
