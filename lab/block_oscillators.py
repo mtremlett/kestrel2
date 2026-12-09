@@ -265,6 +265,8 @@ class RsiOver(RsiReader):
     """Fires while Wilder's `n`-bar RSI of the close, this bar's included, is over `pct`; with
     no loss yet it is 100, and an RSI of exactly `pct` is not over (`RsiUnder`'s mirror)."""
 
+    _SIDE = 1  #: the side of `pct` the RSI fires on (`RsiValue.side`)
+
     def __init__(self, n: int, pct: int) -> None:
         super().__init__(n)
         self._pct = pct
@@ -272,7 +274,15 @@ class RsiOver(RsiReader):
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
         value = self.rsi.read(bar)
-        return value is not None and value > self._pct
+        return value is not None and value.side(self._pct) == self._SIDE
+
+
+class RsiUnder(RsiOver):
+    """Fires while the RSI is under `pct`: `RsiOver`'s mirror on the same shared RSI, so an RSI
+    row's entry and exit work it once a bar; exactly `pct` is not under, and a level its held
+    digits cannot call is `Unsure`, never guessed."""
+
+    _SIDE = -1
 
 
 class StochRsi(RsiReader):
@@ -353,6 +363,7 @@ OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
     "cci_cross_over": Spot(Kind.ENTRY, CciCrossOver, {"n": DAYS_RANGE, "level": _LEVEL}),
     "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": DAYS_RANGE, "z": _Z}),
     "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": DAYS_RANGE, "z": _Z}),
+    "rsi_under": Spot(Kind.ENTRY, RsiUnder, {"n": DAYS_RANGE, "pct": _UNDER}),
     "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": DAYS_RANGE, "pct": _OVER}),
     "stoch_rsi_under": Spot(
         Kind.ENTRY, partial(StochRsi, over=False), {"n": DAYS_RANGE, "pct": _UNDER}
