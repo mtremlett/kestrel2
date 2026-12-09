@@ -1160,7 +1160,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       sum. It passes the day figure from its own record, as `running` does, so PAPER can make `own` required. Gate,
       written first: the promise's call to `pnl.report` carries a day figure. Model: sonnet.
       {id: money-incident-day-figure; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_bases_promise_hands_the_hourly_report_its_own_day_figure}
-- [ ] **The desk can name a five-minute bar** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx; B2
+- [x] **The desk can name a five-minute bar** (rungs-trawl-rows-vwap-session's cut, card writer, Wed 9 Dec 14:xx; B2
       one engine): `desk/strategy.py` `Timeframe` holds DAILY alone, so no rule, his session VWAP rows among them, can
       say it trades on five-minute bars, and a lab row on them would pass as a daily rule. `Timeframe` gains
       FIVE_MINUTES; the daily engine (`decide`, `today`) refuses a rule declaring it, naming the rule, so a
