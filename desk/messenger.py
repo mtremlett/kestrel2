@@ -177,7 +177,7 @@ def send(root: Path, now: datetime, name: str, text: str, post: Post) -> Deliver
 def _today(daily: Daily, now: datetime) -> tuple[str | None, datetime]:
     """The daily message's name today, None on a day no venue trades; and the UK moment."""
     sound(now, daily.name, daily.name)
-    local = gateway._uk(now)
+    local = venues.uk_time(now)
     day_ = local.date()
     trades = any(venues.sessions(v, day_, day_) for v in {line.venue for line in LINES})
     return (f"{daily.name} {day_}" if trades else None), local
@@ -195,7 +195,7 @@ def _awaiting(root: Path, now: datetime) -> bool:
     """Is the day's account check not yet due (before gateway.WAKES UK) and not begun today
     (UTC)? Then there is no verdict to give; after the wake an unbegun check is a stop."""
     begun = any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
-    return gateway._uk(now).time() < gateway.WAKES and not begun
+    return venues.uk_time(now).time() < gateway.WAKES and not begun
 
 
 def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
@@ -309,7 +309,7 @@ def morning(
     said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
     if not reasons and _awaiting(root, now):
         said = BEFORE_CHECK.format(gateway.WAKES)
-    today = gateway._uk(now).date()
+    today = venues.uk_time(now).date()
     why = halt.said(root, today)
     halts = f"\n{why}" if why else ""
     gate = f"{_lost(root, today)}{_gate(root)}{halts}"
@@ -324,7 +324,7 @@ def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | N
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
-    today = gateway._uk(now).date()
+    today = venues.uk_time(now).date()
     dealt = "".join(
         f"\n{'🟢 bought' if fill.quantity > 0 else '🔴 sold'} {abs(fill.quantity)} {fill.symbol}"
         for fill in book.fills(root)
@@ -342,7 +342,7 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
     sound(now, "pnl", "pnl")
     if not any(venues.open_at(v, now) for v in {line.venue for line in LINES}):
         return None
-    name = f"pnl {gateway._uk(now):%Y-%m-%d %H}"
+    name = f"pnl {venues.uk_time(now):%Y-%m-%d %H}"
     with _record(root) as record:
         taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
         if record.execute(taken, (name,)).fetchone():
@@ -356,7 +356,7 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     dropped (book._revision), so never twice. The time
     is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
     A fill of an earlier day is never told late."""
-    local = gateway._uk(now)
+    local = venues.uk_time(now)
     return tuple(
         send(root, now, f"fill {book._revision(fill.execution_id)[0]}", _fill(local, fill), post)
         for fill in book.fills(root)

@@ -246,7 +246,7 @@ def test_a_daily_message_is_owed_on_each_day_a_venue_trades_and_never_in_his_nig
     tmp_path: Path, moment: str, owed: bool, trades: bool
 ) -> None:
     now = _at(moment)
-    sent, uk = messenger.morning(tmp_path, now, READY, _posts(), CAP), gateway._uk(now)
+    sent, uk = messenger.morning(tmp_path, now, READY, _posts(), CAP), venues.uk_time(now)
     assert (sent and (sent.name, sent.at)) == ((f"morning {uk.date()}", now) if owed else None)
     early = now.replace(hour=21, minute=4, second=59) + (now - uk.replace(tzinfo=UTC))
     assert messenger.evening(tmp_path, early, READY, _posts()) is None
@@ -385,6 +385,18 @@ def test_the_hourly_pnl_goes_once_an_hour_while_a_market_trades(tmp_path: Path) 
     assert words.call_count == 3 and post.call_count == 3  # the hour's second asking is not made
     sunday = messenger.hourly(tmp_path, _at("2026-11-15T14:00"), words, post)
     assert sunday is None and post.call_count == 3
+
+
+def test_the_messenger_tells_his_uk_hours_with_no_clock_of_the_gateways(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(gateway, "_uk")
+    morning = messenger.morning(tmp_path, _at("2026-07-01T04:40"), READY, _posts(), CAP)
+    pnl = messenger.hourly(tmp_path, _at("2026-07-01T07:00"), Mock(return_value="so far"), _posts())
+    assert (morning and morning.name, pnl and pnl.name) == (
+        "morning 2026-07-01",
+        "pnl 2026-07-01 08",
+    )
 
 
 def test_the_evening_message_names_each_lost_stop_once_and_none_on_a_day_without(
