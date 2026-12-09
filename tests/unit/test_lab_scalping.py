@@ -3,10 +3,14 @@ exit, the session-end exit) and the rule future-blind."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
+import lab.intraday as lab_intraday
 import lab.scalping as scalping
 from desk import bars, intraday, orders, venues
 from desk.lines import LINES
@@ -113,7 +117,23 @@ def test_a_round_trip_costs_two_legs_and_a_trade_gaining_less_shows_a_loss() -> 
     assert se is not None and edge_needed(Decimal("0.01"), trades) == Decimal("0.01") + 2 * se[1]
 
 
-def test_the_set_runs_two_rules_on_two_lines_with_their_answers_and_costs(tmp_path: Path) -> None:
+def test_set_scalp_lists_its_lines_and_writes_its_table_through_the_intraday_door(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both rules on two lines, their answers and costs, the lines and the table through set
+    INTRADAY's one door (patched there, seen here); scalping keeps no copy of it."""
+    assert not {"HELD", "FAR", "lines", "trial"} & set(vars(scalping))
+    seen: list[str] = []
+
+    def spied(real: Callable[..., object]) -> Callable[..., object]:
+        def spy(home: Path, said: str, *rest: object) -> object:
+            seen.append(said)  # the span asked for, or the set's tag
+            return real(home, said, *rest)
+
+        return spy
+
+    for door in ("lines", "written"):
+        monkeypatch.setattr(lab_intraday, door, spied(getattr(lab_intraday, door)))
     one, two = LINES[0], LINES[1]
     with bars.writing(tmp_path / bars.LIVE) as opened:
         for line in (one, two):
@@ -123,7 +143,7 @@ def test_the_set_runs_two_rules_on_two_lines_with_their_answers_and_costs(tmp_pa
                 [Timed("1m", c.start, c.open, c.high, c.low, c.close, 1) for c in _session()],
             )
     said = scalping.judge_set(tmp_path, {})
-    assert said.startswith("SET SCALP: 2 rules, 0 passed")
+    assert said.startswith("SET SCALP: 2 rules, 0 passed") and seen == ["1m", "SCALP"]
     table = (tmp_path / "ladder" / "sets" / "SCALP.md").read_text(encoding="utf-8")
     assert f"\nrungs built: {ladder.rungs_built()[0]} of {ladder.rungs_built()[1]}\n" in table
     assert "PRE-REVIEW" in table and "Each is judged against 4 trials." in table
