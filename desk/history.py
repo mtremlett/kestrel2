@@ -422,12 +422,14 @@ def run(
 
 
 def recent(
-    now: datetime, home: Path, wait: Wait = time.sleep
+    now: datetime, home: Path, wait: Wait = time.sleep, clock: Clock = time.monotonic
 ) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:
     """THE MONITOR'S BROKER: one line's finished bars of a pulled intraday span (the last REACH
     days, a bar still forming left out), in the line's currency, as the writer takes them. A span
-    the broker is not asked for (an hour or more, rolled up locally), a desk round, or no gateway
-    is a Refused in words, so the archive behind it is tried."""
+    the broker is not asked for (an hour or more, rolled up locally), a desk round (judged at the
+    moment of each ask, by the clock since this was made), or no gateway is a Refused in words,
+    so the archive behind it is tried."""
+    began = clock()
 
     def pull(line: Line, span: str) -> Sequence[Five | Timed] | Refused:
         if span not in PULLED or span in DAILY:
@@ -441,7 +443,7 @@ def recent(
             return got
 
         try:
-            if not quiet(now):
+            if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
             got = paper.dial(talk)
             one = listing.kept(home, now, TRADED, door).get(line.symbol)
