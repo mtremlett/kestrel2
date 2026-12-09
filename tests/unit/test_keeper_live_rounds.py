@@ -72,3 +72,27 @@ def test_a_us_line_is_folded_from_its_streamed_minutes_and_any_other_is_asked_of
         Decimal(14),
         25,
     )  # minutes 0..4: first open, highest high, lowest low, last close, summed size
+
+
+def test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed_minutes(
+    tmp_path: Path,
+) -> None:
+    us = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
+    lines = [Line(f"U{k}", "US", "USD", 1) for k in range(3)]
+    hot = tmp_path / keeper.HOT
+    one = Decimal(5)
+    with bars.writing(hot, bars.Source.IBKR) as held:
+        for line in lines:
+            at = [us - timedelta(minutes=10 - k) for k in range(10)]
+            held.timed(
+                line,
+                keeper_live.MINUTES,
+                [Timed(keeper_live.MINUTES, t, one, one, one, one, 1) for t in at],
+            )
+
+    def stalled(_line: Line, _when: datetime) -> tuple[Five, ...]:
+        raise TimeoutError("the history farm did not answer")
+
+    told = keeper_live.rounds(hot, lines, us, stalled, lambda *_: (), keeper.SETTLED)
+    assert "3 of 3 lines kept" in told[0][0] and not told[0][1]
+    assert all(bars.sources(hot, line, bars.FIVE) == {bars.Source.ROLLUP_1M: 2} for line in lines)
