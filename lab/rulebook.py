@@ -53,21 +53,23 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
     return dict(_FOLDERS[at])
 
 
-#: The book read once per text of the file: its rows as written and as proven specs, keyed
-#: by the file and its bytes' sha256, so an edited file is read again and never served stale.
-_SPEC_BOOKS: dict[tuple[Path, str], tuple[dict[str, Any], dict[str, Spec]]] = {}
+#: The book read once per text of the file: its rows as written, as proven specs and as the
+#: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
+#: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
+_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
+_SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
 
-def _read(book: Path | None) -> tuple[dict[str, Any], dict[str, Spec]]:
-    """The catalogue's rows by name as written, and each parsed (`Spec.parse` proves its known
-    answers), read again only when the file's bytes change (S1: every cell asks)."""
+def _read(book: Path | None) -> _Book:
+    """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
+    answers) and the class each makes, read again only when the file's bytes change (S1)."""
     path = book or CATALOGUE
     text = path.read_bytes()  # bounded: the spec book, one file of the code
     at = (path, hashlib.sha256(text).hexdigest())
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made)
+        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
     return _SPEC_BOOKS[at]
 
 
@@ -100,7 +102,7 @@ def rules(folder: Path | None = None) -> dict[str, type[Rule]]:
     """The desk's five, their variants, the eponymous rules, then each catalogue row with no
     Python rule, made from its spec."""
     python = {**STRATEGIES, **VARIANTS, **eponymous(folder)}
-    return {**{n: _made(s) for n, s in specs().items() if n not in python}, **python}
+    return {**{n: c for n, c in _read(None)[2].items() if n not in python}, **python}
 
 
 def rule(name: str, folder: Path | None = None) -> type[Rule]:
@@ -150,6 +152,13 @@ def _variant(name: str, folder: Path | None) -> type[Rule]:
         return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
 
 
+def daily(folder: Path | None = None) -> dict[str, type[Rule]]:
+    """THE ONE DAILY DOOR: the book's rules whose declaration is a daily bar, and no other. Each
+    daily job (the grid's week, `held_cells`) reads the book through it, so a rule on 5-minute
+    bars never reaches one."""
+    return {n: r for n, r in rules(folder).items() if r.declared.bar is Timeframe.DAILY}
+
+
 def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
     """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
     register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
@@ -160,6 +169,6 @@ def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell
     return tuple(
         Cell(name, line, start, end)
         for line in universe.WATCHLIST
-        for name, make in rules(folder).items()
-        if make.declared.bar is Timeframe.DAILY and name not in VARIANTS
+        for name in daily(folder)
+        if name not in VARIANTS
     )

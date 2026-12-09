@@ -45,7 +45,6 @@ from desk import (
     clearance,
     gateway,
     halt,
-    history,
     keeper,
     kill,
     listing,
@@ -64,7 +63,6 @@ from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
 from desk.command_parts import rates as rates
-from desk.keeper import Broker
 from desk.lines import TRADED
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
@@ -113,13 +111,13 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     return messenger.with_mail(root, now, post, mail), mail
 
 
-def _desk(root: Path, post: messenger.Post, home: Path, broker: Broker | None = None) -> Desk:
+def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
     """The real doors, with the desk's records at root; the keeper's stores are in home."""
     return Desk(
         root,
         Settings(CAPITAL),
         post,
-        partial(rates, home, broker=broker),
+        partial(rates, home),
         home / keeper.HOT,
         partial(keeper.saved, home, lines=TRADED),  #: the master's every traded line
         paper.Door(paper.DESK),
@@ -198,8 +196,10 @@ UNBUILT = (
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
-UNHEARD = f"his phone: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
+PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
+UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
+CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 
 
 def _record(root: Path, file: str) -> str:
@@ -220,11 +220,12 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     next. The drill and the day's check go on the desk's record, as a step's would. No order
     is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
     own checks, which no step asks again, or his phone's message not taken) halts buying under
-    the pre-flight's name; the next READY one lifts that halt, and no other. NOT READY halts
-    nothing: each step asks again."""
+    the pre-flight's name; the next one whose phone and records probes each pass lifts that halt,
+    and no other, though another probe is NOT READY (O365); a probe that cannot ask (no key) has
+    not cleared it. NOT READY halts nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
-        ("his phone", lambda: _phone(root, env, now)),
+        (PHONE, lambda: _phone(root, env, now)),
         ("the email", lambda: _email(env)),
         ("the Gateway", lambda: _knock(now, desk.door)),
         ("the kill switch", lambda: _switch(root, now)),
@@ -243,15 +244,16 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
     head = f"PREFLIGHT {today:%a %d %b}: "
     red = any(w.startswith(name) for w in wrong for name in (*dict(JOB_RECORDS), UNHEARD))
-    if red:  # the desk's own checks are red, or his phone unheard: no buy until a READY one
+    if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if wrong:
-        fine = "; ".join(ready) or "nothing"
-        return False, f"{head}{'NO-GO' if red else 'NOT READY'}. {'; '.join(wrong)}. Ready: {fine}."
-    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
-        halt.lift(root, own, now, "the pre-flight is READY", PREFLIGHT)
-        ready.append(f"lifted the halt it {own.since}")
+    if {said.partition(":")[0] for said in ready} >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
+        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+            halt.lift(root, own, now, CLEARED, PREFLIGHT)
+            ready.append(f"lifted the halt it {own.since}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
+    if wrong:
+        fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
+        return False, f"{head}{said}. {'; '.join(wrong)}. Ready: {fine}."
     return True, f"{head}READY{halted}. {'; '.join(ready)}."
 
 
@@ -402,7 +404,7 @@ def main(
     if not root.is_absolute():
         raise SystemExit(f"KESTREL2_DATA names no whole path to a folder: {root.parent}")
     post, mail = _doors(env, root, now)
-    desk = replace(_desk(root, post, root.parent, history.daily(now, home=root.parent)), mail=mail)
+    desk = replace(_desk(root, post, root.parent), mail=mail)
     match argv:
         case []:
             running.step(desk, now)

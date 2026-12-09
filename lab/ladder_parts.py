@@ -6,6 +6,7 @@ which imports it and still answers to every name; it never imports the ladder.""
 from __future__ import annotations
 
 import hashlib
+import math
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -31,6 +32,7 @@ RETRY = timedelta(minutes=30)
 FAILED = (ValueError, OSError, keeper.Stale)  #: what may leave a cell unjudged; all else is a bug
 REGISTERS = "*.trials.jsonl"  #: every register in the ladder's folder, whichever set began it
 UNWIRED = "the ladder does not yet judge by these modules, which declare no RUNG"
+NOT_PUBLISHED = "NOT PUBLISHED"  #: a set's table withheld: by its FAULT share or its known answer
 
 
 @dataclass
@@ -100,11 +102,15 @@ def _made(
     rule: str, behind: dict[str, tuple[Reproduction, ...]], bars: Bars
 ) -> tuple[Reproduction, ...]:
     """The rule's reproductions of its authors' figures, made once for all its cells, each
-    warmed, where its figure names a warm line, by that line's bars from the same door."""
+    warmed, where its figure names a warm line, and its cash paid, where it names the bills
+    line, by that line's bars from the same door."""
     if rule not in behind:
         owed = [figure for figure in reproduce.FIGURES if figure.strategy == rule]
         behind[rule] = tuple(
-            reproduce.reproduce(f, bars(f.line), bars(f.warm) if f.warm else ()) for f in owed
+            reproduce.reproduce(
+                f, bars(f.line), bars(f.warm) if f.warm else (), bars(f.cash) if f.cash else ()
+            )
+            for f in owed
         )
     return behind[rule]
 
@@ -119,10 +125,10 @@ def _declared(
     found: tuple[Sequence[Any], Sequence[str]],
 ) -> dict[str, Any]:
     """The cell's answers with each rung that its module declares (`rung.found`) added, judged
-    on the first rung's verdict; the one answer stays `verdict.one_answer`'s, and a soft rung
-    added is left out of `every` (`verdict.gates`), as its WEAK is the scorecard's. A rung module
-    that declares none is named unrun. A cell with no first rung (the author's result not
-    reproduced) has none to read."""
+    on the first rung's verdict; the row's one answer is read again with them present
+    (`_answered`), so a declared soft rung's WEAK counts on the scorecard, and `every` is that
+    answer's PASS with `verdict.gates`. A rung module that declares none is named unrun. A cell
+    with no first rung (the author's result not reproduced) has none to read."""
     declared, waiting = found
     if "trades" not in judged:
         return judged
@@ -133,8 +139,24 @@ def _declared(
         first = pool.firsts.get(c) or verdict.ready(c, own, pounds, made)
         added[one.name] = one.judge(first, own, pounds)
         rungs[one.name] = [added[one.name][0].name, added[one.name][1]]
-    every = judged["every"] and verdict.gates(added)
-    return judged | {"rungs": rungs, "unrun": unrun, "every": every}
+    said = _answered(judged.get("answer"), rungs)
+    every = judged["every"] and said == Answer.PASS.name and verdict.gates(added)
+    answer = {} if said is None else {"answer": said}
+    return judged | {"rungs": rungs, "unrun": unrun, "every": every} | answer
+
+
+def _answered(was: str | None, rungs: dict[str, list[str]]) -> str | None:
+    """The row's one answer by the one rule (`verdict.answered`) over its rungs as written. A row
+    unanswered, or short at a HARD gate, keeps the answer judged: no declared rung is HARD, and
+    a HARD gate's WEAK (`verdict.reported`) does not say THIN or DOUBT. Past them a WEAK is weak
+    to the scorecard, a doubted yearly Sharpe is its stop, and a row short of a HARD or SOFT rung
+    stopped at a hard fail (`verdict.one_answer`)."""
+    if was is None or any(rungs[n][0] != Answer.PASS.name for n in verdict.HARD if n in rungs):
+        return was
+    said = {name: Answer.DOUBT if a == "WEAK" else Answer[a] for name, (a, _) in rungs.items()}
+    stopped = not set(verdict.HARD + verdict.SOFT) <= set(said)
+    yearly = math.inf if said.get("yearly") is Answer.DOUBT else None
+    return verdict.answered(said, yearly, stopped)
 
 
 def _proxy(line: Line, own: Sequence[Bar], bars: Bars) -> Line | None:
@@ -166,5 +188,5 @@ def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
             )
     faulted = sum(any(a == Answer.FAULT.name for a, _ in r.values()) for r in judged)
     if not (published := folds.published(faulted, len(judged))):
-        said.append(f"NOT PUBLISHED: {faulted} of {len(judged)} cells FAULT")
+        said.append(f"{NOT_PUBLISHED}: {faulted} of {len(judged)} cells FAULT")
     return said, published

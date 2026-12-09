@@ -1,24 +1,48 @@
 """book - THE LEDGER AND THE BOOK. Fills are written under the broker's own ids; the book is
 their sum, and reconciling compares it with the broker's positions. The send path keeps the kill
 switch's record, sends nothing while it is on, notes each order, and cancels what a dead desk
-left working. Conformance trades are a cost of their own (conformance_cost)."""
+left working. The sums over the fills (whose each is, the shares held, the round trips, the
+interest; conformance trades a cost of their own) are desk.book_fills's, given from here."""
 
 from __future__ import annotations
 
 import csv
-import operator
-from collections import Counter, deque
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
-from enum import Enum
-from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
-from typing import TypeVar, cast
 
 from desk import halt
+from desk.book_fills import (
+    _NONE,
+    INC,
+    Lots,
+    Rate,
+    RoundTrip,
+    Side,
+    Story,
+    _rate_owed,
+    _unrated,
+    attributed,
+    conformance_cost,
+    currency_gain,
+    dealt,
+    holders,
+    interest,
+    kind,
+    open_currency_gain,
+    own,
+    owners,
+    positions,
+    round_trips,
+    side,
+    side_of,
+    summed,
+    told,
+)
 from desk.book_parts import (
     CANCELS,
     RATES,
@@ -53,28 +77,49 @@ from desk.book_parts2 import (
     found,
     levels,
 )
-from desk.broker import Broker, Crash, Disconnected, Fill, Report
+from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import (
-    Charges,
     Order,
     Refused,
     Sale,
     Settings,
-    charges,
     gapped,
     gate,
-    is_zoo,
-    leg_of,
     stop_under,
-    strategy_of,
 )
 from desk.risk import Exposure, Standing
 from desk.store import Bar
 
-#: what moved to desk.book_parts and desk.book_parts2 and is still given from here, for the callers
+#: what moved to desk.book_parts, desk.book_parts2 and desk.book_fills and is still given from
+#: here, for the callers
 __all__ = (
+    "_NONE",
+    "INC",
+    "Lots",
+    "Rate",
+    "RoundTrip",
+    "Side",
+    "Story",
+    "_rate_owed",
+    "_unrated",
+    "attributed",
+    "conformance_cost",
+    "currency_gain",
+    "dealt",
+    "holders",
+    "interest",
+    "kind",
+    "open_currency_gain",
+    "own",
+    "owners",
+    "positions",
+    "round_trips",
+    "side",
+    "side_of",
+    "summed",
+    "told",
     "COLUMNS",
     "LEDGER",
     "LEVELS",
@@ -98,7 +143,6 @@ __all__ = (
     "record_rates",
     "switch",
 )
-T = TypeVar("T")
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
 
 
@@ -126,15 +170,6 @@ class Sent:
 
 
 @dataclass(frozen=True)
-class RoundTrip:
-    buy: Fill
-    sell: Fill
-    gross: Decimal  #: pounds, before costs
-    costs: Charges  #: pounds, every cost of both legs, line by line
-    profit: Decimal  #: pounds, gross less every cost
-
-
-@dataclass(frozen=True)
 class Difference:
     """One entry of a broker's that is not the desk's book."""
 
@@ -145,84 +180,6 @@ class Difference:
 
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
-
-
-INC = "inc_"  #: the front of every incubating rule's strategy name: its own side of the book
-
-
-def kind(order_id: str) -> str:
-    """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
-    the incubation's (its strategy part begins INC) or the desk's own."""
-    if is_zoo(order_id):
-        return "zoo"
-    return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
-
-
-class Side(Enum):
-    """WHOSE A FILL OR HOLDING IS, decided once, from the order id (his 22 Nov ruling): the zoo's
-    (orders.is_zoo), an INCUBATE rule's (kind), or the desk's own."""
-
-    DESK = "desk"
-    ZOO = "zoo"
-    INC = "inc"
-
-
-def side_of(order_id: str) -> Side:
-    """The side an order, a fill or the stop it left falls on."""
-    return Side(kind(order_id))
-
-
-_Held = tuple[dict[str, Side], Counter[tuple[str, Side]], list[tuple[Fill, Side]]]
-
-
-def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
-    """The holders' state carried on over fills: each line's side, each side's own shares of it (a
-    fill's by its id, a stop's sale by its buy's; a sale past its side's shares takes the others',
-    as go flat's), and each fill's side."""
-    held, shares, out = state
-    for f in new:
-        if f.quantity > 0 and sum(shares[f.symbol, s] for s in Side) <= 0:
-            held[f.symbol] = side_of(f.order_id)
-        own, left = side_of(f.order_id), -f.quantity
-        for s in sorted(Side, key=lambda s: s is not own) if left > 0 else ():
-            took = min(left, max(shares[f.symbol, s], 0))
-            shares[f.symbol, s], left = shares[f.symbol, s] - took, left - took
-        shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
-        out.append((f, held.setdefault(f.symbol, Side.DESK)))
-    return state
-
-
-def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
-    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
-    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
-    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
-    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's.
-    Carried on over the fills new since the last asking, never read again from the first."""
-    return _holding(root)[2]
-
-
-def _holding(root: Path) -> _Held:
-    """The holders' state over the whole ledger (_hold), carried on from its last asking."""
-    return _summed(("holders", root), fills(root), lambda f: _hold(({}, Counter(), []), f), _hold)
-
-
-def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
-    """The side of each line, by the last buy's among the fills dated by upto (the first counted
-    of them, if given)."""
-    seen = [(f, s) for f, s in holders(root) if f.day <= upto][:counted]
-    return {f.symbol: s for f, s in seen}
-
-
-def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
-    """THREE SIDES STAND APART (his 22 Nov ruling, the zoo; incubation): of the lines held, those of
-    the order's own side (kind), each its side's own shares (_hold), so a line the desk and the zoo
-    both hold counts apart on each; shares held that no fill gives a side are the desk's. The gate
-    counts a buy's holdings and room by it; a sale (its rule's, a stop's or go flat's) meets the
-    whole book, so every share can be sold."""
-    own, shares = side_of(order_id), _holding(root)[1]
-    unowned = {s: n - sum(shares[s, on] for on in Side) for s, n in held.items()}
-    mine = {s: shares[s, own] + (unowned[s] if own is Side.DESK else 0) for s in held}
-    return {symbol: n for symbol, n in mine.items() if n > 0}
 
 
 def send(
@@ -454,293 +411,6 @@ def differences(
         for name, shares in sorted(rows)
         if shares != held.get(name, 0) or (shares and places[name] > 1)
     )
-
-
-def positions(root: Path, upto: date = date.max, *, counted: int | None = None) -> dict[str, int]:
-    """What the desk holds, or held at a day's end: its ledger's fills added up, line by line;
-    given counted, only the first of those dated by the day (what a record then counted)."""
-    held: dict[str, int] = {}
-    for fill in [f for f in fills(root) if f.day <= upto][:counted]:
-        held[fill.symbol] = held.get(fill.symbol, 0) + fill.quantity
-    if short := sorted(symbol for symbol, shares in held.items() if shares < 0):
-        raise ValueError(f"the ledger sells more than it bought of {short}: the desk is long only")
-    return {symbol: shares for symbol, shares in sorted(held.items()) if shares}
-
-
-def dealt(
-    root: Path, lines: Iterable[Line], day: date, last: date, counted: int, only: Side | None = None
-) -> tuple[Decimal, Charges]:
-    """A DAY'S DEALING, in pounds: sales less buys and every cost of the fills its record is the
-    first to count: those dated after the last record's day, and any that came late; of one
-    side's fills alone if only names it."""
-    pounds, ledger = _priced(root, lines), fills(root)
-    old = [fill for fill in ledger if fill.day <= last]
-    if len(old) < counted:
-        raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
-    fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    held = {f.execution_id: s for f, s in holders(root)}
-    mine = [f for f in fresh if only is None or held[f.execution_id] is only]
-    return _moved(pounds, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
-
-
-def _moved(
-    pounds: Callable[[Fill, int], tuple[Decimal, Charges] | None],
-    ledger: Iterable[Fill],
-    cash: Decimal,
-    costs: Charges,
-) -> tuple[Decimal, Charges]:
-    """The fills' sales less buys and every cost, in pounds, added to cash and costs so far; a
-    fill owed its rate is left out (_rate_owed names it), never priced at a guess."""
-    for fill in ledger:
-        if (priced := pounds(fill, abs(fill.quantity))) is None:
-            continue
-        value, fee = priced
-        cash, costs = cash + (value if fill.quantity < 0 else -value), costs + fee
-    return cash, costs
-
-
-def _priced(
-    root: Path, lines: Iterable[Line], ledger: Iterable[Fill] | None = None
-) -> Callable[[Fill, int], tuple[Decimal, Charges] | None]:
-    """How the ledger's fills are priced in pounds: at the day's kept rate, by the cost model;
-    None for a fill on a day with no rate kept (owed, 7 Dec: it never stops the book); a fill of a
-    line the desk was not given, of the ledger's or of those named, is refused."""
-    known, rates = {line.symbol: line for line in lines}, rates_kept(root)
-    asked = fills(root) if ledger is None else ledger
-    if unknown := sorted({fill.symbol for fill in asked} - set(known)):
-        raise ValueError(f"the ledger trades lines the desk was not given: {unknown}")
-
-    def pounds(fill: Fill, shares: int) -> tuple[Decimal, Charges] | None:
-        """The fill's value and its share of the fill's costs, both for shares, in pounds."""
-        line = known[fill.symbol]
-        if (fx := rates.get((fill.day, line.currency))) is None:
-            return None
-        leg, whole = leg_of(fill.order_id, fill.quantity), abs(fill.quantity)
-        fee = charges(line, leg, whole, fill.price, fx).part(shares, whole)
-        return fill.price * shares * fx, fee
-
-    return pounds
-
-
-def _unrated(root: Path, lines: Iterable[Line]) -> frozenset[tuple[date, str]]:
-    """The (day, currency) pairs the ledger's fills stand on with no rate kept: a sum carried on
-    is stamped with them, so a rate kept later has it summed afresh, and only then."""
-    money, rates = {line.symbol: line.currency for line in lines}, rates_kept(root)
-    stood = {(f.day, money[f.symbol]) for f in fills(root) if f.symbol in money}
-    return frozenset(stood - rates.keys())
-
-
-def _rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
-    """The execution ids of the fills on a day with no rate kept for their currency: booked in
-    their own currency and priced the day its rate is kept; every other fill is counted."""
-    pounds = _priced(root, lines)
-    return tuple(f.execution_id for f in fills(root) if pounds(f, abs(f.quantity)) is None)
-
-
-#: EACH SUM OVER THE LEDGER as it was last asked, by its kind and terms, for the asking desk alone
-#: (27 Nov: a SimCity day priced every fill again for the round trips and the interest, so its
-#: work grew with the fills behind it). A ledger that begins with the very fills of the last
-#: (read_once grows it by its new fills alone) is summed on from there; any other afresh.
-_SUMS: dict[tuple[object, ...], tuple[tuple[Fill, ...], object]] = {}
-
-
-def _summed(
-    key: tuple[object, ...],
-    ledger: tuple[Fill, ...],
-    fresh: Callable[[tuple[Fill, ...]], T],
-    more: Callable[[T, Sequence[Fill]], T | None],
-) -> T:
-    """The sum under key (its kind, the desk, its terms) carried on over the fills since its last
-    asking by more, or afresh where more cannot (None) or the ledger is not the last one grown.
-    None is kept while it sums, so one that raises leaves none half-done; another desk's go."""
-    for other in [k for k in _SUMS if k[1] != key[1]]:
-        del _SUMS[other]
-    seen, total = _SUMS.pop(key, None), None
-    if seen and len(seen[0]) <= len(ledger) and all(map(operator.is_, seen[0], ledger)):
-        total = more(cast(T, seen[1]), ledger[len(seen[0]) :])
-    total = fresh(ledger) if total is None else total
-    _SUMS[key] = (ledger, total)
-    return total
-
-
-def conformance_cost(root: Path, lines: Iterable[Line]) -> Decimal:
-    """THE CONFORMANCE COST, apart from the desk's profit: the ledger's money moved, less costs."""
-    moved, costs = dealt(root, lines, date.max, date.min, 0)
-    return moved - costs.total
-
-
-Lots = dict[str, deque[tuple[Fill, int]]]
-
-
-def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
-    """Each sale matched with the buys it closes, oldest first, in pounds after every cost; the
-    matching carried on from the last asking over the fills since (_summed)."""
-    known = tuple(lines)
-
-    def more(
-        made: tuple[Lots, list[RoundTrip]], ledger: Sequence[Fill]
-    ) -> tuple[Lots, list[RoundTrip]]:
-        opened, trips = made
-        pounds = _priced(root, known, ledger)
-        for fill in ledger:
-            lots = opened.setdefault(fill.symbol, deque())
-            if fill.quantity > 0:
-                lots.append((fill, fill.quantity))
-            left = -fill.quantity
-            while left > 0:
-                buy, open_shares = lots.popleft()
-                shares = min(open_shares, left)
-                if open_shares > shares:
-                    lots.appendleft((buy, open_shares - shares))
-                left -= shares
-                if (paid_for := pounds(buy, shares)) is None or (
-                    sold_for := pounds(fill, shares)
-                ) is None:
-                    continue  #: a leg owed its rate: no trip until it is kept (_rate_owed)
-                (paid, bought), (got, sold) = paid_for, sold_for
-                gross, costs = got - paid, bought + sold
-                bought_leg, sold_leg = (
-                    replace(buy, quantity=shares),
-                    replace(fill, quantity=-shares),
-                )
-                trips.append(RoundTrip(bought_leg, sold_leg, gross, costs, gross - costs.total))
-        return opened, trips
-
-    def fresh(ledger: tuple[Fill, ...]) -> tuple[Lots, list[RoundTrip]]:
-        return more((Lots(), list[RoundTrip]()), ledger)
-
-    return tuple(
-        _summed(("trips", root, known, _unrated(root, known)), fills(root), fresh, more)[1]
-    )
-
-
-Rate = Callable[[str, date], Decimal]
-
-
-def currency_gain(lines: Iterable[Line], trips: Iterable[RoundTrip], rate: Rate) -> Decimal:
-    """CURRENCY APART FROM TRADING (BIC-04): the pounds the trips gained or lost because the
-    currency moved between the buy's day and the sale's: shares sold times the sale's price
-    times the change in the caller's rate. A trip's gross less this is its trading profit."""
-    currency = {line.symbol: line.currency for line in lines}
-    return sum(
-        (
-            -t.sell.quantity
-            * t.sell.price
-            * (rate(currency[t.sell.symbol], t.sell.day) - rate(currency[t.buy.symbol], t.buy.day))
-            for t in trips
-        ),
-        Decimal(0),
-    )
-
-
-def open_currency_gain(
-    root: Path, lines: Iterable[Line], prices: Mapping[str, Decimal], day: date, rate: Rate
-) -> Decimal:
-    """CURRENCY ON OPEN HOLDINGS (BIC-04): what the shares still held, the newest buys (sales
-    close the oldest), have gained or lost at today's price from the currency's move since the
-    buy's day, apart from the price's own."""
-    money, total, ledger = {x.symbol: x.currency for x in lines}, Decimal(0), fills(root)
-    for symbol, held in positions(root, day).items():
-        for buy in (f for f in reversed(ledger) if f.symbol == symbol and f.quantity > 0):
-            shares, held = min(held, buy.quantity), held - min(held, buy.quantity)
-            move = rate(money[symbol], day) - rate(money[symbol], buy.day)
-            total += shares * prices[symbol] * move
-    return total
-
-
-@dataclass(frozen=True)
-class _Earned:
-    """The interest summed to a day's end (last), the cash and costs the day ended with, and the
-    fills dated after it, by day, still to be taken in."""
-
-    last: date
-    cash: Decimal
-    costs: Charges
-    total: Decimal
-    due: Mapping[date, tuple[Fill, ...]]
-
-
-def interest(
-    root: Path, lines: Iterable[Line], capital: Decimal, annual: Decimal, first: date, last: date
-) -> Decimal:
-    """INTEREST ON IDLE CASH (BIC-03): each day from first to last, the capital less what the
-    ledger has spent by its end (costs too), if positive, earns annual / 365 of itself. The days
-    from one fill's day to the next hold the same cash, so their day's earning is found once and
-    added for each, the very sum a day at a time gives. Asked again for a later last, the sum is
-    carried on from the last asking (_summed), the same earnings added in the same order, while
-    the fills since are dated after the days summed (27 Nov: SimCity asks every day)."""
-    known = tuple(lines)
-
-    def more(was: _Earned, ledger: Sequence[Fill]) -> _Earned | None:
-        if last < was.last or any(fill.day <= was.last for fill in ledger):
-            return None  #: an earlier day asked, or a fill dated in the days summed: afresh
-        due = {day: list(dated) for day, dated in was.due.items()}
-        for fill in ledger:
-            due.setdefault(fill.day, []).append(fill)
-        pounds, start, end = (
-            _priced(root, known, ledger),
-            was.last + timedelta(days=1),
-            last + timedelta(days=1),
-        )
-        cash, costs, total = was.cash, was.costs, was.total
-        turns = [start, *sorted(d for d in due if start < d <= last), end] if start < end else []
-        for day, until in pairwise(turns):
-            cash, costs = _moved(pounds, due.pop(day, ()), cash, costs)
-            earned = max(capital + cash - costs.total, Decimal(0)) * annual / 365
-            for _ in range((until - day).days):
-                total += earned
-        kept = {day: tuple(dated) for day, dated in due.items()}
-        return _Earned(max(last, was.last), cash, costs, total, kept)
-
-    def fresh(ledger: tuple[Fill, ...]) -> _Earned:
-        """From the day before first, with the cash the fills before it left, by their days."""
-        before = sorted((f for f in ledger if f.day < first), key=lambda f: f.day)
-        cash, costs = _moved(_priced(root, known, before), before, Decimal(0), _NONE)
-        begun = _Earned(first - timedelta(days=1), cash, costs, Decimal(0), {})
-        due = [f for f in ledger if f.day >= first]
-        if (summed := more(begun, due)) is not None:
-            return summed
-        return replace(begun, due={f.day: tuple(g for g in due if g.day == f.day) for f in due})
-
-    key = ("interest", root, known, capital, annual, first, _unrated(root, known))
-    return _summed(key, fills(root), fresh, more).total
-
-
-_NONE = Charges(*(Decimal(0),) * 5)
-
-
-def attributed(
-    trips: Iterable[RoundTrip], by: Callable[[RoundTrip], object]
-) -> dict[object, Decimal]:
-    """THE PROFIT TOLD APART (TRD-12): pounds after every cost summed under what the key says of a
-    trip: its strategy (the buy's order id), its line, the days it was held, its costs."""
-    total: dict[object, Decimal] = {}
-    for trip in trips:
-        total[by(trip)] = total.get(by(trip), Decimal(0)) + trip.profit
-    return total
-
-
-@dataclass(frozen=True)
-class Story:
-    """A TRADE'S WHOLE STORY (TRD-11, DQ-08): the trip, its signal's strategy and session, read
-    from the buy's order id, and the bar that signal read: the line's last bar before the buy."""
-
-    strategy: str
-    bar: Bar
-    trip: RoundTrip
-    held: int  #: calendar days from the buy to the sale
-
-
-def told(trips: Iterable[RoundTrip], archive: Mapping[Line, Sequence[Bar]]) -> tuple[Story, ...]:
-    """Each trip's story, in the ledger's order; a buy whose line has no earlier bar is refused."""
-    bars, stories = {line.symbol: days for line, days in archive.items()}, []
-    for trip in trips:
-        buy = trip.buy
-        if not (read := [bar for bar in bars.get(buy.symbol, ()) if bar.day < buy.day]):
-            raise ValueError(f"{buy.order_id}: {buy.symbol} has no bar before {buy.day}")
-        held = (trip.sell.day - buy.day).days
-        stories.append(Story(strategy_of(buy.order_id), read[-1], trip, held))
-    return tuple(stories)
 
 
 STORY = "story.csv"

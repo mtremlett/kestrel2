@@ -48,6 +48,10 @@ nothing ending the row. Both read only what cannot change afterwards, so a later
 unmakes a kill. Only sales are read: what a held share has lost is the stop's to bound, and is
 seen here when it sells.
 
+NAMED IN THE PLAN. A graduate goes onto paper only as `docs/PLAN.md` names it, once, with the day
+its condition was written and the condition itself (`{graduate: <rule>; declared: <YYYY-MM-DD>;
+fall: <pounds>; losers: <n>}`): the plan is the condition's one home, read whole or refused.
+
 INCUBATION (easing 3, R-RUNNER-225). A rule whose pooled basket the ladder calls INCUBATE is no
 candidate and no pass. It trades small on its own line of the book (`desk/incubation.py`), and is
 promoted only on that line's paper record, read as any standing is, and his yes: his own words,
@@ -56,22 +60,33 @@ for that rule, given once the record he said them to stood at PASS; and never on
 
 from __future__ import annotations
 
+import os
+import re
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
+from desk import book
 from desk.book import RoundTrip
 from desk.broker import Fill
 from desk.command import CAPITAL
 from desk.incubation import INC
+from desk.lines import TRADED
 from desk.orders import Settings, pennies, strategy_of
+from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
-from lab import basket
+from lab import basket, ladder_sets, trials
+from lab.ladder import FOLDER
+from lab.ladder_kept import Kept
+from lab.progress import PLAN
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import HARD, INCUBATE, SCORED, SHARPE_STOP, one_answer
+from lab.verdict_parts import _keep
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous())
@@ -152,10 +167,39 @@ class Candidate(_OnPaper):
             )
 
 
+#: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
+GRADUATE, MEANT = (
+    re.compile(r"\{graduate: (\w+); declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"),
+    re.compile(r"\{graduate:[^}]*\}"),
+)
+
+
+def named(plan: str) -> dict[str, tuple[date, Kill]]:
+    """The graduates the plan names, each once, with the day and kill condition written there."""
+    found: dict[str, tuple[date, Kill]] = {}
+    for meant in MEANT.findall(plan):
+        if not (said := GRADUATE.fullmatch(meant)):
+            raise ValueError(f"{meant}: a graduate is named as {GRADUATE.pattern}")
+        rule, day, fall, losers = said.groups()
+        if rule in found or rule not in RULES:
+            raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
+        found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
+    return found
+
+
+def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
+    """The candidate for the ladder's row on the day and kill condition the plan names it with:
+    a rule the plan does not name has no paper day."""
+    rule = str((row.get("cell") or [""])[0])
+    if rule not in (graduates := named(plan)):
+        raise ValueError(f"{rule} is not named in the plan with its kill condition: no paper day")
+    return Candidate(row, *graduates[rule], register)
+
+
 def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
     """Refused unless the row is a basket's (a line alone promotes nothing) saying every rung
     asked of it (`basket.asked`)."""
-    if tuple((ladder.get("cell") or [""])[1:]) != basket.NAME:
+    if tuple((ladder.get("cell") or [""])[1:3]) != basket.NAME:
         raise ValueError(
             f"{strategy} has not passed the ladder: {ladder.get('cell')} is no basket's row, "
             f"and a line alone promotes nothing"
@@ -184,9 +228,9 @@ class Incubating(_OnPaper):
         if self.rule not in RULES:
             raise ValueError(f"{self.rule}: no strategy of the desk's to incubate")
         cell, said = list(self.ladder.get("cell") or []), self.ladder.get("answer")
-        if said != INCUBATE or cell[1:] != list(basket.NAME):
+        if said != INCUBATE or cell[1:3] != list(basket.NAME):
             raise ValueError(
-                f"{self.rule}: {said} on {cell[1:]} is not the ladder's {INCUBATE} on its "
+                f"{self.rule}: {said} on {cell[1:3]} is not the ladder's {INCUBATE} on its "
                 "pooled basket"
             )
         judged = self.ladder.get("trials")
@@ -272,6 +316,45 @@ def killed(
     return frozenset(s.candidate.strategy for s in standings if s.answer is Answer.FAIL)
 
 
+def graduates(plan: str, home: Path) -> tuple[Candidate, ...]:
+    """THE PLAN'S GRADUATES, each on a basket line of the ladder's results that passes it (a
+    set of `ladder_sets.SETS`, at its register's count): one no line passes is refused by name."""
+    rules, passed, refused = named(plan), dict[str, Candidate](), dict[str, str]()
+    for one in (each.plan for each in ladder_sets.SETS.values() if each.plan is not None):
+        results = home / FOLDER / f"{one.stem}.jsonl"
+        for row in Kept(results).rows():
+            rule = str(row["cell"][0])
+            if rule not in rules or tuple(row["cell"][1:3]) != basket.NAME:
+                continue
+            register = trials.count(results.with_suffix(".trials.jsonl"), one.question)
+            try:
+                passed[rule] = graduate(plan, row, register)
+            except ValueError as no:  #: this line does not pass it; another set's may, else told
+                refused[rule] = str(no)
+    if missing := sorted(rules.keys() - passed.keys()):
+        said = [refused.get(rule, "no basket line") for rule in missing]
+        raise ValueError(f"{missing}: named in the plan, passed by no basket line: {said}")
+    return tuple(passed.values())
+
+
+def keep(root: Path, names: Iterable[str]) -> None:
+    """THE KILL VERDICTS KEPT FOR THE DESK (R-RUNGS-7): its `KILLED_ON` file beside INCUBATE in
+    its root, one strategy's name a line, written whole or not at all (`verdict_parts._keep`)."""
+    _keep(root / KILLED_ON, "".join(f"{name}\n" for name in sorted(names)))
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.promotion killed <root>`: the plan's graduates judged on the desk's ledger
+    in root (`book.fills`, `book.round_trips`), the ones killed kept in its file; run each round."""
+    if len(argv) != 2 or argv[0] != "killed":
+        raise SystemExit("usage: python -m lab.promotion killed <the desk's root>")
+    root, plan = Path(argv[1]), Path(__file__).parents[1] / PLAN
+    text = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
+    keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
+    return 0
+
+
 def effective(trades: Sequence[Trade]) -> int:
     """The most trades that can be chosen with no two held on the same day."""
     count, last = 0, date.min
@@ -348,3 +431,7 @@ def _killed(kill: Kill, trips: Sequence[RoundTrip], trades: Sequence[Trade]) -> 
             met.append((trade.sold, f"by {trade.sold} it had lost {row} trades in a row"))
             break
     return min(met)[1] if met else None
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))

@@ -3,10 +3,12 @@ written first, and none promoted but on thirty effective paper trades, net posit
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,7 +21,8 @@ from desk.command import CAPITAL
 from desk.incubation import INC
 from desk.lines import LINES
 from desk.orders import Settings
-from lab import basket, deflated, promotion, verdict
+from desk.rounds import KILLED_ON
+from lab import basket, deflated, ladder, promotion, trials, verdict
 from lab.basket import NAME as BASKET
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
@@ -93,13 +96,6 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
             Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
         Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET)
-    ceiling = Settings(CAPITAL).peak_fall * CAPITAL  #: the desk's AG-05, read, never typed
-    for fall in ("0", "-1", "NaN", "Infinity", str(ceiling + 1)):
-        with pytest.raises(ValueError, match=f"a fall of .* to {ceiling}, the desk's AG-05"):
-            Kill(Decimal(fall), 4)
-    assert Kill(ceiling, 1).fall == ceiling, "the desk-wide stop's own fall is the loosest"
-    with pytest.raises(ValueError, match="losing trades in a row"):
-        Kill(Decimal(300), 0)
     #: the condition is written before the first paper buy, sold since or still held
     for early in ([_trip(0, 3, "50")], []):
         with pytest.raises(ValueError, match="bought on .* not after its kill condition"):
@@ -113,6 +109,46 @@ def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bit
     ), "the day it sold is not after"
     with pytest.raises(ValueError, match="more shares sold than the fills given bought"):
         promotion.standing(ON_PAPER, [], _run("50"))
+
+
+def test_a_candidate_declares_its_kill_numbers() -> None:
+    """STR-17: before paper the plan names each graduate with both kill numbers, a fall no deeper
+    than the desk's AG-05 and a row of losers; either missing or out of bounds, no paper day."""
+    plan = f"- [ ] its box {{graduate: {RULE}; declared: {DAY}; fall: 300; losers: 4}}\n"
+    assert promotion.named(plan)[RULE][1] == Kill(Decimal(300), 4), "both numbers, the plan's"
+    ceiling = Settings(CAPITAL).peak_fall * CAPITAL  #: the desk's AG-05, read, never typed
+    for fall in ("0", "-1", "NaN", "Infinity", str(ceiling + 1)):
+        with pytest.raises(ValueError, match=f"a fall of .* to {ceiling}, the desk's AG-05"):
+            Kill(Decimal(fall), 4)
+    assert Kill(ceiling, 1).fall == ceiling, "the desk-wide stop's own fall is the loosest"
+    with pytest.raises(ValueError, match="losing trades in a row"):
+        Kill(Decimal(300), 0)
+    for wrong, said in (
+        (plan.replace("300", "9" * 9), "a fall of"),
+        (plan.replace("losers: 4", "losers: 0"), "losing trades in a row"),
+        (plan.replace("fall: 300; ", ""), "a graduate is named as"),
+        (plan.replace("; losers: 4", ""), "a graduate is named as"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            promotion.named(wrong)
+
+
+def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
+    plan = f"- [ ] its box {{graduate: {RULE}; declared: {DAY}; fall: 300; losers: 4}}\n"
+    assert promotion.graduate(plan, _row(), SET) == ON_PAPER, "the plan's day and condition"
+    with pytest.raises(ValueError, match=f"{RULE} is not named in the plan with its kill"):
+        promotion.graduate(plan.replace(RULE, "trend_50_200"), _row(), SET)
+    with pytest.raises(ValueError, match="has not passed the ladder"):
+        promotion.graduate(plan, _row(answer="THIN"), SET)  #: named is no pass
+    for wrong, said in (
+        (plan * 2, "named twice"),
+        (plan.replace(RULE, "a_hunch"), "no strategy of the desk's"),
+        (plan.replace(f"{DAY}", "1 Jan"), "a graduate is named as"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            promotion.named(wrong)
+    desk = (Path(__file__).parents[2] / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    assert set(promotion.named(desk)) <= promotion.RULES, "the desk's own plan reads whole"
 
 
 def test_promoted_only_on_thirty_effective_paper_trades_net_positive() -> None:
@@ -317,3 +353,30 @@ def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> N
         Incubating(basket, DAY, ON_PAPER.kill, SET + 1)
     with pytest.raises(ValueError, match="has not passed the ladder"):
         Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
+
+
+def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:
+    #: R-RUNGS-7: the plan's graduates, each on the ladder's basket line that passes it, judged
+    #: on the ledger; the one past its fall (up 200, then 300 under it) is the file's one name
+    results = tmp_path / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
+    results.parent.mkdir()
+    rows = [_row(), _row("trend_50_200"), _row("faber_tactical", answer="THIN")]
+    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    trials.start(register := results.with_suffix(".trials.jsonl"))
+    trials.ask(register, ladder.FIRST.question)
+    trials.enter(register, ladder.FIRST.question, [f"trial {n}" for n in range(SET)])
+    plan = "".join(
+        f"{{graduate: {rule}; declared: {DAY}; fall: 300; losers: 4}}\n"
+        for rule in (RULE, "trend_50_200")
+    )
+    on_paper = promotion.graduates(plan, tmp_path)
+    assert on_paper == (ON_PAPER, replace(ON_PAPER, ladder=rows[1]))
+    for refused in ("faber_tactical", "darvas_box"):  #: a line that fails it, or none
+        with pytest.raises(ValueError, match=f"{refused}.* passed by no basket line"):
+            promotion.graduates(plan.replace(RULE, refused), tmp_path)
+    ledger = [*_run("200", "-100", "90", "-290"), _trip(20, 21, "50", rule="trend_50_200")]
+    fell = promotion.killed(on_paper, [trip.buy for trip in ledger], ledger)
+    promotion.keep(tmp_path, fell)
+    assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == f"{RULE}\n"
+    promotion.keep(tmp_path, frozenset())  #: none killed: the file holds no name, never stale
+    assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == ""

@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from desk import bars, conformance_tape, history
+from desk import bars, conformance_tape, history, listing
 from desk import keeper as rounds
 from desk.history_write import clashes, green, held, keeper, main, roll
-from desk.lines import LINES, Line
+from desk.lines import LINES, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
 from desk.store import Bar, Refused
@@ -67,6 +67,19 @@ def test_what_the_database_holds_from_the_broker_is_done_and_the_command_stops_i
     first = datetime.combine(date(2026, 11, 16), conformance_tape.ROUNDS[0][0], UTC)
     assert main(tmp_path, first + timedelta(minutes=10), ["3"]) == 1
     assert "desk round" in capsys.readouterr().err
+
+
+def test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_silently(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def none_listed(*_: Any) -> dict[str, listing.Unlisted]:
+        return {line.symbol: listing.Unlisted(line, "no unit") for line in TRADED}
+
+    monkeypatch.setattr(listing, "kept", none_listed)
+    monkeypatch.setattr(history, "run", lambda asks, *_, **__: len(asks))  # never the gateway
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    err = capsys.readouterr().err.splitlines()
+    assert err == [f"FAULT {line.symbol}: no unit" for line in TRADED] and err
 
 
 def test_a_pulled_bar_is_turned_from_the_brokers_unit_into_the_lines_currency(

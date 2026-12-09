@@ -22,7 +22,18 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from desk import archive, backfill, bars, coverage, gateway, history, history_write, keeper, venues
+from desk import (
+    archive,
+    backfill,
+    bars,
+    command,
+    coverage,
+    gateway,
+    history,
+    history_write,
+    keeper,
+    venues,
+)
 from desk.bars import Source
 from desk.gateway import Known
 from desk.keeper_receipt import RECEIPTS
@@ -313,35 +324,40 @@ def _pulled(line: Line, span: str) -> bool:
     )
 
 
+def _wants(why: str | None) -> bool:
+    """Whether a cell asks a pull: a gap or a stale span; a hole or a fault is not a pull's."""
+    return why is not None and kind(why) in ("gap", "stale")
+
+
+def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Timed | Five]) -> None:
+    """A pull's bars of one span written through the one writer under their source."""
+    with bars.writing(path, source) as opened:
+        if span == "5m":
+            opened.five(
+                line, [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got]
+            )
+        else:
+            opened.timed(line, span, cast(Sequence[Timed], got))  # only 5m comes as Five
+
+
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
-    pulls in order, the broker first and the free archives behind it, the first answer written
-    through the one writer under its own source; a fresh cell asks
-    nothing. What was written, in words."""
+    pulls in their rank, the broker first and the free archives behind it, each answer written
+    through the one writer under its own source until the cell is fresh: a feed that refuses
+    or answers behind is replaced by the next. A fresh cell asks nothing. What was written."""
     wrote = []
     for line in lines:
         for span in HOVER_SPANS:
-            if not _pulled(line, span):
-                continue
-            why = cell(path, line, span, now)
-            if why is None or kind(why) not in ("gap", "stale"):  # a hole or fault is not a pull's
+            if not _pulled(line, span) or not _wants(cell(path, line, span, now)):
                 continue
             for source, pull in pulls:
                 got = pull(line, span)
                 if isinstance(got, Refused) or not got:
                     continue
-                with bars.writing(path, source) as opened:
-                    if span == "5m":
-                        opened.five(
-                            line,
-                            [Five(t.start, t.open, t.high, t.low, t.close, t.volume) for t in got],
-                        )
-                    else:
-                        opened.timed(
-                            line, span, cast(Sequence[Timed], got)
-                        )  # only 5m comes as Five
+                _write(path, source, line, span, got)
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
-                break
+                if not _wants(cell(path, line, span, now)):
+                    break
     return wrote
 
 
@@ -719,6 +735,18 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
     return 0 if " green," in said else 1
 
 
+def record_run(home: Path, ask: backfill.Ask, now: datetime) -> str:
+    """The record run: `check_records` over the hot store, its one line (`RED: ` and the reasons
+    when red, else `green`) appended to the quality record the pre-flight reads."""
+    red = check_records(home / keeper.HOT, LINES, ask, now)
+    said = "RED: " + "; ".join(red) if red else "green"
+    with (home / dict(command.JOB_RECORDS)["the quality record"]).open(
+        "a", encoding="utf-8"
+    ) as kept:
+        kept.write(said + "\n")
+    return said
+
+
 if __name__ == "__main__":
     home, now = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
     if sys.argv[1:] == ["table"]:
@@ -736,9 +764,9 @@ if __name__ == "__main__":
         sys.stdout.write(f"sources: {counts}; replaced: {'; '.join(replaced) or 'none'}\n")
         sys.exit(0)
     if sys.argv[1:] == ["record"]:
-        red = check_records(home / keeper.HOT, LINES, backfill._broker(home, now), now)
-        sys.stdout.write("record: " + ("RED: " + "; ".join(red) if red else "green") + "\n")
-        sys.exit(1 if red else 0)
+        said = record_run(home, backfill._broker(home, now), now)
+        sys.stdout.write(f"record: {said}\n")
+        sys.exit(1 if said.startswith("RED") else 0)
     if sys.argv[1:2] == ["rolloff"]:
         gone, left = rolloff(Path(sys.argv[2]), home)
         sys.stdout.write(f"rolloff: {len(gone)} duplicates deleted; for his yes: {left}\n")

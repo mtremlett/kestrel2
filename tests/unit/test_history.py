@@ -112,6 +112,32 @@ def test_each_line_is_asked_as_its_own_client_unheld_by_the_small_bar_count(
     assert isinstance(got[IDTL], Refused) and got[VUAG] != got[IDTL]
 
 
+class Silent(io.BytesIO):
+    """A conversation whose gateway, its words run out, is silent past the socket's wait."""
+
+    def read(self, size: int | None = -1) -> bytes:
+        got = super().read(size)
+        if not got:
+            raise TimeoutError("timed out")
+        return got
+
+
+def test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O370, 8 Dec: a broken US farm's news kept the keeper's read alive until its job was killed.
+    Past the ask's own wait the line is refused by name, the lines answered kept, the rest
+    unasked."""
+    ticks = iter(range(0, 1000, 10))  # ten seconds pass at each look at the clock
+    news = conversation(TAPE, *[FEEDS[0]] * 9).getvalue()
+    for wire in (io.BytesIO(news), Silent(conversation(TAPE).getvalue())):
+        monkeypatch.setattr(paper, "dial", lambda talk, w=wire: talk(w, lambda _: None))
+        got = history.gather((VUAG, IDTL, AAPL), DAY, SINCE, MONDAY_NOON, clock=lambda: next(ticks))
+        assert not isinstance(kept := got[VUAG], Refused) and len(kept) == 2
+        assert got[IDTL] == Refused(f"IDTL: no 1d bars heard in {paper.SECONDS} s of asking")
+        assert got[AAPL] == Refused("AAPL: not asked, the broker's history went unheard on IDTL")
+
+
 def test_nothing_is_asked_in_a_desk_round(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
     moment = datetime(2026, 11, 16, 9, 10, tzinfo=UTC)
@@ -180,6 +206,17 @@ def test_a_run_asks_each_timeframe_over_one_conversation_and_not_in_a_round(
         history.ask(odd, sent.append, VUAG, DAY, SINCE, "5m")
     with pytest.raises(Busy):
         history.run(asks, keep, DAY, datetime(2026, 11, 16, 8, 0, tzinfo=UTC))
+
+
+def test_a_pull_that_reaches_a_desk_round_asks_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(conversation(TAPE, EMPTY, NONE), print))
+    ticks = iter([0.0, 0.0, 600.0, 600.0, 600.0])  # begun, then ten minutes on: 08:05 is a round
+    kept: list[history.Ask] = []
+    keep = lambda line, frame, _: kept.append((line, frame))  # noqa: E731
+    asks = [(VUAG, "1d"), (VUAG, "1wk"), (IDTL, "1d")]
+    at = datetime(2026, 11, 16, 7, 55, tzinfo=UTC)
+    assert history.run(asks, keep, DAY, at, lambda _: None, clock=lambda: next(ticks)) == 1
+    assert kept == asks[:1]
 
 
 def test_a_pull_and_a_live_round_in_one_process_each_start_as_their_own_client(

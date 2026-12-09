@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from desk import book, halt, venues
+from desk import book, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
 from desk.lines import TRADED
@@ -36,20 +36,23 @@ def _before(venue: str, today: date) -> date:
 
 def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]:
     """One step: a flag with no go-flat halt calls one; while one is in force a sale of all
-    that is held goes for every line whose venue is open. Each answer is a line of words."""
+    that is held goes for every line whose venue is open. Each answer is a line of words; a line
+    that cannot be sold (refused, unprotected, no longer traded) is named, the rest still sold."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None:
         return []
     lines, said = {line.symbol: line for line in TRADED}, []
-    for symbol, shares in sorted(book.positions(root).items()):
-        line = lines[symbol]
-        if shares > 0 and venues.open_at(line.venue, now):
+    for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
+        line = lines.get(symbol)
+        if shares > 0 and line is None:
+            said.append(f"{symbol}: {shares} shares held, not a traded line: not sold")
+        elif line and shares > 0 and venues.open_at(line.venue, now):
             before = _before(line.venue, now.date())
             sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
             try:
                 sent = book.send(root, broker, sale, room)
                 said.append(f"{sale.order_id}: {sent.filled} of {shares} shares sold")
-            except (Stopped, Refused) as refused:
+            except (Stopped, Refused, placing.Unprotected) as refused:
                 said.append(str(refused))
     return said

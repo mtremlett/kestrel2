@@ -111,6 +111,12 @@ def test_two_threads_are_left_free_in_market_hours_and_one_otherwise(
     assert tune.spare(now) == left
 
 
+def test_the_threads_left_free_read_the_desks_one_uk_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    friday_ten = datetime(2026, 11, 13, 10, tzinfo=UTC)  # the clock's answer, whatever it is asked
+    monkeypatch.setattr("desk.venues.uk_time", lambda _moment: friday_ten)
+    assert tune.spare(SATURDAY) == 2
+
+
 @pytest.mark.parametrize(
     ("allowed", "most", "free", "busy", "ours", "then"),
     [
@@ -190,6 +196,24 @@ def test_a_pass_that_is_stopped_leaves_no_worker_and_no_busy_flag(tmp_path: Path
         tune.run(["stuck"], partial(_mark, tmp_path), pc, tmp_path, 8, stopped)
     assert pc.closed and multiprocessing.active_children() == []
     assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8")) == {"busy": False}
+
+
+def test_a_pass_that_raises_still_logs_its_line_and_its_error(tmp_path: Path) -> None:
+    times = _ticking(SATURDAY, timedelta(seconds=1))
+
+    def failing() -> datetime:
+        if (tmp_path / tune.FLAG).exists():
+            raise RuntimeError("clock gone")
+        return times()
+
+    with pytest.raises(RuntimeError, match="clock gone"):
+        tune.run(["stuck"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, failing)
+    logged = json.loads((tmp_path / tune.LOG).read_text(encoding="utf-8"))
+    assert (logged["error"], logged["cells"], logged["peak_memory"]) == (
+        "RuntimeError: clock gone",
+        1,
+        3 * GB,
+    )
 
 
 def test_windows_refuses_a_hungry_cell_its_memory_and_the_batch_carries_on(

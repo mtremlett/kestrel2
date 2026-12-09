@@ -1,0 +1,99 @@
+"""day money: the day's worth, heat, currency split and idle interest are priced at the rate the
+caller hands them, the one door for the pound, never a rates file each reads for itself."""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from desk import book, day_money, venues
+from desk.broker import Fill, Pretend
+from desk.day import Record, publish, records
+from desk.lines import YARDSTICK, Line
+from desk.orders import Order, Sale, Settings
+from desk.store import Bar
+
+DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 1, 10))[:4]
+POUND, YEARLY = Decimal(1000), Decimal("0.04")
+
+
+def test_the_days_money_prices_at_the_rate_it_is_handed_never_the_rates_file(
+    tmp_path: Path,
+) -> None:
+    handed = dict(zip(DAYS, map(Decimal, ("0.8", "0.9", "0.9", "1")), strict=True))
+
+    def _handed(currency: str, day: date) -> Decimal:
+        if currency != "USD" or day not in handed:
+            raise ValueError(f"no {currency} rate kept for {day}")
+        return handed[day]
+
+    line = Line("U", "LSE", "USD", 1)
+    ten = Decimal(10)
+    archive = {line: tuple(Bar(d, ten, ten, ten, ten, 10**7) for d in DAYS)}
+    buy, sale = (
+        Fill("1", "a", "U", 10, Decimal(10), DAYS[0]),
+        Fill("2", "c", "U", -4, Decimal(10), DAYS[1]),
+    )
+    book._record(tmp_path, [buy, sale])
+    book._write(tmp_path / book.STOPS, [book.LEVELS, ("a-stop", 9)])
+    for day in (DAYS[0], *DAYS[2:], DAYS[1]):  #: the file says 0.5 each day, the sale's day last
+        assert day_money.fx_split(tmp_path, archive, DAYS[3], _handed) is None, "book owes one"
+        book.record_rates(tmp_path, day, {"USD": Decimal("0.5")})
+    #: 6 shares held at 10, each £1.00 a dollar on the day handed: the file's rate gives half
+    assert day_money.worth(tmp_path, archive, DAYS[3], _handed) == (Decimal(60), ())
+    assert day_money.heat(tmp_path, archive, DAYS[3], _handed) == Decimal("6.00")
+    #: the 4 sold gained 0.1 a dollar on 40 dollars; the 6 held 0.2 on 60: the file's, nothing
+    assert day_money.fx_split(tmp_path, archive, DAYS[3], _handed) == (
+        Decimal(4),
+        Decimal(-4),
+        Decimal(12),
+    )
+    assert day_money.idle_interest(tmp_path, archive, DAYS[3], _handed, POUND, YEARLY) == (
+        book.interest(tmp_path, archive, POUND, YEARLY, DAYS[0], DAYS[3])
+    )
+    del handed[DAYS[1]]  #: the handed rate has none for the sale's day, though the file has
+    assert day_money.fx_split(tmp_path, archive, DAYS[3], _handed) is None
+    assert day_money.idle_interest(tmp_path, archive, DAYS[3], _handed, POUND, YEARLY) is None
+    del handed[DAYS[3]]
+    assert day_money.worth(tmp_path, archive, DAYS[3], _handed) == (
+        Decimal(0),
+        ("U" + day_money.NO_RATE_OWED,),
+    )
+    assert day_money.heat(tmp_path, archive, DAYS[3], _handed) is None
+
+
+def test_a_held_line_missing_from_lines_is_named_and_the_days_record_kept(
+    tmp_path: Path,
+) -> None:
+    """Pattern 20: X, the zoo's, leaves LINES the day it is bought, before any record counts it;
+    U, the desk's, bought then and partly sold the next day as prices move, is recorded each day
+    as on a desk that never bought X: its worth, costs and profit; X is named, never guessed."""
+    on, one = venues.sessions("LSE", date(2025, 1, 3), date(2025, 1, 8)), Decimal(1)
+    made: dict[tuple[str, date], Record] = {}
+    u, x = Line("U", "LSE", "GBP", 1), Line("X", "LSE", "GBP", 1)
+    bars = tuple(
+        Bar(d, p, p, p, p, 10**7)
+        for d, p in zip(on, map(Decimal, ("9", "10", "11", "12")), strict=True)
+    )
+    traded, kept = {u: bars, x: bars, YARDSTICK: bars}, {u: bars, YARDSTICK: bars}
+    for desk, bought in (("gone", {u: "a-bb", x: "b-zoo_k"}), ("alone", {u: "a-bb"})):
+        root, broker = tmp_path / desk, Pretend(traded, {})
+        for d in on:
+            book.record_rates(root, d, {"GBP": one})
+        for d, orders in (
+            (on[1], [Order(i, s, 10, bars[1].open, one, one) for s, i in bought.items()]),
+            (on[2], [Sale("c-bb", u, 4)]),
+        ):
+            broker.open(d)
+            for order in orders:
+                broker.place(order)
+            made[desk, d] = publish(root, kept, broker, Settings(POUND), d)
+    for d in on[1:3]:
+        gone, alone = made["gone", d], made["alone", d]
+        assert gone.mismatches == ("X" + day_money.LEFT_LINES,) and gone.profit is None
+        assert alone.own == alone.profit and alone.own, "U's own money is not the test's"
+        assert (gone.worth, gone.own, gone.own_worth) == (alone.worth, alone.own, alone.own_worth)
+        assert (gone.zoo, gone.zoo_worth, gone.heat, gone.currency, gone.interest) == (None,) * 5
+    #: the withheld day's costs carried, as for a close owed: U's both days', never X's
+    assert gone.costs.total == made["alone", on[1]].costs.total + alone.costs.total > 0
+    assert records(tmp_path / "gone")[-1] == gone and not day_money.is_owed(gone.mismatches[0])
+    assert book._rate_owed(tmp_path / "gone", kept) == (), "X's fill read as owed its rate"

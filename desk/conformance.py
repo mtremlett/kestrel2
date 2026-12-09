@@ -60,6 +60,12 @@ from desk import (
 )
 from desk import conformance_tape as tape
 from desk.conformance_parts import (
+    BOUGHT,
+    NO_FILL,
+    Unpriced,
+    known,
+)
+from desk.conformance_parts import (
     FAILED as FAILED,
 )
 from desk.conformance_parts import (
@@ -79,10 +85,6 @@ from desk.conformance_parts import (
 )
 from desk.conformance_parts import (
     Side as Side,
-)
-from desk.conformance_parts import (
-    Unpriced,
-    known,
 )
 from desk.conformance_parts import (
     Unsettled as Unsettled,
@@ -110,6 +112,7 @@ from desk.ended import action, reasons
 from desk.lines import REFERENCE, Line
 from desk.listing import Listing
 from desk.orders import Order
+from desk.paper import Resting
 from desk.running_notes import VENUES
 
 CLIENT = 223  #: the conformance desk's own client id at the gateway: the desk's is paper.DESK
@@ -141,23 +144,34 @@ def _raised(side: placing.Paper, root: Path, listed: Listing, wait: Wait, door: 
     the market for a sale to meet, and none rests with no share behind it."""
 
     def fall(order: Order) -> str | None:
+        name = f"{order.order_id}-stop"
+
+        def mine() -> Decimal:  #: its own fills only, read afresh
+            return tape.own_shares(side.fills(), order.order_id, name)
+
+        def held() -> tuple[Decimal, list[Resting], Decimal]:
+            """The account's shares of the line, its stops, and the run's own of them: a
+            neighbour's buy or sale on the line mid-run moves the first, never the last."""
+            shares, stops = placing.on(paper.read(door), listed, door)
+            return shares, stops, min(shares, mine())
+
         paid = [fill.price for fill in book.fills(root) if fill.order_id == order.order_id]
-        held, stops = placing.on(paper.read(door), listed, door)
-        if not (paid and held):
+        shares, stops, own = held()
+        if not (paid and own):
             raise ValueError(f"{order.order_id}: no share of it is held for a stop to sell")
-        name, above = f"{order.order_id}-stop", listed.floor(max(paid) * ABOVE)
+        above = listed.floor(max(paid) * ABOVE)
         try:
             with suppress(placing.Unprotected):  #: ended as it was sent: sold, if the shares go
-                side.settle(listed, held, stops, placing.Stop(held, above, name))
+                side.settle(listed, shares, stops, placing.Stop(own, above, name))
             for _ in range(WAITS):
-                if not placing.on(paper.read(door), listed, door)[0]:
+                if not held()[2]:
                     return None
                 wait(1)
             return STILL.format(name, WAITS)
         finally:
-            held, stops = placing.on(paper.read(door), listed, door)
-            back = placing.Stop(held, listed.floor(order.stop), name) if held else None
-            side.settle(listed, held, stops, back)
+            shares, stops, own = held()
+            back = placing.Stop(own, listed.floor(order.stop), name) if own else None
+            side.settle(listed, shares, stops, back)
 
     return fall
 
@@ -199,7 +213,7 @@ def _noted(
 ) -> tuple[list[tuple[str, ...]], list[str], Callable[[str, str], None]]:
     """The record's rows, the steps whose two sides did different things (the run's fault), and
     the note that writes a step's row: the pretend side priced at the real stop's fill."""
-    rows, differ = list[tuple[str, ...]]([HEAD]), list[str]()
+    rows, differ, none = list[tuple[str, ...]]([HEAD]), list[str](), set[str]()
     rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
 
     def note(step: str, real: str) -> None:
@@ -209,9 +223,21 @@ def _noted(
             ]
         except TimeoutError as slow:  # the reason is a note; a slow answer never ends the round
             cancelled = [f"reason not read: {slow}"]
-        stopped = [f.price for f in book.fills(root) if f.order_id == f"{run.second.order_id}-stop"]
+        fills = book.fills(root)  #: the real side's: the pretend fills as many as each did
+        bought = sum(f.quantity for f in fills if f.order_id == run.second.order_id)
+        bought = bought if 0 < bought <= run.second.quantity else 0  #: outside it, left to differ
+        stopped = [f for f in fills if f.order_id == f"{run.second.order_id}-stop"]
+        if real.startswith(NO_FILL):  #: the real buy filled nothing: the pretend is given the same
+            none.add(step)
+            beside.update(pretend(run, unfilled=frozenset(none)))
+        elif step == BOUGHT and bought:
+            beside.update(pretend(run, bought=bought, unfilled=frozenset(none)))
         if step == TRIGGER and (stopped or RESTED in real):
-            beside.update(pretend(run, stopped[-1] if stopped else None, not stopped))
+            at, sold = (
+                (stopped[-1].price, -sum(f.quantity for f in stopped)) if stopped else (None, 0)
+            )
+            sold = sold if 0 < sold <= bought else 0  #: outside it, left to differ
+            beside.update(pretend(run, at, not stopped, bought, sold, frozenset(none)))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
         broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only

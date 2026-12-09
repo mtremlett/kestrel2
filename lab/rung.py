@@ -51,6 +51,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from math import comb
 from types import ModuleType
+from typing import TYPE_CHECKING
 
 from desk import orders
 from desk.broker import Pretend
@@ -60,10 +61,12 @@ from desk.orders import Refused as Declined
 from desk.store import NO_RATES as NO_RATES  #: a pound line's, which reads no rate
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, Action, Decision
-from lab import cell, published, reproduce, rulebook
+from lab import cell, published, rulebook
 from lab.cell import Cell, Key, Record, Trade
-from lab.reproduce import Reproduction
 from lab.spec import Holding
+
+if TYPE_CHECKING:  # lab.reproduce reads lab.market, which imports this module: types only
+    from lab.reproduce import Reproduction
 
 #: A-GATE (AG-01): thirty trades is the fewest a t-statistic can fairly judge; two errors the bar.
 MIN_TRADES = 30
@@ -148,6 +151,8 @@ def judge(
 ) -> Verdict:
     """The record's trades priced on the bars that made it, as its rule's own spec holds them
     (a rule with no spec row: next open); none before its reproductions."""
+    from lab import reproduce  # it reads lab.market, which imports this module: read when asked
+
     published.proven(record.key.cell.strategy)
     behind = reproduce.settled(record.key.cell.strategy, reproduced)  #: before anything is priced
     if cell.key(record.key.cell, bars) != record.key:
@@ -179,6 +184,8 @@ def verdict(
 ) -> Verdict:
     """The first rung's one rule, on trades already priced, once the rule's author's own
     result is reproduced."""
+    from lab import reproduce  # it reads lab.market, which imports this module: read when asked
+
     behind = reproduce.settled(key.cell.strategy, reproduced)
     with localcontext(ARITHMETIC):
         t = standard_errors(planted(priced)) if len(priced) > 1 else None

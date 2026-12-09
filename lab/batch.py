@@ -44,8 +44,8 @@ class Failed:
 
 Outcome = Record | Failed
 Bars = Callable[[Line], Sequence[Bar]]  #: a line's bars, oldest first
-#: what the journal's records hold (bars in the window, trades), by cell, code and data
-Kept = dict[tuple[str, ...], tuple[int, tuple[Trade, ...]]]
+#: the journal's kept rows the loaded code can reuse, by cell, code and data
+Kept = dict[tuple[str, ...], dict[str, Any]]
 
 
 def stored(path: Path) -> Bars:
@@ -71,7 +71,7 @@ def run(cells: Sequence[Cell], bars: Bars, journal: Path) -> tuple[Outcome, ...]
                 os.fsync(out.fileno())
                 last[tuple(row(todo))] = new
             if isinstance(outcome, Record):
-                kept[_id(outcome.key)] = (outcome.bars, outcome.trades)
+                kept[_id(outcome.key)] = new
             outcomes.append(outcome)
     return tuple(outcomes)
 
@@ -81,7 +81,7 @@ def _one(todo: Cell, bars: Bars, kept: Kept) -> Outcome:
         line = bars(todo.line)
         key = cell.key(todo, line)
         found = kept.get(_id(key))
-        return cell.run(todo, line) if found is None else Record(key, *found)
+        return cell.run(todo, line) if found is None else record(todo, found)
     except Exception as error:  # noqa: BLE001 - a bad cell is recorded with its error; the rest run
         at = traceback.extract_tb(error.__traceback__)[-1]
         where = (
@@ -102,11 +102,13 @@ def rows(journal: Path) -> list[dict[str, Any]]:
 
 
 def _resume(journal: Path) -> tuple[Kept, dict[tuple[str, ...], dict[str, Any]], int]:
-    """The journal's records by key, each cell's last outcome there, and the journal's length
+    """The journal's records the loaded code can reuse by key (one under other code never
+    matches, so it is never built), each cell's last outcome there, and the journal's length
     up to a line a stop cut short."""
     whole = _whole(journal)
     kept = [json.loads(line) for line in whole.splitlines()]
-    found = {(*r["cell"], r["code"], r["data"]): _load(r) for r in kept if "error" not in r}
+    reusable = (r for r in kept if r["code"] == cell.LOADED and "error" not in r)
+    found = {(*r["cell"], r["code"], r["data"]): r for r in reusable}
     return found, {tuple(r["cell"]): r for r in kept}, len(whole)
 
 
@@ -125,6 +127,11 @@ def _dump(outcome: Outcome) -> dict[str, Any]:
         "bars": outcome.bars,
         "trades": trades,
     }
+
+
+def record(todo: Cell, kept: dict[str, Any]) -> Record:
+    """The record a cell's kept journal row (`rows`) holds, its key's code and data included."""
+    return Record(Key(todo, kept["code"], kept["data"]), *_load(kept))
 
 
 def _load(row: dict[str, Any]) -> tuple[int, tuple[Trade, ...]]:

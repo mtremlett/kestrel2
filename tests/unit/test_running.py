@@ -8,6 +8,7 @@ import csv
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -231,7 +232,7 @@ def test_what_a_desk_that_died_part_way_left_at_the_broker_is_put_right(
             LISTED,
             MON.date(),
             paper.Door(paper.DESK),
-            lambda: book.collect(root, broker),
+            partial(book.collect, root, broker),
         ), sent[1:]
 
     idle, part, unheld = (tmp_path / name for name in ("idle", "part", "unheld"))
@@ -291,6 +292,42 @@ def test_what_a_desk_that_died_part_way_left_at_the_broker_is_put_right(
     book.turn(idle, Switch.ON, MON, "his word")
     for root in (idle, tmp_path / "new"):
         assert recover(root) == ((), [])
+
+
+def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_restart(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    zoo = "20261113-zoo_rsi2-IITU"
+    zoo_stop = _order("9", "SELL STP", f"{zoo}-stop", "PreSubmitted", 1, "224")
+    desk_stop = _order("7", "SELL STP", f"{ID}-stop", "PreSubmitted", 24)
+    bought = Fill("e2", zoo, "IITU", 1, Decimal(36), MON.date())
+    desk = Fill("e1", ID, "IITU", 24, Decimal(36), MON.date())
+    # the zoo's one share under its own stop; and 24 of the desk's beside the zoo's one
+    for name, held, fills, stops, rests in (
+        ("zoo", 1, [bought], zoo_stop, []),
+        ("both", 25, [desk, bought], (*desk_stop, *zoo_stop), []),
+        ("lost", 25, [desk, bought], zoo_stop, [tp.RESTS]),
+    ):
+        root = tmp_path / name
+        kill.drill(root, MON)
+        book._record(root, fills)
+        keep(root / book.STOPS, [book.LEVELS, (f"{fills[0].order_id}-stop", Decimal("324"))])
+        account = _account([_but(tp.HELD, 14, str(held))], *stops)
+        sent = _gateway(monkeypatch, account, account, [END], account, *rests)
+        broker = tp._paper(root)
+        did = running.recover(
+            root,
+            broker,
+            LISTED,
+            MON.date(),
+            paper.Door(paper.DESK),
+            partial(book.collect, root, broker),
+        )
+        if rests:  # the desk's lost stop is given back for its own 24, never the zoo's one too
+            want = tp._msg(tp.AT_STOP | {17: "24", 20: "32400.00", 26: f"{ID}-stop"})
+            assert did == ("IITU left under one stop for 24 shares",) and want in sent
+        else:
+            assert did == () and sent[1:] == [ACCOUNT, FILLS, ACCOUNT]
 
 
 def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_right(

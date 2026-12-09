@@ -27,7 +27,7 @@ from desk import (
     placing,
 )
 from desk import conformance_parts as parts
-from desk.broker import Fill, Pretend
+from desk.broker import Fill, Pretend, Report
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
@@ -50,6 +50,7 @@ LISTED: dict[str, Listing | Unlisted] = {
 }
 HOME = Path("data")
 STAMP = "1005"  # an id carries its run's minute: a second run of the day sends afresh
+ZOO = "20261113-zoo_conf{}lse1005-VUAG"
 ID, NO = "20261113-conf{}lse1005-VUAG", "20261113-conf0lse1005-SPY"
 NONE = "fills: none; held: none; stops: none"
 
@@ -70,6 +71,10 @@ def _pretend(shares: int) -> dict[str, str]:
         f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
         "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
         f"{ID.format(2)} -1 at 110; held: none; stops: none",
+        "a zoo buy under its stop": f"{ZOO.format(4)}: 1 of 1 shares done; "
+        f"fills: {ZOO.format(4)} +1 at 110; held: VUAG 1; stops: VUAG 1",
+        "its stop moved, then the share sold": f"stop moved to 98.01; {ZOO.format(5)}: 1 of 1 "
+        f"shares done; fills: {ZOO.format(5)} -1 at 110; held: none; stops: none",
         "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "
         f"shares done; fills: {ID.format(3)} +{shares} at 110; held: VUAG {shares}; "
         f"stops: VUAG {shares}",
@@ -225,6 +230,7 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     )
     reads, settled, waited = iter([held, held, gone, gone]), list[object](), list[float]()
     monkeypatch.setattr(paper, "read", lambda _door: next(reads))
+    monkeypatch.setattr(placing.Paper, "fills", lambda _: (paid,))
     monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
     door = paper.Door(conformance.CLIENT)
     adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
@@ -264,6 +270,37 @@ def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_l
     with pytest.raises(ValueError, match="no share of it is held"):
         fall(run.second)
     assert len(settled) == 6
+
+
+def test_a_zoo_buy_mid_run_never_moves_the_runs_own_shares(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    listed, run = LISTED["VUAG"], _plan(monkeypatch)
+    shares, name = Decimal(run.second.quantity), f"{ID.format(3)}-stop"
+    assert isinstance(listed, Listing)
+    paid = Fill("0001", ID.format(3), "VUAG", run.second.quantity, Decimal("110.004"), MON.date())
+    sold = Fill("0002", name, "VUAG", -run.second.quantity, Decimal("115.5"), MON.date())
+    book._record(tmp_path, [paid])
+    now, fills, settled = shares + 7, [paid], list[object]()  #: the zoo bought 7 of the line
+
+    def account(_door: paper.Door) -> paper.Account:
+        return paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", now),), ())
+
+    monkeypatch.setattr(paper, "read", account)
+    monkeypatch.setattr(placing.Paper, "fills", lambda _: tuple(fills))
+    monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
+    door = paper.Door(conformance.CLIENT)
+    adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
+
+    def wait(_: float) -> None:  #: the raised stop sells the run's shares; the zoo buys more
+        nonlocal now
+        fills.append(sold)
+        now += 3
+
+    fall = conformance._raised(adapter, tmp_path, listed, wait, door)
+    assert fall(run.second) is None
+    stops = [asked[3] for asked in settled if isinstance(asked, tuple)]
+    assert stops == [placing.Stop(shares, Decimal("11550.00"), name), None]
 
 
 def _desk(
@@ -360,7 +397,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     )
     assert _run(tmp_path, MON, "london") == 0
     record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
-    assert f"6 of 6 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
+    assert f"8 of 8 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
         capsys.readouterr().out
     )
     with record.open(newline="", encoding="utf-8") as kept:
@@ -446,7 +483,7 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
 ) -> None:
     _world(monkeypatch, sells=False)
     assert _run(tmp_path, MON, "london") == 1
-    assert "5 of 6 steps done on VUAG" in (said := capsys.readouterr().out)
+    assert "7 of 8 steps done on VUAG" in (said := capsys.readouterr().out)
     assert "A later day tries again; the account left as found." in said
     root = tmp_path / "conformance"
     with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
@@ -467,6 +504,8 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
         "conf1lse1005-ISF",
         "conf2lse1005-ISF",
         "conf3lse1005-ISF",
+        "zoo_conf4lse1005-ISF",
+        "zoo_conf5lse1005-ISF",
     }
     assert (broker.holdings(), book.positions(tmp_path / "conformance")) == ((), {})
     monkeypatch.setattr(paper, "whole", _desk(moves=True, stops=False))  # held; moved at the end
@@ -593,4 +632,78 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "6 of 6 steps done on VUAG" in capsys.readouterr().out
+    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
+def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str
+) -> None:
+    """IDTL, 8 Dec 10:15: the real buy filled 1,292 of 20,004 before the desk withdrew the rest;
+    IB1T's stop, 13:16, sold 50 of 12,828 in 30 s. The pretend is given each real fill, as it is
+    the real stop's price, and fills that many: both sides name the same shares at each step."""
+    run, steps = _plan(monkeypatch), list(PRETEND)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    beside = conformance.pretend(run)
+    _, differ, note = conformance._noted(
+        tmp_path, tmp_path / "r.csv", run, beside, _at(MON), paper.Door(0)
+    )
+    buy, stop, back, wanted = (
+        ID.format(3),
+        f"{ID.format(3)}-stop",
+        ID.format(9),
+        run.second.quantity,
+    )
+    real = {  # the real side's words, its fills planted in the run's book as the broker gave them
+        steps[5]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
+        steps[6]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
+        steps[7]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
+    }
+    for n, step in enumerate(steps):
+        if step not in real:
+            note(step, beside[step])
+            continue
+        order_id, shares, price, said = real[step]
+        book._record(
+            tmp_path, [Fill(f"{n:04}", order_id, "VUAG", shares, Decimal(price), MON.date())]
+        )
+        note(step, f"{said}; fills: {order_id} {shares:+} at {price}; held: whatever")
+        assert f"{order_id} {shares:+} at " in beside[step]
+    assert differ == []
+
+
+def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """IDTL, 9 Dec: the real buy was left unfilled and withdrawn; the sale then ran on a book
+    holding 0. Both sides name the step 'no fill', the sale 'not tried', no difference."""
+    run, steps = _plan(monkeypatch), list(PRETEND)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    first, sale = steps[1], steps[2]
+
+    class Unfilled(Pretend):
+        def place(self, order: Order | Sale) -> Report:
+            if order.order_id != run.first.order_id:
+                return super().place(order)
+            return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+
+    broker, real = Unfilled({}, {}), dict[str, str]()
+    broker.open(run.today)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    _, differ, note = conformance._noted(
+        tmp_path, tmp_path / "r.csv", run, conformance.pretend(run), _at(MON), paper.Door(0)
+    )
+
+    def both(step: str, said: str) -> None:
+        real[step] = said
+        note(step, said)
+
+    live = parts.live(side, run, both)
+    assert real[first].startswith("no fill: ") and real[sale] == parts.NO_FILL_UNTRIED
+    assert differ == [] and "no fill" not in live
+    note(
+        steps[3], "sent; fills: Q-9 +5 at 1; held: whatever"
+    )  #: a later divergence is still a difference
+    assert differ == [steps[3]]
+    sent = conformance.pretend(run, unfilled=frozenset({first}))
+    assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED

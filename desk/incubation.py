@@ -71,9 +71,9 @@ def is_incubating(order_id: str) -> bool:
 
 
 def held(root: Path) -> dict[str, int]:
-    """The lines held on the incubation line, by the side of each line's last buy."""
-    owner = {f.symbol: is_incubating(f.order_id) for f in book.fills(root) if f.quantity > 0}
-    return {s: n for s, n in book.positions(root).items() if owner.get(s, False)}
+    """The lines held on the incubation line: its own shares of each (book.own), apart from the
+    desk's or the zoo's shares of the same line (zoo-own-side)."""
+    return book.own(root, book.positions(root), book.Side.INC)
 
 
 def standing(root: Path, day: date) -> Standing:
@@ -131,8 +131,8 @@ def trade(
     for mine in rules:
         for symbol in sorted(mine.symbols & due.keys()):
             line, held = due[symbol], book.positions(root)
-            last = symbol in held and _holders(root).get(symbol) == INC + mine.name
-            opened = {f.symbol: f.day for f in book.fills(root) if f.quantity > 0}.get(symbol)
+            holder, opened = _holders(root, book.Side.INC).get(symbol, ("", None))
+            last = holder == INC + mine.name
             with localcontext(strategy.ARITHMETIC):
                 *_, d = strategy._run(mine.name, mine.rule(), symbol, archive[line], last, opened)
             if d.action is Action.HOLD:
@@ -141,7 +141,7 @@ def trade(
             name = order_id_of(own)
             made = book.intend(root, name, (own.strategy, symbol, d.day), archive[line][-1])
             if d.action is Action.SELL:
-                sale = Sale(name, line, held[symbol], session=d.day)
+                sale = Sale(name, line, book.side(root, held, name)[symbol], session=d.day)
                 answer = _send(root, broker, sale, SMALL, told[1], None, round_=sent)
             elif no := trend.refusal(name, line, archive[line], by_symbol):
                 answer = book.Sent(name, 0, *no)  #: his 26 Nov trend and market filters

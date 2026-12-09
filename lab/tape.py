@@ -54,10 +54,11 @@ def code_of_rule(
 ) -> str:
     """sha256 of the files the rule's module reaches, its own file without the other rules'
     classes, and for a rule made from a catalogue row that row as written (T1): an edited param
-    is a new key. A Windows line ending is not a change."""
+    is a new key. A class named as its own is never cut: every row's rule is a `SpecRule`, made
+    from the one class that runs it. A Windows line ending is not a change."""
     known, mine = rulebook.rules(folder), rulebook.rule(strategy, folder)
     module = mine.__module__
-    others = {c.__name__ for c in known.values() if c.__module__ == module and c is not mine}
+    others = {c.__name__ for c in known.values() if c.__module__ == module} - {mine.__name__}
     digest = hashlib.sha256()
     for path in cell.reached(root, module):
         data = (root / path).read_bytes()  # bounded: one source file of the code

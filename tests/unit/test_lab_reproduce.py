@@ -4,28 +4,43 @@ as the author counted, and set beside the figure the author printed."""
 from __future__ import annotations
 
 import importlib
+import operator
 import sys
 from collections import Counter
-from collections.abc import MutableMapping, Sequence
+from collections.abc import Callable, MutableMapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
+from itertools import accumulate
+from pathlib import Path
 from typing import cast
 
 import pytest
 from test_lab_rung import _walk
 
 import lab
-from desk import lines, venues
-from desk.lines import LINES
+from desk import keeper, lines, venues
+from desk.lines import LINES, Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, ladder_parts, published, reproduce, rung, shiller, verdict
+from lab import (
+    cell,
+    ladder,
+    ladder_parts,
+    ladder_table,
+    published,
+    reproduce,
+    rung,
+    shiller,
+    trials,
+    verdict,
+)
 from lab.bills import RATE_LINE
 from lab.cell import Cell
+from lab.ladder_set_epon import EPON
 from lab.published import Case, Published
-from lab.published_epon import EPONYMOUS_PUBLISHED
+from lab.published_epon import EPONYMOUS_PUBLISHED, TESTED
 from lab.reproduce import Figure, Fill, Found, Hand, Measure, Reproduction, Stated
 from lab.rung import Answer
 
@@ -291,9 +306,12 @@ def test_a_rule_with_no_figure_is_judged_on_determinism_and_a_planted_coin_fails
     assert f"another verdict, {len(first.trades) - 1} trades" in why
 
 
-def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism() -> None:
+def test_a_rule_whose_authors_test_binds_waits_for_its_figure_never_for_determinism(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     #: the blind review's finding (26 Nov): determinism stands in only where no author's test
     #: binds; Faber's binds (`published_epon.TESTED`), so with no figure on file it stays UNRUN
+    monkeypatch.setattr(reproduce, "FIGURES", ())
     isf = next(line for line in LINES if line.symbol == "ISF")
     own = _walk(3, 0.004, 0.004, days=3100)[-2400:]
     c = Cell("faber_tactical", isf, own[0].day, own[-1].day)
@@ -360,13 +378,89 @@ def test_a_pound_out_of_the_market_earns_the_bills_rate_month_by_month() -> None
             assert round(ratio, 12) == round(grows, 12), (jan, feb)
 
 
-def test_the_power_study_finds_spy_held_only_among_the_reference_lines(
+def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_it() -> None:
+    #: Faber's own (BT-15, R-RUNGS-37/38/56/57): month-end closes 1901 to 2012, never Shiller's
+    #: averages (O398), cash earning bills, each number word for word as `published_epon` has it
+    (faber,) = (kept for kept in reproduce.FIGURES if kept.strategy == "faber_tactical")
+    assert TESTED["faber_tactical"].page in faber.source and faber.hand is Hand.AUTHOR
+    told = (faber.line, faber.cash, faber.fill, faber.monthly, faber.start, faber.end)
+    assert told == (shiller.MONTH_END_LINE, RATE_LINE, Fill.CLOSE, True, *DAYS_1901_2012)
+    near = [(s.measure, f"{s.value}%", s.within) for s in faber.stated]
+    assert near == list(FABERS_NUMBERS)
+    assert all(said in TESTED["faber_tactical"].numbers for _, said, _ in near)
+    #: planted: ten months at 100, 400 up 1.1% a month, one month's fall, 390 down 0.1% out of
+    #: the market earning 4% a year, up again to the last month's 15% fall, sold: 10.24% a year,
+    #: 70.09% invested, the fall the drawdown: 42.24% met, 45.23% just in, 45.25% a hair out
+    for fall, met in (("0.5776", True), ("0.5477", True), ("0.5475", False)):
+        steps = (*["1"] * 9, *["1.011"] * 400, fall, *["0.999"] * 390, *["1.011"] * 542, "0.85")
+        closes = accumulate(map(Decimal, steps), operator.mul, initial=Decimal(100))
+        bars = Case("", tuple(closes), ()).bars()
+        months = [replace(b, day=date(1901 + n // 12, n % 12 + 1, 1)) for n, b in enumerate(bars)]
+        rates = tuple(replace(bar, close=Decimal(4)) for bar in months)
+        made = reproduce.reproduce(faber, months, cash=rates)
+        assert made.reproduced is met, (fall, [f.measured for f in made.found])
+    out = [Decimal(n) for n in "10.18 45.25 70.09".split()]  #: the hair out, its numbers named
+    assert [round(f.measured, 2) for f in made.found] == out
+
+
+DAYS_1901_2012 = (date(1901, 1, 1), date(2012, 12, 1))
+FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before any run
+    (Measure.CAGR, "10.18%", Decimal("0.5")),
+    (Measure.DRAWDOWN, "42.24%", Decimal(3)),
+    (Measure.INVESTED, "70%", Decimal(5)),
+)
+
+
+def test_the_reproduction_finds_spy_held_only_among_the_reference_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """SPY out of the traded lines, read as a reference series only, is still the market the power
-    study sets its baskets beside, the study imported afresh beside it."""
+    study sets its baskets beside and Connors' figure's line, each imported afresh beside it."""
     spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
     monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
-    monkeypatch.delitem(sys.modules, "lab.power", raising=False)
-    monkeypatch.setattr(lab, "power", getattr(lab, "power", None), raising=False)  #: restored
+    for name in ("power", "reproduce"):
+        monkeypatch.delitem(sys.modules, f"lab.{name}", raising=False)
+        monkeypatch.setattr(lab, name, getattr(lab, name, None), raising=False)  #: restored
     assert spy == importlib.import_module("lab.power").BESIDE
+    assert spy == importlib.import_module("lab.reproduce").FIGURES[0].line
+
+
+def test_the_epon_table_publishes_only_behind_connors_double_7_reproduced_on_spy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """EPON's verified known answer (chat 507, 8 Dec): Connors' Double 7 on SPY, his own figure,
+    made afresh from the set's own door, stands behind every EPON table; missed, or its bars not
+    held, the table is NOT PUBLISHED, each number named. A planted figure stands in for SPY."""
+    (known,) = (f for f in reproduce.FIGURES if f.strategy == reproduce.KNOWN)
+    assert (known.strategy, known.line.symbol) == ("connors_double_7", "SPY")
+    assert EPON.known and not ladder.FIRST.known  #: a set that names no known answer waits on none
+    met, missed = (_figure(fill, *AT_CLOSE) for fill in (Fill.CLOSE, Fill.NEXT_OPEN))
+    monkeypatch.setattr(reproduce, "KNOWN", met.strategy)
+    table = tmp_path / "ladder" / "sets" / "EPON.md"
+    (tmp_path / "ladder").mkdir()
+    for plan in (EPON, ladder.FIRST):  #: each set's register begun, its question asked
+        trials.start(register := tmp_path / "ladder" / f"{plan.stem}.trials.jsonl")
+        trials.ask(register, plan.question)
+
+    def _door(book: dict[Line, tuple[Bar, ...]]) -> Callable[[Line], Sequence[Bar]]:
+        def bars(line: Line) -> Sequence[Bar]:
+            if line not in book:
+                raise keeper.Stale(f"{line.symbol}: no bars are held")
+            return book[line]
+
+        return bars
+
+    for figure, book, shown in (
+        (met, {VUSA: _bars()}, True),
+        (missed, {VUSA: _bars()}, False),
+        (met, {}, False),
+    ):
+        monkeypatch.setattr(reproduce, "FIGURES", (figure,))
+        judged = ((), [met.strategy], ())
+        said = ladder_table.publish(tmp_path, _door(book), {}, judged, "n", EPON, 1)
+        text = table.read_text("utf-8")
+        assert ("## NOT PUBLISHED" in text, "NOT PUBLISHED" in said) == (not shown,) * 2, said
+        assert ("- reproduced: the author's result, a planted author" in text) is shown
+    assert "NOT PUBLISHED: breakout_20_10 not reproduced: VUSA: no bars are held" in said
+    first = ladder_table.publish(tmp_path, _door({}), {}, judged, "n", ladder.FIRST, 1)
+    assert "NOT PUBLISHED" not in first  #: the first set publishes as it did

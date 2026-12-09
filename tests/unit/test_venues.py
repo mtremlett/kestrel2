@@ -190,3 +190,23 @@ def test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists()
     assert venues.events("US", date(2027, 12, 8)) == ()  # no December meeting in 2027
     with pytest.raises(ValueError, match="no events"):
         venues.events("US", date(2028, 1, 26))
+
+
+def test_the_calendar_names_2024s_and_2025s_decision_days_from_the_banks_published_lists() -> None:
+    assert venues.events("US", date(2025, 12, 10)) == ("FOMC",)  # 9-10 December's day two
+    assert venues.events("US", date(2025, 8, 22)) == ()  # a notation vote, never a decision day
+    assert venues.events("LSE", date(2024, 11, 7)) == ("BoE",)
+    with pytest.raises(ValueError, match="no events"):
+        venues.events("LSE", date(2018, 12, 13))
+
+
+def test_the_fed_and_boe_decision_days_are_known_from_2019() -> None:
+    assert venues.events("US", date(2019, 7, 31)) == ("FOMC",)
+    assert venues.events("US", date(2023, 12, 13)) == ("FOMC",)
+    assert venues.events("LSE", date(2019, 8, 1)) == ("BoE",)
+    assert venues.events("LSE", date(2023, 12, 14)) == ("BoE",)
+    for venue in ("US", "LSE"):
+        for year in range(2019, 2024):
+            days = (date(year, 1, 1) + timedelta(n) for n in range(365 + (year % 4 == 0)))
+            held = [day for day in days if venues.BANKS[venue] in venues.events(venue, day)]
+            assert len(held) == 8, (venue, year)

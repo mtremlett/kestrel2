@@ -243,12 +243,12 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "kill.pull": simcity.KILLED,
         "kill.Killed.words": simcity.KILLED,
         "orders.Charges.total": simcity.DAY,  #: a property is a part as a method is
-        "book.round_trips": simcity.TRIPS,
-        "book.conformance_cost": simcity.TRIPS,
-        "book.told": simcity.TRIPS,
-        "book.attributed": simcity.TRIPS,
+        "book_fills.round_trips": simcity.TRIPS,
+        "book_fills.conformance_cost": simcity.TRIPS,
+        "book_fills.told": simcity.TRIPS,
+        "book_fills.attributed": simcity.TRIPS,
         "book.chains": simcity.TRIPS,
-        "book.currency_gain": simcity.TRIPS,
+        "book_fills.currency_gain": simcity.TRIPS,
         **{f"broker.Fault.{fault.name}": simcity.FAULTS for fault in Fault},
     }
     for part, scenario in ran.items():
@@ -427,6 +427,23 @@ def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_
     monkeypatch.setattr(life, "live", lambda _: door.place(orders.Sale("s-1", LINES[1], 1)))
     hand()
     assert not door.stops(), "a stop put back for shares no longer held"
+
+
+def test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """World 1, 8 Dec: the gap drawn on VE Day, stops resting on London lines alone, lived no
+    day, so the next session found no record for it and the desk stopped (pattern 20)."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life, seen = simcity._Life(tmp_path, MARKET, ROOM, RATES, 0, Census(simcity.PATH)), list[date]()
+    shut = SESSIONS[82]  #: Boxing Day: the US trades, London is shut
+    assert shut not in {bar.day for bar in MARKET[LINES[0]]}, "not a London holiday"
+    life.pretend.open(SESSIONS[81])
+    life.pretend.place(orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1)))
+    assert life.pretend.resting_stops(), "no London stop resting"
+    monkeypatch.setattr(life, "live", seen.append)
+    assert simcity._through(life, shut) is False, "a gap opened under no trading stop"
+    assert seen == [shut], "the day the gap could not open was not lived: no record for it"
 
 
 def test_a_part_behind_a_wrapper_is_still_a_part() -> None:

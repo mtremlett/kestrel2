@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import audit
+from desk import audit, bars, collector
+from desk.lines import LINES, Line
 from desk.snapshot import DATABASES
+from desk.store import Bar
+
+DAY = date(2026, 12, 8)
 
 
 def test_a_corrupted_price_database_is_named_red_by_the_whole_check(
@@ -41,3 +48,65 @@ def test_a_corrupted_price_database_is_named_red_by_the_whole_check(
         audit.whole(tmp_path)
     with pytest.raises(FileNotFoundError, match="no data folder"):
         audit.whole(tmp_path / "missing")
+
+
+def _canary_store(root: Path, told: dict[str, str]) -> None:
+    """A store holding SPY's and QQQ's close of DAY at 600, and the collector's `told` closes."""
+    with bars.writing(root / bars.LIVE, bars.Source.IBKR) as held:
+        for symbol in ("SPY", "QQQ"):
+            line = next(x for x in LINES if x.symbol == symbol)
+            held.days(line, [Bar(DAY, *(Decimal(600),) * 4, 1000)])
+    with closing(sqlite3.connect(root / bars.HISTORY)) as db, db:
+        for table in collector.SCHEMA:
+            db.execute(table)
+        for symbol, close in told.items():
+            db.execute(
+                "INSERT INTO fact VALUES (?, ?, ?, ?, ?)",
+                (collector.PRICE, "tiingo", symbol, str(DAY), close),
+            )
+
+
+def test_a_canary_close_apart_from_its_second_source_is_red_naming_both(tmp_path: Path) -> None:
+    """All lines agree within the store's tolerance: green with the count. A planted 3% gap is
+    RED naming the line and both prices; no second opinion is UNKNOWN, never green."""
+    _canary_store(tmp_path, {"SPY": "600.5", "QQQ": "600"})
+    assert audit.canary(tmp_path, DAY) == "canary green: 2 lines agree on 2026-12-08"
+    _canary_store(tmp_path / "gap", {"SPY": "618", "QQQ": "600"})
+    with pytest.raises(
+        audit.Broken, match=r"canary RED: SPY 2026-12-08 store 600.0000 against tiingo 618"
+    ):
+        audit.canary(tmp_path / "gap", DAY)
+    _canary_store(tmp_path / "none", {})
+    with pytest.raises(audit.Unknown, match="no second opinion for 2026-12-08"):
+        audit.canary(tmp_path / "none", DAY)
+
+
+def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second audit with nothing changed answers the same line and reads no line's bars; one
+    restated line is read again alone; a changed rule reads every line."""
+    store, ten = tmp_path / "bars.db", Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(store) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, read = audit.audit(store), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    assert audit.audit(store) == first
+    assert read == []
+    with bars.writing(store) as round_:
+        round_.daily(LINES[1], [replace(days[0], close=ten + 1, high=ten + 2)])
+    assert audit.audit(store) == first
+    assert read == [LINES[1]]
+    monkeypatch.setattr(audit, "_rules", lambda: "another rule")
+    audit.audit(store)
+    assert len(read) == 4
+    (store.with_name("audit_lines.json")).write_text('{"rules": "x"', encoding="utf-8")
+    assert audit.audit(store) == first
+    assert len(read) == 7

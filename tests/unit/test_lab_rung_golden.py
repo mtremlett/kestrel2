@@ -87,8 +87,8 @@ GOLDEN = [
             ),
             "stress": (
                 "PASS",
-                "worst: a black swan's night, waking 2016-07-08 lost 345.99 pounds; the limit is "
-                "2,000.00; untested: the 2008 crash",
+                "worst: a black swan's night, waking 2020-07-29 lost 208.40 pounds; the limit is "
+                "400.00; untested: the 2008 crash",
             ),
             "yearly": ("PASS", "a yearly Sharpe of 1.24; over 2.0 is doubted"),
             "plateau": (
@@ -127,7 +127,7 @@ GOLDEN = [
             "liquidity": ("FAIL", "the first rung did not pass it, so its volume is not read"),
             "regimes": (
                 "FAIL",
-                "first window FAIL, second FAIL, cut at 2018-06-08; both must pass",
+                "first window FAIL, second DOUBT, cut at 2018-06-08; both must pass",
             ),
         },
     ),

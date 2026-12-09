@@ -31,27 +31,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - The sixth frozen rule is a WIRING strategy, plain-average EMA seed, never an A-GATE candidate (#207). The pound's rate: carried at most 3 US sessions over a UK-only holiday (#208); `carry.pounds_per_dollar` from the closes, stale when no shared session lies between (#224).
 - SimCity worlds start each line at its own first bar; days before the yardstick's are skipped, never invented (#231).
 
-### 2026-11-15 — Donchian four-week breakout (#246, R-RUNNER-63)
-- `DonchianChannelBreakout` in `desk/eponymous_bands.py`, long only, daily.
-- Decided: Exit. Options: the 10-day low (Turtle system 1, already in the desk) or the 20-day low (Donchian's own). Chose 20 so it differs from breakout_20_10 and follows the author. No primary-source figure found; none claimed.
-
-### 2026-11-15 — Connors' RSI-2 (#247, R-RUNNER-60)
-- `desk/eponymous_connors.py`, reusing strategy.py's helpers (one owner).
-- Decided: Entry under 10 (the book's main) rather than 5 (already the frozen rsi2_pullback); options 5 or 10, chose 10. The published figure is unwritten (no book copy).
-- Remains: The published figure; a blind review.
-
-### 2026-11-15 — pound close fresh across one missing shared session (#257, R-RUNNER-84)
-- `SHARED_MISSING = 1` in `desk/carry.py`: one missing shared session is fresh, two stale. Fixes the US cell on 2019-05-23 with no dated exception.
-- Decided: The request said every existing test stays, but one assertion (close 2 Jun 2025, day 4 Jun) encoded zero tolerance. Options: keep it (rule unmeetable) or flip it (chosen).
-
-### 2026-11-15 — weekly_reversal_jegadeesh (#248, R-RUNNER-76)
-- `desk/eponymous_swing.py` (deleted 3 Dec, served by its catalogue row): buy a close under the close five sessions back, hold five, sell.
-- Decided: (1) Jegadeesh 1990 is monthly; the weekly form is Lehmann 1990; options 21 or 5 sessions, chose 5 as the name says. (2) Long-only keeps the loser leg of a long/short cross-section. (3) Private `_run`/`ARITHMETIC` imported from strategy.py to avoid a second decision loop.
-- Remains: Verify the paper's figures; wiring EPONYMOUS into the ladder.
-
-### 2026-11-15 — Connors %b (#256, R-RUNNER-61)
-- `ConnorsPercentB` in `desk/eponymous_connors.py`.
-- Decided: A flat 20-day window has no bands, so no %b: it resets the run of low days and forces no exit (options: treat as 0, which would buy flat markets, or undefined; chose undefined). Exit at the book's 0.8, not 0.5.
+### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b (folded 9 December; git keeps every word)
+- Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
 
 ### 2026-11-15 — Donchian fade in chop (#258, R-RUNNER-64)
 - `DonchianFadeChop`: buy at the 20-session low when the channel is a range, sell at the midpoint.
@@ -798,3 +779,12 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-05 - a missing rate is named per line, never a stopped day (money-no-rate-held)
 - His 5 Dec "fix this at root"; O302; pattern 20: a HELD dollar line on SimCity's no-rate night raised in `day_money.exposure`, then `day_money.worth` ("a missing rate still stops the day"), killing worlds 2 and 10. Options: (a) the last kept rate (a default: refused, A2); (b) leave it out of the totals (understates risk: refused); (c) its market's exposure is a typed `risk.Unrated`, a buy there refused by name, the zoo's total alike; the record names the line (`NO_RATE_OWED`) and withholds that day's profit and heat. Taken (c). Check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count.
+
+### 2026-12-08 - held back: money-epon-room (waits on R-MONEY-77), zoo-own-side (the Broker's side methods first, paper.py outside the wall, pattern 21; lifted 9 Dec); the event-day gate blocked (money-no-entry-into-event)
+- money-no-entry-into-event, restored from its 8 Dec 00:44 branch: a buy entering on its venue's decision day is refused naming it; a buy with no session, or in a year the calendar lacks (now 2023, since 2027 landed), is refused by name, never passed. Options for an unknown year: (a) let it through (a silent default, A2: refused); (b) refuse the buy. Taken (b). Its blind review blocked the card's own day: a daily buy is dated its signal's day and enters the next session, so `order.session` let a buy decided on 8 Dec enter on FOMC 9 Dec and refused one decided on 9 Dec entering on plain 10 Dec. Options: (a) judge both days (refuses plain days: refused); (b) the wall clock in the gate (pure core, and SimCity's days: refused); (c) `risk.Standing.session`, the session the book stands at, set by `day_parts.standing` and `incubation.standing`, the day a buy sent under it enters. Taken (c). Blind review APPROVE f0efc7e7. BLOCKED all the same, nothing landed: SimCity lives every session of the archive after the yardstick's first (2019 on) and its test markets trade 2020-21, years `venues.events` raises for, so every buy there is refused (`test_a_days_work_does_not_grow...`: 0 trips in 329 days); the golden run moves by its event days (-95.63 to -98.60). Options: (a) an unknown year passes as eventless (a silent default, A2: refused); (b) re-date SimCity's test markets (the nightly run on the real archive would still trade nothing before 2024: refused); (c) DATA's desk/venues.py and tests/unit/test_venues.py name every year's FOMC and BoE days from 2019 to 2023, then this lands with the golden re-pinned. Taken (c); the work waits on branch lane/money-1208-004204-s4.
+
+### 2026-12-09 - the zoo buys beside the desk; each side reads its own holder, opening day and shares (zoo-own-side)
+- 'Held already' for a zoo buy reads the zoo's own shares. Then every reader of a line's last buyer (`day_send._holders`, the day's and the intraday round's holders, the rules' opened day, incubation.held) every rule's sale (`day._orders`, `bar_rounds`, incubation) and the stop mover (`restop._newest`, each side's newest buy: its trail and thirds) read their own side (`book.own`), or the desk's rule would lose its line to the zoo's later buy and its sale sell the zoo's share (shown by the check: 11 sold of the desk's 10). Options: (a) flip the refusal alone (the desk's sale sells the zoo's share: refused); (b) every side's reading apart, one door. Taken (b). A desk rule's buy of a line the desk holds never makes the zoo yield (blind review: the buy is refused as held, the zoo's sale wasted; zoo-own-side-sale's yield row flipped to it); a line both the zoo and the incubation hold yields the zoo's share alone. `test_a_zoo_buy_of_a_line_the_desk_holds_stays_refused_until_shares_have_owners` is removed: it pinned the refusal only until this box. Check: tests/unit/test_day_zoo.py::test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding.
+
+### 2026-12-09 - the desk reads the strategies the ladder killed (money-rounds-read-killed)
+- `rounds._trade` hands `day.trade` the names of `KILLED` (`rounds.KILLED_ON`, one strategy a line, beside INCUBATE; lab.promotion writes it and may import desk, so the name has one home). No file: none killed. A file it cannot read, or a line of two words: told by name each round, and the day's buys go on with none held back. A name no rule of the desk's bears (`incubation.rules`, as INCUBATE's) is told by name and the rest still held back (blind review: a misspelt name kept a killed rule buying unseen). Found, not fixed: `killed` bars only the desk's own buys; an INC line of a killed rule still buys. Options: (a) every strategy held back (a file locked mid-write, pattern 19, would stop every buy of the day: pattern 20 refuses it); (b) the day goes on, told (the kill is paper research discipline, his message names it at once). Taken (b), his 13 Nov "always go with recommended". Check: tests/unit/test_rounds_killed.py::test_a_round_hands_the_day_the_strategies_the_killed_file_names.

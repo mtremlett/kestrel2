@@ -35,7 +35,7 @@ AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its a
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
 period, out of the market earning nothing, or where a figure names the one bills line
-(`lab/bills.py`) as its CASH (Faber's cash earned bills, R-RUNGS-57; no figure names it yet), a
+(`lab/bills.py`) as its CASH (Faber's cash earned bills, R-RUNGS-57), a
 twelfth of each month's rate for each month held, each day its share. A month's bar is its last
 close: a line of monthly averages, as Shiller's is, is not an author's month-end market, and falls
 47.5% under Faber's rule where his month-end closes fall 42.2%.
@@ -77,10 +77,10 @@ from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from desk import venues
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import bills, cell, published, published_epon
+from lab import bills, cell, market, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
 
@@ -190,7 +190,7 @@ FIGURES: tuple[Figure, ...] = (
     Figure(
         "connors_double_7",
         "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
-        next(line for line in LINES if line.symbol == "SPY"),
+        market.line_for("SPY"),
         date(1993, 1, 29),  #: SPY's first day, as printed; its end is not printed: the chapter's
         date(2007, 12, 31),  #: other tables end with 2007, and SPY is under its average in 2008
         Fill.CLOSE,
@@ -203,7 +203,29 @@ FIGURES: tuple[Figure, ...] = (
         Hand.AUTHOR,
         SPX_LINE,  #: its 200-day average buys from 12 February 1993: warm on SPY's first day
     ),
+    Figure(
+        "faber_tactical",
+        "Faber, A Quantitative Approach to Tactical Asset Allocation, the February 2013 update, "
+        + published_epon.TESTED["faber_tactical"].page,
+        shiller.MONTH_END_LINE,  #: the S&P 500's total return on each month's last close
+        date(1901, 1, 1),
+        date(2012, 12, 1),  #: 1901-2012, a bar a month, dated its first day
+        Fill.CLOSE,
+        (
+            Stated(Measure.CAGR, Decimal("10.18"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal("42.24"), Decimal(3)),
+            Stated(Measure.INVESTED, Decimal(70), Decimal(5)),  #: "approximately 70%"
+        ),
+        Hand.AUTHOR,
+        monthly=True,
+        cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
+    ),
 )
+
+
+#: EPON's verified known answer (chat 507, 8 Dec): its figure on file, made afresh from the set's
+#: own door, stands behind every EPON table (`ladder_table.publish`); Faber's waits for paid data
+KNOWN = "connors_double_7"
 
 
 def reproduce(

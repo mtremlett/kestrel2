@@ -5,20 +5,29 @@ A day's reading is the standard deviation of the last VOL_DAYS daily returns up 
 close (the one `risk.volatility`), so it never reads a later bar (canon B3): cutting the bars
 after T changes no reading up to T. Fewer than VOL_DAYS returns give no reading, never a guess.
 The index's trend (its close above the mean of its last TREND_DAYS closes) and the breadth (the
-share of lines so above) are read from the same bars alike. Recording adds only days not yet
-written, so a second call changes nothing. Acting on any of it waits for REG-07; this module only
-records."""
+share of lines so above, beside how many of the lines given were read that day) are read from
+the same bars alike, so a day read on 1 of 20 lines is never taken for the market's. Recording
+adds only days not yet written, so a second call changes nothing. Acting on any of it waits for
+REG-07; this module only records."""
 
 from __future__ import annotations
 
 import json
+import os
+import sys
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
+from desk import bars
+from desk.lines import LINES
 from desk.risk import volatility
 from desk.store import Bar
+
+#: The folder of a home that holds the weather, and the US line whose trend is the market's.
+FOLDER, INDEX = "weather", "SPY"
 
 #: Daily returns in one reading: about a trading month.
 VOL_DAYS = 20
@@ -51,16 +60,22 @@ def above_trend(bars: Sequence[Bar]) -> dict[date, bool]:
     }
 
 
-def breadth(lines: Mapping[str, Sequence[Bar]]) -> dict[date, Decimal]:
-    """Each day the share (four places) of the lines with a reading that stand above their trend."""
+class Breadth(NamedTuple):
+    """A day's breadth: the share (four places) above trend of the `read` lines with a reading."""
+
+    share: Decimal
+    read: int
+
+
+def _breadth(above: Sequence[bool]) -> Breadth:
+    return Breadth((Decimal(sum(above)) / len(above)).quantize(Decimal("0.0001")), len(above))
+
+
+def breadth(lines: Mapping[str, Sequence[Bar]]) -> dict[date, Breadth]:
+    """Each day the share of the lines with a reading that stand above their trend, and how many."""
     readings = [above_trend(bars) for bars in lines.values()]
     days = sorted({day for reading in readings for day in reading})
-    return {
-        day: (
-            Decimal(sum(r[day] for r in readings if day in r)) / sum(day in r for r in readings)
-        ).quantize(Decimal("0.0001"))
-        for day in days
-    }
+    return {day: _breadth([r[day] for r in readings if day in r]) for day in days}
 
 
 def _append(path: Path, rows: Sequence[dict[str, str]]) -> int:
@@ -86,10 +101,40 @@ def record(folder: Path, symbol: str, bars: Sequence[Bar]) -> int:
 
 
 def record_market(folder: Path, index: str, lines: Mapping[str, Sequence[Bar]]) -> int:
-    """Append each day's index trend and breadth to `folder/market.jsonl`; the count added."""
+    """Append each day's index trend and breadth, read on `read` of the `of` lines given, to
+    `folder/market.jsonl`; the count added."""
     shares = breadth(lines)
     rows = [
-        {"day": day.isoformat(), "index": index, "above": str(above), "breadth": str(shares[day])}
+        {
+            "day": day.isoformat(),
+            "index": index,
+            "above": str(above),
+            "breadth": str(shares[day].share),
+            "read": str(shares[day].read),
+            "of": str(len(lines)),
+        }
         for day, above in above_trend(lines[index]).items()
     ]
     return _append(folder / "market.jsonl", rows)
+
+
+def main(home: Path) -> int:
+    """THE COMMAND: read each line's daily bars through the one door, record each line's volatility
+    and the US reference line's trend and breadth over the lines held, under `home/weather`."""
+    folder = home / FOLDER
+    held: dict[str, tuple[Bar, ...]] = {}
+    never: list[str] = []
+    for line in LINES:
+        try:
+            held[line.symbol] = bars.daily(home / bars.LIVE, line)
+        except LookupError:  # the store never held this line: it has no weather, and is named
+            never.append(line.symbol)
+    added = sum(record(folder, symbol, days) for symbol, days in held.items())
+    market = record_market(folder, INDEX, held)
+    sys.stdout.write(f"weather: {added} volatility days and {market} market days recorded\n")
+    sys.stdout.write(f"weather: never held, not read: {' '.join(never)}\n" * bool(never))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"])))

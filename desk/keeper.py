@@ -292,7 +292,8 @@ def keep(
     every: Sequence[Line] | None = None,
 ) -> tuple[list[str], list[str]]:
     """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses among it.
-    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`."""
+    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`.
+    A round never rolls (O349): `--roll` alone copies the short database to the long one."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now!r} is not a moment in UTC")
     idle = not any(venues.sessions(venue, now.date(), now.date()) for venue in venues.RULES)
@@ -301,8 +302,6 @@ def keep(
     told += keeper_live.rounds(  # the fast round first, under half the call's time
         home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED
     )
-    if (home / HOT).is_file():
-        keeper_live.roll(home / HOT, now - keeper_live.RECENT)  # this week's bars, not tonight's
     daily_lines = lines if every is None else every
     for venue in sorted({line.venue for line in daily_lines}):
         mine = [line for line in daily_lines if line.venue == venue]
@@ -345,7 +344,8 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
 
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
-    `--polled 5|15|60`: a ramped round; `--roll`: the live day copied to the long database."""
+    `--stream`: the US trades held; `--polled 5|15|60`: a ramped round; `--roll`: the live day
+    copied to the long database."""
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
@@ -353,6 +353,8 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
         done = [words]
+    elif args == ["--stream"]:
+        done = [keeper_live.resident(home, home / HOT, now)]
     elif len(args) == 2 and args[0] == "--polled":
         minutes = int(args[1])
         ask = live.minutes(home, home / HOT, client=live.POLLED_CLIENTS[minutes])
