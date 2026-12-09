@@ -237,7 +237,7 @@ def judge_set(home: Path, rates: Rates) -> str:
     serve whole is a row that says why, never a guess."""
     held = lines(home, store.FIVE)
     todo = [(rule, line) for rule in RULES for line in held]
-    named = [trial(RULES, rule, line, store.FIVE) for rule, line in todo]
+    named = [trial(RULES, rule, line, "five-minute") for rule, line in todo]
     entered = register(home, TAG, QUESTION, named)
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
     for rule, line in todo:
