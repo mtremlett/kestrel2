@@ -630,3 +630,28 @@ def round_beside_lock(life: _Life, on: date) -> None:
         bars.WAIT = wait
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
     life.live(on)
+
+
+LIVE_READ = "desk-day reads a line's live price at once beside a held write on a store being marked"
+
+
+def live_read_beside_lock(life: _Life, on: date) -> None:
+    """8 December 13:59, job:desk-day: StoreWait on market_live.db. A deploy's store change left
+    the live database unmarked; the first opener marked it under the write lock, and the step's
+    read of a live price, which marked too, waited and ended the step. A read never writes."""
+    hot = life.desk / f"live-read-{on}" / bars.LIVE
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]  #: asks in session
+    opened = venues.hours(YARDSTICK.venue, first).open
+    with bars.writing(hot) as made:
+        made.five(YARDSTICK, [Five(opened, *(Decimal(2),) * 4, 1)])
+    with closing(sqlite3.connect(hot)) as old:
+        old.execute("DROP TABLE changed")  #: a live store made before its days were marked
+    wait, bars.WAIT = bars.WAIT, 0.05  #: the world will not wait the five seconds a real step does
+    try:
+        with closing(sqlite3.connect(hot, isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")  #: another writer's round, in flight all step
+            live = bars.five(hot, YARDSTICK, opened, opened + timedelta(hours=1))  #: rounds._live's
+    finally:
+        bars.WAIT = wait
+    life.promise(LIVE_READ, [bar.close for bar in live] == [Decimal(2)])
+    life.live(on)
