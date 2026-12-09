@@ -74,6 +74,7 @@ READ_ONLY = frozenset(
 )  #: the fixed list of questions
 TICKS = frozenset({"1", "2"})  #: price and size ticks of a market-data question: passed over
 TICK_STRING, RT_VOLUME = "46", "48"  #: a string tick, and its kind that gives each trade
+UNSET_PRICE = "0E-16"  #: the price the gateway writes in an RTVolume entry that has none
 RT_TRADES = "233"  #: the generic tick that streams every trade with its millisecond moment
 BARS = "17"  #: the answer to a question of bars: one message, the bars all in it
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
@@ -418,7 +419,7 @@ def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
     if len(parts) < 3:
         raise ValueError(f"a trade of a shape the desk does not read: {value!r}")
     price, size, moment = parts[:3]
-    if price == "" or (PLAIN.fullmatch(price) is None and Decimal(price) == 0):
+    if price in ("", UNSET_PRICE) or number(price, parts) == 0:
         return None
     when = datetime.fromtimestamp(int(number(moment, parts)) / 1000, UTC)
     return when, number(price, parts), int(number(size, parts))
@@ -441,8 +442,10 @@ def trades(
             fields = receive(wire)
             if fields[0] != TICK_STRING and fields[0] not in TICKS:
                 other(fields)
-            elif fields[0] == TICK_STRING and fields[2:3] == [RT_VOLUME] and len(fields) == 4:
-                got.extend(t for t in [_trade(fields[3])] if t is not None)
+            elif fields[3:4] == [RT_VOLUME]:  # 46, version, question, kind, value
+                if len(fields) != 5:
+                    raise ValueError(f"a trade tick of a shape the desk does not read: {fields}")
+                got.extend(t for t in [_trade(fields[4])] if t is not None)
         send(message(STOP_TRADES, 1, 1))
         return tuple(got)
 
