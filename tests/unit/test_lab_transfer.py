@@ -23,7 +23,7 @@ A, B, C = "VUSA", "ISF", "SPY"
 EDGE = {(A, 10): PEAK, (A, 30): PASS, (A, 40): PASS, (A, 50): PASS, (B, 30): PEAK}
 
 
-def _score(name: str, line: Line) -> Verdict | None:
+def _score(name: str, line: Line) -> Verdict:
     return _verdict(
         EDGE.get((line.symbol, int(name) if name.isdigit() else 0), FAIL), name, line.symbol
     )
@@ -104,7 +104,7 @@ def test_a_line_the_sizing_refuses_is_a_row_answered_refused_naming_why() -> Non
     why = "one share of AZO costs 2900 pounds, more than the room of 2000"
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
 
-    def score(name: str, line: Line) -> Verdict | None:
+    def score(name: str, line: Line) -> Verdict:
         found = _score(name, line)
         return (
             found and replace(found, answer=Answer.FAULT, refusal=why)
@@ -147,3 +147,25 @@ def test_a_reproduced_rule_is_judged_behind_its_reproductions_on_transfer(
     name = next(iter(strategy.STRATEGIES))
     assert score(name, BAE) is not None and score(name, BAE) is not None
     assert seen == [sentinel, sentinel] and made == [name]
+
+
+def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
+    done = transfer.study(
+        transfer.families(), lines, lambda n, ln: "no bars" if ln.symbol == B else _score(n, ln)
+    )
+    unjudged = [r for r in done.rows if r.answer is None]
+    assert {r.line for r in unjudged} == {f"{B} on LSE"} and {r.refusal for r in unjudged} == {
+        "no bars"
+    }
+    assert "NONE: no bars" in transfer.report(done, 2)[0] and "NONE 5" in transfer.counts(done, 2)
+    _keep(tmp_path / "store", BAE)
+    score = transfer.scorer(tmp_path / bars.LIVE, tmp_path / "kept", {}, lambda _line: ())
+    name = next(iter(strategy.STRATEGIES))
+    failed = batch.Failed(cell.Cell(name, BAE, date(2020, 1, 1), date(2021, 1, 1)), "c", "boom")
+    monkeypatch.setattr(batch, "run", lambda *_args: (failed,))
+    assert score(name, BAE) == "the cell failed: boom"
+    monkeypatch.setattr(batch, "run", lambda *_args: (_ for _ in ()).throw(OSError("disk gone")))
+    assert score(name, BAE) == "OSError: disk gone"
