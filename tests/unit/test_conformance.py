@@ -701,5 +701,9 @@ def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale
     live = parts.live(side, run, both)
     assert real[first].startswith("no fill: ") and real[sale] == parts.NO_FILL_UNTRIED
     assert differ == [] and "no fill" not in live
+    note(
+        steps[3], "sent; fills: Q-9 +5 at 1; held: whatever"
+    )  #: a later divergence is still a difference
+    assert differ == [steps[3]]
     sent = conformance.pretend(run, unfilled=frozenset({first}))
     assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED

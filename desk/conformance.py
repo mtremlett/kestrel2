@@ -62,7 +62,6 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
-    NO_FILL_UNTRIED,
     Unpriced,
     known,
 )
@@ -241,9 +240,7 @@ def _noted(
             beside.update(pretend(run, at, not stopped, bought, sold, frozenset(none)))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
-        broken = any(
-            row[2].startswith((FAILED, UNTRIED, NO_FILL_UNTRIED)) for row in rows[1:]
-        )  #: compared only
+        broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only
         same = action(real, "") == action(beside.get(step, ""), "")
         if not (broken or same or step == WHOLE):
             differ.append(step)
