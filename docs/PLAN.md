@@ -2709,7 +2709,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `test_every_regime_and_weather_module_is_read_by_the_ladder`); it fails today and passes once it is gone. lab/ falls to 20,104.
       Record the options (wire it in, or delete it) and the reason in the rungs part of DECISIONS. Model: haiku.
       {id: rungs-bets-unread-go; files: lab/bets.py, tests/unit/test_lab_bets.py, tests/unit/test_lab_market.py; check: tests/unit/test_lab_market.py::test_the_books_concentration_is_read_by_a_verdict_or_not_kept}
-- [ ] **The lab makes room: set SCALP lists its lines and writes its table through set INTRADAY's one door** (room card, Wed 9 Dec 18:xx; lab/ at 20,441 of 20,500, room 59; canon A4 one home, pattern 8, A1.3 less code):
+- [x] **The lab makes room: set SCALP lists its lines and writes its table through set INTRADAY's one door** (room card, Wed 9 Dec 18:xx; lab/ at 20,441 of 20,500, room 59; canon A4 one home, pattern 8, A1.3 less code):
       `lab/scalping.py` keeps its own copy of `lab/intraday.py`'s set machinery: the `HELD` query, `FAR`, `lines(home)` (only the span
       differs: `store.FIVE` against "1m"), `trial(rule, line)` (only the span's word differs) and the whole table half of `judge_set`
       (header, rungs built, trial count, rows, PASS count). It already imports `judged`, `priced` and `register` from there. `intraday.lines`
