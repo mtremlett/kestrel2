@@ -344,15 +344,15 @@ def test_one_weak_soft_rung_no_longer_kills_a_cell_and_one_failed_hard_gate_alwa
 
 
 def test_a_one_window_edge_is_a_weak_the_scorecard_counts_never_one_counted_nowhere() -> None:
-    #: O314 (#3477's review): an edge in the first window, the second too thin to say, is the
-    #: two-windows rung's WEAK; `gates` leaves a WEAK to the scorecard, so the scorecard counts it
-    #: (SCORED, MAX_WEAK) like the weather rung's: a third WEAK fails the one rule
-    rng = random.Random(5)  # noqa: S311 - a repeatable test sample, not a secret
-    split = rung_regimes.apart(KEY, _priced(rng, 1.0, 40, 10), CUT)
+    #: O314 (#3477's review): an edge in the first window, a loss of 1.6 errors in the second,
+    #: graded, is the two-windows rung's DOUBT, a WEAK; `gates` leaves a WEAK to the scorecard, so
+    #: the scorecard counts it (SCORED, MAX_WEAK) like the weather rung's: a third WEAK fails
+    rng = random.Random(0)  # noqa: S311 - a repeatable test sample, not a secret
+    split = rung_regimes.apart(KEY, _priced(rng, 1.0, 40, 0) + _priced(rng, -0.35, 0, 30), CUT)
     assert (split.first.answer, split.second.answer, split.answer) == (
         Answer.PASS,
-        Answer.THIN,
-        Answer.THIN,
+        Answer.FAIL,
+        Answer.DOUBT,
     )
     two = dict.fromkeys(verdict.HARD + verdict.SCORED, (Answer.PASS, "")) | {
         "market": (Answer.THIN, ""),
