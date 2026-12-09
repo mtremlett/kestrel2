@@ -2598,7 +2598,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       quick (R-RUNGS-66), every known answer kept. Gate, written first: the Stoch RSI's known answers hold and 1,200 bars
       build no Fraction per bar (counted). Model: sonnet.
       {id: rungs-stoch-rsi-quick; files: lab/block_oscillators.py, tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_stoch_rsi_keeps_its_known_answers_with_no_fraction_per_bar}
-- [ ] **The plateau is asked only of a cell that passes every other rung** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from #2226's blind
+- [x] **The plateau is asked only of a cell that passes every other rung** (coordinator cards, Wed 9 Dec 07:xx, O406; a speed-up from #2226's blind
       review, RUNGS's found, not fixed): `verdict` builds a plateau surface for every cell whose first rung passed
       (about 0.4 s a variant), though a cell failing a later rung is FAIL whatever its plateau says. The plateau is built
       last, only for a cell no other rung has failed; every verdict's answer is unchanged (the golden run holds). Gate,
