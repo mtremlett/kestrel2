@@ -184,3 +184,19 @@ def test_ship_pushes_its_own_branch_without_u_and_names_it_as_the_head() -> None
     push, pr = did[2], did[3]
     assert push == ["git", "push", "origin", "HEAD:lane/money-s1"]  # never -u: the shared config
     assert pr[pr.index("--head") + 1] == "lane/money-s1"  # the PR names its branch, never guesses
+
+
+def test_ship_without_a_body_file_opens_claim_title_and_the_ticks_line() -> None:
+    check = _check_py()
+    assert check.said_for("feat(x): y", None, "money-x", "") == "feat(x): y\n\nTicks: money-x\n"
+    assert check.said_for("t", None, "", "money-env") == "t\n\nTicks: money-env\n"  # the runner's
+    assert check.said_for("t", "own text", "money-x", "") == "own text"  # a body file wins
+    assert "Ticks:" not in check.said_for("t", None, "", "")  # none named: ship then refuses
+    did: list[list[str]] = []
+    paths = ["desk/keeper.py"]
+    said = check.said_for("feat(keeper): x", None, "money-x", "")
+    assert check.ship("feat(keeper): x", paths, paths, said, lambda _s: 0, did.append, "b") == 0
+    pr = did[-1]
+    body = pr[pr.index("--body") + 1]
+    assert body.startswith("Claim: desk/keeper.py\n") and "feat(keeper): x" in body
+    assert "Ticks: money-x" in body and "--label" not in pr
