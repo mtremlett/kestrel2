@@ -20,6 +20,7 @@ from lab import (
     ladder_set_trawl,
     members,
     presets,
+    published,
     rulebook,
     sweep,
     trawl,
@@ -206,6 +207,24 @@ def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
     monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
     said = trawl.board(book, made, register, tmp_path, judging, (), ())
     assert said == "trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed"
+
+
+def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:3], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    judging, asked, proven = trawl.judging(lambda _l: (), POUND), list[str](), published.proven
+    trials.start(register)
+
+    def counted(row: str) -> Any:
+        asked.append(row)
+        return proven(row)
+
+    monkeypatch.setattr(published, "proven", counted)
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert sorted(asked) == sorted(ROWS) and said.startswith("trawl board: 0 winners, 8 refused")
 
 
 def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Path) -> None:
