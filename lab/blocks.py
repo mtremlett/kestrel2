@@ -39,6 +39,7 @@ from lab.block_months import (
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
+from lab.block_stops import WALKED_STOPS
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
 from lab.block_vwap import table as _vwap
@@ -437,6 +438,7 @@ BLOCKS: Mapping[str, Spot] = {
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
     **_vwap(_DAYS),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
+    **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
     **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
 }
 #: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
