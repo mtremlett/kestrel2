@@ -9,6 +9,8 @@ root, one row per event under the order's id, so the wait an order is given
 from __future__ import annotations
 
 import csv
+import statistics
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -124,3 +126,27 @@ def waits(root: Path) -> Waits:
         {o: (filled[o] - sent[o]).total_seconds() for o in sent if o in filled},
         tuple(o for o in sent if o not in filled),
     )
+
+
+def told(root: Path) -> str:
+    """The measured waits in one line against the wait an order is given; no record is said
+    as none kept, never a zero."""
+    if not (root / TIMES).exists():
+        return "no order times kept"
+    found = waits(root)
+    seconds = sorted(found.seconds.values())
+    middle = statistics.median(seconds) if seconds else 0.0
+    line = (
+        f"{len(seconds)} filled, middle {middle:g} s, longest {max(seconds, default=0.0):g} s "
+        f"of {paper.FILL_SECONDS:g} s"
+    )
+    return line + (f"; never filled: {', '.join(found.unfilled)}" if found.unfilled else "")
+
+
+def main(argv: list[str]) -> None:
+    """`python -m desk.order_times ROOT`: say the measured waits."""
+    sys.stdout.write(told(Path(argv[0])) + "\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -117,3 +117,19 @@ def test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_on
             times.note(event)
         times.keep(tmp_path, order_id)
     assert order_times.waits(tmp_path) == ({"a": 3.0, "b": 7.0}, ("c",))
+
+
+def test_the_command_says_the_middle_and_longest_wait_against_the_fill_wait_and_names_the_unfilled(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert order_times.told(tmp_path) == "no order times kept"
+    stamps = iter(T0 + timedelta(seconds=s) for s in (0, 2, 0, 5, 0, 41, 0))
+    for order_id, events in (("a", "sf"), ("b", "sf"), ("c", "sf"), ("d", "s")):
+        times = order_times.Times(lambda: next(stamps), paper.DESK)
+        for event in events:
+            times.note("sent" if event == "s" else "fill")
+        times.keep(tmp_path, order_id)
+    said = "3 filled, middle 5 s, longest 41 s of 120 s; never filled: d"
+    assert order_times.told(tmp_path) == said
+    order_times.main([str(tmp_path)])
+    assert capsys.readouterr().out == said + "\n"
