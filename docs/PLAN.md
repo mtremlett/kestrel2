@@ -2666,7 +2666,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       table. Gate, written first: no canary line begins earlier than its five folds need (read from the folds rung); acceptance,
       the canary's call under 60 s on the loaded PC (its seconds in the PR). Model: sonnet.
       {id: rungs-canary-quick; files: tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_canary_judges_no_day_before_its_five_folds_need}
-- [ ] **The pool's memory test in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 279.6 s loaded against the 200 s
+- [x] **The pool's memory test in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 279.6 s loaded against the 200 s
       ceiling): `test_a_rules_pool_peaks_the_same_whatever_its_line_count` pools one 1,500-day line 15 times (1, 2 and 12 lines), each
       pass marking the same cell's every day again (`folds._marks`), though its peak memory is proved by two counts alone. The test pools
       2 and 6 lines (still a tripled count, peak under the ceiling and within 10% of the small pool's), its pinned years regenerated at
