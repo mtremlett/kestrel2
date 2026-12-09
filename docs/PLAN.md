@@ -2022,6 +2022,37 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
+- [ ] **A ratio row given no ratio bars is refused by name, never decided on the share's own prices** (card writer, Wed 9 Dec
+      21:4x; pattern 14's 5 Dec twin, canon A2 fail loudly, B3): `cell._decided` (lab/cell.py:370) returns the line's own bars
+      whenever no feed is given, whatever the row reads, and no caller in lab/ passes a feed (`batch._one` calls
+      `cell.run(todo, line)`), so Mansfield's row (reads "ratio") and Zweig's (reads "breadth") are judged on share
+      prices wherever the transfer study or a sweep asks them. Root: `_decided` refuses a row whose spec reads RATIO or
+      BREADTH when its feed is None, a ValueError naming the cell and the bars it needs; the batch keeps it as a failed
+      cell in words. Gate, written first: Mansfield's row on AAPL with no feed is refused naming "ratio", Zweig's naming
+      "breadth", and a row on its own prices runs as before. Model: sonnet.
+      {id: grid-cell-ratio-needs-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_ratio_row_without_its_feed_is_refused_by_name_never_run_on_share_prices}
+- [ ] **The transfer study shows a fitted setting's own line beside the lines it was sent to** (card writer, Wed 9 Dec 21:4x;
+      canon B6, in-sample and out-of-sample side by side): `transfer.study` (lab/transfer.py:153) scores a fitted
+      setting only on lines `o != line`, so the line it was chosen on, its in-sample score, never reaches the page and
+      a reader cannot see how far the score falls away from home. Root: the fitted line's own row is kept too, marked
+      in-sample on `Row` and in the report's table; `counts` still tallies the out-of-sample answers alone, so the
+      study's one line of counts reads as before. Gate, written first: a family fitted on one of three lines gives one
+      in-sample row on that line and two out-of-sample rows, and the counts line is unchanged. Model: sonnet.
+      {id: grid-transfer-in-sample-beside; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_setting_shows_its_own_lines_score_beside_the_others}
+- [ ] **The pass log names each cell that killed its worker, not only how many** (card writer, Wed 9 Dec 21:4x; pattern 10,
+      the silent failure): `tune._log` (lab/tune.py:200) writes `"died": len(report.died)` to `passes.jsonl`, and only
+      a caller that gets the report back names the cells; a pass that raises after a worker died returns none, so the
+      cell that kills a worker is lost. Root: the log line holds each died cell in words (`str` of it) beside the
+      count. Gate, written first: a pass whose one cell kills its worker, then raises, leaves a `passes.jsonl` line
+      naming that cell and the error. Model: haiku.
+      {id: grid-tune-names-died-cells; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_cell_that_kills_its_worker_is_named_in_the_passes_log}
+- [ ] **A board winner names the broker whose schedule priced it** (card writer, Wed 9 Dec 21:4x; canon B4, every verdict
+      names its broker): `trawl_board.Winner` (lab/trawl_board.py:57) carries the setting, trials, deflated chance,
+      yearly Sharpe and worst fold, but not `Verdict.broker`, so `trawl-winners.json`, which the ladder takes up, holds
+      figures after costs without saying whose costs. Root: `_judged` copies the centre's `verdict.broker` into the
+      Winner, and `write` carries it. Gate, written first: a winner judged from a verdict priced by the pretend broker
+      reads back from the written board naming that broker. Model: haiku.
+      {id: grid-board-names-broker; after: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_winner_on_the_board_names_the_broker_that_priced_it}
 
 ### The rungs lane's book
 
