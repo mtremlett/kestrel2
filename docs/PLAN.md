@@ -1721,6 +1721,42 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
       an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
+- [ ] **A variant asked by name is one class, its book read once** (card writer, Wed 9 Dec 12:1x; speed-up, the trawl's plan
+      and every cell; pattern 26): each `rulebook.rule` call reads and hashes the 133 KB `catalogue.toml` again (0.35 ms),
+      and a variant (`row[settings]`) is built anew each time through `_variant` (4.5 ms; `rule(v) is rule(v)` is False),
+      while every `Cell` asks it on creation: a standard trawl plan spends about 7 s a line on it. Root: `_read` keys the
+      file by its size and modified time first, hashing its bytes only when they move (a file younger than
+      `cell.RACY_NS` read each time, as `cell._read` does), and a made variant is kept beside its row's classes under the
+      same key. Gate, written first: 1,000 asks for one variant read the book's bytes once and give one class; an edit
+      is read again. Model: sonnet.
+      {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
+- [ ] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
+      the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
+      20 lines a standard plan took 50 s, so on the store's 3,541 lines each plan costs most of an hour and holds about
+      2.8 million cells. Root: `run` takes the plan made once by its caller, and the board reads that same plan. Gate,
+      written first: a pass handed a plan runs exactly its cells and enters exactly its trials, and `main` plans once.
+      Model: sonnet.
+      {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_runs_the_plan_it_is_handed_made_once}
+- [ ] **A worker loads the cell in a fraction of a second** (card writer, Wed 9 Dec 12:1x; speed-up, R-GRID-7; every
+      auto-tune batch and every ladder pool worker is a fresh process): importing `lab.cell` takes 1.5 s, 0.9 s of it
+      `rungs()` (lab/cell.py:227) even with the import graph in hand, for `_file` lists each folder afresh (22,047
+      `_listed` calls) and each rung's `code_version` stats every file again (5,516 stats for 55 rungs). Root: one
+      folder listing and one read of each file serve the whole of `rungs()`; the versions it gives are unchanged.
+      Gate, written first: `rungs()` over a planted tree lists each folder once and reads each file once, and gives
+      the versions it gave before. Model: sonnet.
+      {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
+- [ ] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
+      variants named; canon A2, pattern 8): `chain._walk` (lab/chain.py:63) reads `rulebook.specs()` whole, so a row
+      whose rule declares other bars would be chained into variants run, and counted as trials, on daily bars, as the
+      trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
+      first: a set table naming a row whose rule declares 5-minute bars chains no variant of it. Model: sonnet.
+      {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
+- [ ] **A board refused for a pair written twice names that pair** (card writer, Wed 9 Dec 12:1x; canon A4 errors say
+      which ids, pattern 10): `trawl_board.write` (lab/trawl_board.py:203) refuses a board with one line and row twice,
+      but its words show the first three pairs in sorted order, not the doubled one, so the fault cannot be found from
+      them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
+      sorts last is refused naming that pair. Model: haiku.
+      {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
 
 ### The rungs lane's book
 
