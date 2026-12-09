@@ -49,6 +49,8 @@ from pathlib import Path
 from threading import Timer
 from typing import NamedTuple
 
+from desk import paper
+
 RECORD = "supervisor.db"
 TABLES = ("receipts (job, began, ended, how)", "actions (at, what)")
 READ = "SELECT job, began, ended, how FROM receipts"
@@ -120,11 +122,17 @@ class Job:
 
 #: The step's hours, 05:30 to 22:00 UTC: the Gateway's 03:00 UK restart and the night are no fault.
 WAKING = range(5 * 60 + 30, 22 * 60 + 1)
+
+
+def _step() -> Job:
+    """The desk's step, ended at paper.STEP_SECONDS, its one home (pattern 24)."""
+    limit = timedelta(seconds=paper.STEP_SECONDS)
+    return Job("step", "desk.running", timedelta(minutes=5), limit, False, WAKING)
+
+
 #: THE ONE REGISTER of what the desk runs unattended: the desk's step, `python -m desk.running`,
 #: which finds its own data folder and ends non-zero when the step fails.
-JOBS: tuple[Job, ...] = (
-    Job("step", "desk.running", timedelta(minutes=5), timedelta(minutes=4), False, WAKING),
-)
+JOBS: tuple[Job, ...] = (_step(),)
 Run = Callable[[Job, Path], str]
 Pull = Callable[[], str]  #: brings the code up to main's: DONE, or how it failed
 CODE = Path(__file__).resolve().parents[1]  #: the desk's code folder, a copy of main
