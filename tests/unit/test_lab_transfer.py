@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from test_lab_sweep import BAE, _keep
 
 from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
-from lab import batch, cell, history_bars, ladder_parts, rung, sweep, transfer
+from lab import batch, cell, history_bars, ladder_parts, rulebook, rung, sweep, transfer
 from lab.rung import Answer, Verdict
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
@@ -71,6 +72,7 @@ def test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen(
         return {}
 
     monkeypatch.setattr(history_bars, "pounds", pounds)
+    monkeypatch.setattr(rulebook, "daily", lambda *_: {})  # the five alone: grids are run elsewhere
     other = Line("VOD", "LSE", "GBP", 1, STAMP_DUTY)
     for line, lift in ((BAE, 0), (other, 5)):
         _keep(tmp_path / "store", line, lift)
@@ -169,3 +171,15 @@ def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
     assert score(name, BAE) == "the cell failed: boom"
     monkeypatch.setattr(batch, "run", lambda *_args: (_ for _ in ()).throw(OSError("disk gone")))
     assert score(name, BAE) == "OSError: disk gone"
+
+
+def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
+    made = {f.rule: f for f in transfer.families() if f.rule in rulebook.specs() and f.grid}
+    one = made["zweig_breadth_thrust"]  #: a row with one setting
+    assert len(list(product(*one.grid))) == 3, "its published value and a step either side"
+    for family in made.values():  # the grid's two ends and its published setting, each a variant
+        settings = list(product(*family.grid))
+        for setting in (settings[0], settings[len(settings) // 2], settings[-1]):
+            assert rulebook.rule(family.named(setting)), family.named(setting)
+    assert all(rulebook.rule(one.named(s)) for s in product(*one.grid))
+    assert one.named(next(iter(product(*one.grid)))).startswith("zweig_breadth_thrust[")
