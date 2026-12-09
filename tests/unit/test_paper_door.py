@@ -3,6 +3,7 @@ down, so two doors in one process never see each other's orders (R-RUNNER-258)."
 
 from __future__ import annotations
 
+import io
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ import pytest
 from test_reports import LISTED, OURS
 
 from desk import paper, placing
+from desk.lines import LINES
 from desk.listing import Listing
 
 #: the paper lane's modules but paper itself, which alone still reads them for the data lane
@@ -46,3 +48,33 @@ def test_no_paper_lane_module_reads_the_modules_client_or_apart() -> None:
     for name in PAPER_LANE:
         text = (Path(__file__).parents[2] / "desk" / f"{name}.py").read_text(encoding="utf-8")
         assert not reads.search(text), f"desk/{name}.py reads paper.CLIENT or paper.APART"
+
+
+def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named() -> None:
+    feeds = ["176|20261208 20:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    told = [
+        *feeds,
+        "46|1|48|353.06;20;1796763864310;900;353.0;true",
+        "1|1|1|353.05|0",
+        "46|1|48|;0E-16;1796763864400;900;353.0;true",
+        "46|1|45|1796763864",
+        "46|1|48|353.07;5;1796763865000;905;353.0;false",
+    ]
+    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
+    sent: list[bytes] = []
+    aapl = next(line for line in LINES if line.symbol == "AAPL")
+    monkeypatch_dial = lambda talk: talk(wire, sent.append)  # noqa: E731
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "dial", monkeypatch_dial)
+        got = paper.trades(aapl, "265598", "SMART", 2)
+    when = datetime.fromtimestamp(1796763864.310, UTC)
+    assert got[0] == (when, Decimal("353.06"), 20) and got[1][1:] == (Decimal("353.07"), 5)
+    assert b"233" in sent[2] and sent[-1].endswith(b"2\x001\x001\x00")
+    refusal = [*feeds, "4|2|1|10089|Requested market data requires additional subscription"]
+    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in refusal))
+    with (
+        pytest.raises(ConnectionError, match="10089: Requested market data"),
+        pytest.MonkeyPatch.context() as patch,
+    ):
+        patch.setattr(paper, "dial", monkeypatch_dial)
+        paper.trades(aapl, "265598", "SMART", 1)
