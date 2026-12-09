@@ -200,4 +200,7 @@ def held(spec: Spec, shared: Shared) -> Bools:
     days = int(spec.params["stop"]["n"]) if spec.stop == "time_stop" else 0
     floor = spec.stop == "under_entry_low"
     leave = fire["exit"] if walked else fire["exit"] | fire["stop"]  # the desk sells on either
-    return _walk(shared.prices, fire["entry"] & fire["filter"], leave, stop, days, floor)
+    wish = fire["entry"] & fire["filter"]
+    for name, params in spec.filters:  # every filter must allow the buy, as `SpecRule` asks
+        wish = wish & shared.fires(name, params)
+    return _walk(shared.prices, wish, leave, stop, days, floor)
