@@ -129,9 +129,18 @@ def judge(
 
     Every setting tried is a trial, so a family count below the settings in hand is refused.
     """
-    verdict = plateau.choose(grid, tried).verdict
-    line = f"{verdict.key.cell.line.symbol}.{verdict.key.cell.line.venue}"
-    return _judged(row, line, grid, tried, trials, walk, rerun, TICKER)
+    centre = plateau.choose(grid, tried)
+    cell_line = centre.verdict.key.cell.line
+    return _judged(
+        row,
+        f"{cell_line.symbol}.{cell_line.venue}",
+        centre,
+        len(tried),
+        trials,
+        walk,
+        rerun,
+        TICKER,
+    )
 
 
 def generic(
@@ -149,7 +158,8 @@ def generic(
     named = sorted(by_line)
     settings = {s for tried in by_line.values() for s in tried}
     pooled = {s: basket.pool([by_line[n][s] for n in named if s in by_line[n]]) for s in settings}
-    out = _judged(row, ALL, grid, pooled, trials, walk, rerun, GENERIC)
+    centre = plateau.choose(grid, pooled)
+    out = _judged(row, ALL, centre, len(pooled), trials, walk, rerun, GENERIC)
     if not isinstance(out, Winner):
         return out
     wins = [
@@ -165,17 +175,16 @@ def generic(
 def _judged(
     row: str,
     line: str,
-    grid: Grid,
-    tried: Mapping[Setting, Verdict],
+    centre: plateau.Chosen,
+    settings: int,
     trials: int,
     walk: Walk,
     rerun: Rerun,
     kind: str,
 ) -> Winner | Refused:
-    """The plateau's centre of one surface, put through every test after costs."""
-    if trials < len(tried):
-        raise ValueError(f"row {row}: {trials} trials for {len(tried)} settings tried")
-    centre = plateau.choose(grid, tried)
+    """The plateau's centre of one surface (chosen once by the caller), put through every test."""
+    if trials < settings:
+        raise ValueError(f"row {row}: {trials} trials for {settings} settings tried")
     verdict = centre.verdict
     if not centre.passed:
         return Refused(line, row, f"no plateau: the deepest setting is {centre.depth} deep", kind)
