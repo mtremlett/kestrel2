@@ -25,6 +25,7 @@ from lab import (
     ladder,
     ladder_parts,
     market,
+    plateau,
     rung,
     rung_ci,
     rung_regimes,
@@ -415,6 +416,29 @@ def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyP
     assert stopped["answer"] == "THIN", "the one rule's answer: the fixture's thin folds, no PASS"
     monkeypatch.setattr(verdict, "stops", lambda *_: False)
     assert "shuffle" in _judge()["rungs"], "the judge stops a line by the one written rule"
+
+
+def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O406: a ranged rule's plateau runs its variants only for a cell no other rung failed, as a
+    failed cell is no PASS whatever its plateau: its FAIL kept, the plateau said unrun. A stress
+    FAIL stops the line before it; a graded FAIL (the sour folds) leaves it unasked alike."""
+    asked: list[str] = []
+
+    def built(rule: str, *_: object) -> plateau.Surface:
+        asked.append(rule)
+        raise ValueError("asked")
+
+    monkeypatch.setattr(plateau, "at", built)
+    monkeypatch.setattr(plateau, "of", lambda *_: plateau.Surface((), {}, ()))
+    graded = _judge(sour=True)
+    assert graded["answer"] == "FAIL" and "plateau" in graded["unrun"] and not asked, graded
+    with monkeypatch.context() as passing:  #: a cell no other rung failed builds its plateau
+        passing.setattr(verdict, "one_answer", lambda *_: "PASS")
+        passing.setattr(verdict, "gates", lambda *_: True)
+        assert _judge()["rungs"]["plateau"][0] == "FAULT" and asked == [CELL.strategy]
+    monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
+    stopped = _judge(sour=True)
+    assert stopped["answer"] == "FAIL" and "plateau" not in stopped["rungs"] and len(asked) == 1
 
 
 def test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three(

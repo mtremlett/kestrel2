@@ -205,8 +205,8 @@ def judge(
         return _stopped(verdict, rungs, unrun, one)
     if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
-    rungs["plateau"] = _plateaued(c, own, pounds, verdict, surface)
     answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
+    unrun |= _plateau_last(c, own, pounds, verdict, surface, rungs, answer)
     return {
         "trades": len(verdict.trades),
         "rungs": reported(rungs),
@@ -227,6 +227,33 @@ def gates(rungs: Judged) -> bool:
     """`every` for the one answer's cell: a GRADED rung's WEAK is left out, as it is the
     scorecard's and never stops a cell going forward; its FAIL still does."""
     return every({n: (a, why) for n, (a, why) in rungs.items() if n not in GRADED or a not in WEAK})
+
+
+def _plateau_last(
+    c: Cell,
+    own: Sequence[Bar],
+    pounds: Rates,
+    first: Verdict,
+    surface: plateau.Surface | plateau.Fixed | None,
+    rungs: Judged,
+    answer: str | None,
+) -> dict[str, str]:
+    """The plateau rung added to `rungs` last, its variants run only for a cell no other rung
+    failed (O406), as no plateau turns a failed cell into a PASS: else it is said unrun. A
+    surface handed in, or a rule with no settings, costs nothing and is judged whatever."""
+    if (answer == Answer.PASS.name and gates(rungs)) or surface or _unranged(c.strategy):
+        rungs["plateau"] = _plateaued(c, own, pounds, first, surface)
+        return {}
+    return {"plateau": f"not asked: {answer or 'unanswered'} on its other rungs (O406)"}
+
+
+def _unranged(rule: str) -> bool:
+    """Whether the rule has no plateau to build (FIXED); a rule the book cannot place is judged,
+    so the plateau says its FAULT."""
+    try:
+        return isinstance(plateau.of(rule, rulebook.specs(), {}), plateau.Fixed)
+    except ValueError:  #: a variant no row makes: `_plateaued` names it as the plateau's FAULT
+        return True
 
 
 def _plateaued(
