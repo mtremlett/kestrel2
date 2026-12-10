@@ -650,7 +650,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       faults: the clearance counts long holdings only, and placing rests a stop on the flattened line. They are
       paper-clearance-short-line and paper-buyback-no-stop; this box lands its kept branch after them, with the zoo side's
       -1 credited back (its third finding) inside desk/book.py.
-      {id: money-short-buyback; after: money-short-line-fault, money-recover-per-side, paper-clearance-short-line, paper-buyback-no-stop; files: desk/day.py, desk/book.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
+      Re-cut (coordinator 508, 10 Dec 03:5x; set aside, its run BLOCKED naming its files): it claims the MONEY files its kept branch lane/money-1210-034433-s2 and its review need, and waits for paper-clearance-signed-shares; then it lands that branch whole.
+      {id: money-short-buyback; after: money-short-line-fault, money-recover-per-side, paper-clearance-short-line, paper-buyback-no-stop, paper-clearance-signed-shares; files: desk/day.py, desk/book.py, desk/book_fills.py, desk/simcity_fills.py, desk/broker.py, desk/orders.py, docs/lanes/money.md, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
 - [x] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
       {id: money-deep-every-session; files: desk/simcity_checks.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record}
 
@@ -1797,6 +1798,13 @@ his PC with the desk's own client id (222), never 4001.
       Re-cut (coordinator 508, 10 Dec 03:3x): it waits for money-bar-rounds-by-cap, which makes MONEY's test_bar_rounds.py count
       its rounds by `paper.MAX_ORDERS` (the test is MONEY's, as `desk/bar_rounds.py` is; 02:2x's widening was wrong), then lands.
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
+- [ ] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
+      03:5x; MONEY's money-short-buyback BLOCKED on it; canon B1, a short line must be flattenable): `desk/clearance.py:236`
+      gives `book.positions` only the lines the desk holds long, so a line the ledger holds one share short is dropped before
+      the compare (#4268 made the compare count a short line; nothing hands it one) and the check refuses the buy-back that
+      would flatten it. The check reads signed shares for every line (`book.summed`). Gate, written first: a ledger one share
+      short on a line the broker also shows short passes the check; one short only in the ledger is named. Model: opus.
+      {id: paper-clearance-signed-shares; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_held_short_reaches_the_account_check_signed}
 - [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
       hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
       a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
