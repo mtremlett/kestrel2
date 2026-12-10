@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -29,12 +29,17 @@ from desk.store import Bar
 from lab import bills, shiller
 
 
+def _held(path: Path, line: Line) -> set[date]:
+    """The days the database holds a bar of the line for; none if the line was never written."""
+    try:
+        return {bar.day for bar in bars.daily(path, line)}
+    except (LookupError, FileNotFoundError):  # a line never written holds nothing
+        return set()
+
+
 def fill(path: Path, line: Line, source: Source, given: Iterable[Bar]) -> int:
     """The given bars on days the database holds none for, kept under the source; how many."""
-    try:
-        held = {bar.day for bar in bars.daily(path, line)}
-    except (LookupError, FileNotFoundError):  # a line never written holds nothing
-        held = set()
+    held = _held(path, line)
     new = [bar for bar in given if bar.day not in held]
     if not new:
         return 0
@@ -66,30 +71,17 @@ def noon(path: Path) -> str:
     return f"the pound before the archive's: {added} noon-rate days added"
 
 
-def enter_shiller(path: Path, table: str) -> int:
-    """The S&P 500 total-return line from January 1901 (lab.shiller) kept as a bar on the first
-    day of each month, source Shiller; only months the database holds none for; how many."""
-    return _months(path, shiller.LINE, Source.SHILLER, shiller.total_return(table))
+def _months(
+    line: Line, source: Source, read: Callable[[str], Iterable[Candle]]
+) -> Callable[[Path, str], int]:
+    """The entry of a month table: its candles kept as the line's first-day bars under the
+    source, only months none is held for; how many new."""
 
+    def enter(path: Path, table: str) -> int:
+        given = (Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume) for c in read(table))
+        return fill(path, line, source, given)
 
-def enter_month_end(path: Path, table: str) -> int:
-    """The same line on each month's last close (Welch-Goyal's table, lab.shiller.month_end), kept
-    as a bar on the first day of each month under the archive; only months none is held for."""
-    return _months(path, shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end(table))
-
-
-def enter_month_end_price(path: Path, table: str) -> int:
-    """The same table's month-end Index alone (lab.shiller.month_end_price), the price line a
-    month-end signal reads, kept as `enter_month_end`'s are; only months none is held for."""
-    return _months(
-        path, shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price(table)
-    )
-
-
-def _months(path: Path, line: Line, source: Source, candles: Iterable[Candle]) -> int:
-    """The monthly candles kept as the line's first-day bars under the source; how many new."""
-    given = (Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume) for c in candles)
-    return fill(path, line, source, given)
+    return enter
 
 
 def enter_bills(path: Path, table: str) -> int:
@@ -135,9 +127,21 @@ def main(args: Sequence[str], data: Path) -> str:
     the store under data, then read back from it; one line saying the rows added and held, the
     first and the last."""
     lines = {
-        "shiller": (enter_shiller, shiller.LINE, "months"),
-        "monthend": (enter_month_end, shiller.MONTH_END_LINE, "months"),
-        "monthprice": (enter_month_end_price, shiller.MONTH_END_PRICE_LINE, "months"),
+        "shiller": (
+            _months(shiller.LINE, Source.SHILLER, shiller.total_return),
+            shiller.LINE,
+            "months",
+        ),
+        "monthend": (
+            _months(shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end),
+            shiller.MONTH_END_LINE,
+            "months",
+        ),
+        "monthprice": (
+            _months(shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price),
+            shiller.MONTH_END_PRICE_LINE,
+            "months",
+        ),
         "bills": (enter_bills, bills.RATE_LINE, "months"),
         "index": (enter_index, SPX_LINE, "days"),
     }
@@ -157,10 +161,7 @@ def main(args: Sequence[str], data: Path) -> str:
 def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:
     """The sessions from the line's first bar to before `until` that the database holds no bar
     for; none for a line it holds nothing of."""
-    try:
-        held = {bar.day for bar in bars.daily(path, line)}
-    except (LookupError, FileNotFoundError):
-        return ()
+    held = _held(path, line)
     if not held:
         return ()
     return tuple(
