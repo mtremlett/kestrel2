@@ -92,6 +92,7 @@ class Study:
     rows: tuple[Row, ...]
     fits: int  #: lines with a plateau, whose centre went on to the others
     bare: int  #: lines whose settings showed no plateau: nothing fitted, nothing sent on
+    unfitted: tuple[str, ...] = ()  #: one "<rule> on <line>: <why>" per bare line (pattern 10)
 
 
 def families() -> tuple[Family, ...]:
@@ -150,7 +151,8 @@ def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Stud
     )
     said = {line: asking(names, line) for line in lines}
     rows: list[Row] = []
-    fits = bare = 0
+    fits = 0
+    unfitted: list[str] = []
     for family in kinds:
         if not family.grid:
             rows += [_row(family, None, (), line, said) for line in lines]
@@ -160,13 +162,18 @@ def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Stud
             surface = {s: v for s, v in grid.items() if isinstance(v, Verdict)}
             chosen = plateau.choose(family.grid, surface) if surface else None
             if chosen is None or not chosen.passed:
-                bare += 1
+                why = (
+                    next(str(v) for v in grid.values())
+                    if chosen is None
+                    else f"no plateau, {chosen.depth} deep"
+                )
+                unfitted.append(f"{family.rule} on {line.symbol} on {line.venue}: {why}")
                 continue
             fits += 1
             rows += [
                 _row(family, line, chosen.setting, o, said, len(grid)) for o in lines if o != line
             ]
-    return Study(tuple(rows), fits, bare)
+    return Study(tuple(rows), fits, len(unfitted), tuple(unfitted))
 
 
 def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
@@ -223,12 +230,20 @@ def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
         cells = (r.rule, r.fitted or "as published", r.setting, r.tried, r.line, r.t, answer)
         table.append("| " + " | ".join(str(c) for c in cells) + " |")
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]
+    named = [f"- {u}" for u in done.unfitted]
     rows = [
         {**vars(r), "setting": [str(v) for v in r.setting], "t": None if r.t is None else str(r.t)}
         for r in done.rows
     ]
-    data = {"label": LABEL, "lines": lines, "fits": done.fits, "bare": done.bare, "rows": rows}
-    return "\n".join([*head, *table, ""]), data
+    data = {
+        "label": LABEL,
+        "lines": lines,
+        "fits": done.fits,
+        "bare": done.bare,
+        "unfitted": list(done.unfitted),
+        "rows": rows,
+    }
+    return "\n".join([*head, *table, "", *named, ""]), data
 
 
 def dated(page: str, data: dict[str, Any], made: datetime) -> tuple[str, dict[str, Any]]:
