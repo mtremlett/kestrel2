@@ -2489,6 +2489,13 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
       `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
       {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
+- [ ] **The lab makes room: the trawl's unused set-maker `presets.combos` goes, a spec row's own filters the one home for INDICATOR_COMBO's sets** (room card, Thu 10 Dec 06:xx; lab/ at 20,385 of 20,500, 4 riding, room 111; canon A1.3 no dead code, A4 one home per rule; pattern 8):
+      `lab/presets.py`'s `combos` (and its `LEAST_FILTERS`, `combinations` and `comb` imports) has no caller in desk/, lab/ or any command since a spec row names its own
+      `filters = [...]` (rungs-trawl-combo-spec; `spec.MOST_FILTERS` the one cap): only its test calls it. Delete it and the docstring words naming it; `settings`, `BUDGET`
+      and every preset stay unchanged. Gate, written first: `test_combos_are_three_to_five_filters_under_the_budget` keeps its name (ticked grid-trawl-combos names it) and
+      its body becomes: `presets` defines no `combos`, and a spec row of six filters is refused by name ("1 to 5 names"); it fails today. lab/ falls by about 16.
+      Record the options (keep as a second door, or delete; deleted: the spec's filters row is the one home) in the grid part of DECISIONS. Model: haiku.
+      {id: grid-presets-combos-unread-go; files: lab/presets.py, tests/unit/test_lab_presets.py; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
 
 ### The rungs lane's book
 
