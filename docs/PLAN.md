@@ -2265,7 +2265,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       reading and hashing its bytes only when they move (a file younger than `cell.RACY_NS` read each time, as `cell._read`
       does). Made variants are not kept, so the fast test's peak holds. Gate, written first: 1,000 asks for one rule read
       the book's bytes once, and an edit is read again. Model: sonnet.
-      {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
+      Re-cut (coordinator 508, 10 Dec 03:1x; #4316 red on RUNGS's peak test): it waits for rungs-fast-peak-bounded, then lands as written.
+      {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; after: rungs-fast-peak-bounded; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
 - [ ] **A chain cut off before its page is chained again, never read as done** (card writer, Thu 10 Dec 02:2x; pattern 10, a silent failure; canon A4 fail loudly):
       `chain.report` (lab/chain.py) writes `<tag>-chain.json` first and the `.md` page after, while `chain.stale` reads the
       json alone as the mark of a chained set: a report that dies between the two leaves a set marked done with no page,
@@ -3019,6 +3020,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-published-ratio-feed; files: lab/published.py, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_a_ratio_rules_proof_is_handed_a_feed_of_ones}
 - [ ] **EPON's known answer is made on SPY's plain prices, as Connors counted, so EPON's table can publish** (rungs-epon-first's found, not fixed, 8 Dec, docs/lanes/rungs.md; canon B5, B6; A-GATE): through the ladder's data source (`history_bars.reader`, which serves a reference line with its dividends added back since #3132), Double 7 makes 158 trades, 81.01%, 0.91%, 84.37 points against the book's 153, 80.4, 0.85, 122.36, so every EPON table ends NOT PUBLISHED; on SPY's plain prices all four match. Gate, written first: a tiny SPY fixture whose dividends move its adjusted closes; the known answer made through the ladder's source counts the trades its plain-price closes give, never the adjusted ones'; every other daily cell still reads adjusted bars (`test_the_daily_reader_serves_total_return_bars` unchanged); the case states which series its author used, in one place; lab/ladder.py untouched, so no cell is re-judged
       {id: rungs-known-on-prices; files: lab/reproduce.py, lab/ladder_table.py, lab/history_bars.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_double_7_through_the_ladders_door_is_made_on_spys_prices_never_its_total_return}
+- [ ] **A cell's memory peak is bounded whatever its variant count, proven at scale** (coordinator 508, Thu 10 Dec 03:1x;
+      GRID's grid-rulebook-book-stat-once BLOCKED on this test; canon A3, a test is never loosened): once the rule book is no
+      longer read whole on every ask (133 KB), `tests/unit/test_lab_fast.py::test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count`
+      shows the transient peak 15% higher with more variants (72,934 to 84,000 bytes; its bound 10%), a difference the old
+      read hid. Find why the peak rises with the variant count and remove the growth, or prove it bounded: the same cell's
+      peak at 1,000 variants within 10% of its peak at 10, the bound unchanged. Gate, written first: that 1,000-variant
+      case. Model: opus.
+      {id: rungs-fast-peak-bounded; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_ten}
 
 ## Phase 5 — the edge
 
