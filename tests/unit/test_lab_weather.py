@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import ast
 import random
+import re
+import tomllib
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -144,3 +146,14 @@ def test_a_joined_layer_moves_its_bad_days_out_of_up_and_stays_future_blind(
     assert all(joined[d] != "up" for d in stormy) and joined != weather.trend(bars)
     for t in range(len(bars)):
         assert weather.named(bars[: t + 1]) == dict(list(joined.items())[: t + 1])
+
+
+def test_every_module_a_rungs_module_names_exists() -> None:
+    root = Path(__file__).parents[2]
+    lane = tomllib.loads((root / "manifest" / "rungs.toml").read_text("utf-8"))["modules"]
+    named = {
+        (module, path)
+        for module in lane
+        for path in re.findall(r"(?:lab|desk)/\w+\.py", (root / module).read_text("utf-8"))
+    }
+    assert {(m, p) for m, p in named if not (root / p).is_file()} == set()
