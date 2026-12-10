@@ -1948,7 +1948,7 @@ his PC with the desk's own client id (222), never 4001.
       Gate, written first: an environment with no SMTP_ setting gives no door, one with only SMTP_HOST is refused naming the four
       missing, and one with all five gives the email door. Model: haiku.
       {id: paper-email-door-one-rule; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_the_environment_gives_an_email_door_only_when_its_settings_are_set}
-- [ ] **A supervisor gone while his Telegram is down still reaches him by email** (OPS-03; R-PAPER-28; pattern 10): `watcher.main`
+- [x] **A supervisor gone while his Telegram is down still reaches him by email** (OPS-03; R-PAPER-28; pattern 10): `watcher.main`
       posts through `messenger.telegram(os.environ)` alone, while the desk's step puts the email door behind Telegram
       (`messenger.with_mail`), so with the supervisor dead and Telegram refusing he hears nothing at all. The watcher's look posts
       through `with_mail` whenever the environment gives an email door (paper-email-door-one-rule), and through Telegram alone when it
