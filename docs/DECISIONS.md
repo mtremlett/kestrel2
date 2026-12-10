@@ -638,20 +638,9 @@ more check run, about two minutes each.
 
 ## 2026-11-13 — the lanes stop at 80% of the plan's week
 
-**His ruling**, chosen from options in chat on 13 November: "Yes, pause at 80%". The other
-20% of each week is his own.
-
-**How.** Before every run, the runner reads the plan's weekly usage. The figures come from
-the plan itself: a one-word session on the smallest model, which reports the plan's
-windows the way every session does. A reading counts only if it is under twenty minutes
-old and taken since the window last reset. At 80% or more of any weekly window, no run
-starts: every lane waits until that window resets, the pause is written in the usage log,
-and he gets one Telegram line. The account refuses extra usage ("overage rejected" in the
-plan's own report), and no API key reaches a session.
-
-**Driven.** A stand-in session reported 85% of the week with a reset a minute away. The lane
-paused, logged the cap and the pause, and sent the line. After the reset it read the
-plan again, found 20%, and ran its session.
+Chosen 13 November ("Yes, pause at 80%"); superseded on 10 Dec: only 97% of the week stops a
+start (the governor, CLAUDE.md). Driven then on a stand-in reading 85%: the lane paused, logged
+it and sent one line, and ran again after the reset.
 
 ## 2026-11-13 — the lanes' models: quality first, then measure
 
@@ -3919,3 +3908,7 @@ Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
 Check: tests/guards/test_guards.py::test_status_and_scoreboard_open_with_the_two_outcome_numbers
 (d) Every open box names `evidence:` and its id starts with its book's lane: red on main's PLAN (seven MONEY boxes with none, filled from their own text) and on a planted paper- id in MONEY's book.
 Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_new_one_its_evidence
+
+## 2026-12-10 — The grid lane back at one session, A-GATE cards only
+His words, Thu 10 Dec in chat: "Give GRID one session for the A-GATE". slots_per_lane grid 0 -> 1. GRID owns the ladder's cell and grid (`lab/cell.py`, `lab/sweep.py`). Options: every grid card; `outcome: ag` only. Chosen: the last, as DATA's return was bound to `fl`. Its book holds no open box today.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session

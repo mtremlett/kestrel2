@@ -667,7 +667,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       runner's 21:05 window is the runner's. Gate, written first: a polled round five minutes after London's close asks the
       London lines of its rota; one an hour after asks none. Model: haiku.
       {id: data-polled-settle-after-close; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time}
-- [ ] **The hover's cells are one list, each span judged once** (red record: Thu 10 Dec 17:18 the hourly table showed `1h: 57%
+- [x] **The hover's cells are one list, each span judged once** (red record: Thu 10 Dec 17:18 the hourly table showed `1h: 57%
       fresh, 16 faults` for both databases alike; 152 of the 600 cells, 68 of 17:48's 245 red, are one file's span counted
       twice; pattern 8): `bars._read` reads a span from the file of its home (`bars.files(path)[SPANS[span].home]`), so the
       short database's 1h, 4h, daily and 1wk cells are the long one's read again, and `hover` and `table` count them twice.
@@ -677,7 +677,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
       hover's share counts each once. Model: haiku.
       {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
-- [ ] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
+- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
       17:49, 18:15, 18:30 and 19:05: every traded US line "parked live, not traded: no ended bar in the last 15 minutes", while
       the same rounds say "newest bar landed 9-10 minutes after it ended"; pattern 10, a red that is not real): `keeper._ended`
       reads `bars.five(hot, line, now - LATE, now)`, which picks bars by when they *start*, so a bar that finished 10 minutes ago
@@ -687,6 +687,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
       finished 20 minutes ago is still set aside. Model: haiku.
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
+- [ ] **A refused store round names the job that holds the store** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who held `market_live.db`, so the real collision can't be found or fixed. A round that takes the write lock leaves a note beside the database (pid and job) and clears it when the round ends; a round refused for a locked store raises `NoRound` naming that holder, or "holder unknown" when there is no note. Test first: one round holds the store, a second is refused, and its `NoRound` names the first round's pid. Model: sonnet.
+      {id: data-refused-round-names-holder; outcome: fl; evidence: job-keeper; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_round_refused_by_a_held_store_names_the_round_that_holds_it}
+- [ ] **A store round refused for a locked database names the round that took it last** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who holds `market_live.db`, so the collision cannot be found or fixed. The begin of a round (journal mode, BEGIN IMMEDIATE) moves from `desk/bars.py` into `desk/bars_parts.py` with `NoRound`, re-exported as `StoreWait` is. A round that takes a store writes a note beside it (pid, job name, UTC time). A round refused for a lock raises `NoRound` naming that note as the last round begun, or "holder unknown" with no note. `desk/bars.py` only loses lines. Test first: one round holds the store, a second is refused, and its `NoRound` names the first's pid and job. A6 blind review. Model: sonnet.
+      {id: data-locked-round-names-last-taker; outcome: fl; evidence: job-keeper; files: desk/bars_parts.py, desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_refused_round_names_the_last_round_begun_on_its_store}
 
 ## Phase 2 — the money path, in simulation
 
@@ -716,7 +720,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: money-zoo-signals-to-him; outcome: fl; evidence: his-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order}
 - [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades** (red record 9 Dec: the zoo's MSTR and NVDA read one share short after two stops each sold its one share on 8 Dec, and the 8 Dec step stopped on "the ledger sells more than it bought of ['MSTR']"; pattern 20, one line never stops the desk): the zoo's daily round reads its own side of the book (`book.side`); a line that side holds below zero gets no zoo order of any kind, buy or sell, until the one buy-back (money-short-line-buyback, #4437) has made it flat. The round says it once by name, and every other zoo line trades as before. Gate, written first: a zoo side short one MSTR share whose rule says sell sends no MSTR order and names MSTR once, and its VUAG buy still goes. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-short-line-left-alone; outcome: fl; evidence: records-2026-12-09-mstr-nvda-zoo-short; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade}
-- [ ] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's** (red record 7 Dec: VHYG differed on every record from 7 Dec with the desk holding 24 and the zoo 1, so no day counted; pattern 8, one line, two sides' stops): when the zoo's daily round sells its one VHYG share at the pretend broker, only the zoo's stop on VHYG is cancelled. The desk's 24 shares keep their one resting stop for 24, and `book.reconcile` names no line after the step. Gate, written first: with the desk holding 24 VHYG under its stop and the zoo 1 under its own, a zoo sell of VHYG leaves 24 shares under the desk's stop for 24, the zoo's stop gone, and the step's reconcile empty. Money path: A6 blind review. Model: sonnet.
+- [x] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's** (red record 7 Dec: VHYG differed on every record from 7 Dec with the desk holding 24 and the zoo 1, so no day counted; pattern 8, one line, two sides' stops): when the zoo's daily round sells its one VHYG share at the pretend broker, only the zoo's stop on VHYG is cancelled. The desk's 24 shares keep their one resting stop for 24, and `book.reconcile` names no line after the step. Gate, written first: with the desk holding 24 VHYG under its stop and the zoo 1 under its own, a zoo sell of VHYG leaves 24 shares under the desk's stop for 24, the zoo's stop gone, and the step's reconcile empty. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-sale-beside-desk-clean; outcome: fl; evidence: records-2026-12-07-vhyg-differs; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_own_shares_and_the_book_the_brokers}
 - [x] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
       {id: money-short-line-fault; files: desk/book.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades}
@@ -2021,7 +2025,7 @@ his PC with the desk's own client id (222), never 4001.
       retry, no wait added. Gate, written first: a step whose first answer is 1102 places its orders, each once; the same 1102
       after a send still raises `Disconnected` with the order's note kept. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step}
-- [ ] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
+- [x] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
       15:26:08, checks.csv 'differs': the London conformance run, 15:25-15:27 on IDTL as client 223, had a market buy and its stop
       resting when the desk's step checked the account, so that step was refused; 15:31 clean): the check already settles a held
       line by the conformance ids by market; a resting order of those ids on the line the run drew is the run's, so the desk's
@@ -2029,7 +2033,7 @@ his PC with the desk's own client id (222), never 4001.
       difference, named as before. Gate, written first: a check during a run with 223's buy and stop resting on IDTL is clean;
       the same orders after the run's tape ends are named. A6 blind review. Model: sonnet.
       {id: paper-check-reads-conformance-orders-as-its-own; outcome: fl; evidence: job-desk-day-2026-12-10-1526; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step}
-- [ ] **An alert says what the machine did, never asks him to look at the PC** (his Thu 10 Dec ~16:40: "i cannot attend 24x7.
+- [x] **An alert says what the machine did, never asks him to look at the PC** (his Thu 10 Dec ~16:40: "i cannot attend 24x7.
       you must run unattended"): five lines ask him to act with no hard line, counted by
       tests/guards/test_waits.py::test_the_desk_and_the_lab_never_ask_him_to_act (MAX_ASKS 5): desk/gateway.py SILENT and
       WEEKLY, desk/messenger.py SILENT, desk/supervisor.py LATE, desk/watcher.py GONE_TOLD. Each names what was done and what
@@ -2037,7 +2041,7 @@ his PC with the desk's own client id (222), never 4001.
       through its IBC task with his saved login); only a refused login names his hard line, credentials. No new message,
       no retry. Gate, written first: each of the five texts, formatted, holds no ask. Model: sonnet.
       {id: paper-alerts-say-what-was-done; outcome: fl; evidence: his-2026-12-10; files: desk/gateway.py, desk/messenger.py, desk/supervisor.py, desk/watcher.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_every_alert_says_what_the_machine_did_and_asks_him_nothing}
-- [ ] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
+- [x] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
       17:48, the US conformance run on the paper account stopped: 'the gateway says 2157: Sec-def data farm connection is
       broken:secdefeu', IBKR's own link up; the next run, 18:04, did all 8 steps; pattern 23): `paper.LINK` reads 2157 as a broken
       link at any moment, so the same news in a US desk round would end the round with no order sent, and a day that sends nothing
@@ -2047,6 +2051,25 @@ his PC with the desk's own client id (222), never 4001.
       whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
       (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
       {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
+- [ ] **A connection the gateway resets mid-send is a broken link, never a fault that turns the kill switch on** (red record: keeper-stream,
+      Thu 10 Dec, 7 runs ended "ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host"; the
+      same reset inside an order's conversation reaches `book._place`'s catch-all, which calls the broker's word unknown and pulls the
+      kill switch, so no more buys that day and the day cannot count; pattern 23, a link fault mid-send never pulls the switch,
+      R-RUNNER-390): the paper door turns the operating system's dropped-connection errors (reset, aborted, broken pipe) on its reads
+      and sends into `Disconnected`, once, at the door, never in each caller; the order's note is kept for the next step to settle.
+      The gateway's own unknown news stays a plain error, as now. No retry, no wait. Gate, written first: a wire whose read raises
+      ConnectionResetError raises `Disconnected` naming the reset, and a gateway news line of an unknown code is still a plain
+      ConnectionError. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-reset-is-disconnected; outcome: fl; evidence: job-keeper-stream-2026-12-10; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault}
+
+- [ ] **One listing the desk cannot trust is named on its line, never a fault that stops every line's read** (red record: Thu 10 Dec
+      22:39, the greenkeeper's pass failed on `greenkeeper/listings/2026-12-10.json`: "NXT: a listing the desk cannot trust: the broker's
+      number '957975', prices 100 times the currency"; `listing.read` raises for the whole file, so one line's odd answer ends every
+      line's listing; pattern 20, one line never stops the desk): the kept file's reader turns a row it cannot trust into that line's
+      named fault (`Unlisted`, its words the fault's), once, at the reader, and returns every other line's listing as now. A file that
+      is not JSON at all still raises. Gate, written first: a kept file holding NXT's untrusted row beside a sound VUAG row reads VUAG's
+      listing and NXT as unlisted naming the fault; a file of broken JSON still raises. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-one-listing-fault-named; outcome: fl; evidence: job-greenkeeper-2026-12-10-2239; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_one_untrusted_kept_listing_is_named_on_its_line_and_every_other_line_reads}
 
 ## Phase 4 — the ladder
 
@@ -2056,6 +2079,17 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [x] **The transfer study fits on his held lines, so its pass can finish** (his Thu 10 Dec "Give GRID one session for the
+      A-GATE"; red record: the study's only run, 9 Dec 07:37, run 4bce32e3, scored the desk's five as published on 1,066
+      lines, 5,330 cells, 0 fits; on main today `transfer.families()` gives 36 catalogue rows a grid, 3,743 settings a
+      line, so the same pass asks about 4 million cells, some 80 times EPON's 48,594, which has never finished on this
+      PC; LAD-01): `transfer.study` tries a rule's settings only on the fit lines, his held lines (`universe.WATCHLIST`)
+      that the store holds, and scores each fitted setting on every OTHER line the store holds, as now; the five, with no
+      grid, are scored as published on every line, as now. `main` prints the cells it will ask before the first is run.
+      Gate, written first: on fit lines A and B and other lines C and D, every setting is asked on A and B only, a
+      setting fitted on A is scored on B, C and D, and the printed count equals the cells asked. Net lab lines
+      not up (128 of room). A6 blind review (the ladder's judgement). Model: sonnet.
+      {id: grid-transfer-fits-on-held-lines; outcome: ag; evidence: his-2026-12-10, ladder-transfer-2026-12-09-run-4bce32e3, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line}
 - [x] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
@@ -3297,6 +3331,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       a worker, each holding a Python stack ("File"), and a heartbeat file naming the group's rule and its cells done of
       planned; the pass's rows are the same as without them. Model: sonnet.
       {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder}
+- [ ] **A rule that closed no trade on a line is "not enough evidence", never a fault that withholds the whole table** (red record: EPON's kept results, Thu 10 Dec 17:56, 743 of 48,594 cells FAULT for 0 trades, 1.5% against the 1% that marks the set NOT PUBLISHED (L20), so no EPON rule can reach the A-GATE; 430 are Turtle Soup, 81 the Bollinger squeeze, 61 Minervini, T-bill funds and young listings among them; LAD-06, too few effective trades is never a fail): `rung.decide` answers FAULT for no trades, so the cell's luck, deflated, costs and cpcv rungs say FAULT after it. Gate, written first: a cell whose rule buys on its last close (the buy never fills), and one whose only buy is still held at the window's end, each answer THIN at the first rung and as the row's one answer, with no rung FAULT. A cell the desk's sizing refuses still answers FAULT. The set's FAULT share leaves both out. The assertion at `test_lab_rung.py:153` changes with this ruling, its options and reason written in RUNGS' part of DECISIONS. A6 blind review (the ladder's judgement). Model: sonnet.
+      {id: rungs-no-trade-is-thin; outcome: ag; evidence: ladder-epon-2026-12-10-zero-trade-faults; files: lab/rung.py, tests/unit/test_lab_rung.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
+- [ ] **A rule still holding its one buy at the window's end says so, never "0 trades judged"** (red record: EPON, Thu 10 Dec: Turtle Soup closed no trade on 430 of 2,256 lines; on AVGO its entry fires 49 times, the same as a hand count, but it bought in 2009 and held 4,223 of 4,347 days, because the catalogue row's only sale is a close under the buying day's low; its reason reads "0 trades judged", the same as a line where nothing ever happened, so a rule that never sells looks like a quiet line): the first rung's reason for a cell with no closed trade names any position still open, "bought <day>, still held at <window end>: no trade closed". Gate, written first: on a rising walk where the rule buys once and never sells, the reason names that buy's day and the window's end. On a walk where it never buys, the reason names no buy. No answer changes. Model: haiku.
+      {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
 
 ## Phase 5 — the edge
 
@@ -3353,8 +3391,6 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   GitHub's measured swing of one test, 83.7 s to 128.8 s), in the lane brief by runner ops 808 (1882050).
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
-- [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
-  and volatility sizing on main; rests money-heat-cap, money-intraday-caps)
 - [x] Q6 each strategy beside simply holding its market (on main: every cell carries `holding`, `verdict._held`
   -> `holding.beside`, 34,044 EPON rows, e.g. '-4.63% strategy, +139.34% holding SPY'; each basket's retail rung
   `basket.judge`; the paper-days half is the A-GATE's)
@@ -3442,7 +3478,7 @@ TRD-07 TRD-08 TRD-13 TRD-15 TST-01 TST-10 TST-12 TST-13 TST-17 TST-19 UNI-02 UNI
 only from a red outcome record:** BIC-07 BIC-08 BIC-09 BIC-10 CODE-04 FIL-01 FIL-07 LIV-01 LIV-02
 LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14 OPS-11
 OPS-15 REG-02 REG-04 REG-05 REG-08 REG-09 SIZ-02 SIZ-03 SIZ-08 STP-05 STR-05 STR-07 STR-13 TRD-05
-TST-11 TST-23 UNI-01
+TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named).
 
 ---
 

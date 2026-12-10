@@ -54,6 +54,7 @@ from lab.plateau import Grid, Setting
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
+from lab.universe import WATCHLIST
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
@@ -93,6 +94,7 @@ class Study:
     fits: int  #: lines with a plateau, whose centre went on to the others
     bare: int  #: lines whose settings showed no plateau: nothing fitted, nothing sent on
     unfitted: tuple[str, ...] = ()  #: one "<rule> on <line>: <why>" per bare line (pattern 10)
+    asked: int = 0  #: the cells the study asked of its score, one per setting and line
 
 
 def families() -> tuple[Family, ...]:
@@ -139,41 +141,86 @@ def _row(
     return Row(family.rule, at, setting, on, found.t, answer, found.refusal, tried)
 
 
-def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Study:
-    """Each rule's settings fitted on each line and scored on all the others; a rule with no
-    grid scored as published on every line. Each line is asked once, for every name at once."""
-    names = tuple(
-        dict.fromkeys(
-            family.named(s)
-            for family in kinds
-            for s in (product(*family.grid) if family.grid else [()])
-        )
-    )
-    said = {line: asking(names, line) for line in lines}
-    rows: list[Row] = []
-    fits = 0
+def _names(family: Family) -> tuple[str, ...]:
+    """The name of each setting a family tries (its published one if it has no grid)."""
+    return tuple(family.named(s) for s in (product(*family.grid) if family.grid else [()]))
+
+
+def _fit(family: Family, said: Mapping[str, Verdict | str]) -> tuple[Setting | None, str]:
+    """The centre of the plateau a family's settings show on one line, or None and why not."""
+    grid = {s: said[family.named(s)] for s in product(*family.grid)}
+    surface = {s: v for s, v in grid.items() if isinstance(v, Verdict)}
+    chosen = plateau.choose(family.grid, surface) if surface else None
+    if chosen is None:
+        return None, next(str(v) for v in grid.values())
+    if not chosen.passed:
+        return None, f"no plateau, {chosen.depth} deep"
+    return chosen.setting, ""
+
+
+def _fits(
+    kinds: Sequence[Family], fit: Sequence[Line], said: Mapping[Line, Mapping[str, Verdict | str]]
+) -> tuple[list[tuple[Family, Line, Setting, int]], list[str]]:
+    """Each gridded rule fitted on each fit line: the fits to send on (rule, line, setting,
+    the settings it was picked from), and a named reason for each line that fitted nothing."""
+    sent: list[tuple[Family, Line, Setting, int]] = []
     unfitted: list[str] = []
+    for family in [k for k in kinds if k.grid]:
+        for line in fit:
+            chosen, why = _fit(family, said[line])
+            if chosen is None:
+                unfitted.append(f"{family.rule} on {line.symbol} on {line.venue}: {why}")
+            else:
+                sent.append((family, line, chosen, len(list(product(*family.grid)))))
+    return sent, unfitted
+
+
+def _keyed(line: Line, among: Sequence[Line]) -> bool:
+    """Whether the line is one of these, by symbol and venue."""
+    return any((line.symbol, line.venue) == (o.symbol, o.venue) for o in among)
+
+
+def planned(kinds: Sequence[Family], lines: Sequence[Line], fit_on: Sequence[Line]) -> int:
+    """The cells a study asks before any fit is known: every setting on each fit line, the
+    published ones on the rest. The fitted settings sent on to the rest come after."""
+    held = {(line.symbol, line.venue) for line in fit_on}
+    fit = sum((line.symbol, line.venue) in held for line in lines)
+    every = len(dict.fromkeys(n for family in kinds for n in _names(family)))
+    bare = len(dict.fromkeys(n for family in kinds if not family.grid for n in _names(family)))
+    return fit * every + (len(lines) - fit) * bare
+
+
+def study(
+    kinds: Sequence[Family],
+    lines: Sequence[Line],
+    asking: Score,
+    fit_on: Sequence[Line] | None = None,
+) -> Study:
+    """Each rule's settings fitted on the fit lines (every line, if fit_on is None) and each
+    fit scored on all the others; a rule with no grid scored as published on every line. A
+    fit line is asked once for every setting; any other line once, for the published rules and
+    the settings fitted elsewhere."""
+    fit = [line for line in lines if fit_on is None or _keyed(line, fit_on)]
+    rest = [line for line in lines if line not in fit]
+    names = tuple(dict.fromkeys(n for family in kinds for n in _names(family)))
+    said: dict[Line, Mapping[str, Verdict | str]] = {line: asking(names, line) for line in fit}
+    asked = len(names) * len(fit)
+    rows: list[Row] = []
+    sent, unfitted = _fits(kinds, fit, said)
+    wanted = dict.fromkeys(
+        n for family in kinds if not family.grid for n in _names(family)
+    )  # the rest are asked the published rules, then each fitted setting once
+    for family, _line, setting, _tried in sent:
+        wanted[family.named(setting)] = None
+    for line in rest:
+        said[line] = asking(tuple(wanted), line)
+        asked += len(wanted)
     for family in kinds:
         if not family.grid:
             rows += [_row(family, None, (), line, said) for line in lines]
-            continue
-        for line in lines:
-            grid = {s: said[line][family.named(s)] for s in product(*family.grid)}
-            surface = {s: v for s, v in grid.items() if isinstance(v, Verdict)}
-            chosen = plateau.choose(family.grid, surface) if surface else None
-            if chosen is None or not chosen.passed:
-                why = (
-                    next(str(v) for v in grid.values())
-                    if chosen is None
-                    else f"no plateau, {chosen.depth} deep"
-                )
-                unfitted.append(f"{family.rule} on {line.symbol} on {line.venue}: {why}")
-                continue
-            fits += 1
-            rows += [
-                _row(family, line, chosen.setting, o, said, len(grid)) for o in lines if o != line
-            ]
-    return Study(tuple(rows), fits, len(unfitted), tuple(unfitted))
+    for family, line, setting, tried in sent:
+        rows += [_row(family, line, setting, o, said, tried) for o in lines if o != line]
+    return Study(tuple(rows), len(sent), len(unfitted), tuple(unfitted), asked)
 
 
 def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
@@ -215,7 +262,8 @@ def counts(done: Study, lines: int) -> str:
     answers = ", ".join(f"{name} {n}" for name, n in sorted(said.items()))
     return (
         f"grid transfer study {LABEL}: {lines} lines, {len(done.rows)} scores ({answers}); "
-        f"{done.fits} fits sent to other lines, {done.bare} lines with no plateau"
+        f"{done.fits} fits sent to other lines, {done.bare} lines with no plateau; "
+        f"{done.asked} cells asked"
     )
 
 
@@ -261,11 +309,14 @@ def main(argv: Sequence[str], now: Callable[[], datetime] = lambda: datetime.now
     ends, its counts printed."""
     root, kept, data = (Path(folder).resolve() for folder in argv[:3])
     lines = sweep.held(root)
+    kinds = families()
+    sys.stdout.write(f"cells to ask first: {planned(kinds, lines, WATCHLIST)}\n")
     with sweep.alone(kept):
         done = study(
-            families(),
+            kinds,
             lines,
             scorer(data / LIVE, kept, history_bars.pounds(data), history_bars.reader(data)),
+            WATCHLIST,
         )
     page, rows = dated(*report(done, len(lines)), now())
     (data / FOLDER).mkdir(parents=True, exist_ok=True)
