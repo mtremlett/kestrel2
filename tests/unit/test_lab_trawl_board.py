@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date
 from itertools import product
@@ -19,9 +21,9 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
 )
 
 from desk.lines import Line
-from lab import batch, presets, rulebook, sweep, trawl, trawl_board
+from lab import batch, plateau, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
-from lab.plateau import Setting
+from lab.plateau import Grid, Setting
 from lab.rung import Verdict
 from lab.trawl_board import Refused, Winner
 
@@ -73,8 +75,23 @@ def test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is(tmp_path: Path)
     board = json.loads((tmp_path / "w.json").read_text(encoding="utf-8"))
     assert [w["setting"] for w in board["winners"]] == [["30", "30"]]
     assert [r["row"] for r in board["refused"]] == ["two", "three"]
-    with pytest.raises(ValueError, match="twice"):
-        trawl_board.write(tmp_path / "x.json", [won, won])
+
+
+def test_a_board_with_a_pair_twice_is_refused_naming_that_pair(tmp_path: Path) -> None:
+    won = _judge(_tried(), _walk, lambda v: v)
+    board = [replace(won, row=name) for name in ("a", "b", "c", "d")] + [replace(won, row="z")] * 2
+    with pytest.raises(ValueError, match=r"twice.*VUSA\.LSE/z") as caught:
+        trawl_board.write(tmp_path / "x.json", board)
+    assert "VUSA.LSE/a" not in str(caught.value)
+
+
+def test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds(tmp_path: Path) -> None:
+    lost: list[Winner | Refused] = [Refused("L", str(n), "no plateau") for n in range(100_000)]
+    began = time.monotonic()
+    trawl_board.write(tmp_path / "x.json", lost)
+    assert time.monotonic() - began < 5
+    with pytest.raises(ValueError, match=r"twice.*L/7\b"):
+        trawl_board.write(tmp_path / "y.json", [*lost, lost[7]])
 
 
 def test_a_centre_over_the_flag_or_a_bad_fold_or_a_changed_engine_is_refused() -> None:
@@ -129,8 +146,8 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     rows[2] = {"cell": batch.row(cells[one][2]), "code": "c", "error": "ValueError: no bar"}
     text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
     (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
-    read = trawl_board.surfaces(
-        lambda line: sweep.journal(tmp_path, line),
+    read = trawl_board.laid(
+        lambda line: trawl_board.outcomes(sweep.journal(tmp_path, line)),
         cells,
         book,
         lambda r: _verdict(PASS, r.key.cell.strategy),
@@ -143,3 +160,38 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     }
     assert read.failed[0] == "faber_tactical[entry+exit.n=12] on AAA.US: ValueError: no bar"
     assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
+
+
+def test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it(tmp_path: Path) -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    line = Line("AAA", "US", "USD", 1)
+    cells = trawl.plan(book, presets.Preset.QUICK, (line,), *TEN_YEARS_FROM_2010).cells
+    kept = {"cell": batch.row(cells[line][0]), "code": "c", "data": "d", "bars": 9, "trades": []}
+    (tmp_path / "US").mkdir()
+    (tmp_path / "US" / "AAA.jsonl").write_text(json.dumps(kept) + "\n", encoding="utf-8")
+    seen: list[object] = []
+
+    def judge(record: object) -> Verdict:
+        seen.append(record)
+        return _verdict(PASS, "x")
+
+    trawl_board.laid(
+        lambda one: trawl_board.outcomes(sweep.journal(tmp_path, one)),
+        {line: cells[line][:1]},
+        book,
+        judge,
+    )
+    assert seen == [batch.record(cells[line][0], kept)]
+
+
+def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[int] = []
+    real = plateau.choose
+
+    def counted(grid: Grid, tried: Mapping[Setting, Verdict]) -> plateau.Chosen:
+        asked.append(1)
+        return real(grid, tried)
+
+    monkeypatch.setattr(plateau, "choose", counted)
+    won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
+    assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1

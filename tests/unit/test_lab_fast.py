@@ -64,6 +64,9 @@ ROWS = (
     _row("stopped", 55, (LOW, TRAIL, ALL), stop={"pct": 10}),
     _row("tight", 10, (AVG, TRAIL, ABOVE), stop={"pct": "2.5"}, filter={"n": 10}),
     _row("filtered", 100, (LOW, TRAIL, ABOVE), stop={"pct": 1}, filter={"n": 50}),
+    _row("his fixed", 20, (LOW, "fixed_stop", ALL), stop={"pct": 3}),
+    _row("his trail", 20, (LOW, "support_trail", ALL), stop={"n": 5, "pct": "0.5"}),
+    _row("his ratchet", 20, (LOW, "atr_ratchet", ALL), stop={"n": 14, "k": 2, "step": 1}),
 )
 
 
@@ -101,6 +104,21 @@ def test_every_row_trades_on_the_golden_series_as_the_desk_trades() -> None:
     assert refused == REFUSED
 
 
+def test_a_row_with_two_filters_holds_as_the_desk_holds_it() -> None:
+    case = {"bars": [[11, 9, 10]] * 9 + [[13, 11, 12], [10, 7, 8]], "wants": [0] * 9 + [1, 0]}
+    stack = {"a": 2, "b": 3, "c": 5}  # the second filter, often false on a new 3-day high
+    params = {"entry": {"n": 3}, "exit": {"n": 3}, "stop": {}, "filters": [{}, stack]}
+    places = {"entry": "highest_high", "exit": LOW, "stop": NONE, "filters": [ALL, "ema_stack"]}
+    row = {"name": "two", "params": params, "source": "a test", "cases": [case]} | places
+    spec = Spec.parse(row)
+    bitten = 0  # series on which the second filter forbids a day the entry and first allow
+    for bars in _series().values():
+        desk = _desk(spec, bars)
+        bitten += desk != _desk(replace(spec, filters=()), bars)
+        assert fast.held(spec, fast.Shared(bars)).tolist() == desk
+    assert bitten
+
+
 def test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position() -> None:
     assert {*fast.FIRES, *fast.DATED, *fast.VOLUMED} == set(blocks.BLOCKS) - {
         "trailing_stop",
@@ -108,6 +126,9 @@ def test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position() -
         "under_entry_low",
         "darvas_box",
         "darvas_stop",
+        "fixed_stop",
+        "support_trail",
+        "atr_ratchet",
         "breadth_thrust",  # on ratio bars, not price bars: the fast engine serves none
     }
     assert fast.Shared(_walk(1, 30)).fires("every_close", {}).all()  #: row 101's every close

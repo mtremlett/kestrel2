@@ -179,7 +179,8 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     assert "zweig_breadth_thrust" not in found  #: it takes a breadth no store holds: left out
     todo = [Cell(rule, VUSA, ladder.START, ladder.END) for rule in found]
     clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, todo, clock, ladder_set_epon.EPON)
+    short = {VUSA: EDGE[-2000:], ISF: NOISE[-2000:]}  #: five years, not seventeen
+    ladder.run(tmp_path, _door(short), {}, todo, clock, ladder_set_epon.EPON)
     rows = [json.loads(x) for x in (tmp_path / "ladder" / "EPON.jsonl").read_text().splitlines()]
     assert [r["cell"][0] for r in rows] == list(found)
     #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step, and a

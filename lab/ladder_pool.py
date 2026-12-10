@@ -3,7 +3,7 @@ in workers at below-normal priority, as many as the cores and the FREE MEMORY al
 (R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
 worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
 run of consecutive cells of one rule, pooled once for its folds. A cell whose judging breaks in
-a worker is that cell's row (`error`), never the set's end.
+a worker is that cell's FAULT row (`error`), never the set's end.
 
 THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold, never a whole line's history: the
 simulations the folds need are WARMED, one task each (rule, line, fold year), kept as tapes, so
@@ -35,7 +35,7 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import YEARS
 from lab.ladder import FIRST, Plan
-from lab.rung import Rates
+from lab.rung import Answer, Rates
 
 SPARE = 2  #: cores left to the rest of the PC
 #: How every machine starts a worker (O95 I11): Linux would fork, handing the worker whatever
@@ -63,6 +63,7 @@ STOP = "STOP"  #: the file the runner writes in the ladder's folder to ask a pas
 STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its answer
 IDLE = 1800.0  #: seconds with no cell done and no task ended before a worker is idle (O342)
 LOOK_EVERY = 1.0  #: how often a waiting parent looks at the workers' progress
+BROKE = "worker"  #: the rung a cell FAULTs at when its worker broke judging it
 
 
 class Stopped(Exception):
@@ -326,9 +327,12 @@ def _forgetting(job: Callable[[Any], Any], arg: Any) -> Any:
 
 
 def _broke(c: Cell, tagged: tuple[int | str, int], now: datetime, why: str) -> verdict.Row:
-    """A cell's row when it could not be judged: the error is tried again next run."""
+    """A cell's row when its worker broke (a MemoryError, a death, an idle group): a FAULT at rung
+    `BROKE` that the set's 1% counts (L20), under the cell's own key; no judged key, so it is tried
+    again next run."""
     head: dict[str, Any] = {"set": tagged[0], "cell": batch.row(c), "trials": tagged[1]}
-    return head | {"error": why, "tried": now.isoformat()}
+    fault = {"answer": Answer.FAULT.name, "rungs": {BROKE: [Answer.FAULT.name, why]}}
+    return head | fault | {"error": why, "tried": now.isoformat()}
 
 
 def _rule(arg: Unit | Task) -> str:

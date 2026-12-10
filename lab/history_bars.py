@@ -32,14 +32,15 @@ def database(home: Path) -> Path:
     return home / bars.LIVE
 
 
-def lines(home: Path) -> tuple[Line, ...]:
-    """The research list's lines the history database holds daily bars for, in the list's order."""
+def lines(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, ...]:
+    """The lines of a list, the research list unless named, that the history database holds daily
+    bars for, in the list's order."""
     file = bars.files(database(home))[bars.DAILY]
     if not file.is_file():
         raise FileNotFoundError(f"{file}: no history database to take the ladder's lines from")
     with closing(sqlite3.connect(file)) as held:
         kept = set(held.execute(HELD, (bars.DAILY,)).fetchall())
-    return tuple(line for line in universe.UNIVERSE if (line.venue, line.symbol) in kept)
+    return tuple(line for line in among if (line.venue, line.symbol) in kept)
 
 
 @overload

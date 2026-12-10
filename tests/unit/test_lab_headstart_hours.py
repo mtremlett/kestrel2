@@ -15,7 +15,7 @@ from desk import bars
 from desk.bars import Source
 from desk.lines import Line
 from desk.store import Bar
-from lab import headstart_hours
+from lab import headstart_days, headstart_hours
 
 LONDON = Line("BA", "LSE", "GBP", 1)
 DAY = date(2026, 10, 20)  # British Summer Time: London's 08:00 is 07:00 UTC, 09:00 on Stooq's clock
@@ -41,7 +41,7 @@ def test_hourly_bars_enter_by_their_start_under_their_source_and_a_second_run_ad
     day = Bar(DAY, Decimal(100), Decimal(105), Decimal(95), Decimal(100), 9)
     with bars.writing(path) as round_:
         round_.daily(LONDON, [day])
-    said = headstart_hours.main(old, path, [LONDON])
+    said = headstart_days.main(old, path, [LONDON], headstart_hours.one)
     assert said == "BA: 3 1h bars filled; 2 not vouched, 0 faults"  # the spoilt row was never read
     got = bars.timed(
         path, LONDON, "1h", datetime(2026, 10, 20, tzinfo=UTC), datetime(2026, 10, 22, tzinfo=UTC)
@@ -49,8 +49,8 @@ def test_hourly_bars_enter_by_their_start_under_their_source_and_a_second_run_ad
     assert [bar.start.hour for bar in got] == [7, 8, 9]
     assert bars.sources(path, LONDON, "1h") == {Source.STOOQ_HOURLY: 3}
     assert bars.sources(path, LONDON, bars.DAILY) == {Source.ARCHIVE: 1}
-    assert headstart_hours.main(old, path, [LONDON]) == "BA: already in"
+    assert headstart_days.main(old, path, [LONDON], headstart_hours.one) == "BA: already in"
     other = Line("ZZ", "LSE", "GBP", 1)
-    assert "ZZ: refused: ticker=ZZ.UK holds no hourly bar" in headstart_hours.main(
-        old, path, [other]
+    assert "ZZ: refused: ticker=ZZ.UK holds no hourly bar" in headstart_days.main(
+        old, path, [other], headstart_hours.one
     )

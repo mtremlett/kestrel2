@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from desk import keeper, lines
 from desk.lines import Line
 from desk.store import Bar
 from lab import ladder_parts, market, reproduce, shiller, verdict
@@ -74,6 +75,31 @@ def test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer(
     assert (judged["answer"], judged["every"]) == ("PASS", True), "two WEAK go forward"
     pool = verdict.Pool([], {}, "", False, frozenset(), {})
     regimes = Rung("regimes", "", lambda _: (third, ""))
-    done = ladder_parts._declared(judged, pool, c, (), {}, (), ((regimes,), ()))
+    done = ladder_parts._declared(judged, pool, c, (), {}, (), ((regimes,), ()), {})
     forward = third is Answer.PASS
     assert (done["answer"], done["every"]) == (("PASS", True) if forward else ("FAIL", False))
+
+
+def _bar(year: int) -> Bar:
+    one = Decimal(1)
+    return Bar(date(year, 1, 5), one, one, one, one, 0)
+
+
+@pytest.mark.parametrize("stale", [True, False])
+def test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar(stale: bool) -> None:
+    #: `_resolve` (#2293): a market the keeper calls stale leaves the cell at its own (here its
+    #: proxy's) first bar with its own bars, the refusal named where the market is judged; a fresh
+    #: market still moves the start to its later first bar
+    own, beside = (_bar(2020),), (_bar(2021),)
+    line = next(x for x in lines.LINES if x.venue == "LSE" and x.symbol not in ("ISF", "VUAG"))
+    isf = market.line_for("ISF")
+
+    def door(asked: Line) -> Sequence[Bar]:
+        if asked == isf and stale:
+            raise keeper.Stale("ISF never refreshed")
+        return {line: own, isf: beside}[asked]
+
+    start = Cell("breakout_20_10", line, date(2015, 1, 1), date(2022, 1, 1))
+    cell, got, proxy = ladder_parts._resolve(start, door)
+    assert (cell.line, proxy, got) == (line, None, own)
+    assert cell.start == (date(2020, 1, 5) if stale else date(2021, 1, 5))

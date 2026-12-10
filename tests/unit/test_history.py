@@ -15,7 +15,7 @@ import pytest
 from desk import conformance_tape, history, listing, live, paper
 from desk.bars import Five
 from desk.history import Busy
-from desk.lines import LINES, POUND, Line
+from desk.lines import LINES, POUND, STUDIED, Line
 from desk.listing import Listing
 from desk.rollup import Candle
 from desk.store import Bar, Refused
@@ -208,6 +208,17 @@ def test_a_run_asks_each_timeframe_over_one_conversation_and_not_in_a_round(
         history.run(asks, keep, DAY, datetime(2026, 11, 16, 8, 0, tzinfo=UTC))
 
 
+def test_a_pull_that_reaches_a_desk_round_asks_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(conversation(TAPE, EMPTY, NONE), print))
+    ticks = iter([0.0, 0.0, 600.0, 600.0, 600.0])  # begun, then ten minutes on: 08:05 is a round
+    kept: list[history.Ask] = []
+    keep = lambda line, frame, _: kept.append((line, frame))  # noqa: E731
+    asks = [(VUAG, "1d"), (VUAG, "1wk"), (IDTL, "1d")]
+    at = datetime(2026, 11, 16, 7, 55, tzinfo=UTC)
+    assert history.run(asks, keep, DAY, at, lambda _: None, clock=lambda: next(ticks)) == 1
+    assert kept == asks[:1]
+
+
 def test_a_pull_and_a_live_round_in_one_process_each_start_as_their_own_client(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -293,6 +304,39 @@ def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
     assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
 
 
+def test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    studied = STUDIED[0]
+    first = datetime(2026, 11, 16, 11, 0, tzinfo=UTC)
+    rows = {studied.symbol: Listing(studied, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),))}
+    monkeypatch.setattr(
+        listing,
+        "kept",
+        lambda _r, _n, lines, _d=None: {
+            k: v for k, v in rows.items() if k in {x.symbol for x in lines}
+        },
+    )
+    wire = conversation(TAPE.replace("20261112", str(int(first.timestamp()))))
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    got = history.recent(MONDAY_NOON + timedelta(minutes=20), tmp_path, lambda _: None)(
+        studied, "30m"
+    )
+    assert isinstance(got, list) and [b.start for b in got] == [first]
+
+
+def test_a_monitor_pass_that_reaches_a_desk_round_asks_the_broker_no_more(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    dialled: list[object] = []
+    monkeypatch.setattr(paper, "dial", lambda talk: dialled.append(talk))
+    ticks = iter((0.0, 1800.0))  # made at 07:30, its first ask half an hour on: the 08:00 round
+    pull = history.recent(
+        MONDAY_NOON.replace(hour=7, minute=30), tmp_path, clock=lambda: next(ticks)
+    )
+    assert "not asked" in str(pull(VUAG, "5m")) and not dialled
+
+
 def test_the_brokers_first_bar_of_a_line_is_asked_and_read_as_its_day() -> None:
     #: O75, 28 Nov: as paper 4002 answered FERG (10 March 2021, 14:30 UTC, NYSE's open); every
     #: hole of FERG's, DATA's, POLN's, SUPN's and PNN's lies before its first bar, and a page
@@ -339,3 +383,8 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
     with pytest.raises(Busy, match="09:00-09:30"):
         history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))
+
+
+def test_the_history_client_keeps_no_unused_lacks_question() -> None:
+    """The archive question `lacks` had no caller since #751: the client defines none."""
+    assert not hasattr(history, "lacks")

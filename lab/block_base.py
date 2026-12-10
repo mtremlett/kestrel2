@@ -18,7 +18,6 @@ class Kind(Enum):
     EXIT = "exit"
     STOP = "stop"
     FILTER = "filter"
-    SIZE = "size"  #: how many shares a buy takes; a spec may name one, never must
 
 
 class Block:
@@ -28,17 +27,13 @@ class Block:
         """Shown the next bar: whether the block fires."""
         raise NotImplementedError
 
-    def shares(self, risk: Decimal) -> int:
-        """A SIZE block: shares to buy at the last close for this much risk."""
-        raise NotImplementedError(f"{type(self).__name__} is no sizing block")
-
 
 @dataclass(frozen=True)
 class Param:
     """One parameter a block takes: its type and the closed range it must lie in."""
 
     kind: type[int] | type[Decimal]
-    low: int
+    low: int | Decimal  #: a Decimal where the least is a fraction (a stop's width)
     high: int
 
 

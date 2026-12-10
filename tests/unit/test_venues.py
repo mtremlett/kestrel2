@@ -68,6 +68,18 @@ def test_a_year_the_calendar_does_not_know_is_refused(venue: str, first: date, l
         venues.sessions(venue, first, last)
 
 
+def test_the_us_calendar_answers_from_1983_with_gloria_shut_and_london_still_refuses_before_1993() -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
+    year = venues.sessions("US", date(1985, 1, 1), date(1985, 12, 31))
+    assert date(1985, 9, 26) in year
+    assert date(1985, 9, 27) not in year  # Hurricane Gloria
+    assert date(1985, 4, 5) not in year  # Good Friday
+    assert venues.sessions("US", date(1983, 1, 3), date(1983, 1, 3)) == (date(1983, 1, 3),)
+    with pytest.raises(ValueError, match="no calendar for venue 'US' in 1982"):
+        venues.sessions("US", date(1982, 12, 31), date(1982, 12, 31))
+    with pytest.raises(ValueError, match="no calendar for venue 'LSE' in 1990"):
+        venues.sessions("LSE", date(1990, 6, 1), date(1990, 6, 1))
+
+
 def test_hours_before_2010_are_refused_though_the_days_are_known() -> None:
     assert venues.sessions("US", date(2004, 6, 10), date(2004, 6, 14)) == (
         date(2004, 6, 10),

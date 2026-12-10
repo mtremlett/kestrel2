@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import re
+import tomllib
 from dataclasses import astuple, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
+
+import pytest
 
 from desk import bars, messenger
 from desk.spans import Timed
@@ -141,6 +145,16 @@ def test_a_bar_not_yet_finished_says_nothing() -> None:
     assert _mine(_newest(LINE, shifted, evening)) == [(Event.BUY, monday)]
 
 
+def test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: the stop-rule study was never run (rungs-stop-study-unrun-go): its window is the signals' own
+    assert hand_signals.STOP_WINDOW == 20 and importlib.util.find_spec("lab.stop_rules") is None
+    monkeypatch.setattr(hand_signals, "STOP_WINDOW", 10)
+    (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    assert buy.levels.stop != Decimal("7.95"), "a shorter window moves the first stop"
+
+
 DOORS = {f"desk.{m}" for m in ("broker", "orders", "book", "placing", "paper")}
 
 
@@ -152,6 +166,12 @@ def test_it_imports_no_broker_order_book_or_placing_module() -> None:
     assert not named & {"broker", "orders", "book", "placing", "paper", "desk.broker"}
     reached = {(n.module, a.name) for n in froms if n.module in DOORS for a in n.names}
     assert reached <= {("desk.orders", "atr")}, "of the order modules, the one ATR's figure alone"
+
+
+def test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo() -> None:
+    wall = tomllib.loads((Path(__file__).parents[2] / "manifest" / "rungs.toml").read_text("utf-8"))
+    line = wall["modules"]["lab/hand_signals.py"]
+    assert all(w in line for w in ("chosen rule", "hourly", "zoo")) and "daily only" not in line
 
 
 def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -> None:

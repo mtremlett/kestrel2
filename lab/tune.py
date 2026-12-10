@@ -22,7 +22,8 @@ alone, and that one is reported.
 
 While a pass runs it keeps `autotune.json` in the data folder as busy with the time, and as
 not busy when it ends; the runner starts fewer sessions meanwhile. Each pass appends one
-line to `passes.jsonl` there: its peak memory, peak CPU, least free memory and most workers.
+line to `passes.jsonl` there, however it ends: its peak memory, peak CPU, least free memory and
+most workers, and the error that ended it if it did not end well (the error still raises).
 """
 
 from __future__ import annotations
@@ -79,6 +80,7 @@ class Report(Generic[T]):
     peak_cpu: float  #: the PC's busiest second, as a share
     least_free: float  #: the smallest share of the PC's memory seen free
     most_workers: int
+    error: str = ""  #: what ended the pass, when it did not end well
 
 
 def spare(now: datetime) -> int:
@@ -106,6 +108,22 @@ def _flag(data: Path, state: dict[str, Any]) -> None:
     fresh = data / (FLAG + ".new")
     fresh.write_text(json.dumps(state), encoding="utf-8")
     fresh.replace(data / FLAG)
+
+
+def _name_the_killed(data: Path, now: datetime) -> None:
+    """A flag still busy and older than twice REFRESH is a pass killed outright (no `finally`
+    ran): the next pass says so in the log, with the last time it renewed the flag."""
+    flag = data / FLAG
+    text = flag.read_text(encoding="utf-8") if flag.exists() else "{}"  # bounded: one line
+    state = json.loads(text)
+    if state.get("busy") and now - datetime.fromisoformat(state["at"]) > 2 * REFRESH:
+        line = {
+            "killed": "a pass killed outright",
+            "last_renewed": state["at"],
+            "named": now.isoformat(),
+        }
+        with (data / LOG).open("a", encoding="utf-8") as log:
+            log.write(json.dumps(line) + "\n")
 
 
 @dataclass
@@ -170,6 +188,19 @@ class _Pass(Generic[T]):
         self.machine.close()
 
 
+def _log(
+    state: _Pass[T], data: Path, span: tuple[Sequence[T], datetime, datetime, int], error: str
+) -> Report[T]:
+    """The pass's line in `passes.jsonl`, however it ended: the error that ended it, if any."""
+    todo, started, ended, ceiling = span
+    counts = (len(todo), state.batches, tuple(state.died), ceiling, state.machine.peak())
+    marks = (state.peak_cpu, state.least_free, state.most_workers)
+    report = Report(started.isoformat(), ended.isoformat(), *counts, *marks, error)
+    with (data / LOG).open("a", encoding="utf-8") as log:
+        log.write(json.dumps({**asdict(report), "died": len(report.died)}) + "\n")
+    return report
+
+
 def run(
     todo: Sequence[T],
     work: Callable[[Sequence[T]], None],
@@ -180,10 +211,12 @@ def run(
 ) -> Report[T]:
     """One pass: work (a module's function) called on every cell of todo, a batch to a worker."""
     started = clock()
+    _name_the_killed(data, started)
     ceiling = int(machine.memory()[0] * CEILING)
     machine.limit(ceiling, ceiling // max(1, threads - 1))
     state = _Pass(work, machine, threads, ceiling // max(1, threads - 1), todo)
     seen = flagged = started - REFRESH
+    now = started
     try:
         while state.waiting or state.halves or state.running:
             now = clock()
@@ -198,17 +231,15 @@ def run(
             if state.running:
                 sentinels = [worker.sentinel for worker in state.running]
                 connection.wait(sentinels, timeout=TICK.total_seconds())
-        peak = machine.peak()
+        report = _log(state, data, (todo, started, clock(), ceiling), "")
+    except BaseException as stopped:
+        _log(state, data, (todo, started, now, ceiling), f"{type(stopped).__name__}: {stopped}")
+        raise
     finally:
         try:
             state.stop()
         finally:
             _flag(data, {"busy": False})
-    counts = (len(todo), state.batches, tuple(state.died), ceiling, peak)
-    marks = (state.peak_cpu, state.least_free, state.most_workers)
-    report = Report(started.isoformat(), clock().isoformat(), *counts, *marks)
-    with (data / LOG).open("a", encoding="utf-8") as log:
-        log.write(json.dumps({**asdict(report), "died": len(report.died)}) + "\n")
     return report
 
 

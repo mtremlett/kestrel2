@@ -51,6 +51,7 @@ from lab import (
     weather,
 )
 from lab.batch import Bars
+from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.reproduce import Fill
 from lab.rung import Answer
@@ -64,6 +65,11 @@ VUSA, ISF, AAPL = (
 EDGE, NOISE = (
     tuple(replace(bar, volume=1_000_000) for bar in _walk(seed, push, push, days=3100))
     for seed, push in ((1, 0.012), (2, 0))
+)
+#: the bills line at nothing a year over every fixture's months: rung 3 clears it (R-MONEY-65)
+NIL = Decimal(0)
+BILLS = tuple(
+    Bar(date(y, m, 1), NIL, NIL, NIL, NIL, 0) for y in range(1990, 2031) for m in range(1, 13)
 )
 ROOM = Settings(CAPITAL)
 RULES = ("breakout_20_10", "trend_50_200")
@@ -130,7 +136,9 @@ def _set(*lines: Line) -> list[Cell]:
 
 
 def _door(book: Mapping[Line, Sequence[Bar]]) -> Bars:
-    """The book's bars; a line it does not hold is refused as the keeper's door refuses it."""
+    """The book's bars, the bills line's at nothing unless it holds its own; a line it does not
+    hold is refused as the keeper's door refuses it."""
+    book = {RATE_LINE: BILLS, **book}
 
     def bars(line: Line) -> Sequence[Bar]:
         if line not in book:
@@ -346,6 +354,22 @@ def test_a_share_dearer_than_a_fifth_of_his_pot_is_refused_by_the_desks_sizing(
     assert "again next run, 1 refused by the desk's sizing;" in said
     assert "0 judged now, 1 kept" in ladder.run(tmp_path, _door(book), pounds, _set(VUSA, ISF))
     assert verdict.cell_line(refused)[1].startswith("refused by the desk's sizing")
+
+
+def test_the_ladder_tests_hold_with_spy_and_qqq_out_of_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SPY and QQQ are reference series, never traded: the ladder finds its market beside them."""
+    from desk import lines
+
+    traded = tuple(x for x in LINES if x not in lines.REFERENCE)
+    for module in (lines, ladder):  #: every module that bound the list reads it without them
+        monkeypatch.setattr(module, "LINES", traded, raising=False)
+    assert not {"SPY", "QQQ"} & {x.symbol for x in lines.LINES}
+    pounds = {bar.day: Decimal("0.8") for bar in EDGE}
+    ladder.run(tmp_path, _door({AAPL: EDGE, SPY: NOISE}), pounds, _set(AAPL))
+    (row,) = _rows(tmp_path)
+    assert row.get("error") is None and "refused" not in row, row
 
 
 def test_a_short_line_is_judged_on_its_proxys_longer_bars_and_says_so(tmp_path: Path) -> None:

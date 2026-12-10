@@ -198,6 +198,42 @@ def test_a_pass_that_is_stopped_leaves_no_worker_and_no_busy_flag(tmp_path: Path
     assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8")) == {"busy": False}
 
 
+def test_a_pass_that_raises_still_logs_its_line_and_its_error(tmp_path: Path) -> None:
+    times = _ticking(SATURDAY, timedelta(seconds=1))
+
+    def failing() -> datetime:
+        if (tmp_path / tune.FLAG).exists():
+            raise RuntimeError("clock gone")
+        return times()
+
+    with pytest.raises(RuntimeError, match="clock gone"):
+        tune.run(["stuck"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, failing)
+    logged = json.loads((tmp_path / tune.LOG).read_text(encoding="utf-8"))
+    assert (logged["error"], logged["cells"], logged["peak_memory"]) == (
+        "RuntimeError: clock gone",
+        1,
+        3 * GB,
+    )
+
+
+@pytest.mark.parametrize(
+    ("age", "named"), [(timedelta(minutes=25), True), (timedelta(minutes=5), False)]
+)
+def test_a_pass_killed_outright_is_named_by_the_next_pass(
+    tmp_path: Path, age: timedelta, named: bool
+) -> None:
+    renewed = SATURDAY - age
+    (tmp_path / tune.FLAG).write_text(
+        json.dumps({"busy": True, "at": renewed.isoformat()}), encoding="utf-8"
+    )
+    tune.run([], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+    lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1 + named
+    if named:
+        assert json.loads(lines[0])["last_renewed"] == renewed.isoformat()
+        assert "killed" in json.loads(lines[0])
+
+
 def test_windows_refuses_a_hungry_cell_its_memory_and_the_batch_carries_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

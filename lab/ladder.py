@@ -59,10 +59,10 @@ import numpy as np
 
 from desk import carry, keeper
 from desk.command import CAPITAL, POUND
-from desk.lines import DOLLARS, LINES, Line
+from desk.lines import DOLLARS, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES
-from lab import batch, cell, published, reproduce, rung, tape, trials, verdict
+from lab import batch, bills, cell, published, reproduce, rung, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_kept import Kept
@@ -77,10 +77,12 @@ from lab.ladder_parts import (
     _due,
     _made,
     _pool,
+    _rated,
     _resolve,
     faults,
 )
 from lab.ladder_preflight import _priced, _unrated, preflight
+from lab.market import line_for
 from lab.rung import Answer, Rates
 
 #: What other modules take from here.
@@ -204,17 +206,15 @@ def _one(
     try:
         c, own, proxy = _resolve(c, bars)
         head |= {"proxy": f"proxy: {proxy.symbol} for {head['cell'][1]}"} if proxy else {}
-        held = bars(beside := next(one for one in LINES if one.symbol == MARKETS[c.line.venue]))
+        held = bars(beside := line_for(MARKETS[c.line.venue]))
         made = _made(c.strategy, shared.behind, bars)
+        months = {bar.day: bar.close for bar in bars(bills.RATE_LINE)}  #: rung 3 clears the bills
         pool = _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
         mine = cell.key(c, own).rung(ME)
-        days = sorted(
-            d for d in pounds if d <= c.end and (c.line.currency != "GBP" or pool.dollars)
-        )
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
         parts = [mine.code, mine.data, market, pool.data, f"{count}, family {len(pool.family)}"]
         parts += [f"capital {CAPITAL}", f"numpy {np.__version__}", tape.rule_code(c.strategy)]
-        parts += [f"{d} {pounds[d]}" for d in days] + [one.key.code + one.key.data for one in made]
+        parts += _rated(c, pounds, pool.dollars, months) + [o.key.code + o.key.data for o in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key
         head |= {"reproduction": [reproduce.said(one) for one in made]} if made else {}
@@ -228,7 +228,7 @@ def _one(
         folded = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
         look = None if first is None else pool.among(c)  #: L18, easing 1: among its family
         judged = verdict.judge(c, own, beside, held, pounds, count, made, folded, first, None, look)
-        done = _declared(judged, pool, c, own, pounds, made, found)
+        done = _declared(judged, pool, c, own, pounds, made, found, months)
         return head | {"key": key, "from": c.start.isoformat()} | done
     except FAILED as error:
         if was is not None and "error" in was and "key" not in was and not _due(was, now):

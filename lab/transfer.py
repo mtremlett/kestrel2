@@ -6,8 +6,9 @@ one fitted is the centre of a plateau (`lab/plateau.py`), never the best score, 
 peak: a line whose settings show no plateau fits nothing and sends nothing on. The fitted
 setting is then scored, by the first rung and the desk's costs, on every OTHER line, so a
 setting is judged where it was not chosen. A rule with no other setting than its published one
-(the five today, until R-GRID-1 gives more) has no grid to fit: it is scored as published, on
-every line, and is named so.
+(the five) has no grid to fit: it is scored as published, on every line, and is named so. Each
+daily catalogue row with settings is a family of the chain's grid (`rulebook.ranges`, its
+published value and a step either side), each setting the variant `rulebook.rule` resolves.
 
 The cells are run by the batch service into the sweep's own journals, so a stopped study
 resumes at the first cell not kept. Nothing is chosen by eye and nothing is promoted: the
@@ -22,7 +23,7 @@ import hashlib
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -35,17 +36,18 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rung, sweep
+from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rulebook, rung, sweep
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
+from lab.spec import Spec
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
-#: A strategy on a line, judged by the first rung; where it could not be judged, why in words.
-Score = Callable[[str, Line], Verdict | str]
+#: Strategies on one line, each judged by the first rung; where not judged, why in words.
+Score = Callable[[Sequence[str], Line], Mapping[str, Verdict | str]]
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,7 @@ class Row:
     t: Decimal | None
     answer: str | None  #: None where the cell could not be judged; REFUSED where sizing declined
     refusal: str | None = None  #: the desk's refusal (REFUSED), or why no answer (pattern 10)
+    tried: int = 1  #: the settings this one was picked from (its grid's size); 1 as published
 
 
 @dataclass(frozen=True)
@@ -81,42 +84,74 @@ class Study:
 
 
 def families() -> tuple[Family, ...]:
-    """Every rule the desk's engine can make, at the settings it has: the published one."""
+    """The desk's five at their published setting, then each daily catalogue row with settings:
+    its grid the chain's, each setting named the variant the book resolves."""
 
     def published(name: str) -> Callable[[Setting], str]:
         return lambda _setting: name
 
-    return tuple(Family(name, (), published(name)) for name in STRATEGIES)
+    def variant(row: Spec, keys: Sequence[tuple[str, str]]) -> Callable[[Setting], str]:
+        def named(setting: Setting) -> str:
+            at = ",".join(f"{p}.{k}={v}" for (p, k), v in zip(keys, setting, strict=True))
+            return f"{row.name}[{at}]"
+
+        return named
+
+    made = [Family(name, (), published(name)) for name in STRATEGIES]
+    book = rulebook.specs()
+    for name in rulebook.daily():
+        row = book.get(name)  # a row with an order rule is no chain grid: the book cannot name it
+        grid = rulebook.ranges(row) if row and not row.order and name not in STRATEGIES else {}
+        if grid:
+            made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
+    return tuple(made)
 
 
-def _row(family: Family, fitted: Line | None, setting: Setting, line: Line, score: Score) -> Row:
-    found = score(family.named(setting), line)
+def _row(
+    family: Family,
+    fitted: Line | None,
+    setting: Setting,
+    line: Line,
+    said: Mapping[Line, Mapping[str, Verdict | str]],
+    tried: int = 1,
+) -> Row:
+    found = said[line][family.named(setting)]
     on = f"{line.symbol} on {line.venue}"
     at = None if fitted is None else f"{fitted.symbol} on {fitted.venue}"
     if isinstance(found, str):
-        return Row(family.rule, at, setting, on, None, None, found)
+        return Row(family.rule, at, setting, on, None, None, found, tried)
     answer = "REFUSED" if found.refused else found.answer.name
-    return Row(family.rule, at, setting, on, found.t, answer, found.refusal)
+    return Row(family.rule, at, setting, on, found.t, answer, found.refusal, tried)
 
 
-def study(kinds: Sequence[Family], lines: Sequence[Line], score: Score) -> Study:
+def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Study:
     """Each rule's settings fitted on each line and scored on all the others; a rule with no
-    grid scored as published on every line."""
+    grid scored as published on every line. Each line is asked once, for every name at once."""
+    names = tuple(
+        dict.fromkeys(
+            family.named(s)
+            for family in kinds
+            for s in (product(*family.grid) if family.grid else [()])
+        )
+    )
+    said = {line: asking(names, line) for line in lines}
     rows: list[Row] = []
     fits = bare = 0
     for family in kinds:
         if not family.grid:
-            rows += [_row(family, None, (), line, score) for line in lines]
+            rows += [_row(family, None, (), line, said) for line in lines]
             continue
         for line in lines:
-            tried = {s: score(family.named(s), line) for s in product(*family.grid)}
-            surface = {s: v for s, v in tried.items() if isinstance(v, Verdict)}
+            grid = {s: said[line][family.named(s)] for s in product(*family.grid)}
+            surface = {s: v for s, v in grid.items() if isinstance(v, Verdict)}
             chosen = plateau.choose(family.grid, surface) if surface else None
             if chosen is None or not chosen.passed:
                 bare += 1
                 continue
             fits += 1
-            rows += [_row(family, line, chosen.setting, o, score) for o in lines if o != line]
+            rows += [
+                _row(family, line, chosen.setting, o, said, len(grid)) for o in lines if o != line
+            ]
     return Study(tuple(rows), fits, bare)
 
 
@@ -130,17 +165,22 @@ def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
 
     bars = sweep.reader(path)
 
-    def score(name: str, line: Line) -> Verdict | str:
+    def score(names: Sequence[str], line: Line) -> dict[str, Verdict | str]:
         try:
-            todo = Cell(name, line, ladder.START, ladder.END)
+            todo = [Cell(name, line, ladder.START, ladder.END) for name in names]
             sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
-            (outcome,) = batch.run([todo], bars, sweep.journal(kept, line))
-            if isinstance(outcome, Failed):
-                return f"the cell failed: {outcome.error}"
-            made = ladder_parts._made(name, behind, door)
-            return rung.judge(outcome, bars(line), settings, rates, made)
+            outcomes = batch.run(todo, bars, sweep.journal(kept, line))
+            held = bars(line)
+            said: dict[str, Verdict | str] = {}
+            for name, outcome in zip(names, outcomes, strict=True):
+                if isinstance(outcome, Failed):
+                    said[name] = f"the cell failed: {outcome.error}"
+                else:
+                    made = ladder_parts._made(name, behind, door)
+                    said[name] = rung.judge(outcome, held, settings, rates, made)
+            return said
         except ladder.FAILED as error:  # a line its bars or rates cannot judge: said, never guessed
-            return f"{type(error).__name__}: {error}"
+            return dict.fromkeys(names, f"{type(error).__name__}: {error}")
 
     return score
 
@@ -157,10 +197,13 @@ def counts(done: Study, lines: int) -> str:
 
 def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
     """The study as a page and as data, both labelled."""
-    table = ["| rule | fitted on | setting | scored on | t | answer |", "|---|---|---|---|---|---|"]
+    table = [
+        "| rule | fitted on | setting | tried | scored on | t | answer |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for r in done.rows:
         answer = f"{r.answer or 'NONE'}: {r.refusal}" if r.refusal else r.answer
-        cells = (r.rule, r.fitted or "as published", r.setting, r.line, r.t, answer)
+        cells = (r.rule, r.fitted or "as published", r.setting, r.tried, r.line, r.t, answer)
         table.append("| " + " | ".join(str(c) for c in cells) + " |")
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]
     rows = [

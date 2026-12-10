@@ -19,8 +19,12 @@ import pytest
 from desk.eponymous_clenow_momentum import score
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab.block_base import Block, Kind
-from lab.blocks import BLOCKS, SIZES, LogSlope, VolatilitySize
+from lab import fast
+from lab.block_base import DAYS_RANGE, Block, Kind
+from lab.block_oscillators import RsiReader, share_rsi
+from lab.block_stops import WALKED_STOPS
+from lab.blocks import BLOCKS, LogSlope
+from lab.spec import Spec
 
 
 def _fire(name: str, bars: list[tuple[int, int, int]], holding: bool = False, **params: int) -> str:
@@ -145,14 +149,13 @@ def test_block_fires_on_the_bars_its_definition_fixes(
 
 
 def test_every_block_has_its_kind_and_parameters_in_range() -> None:
-    spots = (*BLOCKS.values(), *SIZES.values())
-    assert {s.kind for s in spots} == set(Kind)
-    assert (
-        {s.kind for s in SIZES.values()}
-        == {Kind.SIZE}
-        == set(Kind) - {s.kind for s in BLOCKS.values()}
-    )
-    assert all(p.low < p.high for s in spots for p in s.params.values())
+    assert {s.kind for s in BLOCKS.values()} == set(Kind)
+    assert all(p.low < p.high for s in BLOCKS.values() for p in s.params.values())
+
+
+def test_every_blocks_days_are_the_one_days_range() -> None:
+    days = [p for s in BLOCKS.values() for p in s.params.values() if p == DAYS_RANGE]
+    assert days and all(p is DAYS_RANGE for p in days)
 
 
 def _ran(*steps: Callable[[], object]) -> int:
@@ -193,23 +196,6 @@ def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
     assert len(set(cost.values())) == 1, cost  # a bar's work does not grow with the window
 
 
-def test_the_sizing_block_sizes_by_the_desks_volatility_rule() -> None:
-    def size(n: int, closes: tuple[int, ...]) -> list[int]:
-        sizer, sized = VolatilitySize(n), []
-        for close in closes:
-            c = Decimal(close)
-            assert not sizer.see(Bar(date(2020, 1, 1), c, c, c, c, 1000), holding=False)
-            sized.append(sizer.shares(Decimal(1000)))
-        return sized
-
-    assert size(2, (100, 110, 99)) == [0, 0, 71]  # +10%, -10%: 1000 / (99 x 0.1414)
-    assert size(2, (50, 100, 110, 99)) == [0, 0, 14, 71]  # the oldest close drops out
-    with pytest.raises(ValueError, match="positive risk, price and volatility"):
-        size(2, (100, 100, 100))  # a line that never moved has no risk to size by
-    with pytest.raises(ValueError, match="two or more"):
-        VolatilitySize(1)
-
-
 def test_the_lab_takes_only_its_score_from_the_retiring_clenow_desk_module() -> None:
     """One door, so retiring the module (R-RUNNER-127) moves one class: the score's one home."""
     takes = {
@@ -240,3 +226,41 @@ def test_no_two_rungs_functions_share_one_body() -> None:
             if sum(1 for s in body for _ in ast.walk(s)) >= 10:
                 key = "".join(ast.dump(s, annotate_fields=False) for s in body)
                 assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name
+
+
+def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
+    """A row names `highest_high` and `fixed_stop` (3 per cent): bought on the close of 12, its
+    stop is 11.64; a close of 11.7 holds and a close of 11.64 sells, by the desk and the fast
+    engine alike (rungs-stops-in-blocks)."""
+    assert {name: BLOCKS[name] for name in WALKED_STOPS} == WALKED_STOPS
+    bars = [[11, 9, 10]] * 3 + [[13, 11, 12], [12, 11, "11.7"], [12, 11, "11.64"]]
+    spec = Spec.parse(
+        {
+            "name": "his fixed stop",
+            **{"entry": "highest_high", "exit": "no_exit", "stop": "fixed_stop"},
+            "filter": "no_filter",
+            "params": {"entry": {"n": 3}, "exit": {}, "stop": {"pct": 3}, "filter": {}},
+            "source": "his backtest spec, 29 Nov",
+            "cases": [{"bars": bars, "wants": [0, 0, 0, 1, 1, 0]}],
+        }
+    )
+    case = [
+        Bar(date(2020, 1, 1) + timedelta(n), c, h, lo, c, 1000)
+        for n, (h, lo, c) in enumerate(spec.cases[0].bars)
+    ]
+    assert fast.held(spec, fast.Shared(case)).tolist() == list(map(bool, spec.cases[0].wants))
+
+
+def test_an_rsi_rows_entry_and_exit_read_one_rsi() -> None:
+    """An RSI row's entry `rsi_under` and exit `rsi_over` of one `n` share one RSI, worked once a
+    bar (rungs-rsi-under-one-rsi): closes 10, 11, 10 give exactly 50, neither under nor over it,
+    and a 9 then Wilder's 25, under it."""
+    entry, leave = BLOCKS["rsi_under"].make(n=2, pct=50), BLOCKS["rsi_over"].make(n=2, pct=50)
+    share_rsi((entry, leave))
+    assert isinstance(entry, RsiReader) and isinstance(leave, RsiReader)
+    assert entry.rsi is leave.rsi
+    fired = ""
+    for n, c in enumerate(map(Decimal, (10, 11, 10, 9))):
+        bar = Bar(date(2020, 1, 1) + timedelta(n), c, c, c, c, 1000)
+        fired += f"{entry.see(bar, False):d}{leave.see(bar, True):d}"
+    assert fired == "00000010"

@@ -229,38 +229,46 @@ def _differ(kept: list[Bar], held: list[Bar]) -> str:
     return f"{far} of {len(pairs)} days held differ"
 
 
+def held(path: Path, line: Line, span: str, source: Source) -> bool:
+    """The line already holds bars of this span from this source: a second run reads nothing."""
+    try:
+        return source in bars.sources(path, line, span)
+    except LookupError:
+        return False  # the store never held a bar of the line's span: the first run
+
+
 def one(line: Line, old: Path, path: Path, day: date) -> str:
     """A line's old daily rows into the store at path, ready to trade on day, and one line
     saying what came of them; the store's checks may refuse it, and nothing is kept."""
     source, read = form(old)
+    if held(path, line, bars.DAILY, source):
+        return f"{line.symbol}: already in"
     try:
-        if source in bars.sources(path, line, bars.DAILY):
-            return f"{line.symbol}: already in"
-        held = list(bars.daily(path, line))
+        have_days = list(bars.daily(path, line))
     except LookupError:
-        held = []
+        have_days = []
     mine = read(line, old)
     if not mine:
         raise ValueError(f"{line.symbol}: the old store holds no daily row of it")
-    scaled = _scaled(line, mine, held)
-    ready = day if held else scaled[-1].day + timedelta(1)
-    kept, _, parked = store.judge(line, held, ready, shelf=scaled)
+    scaled = _scaled(line, mine, have_days)
+    ready = day if have_days else scaled[-1].day + timedelta(1)
+    kept, _, parked = store.judge(line, have_days, ready, shelf=scaled)
     if parked:
         raise ValueError(f"{line.symbol}: the one store would park it: {parked.reason}")
-    have = {bar.day for bar in held}
+    have = {bar.day for bar in have_days}
     with bars.writing(path, source) as round_:
         filled = round_.days(line, [bar for bar in kept if bar.day not in have])
-    return f"{line.symbol}: {filled} days filled from {kept[0].day}; {_differ(scaled, held)}"
+    return f"{line.symbol}: {filled} days filled from {kept[0].day}; {_differ(scaled, have_days)}"
 
 
-def main(old: Path, path: Path, lines: list[Line], day: date) -> str:
-    """Every line's old daily rows in turn, each its own round; one refused is said and the rest
-    go on. Every line's fate is written as it is known, and all of it is returned."""
+def main(old: Path, path: Path, lines: list[Line], doing: Callable[[Line, Path, Path], str]) -> str:
+    """Every line's old bars in turn by `doing`, each its own round; one refused is said and the
+    rest go on. Every line's fate is written as it is known, and all of it is returned."""
     said = []
     for line in lines:
         try:
-            said.append(one(line, old, path, day))
-        except (ValueError, sqlite3.Error) as reason:
+            said.append(doing(line, old, path))
+        except (ValueError, LookupError, sqlite3.Error) as reason:
             said.append(f"{line.symbol}: refused: {reason}")
         sys.stdout.write(said[-1] + "\n")
     return "\n".join(said)
@@ -282,6 +290,6 @@ if __name__ == "__main__":
         OLDS = [p for p in FOUND if p.suffix == ".db" or _daily(p)]
         OLDS or sys.exit("headstart_days: the register tags no daily store IMPORT")
         for OLD in sorted(OLDS, key=lambda p: p.suffix != ".db"):  # the database first
-            main(OLD, DATA / bars.LIVE, order(), datetime.now(UTC).date())
+            main(OLD, DATA / bars.LIVE, order(), partial(one, day=datetime.now(UTC).date()))
     except (OSError, ValueError, sqlite3.Error, bars.NoRound) as reason:
         sys.exit(f"headstart_days: {type(reason).__name__}: {reason}")

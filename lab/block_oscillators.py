@@ -8,8 +8,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Iterable, Mapping
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, ROUND_CEILING, Context, Decimal, Inexact, Rounded
-from fractions import Fraction
-from functools import partial
+from functools import cmp_to_key, partial
 
 from desk.store import Bar
 from desk.strategy import ZERO
@@ -104,6 +103,18 @@ _EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN, traps=[Inexact, Ro
 #: The RSI's held digits (rounded to nearest), and its doubt's (rounded up, so never short).
 _RSI_DIGITS = Context(prec=40, Emax=MAX_EMAX, Emin=MIN_EMIN)
 _UP = Context(prec=4, rounding=ROUND_CEILING, Emax=MAX_EMAX, Emin=MIN_EMIN)
+_SHOW = Context(prec=6)
+_HUNDRED, _ONE = Decimal(100), Decimal(1)
+#: A number held exactly as a numerator over a positive denominator, never divided.
+Ratio = tuple[Decimal, Decimal]
+
+
+def _order(x: Ratio, y: Ratio) -> int:
+    """-1, 0 or 1 as `x` is under, on or over `y`: cross-multiplied, exactly."""
+    return int(_EXACT.compare(_EXACT.multiply(x[0], y[1]), _EXACT.multiply(y[0], x[1])))
+
+
+_BY_SIZE = cmp_to_key(_order)
 
 
 class Unsure(ArithmeticError):
@@ -150,17 +161,16 @@ class RsiValue:
         """Whether the RSI is at or under `pct`."""
         return self.side(pct) <= 0
 
-    def bounds(self) -> tuple[Fraction, Fraction]:
-        """The least and the most the RSI can be, exactly: one number while it is exact."""
+    def bounds(self) -> tuple[Ratio, Ratio]:
+        """The least and the most the RSI can be, each an exact ratio: one number while it is
+        exact. Its loss is never 0, so the least's denominator never is."""
         if not self.loss:
-            return Fraction(100), Fraction(100)
-        gain, loss, gain_doubt, loss_doubt = map(
-            Fraction, (self.gain, self.loss, self.gain_doubt, self.loss_doubt)
-        )
-        least, most = max(gain - gain_doubt, Fraction(0)), gain + gain_doubt
-        lost, kept = loss + loss_doubt, max(loss - loss_doubt, Fraction(0))
-        low = 100 * least / (least + lost) if least else Fraction(0)
-        return low, 100 * most / (most + kept) if kept else Fraction(100)
+            return (_HUNDRED, _ONE), (_HUNDRED, _ONE)
+        add, sub = _EXACT.add, _EXACT.subtract
+        least, most = max(sub(self.gain, self.gain_doubt), ZERO), add(self.gain, self.gain_doubt)
+        lost, kept = add(self.loss, self.loss_doubt), max(sub(self.loss, self.loss_doubt), ZERO)
+        low = (_EXACT.multiply(least, 100), add(least, lost))
+        return low, (_EXACT.multiply(most, 100), add(most, kept)) if kept else (_HUNDRED, _ONE)
 
 
 class _Rsi:
@@ -255,6 +265,8 @@ class RsiOver(RsiReader):
     """Fires while Wilder's `n`-bar RSI of the close, this bar's included, is over `pct`; with
     no loss yet it is 100, and an RSI of exactly `pct` is not over (`RsiUnder`'s mirror)."""
 
+    _SIDE = 1  #: the side of `pct` the RSI fires on (`RsiValue.side`)
+
     def __init__(self, n: int, pct: int) -> None:
         super().__init__(n)
         self._pct = pct
@@ -262,7 +274,15 @@ class RsiOver(RsiReader):
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
         value = self.rsi.read(bar)
-        return value is not None and value > self._pct
+        return value is not None and value.side(self._pct) == self._SIDE
+
+
+class RsiUnder(RsiOver):
+    """Fires while the RSI is under `pct`: `RsiOver`'s mirror on the same shared RSI, so an RSI
+    row's entry and exit work it once a bar; exactly `pct` is not under, and a level its held
+    digits cannot call is `Unsure`, never guessed."""
+
+    _SIDE = -1
 
 
 class StochRsi(RsiReader):
@@ -275,7 +295,7 @@ class StochRsi(RsiReader):
     def __init__(self, n: int, pct: int, over: bool) -> None:
         super().__init__(n)
         self._pct, self._over = pct, over
-        self._values: deque[tuple[Fraction, Fraction, int]] = deque(maxlen=n)
+        self._values: deque[tuple[Ratio, Ratio, int]] = deque(maxlen=n)
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
@@ -288,15 +308,22 @@ class StochRsi(RsiReader):
             or len({m for _, _, m in self._values}) == 1
         ):
             return False  # not yet full, or one RSI throughout: its gap is exactly 0
-        lows, highs, pct = [v[0] for v in self._values], [v[1] for v in self._values], self._pct
-        #: 100 RSI - (100 - pct) lowest - pct highest, at its least and its most
-        least = 100 * lows[-1] - (100 - pct) * min(highs) - pct * max(highs)
-        most = 100 * highs[-1] - (100 - pct) * min(lows) - pct * max(lows)
-        if (most <= 0) if self._over else (least >= 0):
+        lows, highs = [v[0] for v in self._values], [v[1] for v in self._values]
+        least = self._gap(lows[-1], min(highs, key=_BY_SIZE), max(highs, key=_BY_SIZE))
+        most = self._gap(highs[-1], min(lows, key=_BY_SIZE), max(lows, key=_BY_SIZE))
+        if (most[0] <= 0) if self._over else (least[0] >= 0):
             return False
-        if (least > 0) if self._over else (most < 0):  # a gap off 0 has a spread
+        if (least[0] > 0) if self._over else (most[0] < 0):  # a gap off 0 has a spread
             return True
-        raise Unsure(f"a Stoch RSI between {float(least)} and {float(most)} of {pct}")
+        shown = (_SHOW.divide(*least), _SHOW.divide(*most))
+        raise Unsure(f"a Stoch RSI between {shown[0]} and {shown[1]} of {self._pct}")
+
+    def _gap(self, rsi: Ratio, lowest: Ratio, highest: Ratio) -> Ratio:
+        """100 RSI - (100 - pct) lowest - pct highest, one ratio over the three's denominators."""
+        (a, b), (c, d), (e, f), pct, mul = rsi, lowest, highest, self._pct, _EXACT.multiply
+        bd, sub = mul(b, d), _EXACT.subtract
+        top = sub(mul(mul(a, 100), mul(d, f)), mul(mul(c, 100 - pct), mul(b, f)))
+        return sub(top, mul(mul(e, pct), bd)), mul(bd, f)
 
 
 class Mfi(Block):
@@ -336,6 +363,7 @@ OSCILLATOR_BLOCKS: Mapping[str, Spot] = {
     "cci_cross_over": Spot(Kind.ENTRY, CciCrossOver, {"n": DAYS_RANGE, "level": _LEVEL}),
     "zscore_under": Spot(Kind.ENTRY, partial(ZScore, over=False), {"n": DAYS_RANGE, "z": _Z}),
     "zscore_over": Spot(Kind.EXIT, partial(ZScore, over=True), {"n": DAYS_RANGE, "z": _Z}),
+    "rsi_under": Spot(Kind.ENTRY, RsiUnder, {"n": DAYS_RANGE, "pct": _UNDER}),
     "rsi_over": Spot(Kind.EXIT, RsiOver, {"n": DAYS_RANGE, "pct": _OVER}),
     "stoch_rsi_under": Spot(
         Kind.ENTRY, partial(StochRsi, over=False), {"n": DAYS_RANGE, "pct": _UNDER}

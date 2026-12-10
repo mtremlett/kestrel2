@@ -2,10 +2,10 @@
 shown every bar after its close, answering whether it fires. The indicators are the desk's
 own proven parts (`desk.strategy`'s windows, held to the published tables), never copied.
 
-Five kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
+Four kinds: an ENTRY fires when the rule should buy; an EXIT when it should sell; a STOP when
 a held position has lost too much; a FILTER allows or forbids a buy. A block compares the bar
 with what it saw BEFORE it, then takes it in. One not yet fed enough bars does not fire (a
-filter then forbids). A SIZE block never fires: it says how many shares a buy takes.
+filter then forbids). No block sizes a trade: the desk's sizer (`desk.orders.size`) does.
 """
 
 from __future__ import annotations
@@ -14,11 +14,9 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
-from itertools import pairwise
 
-from desk.risk import shares_for_risk, volatility
 from desk.store import Bar
-from desk.strategy import ZERO, _Wilder, _Window, rsi
+from desk.strategy import ZERO, _Window
 from lab.block_bands import (
     CloseOverBandAfterSqueeze,
     CloseOverEmas,
@@ -27,7 +25,7 @@ from lab.block_bands import (
     PercentBUnderRun,
     TrendTemplate,
 )
-from lab.block_base import Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
 from lab.block_daily import OverDailyEma
@@ -39,6 +37,7 @@ from lab.block_months import (
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_sequential import BuyCountdown, SellSetup
+from lab.block_stops import WALKED_STOPS
 from lab.block_swing import TurtleSoup, UnderEntryLow
 from lab.block_trend import table as _trend
 from lab.block_vwap import table as _vwap
@@ -274,24 +273,6 @@ class _Keltner(Block):
         return close > typical + width if self._upper else close < typical - width
 
 
-class RsiUnder(Block):
-    """Fires when Wilder's `n`-bar RSI of the close, this bar's included, is under `pct`; with
-    no loss in the window it is 100, and an RSI of exactly `pct` is not under."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        self._gain, self._loss, self._under = _Wilder(n), _Wilder(n), Decimal(pct)
-        self._last: Decimal | None = None
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
-        last, self._last = self._last, bar.close
-        if last is None:
-            return False
-        gain = self._gain.add(max(bar.close - last, ZERO))
-        loss = self._loss.add(max(last - bar.close, ZERO))
-        return gain is not None and loss is not None and rsi(gain, loss) < self._under
-
-
 class CloseUnderCloseAgo(Block):
     """Fires on a close under the close `n` bars before: a loser of the last `n` sessions."""
 
@@ -350,32 +331,6 @@ class Never(Block):
         return False
 
 
-class VolatilitySize(Block):
-    """The SIZING block: shares whose one-day typical move is the pounds of risk allowed, the
-    move read from the last n close-to-close returns. The desk's own rule (`desk.risk`), never
-    a copy, so the lab sizes as the desk will: before n returns are seen it sizes nothing, and a
-    window that never moved has no risk to size by, so it refuses (ValueError), as the desk does.
-    Shown bars through the one block interface, so the registry can hold it; it never fires."""
-
-    def __init__(self, n: int) -> None:
-        if n < 2:
-            raise ValueError(f"volatility sizing needs a window of two or more returns, got {n}")
-        self.n, self.closes = n, deque[Decimal](maxlen=n + 1)
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Takes in the next bar's close; a sizer never fires."""
-        self.closes.append(bar.close)
-        return False
-
-    def shares(self, risk: Decimal) -> int:
-        """Shares to buy at the last close for this much risk; 0 until n returns are seen."""
-        if len(self.closes) <= self.n:
-            return 0
-        moves = tuple(float(b / a - 1) for a, b in pairwise(self.closes))
-        return shares_for_risk(risk, self.closes[-1], volatility(moves))
-
-
-_DAYS = Param(int, 2, 400)
 _PCT = Param(int, 1, 50)
 _AGO = Param(int, 1, 50)
 _HEAVY = Param(int, 101, 500)
@@ -383,62 +338,61 @@ _LOW, _HIGH = Param(int, 1, 49), Param(int, 51, 99)
 _DEVS = Param(Decimal, 1, 4)  #: a band's deviations wide: Bollinger's 2, his 1.5 to 2.5
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
-    "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": _DAYS}),
-    "highest_high_on_volume": Spot(Kind.ENTRY, HighestHighOnVolume, {"n": _DAYS, "pct": _HEAVY}),
+    "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": DAYS_RANGE}),
+    "highest_high_on_volume": Spot(
+        Kind.ENTRY, HighestHighOnVolume, {"n": DAYS_RANGE, "pct": _HEAVY}
+    ),
     "close_over_band_after_squeeze": Spot(
-        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": _DAYS, "look": _DAYS, "k": _DEVS}
+        Kind.ENTRY, CloseOverBandAfterSqueeze, {"n": DAYS_RANGE, "look": DAYS_RANGE, "k": _DEVS}
     ),
     "close_over_rising_average": Spot(
-        Kind.ENTRY, CloseOverRisingAverage, {"n": _DAYS, "ago": _AGO}
+        Kind.ENTRY, CloseOverRisingAverage, {"n": DAYS_RANGE, "ago": _AGO}
     ),
-    "lower_run": Spot(Kind.ENTRY, LowerRun, {"n": _DAYS}),
-    "month_end_over_average": Spot(Kind.ENTRY, MonthEndOverAverage, {"n": _DAYS}),
-    "month_end_not_over_average": Spot(Kind.EXIT, MonthEndNotOverAverage, {"n": _DAYS}),
+    "lower_run": Spot(Kind.ENTRY, LowerRun, {"n": DAYS_RANGE}),
+    "month_end_over_average": Spot(Kind.ENTRY, MonthEndOverAverage, {"n": DAYS_RANGE}),
+    "month_end_not_over_average": Spot(Kind.EXIT, MonthEndNotOverAverage, {"n": DAYS_RANGE}),
     "month_end_over_ago": Spot(Kind.ENTRY, MonthEndOverAgo, {"n": _AGO}),
     "month_end_not_over_ago": Spot(Kind.EXIT, MonthEndNotOverAgo, {"n": _AGO}),
-    "close_at_range_low": Spot(Kind.ENTRY, CloseAtRangeLow, {"n": _DAYS}),
-    "close_lowest_of": Spot(Kind.ENTRY, CloseLowestOf, {"n": _DAYS}),
-    "close_highest_of": Spot(Kind.EXIT, CloseHighestOf, {"n": _DAYS}),
-    "close_over_keltner_band": Spot(Kind.ENTRY, partial(_Keltner, upper=True), {"n": _DAYS}),
-    "close_under_keltner_band": Spot(Kind.EXIT, partial(_Keltner, upper=False), {"n": _DAYS}),
+    "close_at_range_low": Spot(Kind.ENTRY, CloseAtRangeLow, {"n": DAYS_RANGE}),
+    "close_lowest_of": Spot(Kind.ENTRY, CloseLowestOf, {"n": DAYS_RANGE}),
+    "close_highest_of": Spot(Kind.EXIT, CloseHighestOf, {"n": DAYS_RANGE}),
+    "close_over_keltner_band": Spot(Kind.ENTRY, partial(_Keltner, upper=True), {"n": DAYS_RANGE}),
+    "close_under_keltner_band": Spot(Kind.EXIT, partial(_Keltner, upper=False), {"n": DAYS_RANGE}),
     "percent_b_under_run": Spot(
-        Kind.ENTRY, PercentBUnderRun, {"n": _DAYS, "pct": _LOW, "run": _AGO}
+        Kind.ENTRY, PercentBUnderRun, {"n": DAYS_RANGE, "pct": _LOW, "run": _AGO}
     ),
-    "percent_b_over": Spot(Kind.EXIT, PercentBOver, {"n": _DAYS, "pct": _HIGH}),
-    "rsi_under": Spot(Kind.ENTRY, RsiUnder, {"n": _DAYS, "pct": _PCT}),
-    "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": _DAYS}),
-    "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": _DAYS}),
-    "close_near_range_low": Spot(Kind.ENTRY, CloseNearRangeLow, {"n": _DAYS, "pct": _PCT}),
-    "close_near_range_high": Spot(Kind.EXIT, CloseNearRangeHigh, {"n": _DAYS, "pct": _PCT}),
-    "close_over_average": Spot(Kind.EXIT, CloseAboveAverage, {"n": _DAYS}),
-    "ratio_over_average": Spot(Kind.ENTRY, CloseAboveAverage, {"n": _DAYS}),  #: on ratio bars
-    "rising_score": Spot(Kind.ENTRY, RisingScore, {"n": _DAYS, "pct": _PCT}),
-    "big_move": Spot(Kind.STOP, BigMove, {"n": _DAYS, "pct": _PCT}),
-    "close_at_or_under_average": Spot(Kind.EXIT, CloseAtOrBelowAverage, {"n": _DAYS}),
-    "lowest_low": Spot(Kind.EXIT, LowestLow, {"n": _DAYS}),
-    "close_below_average": Spot(Kind.EXIT, CloseBelowAverage, {"n": _DAYS}),
+    "percent_b_over": Spot(Kind.EXIT, PercentBOver, {"n": DAYS_RANGE, "pct": _HIGH}),
+    "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": DAYS_RANGE}),
+    "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": DAYS_RANGE}),
+    "close_near_range_low": Spot(Kind.ENTRY, CloseNearRangeLow, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_near_range_high": Spot(Kind.EXIT, CloseNearRangeHigh, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_over_average": Spot(Kind.EXIT, CloseAboveAverage, {"n": DAYS_RANGE}),
+    "ratio_over_average": Spot(Kind.ENTRY, CloseAboveAverage, {"n": DAYS_RANGE}),  #: on ratio bars
+    "rising_score": Spot(Kind.ENTRY, RisingScore, {"n": DAYS_RANGE, "pct": _PCT}),
+    "big_move": Spot(Kind.STOP, BigMove, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_at_or_under_average": Spot(Kind.EXIT, CloseAtOrBelowAverage, {"n": DAYS_RANGE}),
+    "lowest_low": Spot(Kind.EXIT, LowestLow, {"n": DAYS_RANGE}),
+    "close_below_average": Spot(Kind.EXIT, CloseBelowAverage, {"n": DAYS_RANGE}),
     "trailing_stop": Spot(Kind.STOP, TrailingStop, {"pct": Param(Decimal, 1, 50)}),
-    "time_stop": Spot(Kind.STOP, TimeStop, {"n": _DAYS}),
+    "time_stop": Spot(Kind.STOP, TimeStop, {"n": DAYS_RANGE}),
     "no_exit": Spot(Kind.EXIT, Never, {}),
     "no_stop": Spot(Kind.STOP, Never, {}),
-    "close_above_average": Spot(Kind.FILTER, CloseAboveAverage, {"n": _DAYS}),
-    "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": _DAYS}),  #: an hourly row's day
-    "close_over_emas": Spot(Kind.FILTER, CloseOverEmas, {"n": _DAYS, "slow": _DAYS}),
-    "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": _DAYS}),
-    "turtle_soup": Spot(Kind.ENTRY, TurtleSoup, {"n": _DAYS, "gap": _AGO}),
+    "close_above_average": Spot(Kind.FILTER, CloseAboveAverage, {"n": DAYS_RANGE}),
+    "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": DAYS_RANGE}),  #: an hourly row's day
+    "close_over_emas": Spot(Kind.FILTER, CloseOverEmas, {"n": DAYS_RANGE, "slow": DAYS_RANGE}),
+    "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": DAYS_RANGE}),
+    "turtle_soup": Spot(Kind.ENTRY, TurtleSoup, {"n": DAYS_RANGE, "gap": _AGO}),
     "under_entry_low": Spot(Kind.STOP, UnderEntryLow, {}),
-    "td_buy_countdown": Spot(Kind.ENTRY, BuyCountdown, {"n": _DAYS}),
-    "td_sell_setup": Spot(Kind.EXIT, SellSetup, {"n": _DAYS}),
+    "td_buy_countdown": Spot(Kind.ENTRY, BuyCountdown, {"n": DAYS_RANGE}),
+    "td_sell_setup": Spot(Kind.EXIT, SellSetup, {"n": DAYS_RANGE}),
     "breadth_thrust": Spot(Kind.ENTRY, BreadthThrust, {}),  #: on ratio bars
-    "darvas_box": Spot(Kind.ENTRY, DarvasBreakout, {"n": _DAYS}),
-    "darvas_stop": Spot(Kind.STOP, DarvasStop, {"n": _DAYS}),
+    "darvas_box": Spot(Kind.ENTRY, DarvasBreakout, {"n": DAYS_RANGE}),
+    "darvas_stop": Spot(Kind.STOP, DarvasStop, {"n": DAYS_RANGE}),
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
-    **_vwap(_DAYS),  #: the VWAP family, its own table in lab.block_vwap
+    **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
-    **_trend(_DAYS, _PCT),  #: the trend family, its own table in lab.block_trend
+    **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
+    **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
 }
-#: The one list of SIZE blocks by name, apart from BLOCKS: a sizer never fires, so it has no
-#: firing for the fast engine to match (`lab.fast`) and no place among the four that decide.
-SIZES: Mapping[str, Spot] = {"volatility_size": Spot(Kind.SIZE, VolatilitySize, {"n": _DAYS})}

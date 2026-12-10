@@ -15,7 +15,7 @@ universe, through the very same tests. It is labelled `generic`, the others `tic
 it is generic only if the setting passes the first rung on at least LEAST_LINES lines: a setting
 that wins on one line only is ticker-specific, however well the pool reads.
 
-`surfaces` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
+`laid` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
 pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
 named, never a quiet hole.
 
@@ -27,6 +27,7 @@ out-of-sample t side by side, and every line refused with its reason.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
@@ -35,7 +36,7 @@ from typing import Any
 
 from desk.lines import Line
 from lab import basket, batch, deflated, luck, plateau, variants
-from lab.cell import Cell, Key, Record
+from lab.cell import Cell, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
 from lab.rung import Answer, Verdict
@@ -92,18 +93,6 @@ def outcomes(journal: Path) -> Outcomes:
     return {tuple(row["cell"]): row for row in batch.rows(journal)}
 
 
-def surfaces(
-    journal: Callable[[Line], Path],
-    cells: Mapping[Line, Sequence[Cell]],
-    book: Mapping[str, Spec],
-    judge: Judge,
-) -> Surfaces:
-    """A pass's journals (`sweep.journal` under `trawl.home`; never imported, as `lab.sweep`
-    reaches this module through the ladder's sets) read for its plan's cells by line
-    (`trawl.Plan.cells`), each journal once (`laid`)."""
-    return laid(lambda line: outcomes(journal(line)), cells, book, judge)
-
-
 def laid(
     read: Callable[[Line], Outcomes],
     cells: Mapping[Line, Sequence[Cell]],
@@ -128,7 +117,7 @@ def laid(
             if "error" in found:
                 failed.append(f"{todo.strategy} on {on}: {found['error']}")
                 continue
-            kept_as = Record(Key(todo, found["code"], found["data"]), *batch._load(found))
+            kept_as = batch.record(todo, found)
             tried.setdefault((row, on), {})[setting] = judge(kept_as)
     return Surfaces(tried, tuple(failed))
 
@@ -140,9 +129,18 @@ def judge(
 
     Every setting tried is a trial, so a family count below the settings in hand is refused.
     """
-    verdict = plateau.choose(grid, tried).verdict
-    line = f"{verdict.key.cell.line.symbol}.{verdict.key.cell.line.venue}"
-    return _judged(row, line, grid, tried, trials, walk, rerun, TICKER)
+    centre = plateau.choose(grid, tried)
+    cell_line = centre.verdict.key.cell.line
+    return _judged(
+        row,
+        f"{cell_line.symbol}.{cell_line.venue}",
+        centre,
+        len(tried),
+        trials,
+        walk,
+        rerun,
+        TICKER,
+    )
 
 
 def generic(
@@ -160,7 +158,8 @@ def generic(
     named = sorted(by_line)
     settings = {s for tried in by_line.values() for s in tried}
     pooled = {s: basket.pool([by_line[n][s] for n in named if s in by_line[n]]) for s in settings}
-    out = _judged(row, ALL, grid, pooled, trials, walk, rerun, GENERIC)
+    centre = plateau.choose(grid, pooled)
+    out = _judged(row, ALL, centre, len(pooled), trials, walk, rerun, GENERIC)
     if not isinstance(out, Winner):
         return out
     wins = [
@@ -176,17 +175,16 @@ def generic(
 def _judged(
     row: str,
     line: str,
-    grid: Grid,
-    tried: Mapping[Setting, Verdict],
+    centre: plateau.Chosen,
+    settings: int,
     trials: int,
     walk: Walk,
     rerun: Rerun,
     kind: str,
 ) -> Winner | Refused:
-    """The plateau's centre of one surface, put through every test after costs."""
-    if trials < len(tried):
-        raise ValueError(f"row {row}: {trials} trials for {len(tried)} settings tried")
-    centre = plateau.choose(grid, tried)
+    """The plateau's centre of one surface (chosen once by the caller), put through every test."""
+    if trials < settings:
+        raise ValueError(f"row {row}: {trials} trials for {settings} settings tried")
     verdict = centre.verdict
     if not centre.passed:
         return Refused(line, row, f"no plateau: the deepest setting is {centre.depth} deep", kind)
@@ -212,8 +210,9 @@ def _judged(
 def write(path: Path, board: list[Winner | Refused]) -> None:
     """The board as the ladder reads it: `winners` and `refused`, each line once."""
     lines = [f"{one.line}/{one.row}" for one in board]
-    if len(set(lines)) != len(lines):
-        raise ValueError(f"a line and row twice on one board: {sorted(lines)[:3]}...")
+    doubled = sorted(pair for pair, times in Counter(lines).items() if times > 1)
+    if doubled:
+        raise ValueError(f"a line and row twice on one board: {doubled}")
     rows: dict[str, list[dict[str, object]]] = {"winners": [], "refused": []}
     for one in board:
         rows["winners" if isinstance(one, Winner) else "refused"].append(asdict(one))
