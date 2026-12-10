@@ -2417,6 +2417,32 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
       Model: haiku.
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
+- [ ] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
+      `cell.code_version` (lab/cell.py) hashes the files a module reaches and the root's `requirements.txt`, but not the
+      interpreter, so a new Python reuses every kept cell as if nothing changed. Root: the digest takes `sys.version`
+      beside the pins, once a call. Every kept cell is run again once when this lands. Gate, written first: with
+      `sys.version` monkeypatched to another string, `code_version(tmp_path)` changes. Model: haiku.
+      {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
+- [ ] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
+      `chain.report` (lab/chain.py) writes `<tag>-chain.json` and `.md` with the set, the status and the trial count, but
+      not the code that made them, so a chain made by old code is read as today's. `transfer.dated` already stamps its
+      study. Root: the json carries `"code": cell.code_version(module="lab.chain")` and the page's head line names it.
+      Gate, written first: a report in a tmp home writes a json whose `code` is that version, and the page names it.
+      Model: haiku.
+      {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
+- [ ] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
+      `trawl_board.write` (lab/trawl_board.py) writes `winners` and `refused` only, so set TRAWL
+      (`lab/ladder_set_trawl.py`, which reads `winners` alone) cannot tell a board made by other code from today's.
+      Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
+      reads back with `code` equal to `cell.LOADED`, and its winners are unchanged. Model: haiku.
+      {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
+- [ ] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
+      `trawl.board` (lab/trawl.py) asks `unproven` once a row and gives each line's row that refusal, but the row's
+      `generic` is still built from no surfaces and refused "under 2 lines with a whole surface: 0", hiding the
+      real reason. Root: `generic` takes the row's refusal and, when it has one, refuses the ALL row with
+      "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
+      `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
+      {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
 
 ### The rungs lane's book
 
