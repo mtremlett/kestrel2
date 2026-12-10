@@ -704,7 +704,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
-- [ ] **The zoo stands down from the desk's paper account, its shares sold once through the gate** (his ruling Thu 10 Dec,
+- [x] **The zoo stands down from the desk's paper account, its shares sold once through the gate** (his ruling Thu 10 Dec,
       'Yes, build it': the zoo shared the desk's book and broke scene 6 live on 7, 8 and 9 Dec, VHYG, MSTR and NVDA, so no
       day counted). With the zoo's switch off, the desk's next step sells every share the zoo still holds, once, through
       the pre-trade gate, its stops cancelled with it, and the zoo's book reads flat; a step after that sends nothing for
