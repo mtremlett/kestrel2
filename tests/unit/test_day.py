@@ -363,10 +363,12 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         Decimal("0.00"),
         Decimal("-39.80"),
         Decimal("0.00"),
+        Decimal("0.00"),
         Decimal("11271.00"),
         Decimal("0.00"),
+        Decimal("0.00"),
         True,
-    )  #: the currency and the interest, beside the profit; the desk's own is all of it, the zoo's 0
+    )  #: the currency and the interest, beside the profit; the desk's own is all of it, the rest 0
     with pytest.raises(ValueError, match="the day is over"):  #: the ledger has later fills
         day.run(tmp_path, MARKET, broker, capital, DAYS[19], {"GBP": Decimal(1)})
     assert len(broker.submitted()) == 5, "orders sent on old decisions, for a day that is over"
@@ -380,6 +382,8 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         Decimal("0.00"),
         Decimal("1.06"),
         Decimal("-264.20"),
+        Decimal("0.00"),
+        Decimal("0.00"),
         Decimal("0.00"),
         Decimal("0.00"),
         Decimal("0.00"),

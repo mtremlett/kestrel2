@@ -1,13 +1,14 @@
 """day money: the day's worth, heat, currency split and idle interest are priced at the rate the
 caller hands them, the one door for the pound, never a rates file each reads for itself."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day_money, venues
 from desk.broker import Fill, Pretend
-from desk.day import Record, publish, records
+from desk.day import HEADER, RECORDS, Record, _row, publish, records
 from desk.lines import YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
 from desk.store import Bar
@@ -116,3 +117,33 @@ def test_the_currency_split_with_a_held_line_owed_its_close_is_withheld_never_pr
     #: 10 shares at the day's 12, the dollar up 0.2 in pounds since the buy: 24, no trip closed
     split = day_money.fx_split(tmp_path, {line: bars}, DAYS[3], _rate)
     assert split == (Decimal(0), Decimal(0), Decimal(24))
+
+
+def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
+    tmp_path: Path,
+) -> None:
+    """R-MONEY-87: U, the desk's, and V, an INCUBATE rule's, each 10 bought at 10 and closing 11
+    the next day: V's day is its own (inc), never the desk's (own); a file kept before inc reads."""
+    on, one = venues.sessions("LSE", date(2025, 1, 3), date(2025, 1, 8)), Decimal(1)
+    u, v = Line("U", "LSE", "GBP", 1), Line("V", "LSE", "GBP", 1)
+    bars = tuple(
+        Bar(d, p, p, p, p, 10**7)
+        for d, p in zip(on, map(Decimal, ("9", "10", "11", "12")), strict=True)
+    )
+    archive, broker = {u: bars, v: bars, YARDSTICK: bars}, Pretend({u: bars, v: bars}, {})
+    for d in on:
+        book.record_rates(tmp_path, d, {"GBP": one})
+    broker.open(on[1])
+    for i, line in (("a-bb", u), ("a-inc_bb", v)):
+        broker.place(Order(i, line, 10, bars[1].open, one, one))
+    made = [publish(tmp_path, archive, broker, Settings(POUND), d) for d in on[1:3]]
+    for r in made:
+        assert r.own is not None and r.inc is not None and r.zoo == 0, "each side priced"
+        assert r.own == r.inc and r.profit == r.own + r.inc, "V is never U's"
+    pounds = (Decimal(10), Decimal(110), Decimal(110))  #: U's day, U's and V's worth at 11
+    assert (made[1].own, made[1].own_worth, made[1].inc_worth) == pounds
+    before = [n for n in HEADER if not n.startswith("inc")]  #: the header kept before inc
+    rows = [[x for n, x in zip(HEADER, _row(r), strict=False) if n in before] for r in made]
+    book._write(tmp_path / "old" / RECORDS, [before, *rows])
+    blank = [replace(r, inc=None, inc_worth=None) for r in made]
+    assert list(records(tmp_path / "old")) == blank, "a file kept before inc reads, inc blank"
