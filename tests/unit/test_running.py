@@ -509,7 +509,7 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
     running.step(sunday, MON.replace(day=15, hour=23, minute=30))
     assert _told(bell) == [his]
     running.step(sunday, MON.replace(day=15, hour=12))  # and goes in them
-    assert _told(bell)[1].startswith("Sunday: the paper Gateway's weekly login is yours")
+    assert _told(bell)[1].startswith("Sunday: the paper Gateway's weekly login is due")
     with pytest.raises(ValueError, match="the desk's day is kept in UTC"):  # before any asking
         running.step(silent, MON.astimezone(timezone(timedelta(hours=1))))
     (tmp_path / "silent" / running_notes.NOTES).write_text("not,the,record\n", "utf-8")

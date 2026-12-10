@@ -47,7 +47,7 @@ NOTHING = "📒 Held: nothing\n📅 No day on the desk's record yet"
 STOPPED = "⛔ NOT ready: the desk would send NO order today"
 SILENT = (
     "🚨 DESK SILENT\n{} message, {}: owed by {} UK, not on the delivery record at {}\n"
-    "Please look at the PC: the desk may not be running"
+    "The watcher is checking the desk's supervisor and will start it through its task"
 )
 
 
