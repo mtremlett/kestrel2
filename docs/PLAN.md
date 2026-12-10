@@ -1768,7 +1768,7 @@ his PC with the desk's own client id (222), never 4001.
 - [x] An SMTP_PORT that is not a number is refused when the email door is made, so the pre-flight's email probe never says
       {id: paper-smtp-port-on-entry; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_that_is_no_number_is_refused_when_the_door_is_made}
 
-- [ ] A step whose crash-watch messages his phone did not take still runs its rounds, then fails loudly naming each
+- [x] A step whose crash-watch messages his phone did not take still runs its rounds, then fails loudly naming each
       message not taken, so a down phone door is told, never silent and never a held round (R-PAPER-26, PAPER's half of
       money-watch-phone-down): desk/running.py:258-271 takes `watch.look`'s answer; once `Look.unsent` exists it must
       raise `Undelivered` naming them after the rounds. Root: `running.step` raises the look's `unsent` after its rounds,
@@ -2054,7 +2054,7 @@ his PC with the desk's own client id (222), never 4001.
       stamp is one ValueError naming drills.log's path; a whole log reads as today. Gate, written first: with an empty drills.log,
       `drill_due` raises a ValueError naming that path; after a real drill, it still answers by the 92 days. Model: haiku.
       {id: paper-drill-log-unreadable-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drills_log_with_no_moment_is_refused_naming_its_path}
-- [ ] **The rehearsal never calls an order the broker has ended still working** (pattern 20, a gate that can never open; pattern 8,
+- [x] **The rehearsal never calls an order the broker has ended still working** (pattern 20, a gate that can never open; pattern 8,
       one home for an ended state, `placing_parts.OVER`): `paper.Resting` lists refused, cancelled and filled orders too, yet
       `command_parts.Found.changes` reads every listed order of the rehearsal's as "still working" and judges a found one only by its
       level, so an order the rehearsal itself cancelled, still listed Cancelled, turns a clean rehearsal NO-GO, and a found order now
