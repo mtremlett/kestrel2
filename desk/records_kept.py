@@ -32,7 +32,8 @@ def _copy(source: Path, home: Path, stamp: str) -> Path:
     final, building = home / stamp, home / f"{stamp}.partial"
     if final.exists():
         raise FileExistsError(f"a backup named {stamp} is already kept in {home}")
-    shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
+    if building.exists():  #: the leftover of a run that was stopped; one that stays is raised
+        shutil.rmtree(building)
     building.mkdir(parents=True)
     found = sorted([*source.glob("*.csv"), *(source / BLOCKED).glob("*.csv")])
     found += [p for p in (source / FALL_RELEASE,) if p.is_file()]  #: his release of the fall halt
