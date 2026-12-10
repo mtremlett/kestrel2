@@ -351,7 +351,10 @@ def side_profit(
     (the last record with a profit, made before the side was kept, anchors its first, its worth
     priced afresh: before the sides, or before inc), its cash and its costs, after every cost.
     With its worth at the day's end; neither if a line of the side owes its close, or its opening
-    cannot be priced: its profit is withheld, the next carries it."""
+    cannot be priced: its profit is withheld, the next carries it. A side withheld for its close,
+    its rate, or a book unlike the broker's withholds the whole profit too (publish), so a record
+    with a profit and the side blank was made before it; else its opening there could not be
+    priced, never by a later record either, and the next opens from that record's own closes."""
     kept_it = (r for r in reversed(kept) if r.worth_of(on) is not None)
     old = (r for r in reversed(kept) if r.profit is not None)  #: none kept the side: before it
     anchor = next(kept_it, None) or next(old, None)

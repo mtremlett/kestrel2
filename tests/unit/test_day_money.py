@@ -123,13 +123,14 @@ def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
     tmp_path: Path,
 ) -> None:
     """R-MONEY-87: U, the desk's, and V, an INCUBATE rule's, each 10 bought at 10 and closing 11
-    then 12: V's day is its own (inc), never the desk's (own); a file kept before inc reads with
-    inc blank, and the day after it is V's gain that day alone, its worth priced afresh."""
-    on, one = venues.sessions("LSE", date(2025, 1, 3), date(2025, 1, 8)), Decimal(1)
+    then 12 and 13: V's day is its own (inc), never the desk's (own); a file kept before inc reads
+    with inc blank; V's next day, its close owed, withholds inc and the profit, never own, and
+    the day after carries V's two days from the last record before inc, its worth priced afresh."""
+    on, one = venues.sessions("LSE", date(2025, 1, 3), date(2025, 1, 9)), Decimal(1)
     u, v = Line("U", "LSE", "GBP", 1), Line("V", "LSE", "GBP", 1)
     bars = tuple(
         Bar(d, p, p, p, p, 10**7)
-        for d, p in zip(on, map(Decimal, ("9", "10", "11", "12")), strict=True)
+        for d, p in zip(on, map(Decimal, ("9", "10", "11", "12", "13")), strict=True)
     )
     archive, broker = {u: bars, v: bars, YARDSTICK: bars}, Pretend({u: bars, v: bars}, {})
     for d in on:
@@ -148,6 +149,9 @@ def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
     book._write(tmp_path / RECORDS, [before, *rows])
     blank = [replace(r, inc=None, inc_worth=None) for r in made]
     assert list(records(tmp_path)) == blank, "a file kept before inc reads, inc blank"
-    last = publish(tmp_path, archive, broker, Settings(POUND), on[3])  #: both at 12
+    late = {**archive, v: bars[:3]}  #: V owed its close of the 12
+    owed = publish(tmp_path, late, broker, Settings(POUND), on[3])  #: U at 12
+    assert owed.inc is None is owed.profit and owed.own == 10 and owed.zoo == 0, "inc withheld"
+    last = publish(tmp_path, archive, broker, Settings(POUND), on[4])  #: both at 13
     parts = (last.own, last.zoo, last.inc, last.inc_worth, last.profit)  #: profit: own + zoo + inc
-    assert parts == tuple(map(Decimal, (10, 0, 10, 120, 20))), "V's day alone, the sides its sum"
+    assert parts == tuple(map(Decimal, (10, 0, 20, 130, 40))), "V's two days, never lost"
