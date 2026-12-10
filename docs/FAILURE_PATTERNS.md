@@ -138,7 +138,7 @@ hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (
 edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`. *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv said OWED for G46/G47 after their boxes were ticked (5 Dec).
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
-open, and Windows refuses ("Access denied", PermissionError): the store's daily files, a
+open, and Windows refuses ("Access denied", PermissionError): `desk/records_kept.py` cleared a held leftover with errors ignored, so its copy failed later unexplained (eff38141, 61f2399a, paper-backup-leftover-named); the store's daily files, a
 grid file, the runner's own request list, all on 16 November; and the shared clone's
 `.git/config`, rewritten by its own readers (every session start tracked a branch there, 208
 sections) until READY's reads failed (19 November).
