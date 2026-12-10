@@ -53,3 +53,9 @@ def test_combos_are_three_to_five_filters_under_the_budget() -> None:
     for bad in (blocks[:2], ["a", "a", "b", "c"], [f"b{i}" for i in range(30)]):
         with pytest.raises(ValueError, match="combos"):
             presets.combos(bad, 1)
+
+
+def test_a_block_named_twice_is_refused_naming_it() -> None:
+    with pytest.raises(ValueError, match="repeated.*rsi"):
+        presets.combos(["rsi", "macd", "rsi", "adx"], 1)
+    assert len(presets.combos(["rsi", "macd", "adx"], 1)) == 1
