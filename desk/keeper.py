@@ -76,7 +76,7 @@ def polled(home: Path, now: datetime, minutes: int, ask: keeper_live.Minutes) ->
     kept = home / f"polled_{minutes}.rate"
     rate = int(kept.read_text()) if kept.is_file() else POLLED[minutes][0]  # bounded: one integer
     words, asked, refusals = keeper_live.polled_round(
-        home / HOT, POLLED_LINES, now, ask, minutes, rate
+        home / HOT, POLLED_LINES, now, ask, minutes, rate, SETTLED
     )
     measured = asked == rate or refusals  #: a round short of its rate proved no capacity
     (tmp := kept.with_suffix(".tmp")).write_text(
