@@ -208,7 +208,7 @@ def test_a_us_crash_read_after_london_shuts_halts_buying(tmp_path: Path) -> None
 
 def test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear(tmp_path: Path) -> None:
     """A halt New York's crash called is lifted only once New York, too, has ended a session
-    clear since: ends before it lift nothing, nor does New York's end unread."""
+    clear since: ends before it lift nothing, nor does New York's end unread, which is told."""
     root, post = tmp_path / "desk", Mock(side_effect=count(1))
 
     def look(clock: str, day: date) -> tuple[halt.Halt, ...]:
@@ -221,7 +221,7 @@ def test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear(tmp_path: Pat
     (called,) = look("18:00", WED)
     _trade(tmp_path, SPY, {"17:55": 100})  #: its crash bar read again, recovered
     assert look("18:05", WED) == (called,), "lifted mid-session by ends before the crash"
-    assert look("08:30", THU) == (called,), "lifted by London's end before the crash"
+    assert look("08:30", THU) == (called,), "lifted before New York ended a session clear"
     assert look("21:30", THU) == (called,), "lifted on New York's end unread"
     _trade(tmp_path, SPY, {"20:55": 100}, THU)  #: New York ended Thursday clear
     assert look("21:35", THU) == ()
@@ -229,6 +229,7 @@ def test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear(tmp_path: Pat
     assert lifted.lifted is not None and lifted.lifted[::2] == (_at("21:00", THU), watch.WATCH)
     assert _names(tmp_path) == [
         "watch 2025-11-12 18:00 CRASH",
+        "watch 2025-11-13 SPY end unread",  #: he is told why it stays, once
         "watch 2025-11-12 18:00 lifted",
     ]
 
