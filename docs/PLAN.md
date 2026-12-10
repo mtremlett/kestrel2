@@ -2060,7 +2060,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Gate, written first: `rungs()` over a planted tree lists each folder once and reads each file once, and gives
       the versions it gave before. Model: sonnet.
       {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
-- [ ] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
+- [x] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
       variants named; canon A2, pattern 8): `chain._walk` (lab/chain.py:63) reads `rulebook.specs()` whole, so a row
       whose rule declares other bars would be chained into variants run, and counted as trials, on daily bars, as the
       trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
