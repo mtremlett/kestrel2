@@ -244,7 +244,17 @@ def test_a_pass_started_beside_a_live_one_is_refused_by_name(tmp_path: Path) -> 
     with pytest.raises(RuntimeError, match=re.escape(renewed)):
         tune.run(["cell"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
     assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8"))["at"] == renewed
-    assert not (tmp_path / tune.LOG).exists()
+
+
+def test_a_pass_refused_beside_a_live_one_is_written_in_the_pass_log(tmp_path: Path) -> None:
+    renewed = _busy_since(tmp_path, timedelta(minutes=5))
+    with pytest.raises(RuntimeError):
+        tune.run(["cell"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+    lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    line = json.loads(lines[0])
+    assert (line["refused"], line["last_renewed"]) == ("a pass beside a live one", renewed)
+    assert line["named"] == SATURDAY.isoformat()
 
 
 def test_windows_refuses_a_hungry_cell_its_memory_and_the_batch_carries_on(

@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from desk import bars, messenger
+from desk import bars, collector, messenger
 from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import (
@@ -168,8 +168,8 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
         against = seen.pop()
         assert against is not None
         assert (against.line, against.bars, against.rates) == (beside, EDGE, pounds)
-    monkeypatch.setattr(weather, "contest", lambda *_: ())
-    ladder_set_epon.weather_line(tmp_path, read, [])
+    monkeypatch.setattr(weather, "contest", lambda *_, **__: ())
+    ladder_set_epon.weather_line(tmp_path, read, [], {})
     assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
@@ -225,25 +225,40 @@ def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Pat
     assert len(json.loads(table.with_suffix(".cells.json").read_text())) == 6
 
 
-def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path: Path) -> None:
-    import math
-    from datetime import timedelta
-    from decimal import Decimal
-
-    from desk.store import Bar
-
+def test_the_weather_contest_tries_the_vix_layer_the_collector_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REG-07: the VIXCLS the collector knew at the run's start, read before the run, is the
+    fourth layer, a trial; with none held, macro says it cannot score, never dropped."""
     series = []
     for n in range(1500):
         wave = 0.1 * math.sin(n / 37) + (0.04 + 0.03 * math.sin(n / 40)) * math.sin(n / 3)
         close = Decimal(str(round(100 * math.exp(0.0004 * n + wave), 4)))
         series.append(Bar(date(2015, 1, 1) + timedelta(days=n), close, close, close, close, 1))
+    vix = tuple(
+        (b.day, Decimal(str(round(20 + 8 * math.sin(n / 29), 2)))) for n, b in enumerate(series)
+    )
     held = [Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)]
-    said = ladder_set_epon.weather_line(tmp_path, lambda _: series, held)
-    layers = json.loads((tmp_path / "ladder" / "sets" / "weather.json").read_text())["layers"]
-    assert [x["layer"] for x in layers] == ["volatility", "drawdown", "breadth"]
-    assert all(x["worst_fold"] and x["trend_worst_fold"] and x["trials"] == 3 for x in layers)
-    assert said.startswith("weather: volatility ") and said.endswith("; 3 trials")
-    assert said.count("against trend's") == 3
+    for given, said_macro in ((vix, "macro joins|macro stays out"), ((), "macro cannot score")):
+        said = ladder_set_epon.weather_line(tmp_path, lambda _: series, held, dict(given))
+        layers = json.loads((tmp_path / "ladder" / "sets" / "weather.json").read_text())["layers"]
+        assert [x["layer"] for x in layers] == ["volatility", "drawdown", "breadth", "macro"]
+        scored = layers if given else layers[:3]
+        assert all(x["worst_fold"] and x["trend_worst_fold"] and x["trials"] == 4 for x in scored)
+        assert said.startswith("weather: volatility ") and said.endswith("; 4 trials")
+        assert any(one in said for one in said_macro.split("|"))
+    asked: list[Any] = []
+
+    def planted(*a: Any) -> tuple[()]:
+        asked.append(a)
+        return ()
+
+    monkeypatch.setattr(collector, "macro", planted)
+    monkeypatch.setattr(ladder_set_epon, "store", lambda _: pytest.fail("the store before VIX"))
+    with pytest.raises(pytest.fail.Exception):
+        ladder_set_epon.judge(tmp_path)
+    ((home, name, began),) = asked  #: read once, first, at an aware moment
+    assert (home, name, began.tzinfo) == (tmp_path, "VIXCLS", UTC)
 
 
 def test_set_var_enters_no_quarry_rows_variants(
@@ -499,6 +514,7 @@ def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a
     monkeypatch.setattr(history_bars, "reader", lambda _: holed)
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     monkeypatch.setattr(history_bars, "lines", lambda _: (VUSA,))
+    monkeypatch.setattr(collector, "macro", lambda *_: ())  #: the store's other door
     phone: list[object] = []
 
     def door(keys: object) -> messenger.Post:
