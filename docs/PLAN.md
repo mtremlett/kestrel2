@@ -2047,6 +2047,18 @@ his PC with the desk's own client id (222), never 4001.
       whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
       (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
       {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
+- [ ] **The zoo can sell a line whose stop was placed under the desk's id before 5 Dec** (red record: Thu 10 Dec,
+      running.csv 14:34-16:04: every zoo exit on IITU, SMGB, 5QQQ and EQQQ was refused "open at the broker on <line>:
+      ['20261204-zoo_…-stop (PreSubmitted)']", so the zoo's four lines have been stuck since 4 Dec, their buys "held
+      already" too, and the zoo sends nothing on them; pattern 8): those stops were placed before #3365 moved zoo stops
+      to the zoo's client id, so they rest under the desk's id. To the zoo they look like a stranger's order, and the
+      zoo cannot cancel them. When a zoo sale finds one stop resting on its line under the desk's client id, with the
+      zoo's own order id, that stop counts as the sale's own: it is cancelled through the desk's side, then the sale
+      goes, and the stop is put back if the sale errs, as now. Any other order on the line still refuses the sale, the
+      desk's own stops (VHYG) included. One change in `_before`, no new path, no retry. Gate, written first: a zoo sale
+      on IITU with '…-zoo_…-stop' resting under the desk's client cancels that stop once and sells; the same stop with
+      a desk order id still refuses it. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-zoo-sells-past-its-desk-client-stop; outcome: fl; evidence: records-running-2026-12-10-1435; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_under_its_own_stop_rested_on_the_desks_client_cancels_it_there_and_sells}
 
 ## Phase 4 — the ladder
 
