@@ -1846,12 +1846,6 @@ his PC with the desk's own client id (222), never 4001.
       written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
       listings and leaves the planted copy as it was. Model: sonnet.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
-- [ ] **The order-times record has one reader, `waits`, with no unused second reader beside it** (CANON A1.3 less code; R-PAPER-34):
-      `order_times.first_fills` has no caller in desk/ since `waits` (paper-order-waits-measured) reads the same record through
-      `_firsts`; only its own test asks it. It goes, and its case (an order's earliest of two fills is its moment) moves into the
-      waits test, coverage kept: a second, later fill never lengthens a wait. Gate, written first: the module keeps no
-      `first_fills`, and an order filled at 3 s and again at 9 s after it was sent waited 3 s. Model: haiku.
-      {id: paper-order-times-one-reader; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_the_times_record_has_one_reader_and_a_later_fill_never_lengthens_a_wait}
 - [ ] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
       "errors say what failed, with which ids"): `running_notes.notes` unpacks `for at, what, words in rows[1:]`, and since notes are
       appended (paper-running-notes-append, #4132) a step killed mid-write can leave a short last row; every later step's read then
