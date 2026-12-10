@@ -2021,7 +2021,7 @@ his PC with the desk's own client id (222), never 4001.
       retry, no wait added. Gate, written first: a step whose first answer is 1102 places its orders, each once; the same 1102
       after a send still raises `Disconnected` with the order's note kept. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step}
-- [ ] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
+- [x] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
       15:26:08, checks.csv 'differs': the London conformance run, 15:25-15:27 on IDTL as client 223, had a market buy and its stop
       resting when the desk's step checked the account, so that step was refused; 15:31 clean): the check already settles a held
       line by the conformance ids by market; a resting order of those ids on the line the run drew is the run's, so the desk's
