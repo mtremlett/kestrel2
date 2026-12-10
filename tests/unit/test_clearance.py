@@ -340,3 +340,38 @@ def test_a_line_the_check_names_is_refused_alone_and_the_account_wide_stop_every
     _check(monkeypatch, tmp_path, later, Account((TEN,), (OURS, AAPL_STOP)))  # anyone else's
     with pytest.raises(Refused, match="IITU-2: not sent, .*not the desk's own"):
         clearance.require(tmp_path, later, "IITU-2", "IITU")
+
+
+MID = datetime(2026, 12, 10, 15, 26, tzinfo=UTC)
+
+
+def test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, runs = tmp_path / "desk", tmp_path / clearance.BESIDE
+    for folder in (desk, runs):
+        folder.mkdir()
+    tape = runs / "trades-london-20261210-1525.csv"
+    tape.write_text("at,step,real,pretend,it said\n15:25,bought,x,y,z\n", encoding="utf-8")
+    runs_orders = (replace(BUYING, client="223"), replace(OURS, client="223", number="9"))
+    account = Account((), runs_orders)
+
+    def check(at: datetime) -> tuple[str, ...]:
+        answers = iter((LISTED, account))
+        monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
+        monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+        return clearance.check(desk, at, DOOR).found or ()
+
+    assert check(MID) == ()  # the run is going: its buy and its stop are its own
+    stranger = replace(BUYING, client="31", number="3")
+    account = Account((), (*runs_orders, stranger))
+    assert len(check(MID + timedelta(minutes=1))) == 1  # a stranger's is still named
+    account = Account((), runs_orders)
+    (
+        runs / "ended-london-20261210-1525.csv"
+    ).touch()  # it has ended, however: they are named as before
+    ended = check(MID + timedelta(minutes=2))
+    assert len(ended) == 2 and all("client 223" in f for f in ended)
+    (runs / "ended-london-20261210-1525.csv").unlink()  # no mark: only for its 30 minutes
+    assert check(MID + timedelta(minutes=29)) == ()
+    assert len(check(MID + timedelta(minutes=31))) == 2
