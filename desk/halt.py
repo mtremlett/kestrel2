@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
+from uuid import uuid4
 
 from desk.broker import Broker
 from desk.orders import Refused, Settings
@@ -275,9 +276,14 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written whole to a part file, then swapped in, so a crash leaves the old file whole."""
+    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. Each
+    write has its own part, so two writers at once (the crash watch and a desk step) never take or
+    swap in each other's half-written one (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    with part.open("w", newline="", encoding="utf-8") as out:
-        csv.writer(out).writerows([names, *rows])
-    part.replace(path)
+    part = path.with_name(f"{path.name}.{uuid4().hex}.part")  #: one per writer, never shared
+    try:
+        with part.open("w", newline="", encoding="utf-8") as out:
+            csv.writer(out).writerows([names, *rows])
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
