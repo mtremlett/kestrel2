@@ -3217,11 +3217,30 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The Calibration line says when the first rung passes noise outside its stated band** (card writer, Thu 10 Dec 06:xx; R-MONEY-43, the deep run's Calibration line; pattern 10, a check that prints nothing either way; canon A4 one home per number): `python -m lab.calibration` prints each rung's pass rate on noise and always exits 0. A first rung broken into passing noise twice as often would print a number nobody judges. The stated rate (`luck.tail(T_PASS, MIN_TRADES - 1)`) and its band (`rung.noise_band`) live only in `tests/unit/test_lab_calibration.py`, so `noise_band` has no product caller.
       Gate, written first: with the worlds' first rung planted to pass every world, the line marks the first rung `OUT` with its band and `main` returns 1. On real noise at 200 worlds there is no `OUT` and `main` returns 0. The stated rate has one home, `calibration.STATED`, which the test imports. `test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_them_all` stays green. Model: sonnet.
       {id: rungs-calibration-band; outcome: ag; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate}
+- [ ] **The A-GATE's count reads only rules a blind review has cleared** (R-RUNNER-40: every table is PRE-REVIEW until the
+      blind review is clean; the A-GATE reads 0 of 3, `python -m lab.feasibility EPON`, 10 Dec): `lab/verdict_parts.py` writes
+      `STATUS = "PRE-REVIEW"` into every table as a constant and nothing anywhere records a review, so no table can leave
+      PRE-REVIEW, while `feasibility.main` counts every rule with a cell that `verdict.goes` in `<tag>.jsonl` whether reviewed or
+      not: the day EPON's pass finishes with a winner, the A-GATE number would count it unreviewed. The review is recorded as
+      `<data>/ladder/<tag>.reviewed`, one line a rule the blind review cleared (the rule, then the review's PR or record id);
+      `main` counts a passed rule toward the three only when that file names it, and says the rest: "EPON: a, b passed, 1 of 3
+      asked (reviewed: a), pounds a day not measured". A rule a later run no longer passes drops out by itself; a new passer waits
+      for its review. No file: every pass is PRE-REVIEW, 0 counted. Gate, written first: rows where rules a and b go forward and a
+      `.reviewed` naming a and c give "1 of 3 asked" naming a as reviewed and b as owed; without the file, "0 of 3". A6 blind
+      review (the ladder's count). Model: sonnet.
+      {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
+- [ ] **A running ladder pass writes where each of its processes waits** (red record: Thu 10 Dec, EPON's pass wrote no cell
+      14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
+      `ladder/hang-20261205.txt`, reads "Access is denied" for both pids): `ladder_pool.run` and each worker's `_begin` call
+      `faulthandler.dump_traceback_later(STACK_SECONDS, repeat=True, file=...)` into `<data>/ladder/stacks/<pid>.txt`, every
+      600 seconds (one constant), the parent cancelling its own at the end of the pass; so the runner or a doctor reads where a
+      stalled pass waits without attaching to it. Nothing judged changes. Gate, written first: a pass on the pool with
+      `STACK_SECONDS` set to a fraction of a second over a unit that sleeps leaves a `stacks/<pid>.txt` for the parent and one for
+      a worker, each holding a Python stack ("File"); the pass's rows are the same as without it. Model: sonnet.
+      {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_where_each_of_its_processes_waits_to_the_ladder_folder}
 
 ## Phase 5 — the edge
 
-- [ ] Candidates through the ladder, leveraged index lines included (boxes rungs-epon-first, rungs-eponymous,
-      rungs-leveraged, rungs-window-too-young, rungs-faber-cash, grid-transfer-dated)
 - [ ] Small-size paper trading as out-of-sample proof
 - [ ] The stops deferred from the scenes: ratcheting stops, and one protective sell across
       every position in a crash, the 3LGO lesson (STP-03, STP-07)
@@ -3277,7 +3296,6 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
 - [ ] Q2 trading costs measured from real paper fills against the model (boxes money-slippage-at-the-fill, paper-fill-moments)
-- [ ] Q3 survivorship: each list as it stood on each past date
 - [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
   and volatility sizing on main; rests money-heat-cap, money-intraday-caps)
 - [x] Q6 each strategy beside simply holding its market (on main: every cell carries `holding`, `verdict._held`
