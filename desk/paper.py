@@ -88,8 +88,9 @@ FEEDS = frozenset({"2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158
 #: turns the kill switch on), unless the link is back (LINK_BACK) and nothing was sent yet.
 LINK = frozenset({"1100", "1101", "1102", "2110", "2157"})
 #: The link news that leaves nothing unknown when nothing of this connection was sent: the link
-#: came back (1101, 1102). The rest (the link is down) is Disconnected at any moment.
-LINK_BACK = frozenset({"1101", "1102"})
+#: came back (1101, 1102), or one lookup service broke (2157, news of no order). The rest (the
+#: link is down) is Disconnected at any moment.
+LINK_BACK = frozenset({"1101", "1102", "2157"})
 CANCELLED = "202"  #: its notice that an order was cancelled: news of an order, and no fault
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one
