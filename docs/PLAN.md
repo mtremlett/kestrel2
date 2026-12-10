@@ -2639,6 +2639,17 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       raises as today. Gate, written first: a pass started beside a fresh busy flag raises, and the log's last line
       names the refusal and the flag's time. Model: haiku.
       {id: grid-tune-refusal-logged; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_refused_beside_a_live_one_is_written_in_the_pass_log}
+- [ ] **A generic row short of two lines is refused in one place, in words** (room under the lab ceiling, 20353 of 20500 on 10 Dec; pattern 8; canon A1.3 less code):
+      `lab/trawl.py`'s `generic` refuses a row under `trawl_board.LEAST_LINES` lines in words, and `lab/trawl_board.py`'s
+      `generic` raises a ValueError on the same count: one rule, two homes, two answers. `trawl.judged` and `trawl.generic`
+      also each spell the first rung's refusal and the `FAULT` wording by hand (#4430 copied the refusal). Root:
+      `trawl_board.generic` returns `Refused(ALL, row, "under N lines with a whole surface: n", GENERIC)` instead of
+      raising; `trawl.generic` drops its own count check, and one small helper words the refusal and the fault for both
+      callers. The board's rows are unchanged, so this is a `refactor` and the churn guard reads no third fix. Gate, written first: a generic
+      row on one line given to `trawl_board.generic` is a GENERIC Refused naming the count, never raised; the last
+      assertion of `test_a_setting_winning_on_one_line_is_never_generic` asks the same refusal instead of the raise,
+      and `tests/unit/test_lab_trawl.py`'s board rows pass unedited. Net lines in lab/ fall. Model: haiku.
+      {id: grid-generic-refusal-one-home; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_generic_row_short_of_two_lines_is_refused_in_words_never_raised}
 
 ### The rungs lane's book
 
