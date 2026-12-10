@@ -141,6 +141,8 @@ class Figure:
     )
     monthly: bool = False  #: the author's market is a bar a month, each on its month's first day
     cash: Line | None = None  #: the bills line the author's cash earned, or None: it earned nothing
+    #: his prices as traded, never with dividends added back (`history_bars.Daily.traded`)
+    traded: bool = False
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -202,6 +204,7 @@ FIGURES: tuple[Figure, ...] = (
         ),
         Hand.AUTHOR,
         SPX_LINE,  #: its 200-day average buys from 12 February 1993: warm on SPY's first day
+        traded=True,  #: on SPY's total return 84.37 points, not his 122.36 (8 Dec)
     ),
     Figure(
         "faber_tactical",
