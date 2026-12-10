@@ -687,6 +687,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
       finished 20 minutes ago is still set aside. Model: haiku.
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
+- [ ] **A refused store round names the job that holds the store** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who held `market_live.db`, so the real collision can't be found or fixed. A round that takes the write lock leaves a note beside the database (pid and job) and clears it when the round ends; a round refused for a locked store raises `NoRound` naming that holder, or "holder unknown" when there is no note. Test first: one round holds the store, a second is refused, and its `NoRound` names the first round's pid. Model: sonnet.
+      {id: data-refused-round-names-holder; outcome: fl; evidence: job-keeper; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_round_refused_by_a_held_store_names_the_round_that_holds_it}
 
 ## Phase 2 — the money path, in simulation
 
