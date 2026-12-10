@@ -1282,6 +1282,23 @@ day's trading and reconciliation are built, and any broker can stand behind them
       watch's lift of that halt stays under found, not fixed. Gate, written first: a US fall at crash level read at 18:00
       UK, London shut, halts buying. Model: opus, A6 blind review (money path).
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
+- [ ] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
+      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
+      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
+      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
+      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
+      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
+      before. Model: sonnet.
+      {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
+- [ ] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
+      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
+      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
+      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
+      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
+      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
+      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
+      (money path). Model: sonnet.
+      {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
 
 ## Phase 3 — the money path, on paper
 
