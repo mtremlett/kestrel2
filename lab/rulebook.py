@@ -118,7 +118,7 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     is made again from its row, kept out of `rules()`; any other name is refused."""
     book = rules(folder)
     if name not in book and "[" in name:
-        return _last(_read(None)[2], name, folder)
+        return _last(_read(None)[2], name)
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
@@ -131,13 +131,15 @@ _MADE: WeakValueDictionary[str, type[Rule]] = WeakValueDictionary()
 _UNDER: list[dict[str, type[Rule]]] = []
 
 
-def _last(under: dict[str, type[Rule]], name: str, folder: Path | None) -> type[Rule]:
-    """The variant of that name, one class while it is held and asked again (R-RUNGS-64)."""
+def _last(under: dict[str, type[Rule]], name: str) -> type[Rule]:
+    """The variant of that name, one class while it is held and asked again (R-RUNGS-64). A
+    variant is made from the catalogue alone (`folder` reaches only the eponymous files), so the
+    catalogue's classes are its whole freshness token and its name its whole key."""
     if not _UNDER or _UNDER[0] is not under:
         _MADE.clear()
         _UNDER[:] = [under]
     if (kept := _MADE.get(name)) is None:
-        kept = _MADE[name] = _variant(name, folder)
+        kept = _MADE[name] = _variant(name)
     return kept
 
 
@@ -165,9 +167,9 @@ def ranges(spec: Spec) -> Ranges:
     return made
 
 
-def _variant(name: str, folder: Path | None) -> type[Rule]:
+def _variant(name: str) -> type[Rule]:
     """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
-    book = specs(folder=folder)
+    book = specs()
     try:
         return variants.rule(book, name)
     except ValueError:

@@ -223,8 +223,9 @@ def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
 
     monkeypatch.setattr(Path, "read_bytes", counted)
     name = next(iter(variants.family(rulebook.specs()))).spec.name
-    asked = {rulebook.rule(name) for _ in range(1000)}
-    assert len(asked) == 1, "a variant asked 1,000 times was made more than once"
+    asked = {rulebook.rule(name, tmp_path if _ % 2 else None) for _ in range(1000)}
+    assert len(asked) == 1, "a variant asked 1,000 times, in any folder, was made more than once"
+    first = asked.pop()
     for _ in range(1000):
         rulebook.rule("connors_double_7")
     assert reads[0] == 1, f"the book's bytes were read {reads[0]} times in 2,000 asks"
@@ -232,3 +233,4 @@ def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
     os.utime(book, ns=(old + 1, old + 1))
     assert rulebook.specs()["donchian_channel_breakout"].source.startswith("R. Faith")
     assert reads[0] == 2
+    assert rulebook.rule(name) is not first, "an edited book gave back the old variant class"
