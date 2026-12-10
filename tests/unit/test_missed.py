@@ -38,3 +38,22 @@ def test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never
     assert named == (
         missed.Missed("a", "trend", "A", TUE, Blocker.GATE, Decimal(10), Decimal(11), Decimal(10)),
     )
+
+
+def test_a_refused_signal_whose_line_has_no_bar_after_its_session_is_left_out(
+    tmp_path: Path,
+) -> None:
+    """A GATE-refused buy whose line's last bar is its own session (or older) is never named at
+    0%; one whose line rose the next day still is."""
+    gate = Sent("a", 0, "too big", Blocker.GATE, 5)
+    _signal(tmp_path, "a", "A", TUE, "10", gate)
+    _signal(tmp_path, "b", "B", TUE, "10", Sent("b", 0, "too big", Blocker.GATE, 5))
+    _signal(tmp_path, "c", "C", TUE, "10", Sent("c", 0, "too big", Blocker.GATE, 5))
+    lines = [Line(s, "LSE", "GBP", 1) for s in "ABC"]
+    archive = {
+        lines[0]: [_bar(TUE, "10")],
+        lines[1]: [_bar(MON, "10")],
+        lines[2]: [_bar(TUE, "10"), _bar(FRI, "11")],
+    }
+    named = missed.missed(tmp_path, TUE, archive, FRI)
+    assert [(m.symbol, m.move) for m in named] == [("C", Decimal(10))]
