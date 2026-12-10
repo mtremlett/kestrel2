@@ -130,6 +130,22 @@ def test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_b
     assert weather.record_market(tmp_path, tmp_path, "INDEX", lines) == 0
 
 
+def test_each_days_weather_records_the_three_month_vix_known_by_its_close(tmp_path: Path) -> None:
+    _macro(tmp_path)
+    lines = {"INDEX": _bars([100 + n for n in range(80)])}
+    weather.record_market(tmp_path, tmp_path, "INDEX", lines)
+    rows = [json.loads(row) for row in (tmp_path / "market.jsonl").read_text().splitlines()]
+    by_day = {row["day"]: row for row in rows}
+    assert [by_day[d]["VXVCLS"] for d in ("2024-02-22", "2024-02-23", "2024-02-26")] == [
+        "",
+        "4.1",
+        "4.3",
+    ]
+    later = [row for row in rows if row["day"] > "2024-02-26"]
+    assert later and all(row["VXVCLS"] == "" for row in later)
+    assert set(weather.MACRO) <= set(collector.SERIES)  # the collector gathers what weather records
+
+
 def test_each_days_advances_and_declines_are_recorded_beside_its_breadth(tmp_path: Path) -> None:
     _macro(tmp_path)
     flat = [100 + n for n in range(49)]  # fifty days: the index's first trend reading is the last

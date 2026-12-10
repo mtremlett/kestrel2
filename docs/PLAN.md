@@ -627,6 +627,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The keeper's broker prices a studied line's daily bars, never refusing its unit** (CLAUDE.md: IBKR first for every bar; his 30 Nov ten): `history.priced` reads units from `listing.kept(home, now, TRADED, door)`, so `history.daily` (the keeper's refresh of every polled line) and backfill's broker ask refuse each studied or watched line "its unit is unknown", and its daily bars come from the archive alone. It reads the units of `lines.POLLED_LINES`, as `history.recent` already does; a line the broker does not list is still Refused in its words.
       Gate, written first: with a fake door listing a traded and a studied line, `priced` returns both lines' bars and no unit refusal. Model: sonnet.
       {id: data-daily-broker-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit}
+- [ ] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
+      paper-goflat-names-shut-venue BLOCKED on it; pattern 8, one home): the names a message gives a market ("London",
+      "New York") live only in PAPER's `desk/running_notes.py`, which `desk/goflat.py` cannot import without a cycle through
+      `desk/day.py`. `desk/venues.py` holds each venue's spoken name beside the venue, imported by both. Gate, written first:
+      every venue the desk trades has its spoken name in `desk/venues.py`. Model: haiku.
+      {id: data-venues-spoken-names; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_every_traded_venue_has_its_spoken_name}
 - [ ] **The keeper names a studied line whose daily bars are stale** (pattern 10, the silent failure; STATUS DATA: '`stale()` judges TRADED only'): the keeper's daily refresh runs for every polled line, but `keeper.main` asks `stale(home / HOT, TRADED, now)`, so a studied or watched line whose daily bars stop is never a MISSED line. `main` asks `stale` of `lines.POLLED_LINES`; `parked_live` and `delays` stay on the traded lines.
       Gate, written first: a store whose studied line's newest daily bar is a week old; the keeper's run says `MISSED: stale:` naming that line. Model: haiku.
       Re-cut (coordinator 508, 10 Dec 05:2x; its run BLOCKED on the claim): it claims DATA's keeper tests, whose daily test called `main` three times against 38 polled lines; that test fills every polled line (or patches `POLLED_LINES` to the lines it fills), the keeper's stale judgement unchanged.
@@ -650,6 +656,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       line still enters once through `main(["shiller", table])` and reads back (the test's two direct calls become the command's, its
       asserts kept); it fails today. Acceptance: lab/ falls by about 20 lines. Model: haiku.
       {id: data-history-month-tables-one-door; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_month_tables_enter_through_the_one_command_table_with_no_wrapper_each}
+- [ ] **The lab makes room: the FTSE review-announcement reader, which nothing feeds, goes** (room card, Thu 10 Dec 05:xx; lab/ at 20,368 of 20,500, 53 riding, room 79; canon A1.3 no dead code, A5 nothing presented as working that never runs; precedent rungs-bets-unread-go):
+      `lab/members_feed.py`'s `fetch_review` → `review` → `announced` and `lab/members.py`'s `reconcile`, `Disagreement` and `_named` have no caller in desk/, lab/ or any command: FTSE Russell offers no machine-readable
+      announcement (members_feed's docstring, 23 Nov), members.py says "the FTSE reviews' announcements have no reader", and the nightly line prints "unmeasured: FTSE review announcements".
+      Delete the six, their tests (`test_the_announcement_and_the_page_agree_on_joiners_and_leavers`, `test_a_fetched_review_asks_for_the_day_before_and_the_day`, `test_a_review_is_taken_when_its_announcement_and_the_page_agree_and_a_difference_is_named`,
+      and the Disagreement half of `test_a_planted_disagreement_is_a_named_fault_and_the_url_asks_for_the_day`, its page and url asserts kept), and the docstring lines naming them; git keeps them for the card that finds a feed.
+      `drift`, `page_members`, `revision_url`, `fetch` and every nightly word stay unchanged. Gate, written first: neither module defines any of the six; it fails today. lab/ falls by about 50.
+      Record the options (keep until a feed exists, or delete now; deleted: no free feed is known) in the data part of DECISIONS. Model: haiku.
+      {id: data-members-review-unread-go; files: lab/members_feed.py, lab/members.py, tests/unit/test_lab_members_feed.py, tests/unit/test_lab_members.py; check: tests/unit/test_lab_members_feed.py::test_no_review_announcement_reader_is_kept_while_no_feed_brings_one}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1823,7 +1837,7 @@ his PC with the desk's own client id (222), never 4001.
       left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
       order is sent for it, and every long line is still sold. Model: sonnet.
       {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
-- [ ] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
+- [x] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
       several of them beside STEP_MARGIN, not yet summed"): `MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS` is 7,
       but each order's conversation may also wait `CLOSE_SECONDS` (2 s) for the gateway's close, so 7 x 122 s = 854 s eats
       14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
@@ -1832,7 +1846,7 @@ his PC with the desk's own client id (222), never 4001.
       Re-cut (coordinator 508, 10 Dec 03:3x): it waits for money-bar-rounds-by-cap, which makes MONEY's test_bar_rounds.py count
       its rounds by `paper.MAX_ORDERS` (the test is MONEY's, as `desk/bar_rounds.py` is; 02:2x's widening was wrong), then lands.
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
-- [ ] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
+- [x] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
       03:5x; MONEY's money-short-buyback BLOCKED on it; canon B1, a short line must be flattenable): `desk/clearance.py:236`
       gives `book.positions` only the lines the desk holds long, so a line the ledger holds one share short is dropped before
       the compare (#4268 made the compare count a short line; nothing hands it one) and the check refuses the buy-back that
@@ -1983,7 +1997,8 @@ his PC with the desk's own client id (222), never 4001.
       with its shares and its market as he is told it (`running_notes.VENUES`), "sold at its next open", and no order is sent; a line
       on an open venue is still sold. Gate, written first: under go flat at 17:00 UTC on a Thursday, a held London line is named with
       its shares and "London" and nothing is sent for it, and a held US line is still sold. Model: sonnet.
-      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
+      Re-cut (coordinator 508, 10 Dec 05:0x; #4376 failed on an import cycle): goflat and running_notes read each venue's spoken name from `desk/venues.py` once data-venues-spoken-names lands; its built change is commit 5330b033 on lane/paper-1210-044407-s3.
+      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, desk/running_notes.py, tests/unit/test_goflat.py; after: data-venues-spoken-names; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
 - [ ] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
       canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
       mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
@@ -3228,6 +3243,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Rungs modules name only files that exist** (card writer, Thu 10 Dec 04:xx; docs/lanes/rungs.md Found, not fixed: "`lab/rung_fit.py`'s docstring still names `lab/bets.py`"; canon A1.3 no dead code, A4 one source of truth for names): rungs-bets-unread-go deleted `lab/bets.py` and rungs-lab-room deleted `lab/regime.py`, but `lab/rung_fit.py` (line 17) still names the first and `lab/weather.py` (line 8) the second. A reader is sent to files that are gone, and nothing catches the next one.
       Gate, written first: in `tests/unit/test_lab_weather.py`, every `lab/<name>.py` or `desk/<name>.py` path written in a module that `manifest/rungs.toml` lists exists on disk. It fails today on exactly those two. Then the two sentences are reworded to name what holds the job now: the desk's correlation gate for lines held together; the weather's own words for its labels. No code changes, only words. Model: haiku.
       {id: rungs-named-modules-exist; files: lab/rung_fit.py, lab/weather.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_every_module_a_rungs_module_names_exists}
+- [ ] **A rule goes on paper at incubation's size only when the ladder ran every rung it asks** (card writer, Thu 10 Dec 05:xx; easing 3, R-RUNNER-225; canon B6: unjudged rules never trade as evidence; canon A2: validate a ladder row once, at the boundary): `promotion.Candidate` refuses a row with any rung unrun or without `every` said, but `promotion.Incubating` asks only for INCUBATE on the pooled basket and a full trial count. `verdict.basket_answer` gives INCUBATE without reading `unrun`, so a basket whose rungs were never run can be put on paper as incubating.
+      Gate, written first: a pooled basket's row saying INCUBATE with `unrun: {"ci": "not said"}` is refused by `Incubating`, the message naming the unrun rung; the same row with no `unrun` said is refused too. Then the checks both kinds share (unrun none, trials at least the register) live once in `_OnPaper.__post_init__`, and the copies are deleted. `test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes` and every other promotion test stay unedited and green; lab/promotion.py does not grow. Model: sonnet.
+      {id: rungs-incubate-every-rung-run; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper}
+- [ ] **A basket's row is made only with the rungs the ladder ran for it, never a default** (card writer, Thu 10 Dec 05:xx; canon A2: no default that masks missing data; A1.3: less code): `basket.row`'s `ran` defaults to `NONE_HANDED`, commented "as the table hands a basket today", but `lab/ladder_table.py:190` always passes the rungs it ran. Only `tests/unit/test_lab_basket.py` relies on the default, so a new caller that forgot the rungs would get a row with every rung quietly unrun, and nothing would say why.
+      Gate, written first: `basket.row` called without `ran` raises TypeError. Then the default and `NONE_HANDED` are deleted, and each basket test passes `basket.LadderRungs(())` itself, every assertion unchanged. No row any caller makes changes, so no golden or verdict moves. Restructuring only. Model: haiku.
+      {id: rungs-basket-told-its-rungs; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_baskets_row_is_never_made_without_the_rungs_the_ladder_ran}
 
 ## Phase 5 — the edge
 
