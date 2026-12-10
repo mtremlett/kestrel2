@@ -331,3 +331,13 @@ def test_a_rungs_costs_follow_the_desks_rates_when_they_change(
     test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open()
     test_a_planted_edge_passes_and_a_planted_non_edge_does_not()
     test_a_trade_open_at_the_windows_end_is_priced_at_the_last_close_with_its_exit_costs()
+
+
+def test_a_legs_pounds_and_costs_are_priced_only_by_the_first_rung() -> None:
+    """One home prices a leg (pattern 8): neither holding nor intraday keeps its own copy."""
+    from lab import holding, intraday  # noqa: PLC0415 - the modules whose copies must be gone
+
+    assert not hasattr(holding, "_leg") and not hasattr(intraday, "_leg")
+    price, leg = Decimal("12.34"), orders.Leg.BUY
+    value, costs = rung.leg(VUSA, POUND, 7, leg, price, date(2020, 1, 2))
+    assert (value, costs) == (7 * price, orders.charges(VUSA, leg, 7, price, Decimal(1)))
