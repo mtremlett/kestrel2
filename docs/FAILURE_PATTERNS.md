@@ -147,7 +147,7 @@ Elsewhere `test_file_replaces_never_rise` holds the replaces at 19. *Debt:* one 
 write each shared file, readers and writer under one lock; never a retry or a sleep.
 
 **20. A gate that can never open.** A rule correct where written blocks its purpose where it
-runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/running.py` set London
+runs: the rehearsal barred on any trading date or held line (16 Nov), and `desk/trading_hours.py`'s window met each market's edge one at a time (#1280 New York's extended hours, 875180f8 after-hours past midnight UTC, paper-hours-whole-run a run longer than the window: one length, `command.RUN_SECONDS`); `desk/running.py` set London
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
