@@ -3,6 +3,7 @@ the golden series, cut short and whole, for each row, or a refusal, never a gues
 
 from __future__ import annotations
 
+import ast
 import gc
 import tomllib
 import tracemalloc
@@ -132,6 +133,20 @@ def test_the_fast_engine_has_a_firing_for_every_block_that_needs_no_position() -
         "breadth_thrust",  # on ratio bars, not price bars: the fast engine serves none
     }
     assert fast.Shared(_walk(1, 30)).fires("every_close", {}).all()  #: row 101's every close
+
+
+def test_a_fast_block_with_two_sides_is_written_once() -> None:
+    tree = ast.parse(Path(fast.__file__).with_name("fast_parts.py").read_text(encoding="utf-8"))
+    handed_on = [
+        f.name
+        for f in tree.body
+        if isinstance(f, ast.FunctionDef)
+        and len(f.body) == 1
+        and isinstance(ret := f.body[0], ast.Return)
+        and isinstance(ret.value, ast.Call)
+        and any(isinstance(k.value, ast.Constant) for k in ret.value.keywords)
+    ]
+    assert not handed_on, f"wrappers naming only a side: {handed_on}"
 
 
 def test_rows_on_one_line_share_one_working_of_a_block() -> None:
