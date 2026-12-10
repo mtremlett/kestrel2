@@ -14,17 +14,24 @@ desk's one `CAPITAL` (a percent of a smaller capital is never summed as the desk
 that earn on the same days are one bet, so the sum is the most the set can say. FEASIBLE only
 with three passed rules and the summed pounds a day, exact, at `POUNDS_A_DAY` (pounds with pounds,
 no last digit lost; `TARGET` is its percent, for the figure shown); else it says which is short.
+
+THE COMMAND. `python -m lab.feasibility <TAG>` reads the judged set's results file once and
+prints the count on one line; its pounds a day are not measured until records are given.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import os
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 from desk.command import CAPITAL
-from lab import verdict
+from lab import ladder, verdict
+from lab.ladder_kept import Kept
 
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
@@ -92,3 +99,21 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
     if pounds < POUNDS_A_DAY:
         short.append(f"{per_day:.4f}% a day, {TARGET:.4f}% asked")
     return Feasibility(passed, per_day, tuple(short))
+
+
+def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
+    """The command: the set's passed rules and their count against `NEEDED`, on one line;
+    1, naming the path, when the set has no results file."""
+    path = Path(env["KESTREL2_DATA"]) / ladder.FOLDER / f"{argv[0]}.jsonl"
+    if not path.exists():
+        sys.stderr.write(f"no results file for set {argv[0]}: {path}\n")
+        return 1
+    passed = passed_rules(list(Kept(path).rows()))
+    named = ", ".join(passed) or "none"
+    count = f"{len(passed)} of {NEEDED} asked"
+    sys.stdout.write(f"{argv[0]}: {named} passed, {count}, pounds a day not measured\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(os.environ, sys.argv[1:]))
