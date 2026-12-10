@@ -123,7 +123,8 @@ def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
     tmp_path: Path,
 ) -> None:
     """R-MONEY-87: U, the desk's, and V, an INCUBATE rule's, each 10 bought at 10 and closing 11
-    the next day: V's day is its own (inc), never the desk's (own); a file kept before inc reads."""
+    then 12: V's day is its own (inc), never the desk's (own); a file kept before inc reads with
+    inc blank, and the day after it is V's gain that day alone, its worth priced afresh."""
     on, one = venues.sessions("LSE", date(2025, 1, 3), date(2025, 1, 8)), Decimal(1)
     u, v = Line("U", "LSE", "GBP", 1), Line("V", "LSE", "GBP", 1)
     bars = tuple(
@@ -142,8 +143,11 @@ def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
         assert r.own == r.inc and r.profit == r.own + r.inc, "V is never U's"
     pounds = (Decimal(10), Decimal(110), Decimal(110))  #: U's day, U's and V's worth at 11
     assert (made[1].own, made[1].own_worth, made[1].inc_worth) == pounds
-    before = [n for n in HEADER if not n.startswith("inc")]  #: the header kept before inc
+    before = [n for n in HEADER if n not in ("inc", "inc_worth")]  #: the header kept before inc
     rows = [[x for n, x in zip(HEADER, _row(r), strict=False) if n in before] for r in made]
-    book._write(tmp_path / "old" / RECORDS, [before, *rows])
+    book._write(tmp_path / RECORDS, [before, *rows])
     blank = [replace(r, inc=None, inc_worth=None) for r in made]
-    assert list(records(tmp_path / "old")) == blank, "a file kept before inc reads, inc blank"
+    assert list(records(tmp_path)) == blank, "a file kept before inc reads, inc blank"
+    last = publish(tmp_path, archive, broker, Settings(POUND), on[3])  #: both at 12
+    parts = (last.own, last.zoo, last.inc, last.inc_worth, last.profit)  #: profit: own + zoo + inc
+    assert parts == tuple(map(Decimal, (10, 0, 10, 120, 20))), "V's day alone, the sides its sum"

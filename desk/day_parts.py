@@ -27,7 +27,7 @@ MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "cou
 PARTS = ("own", "zoo", "inc", "own_worth", "zoo_worth", "inc_worth")  #: by Side: profit, then worth
 HEADER = (*MONEY, *PARTS, "halted", "stopped", "differ")
 HALTS_AT = HEADER.index("halted")  #: then stopped, then the lines that differ, as many as there are
-BEFORE_INC = [n for n in HEADER if not n.startswith("inc")]  #: before the incubating side was kept
+BEFORE_INC = [n for n in HEADER if n not in ("inc", "inc_worth")]  #: before the inc side was kept
 BEFORE_PARTS = [*MONEY, *HEADER[len(MONEY) + len(PARTS) :]]  #: before the sides were kept
 ONE_ZOO = [*MONEY, "zoo", *BEFORE_PARTS[len(MONEY) :]]  #: when the record kept the zoo's part alone
 BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_PARTS[len(MONEY) :]]  #: by place: Charges has a currency
@@ -348,11 +348,12 @@ def side_profit(
 ) -> tuple[Decimal | None, Decimal | None]:
     """THE DAY'S PROFIT OF ONE SIDE, by the book's one pricing path (book.dealt, worth): its
     holdings' change in worth since its last record that kept it, from the worth that record kept
-    (a record made before the sides anchors the first, its worth priced afresh), its cash and its
-    costs, after every cost. With its worth at the day's end; neither if a line of the side owes
-    its close, or its opening cannot be priced: its profit is withheld, the next carries it."""
+    (the last record with a profit, made before the side was kept, anchors its first, its worth
+    priced afresh: before the sides, or before inc), its cash and its costs, after every cost.
+    With its worth at the day's end; neither if a line of the side owes its close, or its opening
+    cannot be priced: its profit is withheld, the next carries it."""
     kept_it = (r for r in reversed(kept) if r.worth_of(on) is not None)
-    old = (r for r in reversed(kept) if r.own is None and r.zoo is None and r.profit is not None)
+    old = (r for r in reversed(kept) if r.profit is not None)  #: none kept the side: before it
     anchor = next(kept_it, None) or next(old, None)
     since, counted = (anchor.day, anchor.counted) if anchor else (day, 0)
     if anchor is None:
