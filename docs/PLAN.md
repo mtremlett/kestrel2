@@ -624,6 +624,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: a store whose studied line lacks a day; the monitor's run names that line, and the record run's lines are
       the traded ones only. Model: sonnet.
       {id: data-quality-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded}
+- [ ] **The lab makes room: the research history's month tables enter through its one command table, no wrapper each** (room card, Thu 10 Dec 04:xx; lab/ at 20,327 of 20,500, 47 riding, room 126; canon A1.3 less code, A4 one home, pattern 8):
+      `lab/universe_history.py` keeps three wrappers that say one thing each: `enter_shiller`, `enter_month_end` and `enter_month_end_price`
+      only hand `_months` a reader of `lab/shiller.py`, a line and a source, and `main`'s table then names each wrapper again beside the same
+      line. `main`'s table holds the reader, line and source of each month table itself and calls `_months` once; the three wrappers go. And
+      `fill` and `missing` each read "the days this line holds, none if never written" their own way; one `_held(path, line)` gives both.
+      Nothing else changes: every command's words, every source, every row entered stay as before; noon, bills and index untouched.
+      Gate, written first: `lab.universe_history` defines none of `enter_shiller`, `enter_month_end`, `enter_month_end_price`, and the 1901
+      line still enters once through `main(["shiller", table])` and reads back (the test's two direct calls become the command's, its
+      asserts kept); it fails today. Acceptance: lab/ falls by about 20 lines. Model: haiku.
+      {id: data-history-month-tables-one-door; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_month_tables_enter_through_the_one_command_table_with_no_wrapper_each}
 
 ## Phase 2 — the money path, in simulation
 
