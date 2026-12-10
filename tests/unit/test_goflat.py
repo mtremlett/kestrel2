@@ -111,3 +111,25 @@ def test_go_flat_names_a_line_held_short_and_still_sells_the_rest(
     )
     assert any(f"goflat-{held.symbol}: 10 of 10 shares sold" in words for words in said)
     assert broker.submitted() == (order.order_id, f"20261113-goflat-{held.symbol}")
+
+
+def test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    us = next(x for x in TRADED if x.venue == "US")
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (FRI, MON))
+    broker = Pretend({LINE: bars, us: bars}, {})
+    held = {LINE.symbol: 10, us.symbol: 5}
+    monkeypatch.setattr(book, "positions", lambda _root: held)
+    sent: list[str] = []
+
+    def record(_root: Path, _broker: Broker, order: Order | Sale, _room: Settings) -> book.Sent:
+        sent.append(order.line.symbol)
+        raise placing.Unprotected(f"{order.order_id}: sold")
+
+    monkeypatch.setattr(book, "send", record)
+    (tmp_path / goflat.FLAG).touch()
+    said = goflat.step(tmp_path, broker, ROOM, datetime(2026, 11, 12, 17, 0, tzinfo=UTC))
+    assert sent == [us.symbol]
+    assert any(f"{LINE.symbol}: 10 shares held on London" in words for words in said)
+    assert not any(LINE.symbol in words and "goflat" in words for words in said)

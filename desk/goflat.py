@@ -12,7 +12,7 @@ from pathlib import Path
 from desk import book, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
-from desk.lines import TRADED
+from desk.lines import TRADED, Line
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
@@ -44,19 +44,37 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]
         return []
     lines, said = {line.symbol: line for line in TRADED}, []
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
-        line = lines.get(symbol)
-        if shares < 0:
-            said.append(
-                f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"
-            )
-        elif shares > 0 and line is None:
-            said.append(f"{symbol}: {shares} shares held, not a traded line: not sold")
-        elif line and shares > 0 and venues.open_at(line.venue, now):
-            before = _before(line.venue, now.date())
-            sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
-            try:
-                sent = book.send(root, broker, sale, room)
-                said.append(f"{sale.order_id}: {sent.filled} of {shares} shares sold")
-            except (Stopped, Refused, placing.Unprotected) as refused:
-                said.append(str(refused))
+        if words := _held(root, broker, room, now, lines.get(symbol), symbol, shares):
+            said.append(words)
     return said
+
+
+def _held(
+    root: Path,
+    broker: Broker,
+    room: Settings,
+    now: datetime,
+    line: Line | None,
+    symbol: str,
+    shares: int,
+) -> str | None:
+    """What is said of one held line: sold, or why it was not (None when nothing is held)."""
+    if shares < 0:
+        return f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"
+    if shares == 0:
+        return None
+    if line is None:
+        return f"{symbol}: {shares} shares held, not a traded line: not sold"
+    if not venues.open_at(line.venue, now):
+        return (
+            f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, "
+            "a market that is shut: sold at its next open, no order sent"
+        )
+    before = _before(line.venue, now.date())
+    sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
+    try:
+        return (
+            f"{sale.order_id}: {book.send(root, broker, sale, room).filled} of {shares} shares sold"
+        )
+    except (Stopped, Refused, placing.Unprotected) as refused:
+        return str(refused)
