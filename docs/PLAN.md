@@ -1970,7 +1970,7 @@ his PC with the desk's own client id (222), never 4001.
       one refusal ("<path>: a kept listing the desk cannot read"), no second check beside it. Gate, written first: with the day's file
       holding `{"IITU": ` (cut short), `kept` raises a ValueError naming that file's path and "cannot read"; a whole file reads as today. Model: haiku.
       {id: paper-listing-unreadable-named; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path}
-- [ ] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
+- [x] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
       pattern 20's one-line re-stop fault, which carries these words into his record; canon A4 errors name their ids): `placing_parts.moved`
       refuses with "{n} stops and {held} shares, none moved", so a line under one stop the broker holds as PendingCancel, or with no level,
       reads "1 stops and 5 shares": the refusal hides why. The refusal names each stop's reference and state when none of them rests;
