@@ -236,8 +236,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     both = replace(_rec(TUE, 7), currency=Decimal("1.50"), interest=Decimal("0.25"))
     _keep(tmp_path, kept, both)
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[17:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[17:]]]
+    fx, row = len(day_parts.MONEY) - len(day_parts.FX), day._row(kept)  #: written before FX
+    rows: list[Sequence[object]] = [day_parts.BEFORE_FX, [*row[:fx], *row[day_parts.HALTS_AT :]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 

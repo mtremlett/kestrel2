@@ -24,8 +24,10 @@ RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
-PARTS = ("own", "zoo", "own_worth", "zoo_worth")  #: by side (book.Side): profit, then worth
+PARTS = ("own", "zoo", "inc", "own_worth", "zoo_worth", "inc_worth")  #: by Side: profit, then worth
 HEADER = (*MONEY, *PARTS, "halted", "stopped", "differ")
+HALTS_AT = HEADER.index("halted")  #: then stopped, then the lines that differ, as many as there are
+BEFORE_INC = [n for n in HEADER if n not in ("inc", "inc_worth")]  #: before the inc side was kept
 BEFORE_PARTS = [*MONEY, *HEADER[len(MONEY) + len(PARTS) :]]  #: before the sides were kept
 ONE_ZOO = [*MONEY, "zoo", *BEFORE_PARTS[len(MONEY) :]]  #: when the record kept the zoo's part alone
 BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_PARTS[len(MONEY) :]]  #: by place: Charges has a currency
@@ -65,11 +67,14 @@ class Record:
     interest: Decimal | None = None
     #: THE PROFIT BY SIDE (book.Side), each since its last record that kept it, by one pricing
     #: path: the desk's own (what its limits count) and the zoo's. None: not recorded, or a line
-    #: of that side owed its close; a refusal on one side never withholds the other
+    #: of that side owed its close; a refusal on one side never withholds the other. The INCUBATE
+    #: rules' (inc) apart from both (R-MONEY-87): None too in a record kept before it
     own: Decimal | None = None
     zoo: Decimal | None = None
+    inc: Decimal | None = None
     own_worth: Decimal | None = None  #: what each side's holdings were worth at the day's end:
     zoo_worth: Decimal | None = None  #: the next record's side opens here, as the whole does
+    inc_worth: Decimal | None = None
     counts: bool = field(init=False)  #: the verdict
 
     def __post_init__(self) -> None:
@@ -80,6 +85,11 @@ class Record:
                 f"{self.day}: a profit of {self.profit} with the book and the broker's "
                 f"differing on {list(self.mismatches)}"
             )
+
+    def worth_of(self, on: book.Side) -> Decimal | None:
+        """The worth this record kept for one side's holdings: the one pick of a side's column."""
+        side = book.Side
+        return {side.DESK: self.own_worth, side.ZOO: self.zoo_worth, side.INC: self.inc_worth}[on]
 
 
 def _row(r: Record) -> tuple[object, ...]:
@@ -96,8 +106,10 @@ def _row(r: Record) -> tuple[object, ...]:
         r.interest,
         r.own,
         r.zoo,
+        r.inc,
         r.own_worth,
         r.zoo_worth,
+        r.inc_worth,
     )
     return (*money, " ".join(h.isoformat() for h in r.halted), r.stopped, *r.mismatches)
 
@@ -120,6 +132,8 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
         rows = [BEFORE_PARTS, *(row[:11] + ["", ""] + row[11:] for row in rows[1:])]
     if rows[:1] == [BEFORE_PARTS]:  #: records made before the sides have none
         rows = [list(HEADER), *(row[:13] + [""] * len(PARTS) + row[13:] for row in rows[1:])]
+    if rows[:1] == [BEFORE_INC]:  #: records made before the incubating side have it blank
+        rows = [list(HEADER), *(row[:15] + [""] + row[15:17] + [""] + row[17:] for row in rows[1:])]
     if rows[:1] != [list(HEADER)]:
         raise ValueError("not the desk's records")
     return tuple(map(_one, rows[1:]))
@@ -127,18 +141,18 @@ def _made(rows: list[list[str]]) -> tuple[Record, ...]:
 
 def _one(row: list[str]) -> Record:
     """A record from its row, the halts' two places blank in a row that ends at its money."""
-    row = row + [""] * (19 - len(row))
+    row = row + [""] * (HALTS_AT + 2 - len(row))
     return Record(
         date.fromisoformat(row[0]),
         Decimal(row[1]) if row[1] else None,
         Charges(*map(Decimal, row[2:7])),
         Decimal(row[7]),
-        tuple(row[19:]),
+        tuple(row[HALTS_AT + 2 :]),
         Decimal(row[8]),
         int(row[9]),
-        tuple(map(datetime.fromisoformat, row[17].split())),
-        int(row[18]) if row[18] else None,
-        *(Decimal(row[i]) if row[i] else None for i in range(10, 17)),
+        tuple(map(datetime.fromisoformat, row[HALTS_AT].split())),
+        int(row[HALTS_AT + 1]) if row[HALTS_AT + 1] else None,
+        *(Decimal(row[i]) if row[i] else None for i in range(10, HALTS_AT)),
     )
 
 
@@ -315,12 +329,12 @@ def sides(
     unlike: bool,
     owed: Collection[book.Side] = (),
 ) -> tuple[Decimal | None, ...]:
-    """The day's profit and worth of the desk's own side and of the zoo's (side_profit), in PARTS'
-    order; none when the book is not the broker's (unlike): that day's sides are not known; nor for
-    a side with a fill owed its rate (rate_owed): the other side's still are."""
+    """The day's profit and worth of the desk's own side, the zoo's and the INCUBATE rules'
+    (side_profit), in PARTS' order; none when the book is not the broker's (unlike): that day's
+    sides are not known; nor for a side with a fill owed its rate (rate_owed): the others' are."""
     made = [
         (None, None) if unlike or s in owed else side_profit(root, archive, day, kept, s)
-        for s in (book.Side.DESK, book.Side.ZOO)
+        for s in (book.Side.DESK, book.Side.ZOO, book.Side.INC)
     ]
     return *(m[0] for m in made), *(m[1] for m in made)
 
@@ -334,20 +348,24 @@ def side_profit(
 ) -> tuple[Decimal | None, Decimal | None]:
     """THE DAY'S PROFIT OF ONE SIDE, by the book's one pricing path (book.dealt, worth): its
     holdings' change in worth since its last record that kept it, from the worth that record kept
-    (a record made before the sides anchors the first, its worth priced afresh), its cash and its
-    costs, after every cost. With its worth at the day's end; neither if a line of the side owes
-    its close, or its opening cannot be priced: its profit is withheld, the next carries it."""
-    zoo = on is book.Side.ZOO
-    kept_it = (r for r in reversed(kept) if (r.zoo_worth if zoo else r.own_worth) is not None)
-    old = (r for r in reversed(kept) if r.own is None and r.zoo is None and r.profit is not None)
+    (the last record with a profit, made before the side was kept, anchors its first, its worth
+    priced afresh: before the sides, or before inc), its cash and its costs, after every cost.
+    With its worth at the day's end; neither if a line of the side owes its close, or its opening
+    cannot be priced: its profit is withheld, the next carries it. A side withheld for its close,
+    its rate, or a book unlike the broker's withholds the whole profit too (publish), so a record
+    with a profit and the side blank was made before it; else its opening there could not be
+    priced, never by a later record either, and the next opens from that record's own closes."""
+    kept_it = (r for r in reversed(kept) if r.worth_of(on) is not None)
+    old = (r for r in reversed(kept) if r.profit is not None)  #: none kept the side: before it
     anchor = next(kept_it, None) or next(old, None)
     since, counted = (anchor.day, anchor.counted) if anchor else (day, 0)
     if anchor is None:
         since = (kept[0].day if kept else day) - timedelta(days=1)
+    worth = None if anchor is None else anchor.worth_of(on)  #: None: a record before its side
     opened, was = (
         day_money.worth(root, archive, since, book.pounds_per(root), on, counted)
-        if anchor is None or (anchor.own_worth is None and anchor.zoo_worth is None)
-        else ((anchor.zoo_worth if zoo else anchor.own_worth) or Decimal(0), ())
+        if worth is None
+        else (worth, ())
     )
     cash, costs = book.dealt(root, archive, day, since, counted, on)
     now, owed = day_money.worth(root, archive, day, book.pounds_per(root), on)
