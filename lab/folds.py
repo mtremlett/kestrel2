@@ -40,6 +40,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from typing import Generic, Protocol, TypeVar
 
+from desk.lines import Line
 from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
@@ -206,7 +207,7 @@ def pool(
     standard errors under nothing and is in doubt between; fewer is THIN, none a FAULT."""
     if len({c.strategy for c, _ in cells}) != 1:
         raise ValueError("pooled cells must be one rule's")
-    named = {c: why for c, bars in cells if (why := _unrated(c, bars, rates))}
+    named = {c: why for c, bars in cells if (why := unrated(c, ((c.line, bars),), rates))}
     if not (cells := [(c, bars) for c, bars in cells if c not in named]):
         raise ValueError(f"no line of the rule can be priced: {'; '.join(named.values())}")
     last = max(
@@ -271,17 +272,18 @@ def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
     return Answer.PASS if mean > 0 else rung.band(t)
 
 
-def _left(unrated: tuple[str, ...]) -> str:
+def _left(left: tuple[str, ...]) -> str:
     """The lines left out for want of a rate, said in one clause: how many and the first."""
-    return f"; {len(unrated)} left out for want of a rate, first {unrated[0]}" if unrated else ""
+    return f"; {len(left)} left out for want of a rate, first {left[0]}" if left else ""
 
 
-def _unrated(c: Cell, bars: Sequence[Bar], rates: Rates) -> str | None:
-    """Why the line cannot be priced over its window: its first day `rung.rate` refuses."""
-    for bar in (b for b in bars if c.start <= b.day <= c.end):
+def unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], rates: Rates) -> str | None:
+    """Why the lines cannot be priced over the cell's window: the first day `rung.rate` refuses
+    one of them a rate of pounds; None when every such day has its rate."""
+    for line, bar in ((line, b) for line, bars in read for b in bars if c.start <= b.day <= c.end):
         try:
-            rung.rate(c.line, rates, bar.day)
-        except ValueError as gap:  #: named, never passed over: the pool's reason
+            rung.rate(line, rates, bar.day)
+        except ValueError as gap:  #: named, never passed over: the pool's or the cell's reason
             return str(gap)
     return None
 
