@@ -362,9 +362,9 @@ def gate(
     at_risk: Mapping[str, Decimal] | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
-    held is the book (book.positions): a sale needs the shares in it, for the desk is long
-    only; a new line needs one of the five holdings free, and a line's shares, held and
-    ordered, are counted together at the order's price and rate. Given the book's standing
+    held is the book (book.positions): a sale, or a buy-back of a line held short, meets its
+    shares alone (_shares); a new line needs one of the five holdings free, and a line's shares,
+    held and ordered, are counted together at the order's price and rate. Given the book's standing
     (risk.Standing), a buy is refused once a loss limit is reached, and a new line once the
     day's new lines are used up; None checks neither (the send path does not yet give it). Given
     the pounds the book controls per underlying (exposure), a buy is refused that would take
@@ -375,12 +375,7 @@ def gate(
     buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10). Given the
     pounds at risk of each line held (at_risk), one past the open-risk cap (_within_open_risk)."""
     symbol = order.line.symbol
-    if isinstance(order, Sale):
-        if order.quantity > held.get(symbol, 0):
-            raise Refused(
-                f"{order.order_id}: sells {order.quantity} of {symbol}, the book holds "
-                f"{held.get(symbol, 0)}: the desk is long only"
-            )
+    if _shares(order, held) or isinstance(order, Sale):
         return
     _above_stop(order)
     if standing is not None:
@@ -400,6 +395,26 @@ def gate(
             f"capital of {settings.capital}"
         )
     _within_open_risk(order, settings, at_risk)
+
+
+def _shares(order: Order | Sale, held: Mapping[str, int]) -> bool:
+    """Whether the order meets its line's shares alone, refused if they do not allow it: a sale
+    needs them in the book, the desk long only; a buy on a line held below none (a short, given by
+    book.send) is refused but its buy-back's (day._buy_back), to flat exactly and never past it, as
+    a sale meets no limit. True: a buy-back, which meets nothing more."""
+    symbol, has = order.line.symbol, held.get(order.line.symbol, 0)
+    if isinstance(order, Sale) and order.quantity > has:
+        raise Refused(
+            f"{order.order_id}: sells {order.quantity} of {symbol}, the book holds "
+            f"{has}: the desk is long only"
+        )
+    back = has < 0 and order.quantity == -has and strategy_of(order.order_id) == "buyback"
+    if isinstance(order, Order) and has < 0 and not back:
+        raise Refused(
+            f"{order.order_id}: buys {order.quantity} of {symbol}, the book {has}: a line found "
+            "short is bought back to flat by its buy-back alone, never past it"
+        )
+    return isinstance(order, Order) and has < 0
 
 
 def _within_open_risk(

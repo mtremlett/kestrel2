@@ -66,15 +66,17 @@ _Held = tuple[dict[str, Side], Counter[tuple[str, Side]], list[tuple[Fill, Side]
 def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
     """The holders' state carried on over fills: each line's side, each side's own shares of it (a
     fill's by its id, a stop's sale by its buy's; a sale past its side's shares takes the others',
-    as go flat's), and each fill's side."""
+    as go flat's; a buy first repays a side held below none, as a short's buy-back), and each fill's
+    side."""
     held, shares, out = state
     for f in new:
         if f.quantity > 0 and sum(shares[f.symbol, s] for s in Side) <= 0:
             held[f.symbol] = side_of(f.order_id)
         own, left = side_of(f.order_id), -f.quantity
-        for s in sorted(Side, key=lambda s: s is not own) if left > 0 else ():
-            took = min(left, max(shares[f.symbol, s], 0))
-            shares[f.symbol, s], left = shares[f.symbol, s] - took, left - took
+        way = 1 if left > 0 else -1  #: a sale takes shares held, a buy repays shares owed
+        for s in sorted(Side, key=lambda s: s is not own):
+            took = min(abs(left), max(way * shares[f.symbol, s], 0))
+            shares[f.symbol, s], left = shares[f.symbol, s] - way * took, left - way * took
         shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
         out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return state

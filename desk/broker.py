@@ -183,9 +183,9 @@ class Pretend:
 
     def place(self, order: Order | Sale) -> Report:
         """Receive an order at the market: it fills at the day's open. A repeated order id is
-        taken as a new order, as IBKR does. A buy leaves its stop
-        resting for the shares filled, one stop a line and side at the newest level; a sale
-        takes its shares off its own side's stop, the desk's or the zoo's."""
+        taken as a new order, as IBKR does. A buy leaves its stop resting for the shares filled,
+        one stop a line and side at the newest level (none on a line it leaves flat or short, as
+        paper's settle); a sale takes its shares off its own side's stop, the desk's or zoo's."""
         bar = None if self._day is None else self._bars.get((order.line.symbol, self._day))
         fault = None if bar is None else self._faults.pop(order.line.symbol, None)
         if fault is Fault.DISCONNECT:
@@ -302,6 +302,8 @@ class Pretend:
                 stops[symbol] = replace(stop, shares=stop.shares - filled)
             return Report(order.order_id, (fill,), reason)
         fill = self._fill(order.order_id, symbol, filled, bar.open, bar.day)
+        if self._held[symbol] <= 0:  #: a short bought back: no stop on a flat line, as paper's
+            return Report(order.order_id, (fill,), reason)
         zoo = is_zoo(order.order_id)
         stops = self._side(zoo)
         shares = filled + (stops[symbol].shares if symbol in stops else 0)

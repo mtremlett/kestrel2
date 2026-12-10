@@ -18,7 +18,7 @@ from desk import book, day, day_money, halt, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
-from desk.orders import Charges, Order, Refused, Sale, Settings, pennies
+from desk.orders import Charges, Order, Refused, Sale, Settings, gate, pennies
 from desk.store import Bar
 
 #: the days' figures were worked by hand at IBKR's fixed London plan (3 pounds an order), so
@@ -144,27 +144,54 @@ def test_one_lines_fault_is_named_and_every_other_line_trades(tmp_path: Path) ->
     assert [s.order_id[-1] for s in sent][:2] == ["A", "B"] and sent[0].filled > 0
 
 
-def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_path: Path) -> None:
-    """One share bought and both its stops sold (8 Dec, MSTR: a restart's second stop on the zoo's
-    one share, and the ledger's -1 failed every round of every line): that line alone is named with
-    its numbers and its sales' execution ids, nothing is sent for it, the others trade, and the
-    record names it and withholds its profit until the book and the account agree."""
-    short = Line("Z", "LSE", "GBP", 1)
-    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
-    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
-    sales = [Fill(f"z{n}.01", f"{buy}-stop", "Z", -1, Decimal(9), DAYS[21]) for n in (2, 3)]
-    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})  #: as the round kept it
-    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21]), *sales])
+def _short_z(root: Path, twice: bool = False) -> tuple[dict[Line, tuple[Bar, ...]], Pretend]:
+    """Z bought once by the zoo and sold twice, the account short too (8 Dec, MSTR: a restart's
+    second stop on its one share), or one sale booked twice (twice), the account flat."""
+    market = {**MARKET, Line("Z", "LSE", "GBP", 1): MARKET[next(iter(ARCHIVE))]}
+    buy = f"{DAYS[21]:%Y%m%d}-zoo_x-Z"
+    book.record_rates(root, DAYS[21], {"GBP": Decimal(1)})  #: as the round kept it
+    book._record(root, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21])])
+    with (root / "ledger.csv").open("a", encoding="utf-8", newline="") as ledger:
+        ledger.writelines(f"z{n}.01,{buy}-stop,Z,-1,9,{DAYS[21]}\n" for n in (2, 2 if twice else 3))
     broker = Pretend(market, {})
-    broker.inject("Z", -1)  #: the account short as the ledger is: both stops the broker's
+    if not twice:
+        broker.inject("Z", -1)
+    return market, broker
+
+
+def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_path: Path) -> None:
+    """A line sold short (its -1 failed every round of every line, 8 Dec) is alone named with its
+    numbers and its sales' execution ids, nothing but its buy-back sent for it; the others trade."""
+    market, broker = _short_z(tmp_path)
     broker.open(DAYS[21])
-    record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
+    day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
     listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
     assert len(listed) == 1 and "sells 2 but bought 1 of Z" in listed[0].reason
     assert "2 sales under 2 execution ids (z2.01, z3.01)" in listed[0].reason
-    assert not [o for o in broker.submitted() if "-Z" in o], "an order sent for the short line"
+    assert [o for o in broker.submitted() if "-Z" in o] == [f"{DAYS[21]:%Y%m%d}-buyback-Z"]
     assert book.positions(tmp_path)["A"] > 0, "one line's fault stopped the others"
-    assert (record.profit, "Z" in record.mismatches) == (None, True)
+
+
+def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: Path) -> None:
+    """A line the ledger and the account both hold one short is bought back to flat by the day's own
+    step, once: one share through the gate (it refuses a buy past flat), kept signal to fill, no
+    stop left, the record clean, nothing the next round; never with the account flat (after)."""
+    market, broker = _short_z(tmp_path)
+    for on in DAYS[21:]:
+        broker.open(on)
+        record = day.run(tmp_path, market, broker, FIVE, on, {"GBP": Decimal(1)})
+    back = f"{DAYS[21]:%Y%m%d}-buyback-Z"
+    assert [o for o in broker.submitted() if "-Z" in o] == [back], "not bought back once"
+    held = dict((*broker.holdings(), *broker.stops()))  #: the account flat, no stop on Z
+    assert book.summed(tmp_path)["Z"] == 0 and "Z" not in held
+    assert [book.own(tmp_path, {"Z": 0}, s) for s in book.Side] == [{}] * 3, "a side left apart"
+    links = [(c.strategy, c.filled) for c in book.chains(tmp_path) if c.order_id == back]
+    assert links == [("buyback", 1)]
+    assert record.profit is not None and "Z" not in record.mismatches
+    z = Line("Z", "LSE", "GBP", 1)
+    for name, n in ((back, 2), (back.replace("buyback", "zoo_x"), 1)):  #: past flat; not its own
+        with pytest.raises(Refused, match="bought back to flat by its buy-back alone"):
+            gate(Order(name, z, n, Decimal(10), Decimal(1), Decimal(9)), FIVE, {"Z": -1})
 
 
 def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
@@ -173,19 +200,13 @@ def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withhe
     """One execution booked twice: the ledger reads short while the broker is flat, so reckon sees
     no difference and only the ledger's own short (day.short) names the line and withholds the
     record's profit."""
-    short = Line("Z", "LSE", "GBP", 1)
-    market = {**MARKET, short: MARKET[next(iter(ARCHIVE))]}
-    buy = f"{DAYS[21]:%Y%m%d}-bollinger-Z"
-    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})
-    book._record(tmp_path, [Fill("z1.01", buy, "Z", 1, Decimal(10), DAYS[21])])
-    with (tmp_path / "ledger.csv").open("a", encoding="utf-8", newline="") as ledger:
-        ledger.write(f"z2.01,{buy}-stop,Z,-1,9,{DAYS[21]}\n" * 2)  #: one execution, booked twice
-    broker = Pretend(market, {})  #: the account flat: the broker made one sale
+    market, broker = _short_z(tmp_path, twice=True)
     broker.open(DAYS[21])
     record = day.run(tmp_path, market, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})
     listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
     assert len(listed) == 1 and "one booked twice" in listed[0].reason
     assert (record.profit, "Z" in record.mismatches) == (None, True)
+    assert not [o for o in broker.submitted() if "-Z" in o], "bought back with the account flat"
 
 
 def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
