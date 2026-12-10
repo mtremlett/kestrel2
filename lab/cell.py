@@ -154,6 +154,7 @@ def _file(root: Path, name: str, listed: Listed) -> str | None:
 
 #: each file read, by its path: its size and modified time then, its text, the names it imports
 _SEEN: dict[Path, tuple[tuple[int, int], bytes, frozenset[str]]] = {}
+PINS = "requirements.txt"  #: the pinned dependencies, part of every code version
 RACY_NS = 2_000_000_000  #: a file younger than this may change again within its time's tick
 
 
@@ -174,7 +175,7 @@ def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     if (seen := _SEEN.get(file)) is not None and seen[0] == stamp:
         return seen[1], seen[2]
     text, names = file.read_bytes(), set[str]()
-    for node in ast.walk(ast.parse(text, path)):
+    for node in ast.walk(ast.parse(text, path) if path.endswith(".py") else ast.Module([], [])):
         if isinstance(node, ast.ImportFrom):
             if node.level:
                 raise ValueError(f"{path}: a relative import the code version cannot follow")
@@ -231,10 +232,12 @@ def reached(root: Path, module: str = CELL, walk: Walk | None = None) -> tuple[s
 
 def code_version(root: Path = ROOT, module: str = CELL, walk: Walk | None = None) -> str:
     """sha256 of the text of every file reached; a Windows line ending is not a change. A file
-    whose size and modified time stand is not read again: an unchanged tree costs milliseconds."""
+    whose size and modified time stand is not read again: an unchanged tree costs milliseconds.
+    The root's pinned requirements are read beside them: a new numpy changes every result (B5)."""
     walk = Walk() if walk is None else walk
     digest = hashlib.sha256()
-    for path in reached(root, module, walk):
+    pins = (PINS,) if (root / PINS).is_file() else ()
+    for path in (*reached(root, module, walk), *pins):
         digest.update(_read(root, path, walk)[0] + b"\0")
     return digest.hexdigest()
 
