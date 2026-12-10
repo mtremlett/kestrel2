@@ -39,7 +39,7 @@
   "max_open_plan_boxes": 27,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
-  "slots_per_lane": {"money": 1, "data": 1, "paper": 1, "grid": 0, "rungs": 1, "runner": 0},
-  "slots_why": "his Thu 10 Dec 'Yes, build it' (Theory of Constraints): one session a lane on FIRST-LIGHT (money, paper) and the A-GATE (rungs); grid and runner stood down at 0; data back at 1 for FIRST-LIGHT data faults only (his Thu 10 Dec 16:2x 'DATA lane back')",
+  "slots_per_lane": {"money": 1, "data": 1, "paper": 1, "grid": 1, "rungs": 1, "runner": 0},
+  "slots_why": "his Thu 10 Dec 'Yes, build it' (Theory of Constraints): one session a lane on FIRST-LIGHT (money, paper) and the A-GATE (rungs); runner stood down at 0; grid back at 1 for the A-GATE's cards only (his Thu 10 Dec 'Give GRID one session for the A-GATE'); data back at 1 for FIRST-LIGHT data faults only (his Thu 10 Dec 16:2x 'DATA lane back')",
   "counted": "*.py in desk/ and lab/, blank lines and comments included - the honest number"
 }
