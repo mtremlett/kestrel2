@@ -2150,7 +2150,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       one-setting example becomes `avwap_mean_revert_week`, an own-prices row of one setting, its asserts unchanged.
       Gate, written first: `families()` holds no ratio or breadth row. Model: sonnet.
       {id: grid-transfer-own-prices-only; after: grid-trawl-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_holds_no_ratio_or_breadth_row}
-- [ ] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
+- [x] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
       which ids): `tune._log` (lab/tune.py) writes `passes.jsonl` with `died` as a count only, so the hourly log shows
       that something died but never which line, and the next session reads every journal to find it. Root: the line
       names each died item as text beside its count. Gate, written first: a pass where one item kills its worker logs a
