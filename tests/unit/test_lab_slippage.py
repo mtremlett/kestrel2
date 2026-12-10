@@ -11,7 +11,7 @@ import pytest
 
 from desk import bars, keeper, orders, orders_parts
 from desk.broker import Fill
-from desk.lines import LINES, WATCHED
+from desk.lines import LINES, STUDIED, WATCHED, Line
 from desk.spans import Five
 from desk.store import Bar
 from lab import slippage
@@ -69,19 +69,24 @@ def test_known_slips_are_measured_beside_the_models_charge() -> None:
     assert "1 waiting" in slippage.report(rows, waiting, untimed)
 
 
-def test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """money-slippage-traded-lines: a fill of a line the master trades beyond the desk's own is
-    measured after them, in TRADED's order, the others' rows as before; no traded line, refused."""
+def test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused() -> None:
     zoo = next(line for line in WATCHED if line not in LINES)
-    monkeypatch.setattr(slippage, "TRADED", (*LINES, zoo))
+    _measured_beside_own(zoo)
+
+
+def test_a_fill_of_a_studied_line_is_measured_beside_a_traded_lines() -> None:
+    _measured_beside_own(next(line for line in STUDIED if line not in LINES))
+
+
+def _measured_beside_own(studied: Line) -> None:
+    """money-slippage-master-lines: a fill of any line the master polls is measured after the
+    traded lines' rows, in the master's order; a symbol it never knew is refused, named."""
     mine = _fill("a", 10, "100.20")
-    theirs = Fill("z", "o-x-1", zoo.symbol, 10, Decimal("100.20"), DAY)
+    theirs = Fill("z", "o-x-1", studied.symbol, 10, Decimal("100.20"), DAY)
     (own,) = slippage.measure([mine], MOMENTS, _prices)[0]
     rows = slippage.measure([theirs, mine], MOMENTS, _prices)[0]
-    model = slippage.charge(zoo, theirs)
-    assert rows == (own, slippage.Slip(zoo, 1, own.measured, model, (own.measured - model,)))
+    model = slippage.charge(studied, theirs)
+    assert rows == (own, slippage.Slip(studied, 1, own.measured, model, (own.measured - model,)))
     odd = Fill("z", "o-x-1", "NOSUCH", 1, CLOSE, DAY)
     with pytest.raises(ValueError, match="NOSUCH"):
         slippage.measure([odd], MOMENTS, _prices)
