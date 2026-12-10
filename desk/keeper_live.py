@@ -14,7 +14,7 @@ from typing import Any, BinaryIO
 
 from desk import archive, bars, listing, live, paper, rollup, venues
 from desk.bars import Five
-from desk.lines import TRADED, YARDSTICK, Line
+from desk.lines import POLLED_LINES, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
 from desk.store import Refused
 
@@ -324,7 +324,7 @@ def hold(
 def resident(home: Path, hot: Path, now: datetime) -> str:
     """`keeper --stream`: the US lines the broker lists, held as streams until New York's last
     minute has settled; in words. Out of session it holds nothing and ends at once."""
-    us = [line for line in TRADED if line.venue == "US"]
+    us = [line for line in POLLED_LINES if line.venue == "US"]
     listed = listing.kept(home, now, us, paper.Door(live.STREAM_CLIENT))
     found = {line: one for line in us if isinstance(one := listed[line.symbol], listing.Listing)}
 
