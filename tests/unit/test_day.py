@@ -173,9 +173,8 @@ def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_pa
 
 
 def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: Path) -> None:
-    """A line the ledger and the account both hold one short is bought back to flat by the day's own
-    step, once: one share through the gate (it refuses a buy past flat), kept signal to fill, no
-    stop left, the record clean, nothing the next round; never with the account flat (after)."""
+    """A line the ledger and the account hold one short is bought back to flat by the day's step,
+    once, through the gate (none past flat), signal to fill, no stop, no side apart, a clean record."""
     market, broker = _short_z(tmp_path)
     for on in DAYS[21:]:
         broker.open(on)
@@ -188,7 +187,7 @@ def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: 
     links = [(c.strategy, c.filled) for c in book.chains(tmp_path) if c.order_id == back]
     assert links == [("buyback", 1)]
     assert record.profit is not None and "Z" not in record.mismatches
-    z = Line("Z", "LSE", "GBP", 1)
+    z = next(line for line in market if line.symbol == "Z")
     for name, n in ((back, 2), (back.replace("buyback", "zoo_x"), 1)):  #: past flat; not its own
         with pytest.raises(Refused, match="bought back to flat by its buy-back alone"):
             gate(Order(name, z, n, Decimal(10), Decimal(1), Decimal(9)), FIVE, {"Z": -1})
