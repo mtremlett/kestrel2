@@ -165,6 +165,18 @@ def test_the_pound_is_read_from_the_price_store_alone_the_broker_and_archive_nev
         command.main([], {"KESTREL2_DATA": ""})
 
 
+def test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_writes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    (tmp_path / "desk").mkdir()
+    (tmp_path / "desk" / "pound.log").write_text("IBKR 1.25\n", encoding="utf-8")
+    _run(tmp_path, MON, "--preflight", **KEYS)
+    out = capsys.readouterr().out
+    assert "the pound: a dollar is £0.800000, kept for the day from the price store;" in out
+    assert "IBKR 1.25" not in out
+
+
 def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_order(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -176,7 +188,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "the kill switch: off, and drilled today; the paper account: it is the desk's book; "
         "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
-        "(kept before); halts: "
+        "from the price store; halts: "
         "none in force; the last deep run: not run; the quality record: not run; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"

@@ -11,7 +11,7 @@ THE PRICE STORE'S DOOR is the keeper's (`keeper.saved`): a round or a record rea
 bars as the keeper last kept them, and a venue's bars left a session short are refused.
 
 THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before the day, from
-IBKR first, the archive's where IBKR gives none, each told in `pound.log`; once a day's rate
+the price store's alone; once a day's rate
 is on the desk's record that one is given, so it is the same at every asking.
 
 THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
@@ -206,9 +206,7 @@ def _pound(desk: Desk, today: date) -> str:
     a pound that cannot be trusted is an error here and nothing is kept."""
     rate = desk.rates(today)
     book.record_rates(desk.root, today, rate)
-    log = desk.root / POUND_LOG
-    how = log.read_text(encoding="utf-8").splitlines()[-1] if log.exists() else "kept before"
-    return f"a dollar is £{rate['USD']}, kept for the day ({how})"
+    return f"a dollar is £{rate['USD']}, kept for the day from the price store"
 
 
 NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason to stop
