@@ -77,6 +77,16 @@ def test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is(tmp_path: Path)
     assert [r["row"] for r in board["refused"]] == ["two", "three"]
 
 
+def test_the_board_names_the_code_that_made_it(tmp_path: Path) -> None:
+    won = _judge(_tried(), _walk, lambda v: v)
+    assert isinstance(won, Winner)
+    trawl_board.write(tmp_path / "w.json", [won])
+    board = json.loads((tmp_path / "w.json").read_text(encoding="utf-8"))
+    assert board["code"] == cell.LOADED and [w["setting"] for w in board["winners"]] == [
+        ["30", "30"]
+    ]
+
+
 def test_a_board_with_a_pair_twice_is_refused_naming_that_pair(tmp_path: Path) -> None:
     won = _judge(_tried(), _walk, lambda v: v)
     board = [replace(won, row=name) for name in ("a", "b", "c", "d")] + [replace(won, row="z")] * 2
