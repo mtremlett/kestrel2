@@ -2067,6 +2067,22 @@ his PC with the desk's own client id (222), never 4001.
       today. Gate, written first: `smtp` with SMTP_PORT "0" and with "70000" each raise a ValueError naming SMTP_PORT, and "587" still
       gives a door. Model: haiku.
       {id: paper-smtp-port-in-range; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_no_server_can_have_is_refused_when_the_door_is_made}
+- [ ] **A watcher note that holds no UTC moment is named by its path, never a bare error that silences the watcher** (OPS-03; pattern 10,
+      the silent failure; canon A2 validate once at the file boundary): `watcher.watched` reads `watcher.since` with a bare
+      `datetime.fromisoformat`, so a note left empty by a look killed mid-write raises "Invalid isoformat string: ''" and one holding a
+      moment with no zone raises a TypeError at `now - since`, neither naming the file; every later look then dies the same way and he
+      is never told the supervisor is gone. A note that is not one UTC moment is one ValueError naming the note's path; a whole note reads
+      as today. Gate, written first: with an empty note, and with "2026-11-22T08:00:00" (no zone), `watched` raises a ValueError naming
+      watcher.since's path; a note written by a first look still tells him after RESTART_GRACE. Model: haiku.
+      {id: paper-watcher-note-unreadable-named; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_watcher_note_that_is_no_utc_moment_is_refused_naming_its_path}
+- [ ] **The pre-flight tells the day's pound from the price store, never from a log no code writes** (R-RUNNER-282; pattern 10, a check
+      that says what it does not know; canon A1.3 less code): since #1674 (paper-door-pound) the pound comes from the price store alone and
+      nothing writes `pound.log`, yet `command._pound` still reads its last line, so every pre-flight says "(kept before)" of a rate it has
+      just kept, and a leftover log from before #1674 is told as today's source. `_pound` reads no log: it says the rate is kept for the day
+      "from the price store"; command.py no longer imports POUND_LOG (its now-unused constant in command_parts.py is listed under found, not
+      fixed, because that file is another open card's). Gate, written first: a pre-flight whose root holds an old pound.log line "IBKR 1.25"
+      says "the pound: a dollar is £0.800000, kept for the day from the price store" and never the log's words. Model: haiku.
+      {id: paper-preflight-pound-from-store; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_writes}
 
 ## Phase 4 — the ladder
 
