@@ -149,9 +149,9 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
     for r in rows:
         cols = [r["rule"], "{} ({})".format(*r["line"]), r.get("centre", "-")]
         out.append("| " + " | ".join([*cols, str(r.get("depth", "-")), r["why"]]) + " |")
-    (folder / f"{tag}-chain.json").write_text(json.dumps(data, indent=1), "utf-8")
     path = folder / f"{tag}-chain.md"
     path.write_text(chr(10).join(out) + chr(10), "utf-8")
+    (folder / f"{tag}-chain.json").write_text(json.dumps(data, indent=1), "utf-8")  # the done mark
     return path
 
 
