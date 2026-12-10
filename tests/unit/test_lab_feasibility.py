@@ -81,5 +81,22 @@ def test_the_count_of_ladder_passed_rules_is_read_from_a_judged_sets_results(
     missing.parent.mkdir()
     missing.write_text("".join(json.dumps(one) + "\n" for one in rows), encoding="utf-8")
     assert feasibility.main(env, ["set9"]) == 0
-    said = "set9: a, b passed, 2 of 3 asked, pounds a day not measured\n"
-    assert capsys.readouterr().out == said
+    head = "set9: a, b passed, "
+    said = "0 of 3 asked (reviewed: none; owed: a, b), pounds a day not measured\n"
+    assert capsys.readouterr().out == head + said
+
+
+def test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / ladder.FOLDER / "set9.jsonl"
+    results.parent.mkdir()
+    results.write_text("".join(json.dumps(row(one)) + "\n" for one in "ab"), encoding="utf-8")
+    review = results.with_suffix(".reviewed")
+    review.write_text("a #4550\n\nc #4551\n", encoding="utf-8-sig")
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
+    said = "set9: a, b passed, 1 of 3 asked (reviewed: a; owed: b), pounds a day not measured"
+    assert capsys.readouterr().out == said + "\n"
+    review.write_text("a\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no review id"):
+        feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"])

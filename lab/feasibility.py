@@ -3,7 +3,7 @@ they made, after every cost, could reach the A-GATE's percent a day (NS-04, AG-0
 
 THE COUNT. A rule is ladder-passed when any of its cells goes forward by the ladder's own
 reading (`verdict.goes`): PASS, every rung run passed, none unrun. A rule is counted once,
-however many lines it passed on. Three are asked before paper (`NEEDED`).
+however many lines it passed on. Three reviewed ones are asked before paper (`NEEDED`).
 
 THE NUMBER (his ruling O233, 4 Dec: "measure each strategy by its percentage return"). Each
 passed rule is given with the pounds it made after every cost over a number of trading days
@@ -17,6 +17,9 @@ no last digit lost; `TARGET` is its percent, for the figure shown); else it says
 
 THE COMMAND. `python -m lab.feasibility <TAG>` reads the judged set's results file once and
 prints the count on one line; its pounds a day are not measured until records are given.
+A passed rule counts toward the three only once its blind review is recorded (R-RUNNER-40): the
+set's `<TAG>.reviewed` beside it, one line a cleared rule, then the review's PR or record id. No
+file, nothing counted; a rule a later run no longer passes drops out by itself.
 """
 
 from __future__ import annotations
@@ -101,16 +104,35 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
     return Feasibility(passed, per_day, tuple(short))
 
 
+def reviewed(path: Path) -> frozenset[str]:
+    """The rules a blind review cleared, from the set's `.reviewed` file; none without one.
+    A line naming a rule without its review's id is refused, naming the file and the line."""
+    if not path.exists():
+        return frozenset()
+    rules: set[str] = set()
+    with path.open(encoding="utf-8-sig") as lines:  # a mark Windows writes first is no rule's
+        for number, text in enumerate(lines, 1):
+            if words := text.split():
+                if len(words) < 2:
+                    raise ValueError(f"{path}:{number}: a rule with no review id: {text!r}")
+                rules.add(words[0])
+    return frozenset(rules)
+
+
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The command: the set's passed rules and their count against `NEEDED`, on one line;
-    1, naming the path, when the set has no results file."""
+    """The command: the set's passed rules and the reviewed ones' count against `NEEDED`, on
+    one line, the reviewed named; 1, naming the path, when the set has no results file."""
     path = Path(env["KESTREL2_DATA"]) / ladder.FOLDER / f"{argv[0]}.jsonl"
     if not path.exists():
         sys.stderr.write(f"no results file for set {argv[0]}: {path}\n")
         return 1
     passed = passed_rules(list(Kept(path).rows()))
+    cleared = reviewed(path.with_suffix(".reviewed"))
     named = ", ".join(passed) or "none"
-    count = f"{len(passed)} of {NEEDED} asked"
+    counted = [rule for rule in passed if rule in cleared]
+    owed = [rule for rule in passed if rule not in cleared]
+    review = f"reviewed: {', '.join(counted) or 'none'}; owed: {', '.join(owed) or 'none'}"
+    count = f"{len(counted)} of {NEEDED} asked ({review})"
     sys.stdout.write(f"{argv[0]}: {named} passed, {count}, pounds a day not measured\n")
     return 0
 
