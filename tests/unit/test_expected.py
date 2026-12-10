@@ -40,3 +40,22 @@ def test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_
     assert gained is not None
     #: the slip is also charged its own spread and slippage, a hundredth of it at most
     assert SLIP * bought <= gained - record.profit <= SLIP * bought * Decimal("1.01")
+
+
+def test_an_earlier_day_is_lived_again_from_its_carried_holdings_without_the_days_after_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three days are run; the middle one, which carries the first's holdings, expects
+    what it recorded, to a few pounds, though a later day and a halt sit in the folder."""
+    at_fees(monkeypatch, FIXED)
+    root, rates = tmp_path / "desk", {"GBP": Decimal(1)}
+    broker = Pretend(MARKET, {})
+    records = []
+    for on in DAYS[21:24]:
+        broker.open(on)
+        records.append(day.run(root, MARKET, broker, FIVE, on, rates))
+    assert any(f.day < DAYS[22] for f in book.fills(root)) and records[1].profit is not None
+    (root / "halts.csv").write_text("a halt set after the day", encoding="utf-8")
+    again = expected.expected(root, MARKET, FIVE, DAYS[22], rates)
+    #: a stop put back at its buy's level, not as it had moved: pounds apart, never the day's loss
+    assert again is not None and abs(again - records[1].profit) < 5
