@@ -119,15 +119,15 @@ def _name_the_killed(data: Path, now: datetime) -> None:
     state = json.loads(text)
     if not state.get("busy"):
         return
-    if now - datetime.fromisoformat(state["at"]) <= 2 * REFRESH:
-        raise RuntimeError(f"another pass is running: {FLAG} busy, last renewed {state['at']}")
-    line = {
-        "killed": "a pass killed outright",
-        "last_renewed": state["at"],
-        "named": now.isoformat(),
-    }
+    live = now - datetime.fromisoformat(state["at"]) <= 2 * REFRESH
+    key, said = ("killed", "a pass killed outright")
+    if live:
+        key, said = "refused", "a pass beside a live one"
+    line = {key: said, "last_renewed": state["at"], "named": now.isoformat()}
     with (data / LOG).open("a", encoding="utf-8") as log:
         log.write(json.dumps(line) + "\n")
+    if live:
+        raise RuntimeError(f"another pass is running: {FLAG} busy, last renewed {state['at']}")
 
 
 @dataclass
