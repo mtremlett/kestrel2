@@ -211,14 +211,15 @@ def _judged(
 
 
 def write(path: Path, board: list[Winner | Refused]) -> None:
-    """The board as the ladder reads it: `winners` and `refused`, each line once."""
+    """The board as the ladder reads it: `winners` and `refused`, each line once, and the `code`
+    (`cell.LOADED`) that made it."""
     lines = [f"{one.line}/{one.row}" for one in board]
     doubled = sorted(pair for pair, times in Counter(lines).items() if times > 1)
     if doubled:
         raise ValueError(f"a line and row twice on one board: {doubled}")
-    rows: dict[str, list[dict[str, object]]] = {"winners": [], "refused": []}
-    for one in board:
-        rows["winners" if isinstance(one, Winner) else "refused"].append(asdict(one))
+    winners = [asdict(one) for one in board if isinstance(one, Winner)]
+    refused = [asdict(one) for one in board if not isinstance(one, Winner)]
+    rows = {"code": cell.LOADED, "winners": winners, "refused": refused}
     path.write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 

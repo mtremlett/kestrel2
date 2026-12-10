@@ -47,9 +47,9 @@ def smtp(env: Mapping[str, str]) -> Mail:
     if missing := [name for name in SMTP if not env.get(name, "").strip()]:
         raise ValueError(f"no {' or '.join(missing)} in the desk's environment: his to set")
     host, given, user, secret, to = (env[name].strip() for name in SMTP)
-    if not given.isdigit():
-        raise ValueError(f"SMTP_PORT is no port number ({given!r}): his to set")
-    port = int(given)  #: judged once, on entry (A2), never at the first send
+    if not given.isdigit() or not 1 <= (port := int(given)) <= 65535:
+        raise ValueError(f"SMTP_PORT is no port number from 1 to 65535 ({given!r}): his to set")
+    # judged once, on entry (A2), never at the first send
     tls_first = port == 465
 
     def mail(subject: str, text: str) -> None:
