@@ -25,7 +25,10 @@ from desk.paper import Account, Resting
 
 CHECKS = "checks.csv"
 COLUMNS = ("at", "result", "found")
-BESIDE, CONFORMANCE = "conformance", "223"  #: its folder beside the desk, its client id
+BESIDE, CONFORMANCE = (
+    "conformance",
+    ("223", "232"),
+)  #: its folder; its client ids, London's, the US's
 BEGUN, CLEAN, DIFFERS = "begun", "clean", "differs"  #: a check's result, as the record words it
 NOT_OURS = "not the desk's own"  #: how a finding words an order of anyone else's: the account's
 WORKING = frozenset({"MKT", "LMT"})  #: the kinds of own order that wait for a fill, not a stop
@@ -176,7 +179,7 @@ def _by_side(
 
 def _its_stop(o: Resting, beside: Mapping[str, int]) -> bool:
     """A sell stop of the conformance desk's, for no more than its ledger holds of the line."""
-    stop = (o.client, o.action, o.kind) == (CONFORMANCE, "SELL", "STP")
+    stop = (o.action, o.kind) == ("SELL", "STP") and o.client in CONFORMANCE
     return stop and o.shares <= beside.get(o.symbol, 0)
 
 
@@ -234,7 +237,7 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     listings = listing.kept(root, now, TRADED, door)
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
     held = book.positions(root)
-    settling = frozenset(held) if str(door.client) == CONFORMANCE else frozenset()
+    settling = frozenset(held) if str(door.client) in CONFORMANCE else frozenset()
     account = paper.read(door)
     found = differences(account, listings, held, TRADED, door, theirs, settling, book.owners(root))
     record = checks(root)
