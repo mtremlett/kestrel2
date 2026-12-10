@@ -100,8 +100,8 @@ def test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault(wir
         paper.receive(io.BytesIO(wire))
 
 
-@pytest.mark.parametrize("code", ["1101", "1102"])
-def test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step(
+@pytest.mark.parametrize("code", ["1101", "1102", "2157"])
+def test_a_sec_def_farm_broken_before_any_send_ends_no_step(
     code: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Back-news before anything is sent is read past; once requests are out, Disconnected."""
