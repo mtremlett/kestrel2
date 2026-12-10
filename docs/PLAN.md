@@ -1290,7 +1290,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
       before. Model: sonnet.
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
-- [ ] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
+- [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
       validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
       unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
       file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
@@ -2266,19 +2266,19 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       never chained again. Root: the page is written first and the json, the done mark, last. Gate, written first: a
       report whose page cannot be written leaves `stale(folder, tag)` true. Model: haiku.
       {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
-- [ ] **The board never judges a cell kept under other code** (card writer, Thu 10 Dec 02:2x; canon B5, the same code gives the same result; pattern 10):
+- [x] **The board never judges a cell kept under other code** (card writer, Thu 10 Dec 02:2x; canon B5, the same code gives the same result; pattern 10):
       `trawl_board.laid` (lab/trawl_board.py) takes each cell's last journal row whatever code wrote it, so a line whose
       worker died part-way through a pass has its cells left from the last pass judged as if this code made them. Root:
       `laid` names a row whose `code` is not `cell.LOADED` among `failed` ("kept under other code"), as it names a cell
       never run. Gate, written first: a journal row under another code reaches `failed` and no surface. Model: sonnet.
       {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_never_judged}
-- [ ] **A changed pinned dependency changes every cell's code version** (card writer, Thu 10 Dec 02:2x; STATUS GRID found, not fixed, "cell key leaves out"; canon B5, BT-04):
+- [x] **A changed pinned dependency changes every cell's code version** (card writer, Thu 10 Dec 02:2x; STATUS GRID found, not fixed, "cell key leaves out"; canon B5, BT-04):
       `cell.code_version` (lab/cell.py) hashes only the repository's files a module reaches, so a new pinned numpy in
       `requirements.txt` reuses every kept cell as if nothing changed. Root: the digest takes the root's `requirements.txt`
       bytes beside the files reached, one read through `_read`'s size-and-time memo. Gate, written first: in a tmp root,
       editing `requirements.txt` alone changes `code_version`. Model: haiku.
       {id: grid-code-version-pins; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_changed_pinned_dependency_changes_the_code_version}
-- [ ] **Two passes never share the PC at once** (card writer, Thu 10 Dec 02:2x; R-GRID-1's "a pass can never take the PC down"; pattern 20):
+- [x] **Two passes never share the PC at once** (card writer, Thu 10 Dec 02:2x; R-GRID-1's "a pass can never take the PC down"; pattern 20):
       `tune.run` (lab/tune.py) gives each pass 95% of the PC's memory and every free core, and a second pass (the week's,
       a trawl) started while the first is running takes the same again: 190% between them. Root: `run` refuses by name,
       before it touches the flag, a pass started while `autotune.json` is busy and renewed within twice REFRESH; a flag
