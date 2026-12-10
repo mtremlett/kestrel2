@@ -16,7 +16,7 @@ import pytest
 from desk import bars as database
 from desk import store, venues
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
+from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, WATCHED, Line
 from desk.store import Bar
 from lab import universe
 
@@ -66,6 +66,12 @@ def test_a_ticker_that_is_also_a_trading_line_is_the_masters_own_line() -> None:
             universe._lines("US", currency, entry)
     with pytest.raises(ValueError, match="ISF: the research list and the instrument master"):
         universe._lines("LSE", "GBP", "ISF", STAMP_DUTY)
+
+
+def test_a_watched_ticker_in_the_research_list_is_the_masters_own_line() -> None:
+    listed = {(line.symbol, line.venue): line for line in universe.UNIVERSE}
+    assert all(listed[line.symbol, line.venue] is line for line in WATCHED)
+    assert listed["MSFT", "US"].isin == "US5949181045"
 
 
 def test_only_a_fund_built_to_multiply_its_market_is_leveraged_and_says_by_how_much() -> None:

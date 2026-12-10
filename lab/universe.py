@@ -28,7 +28,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, Line
+from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import HEAVY as HEAVY
@@ -43,7 +43,7 @@ def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tu
     """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
     desk also trades is the instrument master's own line, so its facts have one home; the two
     may not disagree."""
-    master = {(line.symbol, line.venue): line for line in (*LINES, *STUDIED)}
+    master = {(line.symbol, line.venue): line for line in POLLED_LINES}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
