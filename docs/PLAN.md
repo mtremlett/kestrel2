@@ -2077,7 +2077,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       written first: a three-setting family fitted on one line gives rows that each name 3 settings tried, and a published
       rule's rows name 1. Model: sonnet.
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
-- [ ] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
+- [x] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
       second path to one answer): `trawl_board.judge` (lab/trawl_board.py:125) calls `plateau.choose` only to name the
       line, then `_judged` calls it again on the same surface, so every row on every line of the store's 3,541 lays out
       and searches its surface twice. Root: `_judged` takes the line from the centre it chose, and `judge` chooses
