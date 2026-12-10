@@ -500,7 +500,8 @@ def test_the_rehearsal_may_begin_on_a_weekday_once_the_markets_are_shut_and_far_
         (21, 15, 0),
         (22, 30, 0),
         (23, 30, 0),
-        (6, 30, 1),
+        (6, 30, 0),
+        (6, 0, 1),
     ):
         _run(tmp_path, MON.replace(hour=hour, minute=minute), "--rehearse")
         assert ("not begun" in capsys.readouterr().out) == (not begins), (hour, minute)
