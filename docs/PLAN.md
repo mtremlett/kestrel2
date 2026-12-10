@@ -1250,7 +1250,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a zoo share bought at 10 beside a later desk buy of the same line at 500 counts 10 pounds in
       the zoo's total, and the next zoo buy within ZOO_DAY's capital is sent. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-pounds-at-own-buy; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks}
-- [ ] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
+- [x] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
       closed card money-park-each-parker, #4198, the 9 Dec freeze): `handpark.park` writes nothing when the symbol is
       parked already (desk/handpark.py:45-49), so his hand park of a line the crash watch parked is dropped without a
       word, and when the watch's `_unpark` releases its own row the line is bought again though he parked it. Root: one
