@@ -16,7 +16,7 @@ import pytest
 
 from desk import backfill, bars, command, quality, venues
 from desk.gateway import Known, State
-from desk.lines import LINES
+from desk.lines import LINES, POLLED_LINES
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 
@@ -610,3 +610,23 @@ def test_a_record_run_keeps_its_one_line_for_the_preflight(
     assert quality.record_run(tmp_path, lambda _l, _d: [off], NOW).startswith("RED: ")
     with pytest.raises(ValueError, match="RED: SPY"):
         command._record(tmp_path, "quality.record")
+
+
+def test_the_monitor_watches_every_polled_line_and_the_record_run_the_traded_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studied = next(line for line in POLLED_LINES if line not in LINES)
+    watched: list[tuple[object, ...]] = []
+
+    def listen(_path: Path, lines: tuple[object, ...], *_rest: object) -> list[str]:
+        watched.append(tuple(lines))
+        return []
+
+    monkeypatch.setattr(backfill, "_broker", lambda _h, _n: refuse)
+    monkeypatch.setattr(quality, "POLLED_LINES", (SPY, studied))
+    monkeypatch.setattr(quality, "LINES", (SPY,))
+    monkeypatch.setattr(quality, "monitor", lambda *a: " green," * (not listen(*a[:2])))
+    monkeypatch.setattr(quality, "check_records", listen)
+    quality.run(tmp_path, NOW)
+    quality.record_run(tmp_path, refuse, NOW)
+    assert watched == [(SPY, studied), (SPY,)]
