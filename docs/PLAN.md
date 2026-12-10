@@ -2130,6 +2130,23 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `rulebook.held_cells` leaves them (`trials.rule_hash` names no Variant). Gate, written first: a declared pass on a
       line the five declare enters each of their cells before any runs. Model: sonnet.
       {id: grid-sweep-enters-declared; after: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_declared_pass_enters_each_of_the_fives_cells_as_a_trial_first}
+- [ ] **His held pass never runs a ratio or breadth rule on share prices** (canon B6, pattern 14's 5 Dec twin; the held pass runs every hour):
+      `rulebook.held_cells` (lab/rulebook.py:154) takes every rule the daily door names, and the door names
+      `mansfield_rs_momentum` (reads a ratio) and `zweig_breadth_thrust` (reads breadth), checked on main 10 Dec, so each
+      pass runs 44 cells (22 lines by 2) on the line's own prices and keeps them as results; once
+      grid-cell-ratio-needs-its-feed lands they are 44 failed cells a pass. Root: `held_cells` leaves out a rule whose
+      catalogue row reads other than its own prices (`spec.reads`); `test_declared_cells_include_each_held_line_by_each_daily_rule`
+      expects the daily rules read on their own prices, and the session records the narrowed pass in the grid part of
+      DECISIONS. Gate, written first: his held cells hold no Mansfield or Zweig cell and still hold each of the five on
+      each line. Model: sonnet.
+      {id: grid-held-own-prices-only; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_his_held_cells_hold_no_ratio_or_breadth_rule}
+- [ ] **The chain never makes variants of a ratio rule on share prices** (canon B6, pattern 8; the hole grid-trawl-own-prices-only
+      and grid-transfer-own-prices-only close for the trawl and the study): `chain._walk` (lab/chain.py:61) chains every
+      ranged row a set's table names, and Mansfield's and Zweig's rows are ranged (#1578, #1595), so a table naming either
+      has its variants run, and entered as trials, on the line's own prices. Root: `_walk` skips a row not read on its own
+      prices (`spec.reads`), as it skips a row with no ranges. Gate, written first: a planted set table naming
+      `mansfield_rs_momentum` and one own-prices row chains variants of the second only. Model: haiku.
+      {id: grid-chain-own-prices-only; after: grid-chain-daily-door; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_ratio_row_is_never_chained}
 
 ### The rungs lane's book
 
