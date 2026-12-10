@@ -1299,6 +1299,33 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
       (money path). Model: sonnet.
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
+- [ ] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
+      Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
+      `book.Side.ZOO` (desk/day_parts.py:323), so an INCUBATE rule's day has no figure of its own and standing cannot leave
+      it out of the desk's loss nor give it its own limit. Root: `PARTS` gains `inc` and `inc_worth`, `Record` their two
+      fields, `_row` writes them, `sides` prices `Side.INC` through the one `side_profit` (its zoo-or-own worth pick read
+      per side, never a third copy), and `_made` reads a records file kept before them with blanks (one more header step,
+      as ONE_ZOO and BEFORE_PARTS). The test at test_day_standing.py:239 that slices `day.HEADER` by position is re-pinned
+      by name, never weakened. Gate, written first: an incubated buy's day records its profit and worth under inc, the
+      desk's own figure as before, and a records file kept before inc reads with inc blank. Money path: A6 blind review.
+      Model: sonnet.
+      {id: money-inc-part-kept; files: desk/day_parts.py, tests/unit/test_day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_money.py::test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart}
+- [ ] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
+      canon B2, the pretend behaves as IBKR does; pattern 15): `Pretend._execute` takes every sold share off the side's
+      stop (desk/broker.py, the Sale branch), so with 10 bought under a stop and 5 injected beside it, selling the 5 leaves
+      10 held under a stop of 5 (reproduced 10 Dec), and SimCity's stranger drill must pick lines the desk does not hold
+      (simcity_night._behind). Root: after a sale the side's stop keeps the lesser of its own shares and the shares still
+      held less the other side's stop; a sale into the stop's own shares shrinks it as now. Gate, written first: bought 10
+      under a stop, 5 injected and sold, the stop still rests on 10. Model: sonnet.
+      {id: money-stranger-sale-keeps-stop; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_sale_of_shares_beside_the_stop_leaves_the_stop_on_the_shares_it_guards}
+- [ ] **A link hung up before the order reaches the broker keeps every promise** (R-RUNNER-392, failure pattern 23; the
+      matrix's next row after #4292): `simcity_faults.PLAYS` builds the hang-up only "after accept" (Fault.CRASH), so a
+      hang-up before transmit, where the order never left, is listed as not yet built and the desk's promises (no order
+      sent twice, the book equals the broker, trading resumes, no kill switch) are unproven there. It plays as the pretend
+      broker's DISCONNECT on the line's first order, as the link messages' before-transmit cells do; the table test's
+      count moves from 11 to 12 built cells. Gate, written first: the cell keeps every promise and a planted resend or
+      kill turns it red. Model: sonnet.
+      {id: money-faults-hang-up-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_hang_up_before_the_send_is_built_and_keeps_its_promises}
 
 ## Phase 3 — the money path, on paper
 
