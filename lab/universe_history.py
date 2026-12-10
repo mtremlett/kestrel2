@@ -18,6 +18,7 @@ import sys
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -72,16 +73,11 @@ def noon(path: Path) -> str:
 
 
 def _months(
-    line: Line, source: Source, read: Callable[[str], Iterable[Candle]]
-) -> Callable[[Path, str], int]:
-    """The entry of a month table: its candles kept as the line's first-day bars under the
-    source, only months none is held for; how many new."""
-
-    def enter(path: Path, table: str) -> int:
-        given = (Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume) for c in read(table))
-        return fill(path, line, source, given)
-
-    return enter
+    line: Line, source: Source, read: Callable[[str], Iterable[Candle]], path: Path, table: str
+) -> int:
+    """The table's monthly candles kept as the line's first-day bars, under the source; how many."""
+    given = (Bar(c.start.date(), c.open, c.high, c.low, c.close, c.volume) for c in read(table))
+    return fill(path, line, source, given)
 
 
 def enter_bills(path: Path, table: str) -> int:
@@ -128,17 +124,17 @@ def main(args: Sequence[str], data: Path) -> str:
     first and the last."""
     lines = {
         "shiller": (
-            _months(shiller.LINE, Source.SHILLER, shiller.total_return),
+            partial(_months, shiller.LINE, Source.SHILLER, shiller.total_return),
             shiller.LINE,
             "months",
         ),
         "monthend": (
-            _months(shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end),
+            partial(_months, shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end),
             shiller.MONTH_END_LINE,
             "months",
         ),
         "monthprice": (
-            _months(shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price),
+            partial(_months, shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price),
             shiller.MONTH_END_PRICE_LINE,
             "months",
         ),
