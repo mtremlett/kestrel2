@@ -150,7 +150,7 @@ def _steps(wire: BinaryIO, send: paper.Send, rule: str) -> tuple[tuple[Decimal, 
     while fields[:2] != [STEPS, rule]:
         paper.other(fields)
         fields = paper.receive(wire)
-    if len(fields) < 3 or len(fields) != 3 + 2 * int(fields[2]):
+    if len(fields) < 3 or not _number(fields[2]) or len(fields) != 3 + 2 * int(fields[2]):
         raise ValueError(f"price steps of a shape the desk does not read: {fields}")
     prices = [Decimal(value) for value in fields[3:]]
     return tuple(zip(prices[::2], prices[1::2], strict=True))
@@ -186,7 +186,7 @@ def _listing(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> Listi
     if len(found) != 1:
         return Unlisted(line, f"the broker lists {len(found)} contracts under the name")
     fields = found[0]
-    if len(fields) < 31 or len(fields) != 40 + 2 * int(fields[30]):
+    if len(fields) < 31 or not _number(fields[30]) or len(fields) != 40 + 2 * int(fields[30]):
         raise ValueError(SHAPE.format(fields))
     symbol, kind, currency, contract, magnifier, exchange = (
         fields[n] for n in (2, 3, 8, 12, 17, 20)
