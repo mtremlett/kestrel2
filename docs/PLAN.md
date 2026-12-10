@@ -638,7 +638,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Record the options (keep until a feed exists, or delete now; deleted: no free feed is known) in the data part of DECISIONS. Model: haiku.
       {id: data-members-review-unread-go; files: lab/members_feed.py, lab/members.py, tests/unit/test_lab_members_feed.py, tests/unit/test_lab_members.py; check: tests/unit/test_lab_members_feed.py::test_no_review_announcement_reader_is_kept_while_no_feed_brings_one}
 
-- [ ] **The greenkeeper and the US stream never share a gateway client id** (red record: data-hover RED from 16:10 Thu 10 Dec,
+- [x] **The greenkeeper and the US stream never share a gateway client id** (red record: data-hover RED from 16:10 Thu 10 Dec,
       49-59% fresh; 9 Dec 17:37-20:26 five greenkeeper runs refused '326: client id already in use', data red 305 minutes;
       pattern 18): the runner's greenkeeper dials as 231 and `live.STREAM_CLIENT` is 231 (#3915), so the stream, resident
       14:25-21:05, locks the greenkeeper out through the whole US session and both closes. `desk/live.py`'s table names the
@@ -648,7 +648,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `*_CLIENTS` id of desk.paper, desk.history, desk.conformance and desk.live, the greenkeeper's among them, finds no id
       twice; it fails today (no `GREEN_CLIENT`). The old id test keeps its name (data-keeper-own-client's check). Model: haiku.
       {id: data-green-client-own-id; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one}
-- [ ] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
+- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
       06:40, 93 of 101 keeper runs FAILED on `MISSED: stale: AI3` alone, so a real keeper failure is invisible; pattern 20, one
       line never stops the step): `keeper.main` adds `stale(home / HOT, POLLED_LINES, now)` to its misses (#4419). A traded
       line's stale daily bars stay a MISSED, exit 1; a studied or watched line's (polled, not traded) are one done line,
@@ -658,7 +658,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
       studied line; a traded line a week stale still exits 1. Model: haiku.
       {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
-- [ ] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
+- [x] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
       outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
       among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
       while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
@@ -677,6 +677,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
       hover's share counts each once. Model: haiku.
       {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
+- [ ] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
+      17:49, 18:15, 18:30 and 19:05: every traded US line "parked live, not traded: no ended bar in the last 15 minutes", while
+      the same rounds say "newest bar landed 9-10 minutes after it ended"; pattern 10, a red that is not real): `keeper._ended`
+      reads `bars.five(hot, line, now - LATE, now)`, which picks bars by when they *start*, so a bar that finished 10 minutes ago
+      (started 15) is left out and the line is set aside at a 10-minute delay, not `LATE`'s 15; `quality.covered` counts it
+      towards the set-aside cap, and `delays` leaves it out. `_ended` reads from `now - LATE - live.BAR` and keeps only the bars
+      that finished within `LATE`, so a line is set aside only when its newest finished bar is more than 15 minutes old. Gate,
+      written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
+      finished 20 minutes ago is still set aside. Model: haiku.
+      {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
+
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -703,7 +714,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       account. Gate, written first: a zoo round with the switch off whose rule buys VUAG sends no order and one message
       naming VUAG, buy, its price, its stop and its rule; the same round again sends no second message. Model: sonnet.
       {id: money-zoo-signals-to-him; outcome: fl; evidence: his-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order}
-- [ ] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades** (red record 9 Dec: the zoo's MSTR and NVDA read one share short after two stops each sold its one share on 8 Dec, and the 8 Dec step stopped on "the ledger sells more than it bought of ['MSTR']"; pattern 20, one line never stops the desk): the zoo's daily round reads its own side of the book (`book.side`); a line that side holds below zero gets no zoo order of any kind, buy or sell, until the one buy-back (money-short-line-buyback, #4437) has made it flat. The round says it once by name, and every other zoo line trades as before. Gate, written first: a zoo side short one MSTR share whose rule says sell sends no MSTR order and names MSTR once, and its VUAG buy still goes. Money path: A6 blind review. Model: sonnet.
+- [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades** (red record 9 Dec: the zoo's MSTR and NVDA read one share short after two stops each sold its one share on 8 Dec, and the 8 Dec step stopped on "the ledger sells more than it bought of ['MSTR']"; pattern 20, one line never stops the desk): the zoo's daily round reads its own side of the book (`book.side`); a line that side holds below zero gets no zoo order of any kind, buy or sell, until the one buy-back (money-short-line-buyback, #4437) has made it flat. The round says it once by name, and every other zoo line trades as before. Gate, written first: a zoo side short one MSTR share whose rule says sell sends no MSTR order and names MSTR once, and its VUAG buy still goes. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-short-line-left-alone; outcome: fl; evidence: records-2026-12-09-mstr-nvda-zoo-short; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade}
 - [ ] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's** (red record 7 Dec: VHYG differed on every record from 7 Dec with the desk holding 24 and the zoo 1, so no day counted; pattern 8, one line, two sides' stops): when the zoo's daily round sells its one VHYG share at the pretend broker, only the zoo's stop on VHYG is cancelled. The desk's 24 shares keep their one resting stop for 24, and `book.reconcile` names no line after the step. Gate, written first: with the desk holding 24 VHYG under its stop and the zoo 1 under its own, a zoo sell of VHYG leaves 24 shares under the desk's stop for 24, the zoo's stop gone, and the step's reconcile empty. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-sale-beside-desk-clean; outcome: fl; evidence: records-2026-12-07-vhyg-differs; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_own_shares_and_the_book_the_brokers}
@@ -2026,6 +2037,16 @@ his PC with the desk's own client id (222), never 4001.
       through its IBC task with his saved login); only a refused login names his hard line, credentials. No new message,
       no retry. Gate, written first: each of the five texts, formatted, holds no ask. Model: sonnet.
       {id: paper-alerts-say-what-was-done; outcome: fl; evidence: his-2026-12-10; files: desk/gateway.py, desk/messenger.py, desk/supervisor.py, desk/watcher.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_every_alert_says_what_the_machine_did_and_asks_him_nothing}
+- [ ] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
+      17:48, the US conformance run on the paper account stopped: 'the gateway says 2157: Sec-def data farm connection is
+      broken:secdefeu', IBKR's own link up; the next run, 18:04, did all 8 steps; pattern 23): `paper.LINK` reads 2157 as a broken
+      link at any moment, so the same news in a US desk round would end the round with no order sent, and a day that sends nothing
+      never counts. 2157 is news of one lookup service, not of the link: before this connection has sent an order it leaves no
+      order unknown, so it joins the link-back codes (`LINK_BACK`, #4558): written to the log, the step reads on. After a send it
+      stays `Disconnected`, the order's note kept. One table entry, no new path, no retry, no wait. Gate, written first: a step
+      whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
+      (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
+      {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
 
 ## Phase 4 — the ladder
 

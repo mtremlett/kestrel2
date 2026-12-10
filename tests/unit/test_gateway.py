@@ -66,7 +66,7 @@ def test_silence_is_his_and_a_gateway_there_but_unready_is_not(
     # 03:15 on a Monday, in his night: the restart that did not come back
     known = gateway.known(_at("2026-11-16 03:15"), Mock(side_effect=failure))
     assert (known.state, known.ready or bool(known)) == (State.HIS if saw else State.UNWELL, False)
-    his = ("yours", "no password", "outside the 02:55 to 03:15", "look at the PC", str(saw))
+    his = ("IBC task", "no password", "outside the 02:55 to 03:15", "his credentials", str(saw))
     assert all(said in known.words for said in his) == ("login" in known.words) == bool(saw)
     assert saw or known.words.endswith(f"did not say it is ready: {failure}")
 
@@ -128,7 +128,7 @@ def test_the_knock_only_greets_on_the_paper_port(monkeypatch: pytest.MonkeyPatch
 def test_the_weekly_reminder_is_due_on_sunday_when_he_wakes(moment: str, due: str | None) -> None:
     reminder = gateway.reminder(_at(moment))
     assert (reminder and (reminder.due, reminder.due.tzinfo)) == (due and (_at(due), UTC))
-    asked = ("yours today", "no password", "log in again today", "since 06:00", "may not come")
+    asked = ("is due", "no password", "IBC task", "after 06:00", "his credentials")
     assert reminder is None or all(said in reminder.line for said in asked)
 
 

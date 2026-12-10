@@ -124,27 +124,18 @@ def test_every_line_asked_has_its_daily_bars_kept_though_only_the_traded_are_rou
     assert "WWW" in pretend.asked and "WWW 5m" not in pretend.asked
 
 
-def test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def _a_week_stale_studied_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Line:
+    """A kept store whose studied line WWW's daily bars stop a week back, the archive away."""
     studied = Line("WWW", "US", "USD", 1)
 
     def daily(line: Line, day: date) -> tuple[Bar, ...]:
-        return _bars(line, day - timedelta(7) * (line == studied))  # its bars stop a week back
+        return _bars(line, day - timedelta(7) * (line == studied))
 
+    pretend = Archive()
     keeper.keep(
-        tmp_path,
-        _at(6),
-        LINES,
-        daily,
-        Archive().five,
-        lambda: 0.0,
-        daily,
-        (),
-        None,
-        Archive().past,
+        tmp_path, _at(6), LINES, daily, pretend.five, lambda: 0.0, daily, (), None, pretend.past,
         every=(*LINES, studied),
-    )
+    )  # fmt: skip
     monkeypatch.setattr(keeper, "TRADED", LINES)
     monkeypatch.setattr(keeper, "POLLED_LINES", (*LINES, studied))
 
@@ -156,9 +147,27 @@ def test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale(
 
     monkeypatch.setattr(archive, "_ask", unreachable)
     monkeypatch.setattr(paper, "dial", no_gateway)
+    return studied
+
+
+def test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _a_week_stale_studied_line(tmp_path, monkeypatch)
     keeper.main(tmp_path, _at(9))
-    err = capsys.readouterr().err
-    assert err.count("MISSED: stale: ") == 1 and "MISSED: stale: WWW: daily bars end" in err
+    out, err = capsys.readouterr()
+    assert "stale, not traded: WWW: daily bars end" in out and "MISSED: stale: " not in err
+
+
+def test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    studied = _a_week_stale_studied_line(tmp_path, monkeypatch)
+    keeper.main(tmp_path, _at(9))
+    assert "WWW" not in capsys.readouterr().err  # studied: named in the done lines only
+    monkeypatch.setattr(keeper, "TRADED", (*LINES, studied))  # traded, the same week is a miss
+    keeper.main(tmp_path, _at(9))
+    assert "MISSED: stale: WWW: daily bars end" in capsys.readouterr().err
 
 
 def test_a_database_not_yet_written_is_stale(tmp_path: Path) -> None:

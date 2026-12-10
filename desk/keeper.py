@@ -76,7 +76,7 @@ def polled(home: Path, now: datetime, minutes: int, ask: keeper_live.Minutes) ->
     kept = home / f"polled_{minutes}.rate"
     rate = int(kept.read_text()) if kept.is_file() else POLLED[minutes][0]  # bounded: one integer
     words, asked, refusals = keeper_live.polled_round(
-        home / HOT, POLLED_LINES, now, ask, minutes, rate
+        home / HOT, POLLED_LINES, now, ask, minutes, rate, SETTLED
     )
     measured = asked == rate or refusals  #: a round short of its rate proved no capacity
     (tmp := kept.with_suffix(".tmp")).write_text(
@@ -220,10 +220,10 @@ def _ended(hot: Path, line: Line, now: datetime) -> list[Five] | None:
     if session is None or now - session.open < LATE:
         return None
     try:
-        held = bars.five(hot, line, now - LATE, now)
+        held = bars.five(hot, line, now - LATE - live.BAR, now)  # bars are picked by their start
     except LookupError:  # the store never held a bar of the line: it is missing
         return []
-    return [bar for bar in held if bar.start + live.BAR <= now]
+    return [bar for bar in held if now - LATE < bar.start + live.BAR <= now]
 
 
 def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
@@ -368,7 +368,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
             done.append(f"parked live, not traded: {stopped}")
         if late := delays(home / HOT, TRADED, now):
             done.append(f"five-minute delay in minutes, by line: {late}")
-        missed += [f"stale: {words}" for words in stale(home / HOT, POLLED_LINES, now)]
+        studied = [line for line in POLLED_LINES if line not in TRADED]
+        missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
+        done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]
     if done or missed:
         keeper_receipt.write(
             home, now, done, missed, keeper_receipt.newest(home / HOT, POLLED_LINES)

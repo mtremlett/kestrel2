@@ -11,7 +11,7 @@ import csv
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from datetime import time as hour
 from decimal import Decimal
 from itertools import islice
@@ -33,6 +33,26 @@ ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 #: When each venue's round of orders may begin (UK): no London market order sent before 09:00 has
 #: filled, 31 of 31 after it did (R-RUNNER-453), so London's waits out the dead window.
 STARTS = {"LSE": hour(9, 0), "US": hour(14, 30)}
+
+
+RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this, is no run going
+
+
+def tape_end(record: Path) -> Path:
+    """The mark a run leaves beside its tape when it ends, however it ends: only its existence is
+    asked, so no reader ever holds the tape a run is replacing (Windows, pattern 19)."""
+    return record.with_name(record.name.replace("trades-", "ended-", 1))
+
+
+def running(root: Path, now: datetime) -> str | None:
+    """The market of the conformance run going now: its newest tape (trades-<market>-<day>-<hhmm>
+    .csv, stamped in UTC) was begun within RUN_LONGEST and has no end mark; else None."""
+    tapes = sorted(root.glob("trades-*-*-*.csv"), key=lambda p: p.stem.split("-", 2)[2])
+    if not tapes or tape_end(tapes[-1]).exists():
+        return None
+    _, market, day, at = tapes[-1].stem.split("-")
+    began = datetime.strptime(day + at, "%Y%m%d%H%M").replace(tzinfo=UTC)
+    return market if timedelta(0) <= now - began <= RUN_LONGEST else None
 
 
 def round_at(now: datetime, lead: int) -> bool:
