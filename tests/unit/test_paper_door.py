@@ -14,6 +14,7 @@ import pytest
 from test_reports import LISTED, OURS
 
 from desk import paper, placing
+from desk.broker import Disconnected
 from desk.lines import LINES
 from desk.listing import Listing
 
@@ -89,3 +90,10 @@ def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_
     ):
         patch.setattr(paper, "dial", monkeypatch_dial)
         paper.trades(aapl, "265598", "SMART", 1)
+
+
+@pytest.mark.parametrize("wire", [b"\x00\x00", b"\x00\x00\x00\x09abc"])
+def test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault(wire: bytes) -> None:
+    """A wire ending inside a message's length or its body is a broken link."""
+    with pytest.raises(Disconnected, match="hung up"):
+        paper.receive(io.BytesIO(wire))
