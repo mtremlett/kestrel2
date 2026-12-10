@@ -1863,36 +1863,12 @@ Pinned figures moved, each re-derived by running the first rung on the same seed
 
 ## 15 Nov - the lab's ceiling rises by 400 lines, by his yes
 
-In `BUDGET.json`, `lab_lines` goes from 7,000 to 7,400 for phases `3-money-paper` and
-`4-ladder`. The desk's ceiling is unchanged at 10,500.
-
-Why: the lab held 6,976 of its 7,000 lines on main. Moving the twenty eponymous rules into
-the spec book as data rows (R-RUNNER-125, spec-epon) needs about 400 lines of blocks in
-`lab/blocks.py`. Two rules landed as spec rows with parity proven; the other seventeen could
-not fit. Once all twenty are rows, retire-epon (R-RUNNER-127) deletes about 1,600 desk lines
-of the old eponymous modules.
-
-His ruling, Sun 15 Nov 2026 ~13:20, in chat with the coordinator. He was offered three
-options: move 400 lines of ceiling from the desk to the lab (recommended), raise the lab by
-400 alone, or wait for Tuesday's consolidation. He chose "Raise research by 400".
-
-## 15 Nov - the lab's ceiling rises from 7,400 to 8,000 lines, by his yes
-
-In `BUDGET.json`, `lab_lines` goes from 7,400 to 8,000 for phases `3-money-paper` and
-`4-ladder`. The desk's ceiling is unchanged at 10,500. The lab is research code; the trading
-path is untouched.
-
-Why: main's lab held 7,391 of 7,400 lines. Five ladder pull requests (#342 rung-regimes, #350
-rung-bootstrap, #351 rung-cpcv, #352 spec-epon slice 3, #354 rung-placebo) were green on every
-check except `test_the_tree_is_inside_this_phases_ceiling`, needing about 595 lines together.
-The 13:20 rise to 7,400 was sized for spec-epon alone and did not count the rungs already
-building; that was the coordinator's error. To stop a repeat, the runner holds a card on the
-ceiling before a session starts, instead of after it has built.
-
-His ruling, Sun 15 Nov 2026 ~16:00, in chat with the coordinator, chosen from three options
-(raise to 8,000; keep 7,400 and cut first, which slips the ladder to Tuesday; hold the ladder
-to Tuesday): "Raise to 8,000". Clean-up cards (the rung registry, consolidation) are expected
-to shrink the lab again.
+His rulings (then to 8,000; since superseded), Sun 15 Nov 2026 in chat, each of three options: ~13:20
+"Raise research by 400" (to 7,400, for spec-epon's blocks in `lab/blocks.py`); ~16:00 "Raise to
+8,000" (five ladder pull requests, #342 #350 #351 #352 #354, were green but for
+`test_the_tree_is_inside_this_phases_ceiling`; the 13:20 rise had not counted the rungs already
+building, the coordinator's error, so the runner holds a card on the ceiling before a session
+starts). The desk's ceiling was unchanged at 10,500; the trading path untouched.
 
 ## 15 Nov - the lab's ceiling rises from 8,000 to 12,000 lines, by his ruling
 
@@ -3961,10 +3937,11 @@ His asks, Thu 10 Dec 16:2x in chat, relayed by the coordinator's hand-over line 
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 
 ## 2026-12-10 — Nothing waits on him but his hard lines (his "you must run unattended")
-His words, Thu 10 Dec ~16:40: "there are many instances where the session states that i need to attend and that i need t provide a response. remove this requirement. i am not the expert. i cannot attend 24x7. you must run unattended." and "we must convert these rules/checks/lessons to code, to gates ... to never forget". Tightened: a box's `waits: operator` stands only beside its hard line (`going-live`, `credentials`, `spend`, `delete`, `loosen`); a PLAN line, or an open STATUS request, waiting on him names one; desk/ and lab/ lines asking him to act with no hard line are counted, at most 5 (the four alerts' "please", carded paper-alerts-say-what-was-done), only falling. Fixed: paper-supervisor-windows waits on credentials (an administrator console); four other waits lifted; R-DATA-59 to DATA; the zoo side's cut umbrella ticked. Driven (A7): 6 real waits red, a planted `waits: operator;` red in both guards, a planted alert ask red at 6 (first missed: "\nPlease" had no word edge, fixed), a planted ask naming a password green.
+His words, Thu 10 Dec ~16:40: "remove this requirement. i am not the expert. i cannot attend 24x7. you must run unattended." A `waits: operator` stands only beside its hard line (going-live, credentials, spend, delete, loosen), in a note, a PLAN line or an open STATUS request; desk/ and lab/ lines asking him to act with no hard line stay at most 5 (carded: paper-alerts-say-what-was-done). paper-supervisor-windows waits on credentials; four waits lifted; R-DATA-59 to DATA. Driven (A7): 6 real waits red; a planted bare `waits: operator;` red in both; a planted ask red at 6 (first missed after an escaped newline, fixed); one naming a password green.
 Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
 Check: tests/guards/test_waits.py::test_the_desk_and_the_lab_never_ask_him_to_act
 Check: tests/guards/test_lanes.py::test_the_books_notes_can_be_handed_out
+
 ## 2026-12-10 — A card names only files its lane may change, before a session is spent (4-week review; his "convert these rules ... to code, to gates")
 His words, Thu 10 Dec ~16:40: "we must convert these rules/checks/lessons to code, to gates, to goals, to loops, to whatever is required to never forget that lesson". The 4-week review measured 147 of 174 lane runs with no pull request, 3-10 Dec, ending BLOCKED on a file outside the lane (pattern 21): the lane wall refused the change only after the session was spent. Now an open box naming a file its lane does not own fails on main, before it is handed out; a file not yet made is allowed only where the box, or the box it comes after, names its lane's manifest file. Options weighed: a runner refusal at hand-out (a second home for the wall's list) or this guard reading the same `_owned` as the wall (chosen, one home).
 Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it. Its first run on main also named money-expected-gap's desk/expected.py, made by the box it comes after, which the rule now reads.
