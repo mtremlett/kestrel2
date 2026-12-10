@@ -412,3 +412,19 @@ def test_the_steps_limit_holds_every_fill_wait_a_round_may_take() -> None:
     waits = paper.MAX_ORDERS * paper.FILL_SECONDS + paper.STEP_MARGIN
     assert step.limit == timedelta(seconds=paper.STEP_SECONDS)
     assert step.limit.total_seconds() >= waits
+
+
+def test_every_alert_says_what_the_machine_did_and_asks_him_nothing() -> None:
+    """His 10 Dec: he cannot attend. The five texts that asked him to look at the PC, formatted."""
+    from datetime import time
+
+    from desk import gateway, messenger, watcher
+
+    texts = (
+        gateway.SILENT.format("its port is closed"),
+        gateway.WEEKLY,
+        messenger.SILENT.format("Morning", T0, time(8, 30), time(8, 45)),
+        LATE.format("step", "at all"),
+        watcher.GONE_TOLD.format(T0),
+    )
+    assert [t for t in texts if "please" in t.lower() or "look at the pc" in t.lower()] == []

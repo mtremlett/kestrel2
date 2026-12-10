@@ -65,7 +65,7 @@ READ, LIMIT = 65536, 4096  #: most bytes read, most characters sent
 CUT = " ... (cut short here: the whole of it is on the desk's delivery record)"
 SILENT = (
     "🚨 DESK SILENT\n{} message, {:%a %d %b}: owed by {:%H:%M} UK, not on the delivery record "
-    "at {:%H:%M}\nPlease look at the PC: the desk may not be running"
+    "at {:%H:%M}\nThe watcher is checking the desk's supervisor and will start it through its task"
 )
 CLEAR = (
     "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"

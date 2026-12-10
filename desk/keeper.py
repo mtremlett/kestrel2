@@ -220,10 +220,10 @@ def _ended(hot: Path, line: Line, now: datetime) -> list[Five] | None:
     if session is None or now - session.open < LATE:
         return None
     try:
-        held = bars.five(hot, line, now - LATE, now)
+        held = bars.five(hot, line, now - LATE - live.BAR, now)  # bars are picked by their start
     except LookupError:  # the store never held a bar of the line: it is missing
         return []
-    return [bar for bar in held if bar.start + live.BAR <= now]
+    return [bar for bar in held if now - LATE < bar.start + live.BAR <= now]
 
 
 def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
