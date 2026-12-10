@@ -14,7 +14,7 @@ from pathlib import Path
 
 from desk import bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
-from desk.lines import TRADED, Line
+from desk.lines import POLLED_LINES, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import Bar
@@ -224,9 +224,9 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
-        listed = listing.kept(home, now, TRADED, paper.Door(history.CLIENT))
+        listed = listing.kept(home, now, POLLED_LINES, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
-        lines = [line for line in TRADED if line.symbol in units]
+        lines = [line for line in POLLED_LINES if line.symbol in units]
         unlisted = [
             f"{u.line.symbol}: {u.reason}"
             for u in listed.values()

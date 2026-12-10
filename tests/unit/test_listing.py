@@ -267,6 +267,17 @@ def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kep
     assert listing.kept(tmp_path, at, (AAPL, IITU)) == every and asked[1:] == [["AAPL"], ["IITU"]]
 
 
+def test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(listing, "read", lambda _lines, _door: {"AAPL": IN_CENTS})
+    other = tmp_path / listing.KEPT / "2026-11-16.tmp"
+    other.mkdir(parents=True)
+    at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
+    assert listing.kept(tmp_path, at, (AAPL,)) == {"AAPL": IN_CENTS}
+    assert listing.kept(tmp_path, at, (AAPL,)) == {"AAPL": IN_CENTS} and other.is_dir()
+
+
 @pytest.mark.parametrize(
     ("symbol", "theirs"),
     [("RR", "RR."), ("BT-A", "BT.A"), ("IITU", "IITU"), ("3LGO", "3LGO")],

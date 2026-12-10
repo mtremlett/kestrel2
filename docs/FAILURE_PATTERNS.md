@@ -54,14 +54,14 @@ data, a check that prints nothing either way.
 → *Caught by:* lint rules forbidding blind exception handlers and silent passes, plus the
 canon's "fail loudly".
 → *Debt:* a check that cannot fail is still possible to write. Only A7 — driving each
-guard against a violation — catches that, and it is a practice, not a mechanism. Twin: data-hover said '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 (5 Dec); a DATA box owed.
+guard against a violation — catches that, and it is a practice, not a mechanism. Twin: `desk/quality.py` read the traded `LINES` while the desk polls more (b657b6d9, 1a7c7a12, data-quality-polled-lines), green over a studied line's gap. Twin: data-hover said '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 (5 Dec); a DATA box owed.
 
 **11. The long job fixed one defect at a time.** A process proven only by running for days
 (the grid's seven-day week, `lab/sweep.py`) meets each defect in its real run, one at a
 time: built in #111, its proof found 14 minutes short of seven days in #118, a hung pass
 able to stop the week for good in #125. Three changes in a row to one file.
 → *Caught by:* `lab/sweep.py`'s tests run a compressed week (minutes for days) through the
-same code, a hung pass among them, so a defect shows there before the real run; and the
+same code, a hung pass among them, so a defect shows there before the real run (twin: `lab/tune.py`'s pass log met each way a pass ends one at a time: ef1b8605 died, 16707e41 killed outright, grid-tune-names-died its died items; the ending is one typed record); and the
 runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
 → *Debt:* that halt reads the change's title, and #125 was titled `feat` (the daily audit caught it).
 Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live
@@ -147,7 +147,7 @@ Elsewhere `test_file_replaces_never_rise` holds the replaces at 19. *Debt:* one 
 write each shared file, readers and writer under one lock; never a retry or a sleep.
 
 **20. A gate that can never open.** A rule correct where written blocks its purpose where it
-runs: the rehearsal barred on any trading date or held line (16 Nov); `desk/running.py` set London
+runs: the rehearsal barred on any trading date or held line (16 Nov), and `desk/trading_hours.py`'s window met each market's edge one at a time (#1280 New York's extended hours, 875180f8 after-hours past midnight UTC, paper-hours-whole-run a run longer than the window: one length, `command.RUN_SECONDS`); `desk/running.py` set London
 in IBKR paper's dead window; `desk/placing.py` judged an intraday order by a daily one's sessions;
 `desk/day.py` sized and capped the zoo by the desk's book (#2036, #2084, #2105; 23 Nov), `desk/day_money.py` summed the zoo's costs and open trades into the desk's day loss (#2168, #2410, #2819: one book, no typed owner per fill); one line's
 missing close stopped the whole day, and `desk/simcity.py`, `desk/simcity_parts.py` and `desk/simcity_incidents.py`,
