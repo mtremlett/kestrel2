@@ -30,6 +30,8 @@ from desk.orders import (
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
+ZOO_DOWN = "zoo_down"  #: the strategy name of the stand-down's sales: a zoo order (orders.ZOO)
+
 
 def _yields(
     root: Path,
@@ -62,6 +64,28 @@ def _yields(
             answer = _answer(root, day, sent)
             book.chain(root, made, answer)
             sold.append(answer)
+
+
+def _stand_down(
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    archive: Mapping[Line, Sequence[Bar]],
+    sent: list[book.Sent],
+) -> None:
+    """THE ZOO STANDS DOWN (his Thu 10 Dec ruling, switch off): every share the zoo's own side still
+    holds (book.side) is sold, once, through the one gate on the zoo's allowance, its stop cancelled
+    with it; the zoo's book then reads flat and a later step finds nothing to send."""
+    (day, tell), lines = told, {line.symbol: line for line in archive}
+    held = book.positions(root)
+    for symbol in sorted(_holders(root, book.Side.ZOO)):
+        zoo = order_id_of(Decision(ZOO_DOWN, symbol, day, Action.SELL))
+        if (own := book.side(root, held, zoo).get(symbol)) and symbol in lines:
+            sale = Sale(zoo, lines[symbol], own, session=day)  #: its side's shares, not the desk's
+            made = book.intend(root, zoo, (ZOO_DOWN, symbol, day), archive[sale.line][-1])
+            answer = _answer(root, day, _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent))
+            book.chain(root, made, answer)
+            sent.append(answer)
 
 
 def _zoo(
