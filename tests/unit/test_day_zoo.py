@@ -188,3 +188,28 @@ def test_a_zoo_holding_of_a_line_off_the_zoos_list_still_counts_in_its_pounds(
         answers.append((sent[0].filled, sent[0].reason or ""))
     assert answers[0][0] == 0 and "over its" in answers[0][1]
     assert answers[1][0] == 0 and "master lacks A" in answers[1][1]
+
+
+def test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_sends_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The desk holds ten of A and the zoo one, with its stop: with the zoo's switch off the next
+    step sells the zoo's one share alone, once, through the gate, and the zoo's book reads flat;
+    the step after sends nothing, and the desk's ten stay."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
+    broker, rates = Pretend(BARS, {}), {"GBP": Decimal(1)}
+    broker.open(MON)
+    for oid, shares, room in (("desk", 10, Settings(Decimal(10_000))), ("zoo_in", 1, ZOO_DAY)):
+        order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
+        assert book.send(tmp_path, broker, order, room).filled == shares
+    broker.open(TUE)
+    steps = []
+    for _ in range(2):
+        sent = list[book.Sent]()
+        day._apart(False, (), tmp_path, broker, (TUE, None), {"A": LINE}, BARS, rates, sent)
+        steps.append([(s.order_id, s.filled) for s in sent])
+    assert steps == [[("20251111-zoo_down-A", 1)], []]
+    assert book.side(tmp_path, book.positions(tmp_path), "20251111-zoo_in-A") == {}
+    assert (book.positions(tmp_path), broker.sides()) == ({"A": 10}, ((("A", 10),), ()))

@@ -695,8 +695,7 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     assert (
         record.mismatches == ()
         and record.profit is not None
-        and record.worth == 51
-        and book.positions(root) == {"ZOOX": 1}
+        and book.positions(root) == {}  # the zoo's switch is off: its one share is sold
     )
     collect = Mock()
     monkeypatch.setattr(book, "collect", collect)
