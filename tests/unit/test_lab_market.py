@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import math
 import random
+import tomllib
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -218,3 +219,28 @@ def test_the_books_concentration_is_read_by_a_verdict_or_not_kept() -> None:
         for alias in node.names
     }
     assert not (lab / "bets.py").exists() or {"bets", "lab.bets"} & read
+
+
+def test_no_rungs_module_says_nothing_calls_it_while_one_does() -> None:
+    """A rungs module whose docstring says nothing calls it is imported by no lab/ or desk/
+    module: the market rung said so while every verdict judged by it (pattern 18)."""
+    root = Path(market.__file__).parents[1]
+    lane = tomllib.loads((root / "manifest" / "rungs.toml").read_text(encoding="utf-8"))
+    idle = {
+        name[:-3].replace("/", ".")
+        for name in lane["modules"]
+        if "nothing calls"
+        in " ".join(
+            (ast.get_docstring(ast.parse((root / name).read_text(encoding="utf-8"))) or "").split()
+        )
+    }
+    called = {
+        f"{node.module}.{alias.name}" if node.module == "lab" else node.module
+        for p in [*root.glob("lab/*.py"), *root.glob("desk/*.py")]
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom)
+        and node.module
+        and f"{p.parent.name}.{p.stem}" not in idle
+        for alias in node.names
+    }
+    assert not idle & called
