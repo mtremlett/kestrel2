@@ -393,3 +393,7 @@ Options and choices, each with his "always go with recommended":
 ## 9 Dec: a same-day holding is one trade a day (grid-same-day-nights)
 Decision: `cell._trades` sends every holding but NEXT_OPEN to `_nights`. Options: name SAME_DAY only (breaks when a holding is added) or all but next_open (chosen, as the card says). The gate drives a stand-in member, as RUNGS adds the real one after this.
 Runner-ops order (restart the grid week, re-date grid-week's wait in docs/PLAN.md) needs docs/PLAN.md and the runner, outside this claim: not done here. His words: "always go with recommended".
+
+## 10 Dec: a ratio row given no feed is refused (grid-cell-ratio-needs-its-feed)
+Decision: `cell._decided` refuses a RATIO or BREADTH row given no feed, naming the cell and 'ratio'; no record is kept. Options: run on own prices (the old behaviour, a wrong value made) or refuse (chosen, canon B3/B6). His held pass will name these cells failed until the daily door leaves them out.
+Runner-ops order (restart the grid week on current main, re-date grid-week's wait) needs the runner and docs/PLAN.md, outside this claim: not done here. His words: "always go with recommended".
