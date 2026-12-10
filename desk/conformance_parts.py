@@ -257,10 +257,16 @@ def _leave(side: Side, run: Plan) -> str:
     """THE ACCOUNT PUT BACK: working orders cancelled, shares sold, the check clean; or an error."""
     did = [f"cancelled {name}" for name in side.broker.cancel()]
     book.collect(side.root, side.broker)
+    lines, strange = {x.symbol: x for x in known()}, list[str]()
     for symbol, shares in book.positions(side.root).items():
-        line = next(line for line in known() if line.symbol == symbol)
+        if symbol not in lines:
+            strange.append(f"{symbol} {shares} held, a line the desk does not know")
+            continue
+        line = lines[symbol]
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
+    if strange:
+        raise ValueError(f"the account is not as found: {'; '.join(strange)}")
     found, held = side.check(), book.positions(side.root)
     if found or held:
         raise ValueError(f"the account is not as found: the book holds {held}; the check: {found}")
