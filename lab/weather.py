@@ -5,7 +5,7 @@ A day is `up` when its close is above the mean of the last WINDOW closes, itself
 `down` when it is at or below it, and `warming` until WINDOW closes have been seen: a label
 is never guessed from less. The label of day T reads bars up to T only, so cutting the history
 after T changes none of the labels up to T (the future-blind test in
-`tests/unit/test_lab_weather.py`). The names are one plain word each, as `lab/regime.py` asks.
+`tests/unit/test_lab_weather.py`). Each label is one plain word, the weather's own.
 
 The trend is the baseline. Realised volatility, drawdown depth and breadth are built below
 but wired into no verdict, each layer only on an out-of-sample win against trend alone, with
