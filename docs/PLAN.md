@@ -2608,7 +2608,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the journal's path and the line's number. Gate, written first: a journal whose second line is garbled makes
       `batch.run` raise naming the journal's path and "line 2", and runs no cell. Model: haiku.
       {id: grid-batch-garbled-line-named; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line}
-- [ ] **A filter block named twice for the trawl's sets is refused naming the block** (card writer, Thu 10 Dec 05:3x; pattern 10, a refusal in the wrong words; canon A4):
+- [x] **A filter block named twice for the trawl's sets is refused naming the block** (card writer, Thu 10 Dec 05:3x; pattern 10, a refusal in the wrong words; canon A4):
       `presets.combos` (lab/presets.py) refuses a list holding one block twice with "combos: 4 blocks, need 3+
       distinct", which reads as too few blocks and never says which one repeats, so the row's author cannot find it.
       Root: the refusal names each repeated block apart from the too-few case, its words for too few kept. Gate,
