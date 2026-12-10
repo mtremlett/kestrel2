@@ -25,6 +25,15 @@ def test_the_watcher_raises_when_the_supervisor_receipt_is_stale(tmp_path: Path)
     assert "Sun 22 Nov 08:00" in say.call_args.args[1]
 
 
+@pytest.mark.parametrize("text", ["", "2026-11-22T08:00:00"])
+def test_a_watcher_note_that_is_no_utc_moment_is_refused_naming_its_path(
+    tmp_path: Path, text: str
+) -> None:
+    (tmp_path / watcher.WATCHER_NOTE).write_text(text)
+    with pytest.raises(ValueError, match=watcher.WATCHER_NOTE):
+        watcher.watched(tmp_path, T0, Mock())
+
+
 def test_a_supervisor_that_lives_is_never_told_and_clears_the_note(tmp_path: Path) -> None:
     say = Mock()
     watcher.watched(tmp_path, T0, say)
