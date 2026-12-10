@@ -90,3 +90,24 @@ def test_go_flat_sells_every_other_line_when_one_line_cannot_be_sold(
     assert f"{gone.symbol}: 10 shares held, not a traded line: not sold" in said
     assert any("does not agree" in words for words in said)
     assert any(f"goflat-{sold.symbol}: 10 of 10 shares sold" in words for words in said)
+
+
+def test_go_flat_names_a_line_held_short_and_still_sells_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    short, held = [x for x in TRADED if x.venue == "LSE" and x.currency == "GBP"][:2]
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (FRI, MON))
+    broker = Pretend(dict.fromkeys((short, held), bars), {})
+    broker.open(FRI)
+    order = Order(f"{FRI:%Y%m%d}-t-{held.symbol}", held, 10, Decimal(50), Decimal(1), Decimal(45))
+    book.send(tmp_path, broker, order, ROOM)
+    broker.open(MON)
+    both = {short.symbol: -1, held.symbol: 10}
+    monkeypatch.setattr(book, "positions", lambda _root: both)
+    (tmp_path / goflat.FLAG).touch()
+    said = goflat.step(tmp_path, broker, ROOM, NOON)
+    assert (
+        f"{short.symbol}: held short -1 shares: no order sent, left to the day's buy-back" in said
+    )
+    assert any(f"goflat-{held.symbol}: 10 of 10 shares sold" in words for words in said)
+    assert broker.submitted() == (order.order_id, f"20261113-goflat-{held.symbol}")
