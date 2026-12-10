@@ -2037,7 +2037,7 @@ his PC with the desk's own client id (222), never 4001.
       through its IBC task with his saved login); only a refused login names his hard line, credentials. No new message,
       no retry. Gate, written first: each of the five texts, formatted, holds no ask. Model: sonnet.
       {id: paper-alerts-say-what-was-done; outcome: fl; evidence: his-2026-12-10; files: desk/gateway.py, desk/messenger.py, desk/supervisor.py, desk/watcher.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_every_alert_says_what_the_machine_did_and_asks_him_nothing}
-- [ ] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
+- [x] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
       17:48, the US conformance run on the paper account stopped: 'the gateway says 2157: Sec-def data farm connection is
       broken:secdefeu', IBKR's own link up; the next run, 18:04, did all 8 steps; pattern 23): `paper.LINK` reads 2157 as a broken
       link at any moment, so the same news in a US desk round would end the round with no order sent, and a day that sends nothing
