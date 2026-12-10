@@ -36,7 +36,18 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rulebook, rung, sweep
+from lab import (
+    batch,
+    cell,
+    history_bars,
+    ladder,
+    ladder_parts,
+    plateau,
+    rulebook,
+    rung,
+    sweep,
+    trawl,
+)
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
@@ -99,9 +110,12 @@ def families() -> tuple[Family, ...]:
 
     made = [Family(name, (), published(name)) for name in STRATEGIES]
     book = rulebook.specs()
-    for name in rulebook.daily():
-        row = book.get(name)  # a row with an order rule is no chain grid: the book cannot name it
-        grid = rulebook.ranges(row) if row and not row.order and name not in STRATEGIES else {}
+    for name, row in trawl.daily_rows(
+        book
+    ).items():  # own prices only: a ratio rule is never fitted on shares
+        grid = (
+            rulebook.ranges(row) if not row.order and name not in STRATEGIES else {}
+        )  # an order rule is no chain grid
         if grid:
             made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
     return tuple(made)

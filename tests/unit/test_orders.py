@@ -4,6 +4,7 @@ November 2026, docs/DECISIONS.md)."""
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Mapping
 from dataclasses import replace
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import orders, orders_parts
+from desk import orders, orders_parts, orders_size, orders_stop
 from desk.lines import STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -393,3 +394,21 @@ def test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds() -> None
     assert small.currency == (Decimal(1000) + Decimal("1.70")) * dollar * Decimal(
         "0.0003"
     ) + Decimal("0.17") * Decimal("0.0003"), "the venue's pounds are paid in the dollars bought"
+
+
+def _defined(module: object) -> set[str]:
+    """The names a module's own source defines at its top: its functions, classes and numbers."""
+    tree = ast.parse(Path(str(getattr(module, "__file__", ""))).read_text(encoding="utf-8"))
+    assigned = (n.targets[0] for n in tree.body if isinstance(n, ast.Assign))
+    named = {e.id for t in assigned for e in ast.walk(t) if isinstance(e, ast.Name)}
+    return named | {n.name for n in tree.body if isinstance(n, ast.FunctionDef | ast.ClassDef)}
+
+
+def test_sizing_and_stop_levels_each_live_in_their_own_module() -> None:
+    sizing = {"HOLDINGS", "RISK", "LIQUIDITY", "TRADED_DAYS", "traded_value"}
+    stops = {"STOP_FALL", "ZOO_ATRS", "ZOO_WINDOW", "Ranged", "stop_under", "atr", "zoo_level"}
+    inner = {orders_size: {"room", "most", "risk_cap"}, orders_stop: {"stop_of"}}
+    for module, names in ((orders_size, sizing), (orders_stop, stops)):
+        assert names | inner[module] <= _defined(module), module.__name__
+        assert not (names | inner[module]) & _defined(orders), "orders defines its parts' own"
+        assert all(getattr(orders, n) is getattr(module, n) for n in names), "every caller as was"

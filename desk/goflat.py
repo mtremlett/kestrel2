@@ -45,7 +45,11 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]
     lines, said = {line.symbol: line for line in TRADED}, []
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
         line = lines.get(symbol)
-        if shares > 0 and line is None:
+        if shares < 0:
+            said.append(
+                f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"
+            )
+        elif shares > 0 and line is None:
             said.append(f"{symbol}: {shares} shares held, not a traded line: not sold")
         elif line and shares > 0 and venues.open_at(line.venue, now):
             before = _before(line.venue, now.date())

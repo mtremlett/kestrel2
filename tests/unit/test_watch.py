@@ -19,13 +19,14 @@ import pytest
 from desk import bars, goflat, halt, handpark, keeper, messenger, venues, watch
 from desk.bars import Five
 from desk.emergency import Level
-from desk.lines import YARDSTICK, Line
+from desk.lines import LINES, YARDSTICK, Line
 from desk.store import Bar
 
 #: Three whole sessions of both venues: London 08:00 to 16:30 UTC, New York 14:30 to 21:00.
 WED, THU, FRI = (date(2025, 11, day) for day in (12, 13, 14))
 THIN, TRIPLE = Line("THIN", "LSE", "GBP", 1), Line("THREE", "LSE", "GBP", 3)
 ONE = Line("ONE", "US", "USD", 1)
+SPY = next(line for line in LINES if line.symbol == "SPY")  #: New York's index line
 CALM = (100,) * 21  #: the market's daily closes up to the Tuesday before; a fall reads twenty
 
 
@@ -185,6 +186,20 @@ def test_a_crash_the_desk_slept_through_is_halted_whenever_it_next_looks(
     (ended,) = halt.in_force(root)
     assert ended.at == _at("20:00", THU) and "4.0% below its last close" in ended.why
     assert _names(tmp_path)[2:] == ["watch 2025-11-12 16:36 lifted", "watch 2025-11-13 20:00 CRASH"]
+
+
+def test_a_us_crash_read_after_london_shuts_halts_buying(tmp_path: Path) -> None:
+    """London shut and New York trading, the S&P 500 there read at a crash halts all buying,
+    and London's day, read to have ended clear before it fell, lifts nothing."""
+    root, post, daily = tmp_path / "desk", Mock(side_effect=count(1)), _daily()
+    _trade(tmp_path, YARDSTICK, {"16:25": 100})  #: London ended the day clear
+    _trade(tmp_path, SPY, {"15:00": 100, "17:55": 95})
+    for clock in ("18:00", "18:05"):
+        watch.look(root, tmp_path / keeper.HOT, {**daily, SPY: daily[ONE]}, _at(clock), post)
+    (called,) = halt.in_force(root)
+    assert (called.at, called.by, called.his) == (_at("18:00"), watch.WATCH, False)
+    assert called.why.startswith("CRASH") and "SPY, on 2025-11-12, is" in called.why
+    assert _names(tmp_path) == ["watch 2025-11-12 18:00 CRASH"], "lifted and called again"
 
 
 def test_the_watch_lifts_its_own_crash_halt_only_once_the_market_ends_a_day_clear(

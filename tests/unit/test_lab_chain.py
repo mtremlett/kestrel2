@@ -229,3 +229,12 @@ def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
     assert chain.MASTER["AAPL", "US"] == desk == chain.masters([desk], [desk])["AAPL", "US"]
     with pytest.raises(ValueError, match="AAPL"):
         chain.masters([desk], [replace(desk, leverage=3)])
+
+
+def test_a_five_minute_row_is_never_chained() -> None:
+    row = {
+        "rule": "vwap_mean_revert",
+        "cells": [{"cell": ["vwap_mean_revert", "VUAG", "LSE", *WINDOW]}],
+    }
+    assert rulebook.ranges(BOOK["vwap_mean_revert"])  # ranged, so only its bars keep it out
+    assert chain.cells({"rules": [row]}) == ()
