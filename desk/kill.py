@@ -5,10 +5,13 @@ rehearsal desk at the pretend broker; only one that kept every promise goes on t
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -20,6 +23,9 @@ from desk.orders import Order, Refused, Sale, Settings
 from desk.store import Bar
 
 DRILL_DAYS = 31  #: a drill counts on its own day and this many after: one a month (EMG-02)
+KILL_USAGE = 'python -m desk.kill RECORDS release "WHY"'
+Clock = Callable[[], datetime]
+_now: Clock = partial(datetime.now, UTC)
 
 
 class Failed(Exception):
@@ -67,7 +73,9 @@ def pull(root: Path, broker: Broker, at: datetime, why: str) -> Killed:
 
 def release(root: Path, at: datetime, why: str) -> None:
     """The switch turned off, so the desk sends again: the operator's act alone, with his
-    reason. Nothing in the desk calls it for itself."""
+    reason, which is never empty. Nothing in the desk calls it for itself."""
+    if not why.strip():
+        raise ValueError(f"no reason given to release the kill switch at {at}: give his words")
     if book.killed(root) is None:
         raise ValueError(f"the kill switch is not on: nothing to release at {at} for {why!r}")
     book.turn(root, Switch.OFF, at, why)
@@ -93,6 +101,31 @@ def drilled(root: Path, day: date) -> bool:
         to is Switch.DRILLED and 0 <= (day - at.date()).days <= DRILL_DAYS
         for at, to, _ in book.switch(root)
     )
+
+
+def main(argv: Sequence[str], clock: Clock = _now) -> int:
+    """HIS TYPED RELEASE (KILL_USAGE): the switch turned off in his words, then its whole record
+    and whether a drill is on it this month. Off already, or no reason: 1, the refusal said."""
+    match argv:
+        case [root, "release", why]:
+            done, words = _released(Path(root), clock(), why)
+        case _:
+            raise SystemExit(KILL_USAGE)
+    sys.stdout.write(f"{words}\n")
+    return int(not done)
+
+
+def _released(root: Path, at: datetime, why: str) -> tuple[bool, str]:
+    """The release done, and the switch's record with its drill; or the refusal, folder named."""
+    try:
+        release(root, at, why)
+    except ValueError as refused:
+        return False, f"NOT RELEASED in {root}: {refused}"
+    turns = book.switch(root)
+    record = (f"{on:%Y-%m-%d %H:%M} UTC  {to.value:<7}  {said}" for on, to, said in turns)
+    drill = "A" if drilled(root, at.date()) else "The record holds no"
+    month = f"drill in the {DRILL_DAYS} days to {at:%Y-%m-%d}: paper sends no order without one"
+    return True, "\n".join((*record, f"{drill} {month}"))
 
 
 def _rehearse(desk: Path, at: datetime) -> dict[str, bool]:
@@ -139,3 +172,7 @@ def _answer(desk: Path, broker: Broker, order: Order | Sale, room: Settings) -> 
     except Refused as refusal:
         return str(refusal)
     return "sent"
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

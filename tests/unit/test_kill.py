@@ -129,3 +129,19 @@ def test_a_drill_that_keeps_every_promise_is_on_the_record_for_a_month(tmp_path:
     assert [day for day in range(-1, 33) if kill.drilled(tmp_path, MON + timedelta(day))] == list(
         range(32)
     ), "a drill counts from its own day for 31 more"
+
+
+def test_his_typed_release_turns_the_switch_off_in_his_words_and_refuses_when_off(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    book.turn(tmp_path, book.Switch.ON, NOW, "the link fell mid-send")
+    typed = [str(tmp_path), "release"]
+    assert kill.main([*typed, "  "], lambda: LATER) == 1 and book.killed(tmp_path)
+    assert "no reason" in capsys.readouterr().out
+    assert kill.main([*typed, "book checked"], lambda: LATER) == 0
+    said = capsys.readouterr().out
+    assert book.killed(tmp_path) is None
+    assert book.switch(tmp_path)[-1] == (LATER, book.Switch.OFF, "book checked")
+    assert all(word in said for word in ("the link fell mid-send", "book checked", "no drill"))
+    assert kill.main([*typed, "again"], lambda: LATER) == 1
+    assert "not on" in capsys.readouterr().out and book.switch(tmp_path)[-1][2] == "book checked"

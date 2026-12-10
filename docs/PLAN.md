@@ -627,9 +627,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The keeper's broker prices a studied line's daily bars, never refusing its unit** (CLAUDE.md: IBKR first for every bar; his 30 Nov ten): `history.priced` reads units from `listing.kept(home, now, TRADED, door)`, so `history.daily` (the keeper's refresh of every polled line) and backfill's broker ask refuse each studied or watched line "its unit is unknown", and its daily bars come from the archive alone. It reads the units of `lines.POLLED_LINES`, as `history.recent` already does; a line the broker does not list is still Refused in its words.
       Gate, written first: with a fake door listing a traded and a studied line, `priced` returns both lines' bars and no unit refusal. Model: sonnet.
       {id: data-daily-broker-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit}
+- [ ] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
+      paper-goflat-names-shut-venue BLOCKED on it; pattern 8, one home): the names a message gives a market ("London",
+      "New York") live only in PAPER's `desk/running_notes.py`, which `desk/goflat.py` cannot import without a cycle through
+      `desk/day.py`. `desk/venues.py` holds each venue's spoken name beside the venue, imported by both. Gate, written first:
+      every venue the desk trades has its spoken name in `desk/venues.py`. Model: haiku.
+      {id: data-venues-spoken-names; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_every_traded_venue_has_its_spoken_name}
 - [ ] **The keeper names a studied line whose daily bars are stale** (pattern 10, the silent failure; STATUS DATA: '`stale()` judges TRADED only'): the keeper's daily refresh runs for every polled line, but `keeper.main` asks `stale(home / HOT, TRADED, now)`, so a studied or watched line whose daily bars stop is never a MISSED line. `main` asks `stale` of `lines.POLLED_LINES`; `parked_live` and `delays` stay on the traded lines.
       Gate, written first: a store whose studied line's newest daily bar is a week old; the keeper's run says `MISSED: stale:` naming that line. Model: haiku.
-      {id: data-keeper-stale-polled; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale}
+      Re-cut (coordinator 508, 10 Dec 05:2x; its run BLOCKED on the claim): it claims DATA's keeper tests, whose daily test called `main` three times against 38 polled lines; that test fills every polled line (or patches `POLLED_LINES` to the lines it fills), the keeper's stale judgement unchanged.
+      {id: data-keeper-stale-polled; files: desk/keeper.py, tests/unit/test_keeper.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper.py::test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale}
 - [ ] **The register of sources names every polled line's newest daily bar** (pattern 13: the hover names off-IBKR days; CLAUDE.md IBKR first): `python -m desk.quality register` reads `LINES`, so a studied or watched line whose newest bar came from the archive, not the broker, is never named as replaced. The command reads `lines.POLLED_LINES`; `register` itself is unchanged.
       Gate, written first: a store whose studied line's newest bar is the archive's; the register command's line names that line under replaced. Model: haiku.
       {id: data-register-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_register_command_names_a_studied_lines_archive_bar_as_replaced}
@@ -639,7 +646,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The weather records the three-month VIX beside the one-month each day** (REG-07: the VIX term structure, the last market reading the weather lacks): `weather.MACRO` names T10Y2Y, BAMLH0A0HYM2 and VIXCLS. It adds VXVCLS, written as `collector.macro` knew it at that day's close; a day with no value blank, never carried forward; a second run adds nothing.
       Gate, written first: a planted raw store holding VIXCLS and VXVCLS and a later fetch; the day's row holds both as known by its close only. Model: haiku.
       {id: data-weather-vix-term; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_weather_records_the_three_month_vix_known_by_its_close}
-- [ ] **The lab makes room: the research history's month tables enter through its one command table, no wrapper each** (room card, Thu 10 Dec 04:xx; lab/ at 20,327 of 20,500, 47 riding, room 126; canon A1.3 less code, A4 one home, pattern 8):
+- [x] **The lab makes room: the research history's month tables enter through its one command table, no wrapper each** (room card, Thu 10 Dec 04:xx; lab/ at 20,327 of 20,500, 47 riding, room 126; canon A1.3 less code, A4 one home, pattern 8):
       `lab/universe_history.py` keeps three wrappers that say one thing each: `enter_shiller`, `enter_month_end` and `enter_month_end_price`
       only hand `_months` a reader of `lab/shiller.py`, a line and a source, and `main`'s table then names each wrapper again beside the same
       line. `main`'s table holds the reader, line and source of each month table itself and calls `_months` once; the three wrappers go. And
@@ -658,6 +665,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **A watched ticker in the research list is the instrument master's own line** (pattern 8, two homes for one fact; canon B3: one instrument master): `lab/universe.py`'s `_lines` builds its master from `(*LINES, *STUDIED)`, so MSFT, AMZN, GOOGL, META and AVGO, already in `lines.WATCHED` with their ISIN, source and underlying, enter the research list as a second, bare line without them. The master reads `lines.POLLED_LINES`; a disagreement in currency, leverage or tax still raises by name.
       Gate, written first: the research list's MSFT equals `lines.WATCHED`'s MSFT, ISIN included; it fails today. Model: haiku.
       {id: data-research-watched-master; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_a_watched_ticker_in_the_research_list_is_the_masters_own_line}
+- [ ] **The lab makes room: the FTSE review-announcement reader, which nothing feeds, goes** (room card, Thu 10 Dec 05:xx; lab/ at 20,368 of 20,500, 53 riding, room 79; canon A1.3 no dead code, A5 nothing presented as working that never runs; precedent rungs-bets-unread-go):
+      `lab/members_feed.py`'s `fetch_review` → `review` → `announced` and `lab/members.py`'s `reconcile`, `Disagreement` and `_named` have no caller in desk/, lab/ or any command: FTSE Russell offers no machine-readable
+      announcement (members_feed's docstring, 23 Nov), members.py says "the FTSE reviews' announcements have no reader", and the nightly line prints "unmeasured: FTSE review announcements".
+      Delete the six, their tests (`test_the_announcement_and_the_page_agree_on_joiners_and_leavers`, `test_a_fetched_review_asks_for_the_day_before_and_the_day`, `test_a_review_is_taken_when_its_announcement_and_the_page_agree_and_a_difference_is_named`,
+      and the Disagreement half of `test_a_planted_disagreement_is_a_named_fault_and_the_url_asks_for_the_day`, its page and url asserts kept), and the docstring lines naming them; git keeps them for the card that finds a feed.
+      `drift`, `page_members`, `revision_url`, `fetch` and every nightly word stay unchanged. Gate, written first: neither module defines any of the six; it fails today. lab/ falls by about 50.
+      Record the options (keep until a feed exists, or delete now; deleted: no free feed is known) in the data part of DECISIONS. Model: haiku.
+      {id: data-members-review-unread-go; files: lab/members_feed.py, lab/members.py, tests/unit/test_lab_members_feed.py, tests/unit/test_lab_members.py; check: tests/unit/test_lab_members_feed.py::test_no_review_announcement_reader_is_kept_while_no_feed_brings_one}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1809,7 +1824,7 @@ his PC with the desk's own client id (222), never 4001.
       store has not readied the venue runs its rounds, publishes nothing, names the venue once, and publishes the day at
       the step after the store readies it. Model: opus (money path, A6 blind review).
       {id: paper-record-owed-when-held; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done}
-- [ ] **A venue the keeper has not readied leaves out only its own lines** (card writer, Wed 9 Dec 12:4x; pattern 20, "one line
+- [x] **A venue the keeper has not readied leaves out only its own lines** (card writer, Wed 9 Dec 12:4x; pattern 20, "one line
       never stops the desk"; the 24 Nov morning and 8 Dec 21:43 met it): the desk's price door (`command._desk`'s
       `keeper.saved(home, lines=TRADED)`) refuses every line when one venue is a session short, so a US refresh missed
       overnight would stop London's 08:00 round too. The door reads each venue apart: a venue the keeper refuses as Stale
@@ -1978,7 +1993,7 @@ his PC with the desk's own client id (222), never 4001.
       one refusal ("<path>: a kept listing the desk cannot read"), no second check beside it. Gate, written first: with the day's file
       holding `{"IITU": ` (cut short), `kept` raises a ValueError naming that file's path and "cannot read"; a whole file reads as today. Model: haiku.
       {id: paper-listing-unreadable-named; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path}
-- [ ] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
+- [x] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
       pattern 20's one-line re-stop fault, which carries these words into his record; canon A4 errors name their ids): `placing_parts.moved`
       refuses with "{n} stops and {held} shares, none moved", so a line under one stop the broker holds as PendingCancel, or with no level,
       reads "1 stops and 5 shares": the refusal hides why. The refusal names each stop's reference and state when none of them rests;
@@ -1991,7 +2006,8 @@ his PC with the desk's own client id (222), never 4001.
       with its shares and its market as he is told it (`running_notes.VENUES`), "sold at its next open", and no order is sent; a line
       on an open venue is still sold. Gate, written first: under go flat at 17:00 UTC on a Thursday, a held London line is named with
       its shares and "London" and nothing is sent for it, and a held US line is still sold. Model: sonnet.
-      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
+      Re-cut (coordinator 508, 10 Dec 05:0x; #4376 failed on an import cycle): goflat and running_notes read each venue's spoken name from `desk/venues.py` once data-venues-spoken-names lands; its built change is commit 5330b033 on lane/paper-1210-044407-s3.
+      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, desk/running_notes.py, tests/unit/test_goflat.py; after: data-venues-spoken-names; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
 - [ ] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
       canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
       mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
@@ -2015,6 +2031,21 @@ his PC with the desk's own client id (222), never 4001.
       found one now over is named ended. Gate, written first: with the rehearsal's own order listed "Cancelled" and a found order now
       "Cancelled" at its old level, `changes` names only the found one, as ended; a working own order is still named. Model: sonnet.
       {id: paper-rehearsal-ended-orders; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_calls_an_order_the_broker_ended_never_still_working}
+- [ ] **A count the broker gives as no number is named as an answer the desk does not read, never a bare int() error** (pattern 15,
+      the broker the pretend never met, names desk/listing.py; pattern 10; canon A2 validate once at the boundary): `_listing` and
+      `_named` take `int(fields[30])`, and `_steps` `int(fields[2])`, before any shape check, so an answer whose count is not a number
+      raises Python's "invalid literal for int()" naming neither the answer nor the line, while every other odd shape says SHAPE with
+      its fields. A count that is not `_number` is SHAPE's ValueError with the fields; a whole answer reads as today. Gate, written
+      first: a contract answer with "x" at its count field, and a price-steps answer with "x" for its count, each raise matching
+      "shape the desk does not read"; IITU's real answer still lists. Model: haiku.
+      {id: paper-listing-count-not-number; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_count_the_broker_gives_as_no_number_is_refused_as_a_shape_never_a_bare_int}
+- [ ] **An email port no server can have is refused when the door is made, never at the first send** (OPS-03; R-PAPER-28; canon A2
+      validate once on entry; pattern 10): `messenger_parts.smtp` judges `SMTP_PORT` only by `isdigit`, so "0" or "70000" makes a door
+      that fails only when Telegram is already down and the email is his last word (70000 is not refused by the socket: it is dialled
+      and times out). A port outside 1 to 65535 is the same named ValueError as a port that is no number; 587 and 465 make a door as
+      today. Gate, written first: `smtp` with SMTP_PORT "0" and with "70000" each raise a ValueError naming SMTP_PORT, and "587" still
+      gives a door. Model: haiku.
+      {id: paper-smtp-port-in-range; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_no_server_can_have_is_refused_when_the_door_is_made}
 
 ## Phase 4 — the ladder
 
@@ -2441,6 +2472,32 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
       Model: haiku.
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
+- [ ] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
+      `cell.code_version` (lab/cell.py) hashes the files a module reaches and the root's `requirements.txt`, but not the
+      interpreter, so a new Python reuses every kept cell as if nothing changed. Root: the digest takes `sys.version`
+      beside the pins, once a call. Every kept cell is run again once when this lands. Gate, written first: with
+      `sys.version` monkeypatched to another string, `code_version(tmp_path)` changes. Model: haiku.
+      {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
+- [ ] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
+      `chain.report` (lab/chain.py) writes `<tag>-chain.json` and `.md` with the set, the status and the trial count, but
+      not the code that made them, so a chain made by old code is read as today's. `transfer.dated` already stamps its
+      study. Root: the json carries `"code": cell.code_version(module="lab.chain")` and the page's head line names it.
+      Gate, written first: a report in a tmp home writes a json whose `code` is that version, and the page names it.
+      Model: haiku.
+      {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
+- [ ] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
+      `trawl_board.write` (lab/trawl_board.py) writes `winners` and `refused` only, so set TRAWL
+      (`lab/ladder_set_trawl.py`, which reads `winners` alone) cannot tell a board made by other code from today's.
+      Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
+      reads back with `code` equal to `cell.LOADED`, and its winners are unchanged. Model: haiku.
+      {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
+- [ ] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
+      `trawl.board` (lab/trawl.py) asks `unproven` once a row and gives each line's row that refusal, but the row's
+      `generic` is still built from no surfaces and refused "under 2 lines with a whole surface: 0", hiding the
+      real reason. Root: `generic` takes the row's refusal and, when it has one, refuses the ALL row with
+      "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
+      `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
+      {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
 
 ### The rungs lane's book
 
@@ -3172,10 +3229,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The A-GATE's count of ladder-passed rules is read from a judged set by one command** (card writer, Thu 10 Dec 03:xx; NS-04, AG-01, O233; A-GATE is three strategies through the ladder): `lab/feasibility.py` (rungs-agate-exact, #3246) has no importer and no command, so nothing ever reports how many rules have passed the ladder. `python -m lab.feasibility <TAG>` reads the set's results file once through `ladder_kept.Kept(...).rows()` (`ladder.FOLDER`, `<TAG>.jsonl`) and prints one line: the set, the passed rules each named once (`passed_rules`), "N of 3 asked", and "pounds a day not measured" until records are given. It exits 1 on a missing results file, naming the path.
       Gate, written first: a planted results file with two rules going forward and one with a rung unrun prints "2 of 3 asked" and names the two. A missing file exits 1 with its path. `measure` and every existing feasibility test stay unchanged. Model: sonnet.
       {id: rungs-agate-count-read; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_the_count_of_ladder_passed_rules_is_read_from_a_judged_sets_results}
-- [ ] **His hand signals say each zoo event on a chosen line once** (card writer, Thu 10 Dec 03:xx; STATUS RUNGS Found, not fixed, Hand hours #2960: "the zoo test for a chosen line filters zoo messages out, so a twice-told copy would not fail it"; canon A3, a contract test per component): `test_a_line_is_told_only_its_chosen_rules_events` drops every `zoo_` line before it compares, so a round that told a zoo BUY twice on a line he follows by hand would stay green. He would read two BUYs and could buy twice.
+- [x] **His hand signals say each zoo event on a chosen line once** (card writer, Thu 10 Dec 03:xx; STATUS RUNGS Found, not fixed, Hand hours #2960: "the zoo test for a chosen line filters zoo messages out, so a twice-told copy would not fail it"; canon A3, a contract test per component): `test_a_line_is_told_only_its_chosen_rules_events` drops every `zoo_` line before it compares, so a round that told a zoo BUY twice on a line he follows by hand would stay green. He would read two BUYs and could buy twice.
       Gate, written first: on a watched line with a chosen rule and a zoo rule buying on the same day, every line of the one delivery appears once, and the zoo's BUY is among them. The existing hand-signal tests are left unedited. Test only. Model: haiku.
       {id: rungs-hand-zoo-told-once; files: tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_chosen_lines_zoo_events_are_each_told_once}
-- [ ] **The money-flow block is held to bars whose high, low and close differ** (card writer, Thu 10 Dec 03:xx; STATUS RUNGS Found, not fixed, MFI #2977: "lacks fixtures with distinct high/low/close and a large-volume near-tie refusal"; canon B2, the fast engine matches the desk or refuses): `test_stoch_rsi_mfi_and_rsi_over_known_answers` builds MFI's `MONEY` bars with open, high, low and close all at the close, so the typical price (high + low + close) / 3 that MFI is built on is never tested. A block or a fast engine that read the close alone would pass.
+- [x] **The money-flow block is held to bars whose high, low and close differ** (card writer, Thu 10 Dec 03:xx; STATUS RUNGS Found, not fixed, MFI #2977: "lacks fixtures with distinct high/low/close and a large-volume near-tie refusal"; canon B2, the fast engine matches the desk or refuses): `test_stoch_rsi_mfi_and_rsi_over_known_answers` builds MFI's `MONEY` bars with open, high, low and close all at the close, so the typical price (high + low + close) / 3 that MFI is built on is never tested. A block or a fast engine that read the close alone would pass.
       Gate, written first: a fixture of about nine bars with distinct highs, lows and closes, with its MFI worked out by hand in the test's comments, where the close alone would give a different answer on at least one bar. Both `mfi_under` and `mfi_over` give it bar for bar in the desk block and in `fast.Shared(...).fires`. On large volumes the fast engine refuses a near-tie with `TooClose`. Test only, unless the gate finds a fault; if it does, stop and record the finding in the PR. Model: sonnet.
       {id: rungs-mfi-typical-price; files: tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_mfi_reads_the_typical_price_of_bars_whose_high_low_and_close_differ}
 - [x] **A cell's memory peak is bounded whatever its variant count, proven at scale** (coordinator 508, Thu 10 Dec 03:1x;

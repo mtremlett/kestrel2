@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import random
 from collections.abc import Mapping, Sequence
-from contextlib import suppress
+from contextlib import redirect_stdout, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from io import StringIO
 from itertools import chain, pairwise
 from typing import TYPE_CHECKING
 
@@ -168,7 +169,10 @@ def _killed(life: _Life, on: date) -> None:
     life.live(on)
     quiet = life.pretend.submitted() == reached and "KILL SWITCH ON" in said.words()
     life.promise("with the kill switch on nothing reaches the broker, and the desk says so", quiet)
-    kill.release(life.desk, at, "SimCity releases it")
+    with redirect_stdout(StringIO()) as told:  #: released as he does: his typed command
+        typed = kill.main([str(life.desk), "release", "SimCity releases it"], lambda: at)
+    off = typed == 0 and "SimCity releases it" in told.getvalue() and not book.killed(life.desk)
+    life.promise("his typed release turns the switch off and says so in his words", off)
     with suppress(kill.Failed):  #: a drill that failed is not on the record: said below
         kill.drill(life.desk, at)
     life.promise("the kill switch's drill is on the record", kill.drilled(life.desk, on))

@@ -63,12 +63,17 @@ def test_research_reads_the_database_and_names_a_line_it_lacks(tmp_path: Path) -
         universe_parts.read(path, LSE)
 
 
-def test_the_1901_line_enters_once_and_reads_back(tmp_path: Path) -> None:
-    path = tmp_path / bars.LIVE
+def test_the_month_tables_enter_through_the_one_command_table_with_no_wrapper_each(
+    tmp_path: Path,
+) -> None:
+    for gone in ("enter_shiller", "enter_month_end", "enter_month_end_price"):
+        assert not hasattr(universe_history, gone)
     rows = [f"1901-{m:02d}-01,6.10,0.24,0.5" for m in (1, 2, 3)]
-    table = "\n".join(["Date,SP500,Dividend,Earnings", *rows])
-    assert universe_history.enter_shiller(path, table) == 3
-    assert universe_history.enter_shiller(path, table) == 0
+    given = tmp_path / "shiller.csv"
+    given.write_text("\n".join(["Date,SP500,Dividend,Earnings", *rows]), encoding="utf-8")
+    path = tmp_path / bars.LIVE
+    assert "3 months added, 3 held" in universe_history.main(["shiller", str(given)], tmp_path)
+    assert "0 months added, 3 held" in universe_history.main(["shiller", str(given)], tmp_path)
     held = bars.daily(path, shiller.LINE)
     assert [b.day for b in held] == [date(1901, m, 1) for m in (1, 2, 3)]
     assert held[0].close == Decimal("6.1000") and held[1].close == Decimal("6.1200")

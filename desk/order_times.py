@@ -88,17 +88,23 @@ def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
     """Each event's earliest moment per order, UTC, read once from the day's record; an order
     with none of an event is absent from it. No record raises."""
     firsts: dict[str, dict[str, datetime]] = {event: {} for event in events}
-    with (root / TIMES).open(encoding="utf-8", newline="") as file:
-        for row in csv.DictReader(file):
-            if row["event"] in firsts:
-                at = datetime.fromisoformat(row["at"])
+    path = root / TIMES
+    with path.open(encoding="utf-8", newline="") as file:
+        reader = csv.reader(file)
+        next(reader, None)
+        for number, fields in enumerate(reader, 1):
+            if len(fields) != len(COLUMNS):
+                raise ValueError(
+                    f"{path} row {number}: {len(fields)} fields, not {len(COLUMNS)}: {fields}"
+                )
+            order_id, event, moment, _ = fields
+            if event in firsts:
+                at = datetime.fromisoformat(moment)
                 if at.utcoffset() is None:
-                    raise ValueError(
-                        f"order {row['order_id']}: {row['event']} at {row['at']} has no zone"
-                    )
+                    raise ValueError(f"order {order_id}: {event} at {moment} has no zone")
                 at = at.astimezone(UTC)
-                kept = firsts[row["event"]]
-                kept[row["order_id"]] = min(at, kept.get(row["order_id"], at))
+                kept = firsts[event]
+                kept[order_id] = min(at, kept.get(order_id, at))
     return firsts
 
 
