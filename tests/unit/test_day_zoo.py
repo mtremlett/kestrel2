@@ -64,6 +64,26 @@ def test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share(
     ]
 
 
+def test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_own_shares_and_the_book_the_brokers(  # noqa: E501  # the card's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """VHYG, 7 Dec: the desk holds 24 under its stop, the zoo 1 under its own; the zoo's sale
+    cancels only the zoo's stop, the desk's 24 keep theirs, and the book names no line."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_out": _Out})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
+    broker, sent = Pretend(BARS, {}), list[book.Sent]()
+    broker.open(MON)
+    for oid, shares, room in (("desk", 24, Settings(Decimal(10_000))), ("zoo_out", 1, ZOO_DAY)):
+        order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
+        assert book.send(tmp_path, broker, order, room).filled == shares
+    broker.open(TUE)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent)
+    assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_out-A", 1)]
+    assert (book.positions(tmp_path), broker.sides()) == ({"A": 24}, ((("A", 24),), ()))
+    assert book.reconcile(tmp_path, broker) == ()
+
+
 def test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
