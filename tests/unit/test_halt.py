@@ -119,6 +119,20 @@ def test_a_record_of_halts_that_cannot_be_read_is_an_error_and_never_no_halt(
             halt.on(tmp_path, MON)
 
 
+def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole(
+    tmp_path: Path,
+) -> None:
+    """Failure pattern 19: the crash watch and a desk step each write through their own part."""
+    torn = "at,why\n2025-11-10T09:30:00+00:00,half"  #: another writer's, mid-write
+    left = [tmp_path / name for name in ("halts.part", "halts.csv.part")]
+    for part in left:
+        part.write_text(torn, "utf-8")
+    called = halt.call(tmp_path, NOW, "his word")
+    assert halt.kept(tmp_path) == (called,), "the record is written whole, never their part"
+    assert [part.read_text("utf-8") for part in left] == [torn, torn], "theirs is left as it was"
+    assert {*tmp_path.iterdir()} == {tmp_path / halt.HALTS, *left}, "no part of ours is left"
+
+
 def test_while_a_halt_is_in_force_the_desk_says_so_every_day_and_louder_by_the_day(
     tmp_path: Path,
 ) -> None:
