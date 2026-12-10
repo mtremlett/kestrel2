@@ -1278,7 +1278,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
       Model: sonnet.
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
-- [ ] **The rounds test counts by the step's cap, whatever the cap** (coordinator 508, Thu 10 Dec 03:3x; PAPER's
+- [x] **The rounds test counts by the step's cap, whatever the cap** (coordinator 508, Thu 10 Dec 03:3x; PAPER's
       paper-cap-counts-close waits on it, pattern 16 the shared piece first): `tests/unit/test_bar_rounds.py`'s
       `test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_rest` hard-codes three rounds reaching 20,
       true only while `paper.MAX_ORDERS` is 7. Its rounds step by `paper.MAX_ORDERS` until all 20 are sent: every order sent,
@@ -1336,7 +1336,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       held less the other side's stop; a sale into the stop's own shares shrinks it as now. Gate, written first: bought 10
       under a stop, 5 injected and sold, the stop still rests on 10. Model: sonnet.
       {id: money-stranger-sale-keeps-stop; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_sale_of_shares_beside_the_stop_leaves_the_stop_on_the_shares_it_guards}
-- [ ] **A link hung up before the order reaches the broker keeps every promise** (R-RUNNER-392, failure pattern 23; the
+- [x] **A link hung up before the order reaches the broker keeps every promise** (R-RUNNER-392, failure pattern 23; the
       matrix's next row after #4292): `simcity_faults.PLAYS` builds the hang-up only "after accept" (Fault.CRASH), so a
       hang-up before transmit, where the order never left, is listed as not yet built and the desk's promises (no order
       sent twice, the book equals the broker, trading resumes, no kill switch) are unproven there. It plays as the pretend
@@ -1939,7 +1939,7 @@ his PC with the desk's own client id (222), never 4001.
       absence from `newest`. Gate, written first: with the book's levels holding a level under "None-stop" and a held desk line with
       no buy of the desk's and no resting stop, the restart sends no stop for it and says nothing of it. Model: haiku.
       {id: paper-recover-no-none-stop; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_line_with_no_buy_of_the_desks_is_given_no_kept_stop_back_after_a_restart}
-- [ ] **A day's kept listings that cannot be read are named by their file, never a bare parse error** (pattern 10, the silent failure; canon A4
+- [x] **A day's kept listings that cannot be read are named by their file, never a bare parse error** (pattern 10, the silent failure; canon A4
       "errors say what failed, with which ids"; A2 validate once at the file boundary): `listing._load` reads the day's file with
       `json.loads(path.read_text(...))` before its own try, so a file that is not JSON raises Python's "Expecting value: line 1 column 1"
       naming neither the file nor the day, while a file of the wrong shape is already refused naming its path. Root: the read joins the
