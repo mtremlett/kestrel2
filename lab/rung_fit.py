@@ -14,7 +14,8 @@ THE BARS (`docs/DECISIONS.md`, 26 Nov, before any EPON result): Pearson's correl
 closest running rule above HALF_SHARED (0.70, about half its day-to-day swings already in the
 book) is WEAK (`Answer.DOUBT`): it adds risk without new return; above the desk's own
 correlation gate (`Settings.correlation`, 0.90, one home) it FAILS: the desk would refuse to
-hold it beside the other. Across lines is the desk's gate's and `lab/bets.py`'s, not this rung's.
+hold it beside the other. Across lines is the desk's correlation gate's, for lines held together,
+not this rung's.
 
 IT ONLY LOWERS A PASS (as the costs rung does): a cell the first rung did not pass keeps its
 answer, FAIL, THIN or FAULT, and no running rule is run for it (LAD-06). A running rule's days
