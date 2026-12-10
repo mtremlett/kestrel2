@@ -76,13 +76,16 @@ def _stand_down(
     """THE ZOO STANDS DOWN (his Thu 10 Dec ruling, switch off): every share the zoo's own side still
     holds (book.side) is sold, once, through the one gate on the zoo's allowance, its stop cancelled
     with it; the zoo's book then reads flat and a later step finds nothing to send."""
-    (day, tell), lines = told, {line.symbol: line for line in archive}
+    (day, tell), lines = told, {line.symbol: line for line in archive if archive[line]}
     held = book.positions(root)
     for symbol in sorted(_holders(root, book.Side.ZOO)):
-        zoo = order_id_of(Decision(ZOO_DOWN, symbol, day, Action.SELL))
-        if (own := book.side(root, held, zoo).get(symbol)) and symbol in lines:
-            sale = Sale(zoo, lines[symbol], own, session=day)  #: its side's shares, not the desk's
-            made = book.intend(root, zoo, (ZOO_DOWN, symbol, day), archive[sale.line][-1])
+        if symbol not in lines:
+            continue
+        bar = archive[lines[symbol]][-1]  #: dated its bar's session, as every daily order is
+        zoo = order_id_of(Decision(ZOO_DOWN, symbol, bar.day, Action.SELL))
+        if own := book.side(root, held, zoo).get(symbol):
+            sale = Sale(zoo, lines[symbol], own, session=bar.day)  #: its side's, not the desk's
+            made = book.intend(root, zoo, (ZOO_DOWN, symbol, bar.day), bar)
             answer = _answer(root, day, _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent))
             book.chain(root, made, answer)
             sent.append(answer)
