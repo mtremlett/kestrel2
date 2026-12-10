@@ -30,7 +30,7 @@ from desk.store import Bar
 FOLDER, INDEX = "weather", "SPY"
 
 #: The macro series each market day records, as the collector knew them at that day's close.
-MACRO = ("T10Y2Y", "BAMLH0A0HYM2", "VIXCLS")
+MACRO = ("T10Y2Y", "BAMLH0A0HYM2", "VIXCLS", "VXVCLS")
 
 #: Daily returns in one reading: about a trading month.
 VOL_DAYS = 20
