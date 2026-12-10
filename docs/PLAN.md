@@ -365,9 +365,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
 - [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
       {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
-- [ ] UK stamp duty's default removed, so a line with no confirmed duty is refused by name, never priced at a
-      guess (R-DATA-5): step 1 names every caller that reads the default, one card per module group
-      {id: data-stamp-duty-default; outcome: fl; files: desk/lines.py, tests/unit/test_lines.py; after: data-stamp-duty; check: tests/unit/test_lines.py::test_a_london_line_with_no_confirmed_stamp_duty_is_refused_by_name}
 - [x] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
       an ISA eligibility change on any line held or researched raises an alert (BIC-11)
       {id: data-lifecycle; files: desk/lifecycle.py, tests/unit/test_lifecycle.py; after: data-isa-twins; check: tests/unit/test_lifecycle.py::test_an_issuer_closure_on_a_held_line_raises_an_alert}
@@ -641,6 +638,45 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Record the options (keep until a feed exists, or delete now; deleted: no free feed is known) in the data part of DECISIONS. Model: haiku.
       {id: data-members-review-unread-go; files: lab/members_feed.py, lab/members.py, tests/unit/test_lab_members_feed.py, tests/unit/test_lab_members.py; check: tests/unit/test_lab_members_feed.py::test_no_review_announcement_reader_is_kept_while_no_feed_brings_one}
 
+- [ ] **The greenkeeper and the US stream never share a gateway client id** (red record: data-hover RED from 16:10 Thu 10 Dec,
+      49-59% fresh; 9 Dec 17:37-20:26 five greenkeeper runs refused '326: client id already in use', data red 305 minutes;
+      pattern 18): the runner's greenkeeper dials as 231 and `live.STREAM_CLIENT` is 231 (#3915), so the stream, resident
+      14:25-21:05, locks the greenkeeper out through the whole US session and both closes. `desk/live.py`'s table names the
+      greenkeeper's id, `GREEN_CLIENT = 231` (the id it dials today), and moves the stream to the next id no table holds, 233,
+      so the lock-out ends with no runner change; the runner's own `CLIENT = 231` reading `live.GREEN_CLIENT` is the runner's
+      change, not this box's. Gate, written first: a test that reads the whole table, every `CLIENT`, `*_CLIENT` and
+      `*_CLIENTS` id of desk.paper, desk.history, desk.conformance and desk.live, the greenkeeper's among them, finds no id
+      twice; it fails today (no `GREEN_CLIENT`). The old id test keeps its name (data-keeper-own-client's check). Model: haiku.
+      {id: data-green-client-own-id; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one}
+- [ ] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
+      06:40, 93 of 101 keeper runs FAILED on `MISSED: stale: AI3` alone, so a real keeper failure is invisible; pattern 20, one
+      line never stops the step): `keeper.main` adds `stale(home / HOT, POLLED_LINES, now)` to its misses (#4419). A traded
+      line's stale daily bars stay a MISSED, exit 1; a studied or watched line's (polled, not traded) are one done line,
+      `stale, not traded: <line>: daily bars end ...`, in the receipt and on stdout, exit 0; the hover still judges its cells.
+      The old test (data-keeper-stale-polled's check, its name kept) now asserts that done line: its outcome changed by this
+      rule, the options and reason written in the data part of docs/DECISIONS.md. Why the broker gives AI3 no bar since 7 Dec
+      is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
+      studied line; a traded line a week stale still exits 1. Model: haiku.
+      {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
+- [ ] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
+      outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
+      among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
+      while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
+      `settled` as `rounds` does (`keeper.SETTLED`, passed in by `keeper.polled`) and asks a line of its rota whose venue is
+      open or closed within it, so the rounds after a close fill the minutes a blip lost. The US close's settle past the
+      runner's 21:05 window is the runner's. Gate, written first: a polled round five minutes after London's close asks the
+      London lines of its rota; one an hour after asks none. Model: haiku.
+      {id: data-polled-settle-after-close; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time}
+- [ ] **The hover's cells are one list, each span judged once** (red record: Thu 10 Dec 17:18 the hourly table showed `1h: 57%
+      fresh, 16 faults` for both databases alike; 152 of the 600 cells, 68 of 17:48's 245 red, are one file's span counted
+      twice; pattern 8): `bars._read` reads a span from the file of its home (`bars.files(path)[SPANS[span].home]`), so the
+      short database's 1h, 4h, daily and 1wk cells are the long one's read again, and `hover` and `table` count them twice.
+      One public `quality.judged(paths, lines, now)` gives every cell once: a span is judged under the first database whose
+      path reaches its file, never again; `hover` and `table` both read it, and the runner's greenkeeper can read the same
+      list in place of `_cells` (its change is the runner's). Green and RED still read the golden lines alone. Gate, written
+      first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
+      hover's share counts each once. Model: haiku.
+      {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -1408,17 +1444,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
 
 - [ ] **FIRST-LIGHT: ten consecutive clean trading days**
-- [ ] **FIRST-LIGHT's first day is Monday 16 November, 08:00 London** (his ruling: the date
-      holds; blockers get workarounds, never a later date). It starts on every one of the
-      twenty lines that is clean that morning; a line that joins later (an ISA swap still in
-      hand, a line parked) joins without restarting the count. Each blocker has a workaround
-      that keeps every safety rule: until the working-orders count is built, the send refuses
-      any line with an open order at the broker (the paper account is read before every
-      round); until the supervisor is built, the runner itself runs the desk's day on
-      schedule; the twenty lines' daily bars come from the store, refreshed from the archive
-      each morning, with the broker's bars as the fallback. Sunday 18:00: a dry rehearsal of
-      the whole day, and one go/no-go line to him naming any blocker still open and its
-      workaround (NS-10, TRD-01)
 - [ ] **One pre-flight each trading morning, before the open:** the whole check green on main;
       one SimCity world lived; each rung's known-answer cases (a planted edge passes, noise
       fails); the paper Gateway's handshake; every line's data fresh and its checksums whole;
@@ -3250,7 +3275,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 
 ## Phase 5 — the edge
 
-- [ ] Small-size paper trading as out-of-sample proof
 - [ ] The stops deferred from the scenes: ratcheting stops, and one protective sell across
       every position in a crash, the 3LGO lesson (STP-03, STP-07)
 - [ ] **A-GATE** (AG-01 to AG-06, his ruling of 13 November, `docs/DECISIONS.md`):
@@ -3304,7 +3328,6 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   GitHub's measured swing of one test, 83.7 s to 128.8 s), in the lane brief by runner ops 808 (1882050).
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
-- [ ] Q2 trading costs measured from real paper fills against the model (boxes money-slippage-at-the-fill, paper-fill-moments)
 - [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
   and volatility sizing on main; rests money-heat-cap, money-intraday-caps)
 - [x] Q6 each strategy beside simply holding its market (on main: every cell carries `holding`, `verdict._held`
