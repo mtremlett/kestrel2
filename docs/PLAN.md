@@ -902,12 +902,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the list reaching him (R-MONEY-18); the SimCity census is split (#590). The put-back on paper is on main (#657, running.recover) and the day's list names each bare line (#191); remains: nothing of MONEY's (the Pretend put-back door, `put_stop_back`, is on main; the list reaching him was re-homed to PAPER as R-RUNNER-291 and landed there, #805, the evening message naming each lost stop)
       (plan steward, 27 Nov, builders lead's order: wide globs narrowed to the files the box names: the put-back in day/book/broker, SimCity's census in simcity.py, the check in test_day.py)
       (hub-split, 28 Nov, O79/O77 A5's split (3): SimCity's census is its own box, money-restop-census, after this one)
-      {id: money-restop; outcome: fl; files: desk/day.py, desk/book.py, desk/book_parts2.py, tests/unit/test_day.py, tests/unit/test_restop.py,
+      {id: money-restop; outcome: fl; evidence: STP-02, R-MONEY-18; files: desk/day.py, desk/book.py, desk/book_parts2.py, tests/unit/test_day.py, tests/unit/test_restop.py,
       tests/unit/test_book.py, desk/broker.py, tests/unit/test_broker.py;
       after: money-working; waits: R-MONEY-53; check: tests/unit/test_day.py::test_a_stop_cancelled_by_hand_is_put_back_the_same_day}
 - [ ] SimCity's census counts no session held with no stop once a stop cancelled by hand is put back the same day (found by
       SimCity: 98 sessions held with no stop; split from money-restop by hub-split, 28 Nov)
-      {id: money-restop-census; outcome: fl; after: money-restop; files: desk/simcity.py, desk/simcity_world.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
+      {id: money-restop-census; outcome: fl; evidence: STP-02; files: desk/simcity.py, desk/simcity_world.py, tests/unit/test_simcity.py; after: money-restop; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
 - [x] A stop is moved only on its buy's own side: one line whose side rests no stop never stops
       {id: money-restop-own-side; files: desk/restop.py, desk/broker.py, desk/placing.py, tests/unit/test_restop.py, tests/unit/test_rounds_restop.py, tests/unit/test_day.py, tests/unit/test_day_standing.py; check: tests/unit/test_restop.py::test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves}
 - [x] Emergencies in numbers: an emergency, a crash and a black swan each defined by measured
@@ -1001,7 +1001,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       an audit record: `day.run` and `day.trade` take `rate: book.Rate` from their callers (rounds, SimCity's world and
       command, the scenes) and hand it to step 1's readers and the book's priced fills. SimCity's own rates already
       come from `keeper.pound` (#2149). Gate, written first: rates.csv disagreeing with the database loses
-      {id: money-door-pound; outcome: fl; after: money-pound-day-money; files: desk/day.py, desk/day_parts.py, desk/day_told.py, desk/book.py, desk/book_parts.py, desk/rounds.py, desk/simcity_world.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/scenes/test_scenes.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
+      {id: money-door-pound; outcome: fl; evidence: his-2026-11-22; files: desk/day.py, desk/day_parts.py, desk/day_told.py, desk/book.py, desk/book_parts.py, desk/rounds.py, desk/simcity_world.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/scenes/test_scenes.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py; after: money-pound-day-money; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
 - [x] **Fault, the deep run (A3: a red deep test is a fault):** (#1813: ledger opened once per change, 50,412 -> 228 opens on the fixture night) deep SimCity on 067062cd ended 22 Nov 22:37
       {id: money-ledger-once; files: desk/book_parts2.py, desk/book.py, desk/day.py, desk/day_money.py,
       tests/unit/test_book*.py, tests/unit/test_day*.py, tests/unit/test_simcity*.py}
@@ -1114,7 +1114,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       stops and sales still go through. The cap refuses the room-sized buys (10% stops, 2% each) that fixtures and the
       golden run make, so they are re-pinned here with the reason in the MONEY part of DECISIONS (B5), from branch
       lane/money-1208-122200-s9's book, orders and restop parts. Gate, written first: a fourth position past 3% is refused, one under is not
-      {id: money-heat-cap; outcome: fl; after: money-heat-cap-at-risk; files: desk/book.py, desk/orders.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_restop.py, tests/scenes/test_scenes.py, tests/unit/test_day_standing.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents.py, docs/DECISIONS.md; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
+      {id: money-heat-cap; outcome: fl; evidence: R-MONEY-90; files: desk/book.py, desk/orders.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_restop.py, tests/scenes/test_scenes.py, tests/unit/test_day_standing.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents.py, docs/DECISIONS.md; after: money-heat-cap-at-risk; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
 - [x] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
       {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, desk/simcity_fills.py, tests/unit/test_simcity_fills.py; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
 - [x] **The backtest's day sells the thirds as the rounds do** (DECISIONS 5 Dec, money-take-profit-thirds): `day.run` hands
@@ -1144,7 +1144,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
 - [ ] **The gap between the real and the expected day, tracked** (Q1; 804): for each record, real less expected,
       with its running sum and the worst day, in pounds. Gate, written first
-      {id: money-expected-gap; outcome: ag; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-registered; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
+      {id: money-expected-gap; outcome: ag; evidence: his-2026-11-15; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-registered; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
 - [x] **An intraday buy meets the exposure and correlation caps** (Q4 desk-wide risk, R-PAPER-36; 804):
       {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
 - [x] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
@@ -1184,7 +1184,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       ()))` reads a missing ISF or SPY as too young and refuses nothing, for the day, zoo and incubation rounds alike.
       Root: `trend.refusal` tells an index absent from the archive apart from one too young, and refuses with a GATE
       reason naming it.
-      {id: money-trend-index-absent; outcome: fl; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_a_buy_with_its_venues_index_line_missing_from_the_archive_is_refused_naming_the_index}
+      {id: money-trend-index-absent; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_a_buy_with_its_venues_index_line_missing_from_the_archive_is_refused_naming_the_index}
 - [x] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
       {id: money-supertrend-held-no-band; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides}
 - [x] Grimes's wide bar needs the 10 bars before it with some range among them; with fewer, or all ranges zero, it is no
@@ -1421,7 +1421,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the day into a scratch root and runs `day.run` there against `Pretend` on the same bars, settings and rates. The
       expected profit is that record's profit, with no second engine (B2). Gate, written first: a day whose real buy
       filled above the pretend's fill expects more than its record, by that slip times the shares
-      {id: money-expected-registered; outcome: ag; files: desk/expected.py, tests/unit/test_expected.py, manifest/money.toml; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
+      {id: money-expected-registered; outcome: ag; evidence: his-2026-11-15; files: desk/expected.py, tests/unit/test_expected.py, manifest/money.toml; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
 - [x] **A parked list saved by Excel or Notepad is read, never refused** (R-RUNNER-397, EMG-01; canon A2, validate once at the boundary): he writes `parked.csv` by hand on Windows, and Excel's "CSV UTF-8" and Notepad can put a byte-order mark before its first field. `handpark._rows` reads with `encoding="utf-8"`, so the head reads `\ufeffsymbol`, does not match HEAD, and the file is refused as "not a list of lines parked by hand". `day_send.refusal` reads it for every buy, so his one saved file stops every buy of the day (pattern 20). Root: `_rows` reads with `utf-8-sig`, which reads a file with or without the mark the same way; the desk's own writer (`halt._keep`) is unchanged. Gate, written first: a parked.csv written with a byte-order mark parks its symbol with his who and why. Model: sonnet.
       {id: money-handpark-bom; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_parked_file_saved_with_a_byte_order_mark_parks_its_symbol}
 - [ ] **The zoo stands down from the desk's paper account, its shares sold once through the gate** (his ruling Thu 10 Dec,

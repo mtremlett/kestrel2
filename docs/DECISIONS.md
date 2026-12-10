@@ -3917,3 +3917,5 @@ Driven (A7), each red on its mistake and green without it: (a) `slots_per_lane.g
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
 Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
 Check: tests/guards/test_guards.py::test_status_and_scoreboard_open_with_the_two_outcome_numbers
+(d) Every open box names `evidence:` and its id starts with its book's lane: red on main's PLAN (seven MONEY boxes with none, filled from their own text) and on a planted paper- id in MONEY's book.
+Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_new_one_its_evidence
