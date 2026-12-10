@@ -2018,7 +2018,7 @@ his PC with the desk's own client id (222), never 4001.
       a wire that ends inside a message's body, and one that ends inside its length, each make `receive` raise `Disconnected` matching
       "hung up". A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-hangup-is-disconnected; outcome: fl; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault}
-- [ ] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
+- [x] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
       own link flapped 16:10-16:30 with the PC's internet fine; the gateway's 1102 'restored - data maintained' ended desk-day,
       conformance-us and conformance-london in the same second, then 2110 three more steps; pattern 23): `paper.LINK` raises
       `Disconnected` for every link code because an order sent just before is of unknown fate. That holds while an order of this
@@ -3318,7 +3318,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `.reviewed` naming a and c give "1 of 3 asked" naming a as reviewed and b as owed; without the file, "0 of 3". A6 blind
       review (the ladder's count). Model: sonnet.
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [ ] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
+- [x] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
       ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
       worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
       14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
