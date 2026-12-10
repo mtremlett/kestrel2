@@ -19,6 +19,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from weakref import WeakValueDictionary
 
 import desk
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
@@ -57,7 +58,7 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
 #: The book read once per text of the file: its rows as written, as proven specs and as the
 #: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
 #: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
-_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]], dict[str, type[Rule]]]
+_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
 _made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
@@ -83,7 +84,7 @@ def _read(book: Path | None) -> _Book:
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()}, {})
+        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
     if time.time_ns() - stat.st_mtime_ns > racy:
         _STAMPED[path] = (stamp, _SPEC_BOOKS[at])
     return _SPEC_BOOKS[at]
@@ -117,13 +118,27 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     is made again from its row, kept out of `rules()`; any other name is refused."""
     book = rules(folder)
     if name not in book and "[" in name:
-        made_here = _read(None)[3]  # beside its row's classes: an edited book drops them
-        if name not in made_here:
-            made_here[name] = _variant(name, folder)
-        return made_here[name]
+        return _last(_read(None)[2], name, folder)
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]
+
+
+#: The variants made, held only while someone holds the class (a cell's peak stays flat however
+#: many run, O360), and the book's classes they were made under (an edited book is a new dict,
+#: so they are made again).
+_MADE: WeakValueDictionary[str, type[Rule]] = WeakValueDictionary()
+_UNDER: list[dict[str, type[Rule]]] = []
+
+
+def _last(under: dict[str, type[Rule]], name: str, folder: Path | None) -> type[Rule]:
+    """The variant of that name, one class while it is held and asked again (R-RUNGS-64)."""
+    if not _UNDER or _UNDER[0] is not under:
+        _MADE.clear()
+        _UNDER[:] = [under]
+    if (kept := _MADE.get(name)) is None:
+        kept = _MADE[name] = _variant(name, folder)
+    return kept
 
 
 _CENT = Decimal("0.0001")
