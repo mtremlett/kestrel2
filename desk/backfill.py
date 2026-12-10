@@ -20,7 +20,7 @@ from urllib.request import urlopen
 
 from desk import archive, bars, history, keeper, paper, store, venues
 from desk.bars import Source
-from desk.lines import POUND, TRADED, Line
+from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import Bar, Refused
 
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
@@ -166,9 +166,10 @@ def _archive(line: Line, day: date) -> store.Answer:
 
 
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
-    """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` lines; what was written,
-    then what no source gave (exit 1)."""
-    lines = {line.symbol: line for line in TRADED}
+    """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line
+    the keeper polls (an unknown symbol is refused by name, exit 1, before anything is asked); what
+    was written, then what no source gave (exit 1)."""
+    lines = {line.symbol: line for line in POLLED_LINES}
     names = list(wanted)
     if names == ["POUND"]:
         wrote, named = fill_pound(home / keeper.HOT, _fed(), now.date())
@@ -177,7 +178,11 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         return int(bool(named))
     if len(names) % 2:
         raise ValueError(f"SYMBOL DAY pairs are asked for, not {names}")
-    pairs = zip(names[::2], names[1::2], strict=True)
+    pairs = list(zip(names[::2], names[1::2], strict=True))
+    unknown = [symbol for symbol, _ in pairs if symbol not in lines]
+    if unknown:
+        sys.stderr.write(f"UNKNOWN SYMBOL: {', '.join(unknown)} is not a line the keeper polls\n")
+        return 1
     asked = [(lines[symbol], date.fromisoformat(day)) for symbol, day in pairs]
     wrote, named = fill(home / keeper.HOT, asked, ordered(_broker(home, now), _archive), now.date())
     sys.stdout.write("".join(f"{line}\n" for line in wrote))
