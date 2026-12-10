@@ -337,15 +337,15 @@ def _priced(
 ) -> Priced:
     """Both legs' values and every cost in pounds at each one's day's rate, and the return had
     the stop sold it on the sale's day (G2)."""
-    paid, buying = _leg(line, rates, order.quantity, *buy)
-    received, selling = _leg(line, rates, order.quantity, *sale)
-    at_stop, stopping = _leg(line, rates, order.quantity, Leg.STOP, order.stop, sale[2])
+    paid, buying = leg(line, rates, order.quantity, *buy)
+    received, selling = leg(line, rates, order.quantity, *sale)
+    at_stop, stopping = leg(line, rates, order.quantity, Leg.STOP, order.stop, sale[2])
     ifstopped = (at_stop - paid - (buying + stopping).total) / paid
     held = (buy[2], sale[2])
     return Priced(trade, order.quantity, paid, received, buying + selling, held, ifstopped, marked)
 
 
-def _leg(
+def leg(
     line: Line, rates: Rates, shares: int, leg: Leg, price: Decimal, day: date
 ) -> tuple[Decimal, Charges]:
     """A leg's value and its every cost, in pounds at its own day's rate."""
