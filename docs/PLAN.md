@@ -677,7 +677,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
       hover's share counts each once. Model: haiku.
       {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
-- [ ] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
+- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
       17:49, 18:15, 18:30 and 19:05: every traded US line "parked live, not traded: no ended bar in the last 15 minutes", while
       the same rounds say "newest bar landed 9-10 minutes after it ended"; pattern 10, a red that is not real): `keeper._ended`
       reads `bars.five(hot, line, now - LATE, now)`, which picks bars by when they *start*, so a bar that finished 10 minutes ago
@@ -2029,7 +2029,7 @@ his PC with the desk's own client id (222), never 4001.
       difference, named as before. Gate, written first: a check during a run with 223's buy and stop resting on IDTL is clean;
       the same orders after the run's tape ends are named. A6 blind review. Model: sonnet.
       {id: paper-check-reads-conformance-orders-as-its-own; outcome: fl; evidence: job-desk-day-2026-12-10-1526; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step}
-- [ ] **An alert says what the machine did, never asks him to look at the PC** (his Thu 10 Dec ~16:40: "i cannot attend 24x7.
+- [x] **An alert says what the machine did, never asks him to look at the PC** (his Thu 10 Dec ~16:40: "i cannot attend 24x7.
       you must run unattended"): five lines ask him to act with no hard line, counted by
       tests/guards/test_waits.py::test_the_desk_and_the_lab_never_ask_him_to_act (MAX_ASKS 5): desk/gateway.py SILENT and
       WEEKLY, desk/messenger.py SILENT, desk/supervisor.py LATE, desk/watcher.py GONE_TOLD. Each names what was done and what
