@@ -2311,6 +2311,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `cell.RACY_NS` read each time, as `cell._read` does), and a made variant is kept beside its row's classes under the
       same key. Gate, written first: 1,000 asks for one variant read the book's bytes once and give one class; an edit
       is read again. Model: sonnet.
+      Re-cut (coordinator 508, 10 Dec 06:4x; set aside after 5 endings, its blind reviews BLOCKed twice on the same contract, canon A8): a variant's cached class is keyed on (folder, name), never name alone, and its freshness token is read from that folder's own book (`_read(folder)`), never the default book's; the gate adds a non-default folder: two folders asked the same variant name get each its own class, and an edit to the folder's book is read again.
       {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
 - [x] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
       the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
