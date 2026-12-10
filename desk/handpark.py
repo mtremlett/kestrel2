@@ -28,7 +28,7 @@ def _rows(root: Path) -> list[list[str]]:
     path = root / FILE
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as kept:
+    with path.open(newline="", encoding="utf-8-sig") as kept:
         rows = [row for row in csv.reader(kept) if row]
     if rows[:1] != [HEAD]:
         raise ValueError(f"{path}: not a list of lines parked by hand (symbol, who, why)")

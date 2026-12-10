@@ -22,6 +22,12 @@ def test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named(
         handpark.parked(tmp_path)
 
 
+def test_a_parked_file_saved_with_a_byte_order_mark_parks_its_symbol(tmp_path: Path) -> None:
+    """Excel's CSV UTF-8 and Notepad put a mark before the head: the file is read, not refused."""
+    (tmp_path / handpark.FILE).write_bytes(b"\xef\xbb\xbfsymbol,who,why\r\nVOD,him,earnings\r\n")
+    assert handpark.parked(tmp_path) == {"VOD": "him: earnings"}
+
+
 def test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it(tmp_path: Path) -> None:
     """Each parker keeps its own row (EMG-01): the watch's release leaves his park standing."""
     handpark.park(tmp_path, "VOD", "watch", "fell 30%")
