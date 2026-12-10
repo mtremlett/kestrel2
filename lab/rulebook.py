@@ -57,7 +57,7 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
 #: The book read once per text of the file: its rows as written, as proven specs and as the
 #: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
 #: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
-_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
+_Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]], dict[str, type[Rule]]]
 _made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
@@ -83,7 +83,7 @@ def _read(book: Path | None) -> _Book:
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
-        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
+        _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()}, {})
     if time.time_ns() - stat.st_mtime_ns > racy:
         _STAMPED[path] = (stamp, _SPEC_BOOKS[at])
     return _SPEC_BOOKS[at]
@@ -117,7 +117,10 @@ def rule(name: str, folder: Path | None = None) -> type[Rule]:
     is made again from its row, kept out of `rules()`; any other name is refused."""
     book = rules(folder)
     if name not in book and "[" in name:
-        return _variant(name, folder)
+        made_here = _read(None)[3]  # beside its row's classes: an edited book drops them
+        if name not in made_here:
+            made_here[name] = _variant(name, folder)
+        return made_here[name]
     if name not in book:
         raise ValueError(f"no strategy is called {name!r}")
     return book[name]

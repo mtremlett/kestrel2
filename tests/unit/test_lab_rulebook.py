@@ -204,10 +204,11 @@ def test_the_daily_door_leaves_out_a_row_on_five_minute_bars(
     assert "planted_row" in rulebook.rules() and "planted_row" not in rulebook.daily()
 
 
-def test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again(
+def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Speed-up, pattern 26: an unmoved book is stat-ed, never read or hashed, on each ask."""
+    """Speed-up, pattern 26: an unmoved book is stat-ed, never read or hashed, on each ask, and
+    a variant asked by name is made once: one class."""
     book = tmp_path / "catalogue.toml"
     text = CATALOGUE.read_text(encoding="utf-8")
     book.write_text(text, encoding="utf-8")
@@ -221,9 +222,12 @@ def test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again(
         return real(self)
 
     monkeypatch.setattr(Path, "read_bytes", counted)
+    name = next(iter(variants.family(rulebook.specs()))).spec.name
+    asked = {rulebook.rule(name) for _ in range(1000)}
+    assert len(asked) == 1, "a variant asked 1,000 times was made more than once"
     for _ in range(1000):
         rulebook.rule("connors_double_7")
-    assert reads[0] == 1, f"the book's bytes were read {reads[0]} times in 1,000 asks"
+    assert reads[0] == 1, f"the book's bytes were read {reads[0]} times in 2,000 asks"
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     os.utime(book, ns=(old + 1, old + 1))
     assert rulebook.specs()["donchian_channel_breakout"].source.startswith("R. Faith")
