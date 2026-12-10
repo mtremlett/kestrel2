@@ -2140,7 +2140,7 @@ his PC with the desk's own client id (222), never 4001.
       <path>"); a kept copy still restores and is logged. Gate, written first: a drill whose second folder is empty, and one whose folder
       does not exist, each raise FileNotFoundError matching the folder's name `kestrel2_backup`. Model: haiku.
       {id: paper-drill-no-copy-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drill_with_no_backup_kept_names_the_folder_it_looked_in}
-- [ ] **Conformance's put-back names a held share it does not know, never a bare StopIteration** (pattern 10, the silent failure;
+- [x] **Conformance's put-back names a held share it does not know, never a bare StopIteration** (pattern 10, the silent failure;
       pattern 20, conformance met each odd input live): `conformance_parts._leave` finds each held symbol's line with a bare
       `next(...)` over `known()`, so a share in the run's ledger whose line has left the lists (SPY and QQQ are to leave `LINES`,
       R-PAPER-16) ends the put-back with an unexplained StopIteration and the account is left unchecked. It raises one ValueError
