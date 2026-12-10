@@ -84,7 +84,11 @@ def drill_due(data: Path, now: datetime) -> bool:
 
 def drill(data: Path, now: datetime, scratch: Path) -> int:
     """Restore the second copy's newest backup into `scratch`, verify it, and log it."""
-    newest = max(p for p in (data.parent / SECOND).iterdir() if p.is_dir() and not p.suffix)
+    home = data.parent / SECOND
+    kept = [p for p in home.iterdir() if p.is_dir() and not p.suffix] if home.is_dir() else []
+    if not kept:
+        raise FileNotFoundError(f"no backup to drill in {home}")
+    newest = max(kept)
     restored = scratch / newest.name
     shutil.copytree(newest, restored)
     count = verify(restored)
