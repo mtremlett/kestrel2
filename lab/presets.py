@@ -82,9 +82,12 @@ def settings(spec: Spec, preset: Preset, seed: int) -> tuple[Setting, ...]:
 def combos(blocks: Sequence[str], seed: int) -> tuple[tuple[str, ...], ...]:
     """INDICATOR_COMBO's sets: every set of 3 to 5 distinct filter blocks, once each, in a seeded
     order; each set is a trial, crossed with every stop overlay, so more than the budget is
-    refused by name (never cut), and so are fewer than 3 distinct blocks."""
+    refused by name (never cut), and so are fewer than 3 blocks or one named twice (named)."""
     names = sorted(set(blocks))
-    if len(names) != len(blocks) or len(names) < LEAST_FILTERS:
+    if len(names) != len(blocks):
+        again = sorted({b for b in blocks if blocks.count(b) > 1})
+        raise ValueError(f"combos: block repeated: {', '.join(again)}")
+    if len(names) < LEAST_FILTERS:
         raise ValueError(f"combos: {len(blocks)} blocks, need {LEAST_FILTERS}+ distinct")
     sizes = range(LEAST_FILTERS, MOST_FILTERS + 1)
     if sum(comb(len(names), k) for k in sizes) * len(Overlay) > BUDGET:
