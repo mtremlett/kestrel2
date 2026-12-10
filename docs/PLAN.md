@@ -1274,7 +1274,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
       every promise and a planted resend or kill turns it red. Model: sonnet.
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
-- [ ] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
+- [x] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
       read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
       London's close to New York's the desk trades US lines with no crash watch. While London is shut and the US trades,
       `_raised` reads the US index line (`trend.INDEX["US"]`, from the daily bars the look is given) on its own session's
