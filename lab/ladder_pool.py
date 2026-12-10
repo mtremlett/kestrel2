@@ -115,15 +115,15 @@ def _asked(stop: Path, began: float) -> str | None:
     return stop.read_text(encoding="utf-8").strip() or "asked to stop"
 
 
-def workers(total: int, free: int, cores: int | None = None) -> int:
-    """The pool's size: every core but two, or as many as fit in the free memory beyond a
-    reserve of RESERVE of the PC's (for the desk, the Gateway and lane sessions), each taking
-    PEAK bytes; at least one."""
-    return max(1, min((cores or os.cpu_count() or 1) - SPARE, fits(total, free)))
+def workers(cores: int | None = None) -> int:
+    """The pool's ceiling: every core but SPARE, at least one. Never the memory at a pass's start
+    (10 Dec EPON kept one worker all morning): `Yielding` reads that at every task."""
+    return max(1, (cores or os.cpu_count() or 1) - SPARE)
 
 
 def fits(total: int, free: int) -> int:
-    """How many workers the free memory beyond the reserve holds, at PEAK each; at least one."""
+    """How many workers the free memory beyond a reserve of RESERVE of the PC's (for the desk,
+    the Gateway and lane sessions) holds, at PEAK each; at least one."""
     return max(1, int((free - RESERVE * total) // PEAK))
 
 
@@ -137,10 +137,11 @@ def _memory() -> tuple[int, int]:
 
 
 class Yielding:
-    """The pool that YIELDS MEMORY (R-RUNNER-273): at most `size` tasks run at once, and as each
-    ends the free memory is read again and the number allowed set to what it holds (down to one,
-    up to `size` once it returns). Queued tasks keep their order; every finished task keeps its
-    result. The workers themselves stay up; the work given them is what shrinks."""
+    """The pool that YIELDS MEMORY (R-RUNNER-273): at most `size` tasks run at once, the free
+    memory read as it starts and again as each task ends, the number allowed set to what it
+    holds (down to one, up to `size` once it returns); a worker starts only when one is allowed.
+    Queued tasks keep their order; every finished task keeps its result. The workers themselves
+    stay up; the work given them is what shrinks."""
 
     def __init__(
         self,
@@ -151,11 +152,16 @@ class Yielding:
     ) -> None:
         self.pool, self.size, self.memory = pool, size, memory
         self.beats = SimpleNamespace(value=0) if beats is None else beats
-        self.allowed, self.running, self.ended = size, 0, 0
+        self.allowed, self.running, self.ended, self.most = min(size, fits(*memory())), 0, 0, 0
         self.busy: dict[Future[Any], Any] = {}  #: what the workers hold now, by its future
         self.lost: list[Any] = []  #: what they held when the pool broke
         self.queue: list[tuple[Callable[[Any], Any], Any, Future[Any]]] = []
         self.lock = threading.Lock()
+        #: the pool starts a worker for a task sent from `_end` before it counts the one that
+        #: ended as idle, so it may start no more than were ever allowed (3.11: no public way)
+        self.cap = vars(pool)
+        if "_max_workers" not in self.cap:
+            raise RuntimeError("the pool has no worker count: it would start one per task")
 
     def submit(self, fn: Callable[[Any], Any], arg: Any) -> Future[Any]:
         """Queue one task; its future is set when it ends."""
@@ -167,6 +173,7 @@ class Yielding:
 
     def _dispatch(self) -> None:
         with self.lock:
+            self.most = self.cap["_max_workers"] = max(self.most, self.allowed)
             sent = []
             while self.queue and self.running < self.allowed:
                 sent.append(self.queue.pop(0))
@@ -517,7 +524,7 @@ def run(
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
     tasks = _tasks(todo, last, ((plan.tag, count), stamp, home / ladder.FOLDER))
     tally: Counter[str] = Counter()
-    size = size or workers(*memory())
+    size = size or workers()
     held = (make_bars, pounds, home / ladder.FOLDER / tape.FOLDER)
     fresh = partial(_pool, memory, held)
     with results.open("ab") as out:
