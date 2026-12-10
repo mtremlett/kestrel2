@@ -13,8 +13,9 @@ from typing import Any
 import pytest
 
 from desk.store import Bar
+from desk.strategy import Timeframe
 from lab import block_oscillators, rulebook
-from lab.spec import Holding, Reads, Spec, SpecRule, ratio_bars
+from lab.spec import Holding, Reads, Spec, SpecRule, made, ratio_bars
 
 CASE = {"bars": [[11, 9, 10]] * 3 + [[13, 11, 12], [10, 7, 8]], "wants": [0, 0, 0, 1, 0]}
 ROW: dict[str, Any] = {
@@ -202,3 +203,15 @@ def test_a_row_declares_the_bars_it_decides_on() -> None:
     ]:
         with pytest.raises(ValueError, match=why):
             Spec.parse(_row(**wrong))
+
+
+def test_a_row_naming_five_minute_bars_makes_a_rule_declaring_them() -> None:
+    """A row says the bar it trades on: "5m" makes a rule declaring five-minute bars, a row
+    naming none a daily rule (so the daily engine reads every row as before), "4h" is refused."""
+    five, daily = made(Spec.parse(_row(span="5m"))), made(Spec.parse(ROW))
+    assert (five.declared.bar, daily.declared.bar) == (Timeframe.FIVE_MINUTES, Timeframe.DAILY)
+    assert (five.__module__, five.__name__) == (SpecRule.__module__, "SpecRule")
+    one = Decimal(1)
+    assert daily().step(Bar(date(2020, 1, 1), one, one, one, one, 1), False) is False
+    with pytest.raises(ValueError, match="span '4h' is none of"):
+        Spec.parse(_row(span="4h"))

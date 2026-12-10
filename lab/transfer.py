@@ -71,6 +71,7 @@ class Row:
     t: Decimal | None
     answer: str | None  #: None where the cell could not be judged; REFUSED where sizing declined
     refusal: str | None = None  #: the desk's refusal (REFUSED), or why no answer (pattern 10)
+    tried: int = 1  #: the settings this one was picked from (its grid's size); 1 as published
 
 
 @dataclass(frozen=True)
@@ -112,14 +113,15 @@ def _row(
     setting: Setting,
     line: Line,
     said: Mapping[Line, Mapping[str, Verdict | str]],
+    tried: int = 1,
 ) -> Row:
     found = said[line][family.named(setting)]
     on = f"{line.symbol} on {line.venue}"
     at = None if fitted is None else f"{fitted.symbol} on {fitted.venue}"
     if isinstance(found, str):
-        return Row(family.rule, at, setting, on, None, None, found)
+        return Row(family.rule, at, setting, on, None, None, found, tried)
     answer = "REFUSED" if found.refused else found.answer.name
-    return Row(family.rule, at, setting, on, found.t, answer, found.refusal)
+    return Row(family.rule, at, setting, on, found.t, answer, found.refusal, tried)
 
 
 def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Study:
@@ -140,14 +142,16 @@ def study(kinds: Sequence[Family], lines: Sequence[Line], asking: Score) -> Stud
             rows += [_row(family, None, (), line, said) for line in lines]
             continue
         for line in lines:
-            tried = {s: said[line][family.named(s)] for s in product(*family.grid)}
-            surface = {s: v for s, v in tried.items() if isinstance(v, Verdict)}
+            grid = {s: said[line][family.named(s)] for s in product(*family.grid)}
+            surface = {s: v for s, v in grid.items() if isinstance(v, Verdict)}
             chosen = plateau.choose(family.grid, surface) if surface else None
             if chosen is None or not chosen.passed:
                 bare += 1
                 continue
             fits += 1
-            rows += [_row(family, line, chosen.setting, o, said) for o in lines if o != line]
+            rows += [
+                _row(family, line, chosen.setting, o, said, len(grid)) for o in lines if o != line
+            ]
     return Study(tuple(rows), fits, bare)
 
 
@@ -193,10 +197,13 @@ def counts(done: Study, lines: int) -> str:
 
 def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
     """The study as a page and as data, both labelled."""
-    table = ["| rule | fitted on | setting | scored on | t | answer |", "|---|---|---|---|---|---|"]
+    table = [
+        "| rule | fitted on | setting | tried | scored on | t | answer |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for r in done.rows:
         answer = f"{r.answer or 'NONE'}: {r.refusal}" if r.refusal else r.answer
-        cells = (r.rule, r.fitted or "as published", r.setting, r.line, r.t, answer)
+        cells = (r.rule, r.fitted or "as published", r.setting, r.tried, r.line, r.t, answer)
         table.append("| " + " | ".join(str(c) for c in cells) + " |")
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]
     rows = [

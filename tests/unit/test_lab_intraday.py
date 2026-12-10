@@ -170,6 +170,7 @@ def test_the_set_runs_two_rules_on_two_lines_and_counts_every_trial_before_judgi
     monkeypatch.setattr(lab_intraday, "judged", spy)
     said = lab_intraday.judge_set(tmp_path, {})
     assert counted == [4] * 4  # all four trials were entered before the first was judged
+    assert register.read_text(encoding="utf-8").count(" LSE five-minute ") == 4  # names unchanged
     table = (tmp_path / "ladder" / "sets" / "INTRADAY.md").read_text(encoding="utf-8")
     assert f"\nrungs built: {ladder.rungs_built()[0]} of {ladder.rungs_built()[1]}\n" in table
     assert "PRE-REVIEW" in table and said.startswith("SET INTRADAY: 2 rules, 0 passed")

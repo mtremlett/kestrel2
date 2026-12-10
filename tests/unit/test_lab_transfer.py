@@ -59,6 +59,19 @@ def test_a_setting_is_fitted_at_a_plateaus_centre_and_scored_on_the_others_never
     ), "B's peak passes alone"
 
 
+def test_a_fitted_row_names_how_many_settings_it_was_picked_from() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
+    fitted = transfer.Family("r", (FIVE[2:],), lambda s: str(s[0]))
+    published = transfer.Family("p", (), lambda _s: "pub")
+    done = transfer.study([fitted, published], lines, _asked(_score))
+    assert {(r.rule, r.tried) for r in done.rows} == {("r", 3), ("p", 1)}
+    page, data = transfer.report(done, 2)
+    assert "| tried |" in page and {(r["rule"], r["tried"]) for r in data["rows"]} == {
+        ("r", 3),
+        ("p", 1),
+    }
+
+
 def test_the_study_asks_each_line_once_for_all_its_settings() -> None:
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
     family = transfer.Family("r", (FIVE[:3],), lambda s: str(s[0]))

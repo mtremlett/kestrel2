@@ -81,6 +81,17 @@ def breadth(lines: Mapping[str, Sequence[Bar]]) -> dict[date, Breadth]:
     return {day: _breadth([r[day] for r in readings if day in r]) for day in days}
 
 
+def moves(lines: Mapping[str, Sequence[Bar]]) -> dict[date, tuple[int, int]]:
+    """Each day how many of the lines closed up, and down, on their own previous close."""
+    tally: dict[date, list[int]] = {}
+    for days in lines.values():
+        for before, after in zip(days, days[1:], strict=False):
+            count = tally.setdefault(after.day, [0, 0])
+            count[0] += after.close > before.close
+            count[1] += after.close < before.close
+    return {day: (count[0], count[1]) for day, count in tally.items()}
+
+
 def _held(path: Path) -> set[str]:
     """The days a file already holds."""
     if not path.exists():
@@ -110,9 +121,10 @@ def record(folder: Path, symbol: str, bars: Sequence[Bar]) -> int:
 
 def record_market(folder: Path, root: Path, index: str, lines: Mapping[str, Sequence[Bar]]) -> int:
     """Append each day's index trend and breadth, read on `read` of the `of` lines given, and the
+    advances and declines (the lines closing up, and down, on their own previous close), and the
     MACRO series as the collector (in `root`) knew them at that day's close, to
     `folder/market.jsonl`; a day with no value is blank, never carried; the count added."""
-    shares = breadth(lines)
+    shares, moved = breadth(lines), moves(lines)
     path = folder / "market.jsonl"
     held = _held(path)
     rows = [
@@ -123,6 +135,8 @@ def record_market(folder: Path, root: Path, index: str, lines: Mapping[str, Sequ
             "breadth": str(shares[day].share),
             "read": str(shares[day].read),
             "of": str(len(lines)),
+            "advances": str(moved.get(day, (0, 0))[0]),
+            "declines": str(moved.get(day, (0, 0))[1]),
             **_macro_at(root, day),
         }
         for day, above in above_trend(lines[index]).items()

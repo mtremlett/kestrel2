@@ -12,12 +12,8 @@ bars for, every session it holds, enters every trial in the register first, and 
 
 from __future__ import annotations
 
-import hashlib
-import inspect
-import sqlite3
 from collections.abc import Callable, Sequence
-from contextlib import closing
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
@@ -26,12 +22,13 @@ from desk import bars as store
 from desk import intraday, orders, venues
 from desk.command import CAPITAL
 from desk.intraday import IntradayRule, Span
-from desk.lines import LINES, Line
+from desk.lines import Line
 from desk.orders import Leg, Settings
 from desk.rollup import Candle
 from desk.strategy import Action, Decision
-from lab import history_bars, ladder, rung, trials, universe, verdict_parts
-from lab.intraday import judged, priced, register
+from lab import history_bars, rung
+from lab import intraday as lab_intraday
+from lab.intraday import judged, priced
 from lab.rung import Priced, Rates
 
 LOOKBACK = 3  #: bars the rise is measured over
@@ -149,38 +146,17 @@ def trades_of(
 
 TAG = "SCALP"
 QUESTION = "set SCALP: does a scalping rule earn on a line the store holds one-minute bars for?"
-HELD = "SELECT venue, symbol FROM held WHERE span = ?"
-FAR = datetime(2100, 1, 1, tzinfo=UTC)
 RULES: dict[str, Callable[[str], IntradayRule]] = {
     "momentum_burst": MomentumBurst,
     "vwap_reversion": VwapReversion,
 }
 
 
-def lines(home: Path) -> tuple[Line, ...]:
-    """The lines the store holds one-minute bars for, the desk's own first, then the research
-    list's."""
-    file = history_bars.database(home)
-    if not file.is_file():
-        raise FileNotFoundError(f"{file}: no live database to take the scalping set's lines from")
-    with closing(sqlite3.connect(file)) as held:
-        kept = set(held.execute(HELD, ("1m",)).fetchall())
-    both = dict.fromkeys((*LINES, *universe.UNIVERSE))
-    return tuple(line for line in both if (line.venue, line.symbol) in kept)
-
-
-def trial(rule: str, line: Line) -> str:
-    """A trial's name: the rule, the line and venue, and the hash of the rule's code, so a rule
-    that is changed is new trials, never a free second look."""
-    code = hashlib.sha256(inspect.getsource(RULES[rule]).encode()).hexdigest()[:12]
-    return f"{rule} {line.symbol} {line.venue} one-minute {code}"
-
-
 def _line_trades(
     path: Path, rule: str, line: Line, rates: Rates, settings: Settings
 ) -> tuple[Priced, ...]:
     """Every session the store holds for the line, the rule run on each and its trades priced."""
-    held = store.timed(path, line, "1m", store.EPOCH, FAR)
+    held = store.timed(path, line, "1m", store.EPOCH, lab_intraday.FAR)
     made: list[Priced] = []
     for day in sorted({b.start.date() for b in held}):
         session = intraday.session(path, line, Span.ONE_MINUTE, day)
@@ -203,36 +179,23 @@ def _costs(
 
 
 def judge_set(home: Path, rates: Rates) -> str:
-    """Set SCALP: both rules on each line, the trials entered first, the table written and
-    `SET SCALP: <n> rules, <passed> passed, table <path>` said. A line with too few trades is
-    THIN, never a fail; one the store cannot serve whole is a row that says why."""
-    held = lines(home)
+    """Set SCALP: both rules on each line, the trials entered first, the table written through
+    set INTRADAY's door and `SET SCALP: <n> rules, <passed> passed, table <path>` said. A line
+    with too few trades is THIN, never a fail; one the store cannot serve whole is a row that
+    says why."""
+    held = lab_intraday.lines(home, "1m")
     todo = [(rule, line) for rule in RULES for line in held]
-    entered = register(home, TAG, QUESTION, [trial(rule, line) for rule, line in todo])
+    named = [lab_intraday.trial(RULES, rule, line, "one-minute") for rule, line in todo]
+    entered = lab_intraday.register(home, TAG, QUESTION, named)
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
     for rule, line in todo:
+        where = f"{line.symbol} ({line.venue})"
         try:
             trades = _line_trades(path, rule, line, rates, settings)
             cost, edge = _costs(line, trades, rates, settings)
-            rows.append((rule, line, f"{len(trades)} trades", judged(trades).name, cost, edge))
+            rows.append((rule, where, f"{len(trades)} trades", judged(trades).name, cost, edge))
         except (ValueError, LookupError) as refusal:
-            rows.append((rule, line, "refused", str(refusal).replace("|", "/"), "-", "-"))
-    table = home / ladder.FOLDER / "sets" / f"{TAG}.md"
-    table.parent.mkdir(parents=True, exist_ok=True)
-    built = ladder.rungs_built()
-    out = [
-        f"# SET {TAG} - {verdict_parts.STATUS}",
-        "",
-        f"rungs built: {built[0]} of {built[1]}",
-        "",
-    ]
-    out += [QUESTION]
-    out += [f"Each is judged against {trials.count(entered, QUESTION)} trials.", ""]
-    out += ["| rule | line | trades | answer | round-trip cost | edge needed |"]
-    out += ["|---|---|---|---|---|---|"]
-    out += [
-        f"| {r} | {ln.symbol} ({ln.venue}) | {t} | {a} | {c} | {e} |" for r, ln, t, a, c, e in rows
-    ]
-    table.write_text(chr(10).join(out) + chr(10), encoding="utf-8")
-    passed = sum(row[3] == "PASS" for row in rows)
-    return f"SET {TAG}: {len(RULES)} rules, {passed} passed, table {table}"
+            rows.append((rule, where, "refused", str(refusal).replace("|", "/"), "-", "-"))
+    head = ("rule", "line", "trades", "answer", "round-trip cost", "edge needed")
+    said = lab_intraday.written(home, TAG, QUESTION, entered, head, rows)
+    return f"SET {TAG}: {len(RULES)} rules, {said}"
