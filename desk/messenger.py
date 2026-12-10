@@ -22,27 +22,29 @@ import hashlib
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from http.client import HTTPException
 from pathlib import Path
+from types import MappingProxyType
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
+from desk import book, clearance, day, gateway, halt, kill, missed, pnl, streak, venues
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED
+from desk.lines import LINES, TRADED, Line
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
 from desk.orders import Leg, Refused, leg_of, strategy_of
+from desk.store import Bar
 from desk.supervisor import WAIT
 
 MESSAGES = "messages.db"
@@ -279,14 +281,32 @@ def _stopped(root: Path, today: date) -> str:
     return "".join(told)
 
 
-def _extras(root: Path, today: date) -> str:
-    """Blocked signals today; the last 7 days' costs against net profit (MSG-13, NS-14)."""
+def _winners(root: Path, today: date, archive: Mapping[Line, Sequence[Bar]]) -> str:
+    """The week's signals not taken whose line rose after, best first (R-PAPER-41, MSG-13)."""
+    found = sorted(
+        (m for n in range(7) for m in missed.missed(root, today - timedelta(n), archive, today)),
+        key=lambda m: m.move,
+        reverse=True,
+    )
+    told = "".join(
+        f"\n  {m.symbol} {m.move:+.1f}% ({m.strategy}, {m.blocker.name} blocked it "
+        f"on {m.session:%a %d %b})"
+        for m in found
+        if m.move > 0
+    )
+    return f"🎯 Missed winners, last 7 days:{told}\n" if told else ""
+
+
+def _extras(root: Path, today: date, archive: Mapping[Line, Sequence[Bar]]) -> str:
+    """Blocked signals today and the week's missed winners; the last 7 days' costs against net
+    profit (MSG-13, NS-14)."""
     week = [r for r in day.records(root) if 0 <= (today - r.day).days < 7]
     blocked = sum(r.stopped or 0 for r in week if r.day == today)
     costs = sum((r.costs.total for r in week), Decimal(0))
     net = _made("Net profit", sum((r.profit or Decimal(0) for r in week), Decimal(0)))
     told = f"💷 Costs, last 7 days: £{costs:,.2f}\n{net} in them\n" if week else ""
-    return (f"🚧 Blocked signals today: {blocked}\n" if blocked else "") + told
+    shut = f"🚧 Blocked signals today: {blocked}\n" if blocked else ""
+    return shut + _winners(root, today, archive) + told
 
 
 def _made(who: str, amount: Decimal) -> str:
@@ -322,10 +342,17 @@ def morning(
     return send(root, now, name, told, post)
 
 
-def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | None:
+def evening(
+    root: Path,
+    now: datetime,
+    known: Known,
+    post: Post,
+    archive: Mapping[Line, Sequence[Bar]] = MappingProxyType({}),
+) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
-    ready, that the ledger may be behind the broker. None when none goes now."""
+    ready, that the ledger may be behind the broker. The archive's bars name the week's missed
+    winners (desk/missed.py). None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -337,7 +364,8 @@ def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | N
     )
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
-    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root, today)}"
+    extras = _extras(root, today, archive)
+    told = f"{opens}{stale}\n{fills}{extras}{_gate(root)}\n{_state(root, today)}"
     return send(root, now, name, told, post)
 
 

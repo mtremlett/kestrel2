@@ -24,9 +24,10 @@ from desk.book import Switch
 from desk.broker import Fill
 from desk.clearance import Check
 from desk.gateway import Known, State
-from desk.lines import LINES
+from desk.lines import LINES, Line
 from desk.messenger import Delivery, Undelivered
 from desk.orders import Charges
+from desk.store import Bar
 
 KEY = "123456:AAH-his_key"
 ENV = {"TELEGRAM_BOT_TOKEN": f" {KEY}\n", "TELEGRAM_CHAT_ID": "42"}
@@ -294,6 +295,34 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
     told = messenger.evening(clean.parent / "blocked", NINE, READY, _posts())
     assert told and "🚧 Blocked signals today: 3" in told.text
     assert "Net profit made £7.00" in told.text
+
+
+def test_the_week_names_its_missed_winners(tmp_path: Path) -> None:
+    """A refused buy of today whose line then rose 10% is named; a filled one and a faller never."""
+
+    def bar(on: date, close: str) -> Bar:
+        return Bar(on, Decimal(close), Decimal(close), Decimal(close), Decimal(close), 1000)
+
+    today, back = MON.date(), date(2026, 11, 13)
+    for oid, symbol, close, sent in (
+        ("a", "A", "10", book.Sent("a", 0, "too big", halt.Blocker.GATE, 5)),
+        ("b", "B", "20", book.Sent("b", 3, None, None, 3)),
+        ("c", "C", "30", book.Sent("c", 0, "halted", halt.Blocker.HALT)),
+    ):
+        made = book.intend(tmp_path, oid, ("trend", symbol, today), bar(back, close))
+        book.chain(tmp_path, made, sent)
+    lines = {s: Line(s, "LSE", "GBP", 1) for s in "ABC"}
+    rises = {"A": ("10", "11"), "B": ("20", "30"), "C": ("30", "15")}
+    archive = {lines[s]: [bar(back, a), bar(today, b)] for s, (a, b) in rises.items()}
+    told = messenger.evening(tmp_path, NINE, READY, _posts(), archive)
+    assert (
+        told
+        and "🎯 Missed winners, last 7 days:\n  A +10.0% (trend, GATE blocked it on Mon 16 Nov)\n"
+        in told.text
+    )
+    assert " B " not in told.text and " C " not in told.text
+    bare = messenger.evening(tmp_path / "x", NINE, READY, _posts(), archive)
+    assert bare and "Missed winners" not in bare.text
 
 
 def test_the_evening_message_before_todays_record_says_today_is_not_yet_recorded(
