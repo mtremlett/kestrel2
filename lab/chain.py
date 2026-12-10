@@ -33,6 +33,7 @@ from lab import (
     ladder_sets,
     plateau,
     rulebook,
+    trials,
     universe,
     variants,
     verdict,
@@ -81,6 +82,11 @@ def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
     return tuple(made)
 
 
+def _plan(tag: str) -> ladder.Plan:
+    """The plan of the set `tag`: where its register and results live."""
+    return next(p for p in (ladder_sets.EPON, ladder_sets.LEV) if p.tag == tag)
+
+
 def sweep(
     home: Path,
     bars: Bars,
@@ -89,7 +95,7 @@ def sweep(
     go: Callable[..., str] = ladder_pool.run,
 ) -> str:
     """The set `tag`'s variants run under its own plan, kept beside its rows: the engine's line."""
-    plan = next(p for p in (ladder_sets.EPON, ladder_sets.LEV) if p.tag == tag)
+    plan = _plan(tag)
     path = home / ladder.FOLDER / "sets" / f"{tag}.json"
     table = json.loads(path.read_text("utf-8"))  # bounded: one set table, written whole
     return go(home, bars, pounds, cells(table), plan=plan)
@@ -135,8 +141,10 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
             rows.append({"rule": spec.name, "line": [symbol, venue], "plateau": False, "why": why})
             continue
         rows.append({"rule": spec.name} | _line(spec, MASTER[symbol, venue], window, bars, pounds))
-    data = {"set": tag, "status": "PRE-REVIEW", "trials": table["trials"], "rows": rows}
-    out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Judged against {table['trials']} trials.", ""]
+    plan = _plan(tag)  # the register holds the set's rows and its variants: the count they cost
+    judged = trials.count(folder.parent / (plan.stem + ".trials.jsonl"), plan.question)
+    data = {"set": tag, "status": "PRE-REVIEW", "trials": judged, "rows": rows}
+    out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Judged against {judged} trials.", ""]
     out += ["| rule | line | centre | depth | note |", "|---|---|---|---|---|"]
     for r in rows:
         cols = [r["rule"], "{} ({})".format(*r["line"]), r.get("centre", "-")]
