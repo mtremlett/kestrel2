@@ -2093,6 +2093,15 @@ his PC with the desk's own client id (222), never 4001.
       fixed, because that file is another open card's). Gate, written first: a pre-flight whose root holds an old pound.log line "IBKR 1.25"
       says "the pound: a dollar is £0.800000, kept for the day from the price store" and never the log's words. Model: haiku.
       {id: paper-preflight-pound-from-store; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_writes}
+- [ ] **A times row whose moment is not one UTC moment is named by its file and row, never a bare parse error** (pattern 10, the silent
+      failure; canon A2 validate once at the file boundary, A4 errors name their ids; the twin of paper-times-short-row-named):
+      `order_times._firsts` takes `datetime.fromisoformat(moment)` bare, so a row whose moment is garbled ("2026-11-19T08:1") raises
+      "Invalid isoformat string" naming neither order_times.csv nor the row, and a zoneless one names its order but not the file, so
+      `first_fills`, `waits` and `lab/slippage.py`'s read stop with no way to find the bad row. A moment that does not parse, or parses
+      with no zone, is one ValueError naming the record's path and row number; a whole record reads as today. Gate, written first: a
+      record whose third row's moment is "2026-11-19T08:1", and one whose third row's is "2026-11-19T08:10:03" (no zone), each make
+      `first_fills` raise matching "order_times.csv row 3"; a whole record still gives each order's first fill. Model: haiku.
+      {id: paper-times-moment-named; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_a_times_row_whose_moment_is_no_utc_moment_is_named_by_its_file_and_row}
 
 ## Phase 4 — the ladder
 
