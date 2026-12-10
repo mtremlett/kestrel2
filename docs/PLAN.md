@@ -2579,6 +2579,30 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       written first: `combos(["rsi", "macd", "rsi", "adx"], 1)` raises naming "rsi" as repeated, and three distinct
       blocks still give their sets. Model: haiku.
       {id: grid-combos-repeat-named; files: lab/presets.py, tests/unit/test_lab_presets.py; check: tests/unit/test_lab_presets.py::test_a_block_named_twice_is_refused_naming_it}
+- [ ] **One line's stale bars never stop a set's chain** (card writer, Thu 10 Dec 07:2x; pattern 8, two homes for what may leave a cell unjudged; pattern 20, one line's fault stops every line):
+      `chain._line` (lab/chain.py) names a line unjudged only for `ValueError` and `OSError`, while the ladder's one list,
+      `ladder.FAILED` (lab/ladder_parts.py:32), holds `keeper.Stale` beside them: a line whose bars the keeper calls
+      stale raises through `report`, past `main`'s catch (Stale is a LookupError, not a KeyError), and no set is
+      chained. Root: `_line` catches `ladder.FAILED`, its words kept ("unjudged: ..."). Gate, written first: a report
+      whose first rung raises `keeper.Stale` on one line names that line unjudged with the Stale's words and still
+      judges the set's other line. Model: haiku.
+      {id: grid-chain-stale-line-named; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_whose_bars_are_stale_is_named_unjudged_and_the_set_still_chains}
+- [ ] **The transfer study names each line where a rule fitted nothing, and why** (card writer, Thu 10 Dec 07:2x; pattern 10, the silent failure; canon A4, errors say which ids):
+      `transfer.study` (lab/transfer.py) counts a line whose settings show no plateau, or whose every cell failed, in
+      `bare` alone, so the page says "2 lines with no plateau" and never which rule on which line, nor whether it was
+      no plateau or no setting scored. Root: `Study` gains `unfitted`, one "<rule> on <line>: <why>" per bare line
+      (the plateau's depth, or the first cell's failure words when no setting scored); `report` writes them under the
+      table and in its data; `bare` stays their count. Gate, written first: a study where B shows a lone peak and C
+      scores nothing names "r on B on LSE: no plateau" and C with its failure's words. Model: sonnet.
+      {id: grid-transfer-names-unfitted; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_each_line_where_a_rule_fitted_nothing_is_named_with_why}
+- [ ] **A pass refused beside a live one leaves its line in the pass log** (card writer, Thu 10 Dec 07:2x; pattern 10; canon A4 fail loudly):
+      `tune._name_the_killed` (lab/tune.py) refuses a second pass by raising before `run` enters its `try`, so
+      `passes.jsonl` holds no line for it: the hourly log shows a pass killed outright but never a trawl or a week
+      pass refused because another ran. Root: the refusal appends one line, "refused" with the live flag's last
+      renewal and the time named, through the same append the killed line uses (one writer, no new replace), then
+      raises as today. Gate, written first: a pass started beside a fresh busy flag raises, and the log's last line
+      names the refusal and the flag's time. Model: haiku.
+      {id: grid-tune-refusal-logged; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_refused_beside_a_live_one_is_written_in_the_pass_log}
 
 ### The rungs lane's book
 
