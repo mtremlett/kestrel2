@@ -178,7 +178,7 @@ def test_the_set_runs_two_rules_on_two_lines_and_counts_every_trial_before_judgi
         sum(f"| {r} | {x.symbol} (LSE) |" in table for r in lab_intraday.RULES for x in (one, two))
         == 4
     )
-    assert (table.count("THIN"), table.count("FAULT")) == (2, 2)  # the band never trades a day
+    assert (table.count("THIN"), table.count("FAULT")) == (4, 0)  # the band never trades: THIN
 
 
 def test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again(

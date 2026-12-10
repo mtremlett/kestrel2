@@ -64,9 +64,7 @@ from lab.rung import MIN_TRADES, T_PASS, Answer, Rates, Rung
 
 def judge(gains: Sequence[Decimal]) -> Answer:
     """The rung's answer on the gains of the judged trades."""
-    if not gains:
-        return Answer.FAULT
-    if len(gains) < MIN_TRADES:
+    if len(gains) < MIN_TRADES:  #: none included: not enough evidence, never a fault (LAD-06)
         return Answer.THIN
     _, low, high = rung.interval(gains)
     if low > 0:

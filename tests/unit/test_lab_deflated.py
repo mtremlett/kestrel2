@@ -111,7 +111,7 @@ def test_a_winner_falls_through_the_bands_as_the_trials_it_was_picked_from_grow(
     single, none, counted = deflated.judge([_verdict([0.5]), _verdict([]), winner], 102)
     assert (single.sharpe, single.yearly, single.bar, single.deflated) == (None, None, None, 0)
     assert single.rungs == dict.fromkeys(deflated.OWN, Answer.THIN) and counted == twin
-    assert (single.least, none.least) == (Answer.THIN, Answer.FAULT)
+    assert (single.least, none.least) == (Answer.THIN, Answer.THIN)
     #: 29 trades at a yearly Sharpe far too good, or far under nothing: not enough evidence
     for thin in (_bell(9, 0.05, 29), _bell(9, -0.05, 29)):
         (judged,) = deflated.judge([_verdict([float(p.gain) for p in thin.trades], 1)], 0)
@@ -187,7 +187,7 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
     assert [pool.among(one.key.cell) for one in lines] == list(judged), "the pool's lines, once"
     thin = [*lines[:2], _verdict([], 0.33, "4", NVDA)]
     *both, idle = deflated.judge_family(thin, _own(thin))
-    assert (idle.least, idle.luck.trials) == (Answer.FAULT, 3) and (both[0].bar or 1) < (
+    assert (idle.least, idle.luck.trials) == (Answer.THIN, 3) and (both[0].bar or 1) < (
         bars[0] or 0
     )
     rsi = rung.verdict(Key(replace(lines[2].key.cell, strategy="rsi2_pullback"), "", ""), ())

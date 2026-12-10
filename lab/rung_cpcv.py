@@ -144,7 +144,7 @@ def judge(verdict: Verdict) -> Crossed:
     spans = _spans(verdict.trades)
     whole = [lo for lo, hi, _ in spans if lo == hi]
     splits: tuple[Split, ...] = ()
-    if not verdict.trades:
+    if verdict.refused:  #: the sizing's refusal; no trades at all is THIN, as the first rung's
         answer = Answer.FAULT
     elif len(whole) < rung.MIN_TRADES or set(whole) != set(range(STRETCHES)):
         answer = Answer.THIN
