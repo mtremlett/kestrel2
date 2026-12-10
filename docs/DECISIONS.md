@@ -3955,3 +3955,7 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 Check: tests/guards/test_guards.py::test_no_trading_code_calls_a_model
 Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+
+## 2026-12-10 — The data lane back at one session, for FIRST-LIGHT's data faults only (his "DATA lane back")
+His asks, Thu 10 Dec 16:2x in chat, relayed by the coordinator's hand-over line in after-first-light.md: "DATA lane back". With data at 0 no lane could fix a data fault that breaks a paper day (the keeper's stale-line MISSED ran all day, 10 Dec), since DATA alone owns the data-quality code. Options: keep 0 and route data faults to PAPER (its wall refuses the files); 1 for every data card (the off-path work the 10 Dec ruling stood down); 1 for `outcome: fl` cards only. Chosen: the last; a data box still names `outcome: fl` and its red record like any other.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session

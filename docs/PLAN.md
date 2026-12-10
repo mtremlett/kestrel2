@@ -1106,14 +1106,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
-- [ ] **Each paper day lived again at the pretend broker gives its expected profit** (Q1; 804): a new module
-      `desk/expected.py`: the day's bars and the ledger's holdings before it, run through `day.run` against
-      `Pretend` in a scratch root, give the profit the engine expected. Gate, written first: a day whose buy
-      filled above the close expects more than its record, by the slip
-      {id: money-expected-day; outcome: ag; files: desk/expected.py, tests/unit/test_expected.py; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
 - [ ] **The gap between the real and the expected day, tracked** (Q1; 804): for each record, real less expected,
       with its running sum and the worst day, in pounds. Gate, written first
-      {id: money-expected-gap; outcome: ag; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-day; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
+      {id: money-expected-gap; outcome: ag; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-registered; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
 - [x] **An intraday buy meets the exposure and correlation caps** (Q4 desk-wide risk, R-PAPER-36; 804):
       {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
 - [x] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
@@ -1974,6 +1969,23 @@ his PC with the desk's own client id (222), never 4001.
       a wire that ends inside a message's body, and one that ends inside its length, each make `receive` raise `Disconnected` matching
       "hung up". A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-hangup-is-disconnected; outcome: fl; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault}
+- [ ] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
+      own link flapped 16:10-16:30 with the PC's internet fine; the gateway's 1102 'restored - data maintained' ended desk-day,
+      conformance-us and conformance-london in the same second, then 2110 three more steps; pattern 23): `paper.LINK` raises
+      `Disconnected` for every link code because an order sent just before is of unknown fate. That holds while an order of this
+      connection is in flight; a 1101 or 1102 that arrives before the step has sent anything leaves no order unknown, so the step
+      reads on and the news is written to its log. 1100, 2110 and 2157 (the link is down) stay `Disconnected` at any moment; no
+      retry, no wait added. Gate, written first: a step whose first answer is 1102 places its orders, each once; the same 1102
+      after a send still raises `Disconnected` with the order's note kept. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step}
+- [ ] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
+      15:26:08, checks.csv 'differs': the London conformance run, 15:25-15:27 on IDTL as client 223, had a market buy and its stop
+      resting when the desk's step checked the account, so that step was refused; 15:31 clean): the check already settles a held
+      line by the conformance ids by market; a resting order of those ids on the line the run drew is the run's, so the desk's
+      check is clean of it and the desk's step goes on. An order of those ids still resting once the run's tape says it ended is a
+      difference, named as before. Gate, written first: a check during a run with 223's buy and stop resting on IDTL is clean;
+      the same orders after the run's tape ends are named. A6 blind review. Model: sonnet.
+      {id: paper-check-reads-conformance-orders-as-its-own; outcome: fl; evidence: job-desk-day-2026-12-10-1526; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step}
 
 ## Phase 4 — the ladder
 
@@ -3256,7 +3268,6 @@ green on main. Designs, pre-mortems and planted breaks: the runner's notes,
   GitHub's measured swing of one test, 83.7 s to 128.8 s), in the lane brief by runner ops 808 (1882050).
 
 **The best small desk (after FIRST-LIGHT, each traced to a scene)**
-- [ ] Q1 each paper day's expected result against the real one, the gap tracked (boxes money-expected-day, money-expected-gap)
 - [ ] Q2 trading costs measured from real paper fills against the model (boxes money-slippage-at-the-fill, paper-fill-moments)
 - [ ] Q3 survivorship: each list as it stood on each past date
 - [ ] Q4 desk-wide risk: a drawdown limit, correlation between lines, sizing by volatility (drawdown, correlation
