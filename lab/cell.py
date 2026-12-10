@@ -29,6 +29,7 @@ import ast
 import dataclasses
 import hashlib
 import os
+import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
@@ -233,9 +234,10 @@ def reached(root: Path, module: str = CELL, walk: Walk | None = None) -> tuple[s
 def code_version(root: Path = ROOT, module: str = CELL, walk: Walk | None = None) -> str:
     """sha256 of the text of every file reached; a Windows line ending is not a change. A file
     whose size and modified time stand is not read again: an unchanged tree costs milliseconds.
-    The root's pinned requirements are read beside them: a new numpy changes every result (B5)."""
+    The root's pinned requirements and the running Python are read beside them: a new numpy
+    or a new interpreter changes every result (B5)."""
     walk = Walk() if walk is None else walk
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(sys.version.encode() + b"\0")
     pins = (PINS,) if (root / PINS).is_file() else ()
     for path in (*reached(root, module, walk), *pins):
         digest.update(_read(root, path, walk)[0] + b"\0")
