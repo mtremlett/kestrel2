@@ -3112,6 +3112,11 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
       with the next day's first sweep', and goes live then with every head after it in one restart; a crash's restart is never held; one home for the 6 (a named constant); subtract first (the ratchet).
       Its drive plants 6 'runner back' lines today and a green new head, and fails while a restart starts; at 5 lines the restart starts; the next day's tick restarts once onto the newest head
       {id: runner-restart-cap; files: runner:vigil.py, drives:drive_restartcap.py; check: drives:drive_restartcap.py}
+- [ ] **A box that re-cuts another closes the one it cuts, so the plan's open boxes fall** (BUDGET.json max_open_plan_boxes 128 of 128; `test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls`: 'Cutting one box into pieces deletes the box it cuts'): `actors.insert`, the one door a new box enters PLAN by, leaves the box it re-cuts open,
+      so three superseded runner boxes still count (runner-trawl-job, re-cut by runner-trawl-pass-job; runner-trawl-pass-job, re-cut by runner-trawl-round-the-clock; runner-writers, re-cut by runner-writers-row). `insert` now deletes the open box (its `- [ ]` line and indented lines) whose id the new box's text names after 're-cut of',
+      and moves any `after:` that names the deleted id onto the new box's id (runner-trawl-hourly's after: runner-trawl-pass-job becomes runner-trawl-round-the-clock, so `test_the_books_notes_can_be_handed_out` stays green); the room actor runs the same deletion once over main's plan in its docs(plan) PR (rounds.plan_pr), 128 to 125; it changes no ticked box; subtract first (the ratchet).
+      Its drive plants a plan holding open X, an open box with after: X and a new box 're-cut of X', and fails while X is still open or the after: still names X; a box with no 're-cut of' deletes nothing
+      {id: runner-recut-drops-cut; files: runner:actors.py, drives:drive_recutcut.py; check: drives:drive_recutcut.py}
 
 ## The requirements
 
