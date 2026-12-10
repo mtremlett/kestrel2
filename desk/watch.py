@@ -9,9 +9,10 @@ define it (desk/emergency.py). Then, at once:
   that is read to have ended clear: so a fall made at the close, or one the desk slept
   through, still halts. While London is shut, New York's index line, if given, is read as the
   market on its own session's bars, and London's end lifts nothing while it raises. Only an
-  end lifts it: the watch lifts its own halt once the market has ended a day clear of a
-  crash, read at that session's very last bar when its closing auction is over. An end that
-  cannot be read lifts nothing, and he is told so, once.
+  end lifts it: the watch lifts its own halt once every market it reads (London, and New
+  York's index line if given) has ended its last session clear of a crash, read at that
+  session's very last bar when its closing auction is over. An end that cannot be read lifts
+  nothing, and he is told so, once.
 - A BLACK SWAN: the same, with a halt that only he lifts. Read at the market's two newest
   bars while that halt stands, it is read twice (Look.cash): then go flat (desk/goflat.py)
   is called, his alone to lift, so the step's go-flat sells every position (STP-07), and he
@@ -90,7 +91,7 @@ BLIND = (
     "and a crash now would not be seen. This is told once in each hour it lasts."
 )
 UNENDED = (
-    "THE CRASH WATCH CANNOT READ HOW THE MARKET ENDED {}: its last five-minute bar is not in "
+    "THE CRASH WATCH CANNOT READ HOW THE MARKET ({}) ENDED {}: its last five-minute bar is not in "
     "the store, or its daily closes are not whole. No halt of the watch's is lifted by it, "
     "and one is called only if a bar of that day in the store read a crash. Told once."
 )
@@ -190,6 +191,22 @@ def _end(hot: Path, line: Line, daily: Sequence[Bar], session: Hours) -> Fall | 
         return None
 
 
+def _markets(daily: Mapping[Line, Sequence[Bar]]) -> list[Line]:
+    """The markets the watch reads: London's, and New York's index line when it is given."""
+    return [YARDSTICK, *(line for line in daily if line.symbol == INDEX["US"])]
+
+
+def _ends(
+    hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime
+) -> list[tuple[Line, Hours, Fall | None]]:
+    """How each market the watch reads ended its last session by now: None where unread."""
+    return [
+        (line, last, _end(hot, line, daily[line], last))
+        for line in _markets(daily)
+        for last in _over(line.venue, now - BACK, now)[-1:]
+    ]
+
+
 def _clear(hot: Path, market: Sequence[Bar], session: Hours) -> bool:
     """Whether the market ended the session clear of a crash, as read: unread is not clear."""
     end = _end(hot, YARDSTICK, market, session)
@@ -208,7 +225,7 @@ def _raised(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> li
         if not _clear(hot, market, last)
     ]
     sessions += [(YARDSTICK, london)] if london else []
-    us = [] if london else [line for line in daily if line.symbol == INDEX["US"]]
+    us = [] if london else _markets(daily)[1:]
     sessions += [(line, hours) for line in us if (hours := venues.open_at(line.venue, now))]
     falls = []
     for line, session in sessions:
@@ -219,18 +236,19 @@ def _raised(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> li
     return falls
 
 
-def _lift(root: Path, end: Fall, session: Hours, now: datetime) -> Owed:
-    """THE WATCH LIFTS ITS OWN crash halts when the market's last session ended clear of a
-    crash: those called before the session it trades in now began, as of that end, whenever
-    the look comes. A halt that is his alone, a black swan's, is never the watch's to lift.
-    Given back: each lift's message, which says every halt still in force too."""
+def _lift(root: Path, ends: Sequence[tuple[Hours, Fall]], now: datetime) -> Owed:
+    """THE WATCH LIFTS ITS OWN crash halts when every market's last session ended clear of a
+    crash: those called before the session London trades in now began, as of the last of those
+    ends, whenever the look comes. A halt that is his alone, a black swan's, is never the
+    watch's to lift. Given back: each lift's message, which says every halt still in force too."""
     trading, told = venues.open_at(YARDSTICK.venue, now), []
+    at, said = max(hours.auction for hours, _ in ends), " ".join(end.words() for _, end in ends)
     for called in halt.in_force(root):
         if called.by == WATCH and not called.his and not (trading and called.at >= trading.open):
-            why = f"{WATCH}: the market ended {end.on} clear of a crash. {end.words()}"
-            lifted = halt.lift(root, called, max(session.auction, called.at), why, by=WATCH)
-            said = " ".join(h.words(now.date()) for h in (lifted, *halt.in_force(root)))
-            told.append((f"watch {called.at:%Y-%m-%d %H:%M} lifted", said))
+            why = f"{WATCH}: the market ended {ends[0][1].on} clear of a crash. {said}"
+            lifted = halt.lift(root, called, max(at, called.at), why, by=WATCH)
+            words = " ".join(h.words(now.date()) for h in (lifted, *halt.in_force(root)))
+            told.append((f"watch {called.at:%Y-%m-%d %H:%M} lifted", words))
     return told
 
 
@@ -250,17 +268,18 @@ def _call(root: Path, fall: Fall, now: datetime, door: Door | None) -> None:
 def _halts(
     root: Path, hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime, door: Door | None
 ) -> Owed:
-    """THE MARKET'S HALTS, PUT RIGHT: a last session that ended clear lifts, unless New
-    York's index line raises one now (its own lift is not built), an end unread is said, and
-    what raises a halt calls one. Given back: what he is owed for it."""
+    """THE MARKET'S HALTS, PUT RIGHT: every market's last session ended clear lifts, unless
+    New York's index line raises one now; an end unread is said, and what raises a halt calls
+    one. Given back: what he is owed for it."""
     owed: Owed = []
-    last, raised = _over(YARDSTICK.venue, now - BACK, now)[-1:], _raised(hot, daily, now)
-    end = _end(hot, YARDSTICK, daily[YARDSTICK], last[0]) if last else None
-    if end is not None and end.level is None and all(f.line == YARDSTICK for f in raised):
-        owed += _lift(root, end, last[0], now)
-    if last and end is None and now - last[0].auction > STALE:
-        day = last[0].close.date()
-        owed.append((f"watch {day} end unread", UNENDED.format(day)))
+    ends, raised = _ends(hot, daily, now), _raised(hot, daily, now)
+    clear = [(last, end) for _, last, end in ends if end is not None and end.level is None]
+    if len(clear) == len(_markets(daily)) and all(f.line == YARDSTICK for f in raised):
+        owed += _lift(root, clear, now)
+    for line, last, end in ends:
+        if end is None and now - last.auction > STALE:
+            day = last.close.date()
+            owed.append((f"watch {day} {line.symbol} end unread", UNENDED.format(line.symbol, day)))
     for fall in raised:
         _call(root, fall, now, door)
     return owed
