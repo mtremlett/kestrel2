@@ -3431,6 +3431,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: neither `lab.holding` nor `lab.intraday` defines `_leg`, and `rung.leg` on a pound line at a planted price gives shares times price and
       `orders.charges`' own costs; it fails today. Every existing test of the three modules passes unchanged. Acceptance: lab/ falls by about 16 lines. Model: haiku.
       {id: rungs-leg-one-home; files: lab/rung.py, lab/holding.py, lab/intraday.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_legs_pounds_and_costs_are_priced_only_by_the_first_rung}
+- [ ] **The lab makes room: each fast block with an over and an under side is written once, its side named where it is listed** (room card, Thu 10 Dec 09:xx; lab/ at 20,353 of 20,500, 0 riding, room 147; canon A1.3 less code, A3 DRY, pattern 8 two homes for one fact):
+      `lab/fast_parts.py` keeps eight one-line wrappers that only hand their arguments on with a fixed side: `_near_range_high`/`_near_range_low` (`_range_edge`, `from_top`), `_over_keltner_band`/`_under_keltner_band` (`_keltner`, `upper`),
+      `_over_month_end_average`/`_under_month_end_average` (`_month_ends`, `over`) and `_over_month_ago`/`_under_month_ago` (`_month_ago`, `over`). `FIRES` and `DATED` name `partial(_keltner, upper=True)` and the like instead, and the eight go.
+      Restructuring only: no block's firing moves, no row's trades move, and every test in `tests/unit/test_lab_fast.py` and the desk-parity tests stays unedited and green.
+      Gate, written first: no top-level function of `lab/fast_parts.py` is a single `return` of another function's call with a constant keyword (read with `ast`); it fails today on eight. Acceptance: lab/ falls by about 30 lines. Model: haiku.
+      {id: rungs-fast-side-once; files: lab/fast_parts.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_fast_block_with_two_sides_is_written_once}
 
 ## Phase 5 — the edge
 
