@@ -48,6 +48,7 @@ def test_a_day_the_archive_lacks_is_filled_from_the_broker_else_the_line_parks_n
 
     monkeypatch.setattr(archive, "_ask", away)
     monkeypatch.setattr(paper, "dial", _no_gateway)
+    monkeypatch.setattr(keeper, "POLLED_LINES", LINES)  # the lines this test fills in three calls
     given, bare, one = tmp_path / "given", tmp_path / "bare", LINES[0]
     assert [keeper.main(given, NOW, [], _broker) for _ in range(3)][-1] == 0  # ROOM lines a call
     held, parked = keeper.saved(given, TUE, [one])
