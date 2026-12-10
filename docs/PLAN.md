@@ -638,7 +638,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Record the options (keep until a feed exists, or delete now; deleted: no free feed is known) in the data part of DECISIONS. Model: haiku.
       {id: data-members-review-unread-go; files: lab/members_feed.py, lab/members.py, tests/unit/test_lab_members_feed.py, tests/unit/test_lab_members.py; check: tests/unit/test_lab_members_feed.py::test_no_review_announcement_reader_is_kept_while_no_feed_brings_one}
 
-- [ ] **The greenkeeper and the US stream never share a gateway client id** (red record: data-hover RED from 16:10 Thu 10 Dec,
+- [x] **The greenkeeper and the US stream never share a gateway client id** (red record: data-hover RED from 16:10 Thu 10 Dec,
       49-59% fresh; 9 Dec 17:37-20:26 five greenkeeper runs refused '326: client id already in use', data red 305 minutes;
       pattern 18): the runner's greenkeeper dials as 231 and `live.STREAM_CLIENT` is 231 (#3915), so the stream, resident
       14:25-21:05, locks the greenkeeper out through the whole US session and both closes. `desk/live.py`'s table names the
