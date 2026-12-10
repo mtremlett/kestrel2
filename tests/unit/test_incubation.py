@@ -165,12 +165,19 @@ def test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one(
 ) -> None:
     """No file is the switch off; each line names a rule of the desk's and its symbols."""
     assert incubation.handed(tmp_path) == ()
-    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A B\n\ndarvas_box C\n")
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback VUAG ISF\n\ndarvas_box SGLN\n")
     rsi2, darvas = strategy.STRATEGIES["rsi2_pullback"], breakouts.EPONYMOUS["darvas_box"]
     assert incubation.handed(tmp_path) == (
-        incubation.Incubated("rsi2_pullback", rsi2, frozenset("AB")),
-        incubation.Incubated("darvas_box", darvas, frozenset("C")),
+        incubation.Incubated("rsi2_pullback", rsi2, frozenset({"VUAG", "ISF"})),
+        incubation.Incubated("darvas_box", darvas, frozenset({"SGLN"})),
     )
-    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback A\nzoo_orb A\n")
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback VUAG\nzoo_orb VUAG\n")
     with pytest.raises(ValueError, match="'zoo_orb' is no rule of the desk's"):
+        incubation.handed(tmp_path)
+
+
+def test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it(tmp_path: Path) -> None:
+    """A mistyped symbol never leaves its rule trading nothing without a word (canon A2, A4)."""
+    (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback VUAG VAUG\n")
+    with pytest.raises(ValueError, match="'rsi2_pullback' names 'VAUG', on no traded line"):
         incubation.handed(tmp_path)
