@@ -143,6 +143,21 @@ def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: P
     assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
 
 
+def test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already(
+    tmp_path: Path,
+) -> None:
+    desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    held, close = {"VUAG": 3}, Decimal(40)  # the desk's 3 VUAG, the zoo's none: as the daily zoo
+    buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    zoo = bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", close, held)
+    assert isinstance(zoo, Order), zoo  # bought beside the desk's shares (one: _rule_round)
+    mine = bar_rounds._order(desk, desk.room, buy, YARDSTICK, "1-flip-VUAG-0805B", close, held)
+    assert isinstance(mine, str) and "held already" in mine  # the desk's own: the whole book
+    book._record(tmp_path, [Fill("z.1", "1-zoo_flip-VUAG-0800B", "VUAG", 1, close, MON.date())])
+    again = bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", close, held)
+    assert isinstance(again, str) and "held already" in again  # the zoo's own share: refused
+
+
 def test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles(tmp_path: Path) -> None:
     desk, at, D40 = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open, Decimal(40)
     candles = [

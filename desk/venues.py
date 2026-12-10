@@ -16,6 +16,9 @@ SESSION_YEARS = range(1993, 2030)
 #: New York's closures are complete from 1983; London's before 1993 are unrecorded.
 CALENDAR_YEARS = {"LSE": SESSION_YEARS, "US": range(1983, 2030)}
 
+#: Each venue as a message names it: the one home of the words ("London", "New York").
+SPOKEN = {"LSE": "London", "US": "New York"}
+
 #: Closures no rule predicts: royal occasions, state funerals, a storm.
 EXTRA = {
     "LSE": {

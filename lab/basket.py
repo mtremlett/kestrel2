@@ -204,9 +204,6 @@ class LadderRungs:
             raise ValueError(f"the ladder may hand a basket only {handed()}, each once: {names}")
 
 
-NONE_HANDED = LadderRungs(())  #: as the table hands a basket today: every rung of `handed` unrun
-
-
 def pool(lines: Sequence[Verdict]) -> Verdict:
     """The lines' first-rung verdicts as one: every priced trade together, the first rung's rule
     read on their gains, the window from the earliest start to the latest end."""
@@ -234,8 +231,8 @@ def row(
     lines: Sequence[Verdict],
     looks: int,
     stressed: Answer,
-    against: Against | None = None,
-    ran: LadderRungs = NONE_HANDED,
+    against: Against | None,
+    ran: LadderRungs,
 ) -> dict[str, Any]:
     """The basket's line of the results file: its answer, the rungs read from its pooled trades
     and its reasons, charged `looks` trials, the set's baskets. `stressed` is the
