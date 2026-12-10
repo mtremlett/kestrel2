@@ -655,7 +655,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
       {id: money-short-line-fault; files: desk/book.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades}
-- [ ] **A long-only line found short is bought back by the desk's own step, once** (coordinator 837, 8 Dec 15:3x, under
+- [x] **A long-only line found short is bought back by the desk's own step, once** (coordinator 837, 8 Dec 15:3x, under
       his 'I trust your judgement'; chat 507's ruling): a line the book holds below zero (the money-short-line-fault) is
       bought back to flat by the day's own step through the one pre-trade risk gate, once, traceable signal to fill, and
       that line alone halts until its record is clean; never a hand order. Rejected: a hand order at the broker (no trace,
