@@ -16,18 +16,18 @@ its line beneath. Boxes, cards, commits, sessions and PRs are activity, never pr
 
 ## Who works here
 
-**Only the bottleneck gets work** (his ruling, Thu 10 Dec, Theory of Constraints). Three lanes build:
-MONEY and PAPER for FIRST-LIGHT, RUNGS for the A-GATE, one session each; DATA, GRID and RUNNER stand down
-at 0 (`BUDGET.json`, `test_each_lane_runs_one_session`). A runner on his PC (outside this repository, its
-own ratchet and drives) starts each in a worktree on one card of its lane's book in `docs/PLAN.md`, any
-file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's returned PR
-is its next session, before any new box. No standing seats; a chat seat answers him, changes the runner
-once a day in one batch, hands over at 70% and ends. **Cards come only from a red outcome record:** a paper
-day that did not count, a failed trading job, a blocked ladder run, a red main. Every open box names
-`outcome: fl|ag`, a new one its `evidence:`; the runner writes none; the open-box ceiling stands within
-two of the open count (`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens**
-(his 10 Dec): the week from Thursday 13:00 rises evenly to eighty per cent by Monday 08:00, then evenly to 97% at the
-reset; above that line no session starts (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
+**Only the bottleneck gets work** (his ruling, Thu 10 Dec, Theory of Constraints). Three lanes build: MONEY and
+PAPER for FIRST-LIGHT, RUNGS for the A-GATE, one session each; DATA, GRID and RUNNER stand down at 0
+(`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
+`docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
+returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
+runner once a day in one batch, hands over at 70% and ends. **A card names why it exists:** a requirement the next
+step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
+did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
+`evidence:`; the runner writes none; the open-box ceiling stands within two of the open count
+(`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 10 Dec): the week from
+Thursday 13:00 rises evenly to eighty per cent by Monday 08:00, then evenly to 97% at the reset; above that line
+no session starts (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
 
 ## A lane session
 

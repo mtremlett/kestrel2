@@ -47,6 +47,10 @@ NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence):[^{}]*)\}
 KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence")
 #: the two numbers a box may serve (his ruling, Thu 10 Dec): FIRST-LIGHT or the A-GATE
 OUTCOMES = ("fl", "ag")
+#: why a new card exists: his spec's requirement, a request, his words by date, or a red record
+EVIDENCE = re.compile(
+    r"[A-Z]{2,4}-\d{2}|R-[A-Z]+-\d+|his-\d{4}-\d\d-\d\d|(?:records|job|ladder|check)-[a-z0-9-]+"
+)
 ID = re.compile(r"[a-z]+-[a-z0-9-]+")
 #: what a box may wait on outside its lane: a request, a date, or the operator
 WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator")
@@ -408,9 +412,10 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
 def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
     """ONLY THE BOTTLENECK GETS WORK (his Thu 10 Dec ruling, Theory of Constraints). Every open box
     of a lane's book serves FIRST-LIGHT or the A-GATE, `outcome: fl` or `outcome: ag`, so no card
-    is written for activity (failure pattern 3). A box not on main also names `evidence:`, the
-    record that is red today: a paper day that did not count, a failed trading job, a blocked
-    ladder run, or a red main. No evidence, no card: the machine never writes its own supply."""
+    is written for activity (failure pattern 3). A box not on main also names `evidence:`, why it
+    exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his words
+    by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>). No reason, no
+    card: the machine never writes its own supply."""
     plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
     base = _git("merge-base", "HEAD", "origin/main").strip()
     old = {n["id"][0] for n in _notes(_git("show", f"{base}:docs/PLAN.md"))}
@@ -421,7 +426,11 @@ def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
             name = f"{lane}: {(fields.get('id') or [text[:60]])[0]}"
             if fields.get("outcome", []) not in [[o] for o in OUTCOMES]:
                 aimless.append(name)
-            elif (fields.get("id") or [""])[0] not in old and not fields.get("evidence"):
+            elif (fields.get("id") or [""])[0] not in old and not any(
+                EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])
+            ):
                 unproved.append(name)
     assert not aimless, f"open boxes serving neither FIRST-LIGHT nor the A-GATE: {aimless}"
-    assert not unproved, f"new boxes with no `evidence:` of a red outcome record: {unproved}"
+    assert (
+        not unproved
+    ), f"new boxes whose `evidence:` names no requirement, words or record: {unproved}"

@@ -191,9 +191,9 @@ Every rule names its check. A lesson is done only when its gate exists; owed gat
   PR is its lane's next session, before any new box, after a pause or a restart too (10 Dec 13:08: eight new boxes
   began beside six blocked PRs); every landed desk/ or lab/ change gets a blind review. Check: `test_lanes.py` (the
   wait's words), `drive_reviewcarry`.
-- **Subtract first; only a red outcome makes a card** (his 10 Dec). The runner, notes, drives and seats only shrink,
-  with no exception file; the runner changes once a day, in one batch. A card names its red record in `evidence:` (a
-  day that did not count, a failed trading job, a blocked ladder run, a red main); the runner writes none; a finding is
+- **Subtract first; a card names why it exists** (his 10 Dec). The runner, notes, drives and seats only shrink, with
+  no exception file; the runner changes once a day, in one batch. A card's `evidence:` is a requirement the next outcome
+  step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner writes none; a finding is
   one line under found, not fixed; a review ends in deletions and failing checks. Check: `test_every_rule_names_a_check_that_exists`.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
   when no line covers it. Short leash (Karpathy): small steps, each verified; at 70% a seat writes, starts its own
