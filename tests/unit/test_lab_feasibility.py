@@ -1,12 +1,14 @@
 """Contract of lab/feasibility.py: the count of passed rules and the percent-a-day number."""
 
+import json
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from desk.command import CAPITAL
-from lab import feasibility
+from lab import feasibility, ladder
 from lab.feasibility import Earned
 
 
@@ -67,3 +69,17 @@ def test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit() -> None:
     assert (at.feasible, f"{at.per_day:.4f}") == (True, "0.0427")  # £100 a day exactly
     penny = feasibility.measure(rows, [third, replace(third, rule="b"), under])
     assert penny.short == ("0.0427% a day, 0.0427% asked",)  # £99.99... a day: a penny short
+
+
+def test_the_count_of_ladder_passed_rules_is_read_from_a_judged_sets_results(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = [row("a"), row("a", "SPY"), row("b"), row("c") | {"unrun": {"regimes": "no weather"}}]
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    missing = tmp_path / ladder.FOLDER / "set9.jsonl"
+    assert feasibility.main(env, ["set9"]) == 1 and str(missing) in capsys.readouterr().err
+    missing.parent.mkdir()
+    missing.write_text("".join(json.dumps(one) + "\n" for one in rows), encoding="utf-8")
+    assert feasibility.main(env, ["set9"]) == 0
+    said = "set9: a, b passed, 2 of 3 asked, pounds a day not measured\n"
+    assert capsys.readouterr().out == said
