@@ -658,7 +658,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
       studied line; a traded line a week stale still exits 1. Model: haiku.
       {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
-- [ ] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
+- [x] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
       outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
       among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
       while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
