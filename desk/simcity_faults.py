@@ -16,6 +16,7 @@ from desk.broker import Crash, Fault, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Settings
+from desk.paper import LINK
 from desk.store import Bar
 
 CLASSES = (
@@ -38,16 +39,12 @@ UNRECONCILED_LIMIT = Decimal(
 Cell = tuple[str, str]
 CELLS: tuple[Cell, ...] = tuple((c, m) for c in CLASSES for m in MOMENTS)
 #: the built cells, and how the pretend broker plays each (the one send path runs them all):
-#: None, the link breaks after the broker filled the buy (Pretend link_breaks: link news 2110,
-#: 2157, 1100, 1101, 1102); a Fault, played on the line's first order (DISCONNECT: never
-#: received; CRASH: the desk hangs up with the broker holding it)
+#: None, the link breaks after the broker filled the buy (Pretend link_breaks); a Fault, played
+#: on the line's first order (DISCONNECT: never received; CRASH: the desk hangs up with the
+#: broker holding it). Each link message (paper.LINK) plays at both moments.
 PLAYS: dict[Cell, Fault | None] = {
-    ("2110", "after accept"): None,
-    ("2157", "after accept"): None,
-    ("1100", "before transmit"): Fault.DISCONNECT,
-    ("1100", "after accept"): None,
-    ("1101", "after accept"): None,
-    ("1102", "after accept"): None,
+    **{(c, "before transmit"): Fault.DISCONNECT for c in sorted(LINK)},
+    **{(c, "after accept"): None for c in sorted(LINK)},
     ("hang-up", "after accept"): Fault.CRASH,
 }
 BUILT: frozenset[Cell] = frozenset(PLAYS)
