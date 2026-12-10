@@ -1267,7 +1267,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
       Model: sonnet.
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
-- [ ] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
+- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
       `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
       built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
       a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
