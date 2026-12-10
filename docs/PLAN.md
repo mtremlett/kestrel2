@@ -2361,7 +2361,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
       an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
-- [ ] **A variant asked by name is one class, its book read once** (card writer, Wed 9 Dec 12:1x; speed-up, the trawl's plan
+- [x] **A variant asked by name is one class, its book read once** (card writer, Wed 9 Dec 12:1x; speed-up, the trawl's plan
       and every cell; pattern 26): each `rulebook.rule` call reads and hashes the 133 KB `catalogue.toml` again (0.35 ms),
       and a variant (`row[settings]`) is built anew each time through `_variant` (4.5 ms; `rule(v) is rule(v)` is False),
       while every `Cell` asks it on creation: a standard trawl plan spends about 7 s a line on it. Root: `_read` keys the
