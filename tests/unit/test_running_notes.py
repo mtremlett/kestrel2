@@ -34,3 +34,13 @@ def test_a_note_is_appended_and_the_record_before_it_is_never_rewritten(
     _note(tmp_path, last, "unclean", "twice")
     assert len(notes(tmp_path)) == 502
     assert running_notes.HEAD == ("at", "what", "words")
+
+
+def test_a_note_row_cut_short_is_named_by_its_file_and_row(tmp_path: Path) -> None:
+    """A short last row, left by a step killed mid-write, is named, never a bare unpack error."""
+    _note(tmp_path, START, "gap", "one")
+    assert [n.words for n in notes(tmp_path)] == ["one"]
+    with (tmp_path / NOTES).open("a", encoding="utf-8", newline="") as out:
+        out.write(f"{START.isoformat()},gap\r\n")
+    with pytest.raises(ValueError, match=r"running\.csv.*row 3"):
+        notes(tmp_path)
