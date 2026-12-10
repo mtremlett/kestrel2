@@ -1752,6 +1752,41 @@ his PC with the desk's own client id (222), never 4001.
       written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
       listings and leaves the planted copy as it was. Model: sonnet.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
+- [ ] **A buy beside the other side's shares rests its stop for its own shares alone** (R-PAPER-54, blocking; pattern 20; the re-cut inside PAPER of paper-conformance-beside-zoo's per-side block, blind review finding 1 of #3365):
+      `placing.Paper.place` leaves a line under `parts.due(before, held, moved, new)` with `held` the account's whole line (`on`), so a desk buy of
+      a line the zoo holds one share of under its own stop rests the desk's stop for six: two stops over one share, and a fall sells it short.
+      Root: the side's shares are the line's held less what the other side's stops cover, through `paper.covered` (as `restop` and
+      `running_parts.recover` already ask); the held-equals-was-plus-moved check stays on the whole line. Gate, written first: with the zoo
+      holding one share under its own stop, a desk buy of five fills and rests the desk's stop for five; with no zoo share it is unchanged. Model: opus (paper path, A6 blind review).
+      {id: paper-placing-side-shares; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_buy_beside_the_other_sides_shares_rests_its_stop_for_its_own_shares_alone}
+- [ ] **No conformance run begins in the desk's London round, which opens at 09:00 UK** (pattern 8, two homes for one window; STATUS PAPER "remains: move ROUNDS[0] to 09:00-09:30 (derive from STARTS)"):
+      `conformance_tape.ROUNDS` types the desk's rounds as 08:00-08:30 and 14:30-15:00 UK, while `rounds` owes London's round only from
+      `conformance_tape.STARTS` (09:00, R-RUNNER-453): a run is barred in a half hour the desk does not trade and free to begin at 09:00 beside its
+      round, where a desk buy moves the holding the run read (a FIRST-LIGHT FAULT, `_moved`). Root: ROUNDS is each venue's start in STARTS with the
+      round's 30 minutes, and `conformance.why` and `_barred` say the hours from ROUNDS, never a typed "08:00-08:30". Gate, written first:
+      `round_at` is true at 09:02 UK and false at 08:10 UK on a London weekday, and a barred run names 09:00-09:30. Model: sonnet.
+      {id: paper-conformance-rounds-from-starts; files: desk/conformance_tape.py, desk/conformance.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_desk_round_runs_from_each_venues_own_start_never_a_typed_hour}
+- [ ] **The supervisor forgives a bad run for the gateway's restart by the gateway's own window, in either season** (pattern 8; CANON B3 one calendar):
+      `supervisor.GATEWAY` is a UTC copy (01:55-03:35) of the gateway's restart, kept on the UK clock in `gateway.FROM`/`UNTIL` (02:55-03:15):
+      in winter it forgives a run begun at 02:00 UK that failed for any reason an hour before the restart, in summer one begun up to 04:35 UK.
+      Root: a run is forgiven when it began within its job's time limit before `gateway.FROM`, up to `gateway.UNTIL`, on `venues.uk_time`;
+      GATEWAY goes. Gate, written first: on a December day a bad run begun 02:00 UTC is named by `health` and one begun 02:50 UTC is not; on a
+      July day one begun 01:50 UTC (02:50 UK) is not. Model: sonnet.
+      {id: paper-supervisor-restart-window; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_a_bad_run_is_forgiven_by_the_gateways_own_restart_window_in_either_season}
+- [ ] **How long the broker took to fill an order it had accepted is measured beside the whole wait** (R-PAPER-34, "the broker's first accepted time and fill time"; why IBKR gave no fill in 30 s is uninvestigated):
+      `order_times.waits` gives each order's seconds from sent to first fill only, so a gateway slow to accept is not told from a market slow to
+      fill (an auction), and FILL_SECONDS cannot be set from the right one. `Waits` also gives, for each filled order the broker accepted, its
+      seconds from the first `accepted` to the first fill, read in the same one pass (`_firsts`); an order filled with no acceptance kept has no
+      such figure, never a zero. Gate, written first: an order sent 10:00:00, accepted 10:00:01 and filled 10:00:31 waits 31 s from sending and
+      30 s from acceptance; one filled with no acceptance kept has the first figure alone. Model: haiku.
+      {id: paper-order-waits-from-accepted; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_an_orders_wait_from_the_brokers_acceptance_to_its_first_fill_is_measured}
+- [ ] **The day's cancelled orders are read from a paper account alone, as every other reading is** (CANON B1; `paper.only`, "this desk is paper only"):
+      `ended.cancelled` reads each ended order's id, state and why from the gateway's list (fields 22, 77, 95) but never its account (field 19),
+      while `reports.finished`, reading the same list, refuses any account that is no paper one (`paper.only`); conformance's `why` would read a
+      live account's orders in silence. Root: each ended order's account passes `paper.only` before it is read, as in `reports.finished`; the
+      two readers of one list go under found, not fixed in the PR (one reader waits on `desk/reports.py`'s open card). Gate, written first: an
+      ended order naming account U1234567 raises NotPaper naming it, and a DU account's cancelled order is read as today. Model: haiku.
+      {id: paper-ended-paper-only; files: desk/ended.py, tests/unit/test_conformance_action.py; check: tests/unit/test_conformance_action.py::test_an_ended_order_of_an_account_that_is_no_paper_one_is_refused}
 
 ## Phase 4 — the ladder
 
