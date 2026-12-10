@@ -1391,7 +1391,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       count moves from 11 to 12 built cells. Gate, written first: the cell keeps every promise and a planted resend or
       kill turns it red. Model: sonnet.
       {id: money-faults-hang-up-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_hang_up_before_the_send_is_built_and_keeps_its_promises}
-- [ ] **A crash halt New York called stays until New York ends a session clear** (EMG-01, EMG-03, canon B1 fail safe; the
+- [x] **A crash halt New York called stays until New York ends a session clear** (EMG-01, EMG-03, canon B1 fail safe; the
       lift half money-watch-us-after-london left under found, not fixed, #4308): `watch._halts` lifts every halt of the
       watch's once London's last session ended clear and nothing raises now (desk/watch.py:259), and while London trades
       it never reads New York. So a US crash halt called at 18:00 UK is lifted at the next London open by London's
