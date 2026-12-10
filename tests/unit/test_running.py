@@ -22,6 +22,7 @@ from desk import (
     book,
     clearance,
     day,
+    gateway,
     keeper,
     kill,
     listing,
@@ -31,6 +32,7 @@ from desk import (
     running,
     running_notes,
     venues,
+    watch,
 )
 from desk.bars import Five, writing
 from desk.book import Switch
@@ -437,6 +439,21 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
         *(on + timedelta(days=1) for on in days),
     ]
     assert [book.rate(missed.root, "GBP", on) for on in days] == [1, 1, 1]
+
+
+def test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path)
+    taken = {"watch a": "phone down", "watch b": "no reply"}
+    monkeypatch.setattr(watch, "look", Mock(return_value=watch.Look(MON, (), {}, unsent=taken)))
+    work = Mock()
+    monkeypatch.setattr(running, "_work", work)
+    ready = gateway.Known(gateway.State.READY, "ready")
+    monkeypatch.setattr(gateway, "known", Mock(return_value=ready))
+    with pytest.raises(messenger.Undelivered, match="watch a: phone down; watch b: no reply"):
+        running.step(desk, MON)
+    work.assert_called_once()  # the rounds ran first; the failure comes after them
 
 
 def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_is_his(
