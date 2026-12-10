@@ -117,6 +117,15 @@ def test_a_sale_fills_at_the_open_and_takes_its_shares_off_the_lines_stop() -> N
     assert len(broker.fills()) == 4 and broker.resting_stops() == {"B": (3, Decimal(15))}
 
 
+def test_a_sale_of_shares_beside_the_stop_leaves_the_stop_on_the_shares_it_guards() -> None:
+    broker = _broker(None, _order("o-1", A, 10, "45"))
+    broker.inject("A", 5)  #: 5 bought by hand beside the stop's 10, as IBKR keeps them apart
+    assert broker.place(Sale("s-1", A, 5)).reason is None
+    assert broker.holdings() == (("A", 10),) and broker.resting_stops()["A"] == (10, Decimal(45))
+    broker.place(Sale("s-2", A, 4))  #: a sale into the stop's own shares shrinks it, as before
+    assert broker.resting_stops()["A"] == (6, Decimal(45))
+
+
 def test_an_order_left_working_fills_at_its_next_market_unless_cancelled_and_stops_stay() -> None:
     left, killed = (_broker({"B": Fault.STRAND}, _order("o-1")) for _ in range(2))
     for broker in (left, killed):
