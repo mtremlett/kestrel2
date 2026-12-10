@@ -355,6 +355,16 @@ def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> N
         Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
 
 
+def test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper() -> None:
+    #: canon B6: a basket whose rungs the ladder never ran is not incubated, nor one silent on it
+    basket = _row(answer="INCUBATE") | {"every": False}
+    with pytest.raises(ValueError, match="has not passed the ladder: unrun .*'ci'"):
+        Incubating(basket | {"unrun": {"ci": "not said"}}, DAY, ON_PAPER.kill, SET)
+    del (silent := dict(basket))["unrun"]
+    with pytest.raises(ValueError, match="has not passed the ladder: no rungs unrun said"):
+        Incubating(silent, DAY, ON_PAPER.kill, SET)
+
+
 def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:
     #: R-RUNGS-7: the plan's graduates, each on the ladder's basket line that passes it, judged
     #: on the ledger; the one past its fall (up 200, then 300 under it) is the file's one name
