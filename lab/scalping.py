@@ -13,19 +13,18 @@ bars for, every session it holds, enters every trial in the register first, and 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
 
 from desk import bars as store
-from desk import intraday, orders, venues
+from desk import intraday, venues
 from desk.command import CAPITAL
 from desk.intraday import IntradayRule, Span
 from desk.lines import Line
-from desk.orders import Leg, Settings
+from desk.orders import Settings
 from desk.rollup import Candle
-from desk.strategy import Action, Decision
 from lab import history_bars, rung
 from lab import intraday as lab_intraday
 from lab.intraday import judged, priced
@@ -114,34 +113,11 @@ class VwapReversion:
         return bar.close < vwap if holding else bar.close < vwap * (1 - BELOW_VWAP)
 
 
-def round_trip_cost(
-    line: Line, price: Decimal, day: date, rates: Rates, settings: Settings
-) -> Decimal:
-    """What a round trip costs on the line at the size the rung sizes, as a fraction of the
-    price paid: both legs by `orders.charges` (commission, fees, half the spread, slippage,
-    conversion, UK tax), the buy and the sale both at `price`."""
-    fx = rung.rate(line, rates, day)
-    buy = Decision("cost", line.symbol, day, Action.BUY)
-    shares = orders.size(buy, line, price, fx, settings, {}).quantity
-    both = orders.charges(line, Leg.BUY, shares, price, fx) + orders.charges(
-        line, Leg.SALE, shares, price, fx
-    )
-    return both.total / (shares * price * fx)
-
-
 def edge_needed(cost: Decimal, trades: Sequence[Priced]) -> Decimal | None:
     """The gain per trade, before costs, the first rung needs to pass the trades seen: the
     round trip's cost plus T_PASS standard errors of their gains; None under two trades."""
     found = rung.mean_and_error([p.gain for p in trades])
     return None if found is None else cost + rung.T_PASS * found[1]
-
-
-def trades_of(
-    rule: IntradayRule, line: Line, bars: Sequence[Candle], rates: Rates, settings: Settings
-) -> tuple[Priced, ...]:
-    """The rule run on one session's bars, its trades priced through `lab.intraday.priced`."""
-    got = intraday.run(type(rule).__name__, rule, line.venue, line.symbol, bars)
-    return priced(line, [*got], bars, rates, settings)
 
 
 TAG = "SCALP"
@@ -160,20 +136,18 @@ def _line_trades(
     made: list[Priced] = []
     for day in sorted({b.start.date() for b in held}):
         session = intraday.session(path, line, Span.ONE_MINUTE, day)
-        made += trades_of(RULES[rule](line.venue), line, session, rates, settings)
+        made_by = RULES[rule](line.venue)
+        got = intraday.run(type(made_by).__name__, made_by, line.venue, line.symbol, session)
+        made += priced(line, [*got], session, rates, settings)
     return tuple(made)
 
 
-def _costs(
-    line: Line, trades: Sequence[Priced], rates: Rates, settings: Settings
-) -> tuple[str, str]:
-    """The round trip's cost at the first trade's price and the edge needed, as percentages;
-    a dash where there is no trade or fewer than two."""
+def _costs(trades: Sequence[Priced]) -> tuple[str, str]:
+    """The round trip's cost, the first trade's own charges on the pounds it paid, and the edge
+    needed, as percentages; a dash where there is no trade or fewer than two."""
     if not trades:
         return "-", "-"
-    first = trades[0]
-    price = first.paid / first.shares / rung.rate(line, rates, first.held[0])
-    cost = round_trip_cost(line, price, first.held[0], rates, settings)
+    cost = trades[0].costs.total / trades[0].paid
     edge = edge_needed(cost, trades)
     return f"{cost:.4%}", "-" if edge is None else f"{edge:.4%}"
 
@@ -192,7 +166,7 @@ def judge_set(home: Path, rates: Rates) -> str:
         where = f"{line.symbol} ({line.venue})"
         try:
             trades = _line_trades(path, rule, line, rates, settings)
-            cost, edge = _costs(line, trades, rates, settings)
+            cost, edge = _costs(trades)
             rows.append((rule, where, f"{len(trades)} trades", judged(trades).name, cost, edge))
         except (ValueError, LookupError) as refusal:
             rows.append((rule, where, "refused", str(refusal).replace("|", "/"), "-", "-"))
