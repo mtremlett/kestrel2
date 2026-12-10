@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import time
 import tomllib
 from dataclasses import replace
 from datetime import date
@@ -61,16 +62,30 @@ _made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
 
+#: each book's size and modified time when last read, and what it made, so an unmoved file is not
+#: read again; a file younger than `cell.RACY_NS` may change within its clock's tick: read each time
+_STAMPED: dict[Path, tuple[tuple[int, int], _Book]] = {}
+
+
 def _read(book: Path | None) -> _Book:
     """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
-    answers) and the class each makes, read again only when the file's bytes change (S1)."""
+    answers) and the class each makes, its bytes read again only when the file's size or modified
+    time moves, and its rows again only when the bytes do (S1)."""
+    racy = importlib.import_module("lab.cell").RACY_NS  # lab.cell imports this module
+
     path = book or CATALOGUE
+    stat = path.stat()
+    stamp = (stat.st_size, stat.st_mtime_ns)
+    if (seen := _STAMPED.get(path)) is not None and seen[0] == stamp:
+        return seen[1]
     text = path.read_bytes()  # bounded: the spec book, one file of the code
     at = (path, hashlib.sha256(text).hexdigest())
     if at not in _SPEC_BOOKS:
         table = tomllib.loads(text.decode("utf-8"))
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
         _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
+    if time.time_ns() - stat.st_mtime_ns > racy:
+        _STAMPED[path] = (stamp, _SPEC_BOOKS[at])
     return _SPEC_BOOKS[at]
 
 
