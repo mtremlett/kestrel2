@@ -560,7 +560,8 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
     """The hourly table: per database and span, the share fresh, the faults and the gaps, its golden
     lines (green, or each red cell with why), then its register of sources (each newest daily
     bar's source, lines on a replacement). A span another database already judged shows no row."""
-    held, rows, cells = list(lines), [], judged(paths, lines, now)
+    held = list(lines)
+    rows, cells = [], judged(paths, held, now)
     for db, path in paths.items():
         for span in HOVER_SPANS:
             why = [c.why for c in cells if (c.db, c.span) == (db, span)]

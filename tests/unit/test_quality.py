@@ -401,7 +401,7 @@ def test_the_hovers_cells_are_one_list_each_span_judged_once(tmp_path: Path) -> 
     said = quality.hover(paths, [SPY], NOW)[0]
     share = 100 * sum(c.why is None for c in cells) // len(cells)
     assert said.startswith(f"data quality: {share}% fresh")
-    shown = quality.table(paths, [SPY], NOW)
+    shown = quality.table(paths, (line for line in [SPY]), NOW)
     assert "long/1h:" in shown and "short/1h:" not in shown and "short/5m:" in shown
 
 
