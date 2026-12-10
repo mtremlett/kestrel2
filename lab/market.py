@@ -166,7 +166,7 @@ def holes(line: Line, bars: Sequence[Bar], first: date, last: date) -> list[date
     which the greenkeeper reads too): a line that begins after its window, or a market that ends
     before its line, is short by its missing sessions. `gaps` and the named holes
     (`ladder_preflight.holed`) both read it, so a hole one refuses the other can name. A day
-    with no rate of pounds is no hole: its cell names it (`_unrated`)."""
+    with no rate of pounds is no hole: its cell names it (`folds.unrated`)."""
     return line.holes([bar.day for bar in bars if first <= bar.day <= last], first, last)
 
 

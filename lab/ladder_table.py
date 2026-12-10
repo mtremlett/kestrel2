@@ -1,12 +1,11 @@
 """ladder_table - a judged set's table: `ladder/sets/<tag>.md` and `.json`, each rule, line and
 rung's answer with its reason, the trials, the author's result beside the desk's, its
-survivorship, what goes forward, and the set's closing lines; `condense` rewrites it one row a
-rule; with easing 2 each rule's lines are also judged pooled, one basket a rule.
+survivorship, what goes forward, and the set's closing lines; with easing 2 each rule's lines are
+also judged pooled, one basket a rule.
 """
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -110,40 +109,6 @@ def _authors(rules: Sequence[str]) -> list[str]:
     """The table's lines for each rule's published test (`published_epon.TESTED`)."""
     tested = [f"- {rule}: {TESTED[rule].said()}" for rule in rules if rule in TESTED]
     return ["", "## The authors' tests, none yet reproduced", "", *tested]
-
-
-def _furthest(rows: Sequence[verdict.Row]) -> tuple[verdict.Row, str, str]:
-    """The rule's best line (one that goes forward, else the one that ran the most rungs), the
-    last rung it ran and that rung's answer with its reason."""
-    best = max(rows, key=lambda r: (verdict.goes(r), len(r.get("rungs", {}))))
-    rungs = best.get("rungs", {})
-    if not rungs:
-        return best, "none", str(best.get("error", best.get("refused", "no rung run")))
-    name, (answer, why) = list(rungs.items())[-1]
-    return best, name, f"{answer}: {why}"
-
-
-def condense(
-    table: Path, rows: Sequence[verdict.Row], rules: Sequence[str], notes: Sequence[str]
-) -> None:
-    """Rewrite the set's table as one row per rule (furthest rung, why, lines judged, best line)
-    and keep every cell, whole, in `<tag>.cells.json` beside it."""
-    cells = table.with_suffix(".cells.json")
-    cells.write_text(json.dumps(list(rows), indent=1), encoding="utf-8")
-    head = table.read_text(encoding="utf-8").split(NL + "## ")[0].rstrip()
-    out = [head, "", f"Every cell, whole, is in `{cells.name}`.", ""]
-    out += ["| rule | furthest rung | why | lines judged | best line | goes forward |"]
-    out += ["|---|---|---|---|---|---|"]
-    for rule, mine in verdict.by_rule(rows, rules).items():
-        if not mine:
-            continue
-        best, rung, why = _furthest(mine)
-        judged = sum("rungs" in r for r in mine)
-        fields = [rule, rung, why, f"{judged} of {len(mine)}", best["cell"][1]]
-        fields.append("yes" if any(map(verdict.goes, mine)) else "no")
-        out.append("| " + " | ".join(f.replace("|", "/").replace(NL, " ") for f in fields) + " |")
-    out += ["", "## Survivorship", ""] + [f"- {note}" for note in notes] + _authors(rules)
-    table.write_text(NL.join(out) + NL, encoding="utf-8")
 
 
 def baskets(
