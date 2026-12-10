@@ -32,8 +32,10 @@ def _macro(root: Path) -> None:
     first = [{"date": "2024-02-22", "value": "."}, {"date": "2024-02-23", "value": "4.1"}]
     second = [{"date": "2024-02-23", "value": "4.2"}, {"date": "2024-02-26", "value": "4.3"}]
     env = {"FRED_API_KEY": "k"}
-    assert collector.run(root, env, datetime(2024, 2, 23, 22, tzinfo=UTC), fred(first)) == 0
-    assert collector.run(root, env, datetime(2024, 2, 26, 22, tzinfo=UTC), fred(second)) == 0
+    with pytest.MonkeyPatch.context() as patch:  # the collector's own list lacks the 3-month VIX
+        patch.setattr(collector, "SERIES", (*collector.SERIES, "VXVCLS"))
+        assert collector.run(root, env, datetime(2024, 2, 23, 22, tzinfo=UTC), fred(first)) == 0
+        assert collector.run(root, env, datetime(2024, 2, 26, 22, tzinfo=UTC), fred(second)) == 0
 
 
 CLOSES = [100 + (n * 7) % 11 for n in range(40)]
@@ -128,6 +130,20 @@ def test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_b
         ]
         assert rows["2024-02-27"][series] == ""  # no value that day: blank, never carried
     assert weather.record_market(tmp_path, tmp_path, "INDEX", lines) == 0
+
+
+def test_each_days_weather_records_the_three_month_vix_known_by_its_close(tmp_path: Path) -> None:
+    _macro(tmp_path)
+    lines = {"INDEX": _bars([100 + n for n in range(80)])}
+    weather.record_market(tmp_path, tmp_path, "INDEX", lines)
+    rows = [json.loads(row) for row in (tmp_path / "market.jsonl").read_text().splitlines()]
+    by_day = {row["day"]: row for row in rows}
+    assert [by_day[d]["VXVCLS"] for d in ("2024-02-22", "2024-02-23", "2024-02-26")] == [
+        "",
+        "4.1",
+        "4.3",
+    ]
+    assert all(row["VXVCLS"] == "" for row in rows if row["day"] > "2024-02-26")
 
 
 def test_each_days_advances_and_declines_are_recorded_beside_its_breadth(tmp_path: Path) -> None:
