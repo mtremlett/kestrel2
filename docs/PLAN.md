@@ -3444,6 +3444,13 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Restructuring only: no block's firing moves, no row's trades move, and every test in `tests/unit/test_lab_blocks.py`, `tests/unit/test_lab_spec_blind.py` and `tests/unit/test_lab_fast.py` stays unedited and green.
       Gate, written first: no class in `lab/blocks.py` is only a docstring and an `__init__` whose one statement calls `super().__init__` (read with `ast`); it fails today on seven. Editing `lab/blocks.py` re-keys every spec row's kept answers: say so in the PR. Acceptance: lab/ falls by about 40 lines. Model: haiku.
       {id: rungs-blocks-fixed-arg-once; files: lab/blocks.py, tests/unit/test_lab_blocks_registry.py; check: tests/unit/test_lab_blocks_registry.py::test_no_spec_block_is_a_class_that_only_fixes_its_parents_setting}
+- [ ] **The lab makes room: each trend block that only fixes its parent's side is listed with that side, never written as its own class** (room card, Thu 10 Dec 10:xx; lab/ at 20,353 of 20,500, 0 riding, room 147; canon A1.3 less code, A3 DRY, pattern 8 two homes for one fact; the trend family's twin of rungs-blocks-fixed-arg-once, whose gate reads `lab/blocks.py` alone):
+      `lab/block_trend.py` keeps five classes whose whole body is a docstring and an `__init__` handing a fixed setting to their parent: `CrossOver`, `CrossUnder` (`_Cross`, `over`), `StackBroken` (`Stack`, `broken=True`)
+      and `RsiCrossOver`, `RsiCrossUnder` (`_RsiCross`, `over`). Only the file's own `table` names them; `lab/blocks.py` already lists `partial(_Keltner, upper=True)` this way.
+      `table` names `partial(_Cross, over=True)` and the like instead (`ema_cross_*` and `macd_*_zero` alike), each docstring's words kept as the entry's `#:` comment, and the five go.
+      Restructuring only: no block's firing moves, no row's trades move, and every existing test in `tests/unit/test_lab_block_trend.py`, `tests/unit/test_lab_spec.py` and `tests/unit/test_lab_blocks.py` stays unedited and green.
+      Gate, written first: no class in `lab/block_trend.py` is only a docstring and an `__init__` whose one statement calls `super().__init__` (read with `ast`); it fails today on five. Editing `lab/block_trend.py` re-keys its kept answers: say so in the PR. Acceptance: lab/ falls by about 29 lines. Model: haiku.
+      {id: rungs-trend-fixed-side-once; files: lab/block_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_no_trend_block_is_a_class_that_only_fixes_its_parents_side}
 
 ## Phase 5 — the edge
 
