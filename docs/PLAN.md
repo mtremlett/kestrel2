@@ -3408,6 +3408,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **The month-end blocks fire from one body a side** (card writer, Thu 10 Dec 06:xx; STATUS RUNGS Found, not fixed, Copied bodies #3051: "its six-file list misses the rest of lab/"; canon A3 DRY, A1.3 less code): in `lab/block_months.py`, `MonthEndOverAverage.see` and `MonthEndOverAgo.see` are one body (`self.settle(bar) is True`), as are the two `NotOver` blocks' (`is False`). The copies-gate never reads this file, so a fix to one copy would miss its twin.
       Gate, written first: no two functions in `lab/block_months.py` share one body of ten syntax nodes or more, by the rule of `test_no_two_rungs_functions_share_one_body`. Then the four blocks fire through one `see` that reads which side the block fires on, and every catalogue, Faber and variant parity test stays unedited and green. Restructuring only: no row's trades move. Model: haiku.
       {id: rungs-month-end-one-body; files: lab/block_months.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_the_month_end_blocks_share_no_body}
+- [ ] **The lab makes room: a trade's leg is priced in pounds in one place, the first rung's, not three** (room card, Thu 10 Dec 08:xx; lab/ at 20,353 of 20,500, 0 riding, room 147; canon A1.3 less code, A4 one home, pattern 8 two homes for one fact):
+      `lab/holding.py` and `lab/intraday.py` each keep a private `_leg`, a copy of `lab/rung.py`'s `_leg` (a leg's value and its every cost in pounds at its own day's rate),
+      differing only in how they are handed the day (a `Bar`, a `Candle`). `rung._leg` becomes `rung.leg`, its three calls in `rung.py` renamed; `holding` calls
+      `rung.leg(..., first.day)` / `(..., last.day)` and takes `(buying + selling).total` in its gain; `intraday` calls `rung.leg(..., into.start.date())` / `(..., out.start.date())`;
+      both copies go. Nothing else changes: every priced trade, holding figure, intraday and scalping table and golden verdict stays as before.
+      Gate, written first: neither `lab.holding` nor `lab.intraday` defines `_leg`, and `rung.leg` on a pound line at a planted price gives shares times price and
+      `orders.charges`' own costs; it fails today. Every existing test of the three modules passes unchanged. Acceptance: lab/ falls by about 16 lines. Model: haiku.
+      {id: rungs-leg-one-home; files: lab/rung.py, lab/holding.py, lab/intraday.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_legs_pounds_and_costs_are_priced_only_by_the_first_rung}
 
 ## Phase 5 — the edge
 
