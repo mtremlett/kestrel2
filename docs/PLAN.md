@@ -1223,7 +1223,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       filter read none this round. Words only, no trading change; the refusal itself stays with money-trend-index-absent.
       Gate, written first: a round with its index line stale says the market filter read no index, naming it
       {id: money-round-tells-index-out; files: desk/rounds.py, tests/unit/test_rounds_index.py; check: tests/unit/test_rounds_index.py::test_a_round_whose_index_line_is_left_out_says_its_market_filter_read_none}
-- [ ] **SimCity's hourly-message promise hands the report its own day figure** (re-cut of money-incident-day-figure,
+- [x] **SimCity's hourly-message promise hands the report its own day figure** (re-cut of money-incident-day-figure,
       which ended BLOCKED ceiling: tests/unit/test_simcity_incidents.py holds 800 of its 800 lines). `simcity_incidents._bases`
       calls `pnl.report` with no `own`, the last caller leaning on pnl's second sum; it passes the day figure it builds,
       as `running` does, so PAPER can make `own` required. The test lives in its own new file, never the full one.
@@ -1258,7 +1258,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       rows (as now), and `parked` names every parker's words of a symbol. Gate, written first: parked by the watch, then
       by him, then released by the watch: still parked, with his words. Model: sonnet.
       {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
-- [ ] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
+- [x] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
       MONEY's own writer; closed card money-halt-own-part, #4217, the 9 Dec freeze): `halt._keep` (desk/halt.py:280)
       writes every halt, blocker list and hand-park record to the one name `<file>.part`, so the crash watch and a desk
       step writing at once take each other's half-written part (a corrupt record, or Windows' "Access denied"). Each
@@ -1734,7 +1734,7 @@ his PC with the desk's own client id (222), never 4001.
       reused. Gate, written first: the London and the US runs open their doors under two ids, neither used by another job.
       Model: sonnet.
       {id: paper-conformance-own-client; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_each_markets_run_talks_to_the_gateway_under_its_own_client_id}
-- [ ] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
+- [x] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
       only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
       desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
       left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
