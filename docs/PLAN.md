@@ -1326,6 +1326,47 @@ day's trading and reconciliation are built, and any broker can stand behind them
       count moves from 11 to 12 built cells. Gate, written first: the cell keeps every promise and a planted resend or
       kill turns it red. Model: sonnet.
       {id: money-faults-hang-up-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_hang_up_before_the_send_is_built_and_keeps_its_promises}
+- [ ] **A crash halt New York called stays until New York ends a session clear** (EMG-01, EMG-03, canon B1 fail safe; the
+      lift half money-watch-us-after-london left under found, not fixed, #4308): `watch._halts` lifts every halt of the
+      watch's once London's last session ended clear and nothing raises now (desk/watch.py:259), and while London trades
+      it never reads New York. So a US crash halt called at 18:00 UK is lifted at the next London open by London's
+      session that ended before the crash, and New York's close is never read. Root: a halt of the watch's is lifted only
+      when every market the watch reads ended its last session clear: London's YARDSTICK and, when the daily bars hold
+      it, New York's index line (`trend.INDEX["US"]`) through the same `_end`. An unread New York end lifts nothing, as
+      London's does now. Black swans stay his alone. Gate, written first: a halt called at 18:00 UK on a US crash is
+      still in force at 08:30 UK the next morning, after London's clear end, while New York's last session ended at
+      its crash; it is lifted once New York's last session ended clear. Money path: A6 blind review. Model: opus.
+      {id: money-watch-us-lift; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear}
+- [ ] **His typed command calls and lifts a halt, in his words** (R-MONEY-19, R-MONEY-27; EMG-01, canon B1): `halt.call` and
+      `halt.lift` are only reachable from the desk's own code. He has no command to stop the desk buying, or to lift a
+      crash halt once he has read the market. Root: `desk/halt.py` gains `main(argv)`, run as `python -m desk.halt
+      <records folder> call|lift "<why>"`. The folder is named, never guessed from another (pattern 27). `call` calls a
+      halt that is his (`by=OPERATOR`). `lift` lifts every halt in force by `OPERATOR` with his words. Each prints the
+      halt's own words (`Halt.words`) and every halt still in force. An empty reason or an unknown verb exits 1 naming
+      it. No other module changes. Gate, written first: on a folder with the watch's halt in force, `lift "read the
+      market"` leaves no halt in force, its record names the operator and his words; `call` puts one of his in force.
+      Money path: A6 blind review. Model: sonnet.
+      {id: money-halt-command; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_his_typed_command_lifts_every_halt_in_force_in_his_words}
+- [ ] **His typed command releases the kill switch, in his words** (R-MONEY-7's release half; EMG-02, canon B1):
+      `kill.release` is "the operator's act alone", but nothing in this repository lets him type it. A switch pulled by
+      a link fault (pattern 23) waits on a hand-written call. Root: `desk/kill.py` gains `main(argv)`, run as
+      `python -m desk.kill <records folder> release "<why>"`. It prints the switch's record and today's drill
+      (`drilled`). The switch off, or an empty reason, exits 1 naming it, never a quiet pass. Out of scope, said in the
+      pull request: a typed pull against the paper broker. `desk/placing.py` imports `desk.kill`, so `kill` cannot open
+      it, and that door is PAPER's. Gate, written first: on a folder whose switch is on, `release "book checked"` turns
+      it off with his words on the record; run again, it exits 1 saying the switch is not on. Money path: A6 blind
+      review. Model: sonnet.
+      {id: money-kill-release-command; files: desk/kill.py, tests/unit/test_kill.py; check: tests/unit/test_kill.py::test_his_typed_release_turns_the_switch_off_in_his_words_and_refuses_when_off}
+- [ ] **SimCity's stranger drill puts shares beside a line the desk holds** (R-MONEY-50's purpose; pattern 15, the pretend
+      as IBKR): `simcity_night._behind` draws only from lines the desk does not hold (desk/simcity_night.py:109). That
+      was because a sale beside the desk's shares took the pretend's stop down with it. So the drill never tries the case
+      that matters, a stranger's shares mixed with the desk's own. And a world where the desk holds every line stops on
+      `rng.choice` of nothing. Once money-stranger-sale-keeps-stop keeps the stop on its own shares, the drill draws from
+      every line the world has begun (`life.begun(on)`), held or not, under the same promise. A seeded world whose drawn
+      line moves is re-pinned with its reason (canon B5), never given a second draw. Gate, written first: with the
+      desk holding every line, the drill injects beside a held line, the stranger's shares are sold or named, and the
+      desk's stop still rests on its own shares. Model: sonnet.
+      {id: money-stranger-beside-held; after: money-stranger-sale-keeps-stop; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_the_stranger_drill_injects_beside_a_line_the_desk_holds}
 
 ## Phase 3 — the money path, on paper
 
