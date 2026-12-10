@@ -567,3 +567,18 @@ def test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades(
         monkeypatch.setattr(clearance, "check", lambda *_, f=found: Mock(found=f))
         assert running._clean(desk, Mock(), LISTED, MON) is goes
     assert running_notes.notes(tmp_path)[0].words.startswith("The paper account differs")
+
+
+def test_a_step_after_the_wake_owes_the_check_with_no_clock_of_the_gateways(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path)
+    monkeypatch.setattr(listing, "read", lambda _, _door: LISTED)
+    monkeypatch.setattr(gateway, "known", lambda *_, **__: running.UNASKED)
+    monkeypatch.delattr(gateway, "_uk")
+    saturday = MON - 2 * DAY
+    running._work(desk, saturday.replace(hour=7, minute=30), None)  # noqa: SLF001
+    assert not clearance.checks(tmp_path)
+    _gateway(monkeypatch, [])  # the gateway is silent: the owed check goes to ask it
+    with pytest.raises(ConnectionError):
+        running._work(desk, saturday.replace(hour=9, minute=30), None)  # noqa: SLF001
