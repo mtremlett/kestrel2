@@ -35,6 +35,11 @@ class Daily:
     owed: time  #: not delivered by then, and the desk is silent
 
 
+def email_door(env: Mapping[str, str]) -> Mail | None:
+    """The one rule of the email door: no SMTP_ setting, no door (None); any set, all five."""
+    return smtp(env) if any(env.get(name, "").strip() for name in SMTP) else None
+
+
 def smtp(env: Mapping[str, str]) -> Mail:
     """THE EMAIL DOOR, from the five SMTP_ settings of the environment (one missing is refused
     by name, never shown). A server that refuses is Undelivered, in words that never hold the
