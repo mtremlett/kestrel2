@@ -1242,7 +1242,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       one home, the refusal said like the daily one's. Sells untouched. Gate, written first: an intraday buy of a line
       under its 200-day average is not sent and says why
       {id: money-intraday-trend-filters; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_why}
-- [ ] **The zoo's pounds count its lines at the zoo's own buy price, never the desk's** (his 22 Nov ruling, zoo-own-side;
+- [x] **The zoo's pounds count its lines at the zoo's own buy price, never the desk's** (his 22 Nov ruling, zoo-own-side;
       failure pattern 8; closed card money-zoo-pounds-own-buys, #4198, the 9 Dec freeze): `day_zoo._zoo_full` prices
       each zoo holding at `last` (desk/day_zoo.py:121), the newest buy of that symbol by any side, so a desk buy of a
       line the zoo holds moves the zoo's total and can refuse or pass a zoo buy wrongly. Root: a zoo holding is priced
@@ -1289,7 +1289,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       watch's lift of that halt stays under found, not fixed. Gate, written first: a US fall at crash level read at 18:00
       UK, London shut, halts buying. Model: opus, A6 blind review (money path).
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
-- [ ] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
+- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
       pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
       other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
       which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
@@ -1698,7 +1698,7 @@ his PC with the desk's own client id (222), never 4001.
 - [x] The records backup and its quarterly restore drill copy the morning lists of blockers beside the csv records, so a
       restore never loses what the day's verdict reads (`halt.stopped`, `halt.morning`; DQ-05, DQ-09): records_kept.py:33
       {id: paper-backup-blocked-lists; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records}
-- [ ] **The paper account's check counts a short line** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review, 8 Dec 23:3x):
+- [x] **The paper account's check counts a short line** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review, 8 Dec 23:3x):
       `clearance` counts long holdings only, so a line the book and the account both hold short (MSTR -1) reads as a
       difference and refuses every order on it, the buy-back that would flatten it included. Shares compare signed, both
       sides. Gate, written first: a line short one share in both the book and the account is no difference, and one short
@@ -1893,14 +1893,14 @@ his PC with the desk's own client id (222), never 4001.
       written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
       listings and leaves the planted copy as it was. Model: sonnet.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
-- [ ] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
+- [x] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
       "errors say what failed, with which ids"): `running_notes.notes` unpacks `for at, what, words in rows[1:]`, and since notes are
       appended (paper-running-notes-append, #4132) a step killed mid-write can leave a short last row; every later step's read then
       fails with Python's "not enough values to unpack", naming neither running.csv nor the row. A row not three fields wide is a
       ValueError naming the record's path and its row number; a record of whole rows reads exactly as today. Gate, written first: a
       record whose third row holds two fields raises naming running.csv and row 3, and a whole record still reads every note. Model: sonnet.
       {id: paper-notes-short-row-named; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_row_cut_short_is_named_by_its_file_and_row}
-- [ ] **Whether the desk has an email door is one rule, in the email door's own module** (R-PAPER-28 the email fallback; pattern 8):
+- [x] **Whether the desk has an email door is one rule, in the email door's own module** (R-PAPER-28 the email fallback; pattern 8):
       the rule "no SMTP_ setting: no email door; any set: all five, a missing one refused by name" lives only inside `command._doors`,
       so the supervisor's watcher, run outside the desk, cannot ask it and posts by Telegram alone. `messenger_parts` gains it beside
       `smtp`, giving the door or None; `command._doors`' own copy goes in a later card (command.py is held by paper-stale-venue-own-lines).
@@ -2322,7 +2322,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the book's bytes once, and an edit is read again. Model: sonnet.
       Re-cut (coordinator 508, 10 Dec 03:1x; #4316 red on RUNGS's peak test): it waits for rungs-fast-peak-bounded, then lands as written.
       {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; after: rungs-fast-peak-bounded; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
-- [ ] **A chain cut off before its page is chained again, never read as done** (card writer, Thu 10 Dec 02:2x; pattern 10, a silent failure; canon A4 fail loudly):
+- [x] **A chain cut off before its page is chained again, never read as done** (card writer, Thu 10 Dec 02:2x; pattern 10, a silent failure; canon A4 fail loudly):
       `chain.report` (lab/chain.py) writes `<tag>-chain.json` first and the `.md` page after, while `chain.stale` reads the
       json alone as the mark of a chained set: a report that dies between the two leaves a set marked done with no page,
       never chained again. Root: the page is written first and the json, the done mark, last. Gate, written first: a
