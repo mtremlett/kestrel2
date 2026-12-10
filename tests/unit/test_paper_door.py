@@ -104,7 +104,7 @@ def test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault(wir
 def test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step(
     code: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Back-news before anything is sent is logged and read past; after a send, Disconnected."""
+    """Back-news before anything is sent is read past; once requests are out, Disconnected."""
     news = ("4", "2", "-1", code, "link restored", "")
     said = [("176", "t"), ("15", "1", "DU0000001"), news, ("9", "1", "41"), news]
     wire = io.BytesIO(b"".join(paper.message(*m) for m in said))
@@ -113,6 +113,7 @@ def test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step(
     again = io.BytesIO(
         b"".join(paper.message(*m) for m in [*said[:4], news, ("62", "1"), ("53", "1")])
     )
-    assert paper.converse(again, lambda _: None) == paper.Account((), ())
+    with pytest.raises(Disconnected, match=code):
+        paper.converse(again, lambda _: None)
     with pytest.raises(Disconnected, match=code):
         next(parts.told(wire, ("41",), paper.Door(paper.DESK)))

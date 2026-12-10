@@ -314,7 +314,7 @@ def converse(wire: BinaryIO, send: Send, door: Door | None = None) -> Account:
         elif fields[0] == STATUS:
             states.update([_state(fields)])
         else:
-            whole.add(other(fields, sent=False))
+            whole.add(other(fields))
     told = {order.broker_id: order for order in (_order(fields, states) for fields in orders)}
     return Account(tuple(holdings), tuple(told.values()))
 
