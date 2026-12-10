@@ -119,7 +119,7 @@ def _line(
     try:
         for v in variants.variants(ranged):
             firsts[v.spec.name] = verdict.ready(Cell(v.spec.name, line, *window), own, pounds, ())
-    except (ValueError, OSError) as why:  # a line that waits on data or units is named, not hidden
+    except ladder.FAILED as why:  # a line that waits on data or units is named, not hidden
         return {"line": [line.symbol, line.venue], "plateau": False, "why": f"unjudged: {why}"}
     chosen = centre(spec, firsts)
     names = {v.setting: v.spec.name for v in variants.variants(ranged)}

@@ -259,6 +259,37 @@ def test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set(
         chain.masters([desk], [replace(desk, leverage=3)])
 
 
+def test_a_line_whose_bars_are_stale_is_named_unjudged_and_the_set_still_chains(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, _door
+
+    from desk import keeper
+    from lab import universe, verdict
+
+    stale, fresh = (next(x for x in universe.UNIVERSE if x.symbol == s) for s in ("AZN", "SHEL"))
+    rule = "donchian_channel_breakout"
+    rows = [{"rule": rule, "cells": [{"cell": [rule, s, "LSE", *WINDOW]} for s in ("AZN", "SHEL")]}]
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    real = verdict.ready
+
+    def ready(cell: Cell, *rest: Any) -> Any:
+        if cell.line == stale:
+            raise keeper.Stale("AZN bars are two sessions old")
+        return real(cell, *rest)
+
+    monkeypatch.setattr(verdict, "ready", ready)
+    sets = tmp_path / "ladder" / "sets"
+    sets.mkdir(parents=True)
+    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 9}))
+    _register(tmp_path, 9)
+    chain.report(tmp_path, _door({stale: EDGE, fresh: EDGE}), {}, "EPON")
+    said = json.loads((sets / "EPON-chain.json").read_text())["rows"]
+    assert said[0]["why"] == "unjudged: AZN bars are two sessions old"
+    assert said[1]["centre"].startswith(rule) and not said[1]["why"].startswith("unjudged")
+
+
 def test_a_five_minute_row_is_never_chained() -> None:
     row = {
         "rule": "vwap_mean_revert",
