@@ -239,8 +239,8 @@ def _load(
     entry (a Listing refuses what the desk cannot trust); a line not kept is simply absent."""
     if not path.exists():
         return {}, {}
-    rows: dict[str, dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
     try:
+        rows: dict[str, dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
         return rows, {
             line.symbol: Unlisted(line, rows[line.symbol]["unlisted"])
             if "unlisted" in rows[line.symbol]
