@@ -181,7 +181,7 @@ def test_a_crash_the_desk_slept_through_is_halted_whenever_it_next_looks(
         _look(tmp_path, clock, post)
     (slept,) = halt.in_force(root)
     assert slept.at == _at("16:36") and "5.0% below its last close" in slept.why
-    assert _names(tmp_path) == ["watch 2025-11-12 16:36 CRASH", "watch 2025-11-12 VUAG end unread"]
+    assert _names(tmp_path) == ["watch 2025-11-12 16:36 CRASH", "watch 2025-11-12 end unread"]
     _trade(tmp_path, YARDSTICK, {"16:25": 99})  #: it lands: the day ended clear after all
     _look(tmp_path, "07:55", post, THU, (*CALM, 99))
     assert halt.in_force(root) == (), "a day read to have ended clear did not lift its halt"
@@ -227,7 +227,6 @@ def test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear(tmp_path: Pat
     assert lifted.lifted is not None and lifted.lifted[::2] == (_at("21:00", THU), watch.WATCH)
     assert _names(tmp_path) == [
         "watch 2025-11-12 18:00 CRASH",
-        "watch 2025-11-13 SPY end unread",
         "watch 2025-11-12 18:00 lifted",
     ]
 
@@ -365,7 +364,7 @@ def test_one_lines_emergency_halts_nothing_and_a_market_unread_is_told_and_never
         "watch 2025-11-12 10h blind",
         "watch 2025-11-12 11h blind",
         "watch 2025-11-12 ONE EMERGENCY",
-        "watch 2025-11-12 VUAG end unread",  #: the day's last bar never came
+        "watch 2025-11-12 end unread",  #: the day's last bar never came
         "watch 2025-11-13 08h blind",
     ]
     assert "30.0% below its last close" in shock.text and "DONE: the line" in shock.text
