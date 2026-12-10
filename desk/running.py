@@ -199,7 +199,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         clearance.checks(root)[-1:],
     )
     checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
-    awake = gateway._uk(now).time() >= gateway.WAKES
+    awake = venues.uk_time(now).time() >= gateway.WAKES
     live = rounds._pending(root, now, seen, False) if bar_rounds._rules(desk) else []
     again = rounds._again(root, now, seen)
     check = bool(due or owed or live or again) or (awake and not checked)
@@ -230,7 +230,7 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
     is his to look at, at any hour; the morning and evening message; each fill of
     today (messenger.fills); and, in his waking hours, his weekly login's reminder and each
     thing the desk did in the last day (notes)."""
-    root, post, local = desk.root, desk.post, gateway._uk(now)
+    root, post, local = desk.root, desk.post, venues.uk_time(now)
     if known.state is State.HIS:
         since = local - timedelta(hours=gateway.WAKES.hour)
         messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
@@ -282,6 +282,10 @@ def step(desk: Desk, now: datetime) -> None:
             _work(desk, now, seen)
         if unseen:
             raise unseen
+        if seen and seen.unsent:  #: his phone's door is down: the rounds ran, and it is told
+            raise messenger.Undelivered(
+                "not taken by his phone: " + "; ".join(f"{n}: {w}" for n, w in seen.unsent.items())
+            )
     except Exception as fault:
         kind = type(fault).__name__
         _note(desk.root, now, f"{TROUBLE} {kind}", FAILED.format(kind, fault, _where(fault)))

@@ -57,7 +57,7 @@ from lab import (
 from lab.cell import Cell, Record
 from lab.cell import run as replay
 from lab.ladder_set_trawl import BOARD, TRIALS
-from lab.plateau import Grid, Setting
+from lab.plateau import Setting
 from lab.rung import Verdict
 from lab.spec import Reads, Spec, SpecRule
 
@@ -242,11 +242,11 @@ def board(
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
             made.append(one)
             failed += short
-    made += [
-        generic(row, tuple(spec.ranges.values()), whole.get(row, {}), rows[row][0], judging[3])
-        for row, spec in book.items()
-        if spec.ranges
-    ]
+    for row, spec in book.items():
+        if spec.ranges:
+            made.append(
+                generic(row, spec, whole.get(row, {}), rows[row][0], judging[3], refusals[row])
+            )
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
     faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
@@ -310,21 +310,26 @@ def judged(
 
 def generic(
     row: str,
-    grid: Grid,
+    spec: Spec,
     by_line: Mapping[Line, Mapping[Setting, Verdict]],
     family: int,
     pooling: Pooling,
+    refusal: str | None,
 ) -> trawl_board.Winner | trawl_board.Refused:
     """A ranged row's one generic row: its lines' whole surfaces pooled and judged
     (`trawl_board.generic`), the walk and the engine's second run over those lines pooled. Refused
-    in words under two lines with a whole surface; a fault in the pooled judging is named."""
+    in words: a rule the first rung cannot judge (its `refusal`, the reason no surface was laid),
+    under two lines with a whole surface; a fault in the pooled judging is named."""
+    if refusal is not None:
+        said = f"the first rung cannot judge it: {refusal}"
+        return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     if len(by_line) < trawl_board.LEAST_LINES:
         said = f"under {trawl_board.LEAST_LINES} lines with a whole surface: {len(by_line)}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     named = {f"{line.symbol}.{line.venue}": tried for line, tried in by_line.items()}
     try:
         walk, rerun = pooling(list(by_line))
-        return trawl_board.generic(row, grid, named, family, walk, rerun)
+        return trawl_board.generic(row, tuple(spec.ranges.values()), named, family, walk, rerun)
     except JUDGING_FAULTS as why:
         said = f"{FAULT}{type(why).__name__}: {why}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)

@@ -298,7 +298,7 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         assert not verdict.goes(owed)
         with pytest.raises(ValueError, match=f"has not passed the ladder: .*{name}"):
             Candidate(owed, DAY, kill, looks)
-    bare = basket.row(7, RULE, calm, looks, Answer.PASS)  #: as the table hands it today
+    bare = basket.row(7, RULE, calm, looks, Answer.PASS, None, basket.LadderRungs(()))  #: none
     assert set(bare["unrun"]) == {*handed, "retail"} and not verdict.goes(bare)
     #: a hard fail through the one rule (`verdict.stops`): a failed reproduction fails it
     failed = pooled(reproduce=Answer.FAIL)
@@ -353,6 +353,16 @@ def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> N
         Incubating(basket, DAY, ON_PAPER.kill, SET + 1)
     with pytest.raises(ValueError, match="has not passed the ladder"):
         Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
+
+
+def test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper() -> None:
+    #: canon B6: a basket whose rungs the ladder never ran is not incubated, nor one silent on it
+    basket = _row(answer="INCUBATE") | {"every": False}
+    with pytest.raises(ValueError, match="has not passed the ladder: unrun .*'ci'"):
+        Incubating(basket | {"unrun": {"ci": "not said"}}, DAY, ON_PAPER.kill, SET)
+    del (silent := dict(basket))["unrun"]
+    with pytest.raises(ValueError, match="has not passed the ladder: no rungs unrun said"):
+        Incubating(silent, DAY, ON_PAPER.kill, SET)
 
 
 def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:

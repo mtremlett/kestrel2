@@ -210,6 +210,17 @@ def test_an_answer_the_desk_cannot_trust_stops_the_reading(
         _read(*messages)
 
 
+@pytest.mark.parametrize(
+    "messages",
+    [(_but(IITU_IS, 30, "x"), ENDS[0]), (IITU_IS, ENDS[0], _but(PENCE, 2, "x"))],
+)
+def test_a_count_the_broker_gives_as_no_number_is_refused_as_a_shape_never_a_bare_int(
+    messages: tuple[Sequence[str], ...],
+) -> None:
+    with pytest.raises(ValueError, match="shape the desk does not read"):
+        _read(*messages)
+
+
 def test_the_lines_are_asked_through_the_one_door(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[bytes] = []
     wire = io.BytesIO(_frame(*OPEN, IITU_IS, ENDS[0], PENCE))

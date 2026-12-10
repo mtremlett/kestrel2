@@ -131,7 +131,7 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
         ("VUSA.LSE", "worst fold THIN,"), ("VUSA.LSE", "the first rung c"),
         ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c"),
-        ("ALL", "under 2 lines wi"), ("ALL", "under 2 lines wi")]  # fmt: skip
+        ("ALL", "under 2 lines wi"), ("ALL", "the first rung c")]  # fmt: skip
     assert said == "trawl board: 0 winners, 6 refused, 0 faulted, 1 cells failed"
 
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
@@ -225,6 +225,20 @@ def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
     monkeypatch.setattr(published, "proven", counted)
     said = trawl.board(book, made, register, tmp_path, judging, (), ())
     assert sorted(asked) == sorted(ROWS) and said.startswith("trawl board: 0 winners, 8 refused")
+
+
+def test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:3], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    monkeypatch.setattr(published, "proven", partial(_raise, ValueError("no judge for it")))
+    trials.start(register)
+    trawl.board(book, made, register, tmp_path, trawl.judging(lambda _l: (), POUND), (), ())
+    refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
+    generic = [r["reason"] for r in refused if r["kind"] == "generic"]
+    assert generic == ["the first rung cannot judge it: no judge for it"] * len(ROWS)
 
 
 def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Path) -> None:
