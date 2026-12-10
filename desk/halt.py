@@ -14,6 +14,8 @@ or reads these."""
 from __future__ import annotations
 
 import csv
+import os
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
@@ -275,9 +277,10 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written whole to a part file, then swapped in, so a crash leaves the old file whole."""
+    """Written whole to this write's own part file, then swapped in: a crash leaves the old
+    file whole, and two writers at once never take each other's part (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    with part.open("w", newline="", encoding="utf-8") as out:
+    handle, part = tempfile.mkstemp(suffix=".part", prefix=f"{path.stem}-", dir=path.parent)
+    with os.fdopen(handle, "w", newline="", encoding="utf-8") as out:
         csv.writer(out).writerows([names, *rows])
-    part.replace(path)
+    Path(part).replace(path)

@@ -28,9 +28,13 @@ def test_a_halt_is_in_force_from_its_call_until_it_is_lifted_and_never_expires(
     tmp_path: Path,
 ) -> None:
     assert halt.kept(tmp_path) == halt.in_force(tmp_path) == halt.on(tmp_path, MON) == ()
+    half, other = "called,why\n2025-11-10T09:", (tmp_path / halt.HALTS).with_suffix(".part")
+    other.write_text(half, "utf-8")  #: the crash watch's part, half-written as the step writes
     first = halt.call(tmp_path, NOW, "the market fell 5% today")
     second = halt.call(tmp_path, LATER, "his word")
     assert halt.kept(tmp_path) == halt.in_force(tmp_path) == (first, second)
+    assert other.read_text("utf-8") == half, "another writer's part taken or swapped in"
+    assert {kept.name for kept in tmp_path.iterdir()} == {halt.HALTS, other.name}
     assert first == Halt(NOW, "the market fell 5% today") and first.lifted is None
     year = MON + timedelta(days=365)  #: no halt ends because time has passed
     both = (first, second)
