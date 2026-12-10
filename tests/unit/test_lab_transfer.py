@@ -60,6 +60,23 @@ def test_a_setting_is_fitted_at_a_plateaus_centre_and_scored_on_the_others_never
     ), "B's peak passes alone"
 
 
+def test_each_line_where_a_rule_fitted_nothing_is_named_with_why() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
+    family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
+
+    def asked(one: Callable[[str, Line], Verdict | str]) -> transfer.Score:
+        return lambda names, line: {
+            n: ("the cell failed: no bars" if line.symbol == C else one(n, line)) for n in names
+        }
+
+    done = transfer.study([family], lines, asked(_score))
+    assert done.bare == len(done.unfitted) == 2
+    assert f"r on {B} on LSE: no plateau, 1 deep" in done.unfitted
+    assert f"r on {C} on LSE: the cell failed: no bars" in done.unfitted
+    page, data = transfer.report(done, 3)
+    assert all(f"- {u}" in page for u in done.unfitted) and data["unfitted"] == [*done.unfitted]
+
+
 def test_a_fitted_row_names_how_many_settings_it_was_picked_from() -> None:
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
     fitted = transfer.Family("r", (FIVE[2:],), lambda s: str(s[0]))
