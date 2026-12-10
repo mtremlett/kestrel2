@@ -19,8 +19,9 @@ def _past_band(p: Prices, n: int, devs: Decimal, under: bool) -> Bools:
     """Whether the close is more than `devs` deviations of the last `n` closes under their
     average (or over it), from bar n - 1: with `u` = the sum of the n closes less n times this
     one, the close's side is the sign of `u`, and n * u^2 over the squares about the sum is the
-    deviations squared, compared as whole numbers times `devs`' own fraction, squared. A flat
-    window has no bands and fires nothing."""
+    deviations squared, compared as whole numbers times `devs`' own fraction, squared, and sure
+    against the sizes before the subtractions (at long prices those lose digits). A flat window
+    has no bands and fires nothing."""
     top, bottom = devs.as_integer_ratio()
     window = _windows(p.close, n)
     total, close = window.sum(axis=1), window[:, -1]
@@ -28,7 +29,9 @@ def _past_band(p: Prices, n: int, devs: Decimal, under: bool) -> Bools:
     side = _sure(p, u if under else -u, total + n * close) > 0
     left = bottom**2 * n * u * u
     right = top**2 * ((n * window - total[:, None]) ** 2).sum(axis=1)
-    return side & (_sure(p, left - right, left + right, left + right) > 0)
+    apart = n * window + total[:, None]  # the sizes before any cancellation
+    size = bottom**2 * n * apart[:, -1] ** 2 + top**2 * (apart**2).sum(axis=1)
+    return side & (_sure(p, left - right, size, size) > 0)
 
 
 def _percent_b(p: Prices, params: Params, under: bool) -> Bools:

@@ -252,14 +252,22 @@ class Round:
         return [Decimal(close) for (close,) in self._db(FIVE).execute(CLOSES, key)]
 
 
-def opened(file: Path) -> sqlite3.Connection:
-    """The one opener, reader's or writer's: a store already made gains any newer table; a short
-    database made before its days were marked gains each day it holds as marked, at once (the
-    roll copies marked days alone: keeper_live.roll)."""
+#: The tables and index a read goes through; the marks (changed, rolled) are the writers' alone.
+READ_SIDE = frozenset({"bar", "held", "correction", "correction_key", "withdrawn"})
+
+
+def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
+    """The one opener. A writer's: a store already made gains any newer table; a short database
+    made before its days were marked gains each day it holds as marked, at once (the roll copies
+    marked days alone: keeper_live.roll). A reader's writes nothing and takes no write lock, so
+    it reads at once whoever holds or migrates the store (WAL never makes a reader wait), unless
+    the store lacks a table the read itself goes through: only then does it gain them."""
     one = sqlite3.connect(file, timeout=WAIT, isolation_level=None)
     try:
         with named(file, WAIT):
-            if one.execute(MADE).fetchone() is not None:
+            names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}
+            lacking = READ_SIDE - names
+            if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
                 if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
                     one.execute("BEGIN IMMEDIATE")
                     if one.execute(MARKED).fetchone() is None:  # another opener may have done it
@@ -304,7 +312,7 @@ def _read(
     key, path = (line.venue, line.symbol, span), files(path)[SPANS[span].home]
     if not path.is_file():
         raise FileNotFoundError(f"{path}: no store has been written there")
-    with closing(opened(path)) as held:
+    with closing(opened(path, reader=True)) as held:
         held.execute("BEGIN")
         if held.execute(MADE).fetchone() is None:
             raise FileNotFoundError(f"{path}: no round of the store has landed there")

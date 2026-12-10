@@ -119,6 +119,16 @@ def test_an_intraday_buy_gets_the_daily_buys_refusals(
     assert isinstance(said, str) and "not sent" in said and words in said
 
 
+def test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_why(
+    tmp_path: Path,
+) -> None:
+    falling = [replace(FLAT_[0], close=Decimal(300 - n)) for n in range(200)]  # his 26 Nov filter
+    desk, at = _desk(tmp_path, VUAG=falling)[0], venues.hours("LSE", MON.date()).open
+    buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    said = bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG", Decimal(40), {})
+    assert said == "1-zoo_flip-VUAG: not sent, VUAG closed under its 200-day average", said
+
+
 def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: Path) -> None:
     desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
     full = {s: 1 for s in ("A1", "B2", "C3", "D4", "E5")}  # the desk's five: no zoo fill names one

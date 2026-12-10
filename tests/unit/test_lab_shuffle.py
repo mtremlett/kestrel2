@@ -167,42 +167,53 @@ def test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail(
             assert failed is not None and failed[0] is min(first, Answer.FAIL), "a hard FAIL kept"
 
 
-def test_a_cells_shuffles_are_one_tape_read_back_with_no_simulation(
+def test_a_cells_hundred_shuffles_hash_no_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """S5: a cell's resampled histories are kept as one tape beside its own, not a file each,
-    and a shuffle judged again under the same tapes simulates nothing; the share is the one
-    given with no tapes at all."""
+    and a shuffle judged again under the same tapes simulates nothing and hashes no history:
+    a history is the cell's own bars, the trial's name and its place (O410, pattern 26); the
+    share is the one given with no tapes at all."""
     bars = _walk(1, 0.012, days=3000)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
     bare = shuffle.share(c, bars, TEN_K, POUND, ())
-    runs, engine = [0], cell.run
+    runs, engine, hashed, hash_of = [0], cell.run, [0], cell._data_version
 
     def counted(*args: Any) -> cell.Record:
         runs[0] += 1
         return engine(*args)
 
+    def hashing(read: Sequence[Bar]) -> str:
+        hashed[0] += tuple(read) != tuple(bars)  #: the line's own bars are the cell's key
+        return hash_of(read)
+
     monkeypatch.setattr(cell, "run", counted)
     with tape.on(tmp_path):
         first = shuffle.share(c, bars, TEN_K, POUND, ())
         cold = runs[0]
+        monkeypatch.setattr(cell, "_data_version", hashing)
         again = shuffle.share(c, bars, TEN_K, POUND, ())
     assert bare == first == again == Decimal(1) / 101
     assert cold == shuffle.SHUFFLES + 1 and runs[0] == cold, "the second shuffle simulated"
+    assert hashed[0] == 0, f"{hashed[0]} of the {shuffle.SHUFFLES} histories hashed"
     assert len(list(tmp_path.glob("*.tape"))) == 1 and len(list(tmp_path.glob("*.shuffles"))) == 1
 
 
+@pytest.mark.parametrize("edited", ["order", "draw"])
 def test_a_kept_shuffle_is_never_served_for_another_history(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    edited: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """S5: each kept entry answers only the history that made it; shuffled in another order
-    (here a new seed) under the same tapes, every entry is run again and the share is the one
-    that order gives with no tapes at all."""
+    """S5: a kept tape answers only the histories that made it; shuffled in another order (a
+    new seed) or by edited drawing code under the same tapes, every history is run again and
+    the share is the one given with no tapes at all."""
     bars = _walk(1, 0.012, days=3000)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
     with tape.on(tmp_path):
         kept = shuffle.share(c, bars, TEN_K, POUND, ())
-    monkeypatch.setattr(trials, "name", lambda c: f"another order for {c}")
+    if edited == "order":
+        monkeypatch.setattr(trials, "name", lambda c: f"another order for {c}")
+    else:
+        monkeypatch.setattr(shuffle, "DRAW", "an edited _history")
     other = shuffle.share(c, bars, TEN_K, POUND, ())
     runs, engine = [0], cell.run
 

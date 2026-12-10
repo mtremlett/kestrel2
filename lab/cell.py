@@ -26,6 +26,7 @@ the trades theirs: only what a change touches is run again.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import os
 import time
@@ -115,6 +116,16 @@ class Record:
 Listed = dict[str, tuple[set[str], set[str]]]
 
 
+@dataclass
+class Walk:
+    """What one walk of the tree learns once: each file's imports, each folder's entries, each
+    file's text. Shared by every module asked in the walk (R-GRID-7, grid-rungs-one-walk)."""
+
+    graph: dict[str, set[str]] = dataclasses.field(default_factory=dict)
+    listed: Listed = dataclasses.field(default_factory=dict)
+    texts: dict[str, tuple[bytes, frozenset[str]]] = dataclasses.field(default_factory=dict)
+
+
 def _listed(root: Path, folder: str, listed: Listed) -> tuple[set[str], set[str]]:
     """The files and folders in a folder under root, each folder listed once a walk (O352)."""
     if folder not in listed:
@@ -131,12 +142,12 @@ def _listed(root: Path, folder: str, listed: Listed) -> tuple[set[str], set[str]
     return listed[folder]
 
 
-def _file(root: Path, name: str, listed: Listed | None = None) -> str | None:
+def _file(root: Path, name: str, listed: Listed) -> str | None:
     """The file under root that the dotted module name is loaded from, if it is one."""
     parts = name.split(".")
     for candidate in ("/".join(parts) + "/__init__.py", "/".join(parts) + ".py"):
         folder, _, leaf = candidate.rpartition("/")
-        if leaf in _listed(root, folder, {} if listed is None else listed)[0]:
+        if leaf in _listed(root, folder, listed)[0]:
             return candidate
     return None
 
@@ -146,7 +157,14 @@ _SEEN: dict[Path, tuple[tuple[int, int], bytes, frozenset[str]]] = {}
 RACY_NS = 2_000_000_000  #: a file younger than this may change again within its time's tick
 
 
-def _read(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
+def _read(root: Path, path: str, walk: Walk) -> tuple[bytes, frozenset[str]]:
+    """The file's text and imports, taken once a walk, however many modules ask for them."""
+    if path not in walk.texts:
+        walk.texts[path] = _parsed(root, path)
+    return walk.texts[path]
+
+
+def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     """The file's text, a Windows line ending not a change, and the dotted names it imports, read
     again only when its size or modified time moves. A file modified within RACY_NS is read every
     time: an edit inside one tick of the file system's clock keeps both (O352)."""
@@ -170,39 +188,37 @@ def _read(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     return read
 
 
-def _files(root: Path, name: str, listed: Listed | None = None) -> set[str]:
+def _files(root: Path, name: str, listed: Listed) -> set[str]:
     """The files under root loaded to import the dotted name: its packages', and its own."""
     parts = name.split(".")
     found = {_file(root, ".".join(parts[:n]), listed) for n in range(1, len(parts) + 1)}
     return {f for f in found if f is not None}
 
 
-def _closure(root: Path, graph: dict[str, set[str]], start: set[str], out: set[str]) -> set[str]:
+def _closure(root: Path, walk: Walk, start: set[str], out: set[str]) -> set[str]:
     """The files reachable from start through the graph, never entering a file in `out`."""
-    seen, waiting = set(), set(start)
-    listed: Listed = {}
+    seen, waiting, graph = set(), set(start), walk.graph
     while waiting:
         path = waiting.pop()
         seen.add(path)
         if path not in graph:
-            names = _read(root, path)[1]
-            graph[path] = set().union(*(_files(root, name, listed) for name in names))
+            names = _read(root, path, walk)[1]
+            graph[path] = set().union(*(_files(root, name, walk.listed) for name in names))
         waiting |= graph[path] - seen - out
     return seen
 
 
-def reached(
-    root: Path, module: str = CELL, graph: dict[str, set[str]] | None = None
-) -> tuple[str, ...]:
+def reached(root: Path, module: str = CELL, walk: Walk | None = None) -> tuple[str, ...]:
     """The module's file, its packages', and every file under root they reach through imports,
     except the files that reach the module in turn: they run it, they do not judge for it, so
-    a change to a runner of the module is not a change to what it makes. `graph` is shared by
+    a change to a runner of the module is not a change to what it makes. `walk` is shared by
     callers that ask for many modules, so each file is parsed once (R-GRID-7)."""
-    if (own := _file(root, module)) is None:
+    walk = Walk() if walk is None else walk
+    if (own := _file(root, module, walk.listed)) is None:
         raise ValueError(f"{module}: no module of that name under {root}")
-    graph = {} if graph is None else graph
-    start = _files(root, module)
-    everything = _closure(root, graph, start, set())
+    graph = walk.graph
+    start = _files(root, module, walk.listed)
+    everything = _closure(root, walk, start, set())
     upward: set[str] = (
         set()
     )  # the files that reach the module, found walking the imports backwards once
@@ -210,36 +226,35 @@ def reached(
     while waiting:
         waiting = {p for p in everything if graph[p] & waiting} - upward
         upward |= waiting
-    return tuple(sorted(_closure(root, graph, start, upward - start)))
+    return tuple(sorted(_closure(root, walk, start, upward - start)))
 
 
-def code_version(
-    root: Path = ROOT, module: str = CELL, graph: dict[str, set[str]] | None = None
-) -> str:
+def code_version(root: Path = ROOT, module: str = CELL, walk: Walk | None = None) -> str:
     """sha256 of the text of every file reached; a Windows line ending is not a change. A file
     whose size and modified time stand is not read again: an unchanged tree costs milliseconds."""
+    walk = Walk() if walk is None else walk
     digest = hashlib.sha256()
-    for path in reached(root, module, graph):
-        digest.update(_read(root, path)[0] + b"\0")
+    for path in reached(root, module, walk):
+        digest.update(_read(root, path, walk)[0] + b"\0")
     return digest.hexdigest()
 
 
-def rungs(root: Path = ROOT, graph: dict[str, set[str]] | None = None) -> dict[str, str]:
+def rungs(root: Path = ROOT, walk: Walk | None = None) -> dict[str, str]:
     """The code version of each rung: a module of lab/ that reaches this one, whose trades
-    it makes something of. One import graph for all of them: each file parsed once."""
-    graph = {} if graph is None else graph
-    names = [f"lab.{path.stem}" for path in sorted((root / "lab").glob("[!_]*.py"))]
-    upon = [
-        name for name in names if name != CELL and _file(root, CELL) in reached(root, name, graph)
-    ]
-    return {name: code_version(root, name, graph) for name in upon}
+    it makes something of. One walk for all of them: each folder listed, each file read once."""
+    walk = Walk() if walk is None else walk
+    own = _file(root, CELL, walk.listed)
+    held = _listed(root, "lab", walk.listed)[0]
+    names = [f"lab.{leaf[:-3]}" for leaf in sorted(held) if leaf.endswith(".py") and leaf[0] != "_"]
+    upon = [name for name in names if name != CELL and own in reached(root, name, walk)]
+    return {name: code_version(root, name, walk) for name in upon}
 
 
 #: The code this process loaded, read once as it loads it: this module's, and each rung's,
 #: so no key claims a cost model or a rung edited on disk since. One graph: each file parsed once.
-_GRAPH: dict[str, set[str]] = {}
-LOADED = code_version(ROOT, CELL, _GRAPH)
-RUNGS = rungs(ROOT, _GRAPH)
+_WALK = Walk()
+LOADED = code_version(ROOT, CELL, _WALK)
+RUNGS = rungs(ROOT, _WALK)
 
 
 def _data_version(bars: Sequence[Bar]) -> str:
@@ -251,7 +266,8 @@ def _data_version(bars: Sequence[Bar]) -> str:
 
 
 #: Each (line, end) hashed once: the bars object it was hashed from, its length, the digest.
-#: Another bars object for the same line (a placebo's) is not the same bars: it is hashed again.
+#: Another bars object for the same line (a placebo's) is not the same bars: it is hashed again,
+#: and the memo keeps only the last bars' entries.
 _HASHED: dict[tuple[Line, date, str], tuple[Sequence[Bar], int, str]] = {}
 
 
@@ -263,8 +279,22 @@ def _version(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> str:
     if memo is not None and memo[0] is bars and memo[1] == len(bars):
         return memo[2]
     version = _data_version(read)
+    if any(held[0] is not bars for held in _HASHED.values()):
+        _HASHED.clear()  #: a worker holds one line's prices at a time (pattern 26)
     _HASHED[at] = (bars, len(bars), version)
     return version
+
+
+#: The last line's grid prices, kept with the bars object and end they came from (pattern 26).
+_PRICED: list[tuple[Sequence[Bar], date, grid.Prices]] = []
+Priced = Callable[[], grid.Prices] | None
+
+
+def _prices(cell: Cell, bars: Sequence[Bar], read: Sequence[Bar]) -> grid.Prices:
+    """The grid's whole-step prices of `read`, made once for the five rules, then reused."""
+    if not (_PRICED and _PRICED[0][0] is bars and _PRICED[0][1] == cell.end):
+        _PRICED[:] = [(bars, cell.end, grid.prices(read))]
+    return _PRICED[0][2]
 
 
 def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
@@ -277,12 +307,14 @@ def _rule(cell: Cell, fed: bool) -> Callable[[], Rule]:
     return lambda: SpecRule(spec)
 
 
-def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> list[bool]:
+def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = None) -> list[bool]:
     """Whether the rule is in the market after each bar: the grid's answer, and the desk's
     own engine's, for this one rule alone, wherever the grid refuses to give one (S9)."""
     if cell.strategy in STRATEGIES:
         with suppress(grid.TooClose):  #: floating point cannot call it: the desk's engine does
-            held: list[bool] = grid.held(cell.strategy, grid.prices(bars)).tolist()
+            held: list[bool] = grid.held(
+                cell.strategy, (prices or (lambda: grid.prices(bars)))()
+            ).tolist()
             return held
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
@@ -305,11 +337,13 @@ def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
     return tuple(Trade(day, after.get(day)) for day in wanted if day >= cell.start)
 
 
-def _trades(cell: Cell, bars: Sequence[Bar], fed: bool = False) -> tuple[Trade, ...]:
+def _trades(
+    cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = None
+) -> tuple[Trade, ...]:
     spec = rulebook.specs().get(cell.strategy.partition("[")[0])
     if spec is not None and spec.holding is not Holding.NEXT_OPEN:
         return _nights(cell, bars)
-    held = _held(cell, bars, fed)
+    held = _held(cell, bars, fed, prices)
     #: the days it went in or came out, by turns: it starts out, so a buy comes first
     before = [False, *held[:-1]]
     turns = [bar.day for bar, now, was in zip(bars, held, before, strict=True) if now != was]
@@ -329,9 +363,12 @@ def _decided(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None) -> tup
     declared on ratio bars the line's close over the feed's (its named index line's bars, day
     by day), or the feed itself (`lab.spec.ratio_bars` of the breadth counts). Trades are days,
     so they land at the line's own prices whichever bars decided them."""
-    reads = (spec := rulebook.specs().get(cell.strategy.partition("[")[0])) and spec.reads
+    spec = rulebook.specs().get(cell.strategy.partition("[")[0])
+    reads = spec.reads if spec else None
     if feed is not None and reads in (None, Reads.OWN):
         raise ValueError(f"{cell}: a feed is given to a ratio row only")
+    if feed is None and reads in (Reads.RATIO, Reads.BREADTH):
+        raise ValueError(f"{cell}: a ratio row reads {reads.value} bars, given a feed of none")
     own = shown(cell, bars)
     if feed is None:
         return own
@@ -392,6 +429,7 @@ def run(
     inside = sum(1 for bar in read if bar.day >= cell.start)
     if not inside:
         raise ValueError(f"{cell}: no bars in the window")
+    made = (lambda: _prices(cell, bars, read)) if feed is None else None
     return Record(
-        _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None)
+        _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None, made)
     )

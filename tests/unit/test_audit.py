@@ -8,13 +8,15 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import audit, bars, collector
-from desk.lines import LINES, Line
+from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import Bar
+from desk.store import _clean as store_clean
 
 DAY = date(2026, 12, 8)
 
@@ -110,3 +112,28 @@ def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
     (store.with_name("audit_lines.json")).write_text('{"rules": "x"', encoding="utf-8")
     assert audit.audit(store) == first
     assert len(read) == 7
+
+
+def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A held three-times studied line's real 30% day is no fault, and it is judged as the
+    master's three-times line; a ticker the master does not hold is judged as a plain one."""
+    store, ten, up = tmp_path / "bars.db", Decimal(10), Decimal(13)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in (11, 8, 7, 6)]
+    days += [Bar(DAY - timedelta(n), ten, up + 1, ten - 1, up, 5) for n in (5, 4, 1, 0)]
+    studied = next(x for x in POLLED_LINES if x.symbol == "3AMD")
+    with bars.writing(store) as round_:
+        round_.daily(studied, days)
+        round_.daily(replace(studied, symbol="ZZZZ", leverage=1), days)
+    judged: list[Line] = []
+
+    def spy(line: Line, *rest: Any) -> Any:
+        judged.append(line)
+        return store_clean(line, *rest)
+
+    monkeypatch.setattr("desk.audit.cleaned", spy)
+    assert audit._audited(store, "LSE", "3AMD", bars.DAILY) == (8, [])
+    audit._audited(store, "LSE", "ZZZZ", bars.DAILY)
+    assert [(x.symbol, x.leverage) for x in judged] == [("3AMD", 3), ("ZZZZ", 1)]
+    assert judged[0] is studied

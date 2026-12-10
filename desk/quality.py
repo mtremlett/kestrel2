@@ -37,7 +37,7 @@ from desk import (
 from desk.bars import Source
 from desk.gateway import Known
 from desk.keeper_receipt import RECEIPTS
-from desk.lines import LINES, Line
+from desk.lines import LINES, POLLED_LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
@@ -718,10 +718,11 @@ def watch(
 
 def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
     """THE QUALITY JOB over every line of the database in home: the monitor with the broker, the
-    archive and (when given) a local daily source; its one line printed, 0 only when green."""
+    archive and (when given) a local daily source; its one line printed, 0 only when green.
+    It watches every polled line, a studied one too; only the record run stays on the traded."""
     said = monitor(
         home / keeper.HOT,
-        LINES,
+        POLLED_LINES,
         backfill._broker(home, now),
         backfill._archive,
         now,
@@ -750,12 +751,12 @@ def record_run(home: Path, ask: backfill.Ask, now: datetime) -> str:
 if __name__ == "__main__":
     home, now = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
     if sys.argv[1:] == ["table"]:
-        sys.stdout.write(table(databases(home), LINES, now) + "\n")
+        sys.stdout.write(table(databases(home), POLLED_LINES, now) + "\n")
         sys.exit(0)
     if sys.argv[1:] == ["hover"]:
         alarmed, broker = home / "hover_alarm.json", gateway.known(now)
         silent = silent_since(alarmed, broker, now)
-        said, ok = hover(databases(home), LINES, now, broker, silent, emptied(home, now))
+        said, ok = hover(databases(home), POLLED_LINES, now, broker, silent, emptied(home, now))
         told = watch(alarmed, said, ok, now, silent)
         sys.stdout.write(announce(said, told))
         sys.exit(0 if ok else 1)

@@ -14,7 +14,7 @@ from desk import bars
 from desk.bars import Source
 from desk.lines import Line
 from desk.store import Bar
-from lab import headstart_hours, headstart_matrix
+from lab import headstart_days, headstart_matrix
 
 LONDON = Line("BA", "LSE", "GBP", 1)
 DAY = date(2026, 10, 20)  # British Summer Time: London's 08:00 is 09:00 on Stooq's clock
@@ -39,7 +39,7 @@ def test_matrix_spans_enter_by_their_start_vouched_by_their_day_and_a_second_run
     day = Bar(DAY, Decimal(100), Decimal(105), Decimal(95), Decimal(100), 9)
     with bars.writing(path) as round_:
         round_.daily(LONDON, [day])
-    said = headstart_hours.main(old, path, [LONDON], headstart_matrix.one)
+    said = headstart_days.main(old, path, [LONDON], headstart_matrix.one)
     assert said == (
         "BA: 15m not held; 1 30m bars filled; 1 not vouched, 0 faults;"
         " 3 1h bars filled; 0 not vouched, 0 faults"
@@ -48,7 +48,7 @@ def test_matrix_spans_enter_by_their_start_vouched_by_their_day_and_a_second_run
     assert [b.start.hour for b in bars.timed(path, LONDON, "1h", *start)] == [7, 8, 9]
     assert [b.start.hour for b in bars.timed(path, LONDON, "30m", *start)] == [7]
     assert bars.sources(path, LONDON, "1h") == {Source.MATRIX_INTRADAY: 3}
-    again = headstart_hours.main(old, path, [LONDON], headstart_matrix.one)
+    again = headstart_days.main(old, path, [LONDON], headstart_matrix.one)
     assert "15m not held; 30m already in; 1h already in" in again
 
 
@@ -85,8 +85,8 @@ def test_the_old_database_timeframes_enter_on_their_marks_and_the_rest_are_refus
             )
     with bars.writing(path) as round_:
         round_.daily(LONDON, [Bar(DAY, Decimal(100), Decimal(105), Decimal(95), Decimal(100), 9)])
-    said = headstart_hours.main(old, path, [LONDON], headstart_matrix.trend)
+    said = headstart_days.main(old, path, [LONDON], headstart_matrix.trend)
     assert "1h 1 bars filled" not in said and "1 1h bars filled" in said
     assert said.count("1 off its marks refused") == 2  # the :30 hour and the Friday week
     assert bars.sources(path, LONDON, "1h") == {Source.DATABASE: 1}
-    assert "1h already in" in headstart_hours.main(old, path, [LONDON], headstart_matrix.trend)
+    assert "1h already in" in headstart_days.main(old, path, [LONDON], headstart_matrix.trend)

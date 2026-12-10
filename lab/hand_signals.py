@@ -41,11 +41,11 @@ from desk.orders import atr  #: the desk's one ATR, its pure figure alone (no or
 from desk.spans import EPOCH, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, WIRING, Action, Rule, _run
-from lab import history_bars, rulebook, stop_rules, universe
+from lab import history_bars, rulebook, universe
 
 #: his three trend rules, and the desk's 9/21 exponential cross (WIRING; his 3 Dec ask)
 TREND_RULES = ("supertrend_10_3", "breakout_20_10", "trend_50_200", "ema_9_21")
-STOP_ATRS = 2  #: the first stop: entry less this many ATR(stop_rules.WINDOW)
+STOP_ATRS, STOP_WINDOW = 2, 20  #: the first stop: entry less 2 x ATR(20)
 TRAIL_ATRS, TRAIL_WINDOW = 3, 22  #: the chandelier: highest high less 3 x ATR(22)
 READ_SPANS = (bars.DAILY, "1h")  #: the spans each line is read in: the day, and the hour
 Candle = Bar | Timed  #: a day's bar, or an hour's named by its start
@@ -204,8 +204,7 @@ def _trade(
     bought = series[start]
     levels = Levels(
         bought.close,
-        bought.close
-        - STOP_ATRS * atr(line, series[start - stop_rules.WINDOW : start + 1], stop_rules.WINDOW),
+        bought.close - STOP_ATRS * atr(line, series[start - STOP_WINDOW : start + 1], STOP_WINDOW),
     )
     top, trail, reached = bought.close, levels.stop, 0
     day = whens[start]

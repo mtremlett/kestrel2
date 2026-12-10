@@ -1,7 +1,8 @@
 """backup - the fill ledger and the day records copied twice, and a restore drilled each quarter
-(DQ-05, DQ-09). Every csv the desk keeps (ledger, records, stops...) is copied whole into a stamped
-folder in two places, each with the hash of every file; his own backup of PYTHON carries both off
-the PC (the first beside the data folder's `backup`, the second a sibling of the data folder). A
+(DQ-05, DQ-09). Every csv the desk keeps (ledger, records, stops...) and his fall release are
+copied whole into a stamped folder in two places, each with the hash of every file; his own
+backup of PYTHON carries both off the PC (the first beside the data folder's `backup`, the
+second a sibling of the data folder). A
 copy is built under a name of its own and named only when complete. The drill restores the newest
 copy into a scratch folder, checks every hash, and is logged; it falls due after 92 days. The desk
 never writes to E:."""
@@ -15,6 +16,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from desk.day_parts import FALL_RELEASE
 from desk.halt import BLOCKED
 
 SUMS, DRILLS, KEEP, QUARTER = "SHA256SUMS", "drills.log", 30, timedelta(days=92)
@@ -33,6 +35,7 @@ def _copy(source: Path, home: Path, stamp: str) -> Path:
     shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
     building.mkdir(parents=True)
     found = sorted([*source.glob("*.csv"), *(source / BLOCKED).glob("*.csv")])
+    found += [p for p in (source / FALL_RELEASE,) if p.is_file()]  #: his release of the fall halt
     names = [p.relative_to(source).as_posix() for p in found]  #: the mornings' lists beside
     for name in names:
         (building / name).parent.mkdir(parents=True, exist_ok=True)

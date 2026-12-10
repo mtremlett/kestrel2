@@ -246,7 +246,7 @@ def test_a_daily_message_is_owed_on_each_day_a_venue_trades_and_never_in_his_nig
     tmp_path: Path, moment: str, owed: bool, trades: bool
 ) -> None:
     now = _at(moment)
-    sent, uk = messenger.morning(tmp_path, now, READY, _posts(), CAP), gateway._uk(now)
+    sent, uk = messenger.morning(tmp_path, now, READY, _posts(), CAP), venues.uk_time(now)
     assert (sent and (sent.name, sent.at)) == ((f"morning {uk.date()}", now) if owed else None)
     early = now.replace(hour=21, minute=4, second=59) + (now - uk.replace(tzinfo=UTC))
     assert messenger.evening(tmp_path, early, READY, _posts()) is None
@@ -273,7 +273,7 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
         f"🌙 Evening Mon 16 Nov 21:05 UK\n⚠️ Paper Gateway not ready just now: ledger as last "
         f"read ({GONE.words[:-1]})\n🧾 Fills today\n🟢 bought 2 VUSA\n🔴 sold 4 AAPL\n"
         f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n{OFF}\n"
-        "📒 Held: AAPL 5, VUSA 12\n"
+        "📒 Held: AAPL 5, VUSA 12\n📅 Today Mon 16 Nov is not yet recorded\n"
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "
         "made £8.00\n🏁 Verdict: does not count · "
@@ -296,12 +296,41 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
     assert "Net profit made £7.00" in told.text
 
 
+def test_the_evening_message_before_todays_record_says_today_is_not_yet_recorded(
+    tmp_path: Path,
+) -> None:
+    zero, costs = Decimal(0), Charges(*[Decimal(0)] * 5)
+    row = day.Record(date(2026, 11, 13), zero, costs, zero, (), zero, 0, (), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(row)])
+    told = messenger.evening(tmp_path, NINE, READY, _posts())
+    want = "📅 Today Mon 16 Nov is not yet recorded\n📅 Last day on record Fri 13 Nov"
+    assert told and want in told.text
+    row = day.Record(MON.date(), zero, costs, zero, (), zero, 0, (), 0)
+    book._write(tmp_path / "on" / day.RECORDS, [day.HEADER, day._row(row)])
+    told = messenger.evening(tmp_path / "on", NINE, READY, _posts())
+    assert told and "not yet recorded" not in told.text
+    morning = messenger.morning(tmp_path, MON, READY, _posts(), CAP)
+    assert morning and "not yet recorded" not in morning.text
+
+
 def test_each_daily_message_names_the_halts_in_force_beside_the_kill_switch(tmp_path: Path) -> None:
     halt.call(tmp_path, MON - timedelta(hours=2), "his word")
     morning = messenger.morning(tmp_path, MON, READY, _posts(), CAP)
     assert morning and "🔌 Kill: off · halts: in force since 2026-11-16 06:00 UTC" in morning.text
     evening = messenger.evening(tmp_path, NINE, READY, _posts())
     assert evening and "🔌 Kill: off · halts: in force since 2026-11-16 06:00 UTC" in evening.text
+
+
+def test_the_morning_message_tells_each_halt_in_force_with_its_reason_and_days_run(
+    tmp_path: Path,
+) -> None:
+    (quiet := tmp_path / "quiet").mkdir()
+    plain = messenger.morning(quiet, MON, READY, _posts(), CAP)
+    assert plain and "HALT" not in plain.text
+    halt.call(tmp_path, MON - timedelta(days=2), "the broker's prices looked wrong")
+    told = messenger.morning(tmp_path, MON, READY, _posts(), CAP)
+    assert told and "HALT IN FORCE, day 3" in told.text
+    assert "the broker's prices looked wrong" in told.text
 
 
 def test_a_daily_message_not_delivered_by_its_hour_is_told_once(tmp_path: Path) -> None:
@@ -373,6 +402,18 @@ def test_the_hourly_pnl_goes_once_an_hour_while_a_market_trades(tmp_path: Path) 
     assert words.call_count == 3 and post.call_count == 3  # the hour's second asking is not made
     sunday = messenger.hourly(tmp_path, _at("2026-11-15T14:00"), words, post)
     assert sunday is None and post.call_count == 3
+
+
+def test_the_messenger_tells_his_uk_hours_with_no_clock_of_the_gateways(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(gateway, "_uk")
+    morning = messenger.morning(tmp_path, _at("2026-07-01T04:40"), READY, _posts(), CAP)
+    pnl = messenger.hourly(tmp_path, _at("2026-07-01T07:00"), Mock(return_value="so far"), _posts())
+    assert (morning and morning.name, pnl and pnl.name) == (
+        "morning 2026-07-01",
+        "pnl 2026-07-01 08",
+    )
 
 
 def test_the_evening_message_names_each_lost_stop_once_and_none_on_a_day_without(

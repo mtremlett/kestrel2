@@ -163,11 +163,11 @@ def test_a_trading_day_is_kept_each_venue_on_its_own_hours(tmp_path: Path) -> No
     hot = tmp_path / keeper.HOT
     assert bars.sources(hot, UK, bars.FIVE) == {Source.IBKR: 1, Source.BACKFILL: 1}
     pretend.keep(tmp_path, _at(17))  # London is over; its last bars are still coming in
-    assert pretend.asked == ["BBB 5m", "AAA 5m", "CCC 5m"]
+    assert pretend.asked == ["BBB 5m"]  # New York is in session: its lines come from the stream
     pretend.keep(tmp_path, _at(17, 5))  # its day has settled: the closes, and the last round
-    assert pretend.asked == ["BBB 5m", "AAA 5m", "CCC 5m", "BBB"]  # the round first
+    assert pretend.asked == ["BBB 5m", "BBB"]  # the round first
     pretend.keep(tmp_path, _at(17, 10))
-    assert pretend.asked == ["AAA 5m", "CCC 5m"]
+    assert pretend.asked == []
     assert keeper.saved(tmp_path, tue, [UK])[0][UK][-1].day == MON  # London's close is held
     with pytest.raises(keeper.Stale, match="AAA: no US bars before 2026-11-17"):
         keeper.saved(tmp_path, tue, LINES)
@@ -295,8 +295,10 @@ def test_a_line_unanswered_keeps_what_its_day_holds_is_asked_again_and_a_blind_v
     said, missed = pretend.keep(tmp_path, _at(17, 5, tue))  # a new day's bars: none stand for it
     assert missed == [
         ROUND.format(0, 1, "ValueError: no IBKR real-time data on paper", "no bar landed"),
+        said[1],  # New York in session, no minute streamed: its two lines named, a miss
         said[2],
     ]
+    assert "AAA: no streamed minutes this session" in said[1]
     held, parked = keeper.saved(tmp_path, wed, [UK])  # refused, it is parked; its past is kept
     assert (held[UK], parked) == (_bars(UK, tue), frozenset({"BBB"}))
     pretend.refuses, pretend.short = set(), {"BBB"}
@@ -304,7 +306,9 @@ def test_a_line_unanswered_keeps_what_its_day_holds_is_asked_again_and_a_blind_v
         keeper_round.TRIES + 2
     ):  # answered, yet no line clean: a miss, and never left
         said, missed = pretend.keep(tmp_path, _at(18, 5 * call, tue))
-        assert "BBB" in pretend.asked and missed == [w for w in said if w.startswith("LSE: daily")]
+        assert "BBB" in pretend.asked and [m for m in missed if m.startswith("LSE")] == [
+            w for w in said if w.startswith("LSE: daily")
+        ]
 
 
 def test_nothing_is_asked_on_a_day_no_venue_trades_nor_once_the_calls_time_is_spent(

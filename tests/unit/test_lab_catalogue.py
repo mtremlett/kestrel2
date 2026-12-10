@@ -15,7 +15,7 @@ import pytest
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import Rule, _run
+from desk.strategy import Rule, Timeframe, _run
 from lab import cell, ladder_epon, rulebook
 from lab.blocks import BLOCKS
 from lab.fast import FIRES
@@ -25,8 +25,9 @@ BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read
 RULES = rulebook.eponymous()
 
 
-def _bars(seed: int, days: int = 1500) -> tuple[Bar, ...]:
-    """A seeded wandering line with trends and quiet spells, so buys and sells both occur."""
+def _bars(seed: int, days: int = 1500, per: int = 1) -> tuple[Bar, ...]:
+    """A seeded wandering line with trends and quiet spells, so buys and sells both occur; `per`
+    bars a session (78 five-minute bars for a row on them, so a session anchor spans its day)."""
     rng, close, drift, made = random.Random(seed), 100.0, 0.0, []  # noqa: S311 - a test draw
     crowd = random.Random(seed + 99)  # noqa: S311 - a test draw: the volume, apart so prices stay
     for n in range(days):
@@ -34,9 +35,8 @@ def _bars(seed: int, days: int = 1500) -> tuple[Bar, ...]:
         close *= 1 + drift + rng.gauss(0, 0.01)
         top, bottom = close * (1 + rng.random() * 0.01), close * (1 - rng.random() * 0.01)
         c, h, lo = (Decimal(f"{x:.4f}") for x in (close, top, bottom))
-        made.append(
-            Bar(date(2010, 1, 1) + timedelta(n), c, h, lo, c, int(1000 * crowd.uniform(0.5, 2.5)))
-        )
+        at = date(2010, 1, 1) + timedelta(n // per)
+        made.append(Bar(at, c, h, lo, c, int(1000 * crowd.uniform(0.5, 2.5))))
     return tuple(made)
 
 
@@ -90,6 +90,7 @@ PINNED: dict[str, str] = {
     "rsi_trend_50": "ef1c8ac7e9b5c824",
     "super_trend": "86bdc1836ffa17bd",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
+    "vwap_mean_revert": "1210d88e2564e3ec",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
     "williams_r": "1cbc06de44c8d404",
@@ -98,8 +99,11 @@ PINNED: dict[str, str] = {
 
 
 ZWEIG = "zweig_breadth_thrust"  # the last row proven (#1382): its own check closes B4's parity
-#: Rows sold by their holding at the next open, never by the desk engine's exit: judged on nights
-NIGHTS = {name for name, row in BOOK.items() if row.get("holding") == Holding.OVERNIGHT.value}
+#: Rows sold by their holding (the next open, or the next day's close), never by the desk
+#: engine's exit: judged on nights and days
+NIGHTS = {
+    n for n, row in BOOK.items() if row.get("holding", "next_open") != Holding.NEXT_OPEN.value
+}
 
 
 @pytest.mark.parametrize("name", sorted((BOOK.keys() | RULES) - {ZWEIG} - NIGHTS))
@@ -118,7 +122,8 @@ def _decides_as_its_twin_and_pin(name: str) -> None:
     assert name in BOOK, f"{name}: a desk rule with no catalogue row"
     spec, seen, print_ = Spec.parse({"name": name, **BOOK[name]}), set(), hashlib.sha256()
     for seed in range(5):
-        bars, draw = _bars(seed), random.Random(seed)  # noqa: S311 - a test draw
+        bars = _bars(seed, per=78 if BOOK[name].get("span") == "5m" else 1)
+        draw = random.Random(seed)  # noqa: S311 - a test draw
         counts = {b.day: (draw.randint(1, 99), draw.randint(1, 99)) for b in bars}
         breadth = BOOK[name]["entry"] == "breadth_thrust"  # the row reads the breadth ratio
         mine = tuple(_run(name, SpecRule(spec), "X", ratio_bars(counts) if breadth else bars))
@@ -136,16 +141,21 @@ def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
     sold at the next open, on every fixture series (the last close still held); no exit block of
     its own sells it, so none is left beside it (R-RUNNER-600), and it is never a published rule."""
     spec = rulebook.specs()["overnight_baseline"]
-    assert spec.holding is Holding.OVERNIGHT and {spec.name} == NIGHTS
+    day = rulebook.specs()["same_day_baseline"]  #: its twin for set GAP, sold at the day's close
+    assert spec.holding is Holding.OVERNIGHT and day.holding is Holding.SAME_DAY
+    assert {spec.name, day.name} == NIGHTS and day.name not in ladder_epon.eponymous()
     assert "row 101 of set-catalogue.md" in spec.source and spec.params["exit"] == {}
     assert "overnight_baseline" not in ladder_epon.eponymous()
     assert "after_one_night" not in BLOCKS.keys() | FIRES.keys()
     for seed in range(5):
         bars = _bars(seed, 300)
         days = [bar.day for bar in bars]
-        at = cell.Cell(spec.name, next(x for x in LINES if x.symbol == "VUSA"), days[0], days[-1])
-        held = cell.run(at, bars)
-        assert held.trades == tuple(map(cell.Trade, days, [*days[1:], None])), seed
+        for row in (spec, day):  #: each close wanted is a trade of its own, one a night or a day
+            at = cell.Cell(
+                row.name, next(x for x in LINES if x.symbol == "VUSA"), days[0], days[-1]
+            )
+            held = cell.run(at, bars)
+            assert held.trades == tuple(map(cell.Trade, days, [*days[1:], None])), seed
 
 
 def test_quarry_rows_carry_hand_derived_cases() -> None:
@@ -243,3 +253,22 @@ def _his_rows_trade(names: tuple[str, ...]) -> None:
         spec = Spec.parse({"name": name, **BOOK[name]})
         assert f"29 Nov, {name.upper()}:" in spec.source and spec.ranges and spec.cases, name
         assert all(True in case.wants and not case.wants[-1] for case in spec.cases), name
+
+
+def test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused() -> None:
+    """His VWAP_MEAN_REVERT, and AVWAP_MEAN_REVERT anchored to the session (one rule, one row,
+    never two trials of it), trade on five-minute bars, a case one session's: a close past his
+    distance under the session's VWAP buys, one back at or over it sells. No daily job is handed
+    it, and named daily (or naming no span) it is refused: each bar would be its own session."""
+    spec = rulebook.specs()["vwap_mean_revert"]
+    assert spec.span is Timeframe.FIVE_MINUTES and (spec.entry, spec.exit) == SESSION_VWAP
+    assert "VWAP_MEAN_REVERT, and AVWAP_MEAN_REVERT anchored to the session" in spec.source
+    assert all(True in case.wants and not case.wants[-1] for case in spec.cases)
+    assert "vwap_mean_revert" in rulebook.rules() and "vwap_mean_revert" not in rulebook.daily()
+    row = {k: v for k, v in BOOK["vwap_mean_revert"].items() if k != "span"}
+    for span in ({"span": "1d"}, {}):
+        with pytest.raises(ValueError, match=r"\['back_over_vwap', 'under_vwap'\].*intraday"):
+            Spec.parse({"name": "vwap_mean_revert", **row, **span})
+
+
+SESSION_VWAP = ("under_vwap", "back_over_vwap")

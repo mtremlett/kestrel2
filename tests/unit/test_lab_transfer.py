@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -17,6 +18,7 @@ from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
 from lab import batch, cell, history_bars, ladder_parts, rulebook, rung, sweep, transfer
 from lab.rung import Answer, Verdict
+from lab.spec import Reads
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
 A, B, C = "VUSA", "ISF", "SPY"
@@ -30,12 +32,17 @@ def _score(name: str, line: Line) -> Verdict:
     )
 
 
+def _asked(one: Callable[[str, Line], Verdict | str]) -> transfer.Score:
+    """A per-name score as the study asks: one line, every name at once."""
+    return lambda names, line: {name: one(name, line) for name in names}
+
+
 def test_a_setting_is_fitted_at_a_plateaus_centre_and_scored_on_the_others_never_a_lone_peak() -> (
     None
 ):
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
     family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
-    done = transfer.study([family], lines, _score)
+    done = transfer.study([family], lines, _asked(_score))
     assert (done.fits, done.bare) == (
         1,
         2,
@@ -53,9 +60,51 @@ def test_a_setting_is_fitted_at_a_plateaus_centre_and_scored_on_the_others_never
     ), "B's peak passes alone"
 
 
+def test_a_fitted_row_names_how_many_settings_it_was_picked_from() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
+    fitted = transfer.Family("r", (FIVE[2:],), lambda s: str(s[0]))
+    published = transfer.Family("p", (), lambda _s: "pub")
+    done = transfer.study([fitted, published], lines, _asked(_score))
+    assert {(r.rule, r.tried) for r in done.rows} == {("r", 3), ("p", 1)}
+    page, data = transfer.report(done, 2)
+    assert "| tried |" in page and {(r["rule"], r["tried"]) for r in data["rows"]} == {
+        ("r", 3),
+        ("p", 1),
+    }
+
+
+def test_the_study_asks_each_line_once_for_all_its_settings() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
+    family = transfer.Family("r", (FIVE[:3],), lambda s: str(s[0]))
+    published = transfer.Family("p", (), lambda _s: "pub")
+    asked: list[tuple[tuple[str, ...], str]] = []
+
+    def counting(names: Sequence[str], line: Line) -> dict[str, Verdict | str]:
+        asked.append((tuple(names), line.symbol))
+        return {name: _score(name, line) for name in names}
+
+    done = transfer.study([family, published], lines, counting)
+    assert [line for _, line in asked] == [A, B, C]
+    assert all(set(names) == {*map(str, FIVE[:3]), "pub"} for names, _ in asked)
+    assert done.rows == transfer.study([family, published], lines, _asked(_score)).rows
+
+
+def test_the_study_asks_each_setting_on_each_line_once() -> None:
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
+    family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
+    asked: list[tuple[str, str]] = []
+
+    def counting(names: Sequence[str], ln: Line) -> dict[str, Verdict | str]:
+        asked.extend((n, ln.symbol) for n in names)
+        return {n: _score(n, ln) for n in names}
+
+    transfer.study([family], lines, counting)
+    assert len(asked) == len(set(asked)) == len(FIVE) * len(lines)
+
+
 def test_a_rule_with_only_its_published_setting_is_scored_as_published_on_every_line() -> None:
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
-    done = transfer.study(transfer.families(), lines, _score)
+    done = transfer.study(transfer.families(), lines, _asked(_score))
     assert len(done.rows) == len(strategy.STRATEGIES) * 2 and {r.fitted for r in done.rows} == {
         None
     }
@@ -114,7 +163,7 @@ def test_a_line_the_sizing_refuses_is_a_row_answered_refused_naming_why() -> Non
             else found
         )
 
-    done = transfer.study(transfer.families(), lines, score)
+    done = transfer.study(transfer.families(), lines, _asked(score))
     refused = [r for r in done.rows if r.answer == "REFUSED"]
     assert {r.line for r in refused} == {f"{B} on LSE"} and all(r.refusal == why for r in refused)
     assert {r.answer for r in done.rows if r.line == f"{A} on LSE"} == {"FAIL"}
@@ -147,7 +196,7 @@ def test_a_reproduced_rule_is_judged_behind_its_reproductions_on_transfer(
     _keep(tmp_path / "store", BAE)
     score = transfer.scorer(tmp_path / bars.LIVE, tmp_path / "kept", {}, lambda _line: ())
     name = next(iter(strategy.STRATEGIES))
-    assert score(name, BAE) is not None and score(name, BAE) is not None
+    assert score([name], BAE)[name] and score([name], BAE)[name]
     assert seen == [sentinel, sentinel] and made == [name]
 
 
@@ -156,7 +205,9 @@ def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
 ) -> None:
     lines = [Line(s, "LSE", "GBP", 1) for s in (A, B)]
     done = transfer.study(
-        transfer.families(), lines, lambda n, ln: "no bars" if ln.symbol == B else _score(n, ln)
+        transfer.families(),
+        lines,
+        _asked(lambda n, ln: "no bars" if ln.symbol == B else _score(n, ln)),
     )
     unjudged = [r for r in done.rows if r.answer is None]
     assert {r.line for r in unjudged} == {f"{B} on LSE"} and {r.refusal for r in unjudged} == {
@@ -168,18 +219,23 @@ def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
     name = next(iter(strategy.STRATEGIES))
     failed = batch.Failed(cell.Cell(name, BAE, date(2020, 1, 1), date(2021, 1, 1)), "c", "boom")
     monkeypatch.setattr(batch, "run", lambda *_args: (failed,))
-    assert score(name, BAE) == "the cell failed: boom"
+    assert score([name], BAE) == {name: "the cell failed: boom"}
     monkeypatch.setattr(batch, "run", lambda *_args: (_ for _ in ()).throw(OSError("disk gone")))
-    assert score(name, BAE) == "OSError: disk gone"
+    assert score([name], BAE) == {name: "OSError: disk gone"}
+
+
+def test_the_study_holds_no_ratio_or_breadth_row() -> None:
+    held = {f.rule for f in transfer.families()}
+    assert not {n for n, s in rulebook.specs().items() if s.reads is not Reads.OWN} & held
 
 
 def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
     made = {f.rule: f for f in transfer.families() if f.rule in rulebook.specs() and f.grid}
-    one = made["zweig_breadth_thrust"]  #: a row with one setting
+    one = made["avwap_mean_revert_week"]  #: a row with one setting
     assert len(list(product(*one.grid))) == 3, "its published value and a step either side"
     for family in made.values():  # the grid's two ends and its published setting, each a variant
         settings = list(product(*family.grid))
         for setting in (settings[0], settings[len(settings) // 2], settings[-1]):
             assert rulebook.rule(family.named(setting)), family.named(setting)
     assert all(rulebook.rule(one.named(s)) for s in product(*one.grid))
-    assert one.named(next(iter(product(*one.grid)))).startswith("zweig_breadth_thrust[")
+    assert one.named(next(iter(product(*one.grid)))).startswith("avwap_mean_revert_week[")

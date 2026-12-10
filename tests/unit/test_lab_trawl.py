@@ -20,6 +20,7 @@ from lab import (
     ladder_set_trawl,
     members,
     presets,
+    published,
     rulebook,
     sweep,
     trawl,
@@ -40,6 +41,7 @@ def test_a_pass_enters_every_setting_as_a_trial_before_it_runs(tmp_path: Path) -
     lines, register = UNIVERSE[:2], tmp_path / "trials.jsonl"
     seen: list[Any] = []
     trials.start(register)
+    made = trawl.plan(book, presets.Preset.QUICK, lines, *WINDOW)
 
     def go(todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
         seen.append({q: trials.count(register, q) for q in (f"trawl {n}" for n in ROWS)})
@@ -47,13 +49,34 @@ def test_a_pass_enters_every_setting_as_a_trial_before_it_runs(tmp_path: Path) -
         return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)  # nothing run
 
     for _ in range(2):  # the second pass finds the questions open and adds nothing
-        trawl.run(book, presets.Preset.QUICK, lines, WINDOW, register, tmp_path, tmp_path, go)
+        trawl.run(made, presets.Preset.QUICK, register, tmp_path, tmp_path, go)
     wanted = {
         f"trawl {n}": len(presets.settings(book[n], presets.Preset.QUICK, trawl.SEED)) * 2
         for n in ROWS
     }
     assert seen[0] == wanted == seen[2]
     assert seen[1] == list(lines)
+
+
+def test_a_pass_runs_the_plan_it_is_handed_made_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:2], tmp_path / "trials.jsonl"
+    trials.start(register)
+    made = trawl.plan(book, presets.Preset.QUICK, lines, *WINDOW)
+    monkeypatch.setattr(trawl, "plan", partial(_raise, AssertionError("run planned again")))
+    ran: list[Sequence[Line]] = []
+
+    def go(todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
+        ran.append(todo)
+        return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+
+    trawl.run(made, presets.Preset.QUICK, register, tmp_path, tmp_path, go)
+    assert ran == [list(made.cells)]
+    assert {q: trials.count(register, q) for q in made.trials} == {
+        q: len(names) for q, names in made.trials.items()
+    }
 
 
 def test_a_lost_register_beside_kept_runs_is_never_begun_again(tmp_path: Path) -> None:
@@ -85,7 +108,8 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     lines, register, kept = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS, tmp_path / "quick"
     earns = _walk(7, 0.012)
     window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
-    made = trawl.plan(book, Preset.QUICK, lines, *window).cells
+    planned = trawl.plan(book, Preset.QUICK, lines, *window)
+    made = planned.cells
     trials.start(register)
 
     def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
@@ -98,11 +122,9 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
         return done
 
     done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
-    trawl.run(book, Preset.QUICK, lines, window, register, tmp_path, tmp_path, go)
+    trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path, go)
     first, _, rerun, _ = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
     taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
-    cut = trawl.board(book, made, register, kept, judging, lines[:1], taken)
-    assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
     said = trawl.board(book, made, register, kept, judging, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
@@ -120,7 +142,8 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     again = rerun(once)
     assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
     later = (window[0], window[1] + timedelta(1))  # a pass over a later end, its trials entered
-    trawl.run(book, Preset.QUICK, lines, later, register, tmp_path, tmp_path, lambda *_: done)
+    later_plan = trawl.plan(book, Preset.QUICK, lines, *later)
+    trawl.run(later_plan, Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
 
     def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
         return _verdict("0.02", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
@@ -135,6 +158,26 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
     assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
+
+
+def test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written(
+    tmp_path: Path,
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:2], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    trials.start(register)
+    died = lines[:1]
+    judging = trawl.judging(lambda _l: (), POUND)
+    said = trawl.board(book, made, register, tmp_path, judging, died, ())
+    assert said.startswith("trawl board: 0 winners, 4 refused, 2 faulted")  # the other line judged
+    board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    on = f"{died[0].symbol}.{died[0].venue}"
+    other = f"{lines[1].symbol}.{lines[1].venue}"
+    assert {r["line"] for r in board["refused"]} == {on, "ALL", other}
+    assert [r["reason"] for r in board["refused"] if r["line"] == on] == [
+        f"{trawl.FAULT}its worker died running it alone"
+    ] * len(ROWS)
 
 
 def _walked(v: Any) -> Walked[Any]:
@@ -166,16 +209,35 @@ def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
     assert said == "trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed"
 
 
+def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:3], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    judging, asked, proven = trawl.judging(lambda _l: (), POUND), list[str](), published.proven
+    trials.start(register)
+
+    def counted(row: str) -> Any:
+        asked.append(row)
+        return proven(row)
+
+    monkeypatch.setattr(published, "proven", counted)
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert sorted(asked) == sorted(ROWS) and said.startswith("trawl board: 0 winners, 8 refused")
+
+
 def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Path) -> None:
     book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
     lines, register = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS
     kept = tmp_path / "quick"
     earns = _walk(7, 0.012)
     window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
-    made = trawl.plan(book, Preset.QUICK, lines, *window).cells
+    planned = trawl.plan(book, Preset.QUICK, lines, *window)
+    made = planned.cells
     trials.start(register)
     done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
-    trawl.run(book, Preset.QUICK, lines, window, register, tmp_path, tmp_path, lambda *_: done)
+    trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
     for line, cells in made.items():
         sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
         batch.run(cells, read, sweep.journal(kept, line))
@@ -205,3 +267,16 @@ def test_a_five_minute_rule_never_enters_the_trawls_daily_plan(
     made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
     assert list(made.trials) == [f"trawl {ROWS[0]}"]
     assert not any(ROWS[1] in t for ts in made.trials.values() for t in ts)
+
+
+def test_a_ratio_or_breadth_row_never_enters_the_trawls_plan() -> None:
+    book = {
+        n: rulebook.specs()[n] for n in (ROWS[0], "mansfield_rs_momentum", "zweig_breadth_thrust")
+    }
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
+    assert not any(
+        k.endswith(("mansfield_rs_momentum", "zweig_breadth_thrust")) for k in made.trials
+    )
+    assert not any(
+        "mansfield" in c.strategy or "zweig" in c.strategy for cs in made.cells.values() for c in cs
+    )
