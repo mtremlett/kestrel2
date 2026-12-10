@@ -1102,7 +1102,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
 - [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
-- [ ] **desk/orders.py split by concept: sizing and stop levels first** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
+- [x] **desk/orders.py split by concept: sizing and stop levels first** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
       chain queues one box at a time (chat 507, 8 Dec: its `after: rungs-epon-first` dropped, as coordinator 668 ruled for
       the ladder's speed-up: it shares no file with EPON, which is held). Pure restructuring:
       behaviour pinned by the tests that exist, each new module registered first. Gate, written first: sizing and stop
@@ -1736,7 +1736,7 @@ his PC with the desk's own client id (222), never 4001.
       holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
       still passes. Model: haiku.
       {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
-- [ ] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading** (R-MONEY-38; pattern 20, one line never stops the desk;
+- [x] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading** (R-MONEY-38; pattern 20, one line never stops the desk;
       pattern 8, one home for a fill's version): `reports.fills` raises "fills of the desk's own given twice, or corrected by the broker" when IBKR sends a fill
       and its correction (execution id ending .01.01 then .01.02), so one corrected fill stops `placing.Paper.fills` and with it the day's `book.collect`, while
       the ledger already keeps the latest version (`book_parts2._revision`, #288). Root: the reading keeps, for each fill, its highest version as the ledger
@@ -2166,7 +2166,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
-- [ ] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
+- [x] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
       pattern 14's 5 Dec twin, fixed where the wrong value is made; canon A2): `cell._decided` (lab/cell.py) refuses a
       feed given to an own-prices row, but a row declared on ratio or breadth bars (`spec.reads`, Mansfield and Zweig)
       given no feed runs on the line's own prices and is kept as its result. Root: `_decided` refuses such a cell by
@@ -2175,7 +2175,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
       Re-cut (coordinator 508, 10 Dec 00:4x; its run BLOCKED on RUNGS's lab/published.py): its finished change is commit 37989c39 on lane/grid-1210-001351-s3; it waits for rungs-published-ratio-feed, then ships unchanged.
       {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-published-ratio-feed; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
-- [ ] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
+- [x] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
       pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
       Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
       through `trawl.daily_rows`, the grid's one list of daily rows read on their own prices. The catalogue-grids test's
