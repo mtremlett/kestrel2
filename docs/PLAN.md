@@ -1102,12 +1102,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
 - [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
-- [ ] **desk/orders.py split by concept: sizing, costs, stop levels** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
+- [ ] **desk/orders.py split by concept: sizing and stop levels first** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
       chain queues one box at a time (chat 507, 8 Dec: its `after: rungs-epon-first` dropped, as coordinator 668 ruled for
       the ladder's speed-up: it shares no file with EPON, which is held). Pure restructuring:
-      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: every caller
-      imports sizing, costs and stop levels from the concept's own module
-      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
+      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: sizing and stop
+      levels are each defined in their own module and `desk/orders.py` passes them on, every caller unchanged
+      Re-cut (coordinator 508, 10 Dec 01:2x; set aside after 11 endings, canon A8 change the approach): sizing and stop levels
+      move to `desk/orders_size.py` and `desk/orders_stop.py` (registered in `manifest/money.toml` first), `desk/orders.py` passing them
+      on so no caller changes; trading costs stay in `desk/orders.py`, since PAPER's tests/unit/test_pnl.py doubles its rates there
+      (a later card moves them once that test reads costs by their own door).
+      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_stop.py, tests/unit/test_orders.py, manifest/money.toml; check: tests/unit/test_orders.py::test_sizing_and_stop_levels_each_live_in_their_own_module}
 - [x] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
