@@ -1250,7 +1250,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a zoo share bought at 10 beside a later desk buy of the same line at 500 counts 10 pounds in
       the zoo's total, and the next zoo buy within ZOO_DAY's capital is sent. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-pounds-at-own-buy; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks}
-- [ ] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
+- [x] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
       closed card money-park-each-parker, #4198, the 9 Dec freeze): `handpark.park` writes nothing when the symbol is
       parked already (desk/handpark.py:45-49), so his hand park of a line the crash watch parked is dropped without a
       word, and when the watch's `_unpark` releases its own row the line is bought again though he parked it. Root: one
@@ -1267,7 +1267,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
       Model: sonnet.
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
-- [ ] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
+- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
       `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
       built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
       a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
@@ -1299,6 +1299,33 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
       (money path). Model: sonnet.
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
+- [ ] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
+      Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
+      `book.Side.ZOO` (desk/day_parts.py:323), so an INCUBATE rule's day has no figure of its own and standing cannot leave
+      it out of the desk's loss nor give it its own limit. Root: `PARTS` gains `inc` and `inc_worth`, `Record` their two
+      fields, `_row` writes them, `sides` prices `Side.INC` through the one `side_profit` (its zoo-or-own worth pick read
+      per side, never a third copy), and `_made` reads a records file kept before them with blanks (one more header step,
+      as ONE_ZOO and BEFORE_PARTS). The test at test_day_standing.py:239 that slices `day.HEADER` by position is re-pinned
+      by name, never weakened. Gate, written first: an incubated buy's day records its profit and worth under inc, the
+      desk's own figure as before, and a records file kept before inc reads with inc blank. Money path: A6 blind review.
+      Model: sonnet.
+      {id: money-inc-part-kept; files: desk/day_parts.py, tests/unit/test_day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_money.py::test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart}
+- [ ] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
+      canon B2, the pretend behaves as IBKR does; pattern 15): `Pretend._execute` takes every sold share off the side's
+      stop (desk/broker.py, the Sale branch), so with 10 bought under a stop and 5 injected beside it, selling the 5 leaves
+      10 held under a stop of 5 (reproduced 10 Dec), and SimCity's stranger drill must pick lines the desk does not hold
+      (simcity_night._behind). Root: after a sale the side's stop keeps the lesser of its own shares and the shares still
+      held less the other side's stop; a sale into the stop's own shares shrinks it as now. Gate, written first: bought 10
+      under a stop, 5 injected and sold, the stop still rests on 10. Model: sonnet.
+      {id: money-stranger-sale-keeps-stop; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_sale_of_shares_beside_the_stop_leaves_the_stop_on_the_shares_it_guards}
+- [ ] **A link hung up before the order reaches the broker keeps every promise** (R-RUNNER-392, failure pattern 23; the
+      matrix's next row after #4292): `simcity_faults.PLAYS` builds the hang-up only "after accept" (Fault.CRASH), so a
+      hang-up before transmit, where the order never left, is listed as not yet built and the desk's promises (no order
+      sent twice, the book equals the broker, trading resumes, no kill switch) are unproven there. It plays as the pretend
+      broker's DISCONNECT on the line's first order, as the link messages' before-transmit cells do; the table test's
+      count moves from 11 to 12 built cells. Gate, written first: the cell keeps every promise and a planted resend or
+      kill turns it red. Model: sonnet.
+      {id: money-faults-hang-up-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_hang_up_before_the_send_is_built_and_keeps_its_promises}
 
 ## Phase 3 — the money path, on paper
 
@@ -1794,7 +1821,7 @@ his PC with the desk's own client id (222), never 4001.
       still reads the day's notes, and no note's words or order change. Gate, written first: with a record of 500 earlier notes, keeping one more
       leaves the earlier bytes exactly as they were, never asks `book._write` (monkeypatched to raise), and `notes` reads all 501 in order. Model: sonnet.
       {id: paper-running-notes-append; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_is_appended_and_the_record_before_it_is_never_rewritten}
-- [ ] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
+- [x] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
       `records_kept._copy` clears a stopped run's half-built `<stamp>.partial` with `shutil.rmtree(..., ignore_errors=True)`, so a leftover
       that cannot be removed (a file held open on Windows) passes silently, and the copy then fails on `mkdir` with a FileExistsError that never says
       why. Root: a leftover that exists is removed with errors raised, naming its path; none is a quiet start. Gate, written first: with a
@@ -2990,6 +3017,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       known answers are unchanged. Gate, written first: Mansfield's case is judged with a feed of 1s and gives its
       published answers; every other rule's proof unchanged. Model: sonnet.
       {id: rungs-published-ratio-feed; files: lab/published.py, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_a_ratio_rules_proof_is_handed_a_feed_of_ones}
+- [ ] **EPON's known answer is made on SPY's plain prices, as Connors counted, so EPON's table can publish** (rungs-epon-first's found, not fixed, 8 Dec, docs/lanes/rungs.md; canon B5, B6; A-GATE): through the ladder's data source (`history_bars.reader`, which serves a reference line with its dividends added back since #3132), Double 7 makes 158 trades, 81.01%, 0.91%, 84.37 points against the book's 153, 80.4, 0.85, 122.36, so every EPON table ends NOT PUBLISHED; on SPY's plain prices all four match. Gate, written first: a tiny SPY fixture whose dividends move its adjusted closes; the known answer made through the ladder's source counts the trades its plain-price closes give, never the adjusted ones'; every other daily cell still reads adjusted bars (`test_the_daily_reader_serves_total_return_bars` unchanged); the case states which series its author used, in one place; lab/ladder.py untouched, so no cell is re-judged
+      {id: rungs-known-on-prices; files: lab/reproduce.py, lab/ladder_table.py, lab/history_bars.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_double_7_through_the_ladders_door_is_made_on_spys_prices_never_its_total_return}
 
 ## Phase 5 — the edge
 
