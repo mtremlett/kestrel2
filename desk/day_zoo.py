@@ -15,7 +15,7 @@ from desk.broker import Broker
 from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, _sold_any, refusal
 from desk.halt import Blocker
-from desk.lines import Line
+from desk.lines import POLLED_LINES, Line
 from desk.orders import (
     ZOO_DAY,
     Order,
@@ -111,18 +111,21 @@ def _zoo(
 def _zoo_full(root: Path, order: Order, rates: Mapping[str, Decimal]) -> str | None:
     """Why the zoo's total would pass its pounds with this order (each zoo line held, at the zoo's
     own newest buy's price, never the desk's, and the day's rate, and the order); None while within
-    ZOO_DAY's capital. A zoo line held whose currency has no rate today leaves the total uncounted:
+    ZOO_DAY's capital. Each held line's facts come from the master (POLLED_LINES), a zoo holding
+    it lacks refused by name, one whose currency has no rate today leaves the total uncounted:
     refused, never guessed."""
     zoo = book.side(root, book.positions(root), order.order_id)
-    lines = {ln.symbol: ln for ln in intraday.zoo_lines()}
-    if unrated := ", ".join(sorted({lines[s].currency for s in zoo if s in lines} - set(rates))):
+    lines = {ln.symbol: ln for ln in POLLED_LINES}
+    if unknown := ", ".join(sorted(set(zoo) - set(lines))):
+        return f"{order.order_id}: the zoo's pounds cannot be counted, the master lacks {unknown}"
+    if unrated := ", ".join(sorted({lines[s].currency for s in zoo} - set(rates))):
         return (
             f"{order.order_id}: the zoo's pounds cannot be counted, no rate in pounds for {unrated}"
         )
     zoos = (f for f in book.fills(root) if book.side_of(f.order_id) is book.Side.ZOO)
     last = {f.symbol: f.price for f in zoos if f.quantity > 0}
     spent = sum(
-        (n * last[s] * rates[lines[s].currency] for s, n in zoo.items() if s in lines),
+        (n * last[s] * rates[lines[s].currency] for s, n in zoo.items()),
         start=Decimal(0),
     ) + cost(order)
     if spent > ZOO_DAY.capital:

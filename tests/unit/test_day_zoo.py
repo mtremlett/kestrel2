@@ -43,6 +43,7 @@ def test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share(
     buy of A, refused as held already, never makes the zoo yield its share (zoo-own-side)."""
     monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_out": _Out})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
     left = []
     for n in range(2):
         root, broker, sent = tmp_path / str(n), Pretend(BARS, {}), list[book.Sent]()
@@ -72,6 +73,7 @@ def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(
     its sale sells its own ten alone, the zoo's one share and stop left."""
     monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
     broker, sent, room, rates = (
         Pretend(BARS, {}),
         list[book.Sent](),
@@ -111,6 +113,7 @@ def test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks(
     }
     monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (a, b))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (a, b))
     broker, sent = Pretend(bars, {}), list[book.Sent]()
     for on, oid, price in ((MON, "20251110-zoo_in-A", 10), (TUE, "20251111-desk-A", 500)):
         broker.open(on)
@@ -118,3 +121,27 @@ def test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks(
         assert book.send(tmp_path, broker, order, Settings(Decimal(10_000))).filled == 1
     day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent)
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
+
+
+def test_a_zoo_holding_a_line_off_its_list_still_counts_in_its_pounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zoo holds 99 A at 50 (4,950 pounds) and A has left zoo_lines: the next zoo buy, one B at
+    100, is refused as over ZOO_DAY's pounds; unknown to the master, A is named."""
+    b = Line("B", "LSE", "GBP", 1)
+    bars = {**BARS, b: tuple(Bar(d, *(Decimal(100),) * 4, 10**7) for d in (MON, TUE))}
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (b,))
+    broker = Pretend(bars, {})
+    broker.open(MON)
+    order = Order("20251110-zoo_in-A", LINE, 99, *map(Decimal, (50, 1, 45)))
+    assert book.send(tmp_path, broker, order, ZOO_DAY).filled == 99
+    broker.open(TUE)
+    answers = []
+    for master in ((LINE, b), (b,)):
+        monkeypatch.setattr(day_zoo, "POLLED_LINES", master)
+        sent = list[book.Sent]()
+        day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent)
+        answers.append((sent[0].filled, sent[0].reason or ""))
+    assert answers[0][0] == 0 and "over its" in answers[0][1]
+    assert answers[1][0] == 0 and "master lacks A" in answers[1][1]
