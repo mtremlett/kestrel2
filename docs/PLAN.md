@@ -2291,6 +2291,20 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       older than that is a killed pass, named as today. Gate, written first: a pass started beside a fresh busy flag
       raises naming the flag's time and runs no work. Model: sonnet.
       {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_started_beside_a_live_one_is_refused_by_name}
+- [ ] **One rule's fault on a line leaves the line's other rules scored in the transfer study** (card writer, Thu 10 Dec 03:1x; pattern 20, one line's fault stops every line; canon A4 fail loudly):
+      `transfer.scorer`'s `score` (lab/transfer.py) judges every name of a line inside one `try`, so a `ladder.FAILED`
+      raised by one name's `rung.judge` or `ladder_parts._made` (an unproven row, a reproduction not made) turns every
+      name on that line, the five's included, into that one error. Root: the per-name judging catches `ladder.FAILED`
+      for its own name, its words kept; the line-wide catch stays only for the batch run and the bars read. Gate,
+      written first: a judge that raises for one name scores the line's other names as verdicts. Model: sonnet.
+      {id: grid-transfer-one-rule-fault; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_one_rules_fault_on_a_line_leaves_its_other_rules_scored}
+- [ ] **The batch's refusal of changed code names both code versions and the journal** (card writer, Thu 10 Dec 03:1x; canon A4, errors say what failed with which ids; pattern 10):
+      `batch.run` (lab/batch.py) refuses with "the code on disk has changed since this process loaded it" alone, so a
+      week or trawl pass's `why` line cannot tell which code the worker held, which main brought, or which ticker it
+      stopped. Root: the refusal names `cell.LOADED`, the disk's `cell.code_version()` and the journal's path, its
+      words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
+      Model: haiku.
+      {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
 
 ### The rungs lane's book
 
