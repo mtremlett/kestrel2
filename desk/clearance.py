@@ -236,7 +236,7 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     _keep(root, (*checks(root), begun))
     listings = listing.kept(root, now, TRADED, door)
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
-    held = {s: n for s, n in sorted(book.summed(root).items()) if n}
+    held = {**book.positions(root), **{s: n for s, n in book.summed(root).items() if n < 0}}
     settling = frozenset(held) if str(door.client) in CONFORMANCE else frozenset()
     account = paper.read(door)
     found = differences(account, listings, held, TRADED, door, theirs, settling, book.owners(root))
