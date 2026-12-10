@@ -9,12 +9,13 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import conformance, history, listing, live, paper
 from desk.bars import Five
-from desk.lines import Line
+from desk.lines import POLLED_LINES, TRADED, Line
 from desk.spans import Timed
 
 BAR = live.BAR
@@ -65,6 +66,27 @@ def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_m
         tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_: {"BBB": PENCE}
     )
     assert [b.close for b in ask(UK, NOW)] == [Decimal("2.5")] * 2 and asked == [live.FIRST]
+
+
+def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path: Path) -> None:
+    studied = next(x for x in POLLED_LINES if x not in TRADED and x.venue == "US")
+    noon = NOW.replace(hour=15, minute=10)
+    price = Decimal("250")
+    one = (Timed("1m", noon - timedelta(minutes=1), price, price, price, price, 1),)
+    seen: list[tuple[Line, ...]] = []
+
+    def listed(
+        _home: Path, _now: datetime, lines: tuple[Line, ...], _door: object
+    ) -> dict[str, Any]:
+        seen.append(lines)
+        return {
+            line.symbol: listing.Listing(line, "9", "SMART", 1, ((Decimal(0), Decimal("0.01")),))
+            for line in lines
+        }
+
+    ask = live.minutes(tmp_path, tmp_path / "hot.db", lambda _s: None, lambda *_: one, listed)
+    assert [b.close for b in ask(studied, noon)] == [price]
+    assert seen == [POLLED_LINES]
 
 
 def _answer(*minutes: int) -> io.BytesIO:
