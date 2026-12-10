@@ -1902,7 +1902,9 @@ his PC with the desk's own client id (222), never 4001.
 - [ ] **The gateway reads the one calendar's UK clock itself, with no wrapper of its own** (CANON A1.3 less code, B3 one
       calendar): `gateway._uk` only calls `venues.uk_time`; `known` and `reminder` call `uk_time` directly and `_uk` goes, no
       behaviour moves. Gate, written first: the gateway module keeps no `_uk`, and its UK-clock test still passes. Model: haiku.
-      {id: paper-gateway-no-uk-wrapper; files: desk/gateway.py, tests/unit/test_gateway.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
+      Re-cut (coordinator 508, Thu 10 Dec 07:1x; set aside after 5 runs BLOCKED on desk/running.py): `running` reads
+      `gateway._uk` twice and `test_messenger`'s UK-hours test deletes it; both are PAPER's and move to `venues.uk_time` here.
+      {id: paper-gateway-no-uk-wrapper; files: desk/gateway.py, desk/running.py, tests/unit/test_gateway.py, tests/unit/test_messenger.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
 - [ ] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
       paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
       the formula, a second home for the cap that turns red on any tuning of FILL_SECONDS. It asserts the step's budget
