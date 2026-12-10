@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -61,9 +60,10 @@ def test_a_supervisor_gone_while_telegram_refuses_is_emailed(
     mail.reset_mock()
     watcher.watched(tmp_path, T0, Mock())  # first look: noted
     gone = T0 + watcher.RESTART_GRACE
-    say = partial(messenger.send, tmp_path, gone, post=watcher.doors(env, tmp_path, gone))
-    with pytest.raises(messenger.Undelivered):
-        watcher.watched(tmp_path, gone, say)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(messenger.Undelivered):  # the command a human runs reaches the email door
+        watcher.main([str(tmp_path)], clock=lambda: gone)
     assert mail.call_count == 1 and "Sun 22 Nov 08:00" in mail.call_args.args[1]
     assert watcher.doors({}, tmp_path, gone) is refusing  # no SMTP_ setting: Telegram alone
 
