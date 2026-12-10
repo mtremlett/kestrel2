@@ -11,11 +11,12 @@ import random
 import threading
 import time
 from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -161,11 +162,19 @@ def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
 GB = 2**30
 
 
-def test_the_pool_is_sized_by_free_memory_beyond_a_reserve_of_a_fifth_and_never_below_one() -> None:
-    assert ladder_pool.workers(64 * GB, 40 * GB, cores=8) == 5  #: (40 - 12.8) / 5, floored
-    assert ladder_pool.workers(64 * GB, 60 * GB, cores=8) == 6  #: the cores' bound: 8 - 2
-    assert ladder_pool.workers(64 * GB, 15 * GB, cores=8) == 1  #: only 2.2 GB beyond the reserve
-    assert ladder_pool.workers(64 * GB, 2 * GB, cores=8) == 1  #: below the reserve: one
+def test_a_pass_begun_short_of_memory_takes_more_workers_when_it_returns() -> None:
+    """10 Dec EPON: begun while orphans held 36 GB, it kept one worker all morning. The ceiling is
+    the cores; `fits` alone sets how many tasks run and workers start, from the first task."""
+    assert ladder_pool.workers(cores=8) == 6 and ladder_pool.workers(cores=2) == 1
+    readings = iter([15, 15, *[33] * 9])  #: room for one, twice, then for four
+    inner = SimpleNamespace(_max_workers=6, held=list[Future[None]]())  #: a pool ended by hand
+    inner.submit = lambda *_: inner.held.append(Future()) or inner.held[-1]
+    pool = ladder_pool.Yielding(inner, 6, lambda: (64 * GB, next(readings) * GB))  # type: ignore[arg-type]
+    [pool.submit(print, n) for n in range(9)]
+    for n, (running, most) in enumerate([(1, 1), (1, 1), (4, 4)]):
+        assert sum(not f.done() for f in inner.held) == running and inner._max_workers == most
+        inner.held[n].set_result(None)
+    assert ladder_pool.fits(64 * GB, 40 * GB) == 5 and ladder_pool.fits(64 * GB, 2 * GB) == 1
 
 
 @pytest.mark.parametrize("eased", [True, False])
