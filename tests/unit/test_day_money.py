@@ -97,3 +97,22 @@ def test_a_held_line_missing_from_lines_is_named_and_the_days_record_kept(
     assert gone.costs.total == made["alone", on[1]].costs.total + alone.costs.total > 0
     assert records(tmp_path / "gone")[-1] == gone and not day_money.is_owed(gone.mismatches[0])
     assert book._rate_owed(tmp_path / "gone", kept) == (), "X's fill read as owed its rate"
+
+
+def test_the_currency_split_with_a_held_line_owed_its_close_is_withheld_never_priced_older(
+    tmp_path: Path,
+) -> None:
+    """BIC-04: U, held, with no bar yet for the day, has its open currency gain not known (None),
+    never priced at the day before's close; its bar come, the split prices it at that close."""
+    line, closes = Line("U", "LSE", "USD", 1), map(Decimal, ("10", "10", "10", "12"))
+    bars = tuple(Bar(d, c, c, c, c, 10**7) for d, c in zip(DAYS, closes, strict=True))
+    book._record(tmp_path, [Fill("1", "a", "U", 10, Decimal(10), DAYS[0])])
+    book.record_rates(tmp_path, DAYS[0], {"USD": Decimal("0.8")})
+
+    def _rate(currency: str, day: date) -> Decimal:
+        return Decimal("0.8") if (currency, day) == ("USD", DAYS[0]) else Decimal(1)
+
+    assert day_money.fx_split(tmp_path, {line: bars[:3]}, DAYS[3], _rate) is None
+    #: 10 shares at the day's 12, the dollar up 0.2 in pounds since the buy: 24, no trip closed
+    split = day_money.fx_split(tmp_path, {line: bars}, DAYS[3], _rate)
+    assert split == (Decimal(0), Decimal(0), Decimal(24))
