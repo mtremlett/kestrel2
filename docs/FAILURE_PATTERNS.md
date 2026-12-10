@@ -54,7 +54,7 @@ data, a check that prints nothing either way.
 → *Caught by:* lint rules forbidding blind exception handlers and silent passes, plus the
 canon's "fail loudly".
 → *Debt:* a check that cannot fail is still possible to write. Only A7 — driving each
-guard against a violation — catches that, and it is a practice, not a mechanism. Twin: data-hover said '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 (5 Dec); a DATA box owed.
+guard against a violation — catches that, and it is a practice, not a mechanism. Twin: `desk/quality.py` read the traded `LINES` while the desk polls more (b657b6d9, 1a7c7a12, data-quality-polled-lines), green over a studied line's gap. Twin: data-hover said '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 (5 Dec); a DATA box owed.
 
 **11. The long job fixed one defect at a time.** A process proven only by running for days
 (the grid's seven-day week, `lab/sweep.py`) meets each defect in its real run, one at a
