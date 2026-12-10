@@ -10,9 +10,9 @@ price, less one, so that a positive figure is a cost. Beside it, per line, the m
 the same legs (the one cost model, at the same prices), and the gap. Only the model's spread and
 slippage are set beside it: the market's price is no commission.
 
-A fill of a symbol the desk has no line for is refused; an order with no kept fill moment is
-named and left out, never given one; a fill whose moment has no bar yet is counted as waiting,
-never dropped silently. Prints one line per line and a line of counts.
+A fill of a symbol no traded line has (`lines.TRADED`, the zoo's lines too) is refused; an order
+with no kept fill moment is named and left out, never given one; a fill whose moment has no bar
+yet is counted as waiting, never dropped silently. Prints one line per line and a line of counts.
     python -m lab.slippage            reads KESTREL2_DATA's ledger, fill times and five-minute bars
 """
 
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from desk import bars, book, keeper, order_times, orders
 from desk.broker import Fill
-from desk.lines import LINES, Line
+from desk.lines import TRADED, Line
 
 Prices = Callable[[Line, datetime], Decimal | None]  #: the market's price at a moment, if held
 
@@ -66,9 +66,10 @@ def charge(line: Line, fill: Fill) -> Decimal:
 def measure(
     fills: Sequence[Fill], moments: Mapping[str, datetime], prices: Prices
 ) -> tuple[tuple[Slip, ...], int, tuple[str, ...]]:
-    """Each line's slip beside the model's, in the lines' order, the fills waiting for a bar, and
-    the orders with no kept fill moment in moments (by order id), named and left out."""
-    by_symbol = {line.symbol: line for line in LINES}
+    """Each traded line's slip beside the model's, in TRADED's order (every line the desk may
+    trade, the zoo's too), the fills waiting for a bar, and the orders with no kept fill moment in
+    moments (by order id), named and left out."""
+    by_symbol = {line.symbol: line for line in TRADED}
     found: dict[Line, list[tuple[Decimal, Decimal]]] = defaultdict(list)
     waiting, untimed = 0, dict[str, None]()
     for fill in fills:
@@ -91,7 +92,7 @@ def measure(
             sum((charged for _, charged in pairs), Decimal(0)) / len(pairs),
             tuple(slipped - charged for slipped, charged in pairs),
         )
-        for line, pairs in sorted(found.items(), key=lambda item: LINES.index(item[0]))
+        for line, pairs in sorted(found.items(), key=lambda item: TRADED.index(item[0]))
     )
     return rows, waiting, tuple(untimed)
 

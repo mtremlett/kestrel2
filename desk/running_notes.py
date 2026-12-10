@@ -77,6 +77,11 @@ def notes(root: Path) -> tuple[Note, ...]:
         rows = list(csv.reader(kept))
     if rows[:1] != [list(HEAD)]:
         raise ValueError(f"{path}: not the record of what the desk did, so nothing is done")
+    for number, row in enumerate(rows[1:], start=2):
+        if len(row) != len(HEAD):
+            raise ValueError(
+                f"{path}: row {number} has {len(row)} fields, not {len(HEAD)}: cut short?"
+            )
     return tuple(Note(datetime.fromisoformat(at), what, words) for at, what, words in rows[1:])
 
 

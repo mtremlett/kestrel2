@@ -1223,7 +1223,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       filter read none this round. Words only, no trading change; the refusal itself stays with money-trend-index-absent.
       Gate, written first: a round with its index line stale says the market filter read no index, naming it
       {id: money-round-tells-index-out; files: desk/rounds.py, tests/unit/test_rounds_index.py; check: tests/unit/test_rounds_index.py::test_a_round_whose_index_line_is_left_out_says_its_market_filter_read_none}
-- [ ] **SimCity's hourly-message promise hands the report its own day figure** (re-cut of money-incident-day-figure,
+- [x] **SimCity's hourly-message promise hands the report its own day figure** (re-cut of money-incident-day-figure,
       which ended BLOCKED ceiling: tests/unit/test_simcity_incidents.py holds 800 of its 800 lines). `simcity_incidents._bases`
       calls `pnl.report` with no `own`, the last caller leaning on pnl's second sum; it passes the day figure it builds,
       as `running` does, so PAPER can make `own` required. The test lives in its own new file, never the full one.
@@ -1258,7 +1258,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       rows (as now), and `parked` names every parker's words of a symbol. Gate, written first: parked by the watch, then
       by him, then released by the watch: still parked, with his words. Model: sonnet.
       {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
-- [ ] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
+- [x] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
       MONEY's own writer; closed card money-halt-own-part, #4217, the 9 Dec freeze): `halt._keep` (desk/halt.py:280)
       writes every halt, blocker list and hand-park record to the one name `<file>.part`, so the crash watch and a desk
       step writing at once take each other's half-written part (a corrupt record, or Windows' "Access denied"). Each
@@ -1274,7 +1274,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
       every promise and a planted resend or kill turns it red. Model: sonnet.
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
-- [ ] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
+- [x] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
       read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
       London's close to New York's the desk trades US lines with no crash watch. While London is shut and the US trades,
       `_raised` reads the US index line (`trend.INDEX["US"]`, from the daily bars the look is given) on its own session's
@@ -1734,7 +1734,7 @@ his PC with the desk's own client id (222), never 4001.
       reused. Gate, written first: the London and the US runs open their doors under two ids, neither used by another job.
       Model: sonnet.
       {id: paper-conformance-own-client; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_each_markets_run_talks_to_the_gateway_under_its_own_client_id}
-- [ ] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
+- [x] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
       only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
       desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
       left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
@@ -1821,7 +1821,7 @@ his PC with the desk's own client id (222), never 4001.
       still reads the day's notes, and no note's words or order change. Gate, written first: with a record of 500 earlier notes, keeping one more
       leaves the earlier bytes exactly as they were, never asks `book._write` (monkeypatched to raise), and `notes` reads all 501 in order. Model: sonnet.
       {id: paper-running-notes-append; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_is_appended_and_the_record_before_it_is_never_rewritten}
-- [ ] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
+- [x] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
       `records_kept._copy` clears a stopped run's half-built `<stamp>.partial` with `shutil.rmtree(..., ignore_errors=True)`, so a leftover
       that cannot be removed (a file held open on Windows) passes silently, and the copy then fails on `mkdir` with a FileExistsError that never says
       why. Root: a leftover that exists is removed with errors raised, naming its path; none is a quiet start. Gate, written first: with a
@@ -1846,12 +1846,6 @@ his PC with the desk's own client id (222), never 4001.
       written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
       listings and leaves the planted copy as it was. Model: sonnet.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
-- [ ] **The order-times record has one reader, `waits`, with no unused second reader beside it** (CANON A1.3 less code; R-PAPER-34):
-      `order_times.first_fills` has no caller in desk/ since `waits` (paper-order-waits-measured) reads the same record through
-      `_firsts`; only its own test asks it. It goes, and its case (an order's earliest of two fills is its moment) moves into the
-      waits test, coverage kept: a second, later fill never lengthens a wait. Gate, written first: the module keeps no
-      `first_fills`, and an order filled at 3 s and again at 9 s after it was sent waited 3 s. Model: haiku.
-      {id: paper-order-times-one-reader; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_the_times_record_has_one_reader_and_a_later_fill_never_lengthens_a_wait}
 - [ ] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
       "errors say what failed, with which ids"): `running_notes.notes` unpacks `for at, what, words in rows[1:]`, and since notes are
       appended (paper-running-notes-append, #4132) a step killed mid-write can leave a short last row; every later step's read then
