@@ -12,7 +12,7 @@ define it (desk/emergency.py). Then, at once:
   end lifts it: the watch lifts its own halt once every market it reads (London, and New
   York's index line if given) has ended its last session clear of a crash, read at that
   session's very last bar when its closing auction is over. An end that cannot be read lifts
-  nothing, and he is told so, once.
+  nothing, and he is told so, once: New York's while a halt of the watch's waits on it.
 - A BLACK SWAN: the same, with a halt that only he lifts. Read at the market's two newest
   bars while that halt stands, it is read twice (Look.cash): then go flat (desk/goflat.py)
   is called, his alone to lift, so the step's go-flat sells every position (STP-07), and he
@@ -94,6 +94,11 @@ UNENDED = (
     "THE CRASH WATCH CANNOT READ HOW THE MARKET ENDED {}: its last five-minute bar is not in "
     "the store, or its daily closes are not whole. No halt of the watch's is lifted by it, "
     "and one is called only if a bar of that day in the store read a crash. Told once."
+)
+US_UNENDED = (
+    "THE CRASH WATCH CANNOT READ HOW NEW YORK ({}) ENDED {}: its last five-minute bar is not in "
+    "the store, or its daily closes are not whole. The watch's halt stands until New York ends a "
+    "session read clear of a crash. Told once."
 )
 Owed = list[tuple[str, str]]  #: messages he is owed: each one's name, and its words
 Door = Callable[[], Broker]  #: opens the broker only when a halt has to cancel its working buys
@@ -272,17 +277,22 @@ def _halts(
     root: Path, hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime, door: Door | None
 ) -> Owed:
     """THE MARKET'S HALTS, PUT RIGHT: every market's last session ended clear lifts, unless
-    New York's index line raises one now; an end unread is said, and what raises a halt calls
-    one. Given back: what he is owed for it."""
+    New York's index line raises one now; London's end unread is said, New York's while a
+    halt of the watch's waits on it, and what raises a halt calls one. Given back: what he is
+    owed for it."""
     owed: Owed = []
     ends, raised = _ends(hot, daily, now), _raised(hot, daily, now)
     clear = [(line, last, end) for line, last, end in ends if end and end.level is None]
     if len(clear) == len(_markets(daily)) and all(f.line == YARDSTICK for f in raised):
         owed += _lift(root, clear, now)
+    held = any(called.by == WATCH and not called.his for called in halt.in_force(root))
     for line, last, end in ends:
-        if end is None and now - last.auction > STALE:
-            day, of = last.close.date(), "" if line == YARDSTICK else f" {line.symbol}"
-            owed.append((f"watch {day}{of} end unread", UNENDED.format(day)))
+        day, unread = last.close.date(), end is None and now - last.auction > STALE
+        if unread and line == YARDSTICK:
+            owed.append((f"watch {day} end unread", UNENDED.format(day)))
+        elif unread and held:
+            said = US_UNENDED.format(line.symbol, day)
+            owed.append((f"watch {day} {line.symbol} end unread", said))
     for fall in raised:
         _call(root, fall, now, door)
     return owed
