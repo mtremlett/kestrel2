@@ -9,7 +9,9 @@ from datetime import datetime, timedelta
 from desk import venues
 from desk.running_notes import VENUES
 
-RUN = timedelta(minutes=30)  #: the rehearsal's longest run, as the runner allows it
+RUN = timedelta(
+    hours=1
+)  #: the rehearsal's longest run: the runner ends it at 3600 s, past command.RUN_SECONDS
 HOUR = timedelta(minutes=60)
 #: How long before the open and after the uncrossing a venue's orders can fill: New York's
 #: pre-market (04:00 New York) and after-hours (to 20:00 New York); London's auctions only.
