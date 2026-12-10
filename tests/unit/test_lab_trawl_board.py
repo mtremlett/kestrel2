@@ -168,7 +168,10 @@ def test_a_cell_kept_under_other_code_is_named_never_judged() -> None:
     todo = trawl.plan(book, presets.Preset.QUICK, (line,), *TEN_YEARS_FROM_2010).cells[line][:1]
     old = {"cell": batch.row(todo[0]), "code": "old", "data": "d", "bars": 9, "trades": []}
     read = trawl_board.laid(
-        lambda _: {tuple(old["cell"]): old}, {line: todo}, book, lambda _r: _verdict(PASS, "x")
+        lambda _: {tuple(batch.row(todo[0])): old},
+        {line: todo},
+        book,
+        lambda _r: _verdict(PASS, "x"),
     )
     assert not read.tried
     assert read.failed == (f"{todo[0].strategy} on AAA.US: kept under other code old",)
