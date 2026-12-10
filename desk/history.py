@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import BinaryIO, TypeVar, cast
 
 from desk import conformance_tape, listing, paper
-from desk.lines import POUND, TRADED, Line
+from desk.lines import POLLED_LINES, POUND, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
@@ -440,7 +440,7 @@ def recent(
             if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
             got = paper.dial(talk)
-            one = listing.kept(home, now, TRADED, door).get(line.symbol)
+            one = listing.kept(home, now, POLLED_LINES, door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")
         if isinstance(got, Refused):

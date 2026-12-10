@@ -12,6 +12,8 @@ UTC day and keeps the answer on its own record (kept)."""
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -272,7 +274,8 @@ def kept(
     answer = read(wanted if not known else lacking, door)
     rows.update({k: _kept_row(v) for k, v in answer.items()})
     path.parent.mkdir(parents=True, exist_ok=True)
-    written = path.with_suffix(".tmp")
-    written.write_text(json.dumps(rows), encoding="utf-8")
-    written.replace(path)
+    handle, name = tempfile.mkstemp(suffix=".tmp", prefix=f"{path.stem}-", dir=path.parent)
+    with os.fdopen(handle, "w", encoding="utf-8") as written:
+        written.write(json.dumps(rows))
+    Path(name).replace(path)
     return known | answer

@@ -11,7 +11,7 @@ import pytest
 
 from desk import backfill, bars, history, keeper, paper, venues
 from desk.bars import Source
-from desk.lines import LINES, POUND, Line
+from desk.lines import LINES, POUND, STUDIED, Line
 from desk.store import Answer, Bar, Refused
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
@@ -186,3 +186,18 @@ def test_the_pound_command_fills_from_the_fed_and_exits_1_on_a_named_day(
     now = datetime(2020, 1, 10, 6, tzinfo=UTC)
     assert backfill.main(tmp_path, now, ["POUND"]) == 1
     assert [b.day for b in bars.daily(path, POUND)] == [date(2020, 1, 6), date(2020, 1, 7)]
+
+
+def test_the_command_fills_a_studied_lines_day_and_names_a_symbol_it_does_not_know(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    studied = next(line for line in STUDIED if line not in LINES and line.venue == "LSE")
+    path = tmp_path / keeper.HOT
+    with bars.writing(path) as held:
+        held.days(studied, [bar(date(2025, 10, 23), "10")])
+    monkeypatch.setattr(backfill, "_broker", lambda *_: lambda *_: [bar(LOST, "10")])
+    now = datetime(2026, 11, 17, 6, tzinfo=UTC)
+    assert backfill.main(tmp_path, now, [studied.symbol, str(LOST)]) == 0
+    assert [b.day for b in bars.daily(path, studied)] == [date(2025, 10, 23), LOST]
+    assert backfill.main(tmp_path, now, ["NOSUCH", str(LOST)]) == 1
+    assert "NOSUCH" in capsys.readouterr().err

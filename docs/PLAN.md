@@ -592,20 +592,20 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **Each day's advances and declines recorded beside its breadth** (R-MONEY-35, REG-07: Zweig's breadth thrust needs a daily advances/declines series; the weather records only the share above trend): `weather.record_market` also writes each day's `advances` and `declines`, the count of the lines given whose close rose, and fell, on their own previous close; a line with no previous close that day is in neither, an unchanged close in neither. Who the lines are stays the caller's (the desk's held lines today).
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
       {id: data-weather-advances-declines; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_advances_and_declines_are_recorded_beside_its_breadth}
-- [ ] **The morning audit judges a studied or watched line by its own facts, never as a plain line** (B3: facts about a
+- [x] **The morning audit judges a studied or watched line by its own facts, never as a plain line** (B3: facts about a
       ticker come from reference data, never its name or venue): `audit._audited` takes a held line from `TRADED`, and
       any other line, his ten studied lines and 3ANT among them, is built as a one-times line in pounds or dollars
       guessed from its venue, so a three-times product's real moves are judged as an ordinary line's faults. It looks
       the line up in `lines.POLLED_LINES` first; only a line the master does not hold is checked as a plain one.
       Gate, written first: a held three-times studied line's real 30% day is no fault in the audit. Model: sonnet.
       {id: data-audit-polled-facts; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one}
-- [ ] **The backfill command fills any line the keeper polls, and names a symbol it does not know** (his 30 Nov ten;
+- [x] **The backfill command fills any line the keeper polls, and names a symbol it does not know** (his 30 Nov ten;
       canon A4 fail loudly): `python -m desk.backfill SYMBOL DAY` looks the symbol up in `TRADED` alone, so a studied or
       watched line's missing day cannot be filled by hand and an unknown symbol ends in a bare KeyError. It reads
       `lines.POLLED_LINES`, and a symbol not there is refused by name before anything is asked. Gate, written first:
       the command fills a studied line's day from a fake source, and an unknown symbol exits 1 naming it. Model: haiku.
       {id: data-backfill-polled-lines; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_command_fills_a_studied_lines_day_and_names_a_symbol_it_does_not_know}
-- [ ] **The monitor asks the broker first for every polled line's intraday gap** (CLAUDE.md: IBKR first for every
+- [x] **The monitor asks the broker first for every polled line's intraday gap** (CLAUDE.md: IBKR first for every
       bar): `history.recent` reads the unit only from `listing.kept(home, now, TRADED, door)`, so a studied or watched
       line is refused 'its unit is unknown' and every one of its gaps goes to the free archive. It reads the units of
       `lines.POLLED_LINES`. Gate, written first: with a fake gateway and a listing for a studied line, `recent` returns
@@ -1743,7 +1743,10 @@ his PC with the desk's own client id (222), never 4001.
       though New York's pre-market opens at 09:00 UTC, 50 minutes into a run that may last 55, so an order it sends could fill.
       Root: RUN is the runner's whole hour, never under the rehearsal's own limit; no other margin moves. Gate, written first:
       `trading` at 08:10 UTC on 28 Dec 2026 names New York, and RUN is at least `command.RUN_SECONDS`. Model: sonnet.
-      {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
+      Re-cut (coordinator 508, 10 Dec 00:3x; its run BLOCKED on test_command.py and the churn guard): pattern 20 now names
+      `desk/trading_hours.py`; decided (canon A8, the desk's safety first): with the run an hour long, a rehearsal begins
+      only where its whole run ends clear of the next open, so test_command.py's 06:30 case moves to the window the code allows.
+      {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py, tests/unit/test_command.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
 - [ ] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
       "own temp name or one writer"): `listing.kept` writes every job's day file through one shared `<day>.tmp` before its replace, while
       the desk step, the history pulls, the keeper's round and the resident stream all ask it on the first call of a day, so one
@@ -2074,7 +2077,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       written first: a three-setting family fitted on one line gives rows that each name 3 settings tried, and a published
       rule's rows name 1. Model: sonnet.
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
-- [ ] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
+- [x] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
       second path to one answer): `trawl_board.judge` (lab/trawl_board.py:125) calls `plateau.choose` only to name the
       line, then `_judged` calls it again on the same surface, so every row on every line of the store's 3,541 lays out
       and searches its surface twice. Root: `_judged` takes the line from the centre it chose, and `judge` chooses
@@ -2109,7 +2112,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       name, saying the bars it reads; the batch records it as a failed cell and carries on. The session notes in its PR
       that his held pass names these cells failed until the daily door leaves them out. Gate, written first: a cell of
       Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
-      {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
+      Re-cut (coordinator 508, 10 Dec 00:4x; its run BLOCKED on RUNGS's lab/published.py): its finished change is commit 37989c39 on lane/grid-1210-001351-s3; it waits for rungs-published-ratio-feed, then ships unchanged.
+      {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-published-ratio-feed; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
 - [ ] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
       pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
       Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
@@ -2849,6 +2853,13 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-resolve-stale-market; files: tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar}
 - [ ] **The fast Bollinger edge is sure or refused at fifteen-digit prices** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`lab/fast_bands.py` `_past_band` sizes its comparison after cancellation (15+ digit prices)"; canon B2, a second engine matches the desk or is refused): `_past_band` forms `u` as the window's sum less n times the close, then judges `left - right` by the size `left + right`, which is sized after `u`'s cancellation, so a close on its band at large prices can be called on the wrong side without `TooClose`. Gate, written first: a planted window at 15-digit prices whose close sits on its band within float error either matches the desk block's answer bar for bar or raises `TooClose`, never the other side; the existing band variants still match the desk unchanged
       {id: rungs-fast-band-edge-sure; files: lab/fast_bands.py, tests/unit/test_lab_fast_bands.py; check: tests/unit/test_lab_fast_bands.py::test_a_close_on_its_band_at_fifteen_digit_prices_matches_the_desk_or_is_refused}
+- [ ] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
+      grid-cell-ratio-needs-its-feed BLOCKED on this file, pattern 16 the interface first): `lab/published.py`'s `_cell`
+      proves Mansfield's published rule on one series with no index feed, so a cell that refuses a ratio rule given no
+      feed fails the proof. The proof hands a ratio rule's known case a feed of 1s, so its ratio is the series and its
+      known answers are unchanged. Gate, written first: Mansfield's case is judged with a feed of 1s and gives its
+      published answers; every other rule's proof unchanged. Model: sonnet.
+      {id: rungs-published-ratio-feed; files: lab/published.py, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_a_ratio_rules_proof_is_handed_a_feed_of_ones}
 
 ## Phase 5 — the edge
 
