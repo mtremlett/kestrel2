@@ -25,9 +25,11 @@ their returns after costs is at least T_PASS standard errors above nothing. Ever
 names the broker whose schedule priced it.
 
 FAILING FAIRLY (LAD-06, STR-12). A strategy is failed only by a test that could have passed
-it. Under MIN_TRADES judged trades the answer is THIN, never a fail. No judged trade at all is a
-FAULT in the test: it says nothing of the rule. `judge` gives no verdict on code that is not the
-published rule (`lab/published.py`); gains with no spread at all are refused loudly.
+it. Under MIN_TRADES judged trades the answer is THIN, never a fail; no judged trade at all (a buy
+on the window's last close never fills) is THIN too: not enough evidence, never a fault that
+withholds the set's table (LAD-06). Only the sizing's refusal is a FAULT. `judge` gives no
+verdict on code that is not the published rule (`lab/published.py`); gains with no spread at all
+are refused loudly.
 THE AUTHOR'S RESULT FIRST. A rule with an author's figure on file (`lab/reproduce.py`) is given
 no verdict until each figure's reproduction is handed over, made by the code as it now is; the
 verdict carries them. The trades counted are the effective ones: each judged whole, each its own
@@ -80,7 +82,7 @@ Rates = Mapping[date, Decimal]
 class Answer(enum.IntEnum):
     """A rung's answer. Read together (folds, rungs), the least is given: fault, fail, thin."""
 
-    FAULT = 0  #: no trades at all: the test is at fault, and says nothing of the rule
+    FAULT = 0  #: the test is at fault (the sizing refused the line), and says nothing of the rule
     FAIL = 1  #: enough trades, and it did not earn
     THIN = 2  #: not enough evidence: too few trades to pass it, or to fail it
     DOUBT = 3  #: neither a win nor a loss: not promoted, and not thrown away
@@ -226,9 +228,8 @@ def verdict(
 
 
 def decide(trades: int, t: Decimal | None) -> Answer:
-    """The first rung's one rule, wherever gains are judged: FAULT for none, THIN, PASS, FAIL."""
-    if not trades:
-        return Answer.FAULT
+    """The first rung's one rule, wherever gains are judged: THIN under MIN_TRADES, none
+    included (LAD-06), then PASS or FAIL."""
     if t is None or trades < MIN_TRADES:
         return Answer.THIN
     return Answer.PASS if t >= T_PASS else Answer.FAIL

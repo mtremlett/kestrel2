@@ -90,7 +90,7 @@ def test_a_broken_copy_is_caught() -> None:
 def test_the_old_audits_defects_must_fail() -> None:
     wins = [Decimal(1) + Decimal(n) / 100 for n in range(MIN_TRADES - 1)]
     assert rung_ci.judge(wins) is Answer.THIN  # LAD-09: too few trades is thin, never a pass
-    assert rung_ci.judge([]) is Answer.FAULT  # LAD-09: no trade at all says nothing of the rule
+    assert rung_ci.judge([]) is Answer.THIN  # LAD-06: no trade at all is not enough evidence
     with pytest.raises(ValueError, match="no spread"):
         rung_ci.judge([Decimal(1)] * MIN_TRADES)  # LAD-09: gains with no spread are refused
     rare_loss = [Decimal("0.01")] * 59 + [Decimal(-1)]

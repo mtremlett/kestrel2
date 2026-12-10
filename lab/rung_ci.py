@@ -5,7 +5,7 @@ R-MONEY-65): each trade's gain less what cash in bills earned over its days held
 The interval is the mean plus and minus T_PASS standard errors (Wasserman, All of Statistics,
 6.3.2), the sample's own deviation estimating the spread. The rung answers on the whole interval,
 not on a sign: wholly above nothing PASS, wholly below FAIL, holding nothing DOUBT. Under MIN_TRADES
-trades it is THIN, never a fail; no gain at all is a FAULT in the test (LAD-06, LAD-09); gains
+trades it is THIN, never a fail; no gain at all is THIN too (LAD-06, LAD-09); gains
 with no spread are refused loudly. Its two errors and thirty trades are the first rung's own
 (`lab/rung.py`), read from there. It does not call `rung.band`: the interval is open at both
 ends (strictly above or below nothing), `band` is closed at T_PASS, so folding would move a
@@ -64,9 +64,7 @@ from lab.rung import MIN_TRADES, T_PASS, Answer, Rates, Rung
 
 def judge(gains: Sequence[Decimal]) -> Answer:
     """The rung's answer on the gains of the judged trades."""
-    if not gains:
-        return Answer.FAULT
-    if len(gains) < MIN_TRADES:
+    if len(gains) < MIN_TRADES:  #: none included: not enough evidence, never a fault (LAD-06)
         return Answer.THIN
     _, low, high = rung.interval(gains)
     if low > 0:

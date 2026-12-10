@@ -76,7 +76,7 @@ def test_the_years_are_whole_and_the_answers_are_fair() -> None:
         )
     few = folds.pool(cells, TEN_K, DOLLARS, 1).years[0]  #: a year with under 30 trades is THIN
     assert few.trades < 30 and few.answer is Answer.THIN
-    assert folds._answer(0, None, Decimal(0)) is Answer.FAULT
+    assert folds._answer(0, None, Decimal(0)) is Answer.THIN
     assert folds._answer(40, Decimal(-3), Decimal(-1)) is Answer.FAIL
     assert folds._answer(40, Decimal(-1), Decimal(-1)) is Answer.DOUBT
     assert folds._answer(40, Decimal("0.5"), Decimal(1)) is Answer.PASS

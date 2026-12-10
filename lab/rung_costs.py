@@ -16,13 +16,13 @@ PASSES on its own multiple (O314): a break-even of at least DOUBLED (2), the rul
 would still be there with every cost twice what the schedule says; FAILS under it. Whether the
 edge is clear of chance is the first rung's question, read beside this one, never copied into it
 (a FAIL here whose words said 2x or more was the first rung's, 5,362 rows). Too few trades is the
-first rung's THIN, and no trades a FAULT, never a fail it could not have passed (LAD-06).
+first rung's THIN, no trades too, never a fail it could not have passed (LAD-06).
 
 REFUSED LOUDLY: a trade charged nothing. A schedule that costs a trade nothing is a missing cost
 model, not a cheap one, and a rung that read it would be judging gross returns as if net.
 
 THE OLD DESK'S AUDIT OF 20 OCTOBER, each kept as a case that must fail (tests): LAD-09, a rung
-skipped or read as passed when it had nothing to read (no trades is a fault, not a pass; a trade
+skipped or read as passed when it had nothing to read (no trades is thin, not a pass; a trade
 without costs is refused); LAD-03, luck on a few trades (under 30 it is THIN, never PASS); LAD-08,
 the stated line: of noise with no net edge, about the t-table's 2.5% pass, and no more.
 """

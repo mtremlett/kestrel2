@@ -204,7 +204,7 @@ def pool(
     close. In each year every line's trades bought inside it are pooled, and its days summed
     over the lines as the market rung marks them, so trades held together are not bets apart.
     With 30 judged trades or more a year passes if its mean day earned after costs, fails at 2
-    standard errors under nothing and is in doubt between; fewer is THIN, none a FAULT."""
+    standard errors under nothing and is in doubt between; fewer is THIN, none too (LAD-06)."""
     if len({c.strategy for c, _ in cells}) != 1:
         raise ValueError("pooled cells must be one rule's")
     named = {c: why for c, bars in cells if (why := unrated(c, ((c.line, bars),), rates))}
@@ -265,8 +265,6 @@ def published(faults: int, cells: int) -> bool:
 
 
 def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
-    if not trades:
-        return Answer.FAULT
     if t is None or trades < rung.MIN_TRADES:
         return Answer.THIN
     return Answer.PASS if mean > 0 else rung.band(t)

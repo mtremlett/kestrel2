@@ -112,13 +112,13 @@ def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_l
     assert Folded((Fold(many, good), Fold(many, poor))).worst.outside is poor
     assert Folded((Fold(lost, many), Fold(one, many))).passed, "every fold passed"
     #: failing fairly: a thin fold is not enough evidence, never a fail; a fold that failed
-    #: on enough trades is worse; and a fold with no trades at all is a fault in the test
+    #: on enough trades is worse; a fold with no trades at all is thin too (LAD-06)
     failed, empty = _verdict(*["0.01", "-0.02", "0.01"] * 10), _verdict()
-    assert (thin.answer, failed.answer, empty.answer) == (Answer.THIN, Answer.FAIL, Answer.FAULT)
+    assert (thin.answer, failed.answer, empty.answer) == (Answer.THIN, Answer.FAIL, Answer.THIN)
     fair = Folded((Fold(many, good), Fold(many, failed), Fold(many, lost)))
     assert fair.worst.outside is failed and fair.answer is Answer.FAIL and _t(lost) < _t(failed)
-    faulty = Folded((Fold(many, failed), Fold(many, empty), Fold(empty, many)))
-    assert faulty.worst.outside is empty and faulty.answer is Answer.FAULT and not faulty.passed
+    idle = Folded((Fold(many, failed), Fold(many, empty), Fold(empty, many)))
+    assert idle.worst.outside is failed and idle.answer is Answer.FAIL and not idle.passed
 
 
 def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions() -> None:

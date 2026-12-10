@@ -91,7 +91,7 @@ def test_a_rule_the_first_rung_did_not_pass_keeps_its_answer() -> None:
     assert rung_liquidity.RUNG.judge(failed, _bars(1), {})[0] is Answer.FAIL
     thin = rung.verdict(KEY, _first().trades[:5])
     assert rung_liquidity.RUNG.judge(thin, _bars(1), {})[0] is Answer.THIN
-    assert rung_liquidity.RUNG.judge(rung.verdict(KEY, ()), (), {})[0] is Answer.FAULT
+    assert rung_liquidity.RUNG.judge(rung.verdict(KEY, ()), (), {})[0] is Answer.THIN
 
 
 def test_the_rung_is_declared_to_the_ladder_by_name() -> None:
