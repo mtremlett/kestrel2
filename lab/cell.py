@@ -363,9 +363,12 @@ def _decided(cell: Cell, bars: Sequence[Bar], feed: Sequence[Bar] | None) -> tup
     declared on ratio bars the line's close over the feed's (its named index line's bars, day
     by day), or the feed itself (`lab.spec.ratio_bars` of the breadth counts). Trades are days,
     so they land at the line's own prices whichever bars decided them."""
-    reads = (spec := rulebook.specs().get(cell.strategy.partition("[")[0])) and spec.reads
+    spec = rulebook.specs().get(cell.strategy.partition("[")[0])
+    reads = spec.reads if spec else None
     if feed is not None and reads in (None, Reads.OWN):
         raise ValueError(f"{cell}: a feed is given to a ratio row only")
+    if feed is None and reads in (Reads.RATIO, Reads.BREADTH):
+        raise ValueError(f"{cell}: a ratio row reads {reads.value} bars, given a feed of none")
     own = shown(cell, bars)
     if feed is None:
         return own
