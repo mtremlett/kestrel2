@@ -106,12 +106,16 @@ def test_a_restart_takes_up_where_the_last_run_stopped(tmp_path: Path, ran: list
     assert len(_lines(journal)) == len(CELLS)
 
 
-def test_changed_code_refused_then_rerun(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_changed_code_is_refused_naming_both_versions_and_the_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     journal = tmp_path / "journal"
+    loaded = cell.LOADED
     batch.run(CELLS, _reader(), journal)
     monkeypatch.setattr(cell, "code_version", lambda: "other code")
-    with pytest.raises(RuntimeError, match="changed since this process loaded it"):
+    with pytest.raises(RuntimeError, match="changed since this process loaded it") as refused:
         batch.run(CELLS, _reader(), journal)
+    assert f"loaded {loaded}, on disk other code, journal {journal}" in str(refused.value)
     monkeypatch.setattr(cell, "LOADED", "other code")
     again = batch.run(CELLS, _reader(), journal)
     assert [o.key.code for o in again if isinstance(o, Record)] == ["other code"] * len(CELLS)
