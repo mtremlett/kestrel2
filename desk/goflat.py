@@ -14,7 +14,6 @@ from desk.broker import Broker
 from desk.halt import Halt, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import Refused, Sale, Settings
-from desk.running_notes import VENUES
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
@@ -68,8 +67,8 @@ def _held(
         return f"{symbol}: {shares} shares held, not a traded line: not sold"
     if not venues.open_at(line.venue, now):
         return (
-            f"{symbol}: {shares} shares held on {VENUES[line.venue]}, a market that is shut: "
-            "sold at its next open, no order sent"
+            f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, "
+            "a market that is shut: sold at its next open, no order sent"
         )
     before = _before(line.venue, now.date())
     sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
