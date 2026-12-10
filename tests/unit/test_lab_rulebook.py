@@ -204,7 +204,7 @@ def test_the_daily_door_leaves_out_a_row_on_five_minute_bars(
     assert "planted_row" in rulebook.rules() and "planted_row" not in rulebook.daily()
 
 
-def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
+def test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Speed-up, pattern 26: an unmoved book is stat-ed, never read or hashed, on each ask, and
