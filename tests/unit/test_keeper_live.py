@@ -50,11 +50,32 @@ def test_a_polled_round_counts_its_requests_and_a_pacing_refusal_halves_the_rate
             ),
         )
 
-    words, requests, refusals = keeper_live.polled_round(hot, lines, now, ask, 5, 27)
+    words, requests, refusals = keeper_live.polled_round(
+        hot, lines, now, ask, 5, 27, keeper.SETTLED
+    )
     assert (requests, refusals, len(asked)) == (27, 1, 27) and "1 pacing refusals" in words
     assert (
         keeper.pace(5, 27, refusals) == keeper.POLLED[5][0] and keeper.pace(5, 100, refusals) == 50
     )
+
+
+def test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time(
+    tmp_path: Path,
+) -> None:
+    hot, lines = tmp_path / keeper.HOT, [Line(f"S{k}", "LSE", "GBP", 1) for k in range(3)]
+    close = datetime(2026, 12, 10, 16, 30, tzinfo=bars.EPOCH.tzinfo)
+    asked: list[str] = []
+
+    def ask(one: Line, _: datetime) -> tuple[Timed, ...]:
+        asked.append(one.symbol)
+        return ()
+
+    for later, wanted in ((5, 3), (60, 0)):
+        asked.clear()
+        keeper_live.polled_round(
+            hot, lines, close + timedelta(minutes=later), ask, 5, 3, keeper.SETTLED
+        )
+        assert len(asked) == wanted
 
 
 def test_a_line_the_broker_has_no_definition_for_is_untradeable_not_a_miss(tmp_path: Path) -> None:
