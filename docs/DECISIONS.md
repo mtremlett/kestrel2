@@ -516,50 +516,10 @@ price, or a stop set from each line's own swings, he chose "Fifth each, 10% stop
 
 ## 2026-11-13 — the Telegram line is short: the phase and its step
 
-**Asked.** The operator, in chat on 13 November: "for the telegram messages, can you make
-each much shorter and to the point? just phase or sub-phases?" The line had grown to three
-sentences: the pull request's title, the scenes count, and the next objective spelled out.
-
-**Decided by the session**, as the desk's mentor (his standing ruling: sessions settle
-intended behaviour themselves and record it). One line, under sixty characters, in three
-forms:
-
-    kestrel2 · Phase 2 · step 3 of 6 done · scenes 4/7 (#16)
-    kestrel2 · Phase 2 complete · scenes 7/7 (#20)
-    kestrel2 · housekeeping · scenes 4/7 (#17)
-
-"Step 3 of 6 done" is the phase's ticked boxes out of all its boxes in `docs/PLAN.md`.
-"Housekeeping" marks a change that ticked no step: a document, a chore, a repair. Steps
-ticked in two phases by one change name both. The scenes count and the pull request's
-number stay, so he can still ask about one change by its number.
-
-**How it knows.** The line compares the plan's phase checklists just before the merge
-(main's previous commit, fetched from GitHub) with just after it, and names the phases
-whose ticked count rose. It reads the checklists, never the "Current objective" sentence,
-so the plan can give each lane its own objective without changing the line. Only a box at
-the start of a line under a `## Phase N` heading is a step; a box indented under a step is
-part of it. A plan that loses its phase checklists or its scenes count turns the job red
-rather than sending half a line, as before.
-
-**Kept.** A missing secret still fails loudly, the bot key is still checked on entry and
-never printed, and the delivery record is unchanged. The "🔔 ACTION:" he sees in front of
-each line is not sent by the desk: `announce.py` sends the line alone, so that prefix
-comes from his own Telegram client or a forwarder.
-
-**Proven.** Eleven deliberate breaks were each caught by `tests/unit/test_announce.py`: a
-ticked step read as housekeeping; an unchanged phase announced; a finished phase not
-called complete; a phase's boxes running into the next heading; an indented box counted
-as a step (missed on the first run; the tests now hold it); the plan compared with itself
-instead of the previous one; the housekeeping mark dropped; a plan with no phases sent
-anyway; the number dropped; the scenes count or the step count read from the old plan.
-
-**Reviewed.** A blind reviewer found one thing to fix: two tests expected the step in
-the live plan to be in phase 0, so ticking phase 0's last box, a documents change, would
-have turned the check red. They now hold any phase. Its minor point was taken too: when
-GitHub sends the previous plan in any form but base64 (it sends no content over 1 MB),
-the job now stops naming that cause, not a plan with no phases. Its other points are
-accepted as the design: a line naming two phases runs past sixty characters, and a box
-un-ticked, or a phase renamed, reads as "housekeeping".
+**Asked** (13 Nov): "for the telegram messages, can you make each much shorter and to the point? just phase or
+sub-phases?" Decided: one line under sixty characters, the phase's ticked steps and the scenes, read from
+`docs/PLAN.md`'s phase checklists, proven then by eleven deliberate breaks. Its head is superseded on 10 Dec
+(the two outcome numbers head every report); the full entry is in git history.
 
 ---
 
@@ -1863,36 +1823,12 @@ Pinned figures moved, each re-derived by running the first rung on the same seed
 
 ## 15 Nov - the lab's ceiling rises by 400 lines, by his yes
 
-In `BUDGET.json`, `lab_lines` goes from 7,000 to 7,400 for phases `3-money-paper` and
-`4-ladder`. The desk's ceiling is unchanged at 10,500.
-
-Why: the lab held 6,976 of its 7,000 lines on main. Moving the twenty eponymous rules into
-the spec book as data rows (R-RUNNER-125, spec-epon) needs about 400 lines of blocks in
-`lab/blocks.py`. Two rules landed as spec rows with parity proven; the other seventeen could
-not fit. Once all twenty are rows, retire-epon (R-RUNNER-127) deletes about 1,600 desk lines
-of the old eponymous modules.
-
-His ruling, Sun 15 Nov 2026 ~13:20, in chat with the coordinator. He was offered three
-options: move 400 lines of ceiling from the desk to the lab (recommended), raise the lab by
-400 alone, or wait for Tuesday's consolidation. He chose "Raise research by 400".
-
-## 15 Nov - the lab's ceiling rises from 7,400 to 8,000 lines, by his yes
-
-In `BUDGET.json`, `lab_lines` goes from 7,400 to 8,000 for phases `3-money-paper` and
-`4-ladder`. The desk's ceiling is unchanged at 10,500. The lab is research code; the trading
-path is untouched.
-
-Why: main's lab held 7,391 of 7,400 lines. Five ladder pull requests (#342 rung-regimes, #350
-rung-bootstrap, #351 rung-cpcv, #352 spec-epon slice 3, #354 rung-placebo) were green on every
-check except `test_the_tree_is_inside_this_phases_ceiling`, needing about 595 lines together.
-The 13:20 rise to 7,400 was sized for spec-epon alone and did not count the rungs already
-building; that was the coordinator's error. To stop a repeat, the runner holds a card on the
-ceiling before a session starts, instead of after it has built.
-
-His ruling, Sun 15 Nov 2026 ~16:00, in chat with the coordinator, chosen from three options
-(raise to 8,000; keep 7,400 and cut first, which slips the ladder to Tuesday; hold the ladder
-to Tuesday): "Raise to 8,000". Clean-up cards (the rung registry, consolidation) are expected
-to shrink the lab again.
+His rulings (then to 8,000; since superseded), Sun 15 Nov 2026 in chat, each of three options: ~13:20
+"Raise research by 400" (to 7,400, for spec-epon's blocks in `lab/blocks.py`); ~16:00 "Raise to
+8,000" (five ladder pull requests, #342 #350 #351 #352 #354, were green but for
+`test_the_tree_is_inside_this_phases_ceiling`; the 13:20 rise had not counted the rungs already
+building, the coordinator's error, so the runner holds a card on the ceiling before a session
+starts). The desk's ceiling was unchanged at 10,500; the trading path untouched.
 
 ## 15 Nov - the lab's ceiling rises from 8,000 to 12,000 lines, by his ruling
 
@@ -3960,7 +3896,26 @@ Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
 His asks, Thu 10 Dec 16:2x in chat, relayed by the coordinator's hand-over line in after-first-light.md: "DATA lane back". With data at 0 no lane could fix a data fault that breaks a paper day (the keeper's stale-line MISSED ran all day, 10 Dec), since DATA alone owns the data-quality code. Options: keep 0 and route data faults to PAPER (its wall refuses the files); 1 for every data card (the off-path work the 10 Dec ruling stood down); 1 for `outcome: fl` cards only. Chosen: the last; a data box still names `outcome: fl` and its red record like any other.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 
+## 2026-12-10 — Nothing waits on him but his hard lines (his "you must run unattended")
+His words, Thu 10 Dec ~16:40: "remove this requirement. i am not the expert. i cannot attend 24x7. you must run unattended." A `waits: operator` stands only beside its hard line (going-live, credentials, spend, delete, loosen), in a note, a PLAN line or an open STATUS request; desk/ and lab/ lines asking him to act with no hard line stay at most 5 (carded: paper-alerts-say-what-was-done). paper-supervisor-windows waits on credentials; four waits lifted; R-DATA-59 to DATA. Driven (A7): 6 real waits red; a planted bare `waits: operator;` red in both; a planted ask red at 6 (first missed after an escaped newline, fixed); one naming a password green.
+Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
+Check: tests/guards/test_waits.py::test_the_desk_and_the_lab_never_ask_him_to_act
+Check: tests/guards/test_lanes.py::test_the_books_notes_can_be_handed_out
+
 ## 2026-12-10 — A card names only files its lane may change, before a session is spent (4-week review; his "convert these rules ... to code, to gates")
 His words, Thu 10 Dec ~16:40: "we must convert these rules/checks/lessons to code, to gates, to goals, to loops, to whatever is required to never forget that lesson". The 4-week review measured 147 of 174 lane runs with no pull request, 3-10 Dec, ending BLOCKED on a file outside the lane (pattern 21): the lane wall refused the change only after the session was spent. Now an open box naming a file its lane does not own fails on main, before it is handed out; a file not yet made is allowed only where the box, or the box it comes after, names its lane's manifest file. Options weighed: a runner refusal at hand-out (a second home for the wall's list) or this guard reading the same `_owned` as the wall (chosen, one home).
 Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it. Its first run on main also named money-expected-gap's desk/expected.py, made by the box it comes after, which the rule now reads.
 Check: tests/guards/test_lanes.py::test_every_open_box_names_only_files_its_lane_may_change
+
+## 2026-12-10 — The zoo stood down sends him signals; the boot-supervisor box removed
+His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him: the zoo keeps deciding, sends no order, and tells him each would-be trade once. Paid for by removing paper-supervisor-windows, the last box waiting on him (an administrator console): kestrel2-runner and kestrel2-watchdog already start at boot and the runner revives the desk's jobs.
+Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
+
+## 2026-12-10 — The 4-week review lands as checks, never notes (his "mechanically never forget")
+His words, Thu 10 Dec: "For each listed item, provide elite desk recommendations, that have already been pre-mortemed, to mitigate each item via updating code, gates, goals, loops, or whatever is required to mechanically never forget." The review (26 issues, 12 Nov-10 Dec) found six earlier reviews ended as notes and fifteen recommendations were made three to seven times each (R11). So this review's rulebook edits land with three tightened guards, each a check that fails; nothing is loosened. (a) A BUDGET.json number higher than main's needs, in the same change, a DECISIONS line quoting his words that names its key (R26: lab/'s ceiling rose nine times; sessions one to three and back in a day). (b) The rulebooks carry no check still owed in any case: the old match saw capitals only, and five lower-case promises stood in CANON and FAILURE_PATTERNS (R11); each is now a named check or a *Debt:*. (c) STATUS and SCOREBOARD open with FIRST-LIGHT and the A-GATE and where each is read (R21: STATUS opened "Last updated: 14 November 2026 ... Five lanes"). CANON Part C and CLAUDE.md now say what the runner does (restarts one an hour and four a day, `drive_restart`; the card-writer session, `drive_cardsupply`; an alarm starts a session) instead of what it no longer does.
+Driven (A7), each red on its mistake and green without it: (a) `slots_per_lane.grid` planted 0 -> 1: "BUDGET.json limits rose against main with no quote of his: ['slots_per_lane:grid']"; green with a planted 'His words ... grid' line; green on the clean tree. (b) on main's own rulebooks before the edit: "rulebooks keep checks still owed ...: {'CANON.md': [175], 'docs/FAILURE_PATTERNS.md': [57, 103, 155, 204]}". (c) on main's STATUS and SCOREBOARD before the edit: "documents not opening with the outcome numbers: {'docs/STATUS.md': ['FIRST-LIGHT', 'A-GATE', ...]}".
+Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+Check: tests/guards/test_guards.py::test_status_and_scoreboard_open_with_the_two_outcome_numbers
+(d) Every open box names `evidence:` and its id starts with its book's lane: red on main's PLAN (seven MONEY boxes with none, filled from their own text) and on a planted paper- id in MONEY's book.
+Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_new_one_its_evidence

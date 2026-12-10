@@ -2,9 +2,10 @@
 
 **Read this first, then `docs/PLAN.md`, then run `python check.py`.**
 
-Five lanes run side by side (`docs/PLAN.md`). The shared part below is changed only by a
-session the operator starts himself; each lane writes only in its own section, so that
-parallel pull requests never touch the same lines. A lane's section says where it is, its
+**Progress is two numbers** (his 10 Dec): FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and the
+A-GATE, strategies through the ladder of 3 (`lab.feasibility`); on Thu 10 Dec 0 of 10 and 0 of 3. The runner's hourly
+prints both live. MONEY, PAPER, RUNGS build one session each, DATA for its faults; GRID and RUNNER stand down.
+Each lane writes only in its own section; a lane's section says where it is, its
 next step, what it found and did not fix, and any question it holds for the operator.
 
 ## Shared
@@ -208,7 +209,7 @@ Research list (#2605, #3158): IHG corrected to London's pound line; IAD and JMGI
 ### Requests to DATA
 - [ ] R-DATA-57 (later, #825, #836): R-RUNNER-217 left: audit market_live.db; yf.download and local Stooq in the backfill order (desk/backfill.py); an adjustment-basis-per-bar fault (#870: the monitor now names a daily series mixed across bases, judged from each bar's source, no column; open: restating it onto IBKR's basis, 1m-30m gaps from IBKR/yf/Stooq, a separate market_live.db audit).
 - [x] R-DATA-77: done in #2088 (keeper withdraws only the refused bar). Open: days already withdrawn wrongly (VUAG 2019-05-23 to 06-18) stay hidden until a bar is given again: a one-off restore through the writer.
-- [ ] R-DATA-59 (later, #872, waits: operator): decide the daily volume basis for those nine lines (fresh pull about half the old import) by comparing the sum of five-minute volumes to each, then record it in the store.
+- [ ] R-DATA-59 (later, #872; no hard line, so DATA decides it by the comparison below, his 10 Dec 'you must run unattended'): decide the daily volume basis for those nine lines (fresh pull about half the old import) by comparing the sum of five-minute volumes to each, then record it in the store.
 ### Requests to GRID
 - [ ] R-DATA-64 (later, opened 2026-11-22 12:00 UK, #1634): read `lines.REFERENCE`, not LINES, for SPY/QQQ in ladder tests.
 - [ ] R-DATA-61 (later, #1210): delete the `.faults` filter in `lab/sweep.py` held() and the `ZZZ.faults.csv` line in test_lab_sweep.py; the store no longer writes that file.

@@ -17,8 +17,9 @@ these refuse it in the check, on GitHub, before anything merges:
   which ticks a box when its check passes on main, so no two landings edit one document;
 - every `{id: ...; files: ...; after: ...; waits: ...; check: ...}` note on a book's box
   parses, its id is unique, each `after` names a box that exists, and each `waits` is a
-  request number, a date or `operator`, so the runner can hand boxes out and hold back the
-  rest; every open box of a lane's book names its `check:`, the test that proves it.
+  request number, a date or `operator` beside the hard line it waits for (his Thu 10 Dec:
+  "you must run unattended"), so the runner can hand boxes out and hold back the rest;
+  every open box of a lane's book names its `check:`, the test that proves it.
 
 Ruled 13 November 2026; the one-card setup, his go, 8 December 2026 (docs/DECISIONS.md).
 """
@@ -52,8 +53,9 @@ EVIDENCE = re.compile(
     r"[A-Z]{2,4}-\d{2}|R-[A-Z]+-\d+|his-\d{4}-\d\d-\d\d|(?:records|job|ladder|check)-[a-z0-9-]+"
 )
 ID = re.compile(r"[a-z]+-[a-z0-9-]+")
-#: what a box may wait on outside its lane: a request, a date, or the operator
-WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator")
+#: what a box may wait on outside its lane: a request, a date, or the operator for a hard line
+HARD_WAITS = ("going-live", "credentials", "spend", "delete", "loosen")  #: CLAUDE.md's hard lines
+WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator|" + "|".join(HARD_WAITS))
 BOX = re.compile(r"^- \[[ x]\] (.*(?:\n[ \t]+\S.*)*)", re.MULTILINE)  #: a box, wrapped lines too
 #: a lane book's item at any depth, its wrapped lines (never a nested box's) read with it
 ITEM = re.compile(r"^([ \t]*)- \[([ x])\] (.*(?:\n[ \t]+(?!- \[)\S.*)*)", re.MULTILINE)
@@ -219,6 +221,12 @@ def test_the_books_notes_can_be_handed_out() -> None:
     sit unworked with nobody told. Each note parses, each id is unique, and each `after`
     names an id in the plan."""
     notes = _notes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    alone = [
+        n["id"][0]
+        for n in notes
+        if ("operator" in (on := n.get("waits", []))) != any(w in HARD_WAITS for w in on)
+    ]
+    assert not alone, f"a box waits on the operator only beside a hard line, {HARD_WAITS}: {alone}"
     ids = [n["id"][0] for n in notes]
     twice = sorted({i for i in ids if ids.count(i) > 1})
     assert not twice, f"two boxes share the ids {twice}"
@@ -443,25 +451,25 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
 def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
     """ONLY THE BOTTLENECK GETS WORK (his Thu 10 Dec ruling, Theory of Constraints). Every open box
     of a lane's book serves FIRST-LIGHT or the A-GATE, `outcome: fl` or `outcome: ag`, so no card
-    is written for activity (failure pattern 3). A box not on main also names `evidence:`, why it
-    exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his words
-    by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>). No reason, no
-    card: the machine never writes its own supply."""
+    is written for activity (failure pattern 3). Every open box, old or new, also names `evidence:`,
+    why it exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his
+    words by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>); seven
+    older MONEY boxes passed with none while only new ones were asked (4-week review, 10 Dec). Its
+    id starts with its book's lane. No reason, no card: the machine never writes its own supply."""
     plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    base = _git("merge-base", "HEAD", "origin/main").strip()
-    old = {n["id"][0] for n in _notes(_git("show", f"{base}:docs/PLAN.md"))}
-    aimless, unproved = [], []
+    aimless, unproved, astray = [], [], []
     for lane, boxes in _open_work(plan).items():
         for text in boxes:
             fields = _box_fields(text)
             name = f"{lane}: {(fields.get('id') or [text[:60]])[0]}"
+            if not (fields.get("id") or [""])[0].startswith(f"{lane}-"):
+                astray.append(name)
             if fields.get("outcome", []) not in [[o] for o in OUTCOMES]:
                 aimless.append(name)
-            elif (fields.get("id") or [""])[0] not in old and not any(
-                EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])
-            ):
+            elif not any(EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])):
                 unproved.append(name)
     assert not aimless, f"open boxes serving neither FIRST-LIGHT nor the A-GATE: {aimless}"
     assert (
         not unproved
-    ), f"new boxes whose `evidence:` names no requirement, words or record: {unproved}"
+    ), f"open boxes whose `evidence:` names no requirement, words or record: {unproved}"
+    assert not astray, f"open boxes whose id does not start with their book's lane: {astray}"

@@ -21,13 +21,13 @@ PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, one session e
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
 returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
-runner once a day in one batch, hands over at 70% and ends. **A card names why it exists:** a requirement the next
+runner in one batch, hands over at 70% and ends. **A card names why it exists:** a requirement the next
 step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
 did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
-`evidence:`; the runner writes none; the open-box ceiling stands within two of the open count
+`evidence:`; the runner's code writes none (a card-writer session it starts, `drive_cardsupply`, is bound alike); the open-box ceiling stands within two of the open count
 (`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 10 Dec): the week from
-Thursday 13:00 rises evenly to eighty per cent by Monday 08:00, then evenly to 97% at the reset; above that line
-no session starts (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
+Thursday 13:00 rises evenly to eighty per cent by Monday 08:00, then to 97% at the reset; the line is said, never a stop
+(his 'indicative'): only 97% stops a start (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
 
 ## A lane session
 
@@ -56,13 +56,13 @@ push, a force-push, a red merge and a stale branch; each was driven to prove it.
 
 **A guard** (`BUDGET.json`, `manifest.toml`, `manifest/`, `tests/guards/`, `check.py`, `.github/`) may
 be tightened like any change. Loosening one is his alone: it waits for his words in chat,
-quoted in `docs/DECISIONS.md` before the commit; without them the answer is no.
+quoted in `docs/DECISIONS.md` in the same change (`test_a_budget_limit_rises_only_beside_his_quoted_words`).
 
 ## The operator, and his hard lines
 
 He is not an engineer and does not read code or diffs. Write to him in plain English,
 business behaviour and risk, numbers that prove the claim. Whatever a rule, a guard or his
-ruling settles is decided, not asked: say which rule. **His alone, default no:** going
+ruling settles is decided, not asked (`test_a_wait_on_him_names_his_hard_line`). **His alone, default no:** going
 live, credentials, spending money, deleting data, loosening a guard. All of it is paper.
 
 ## External systems

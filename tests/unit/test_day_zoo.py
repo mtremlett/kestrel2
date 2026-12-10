@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, day, day_zoo, intraday, restop
+from desk import book, day, day_zoo, halt, intraday, restop
 from desk.broker import Pretend
 from desk.lines import Line
 from desk.orders import ZOO_DAY, Order, Settings
@@ -62,6 +62,49 @@ def test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share(
         ([("20251111-zoo_out-A", 1)], {"A": 10}, ((("A", 10),), ())),
         ([], {"A": 11}, ((("A", 10),), (("A", 1),))),
     ]
+
+
+def test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_own_shares_and_the_book_the_brokers(  # noqa: E501  # the card's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """VHYG, 7 Dec: the desk holds 24 under its stop, the zoo 1 under its own; the zoo's sale
+    cancels only the zoo's stop, the desk's 24 keep theirs, and the book names no line."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_out": _Out})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
+    broker, sent = Pretend(BARS, {}), list[book.Sent]()
+    broker.open(MON)
+    for oid, shares, room in (("desk", 24, Settings(Decimal(10_000))), ("zoo_out", 1, ZOO_DAY)):
+        order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
+        assert book.send(tmp_path, broker, order, room).filled == shares
+    broker.open(TUE)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent)
+    assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_out-A", 1)]
+    assert (book.positions(tmp_path), broker.sides()) == ({"A": 24}, ((("A", 24),), ()))
+    assert book.reconcile(tmp_path, broker) == ()
+
+
+def test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zoo's A is short one share (two sales of one bought, 8 Dec): whatever its rules say,
+    buy or sell, A gets no order and is named once, and the zoo's B buy still goes."""
+    other = Line("B", "LSE", "GBP", 1)
+    bars = {**BARS, other: BARS[LINE]}
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In, "zoo_out": _Out})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE, other))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE, other))
+    rows = [("X1", 1), ("X2", -1), ("X3", -1)]
+    ledger = "".join(f"{x},20251110-zoo_out-A,A,{q},50,2025-11-10\n" for x, q in rows)
+    (tmp_path / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + ledger, "utf-8")
+    broker, sent = Pretend(bars, {}), list[book.Sent]()
+    broker.open(TUE)
+    rates, live = {"GBP": Decimal(1)}, {"A": P, "B": P}
+    priced = day._priced(tmp_path, [LINE, other], {"A": LINE, "B": other}, rates, TUE, bars, live)
+    day_zoo._zoo(tmp_path, broker, TUE, None, priced, bars, rates, sent)
+    assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
+    assert (set(day.short(tmp_path)), broker.sides()) == ({"A"}, ((), (("B", 1),)))
+    assert halt.listed(tmp_path, TUE).count(": A.") == 1, "named once, on the list"
 
 
 def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(

@@ -794,3 +794,7 @@ The keeper keeps no record of a failed round. Options: (A) the hover asks the Ga
 ### 2026-12-09 — the lifecycle watch is a pure alert function (DATA, data-lifecycle)
 
 `desk/lifecycle.py`: a Notice (symbol, kind, day, source) on a held or researched line is one alert; others raise nothing. Options: (A) pure function over notices handed in (chosen: a vendor feed of notices is a boundary and a later box); (B) fetch issuer notices now (no free source named, refused). His standing "always go with recommended". data-quality-broker-silence stays held: it needs FAILURE_PATTERNS.md, outside the claim; the coordinator writes the pattern-15 twin line first.
+
+### 2026-12-10 — a studied line's stale daily bars are one done line, never a miss (DATA, data-keeper-studied-stale-named)
+
+Red record: 93 of 101 keeper runs failed on `MISSED: stale: AI3` alone (pattern 20, one line never stops the step). Options: (A) a traded line's stale bars stay a MISSED and a studied or watched line's become the done line `stale, not traded: <line>: daily bars end ...`, exit 0 (chosen: money lines keep their alarm, the hover still judges the cells); (B) drop the check for studied lines (refused: the gap would go unnamed). DECISIONS.md is outside the claim, so the options live here. His standing "always go with recommended". Check: `test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper`; a traded line's staleness stays pinned by `test_a_trading_day_is_kept...`'s three stale misses.

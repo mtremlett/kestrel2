@@ -31,6 +31,7 @@ import subprocess
 from collections import Counter
 from collections.abc import Callable, Sized
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_DIRS = ("desk", "lab")
@@ -576,3 +577,34 @@ def test_the_big_documents_stay_under_their_byte_ceilings_and_the_ceilings_only_
     was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_bytes_per_doc", caps)
     risen = {doc: (was[doc], cap) for doc, cap in caps.items() if doc in was and cap > was[doc]}
     assert not risen, f"byte ceilings rose against main (main, now): {risen}: they only fall"
+
+
+def _numbers(value: Any, path: str = "") -> dict[str, float]:
+    """Every number in BUDGET.json by its key path (`slots_per_lane:money`); text and flags none."""
+    if isinstance(value, dict):
+        return {k: n for key, v in value.items() for k, n in _numbers(v, f"{path}:{key}").items()}
+    number = isinstance(value, int | float) and not isinstance(value, bool)
+    return {path.lstrip(":"): float(value)} if number else {}
+
+
+def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
+    """LOOSENING IS HIS ALONE (CLAUDE.md), and a sentence did not hold it: lab/'s ceiling rose nine
+    times from 15 Nov and the lanes' sessions went from one to three and back in a day (4-week
+    review, 10 Dec, R26). A number in BUDGET.json that stands higher than on main is a loosening:
+    the same change adds a line to docs/DECISIONS.md that names its key and quotes his words
+    ("His words ..."). A number that falls, or a new key, needs nothing."""
+    now = _numbers(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8")))
+    was = _numbers(json.loads(_git("show", f"{_base()}:BUDGET.json")))
+    risen = sorted(k for k, n in now.items() if k in was and n > was[k])
+    before = set(_git("show", f"{_base()}:docs/DECISIONS.md").splitlines())
+    added = [
+        line
+        for line in (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8").splitlines()
+        if line not in before and "His words" in line
+    ]
+    unquoted = [k for k in risen if not any(k.rsplit(":", 1)[-1] in line for line in added)]
+    assert not unquoted, (
+        f"BUDGET.json limits rose against main with no quote of his: {unquoted}. Loosening is "
+        "his alone: add to docs/DECISIONS.md, in this change, a line 'His words, <date>: \"...\"' "
+        "that names the key, or put the number back"
+    )

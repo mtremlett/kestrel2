@@ -189,14 +189,25 @@ def minute_round(
 
 
 def polled_round(
-    hot: Path, lines: Sequence[Line], now: datetime, ask: Minutes, minutes: int, rate: int
+    hot: Path,
+    lines: Sequence[Line],
+    now: datetime,
+    ask: Minutes,
+    minutes: int,
+    rate: int,
+    settled: timedelta,
 ) -> tuple[str, int, int]:
     """One polled round of the `minutes` interval: the next `rate` lines of its rota, those in
-    session, asked once each for their one-minute bars; the words, the requests made and the
-    pacing refusals among them, which the keeper feeds to keeper.pace for the next rate."""
+    session or closed within `settled` (so a blip's last minutes are filled), asked once each for
+    their one-minute bars; the words, the requests made and the pacing refusals among them,
+    which the keeper feeds to keeper.pace for the next rate."""
     slot = int(now.timestamp()) // (60 * minutes)
     rota = [lines[(slot * rate + k) % len(lines)] for k in range(min(rate, len(lines)))]
-    mine = [line for line in rota if venues.open_at(line.venue, now)]
+    mine = [
+        line
+        for line in rota
+        if venues.open_at(line.venue, now) or venues.open_at(line.venue, now - settled)
+    ]
     stale, _ = _asked(hot, mine, now, ask)
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (

@@ -36,6 +36,17 @@ def test_a_late_missing_or_out_of_line_line_is_parked_and_comes_back(tmp_path: P
     assert keeper.delays(hot, LINES, later) == {"A": 3, "B": 3, "C": 3}
 
 
+def test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late(
+    tmp_path: Path,
+) -> None:
+    hot, (recent, old, _, _) = tmp_path / keeper.HOT, LINES
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(recent, [_bar(20, 100), _bar(15, 100)])  # the newest started 15, ended 10 ago
+        kept.five(old, [_bar(30, 100), _bar(25, 100)])  # the newest ended 20 minutes ago
+    assert set(keeper.parked_live(hot, [recent, old], NOW)) == {"B"}
+    assert keeper.delays(hot, [recent, old], NOW) == {"A": 10}
+
+
 def test_a_line_staler_than_a_session_is_a_miss_and_each_call_leaves_a_dated_receipt(
     tmp_path: Path,
 ) -> None:

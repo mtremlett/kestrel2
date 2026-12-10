@@ -14,6 +14,8 @@ import pytest
 from test_reports import LISTED, OURS
 
 from desk import paper, placing
+from desk import placing_parts as parts
+from desk.broker import Disconnected
 from desk.lines import LINES
 from desk.listing import Listing
 
@@ -89,3 +91,29 @@ def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_
     ):
         patch.setattr(paper, "dial", monkeypatch_dial)
         paper.trades(aapl, "265598", "SMART", 1)
+
+
+@pytest.mark.parametrize("wire", [b"\x00\x00", b"\x00\x00\x00\x09abc"])
+def test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault(wire: bytes) -> None:
+    """A wire ending inside a message's length or its body is a broken link."""
+    with pytest.raises(Disconnected, match="hung up"):
+        paper.receive(io.BytesIO(wire))
+
+
+@pytest.mark.parametrize("code", ["1101", "1102", "2157"])
+def test_a_sec_def_farm_broken_before_any_send_ends_no_step(
+    code: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Back-news before anything is sent is read past; once requests are out, Disconnected."""
+    news = ("4", "2", "-1", code, "link restored", "")
+    said = [("176", "t"), ("15", "1", "DU0000001"), news, ("9", "1", "41"), news]
+    wire = io.BytesIO(b"".join(paper.message(*m) for m in said))
+    assert paper.start(wire, lambda _: None, paper.Door(paper.DESK)) == 41
+    assert f"{code}: link restored" in capsys.readouterr().err
+    again = io.BytesIO(
+        b"".join(paper.message(*m) for m in [*said[:4], news, ("62", "1"), ("53", "1")])
+    )
+    with pytest.raises(Disconnected, match=code):
+        paper.converse(again, lambda _: None)
+    with pytest.raises(Disconnected, match=code):
+        next(parts.told(wire, ("41",), paper.Door(paper.DESK)))

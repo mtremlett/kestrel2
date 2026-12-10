@@ -85,8 +85,12 @@ UNASKED = "-1"  #: the number a fill carries when no question of the desk's aske
 FEEDS = frozenset({"2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"})
 #: News that the gateway's own link broke or came back (1100, 1101, 1102, 2110, 2157): what it did
 #: with an order sent just before is unknown, so it is Disconnected, never a plain error (that
-#: turns the kill switch on).
+#: turns the kill switch on), unless the link is back (LINK_BACK) and nothing was sent yet.
 LINK = frozenset({"1100", "1101", "1102", "2110", "2157"})
+#: The link news that leaves nothing unknown when nothing of this connection was sent: the link
+#: came back (1101, 1102), or one lookup service broke (2157, news of no order). The rest (the
+#: link is down) is Disconnected at any moment.
+LINK_BACK = frozenset({"1101", "1102", "2157"})
 CANCELLED = "202"  #: its notice that an order was cancelled: news of an order, and no fault
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one
@@ -202,26 +206,31 @@ def receive(wire: BinaryIO) -> list[str]:
     size = struct.unpack(">I", head)[0] if len(head) == 4 else 0
     body = wire.read(size)
     if len(head) < 4 or len(body) < size:
-        raise ConnectionError("the gateway hung up before its answer was whole")
+        raise Disconnected("the gateway hung up before its answer was whole")
     fields = body.decode().split("\0")[:-1]
     if not fields:
         raise ValueError("a message from the gateway cut short: it names no kind")
     return fields
 
 
-def other(fields: list[str]) -> str:
+def other(fields: list[str], sent: bool = True) -> str:
     """A message that answers no question of the desk's, and its kind: every account it
     names must be a paper one, its news may be of the price feeds only, and a kind the desk
     does not know is refused. What the gateway tells unasked of an order as it changes (the
     order, its state, that it was cancelled, a fill under no question's number, the fill's
     fee) is passed over: a reading that asks for orders takes it as its answer, and no other
-    needs it."""
+    needs it. News that the link is back (LINK_BACK) read before this connection has sent an order
+    (sent False) leaves no order unknown: it is written to stderr and the reading goes on."""
     kind = fields[0]
     if len(fields) < {ACCOUNTS: 3, NEWS: 5}.get(kind, 1):
         raise ValueError(f"a message from the gateway cut short: {fields}")
     if kind == ACCOUNTS:
         for code in fields[2].split(","):
             only(code)
+    elif kind == NEWS and fields[3] in LINK_BACK and not sent:
+        sys.stderr.write(
+            f"the gateway says {fields[3]}: {fields[4]}; nothing was sent, reading on\n"
+        )
     elif kind == NEWS and fields[3] in LINK:
         raise Disconnected(f"the gateway says {fields[3]}: {fields[4]}")
     elif kind == NEWS and fields[3] != CANCELLED and fields[3] not in FEEDS:
@@ -278,7 +287,7 @@ def start(wire: BinaryIO, send: Send, door: Door | None = None) -> int:
     told: dict[str, list[str]] = {}
     while not {ACCOUNTS, READY} <= told.keys():
         fields = receive(wire)
-        told[other(fields)] = fields
+        told[other(fields, sent=False)] = fields
     ready = told[READY]
     if len(ready) != 3 or not (ready[2].isascii() and ready[2].isdigit()):
         raise ValueError(f"the gateway is ready with no number for the next order: {ready}")
