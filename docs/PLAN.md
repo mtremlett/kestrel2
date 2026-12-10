@@ -1964,7 +1964,7 @@ his PC with the desk's own client id (222), never 4001.
       fixed, because that file is another open card's). Gate, written first: a pre-flight whose root holds an old pound.log line "IBKR 1.25"
       says "the pound: a dollar is £0.800000, kept for the day from the price store" and never the log's words. Model: haiku.
       {id: paper-preflight-pound-from-store; outcome: fl; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_writes}
-- [ ] **A gateway that hangs up mid-answer is a broken link, never a fault that pulls the kill switch** (R-MONEY-75, second half;
+- [x] **A gateway that hangs up mid-answer is a broken link, never a fault that pulls the kill switch** (R-MONEY-75, second half;
       pattern 23, the order the broker may hold): `paper.receive` raises a plain ConnectionError "the gateway hung up before its answer
       was whole", which `book.send`'s catch-all reads as an unknown fault and turns the kill switch on, while link news (`paper.LINK`)
       already raises `broker.Disconnected` and keeps the order's note for the next step. A message cut short by the gateway hanging
@@ -3220,7 +3220,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The Calibration line says when the first rung passes noise outside its stated band** (card writer, Thu 10 Dec 06:xx; R-MONEY-43, the deep run's Calibration line; pattern 10, a check that prints nothing either way; canon A4 one home per number): `python -m lab.calibration` prints each rung's pass rate on noise and always exits 0. A first rung broken into passing noise twice as often would print a number nobody judges. The stated rate (`luck.tail(T_PASS, MIN_TRADES - 1)`) and its band (`rung.noise_band`) live only in `tests/unit/test_lab_calibration.py`, so `noise_band` has no product caller.
       Gate, written first: with the worlds' first rung planted to pass every world, the line marks the first rung `OUT` with its band and `main` returns 1. On real noise at 200 worlds there is no `OUT` and `main` returns 0. The stated rate has one home, `calibration.STATED`, which the test imports. `test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_them_all` stays green. Model: sonnet.
       {id: rungs-calibration-band; outcome: ag; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate}
-- [ ] **The A-GATE's count reads only rules a blind review has cleared** (R-RUNNER-40: every table is PRE-REVIEW until the
+- [x] **The A-GATE's count reads only rules a blind review has cleared** (R-RUNNER-40: every table is PRE-REVIEW until the
       blind review is clean; the A-GATE reads 0 of 3, `python -m lab.feasibility EPON`, 10 Dec): `lab/verdict_parts.py` writes
       `STATUS = "PRE-REVIEW"` into every table as a constant and nothing anywhere records a review, so no table can leave
       PRE-REVIEW, while `feasibility.main` counts every rule with a cell that `verdict.goes` in `<tag>.jsonl` whether reviewed or
