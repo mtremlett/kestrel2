@@ -2052,7 +2052,7 @@ his PC with the desk's own client id (222), never 4001.
       found one now over is named ended. Gate, written first: with the rehearsal's own order listed "Cancelled" and a found order now
       "Cancelled" at its old level, `changes` names only the found one, as ended; a working own order is still named. Model: sonnet.
       {id: paper-rehearsal-ended-orders; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_calls_an_order_the_broker_ended_never_still_working}
-- [ ] **A count the broker gives as no number is named as an answer the desk does not read, never a bare int() error** (pattern 15,
+- [x] **A count the broker gives as no number is named as an answer the desk does not read, never a bare int() error** (pattern 15,
       the broker the pretend never met, names desk/listing.py; pattern 10; canon A2 validate once at the boundary): `_listing` and
       `_named` take `int(fields[30])`, and `_steps` `int(fields[2])`, before any shape check, so an answer whose count is not a number
       raises Python's "invalid literal for int()" naming neither the answer nor the line, while every other odd shape says SHAPE with
@@ -2060,7 +2060,7 @@ his PC with the desk's own client id (222), never 4001.
       first: a contract answer with "x" at its count field, and a price-steps answer with "x" for its count, each raise matching
       "shape the desk does not read"; IITU's real answer still lists. Model: haiku.
       {id: paper-listing-count-not-number; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_count_the_broker_gives_as_no_number_is_refused_as_a_shape_never_a_bare_int}
-- [ ] **An email port no server can have is refused when the door is made, never at the first send** (OPS-03; R-PAPER-28; canon A2
+- [x] **An email port no server can have is refused when the door is made, never at the first send** (OPS-03; R-PAPER-28; canon A2
       validate once on entry; pattern 10): `messenger_parts.smtp` judges `SMTP_PORT` only by `isdigit`, so "0" or "70000" makes a door
       that fails only when Telegram is already down and the email is his last word (70000 is not refused by the socket: it is dialled
       and times out). A port outside 1 to 65535 is the same named ValueError as a port that is no number; 587 and 465 make a door as
