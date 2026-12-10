@@ -1943,6 +1943,36 @@ his PC with the desk's own client id (222), never 4001.
       a line with two stops, or none held, keeps its words. Gate, written first: one stop in PendingCancel for 5 held shares raises a
       ValueError naming its reference and "PendingCancel"; one resting stop still moves to the floored level. Model: haiku.
       {id: paper-restop-unmovable-named; files: desk/placing_parts.py, tests/unit/test_placing_parts.py; check: tests/unit/test_placing_parts.py::test_a_lone_stop_not_resting_is_refused_naming_its_reference_and_state}
+- [ ] **Go flat names a held line whose market is shut, never passes it in silence** (R-RUNNER-162; pattern 10, the silent failure;
+      pattern 20 names desk/goflat.py): `goflat.step` sells only lines whose venue `venues.open_at` now, so under go flat a line
+      held on a shut market (a London line at 17:00 UTC) gets no word while he is told the desk goes flat. Each such line is named
+      with its shares and its market as he is told it (`running_notes.VENUES`), "sold at its next open", and no order is sent; a line
+      on an open venue is still sold. Gate, written first: under go flat at 17:00 UTC on a Thursday, a held London line is named with
+      its shares and "London" and nothing is sent for it, and a held US line is still sold. Model: sonnet.
+      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
+- [ ] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
+      canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
+      mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
+      in silence and one cut before its moment raises `fromisoformat(None)`'s TypeError, naming neither order_times.csv nor the row,
+      and `lab/slippage.py`'s read fails with it. A row not four fields wide is a ValueError naming the record's path and row number;
+      a whole record reads as today. Gate, written first: a record whose third row holds two fields (an order id and "fill") makes
+      `first_fills` raise naming order_times.csv and row 3, and a whole record still gives each order's first fill. Model: haiku.
+      {id: paper-times-short-row-named; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_a_times_row_cut_short_is_named_by_its_file_and_row}
+- [ ] **A drills log the backup cannot read is named by its path, never a bare IndexError** (DQ-05, DQ-09; pattern 10; canon A2 validate
+      once at the file boundary; pattern 19 names desk/records_kept.py): `records_kept.drill_due` takes `read_text().split()[-1]` of
+      drills.log, so an empty log raises IndexError and a last line with no stamp raises strptime's ValueError, neither naming the
+      file, and the backup's `__main__` catches neither, so every nightly backup ends in a traceback. A log whose last line holds no
+      stamp is one ValueError naming drills.log's path; a whole log reads as today. Gate, written first: with an empty drills.log,
+      `drill_due` raises a ValueError naming that path; after a real drill, it still answers by the 92 days. Model: haiku.
+      {id: paper-drill-log-unreadable-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drills_log_with_no_moment_is_refused_naming_its_path}
+- [ ] **The rehearsal never calls an order the broker has ended still working** (pattern 20, a gate that can never open; pattern 8,
+      one home for an ended state, `placing_parts.OVER`): `paper.Resting` lists refused, cancelled and filled orders too, yet
+      `command_parts.Found.changes` reads every listed order of the rehearsal's as "still working" and judges a found one only by its
+      level, so an order the rehearsal itself cancelled, still listed Cancelled, turns a clean rehearsal NO-GO, and a found order now
+      Cancelled at its level goes unnamed. An order whose state is in `OVER` is not working: the rehearsal's own is not named, and a
+      found one now over is named ended. Gate, written first: with the rehearsal's own order listed "Cancelled" and a found order now
+      "Cancelled" at its old level, `changes` names only the found one, as ended; a working own order is still named. Model: sonnet.
+      {id: paper-rehearsal-ended-orders; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_calls_an_order_the_broker_ended_never_still_working}
 
 ## Phase 4 — the ladder
 
