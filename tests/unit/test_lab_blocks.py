@@ -212,20 +212,31 @@ def test_the_lab_takes_only_its_score_from_the_retiring_clenow_desk_module() -> 
     }
 
 
-def test_no_two_rungs_functions_share_one_body() -> None:
-    """The copies merged once: the box blocks, hand choice, intraday, scalping and promotion
-    call or inherit the one body, the box's from the money lane's breakouts (ten syntax nodes
-    or more, docstring aside)."""
+def _no_shared_body(*paths: Path) -> None:
+    """No two functions across `paths` share one body of ten syntax nodes or more."""
     seen: dict[str, str] = {}
-    names = ("block_box", "hand_choice", "intraday", "scalping", "promotion")
-    for p in (Path("desk/eponymous_breakouts.py"), *(Path(f"lab/{n}.py") for n in names)):
+    for p in paths:
         for fn in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             if not isinstance(fn, ast.FunctionDef):
                 continue
             body = fn.body[1:] if ast.get_docstring(fn) else fn.body
             if sum(1 for s in body for _ in ast.walk(s)) >= 10:
                 key = "".join(ast.dump(s, annotate_fields=False) for s in body)
-                assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name
+                at = f"{p}:{fn.lineno}:{fn.name}"
+                assert seen.setdefault(key, at) == at, at
+
+
+def test_no_two_rungs_functions_share_one_body() -> None:
+    """The copies merged once: the box blocks, hand choice, intraday, scalping and promotion
+    call or inherit the one body, the box's from the money lane's breakouts (ten syntax nodes
+    or more, docstring aside)."""
+    names = ("block_box", "hand_choice", "intraday", "scalping", "promotion")
+    _no_shared_body(Path("desk/eponymous_breakouts.py"), *(Path(f"lab/{n}.py") for n in names))
+
+
+def test_the_month_end_blocks_share_no_body() -> None:
+    """The four month-end blocks fire through one `see` that reads their side, by the rule above."""
+    _no_shared_body(Path("lab/block_months.py"))
 
 
 def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
