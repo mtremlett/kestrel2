@@ -1846,7 +1846,7 @@ his PC with the desk's own client id (222), never 4001.
       Re-cut (coordinator 508, 10 Dec 03:3x): it waits for money-bar-rounds-by-cap, which makes MONEY's test_bar_rounds.py count
       its rounds by `paper.MAX_ORDERS` (the test is MONEY's, as `desk/bar_rounds.py` is; 02:2x's widening was wrong), then lands.
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
-- [ ] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
+- [x] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
       03:5x; MONEY's money-short-buyback BLOCKED on it; canon B1, a short line must be flattenable): `desk/clearance.py:236`
       gives `book.positions` only the lines the desk holds long, so a line the ledger holds one share short is dropped before
       the compare (#4268 made the compare count a short line; nothing hands it one) and the check refuses the buy-back that
