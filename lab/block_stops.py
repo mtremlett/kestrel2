@@ -132,11 +132,13 @@ class AtrRatchet(_Walked):
 
 
 _PLACE = Decimal("0.0001")  #: the ATR fixed at the buy to a price's places: a decayed one is 0
-_BELOW = Param(Decimal, 0, 50)
-_ATRS = Param(Decimal, 0, 10)
+#: 0 is the support itself, or a ratchet that never steps: each still a question. A stop's width
+#: from the buying close is at least a tenth: 0 sells on the first flat close, asking nothing.
+_BELOW, _ATRS = Param(Decimal, 0, 50), Param(Decimal, 0, 10)
+_WIDE, _KS = Param(Decimal, Decimal("0.1"), 50), Param(Decimal, Decimal("0.1"), 10)
 #: His three stops by name, with their parameters' ranges, for `lab.blocks.BLOCKS`.
 WALKED_STOPS: Mapping[str, Spot] = {
-    "fixed_stop": Spot(Kind.STOP, FixedStop, {"pct": _BELOW}),
+    "fixed_stop": Spot(Kind.STOP, FixedStop, {"pct": _WIDE}),
     "support_trail": Spot(Kind.STOP, SupportTrail, {"n": DAYS_RANGE, "pct": _BELOW}),
-    "atr_ratchet": Spot(Kind.STOP, AtrRatchet, {"n": DAYS_RANGE, "k": _ATRS, "step": _ATRS}),
+    "atr_ratchet": Spot(Kind.STOP, AtrRatchet, {"n": DAYS_RANGE, "k": _KS, "step": _ATRS}),
 }
