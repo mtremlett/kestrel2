@@ -30,6 +30,7 @@ SHARP = (Decimal("0.05"), Decimal("0.01")) * 6
 CALM = (Decimal("0.05"), Decimal("-0.01")) * 6
 RULE = "breakout_20_10"
 NL = chr(10)
+UNRUN = basket.LadderRungs(())  #: the ladder handed no rung: each of `handed` unrun
 
 
 def _line_verdict(symbol: str, gains: tuple[Decimal, ...] = SHARP) -> Verdict:
@@ -50,7 +51,7 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     monkeypatch.setattr(verdict, "EASED", True)
     lines = [_line_verdict(s) for s in LINE_NAMES]
     assert {v.answer for v in lines} == {Answer.THIN}  #: none is judged alone: 12 of 30
-    row = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS)
+    row = basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)
     #: by hand: 36 gains, 18 of 0.05 and 18 of 0.01; mean 0.03, each 0.02 from it, so the
     #: sample variance is 36 * 0.0004 / 35, the standard error sqrt(0.0004 / 35), and
     #: t = 0.03 / sqrt(0.0004 / 35) = 0.03 * sqrt(87500) = 8.874: above 2 on 36 trades, PASS
@@ -65,8 +66,15 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert set(row["unrun"]) == {*basket.handed(), "retail"}
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {})  #: a market holding no bars: the retail rung FAULTs
-    sour = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, stale)
+    sour = basket.row(7, RULE, lines, 50, Answer.PASS, stale, UNRUN)
     assert sour["rungs"]["retail"][0] == sour["answer"] == "FAULT"  #: never a PASS beside it
+
+
+def test_a_baskets_row_is_never_made_without_the_rungs_the_ladder_ran() -> None:
+    """A row made with no word of the ladder's rungs is refused, never every rung quietly unrun."""
+    with pytest.raises(TypeError, match="ran"):
+        lines = [_line_verdict(s) for s in LINE_NAMES]
+        basket.row(7, RULE, lines, 50, Answer.PASS, None)  # type: ignore[call-arg]
 
 
 def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothing_back(
@@ -77,11 +85,12 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
     market = Against(LINES[0], (), {})  #: the retail rung's answer is planted below
     for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "INCUBATE", False)):
         monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
-        row = basket.row(7, RULE, calm, 50, Answer.PASS, market)
+        row = basket.row(7, RULE, calm, 50, Answer.PASS, market, UNRUN)
         assert (row["answer"], row["every"]) == (answer, every), retail
-    assert basket.row(7, RULE, calm, 50, Answer.FAIL)["answer"] == "FAIL"  #: stress, soft, failed
+    #: stress, soft, failed
+    assert basket.row(7, RULE, calm, 50, Answer.FAIL, None, UNRUN)["answer"] == "FAIL"
     doubted = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
-    row = basket.row(7, RULE, doubted, 50, Answer.PASS)  #: a deflated Sharpe of 0.89: graded
+    row = basket.row(7, RULE, doubted, 50, Answer.PASS, None, UNRUN)  #: a deflated Sharpe of 0.89
     assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "INCUBATE"  #: easing 6
 
 
@@ -92,9 +101,9 @@ def test_a_failing_basket_over_one_standard_error_is_incubate_listed_apart_and_n
     lines = [_line_verdict(s) for s in LINE_NAMES]
     failing = replace(lines[0], answer=Answer.FAIL, t=Decimal("1.5"))
     monkeypatch.setattr(rung, "verdict", lambda key, _: replace(failing, key=key))
-    row = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS)
+    row = basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)
     assert row["answer"] == "INCUBATE" and not verdict.goes(row)
-    assert basket.row(7, "breakout_20_10", lines, 50, Answer.FAIL)["answer"] == "FAIL"
+    assert basket.row(7, RULE, lines, 50, Answer.FAIL, None, UNRUN)["answer"] == "FAIL"
     table = verdict.write_table(tmp_path, "T", "Q?", [row], ["breakout_20_10"], 3, (1, 2))
     assert "## INCUBATE: paper only" in table.read_text(encoding="utf-8")
 
@@ -106,10 +115,10 @@ def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_mar
     against = basket.Against(YARDSTICK, bars, POUND)
     lines = [replace(_line_verdict(s), trades=()) for s in LINE_NAMES[:1]]
     monkeypatch.setattr(verdict, "EASED", False)
-    assert "retail" not in basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, against)["rungs"]
+    assert "retail" not in basket.row(7, RULE, lines, 50, Answer.PASS, against, UNRUN)["rungs"]
     monkeypatch.setattr(verdict, "EASED", True)
-    assert "retail" not in basket.row(7, "breakout_20_10", lines, 50, Answer.PASS)["rungs"]
-    row = basket.row(7, "breakout_20_10", lines, 50, Answer.PASS, against)
+    assert "retail" not in basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)["rungs"]
+    row = basket.row(7, RULE, lines, 50, Answer.PASS, against, UNRUN)
     assert row["rungs"]["retail"][0] == "FAULT"  #: no trade to set beside the market: inherited
 
 
