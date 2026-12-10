@@ -117,6 +117,23 @@ def test_a_times_row_cut_short_is_named_by_its_file_and_row(tmp_path: Path) -> N
         order_times.first_fills(tmp_path)
 
 
+@pytest.mark.parametrize("moment", ["2026-11-19T08:1", "2026-11-19T08:10:03"])
+def test_a_times_row_whose_moment_is_no_utc_moment_is_named_by_its_file_and_row(
+    tmp_path: Path, moment: str
+) -> None:
+    whole = (
+        "order_id,event,at,shares\n"
+        "a,sent,2026-11-19T08:10:00+00:00,\n"
+        "a,fill,2026-11-19T08:10:03+00:00,5\n"
+    )
+    path = tmp_path / order_times.TIMES
+    path.write_text(whole, encoding="utf-8")
+    assert order_times.first_fills(tmp_path) == {"a": T0 + timedelta(seconds=3)}
+    path.write_text(whole + f"b,fill,{moment},5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"order_times\.csv row 3"):
+        order_times.first_fills(tmp_path)
+
+
 def test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_one_named(
     tmp_path: Path,
 ) -> None:
