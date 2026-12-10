@@ -12,6 +12,7 @@ from pathlib import Path
 from desk import keeper
 from desk.lines import POUND as POUND
 from desk.paper import Account, Apart
+from desk.placing_parts import OVER
 
 POUND_LOG = "pound.log"  #: the log the preflight reads
 
@@ -56,7 +57,13 @@ class Found(Apart):
         for old in found.orders:
             if (new := listed.pop(old.broker_id, None)) is None:
                 words.append(f"a held line's order {old.ref} ({old.symbol}) was cancelled")
+            elif new.state in OVER:
+                words.append(f"a held line's order {old.ref} ({old.symbol}) has ended: {new.state}")
             elif new.level != old.level:
                 words.append(f"a held line's order {old.ref} ({old.symbol}) was moved")
-        words += [f"its own order {o.ref} ({o.symbol}) is still working" for o in listed.values()]
+        words += [
+            f"its own order {o.ref} ({o.symbol}) is still working"
+            for o in listed.values()
+            if o.state not in OVER
+        ]
         return words
