@@ -9,14 +9,15 @@ of every blocker with the signals it blocked. Sending what is said to him is the
 A HALT CALLED THROUGH `stop` also has the broker cancel every buy of the desk's still working
 (the stops resting stay); `call` alone cancels nothing. Its moments are its caller's word, so
 the day's verdict also reads what the send path did (stopped). One process at a time writes
-or reads these."""
+or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every halt in force."""
 
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable
+import sys
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from uuid import uuid4
@@ -31,6 +32,7 @@ COLUMNS = ("called", "why", "by", "may_lift", "lifted", "lifted_why", "lifted_by
 OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
 LISTED = ("order_id", "blocker", "filled", "reason")
+HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
 
 
 class Blocker(Enum):
@@ -153,12 +155,19 @@ def lift(root: Path, halt: Halt, at: datetime, why: str, by: str = OPERATOR) -> 
     unless it is his alone, with the reason. One that is not in force is an error."""
     if by != OPERATOR and (halt.his or by != halt.by):
         raise ValueError(f"{by!r} may not lift the halt {halt.since}: {OPERATOR} may")
-    record, lifted = list(kept(root)), replace(halt, lifted=(at, why, by))
-    if halt.lifted is not None or halt not in record:
-        raise ValueError(f"no halt {halt.since} is in force: none lifted at {at}, {why!r}")
-    record[record.index(halt)] = lifted
-    _keep(root / HALTS, COLUMNS, map(_row, record))
-    return lifted
+    return _lifted(root, {halt: replace(halt, lifted=(at, why, by))})[0]
+
+
+def _lifted(root: Path, lifts: dict[Halt, Halt]) -> tuple[Halt, ...]:
+    """Each halt lifted as it stands in force, all in one write, or none: one not in force is
+    an error, and nothing is written."""
+    record = kept(root)
+    for halt in lifts:
+        if halt.lifted is not None or halt not in record:
+            raise ValueError(f"no halt {halt.since} is in force: none of {len(lifts)} lifted")
+    if lifts:
+        _keep(root / HALTS, COLUMNS, (_row(lifts.get(halt, halt)) for halt in record))
+    return tuple(lifts.values())
 
 
 def kept(root: Path) -> tuple[Halt, ...]:
@@ -287,3 +296,42 @@ def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]
         part.replace(path)
     finally:
         part.unlink(missing_ok=True)
+
+
+def main(argv: Sequence[str], clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:
+    """HIS COMMAND (HALT_USAGE): `call` calls a halt that is his alone; `lift` lifts every halt
+    in force, whoever called it, in his words. It prints each halt's words and every halt still in
+    force. The records folder is named and holds the desk's, never made or guessed (pattern 27)."""
+    match list(argv):
+        case [folder, "call" | "lift" as verb, why] if why.strip() and _records(Path(folder)):
+            root, at = Path(folder), clock()
+            if verb == "call":
+                return _told(root, at, (call(root, at, why),))
+            mine = {h: replace(h, lifted=(max(at, h.at), why, OPERATOR)) for h in in_force(root)}
+            return _told(root, at, _lifted(root, mine))
+        case [_, "call" | "lift" as verb, why] if not why.strip():
+            raise SystemExit(f"halt {verb}: no reason given. {HALT_USAGE}")
+        case [folder, "call" | "lift", _]:
+            raise SystemExit(f"halt: {folder} holds no records of the desk's. {HALT_USAGE}")
+        case [_, verb, _]:
+            raise SystemExit(f"halt: no verb {verb!r}, only call or lift. {HALT_USAGE}")
+        case _:
+            raise SystemExit(HALT_USAGE)
+
+
+def _records(root: Path) -> bool:
+    """The desk's records folder: its record of halts, or its mornings' lists, are there."""
+    return (root / HALTS).is_file() or (root / BLOCKED).is_dir()
+
+
+def _told(root: Path, at: datetime, done: tuple[Halt, ...]) -> int:
+    """What his command did, in plain English, and every halt still in force there."""
+    still, said = in_force(root), [h.words((h.lifted or (at,))[0].date()) for h in done]
+    words = said or ["No halt was in force: none lifted."]
+    now = f"Halts in force now in {root}: {len(still)}{''.join(f'; {h.since}' for h in still)}."
+    sys.stdout.write("".join(f"{line}\n" for line in (*words, now)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
