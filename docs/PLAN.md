@@ -1816,6 +1816,40 @@ his PC with the desk's own client id (222), never 4001.
       written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
       listings and leaves the planted copy as it was. Model: sonnet.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
+- [ ] **The order-times record has one reader, `waits`, with no unused second reader beside it** (CANON A1.3 less code; R-PAPER-34):
+      `order_times.first_fills` has no caller in desk/ since `waits` (paper-order-waits-measured) reads the same record through
+      `_firsts`; only its own test asks it. It goes, and its case (an order's earliest of two fills is its moment) moves into the
+      waits test, coverage kept: a second, later fill never lengthens a wait. Gate, written first: the module keeps no
+      `first_fills`, and an order filled at 3 s and again at 9 s after it was sent waited 3 s. Model: haiku.
+      {id: paper-order-times-one-reader; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_the_times_record_has_one_reader_and_a_later_fill_never_lengthens_a_wait}
+- [ ] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
+      "errors say what failed, with which ids"): `running_notes.notes` unpacks `for at, what, words in rows[1:]`, and since notes are
+      appended (paper-running-notes-append, #4132) a step killed mid-write can leave a short last row; every later step's read then
+      fails with Python's "not enough values to unpack", naming neither running.csv nor the row. A row not three fields wide is a
+      ValueError naming the record's path and its row number; a record of whole rows reads exactly as today. Gate, written first: a
+      record whose third row holds two fields raises naming running.csv and row 3, and a whole record still reads every note. Model: sonnet.
+      {id: paper-notes-short-row-named; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_row_cut_short_is_named_by_its_file_and_row}
+- [ ] **Whether the desk has an email door is one rule, in the email door's own module** (R-PAPER-28 the email fallback; pattern 8):
+      the rule "no SMTP_ setting: no email door; any set: all five, a missing one refused by name" lives only inside `command._doors`,
+      so the supervisor's watcher, run outside the desk, cannot ask it and posts by Telegram alone. `messenger_parts` gains it beside
+      `smtp`, giving the door or None; `command._doors`' own copy goes in a later card (command.py is held by paper-stale-venue-own-lines).
+      Gate, written first: an environment with no SMTP_ setting gives no door, one with only SMTP_HOST is refused naming the four
+      missing, and one with all five gives the email door. Model: haiku.
+      {id: paper-email-door-one-rule; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_the_environment_gives_an_email_door_only_when_its_settings_are_set}
+- [ ] **A supervisor gone while his Telegram is down still reaches him by email** (OPS-03; R-PAPER-28; pattern 10): `watcher.main`
+      posts through `messenger.telegram(os.environ)` alone, while the desk's step puts the email door behind Telegram
+      (`messenger.with_mail`), so with the supervisor dead and Telegram refusing he hears nothing at all. The watcher's look posts
+      through `with_mail` whenever the environment gives an email door (paper-email-door-one-rule), and through Telegram alone when it
+      gives none. Gate, written first: with Telegram refusing and the door record at `messenger.DOWN` strikes, a look that finds the
+      supervisor gone past RESTART_GRACE emails its words once; with no SMTP_ setting the look is unchanged. Model: sonnet.
+      {id: paper-watcher-mails-gone; after: paper-email-door-one-rule; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_supervisor_gone_while_telegram_refuses_is_emailed}
+- [ ] **A restart gives a line back a kept stop only under the desk's own newest buy, never under an id made of nothing** (CANON A2,
+      no default that masks missing data; pattern 20's restart recovery): `running_parts.recover` looks the lost stop up as
+      `f"{newest.get(symbol)}-stop"`, so a held line with no buy of the desk's on the book is looked up as "None-stop", and finds
+      nothing only because no order is called None. A line with no desk buy has no kept stop to give back (`back` None), by its
+      absence from `newest`. Gate, written first: with the book's levels holding a level under "None-stop" and a held desk line with
+      no buy of the desk's and no resting stop, the restart sends no stop for it and says nothing of it. Model: haiku.
+      {id: paper-recover-no-none-stop; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_line_with_no_buy_of_the_desks_is_given_no_kept_stop_back_after_a_restart}
 
 ## Phase 4 — the ladder
 
