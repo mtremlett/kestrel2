@@ -1453,6 +1453,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       in percent, typed, oldest first. Data in, data out; no message, no file written. Gate, written first: a GATE-refused buy whose
       line rose from 10 to 11 is named with +10%, and a filled signal of the same day is never named. Model: sonnet.
       {id: money-missed-signals; files: desk/missed.py, tests/unit/test_missed.py, manifest/money.toml; check: tests/unit/test_missed.py::test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never}
+- [ ] **Each paper day lived again at the pretend broker gives the profit the engine expected** (Q1; re-cut of
+      money-expected-day, card writer 10 Dec: its claim lacked `manifest/money.toml`, so the new module could not be
+      registered before it was made, canon A4): `desk/expected.py`, registered first, copies the ledger's fills before
+      the day into a scratch root and runs `day.run` there against `Pretend` on the same bars, settings and rates. The
+      expected profit is that record's profit, with no second engine (B2). Gate, written first: a day whose real buy
+      filled above the pretend's fill expects more than its record, by that slip times the shares
+      {id: money-expected-registered; files: desk/expected.py, tests/unit/test_expected.py, manifest/money.toml; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
 
 ## Phase 3 — the money path, on paper
 
