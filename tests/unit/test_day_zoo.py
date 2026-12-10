@@ -123,7 +123,7 @@ def test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks(
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
 
 
-def test_a_zoo_holding_a_line_off_its_list_still_counts_in_its_pounds(
+def test_a_zoo_holding_of_a_line_off_the_zoos_list_still_counts_in_its_pounds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The zoo holds 99 A at 50 (4,950 pounds) and A has left zoo_lines: the next zoo buy, one B at
