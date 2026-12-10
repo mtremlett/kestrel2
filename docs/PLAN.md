@@ -1702,7 +1702,10 @@ his PC with the desk's own client id (222), never 4001.
       14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
       CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
       each with its close, leave STEP_MARGIN whole. Model: opus (money path).
-      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
+      Re-cut (coordinator 508, 10 Dec 02:2x; #4291 red on test_bar_rounds.py): the card claims that test, whose rounds counted the
+      old cap (its third round to 20); its rounds now step by `MAX_ORDERS` until all 20 are sent, the same assertion: every
+      order sent, no round over the cap (never weakened).
+      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
 - [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
       hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
       a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
