@@ -2111,6 +2111,28 @@ his PC with the desk's own client id (222), never 4001.
       record whose third row's moment is "2026-11-19T08:1", and one whose third row's is "2026-11-19T08:10:03" (no zone), each make
       `first_fills` raise matching "order_times.csv row 3"; a whole record still gives each order's first fill. Model: haiku.
       {id: paper-times-moment-named; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_a_times_row_whose_moment_is_no_utc_moment_is_named_by_its_file_and_row}
+- [ ] **A gateway that hangs up mid-answer is a broken link, never a fault that pulls the kill switch** (R-MONEY-75, second half;
+      pattern 23, the order the broker may hold): `paper.receive` raises a plain ConnectionError "the gateway hung up before its answer
+      was whole", which `book.send`'s catch-all reads as an unknown fault and turns the kill switch on, while link news (`paper.LINK`)
+      already raises `broker.Disconnected` and keeps the order's note for the next step. A message cut short by the gateway hanging
+      up is `Disconnected` (a ConnectionError, so every reader's "hung up" handling holds), its words unchanged. Gate, written first:
+      a wire that ends inside a message's body, and one that ends inside its length, each make `receive` raise `Disconnected` matching
+      "hung up". A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-hangup-is-disconnected; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault}
+- [ ] **The quarterly restore drill with no backup to restore names the folder it looked in, never a bare error** (DQ-09; pattern 10,
+      the silent failure; canon A4 errors name what failed): `records_kept.drill` takes `max(...)` of the second copy's folders, so with
+      none kept yet it raises "max() arg is an empty sequence", and with the folder missing a FileNotFoundError from `iterdir`, neither
+      saying a drill found nothing to restore. Either is one FileNotFoundError naming the second copy's folder ("no backup to drill in
+      <path>"); a kept copy still restores and is logged. Gate, written first: a drill whose second folder is empty, and one whose folder
+      does not exist, each raise FileNotFoundError matching the folder's name `kestrel2_backup`. Model: haiku.
+      {id: paper-drill-no-copy-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drill_with_no_backup_kept_names_the_folder_it_looked_in}
+- [ ] **Conformance's put-back names a held share it does not know, never a bare StopIteration** (pattern 10, the silent failure;
+      pattern 20, conformance met each odd input live): `conformance_parts._leave` finds each held symbol's line with a bare
+      `next(...)` over `known()`, so a share in the run's ledger whose line has left the lists (SPY and QQQ are to leave `LINES`,
+      R-PAPER-16) ends the put-back with an unexplained StopIteration and the account is left unchecked. It raises one ValueError
+      "the account is not as found: <symbol> <shares> held, a line the desk does not know"; known lines are still sold. Gate, written
+      first: a run's ledger holding 5 of an unknown symbol makes `_leave` raise ValueError naming the symbol and 5. Model: haiku.
+      {id: paper-putback-unknown-named; files: desk/conformance_parts.py, tests/unit/test_conformance_parts.py; check: tests/unit/test_conformance_parts.py::test_a_put_back_holding_a_line_the_desk_does_not_know_names_it}
 
 ## Phase 4 — the ladder
 
