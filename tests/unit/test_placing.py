@@ -270,7 +270,8 @@ def test_a_sale_the_broker_falls_silent_on_is_cancelled_and_never_left_working(
     # note of the order stays and the next start asks the broker what it did with it
     sent = _gateway(monkeypatch, [], BARE, MINE)
     with pytest.raises(Disconnected, match="hung up"):
-        broker.place(Sale(ID, AAPL, 10, DATED))
+        book._place(tmp_path, broker, Sale(ID, AAPL, 10, DATED), None)
+    assert (tmp_path / book.GOING).exists(), "the order may have arrived: its note stays"
     assert sent == [b"", ACCOUNT, _msg({2: "265598", 3: "AAPL", 11: "USD", 17: "10"})]
 
 
