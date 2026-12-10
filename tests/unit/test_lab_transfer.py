@@ -18,6 +18,7 @@ from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
 from lab import batch, cell, history_bars, ladder_parts, rulebook, rung, sweep, transfer
 from lab.rung import Answer, Verdict
+from lab.spec import Reads
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
 A, B, C = "VUSA", "ISF", "SPY"
@@ -223,13 +224,18 @@ def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
     assert score([name], BAE) == {name: "OSError: disk gone"}
 
 
+def test_the_study_holds_no_ratio_or_breadth_row() -> None:
+    held = {f.rule for f in transfer.families()}
+    assert not {n for n, s in rulebook.specs().items() if s.reads is not Reads.OWN} & held
+
+
 def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
     made = {f.rule: f for f in transfer.families() if f.rule in rulebook.specs() and f.grid}
-    one = made["zweig_breadth_thrust"]  #: a row with one setting
+    one = made["avwap_mean_revert_week"]  #: a row with one setting
     assert len(list(product(*one.grid))) == 3, "its published value and a step either side"
     for family in made.values():  # the grid's two ends and its published setting, each a variant
         settings = list(product(*family.grid))
         for setting in (settings[0], settings[len(settings) // 2], settings[-1]):
             assert rulebook.rule(family.named(setting)), family.named(setting)
     assert all(rulebook.rule(one.named(s)) for s in product(*one.grid))
-    assert one.named(next(iter(product(*one.grid)))).startswith("zweig_breadth_thrust[")
+    assert one.named(next(iter(product(*one.grid)))).startswith("avwap_mean_revert_week[")
