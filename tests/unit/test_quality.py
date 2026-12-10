@@ -612,7 +612,7 @@ def test_a_record_run_keeps_its_one_line_for_the_preflight(
         command._record(tmp_path, "quality.record")
 
 
-def test_the_monitor_watches_every_polled_line_and_the_record_run_the_traded_only(
+def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     studied = next(line for line in POLLED_LINES if line not in LINES)
