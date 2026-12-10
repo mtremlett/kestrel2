@@ -105,10 +105,9 @@ def _restored(line: Line, bars: Sequence[Bar]) -> tuple[Bar, ...]:
 
 def _behind(life: _Life, on: date) -> None:
     """Shares the desk did not buy are at the broker before the day: the seed's number of them,
-    on a line the desk does not hold (a sale beside its own shares takes the pretend broker's
-    stop down with it, desk/broker.py). The desk sells them, or names them."""
-    free = {line.symbol for line in life.market} - set(book.positions(life.desk))
-    symbol = life.rng.choice(sorted(free))
+    on any line the world has begun, the desk's own among them: a sale of them leaves the desk's
+    stop on its own shares, as IBKR does (R-MONEY-50). The desk sells them, or names them."""
+    symbol = life.rng.choice(life.begun(on)).symbol
     life.pretend.inject(symbol, life.rng.randint(1, 50))
     record = life.live(on)
     mine = [
