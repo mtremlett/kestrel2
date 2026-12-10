@@ -32,8 +32,9 @@ CALM = (100,) * 21  #: the market's daily closes up to the Tuesday before; a fal
 
 @pytest.fixture(autouse=True)
 def _tuesday(tmp_path: Path) -> None:
-    """The store holds the last bar of the session before the first: it ended calm."""
+    """The store holds the last bar of each market's session before the first: each ended calm."""
     _trade(tmp_path, YARDSTICK, {"16:25": 100}, date(2025, 11, 11))
+    _trade(tmp_path, SPY, {"20:55": 100}, date(2025, 11, 11))
 
 
 def _at(clock: str, day: date = WED) -> datetime:
@@ -45,11 +46,14 @@ def _flat(close: int | str) -> tuple[Decimal, Decimal, Decimal, Decimal, int]:
     return (Decimal(close),) * 4 + (1,)
 
 
-def _daily(day: date = WED, market: Sequence[int] = CALM) -> dict[Line, list[Bar]]:
-    """Each line's daily bars before a day, every close 100 but the market's own."""
+def _daily(
+    day: date = WED, market: Sequence[int] = CALM, us: bool = False
+) -> dict[Line, list[Bar]]:
+    """Each line's daily bars before a day, every close 100 but the markets' own; New York's
+    index line among them if us."""
     kept = {}
-    for line in (THIN, TRIPLE, YARDSTICK, ONE):
-        closes = market if line == YARDSTICK else CALM[1:]
+    for line in (THIN, TRIPLE, YARDSTICK, ONE, *([SPY] if us else [])):
+        closes = market if line in (YARDSTICK, SPY) else CALM[1:]
         days = venues.sessions(line.venue, day - timedelta(days=60), day)[-len(closes) - 1 : -1]
         kept[line] = [Bar(on, *_flat(c)) for on, c in zip(days, closes, strict=True)]
     return kept
@@ -191,15 +195,43 @@ def test_a_crash_the_desk_slept_through_is_halted_whenever_it_next_looks(
 def test_a_us_crash_read_after_london_shuts_halts_buying(tmp_path: Path) -> None:
     """London shut and New York trading, the S&P 500 there read at a crash halts all buying,
     and London's day, read to have ended clear before it fell, lifts nothing."""
-    root, post, daily = tmp_path / "desk", Mock(side_effect=count(1)), _daily()
+    root, post, daily = tmp_path / "desk", Mock(side_effect=count(1)), _daily(us=True)
     _trade(tmp_path, YARDSTICK, {"16:25": 100})  #: London ended the day clear
     _trade(tmp_path, SPY, {"15:00": 100, "17:55": 95})
     for clock in ("18:00", "18:05"):
-        watch.look(root, tmp_path / keeper.HOT, {**daily, SPY: daily[ONE]}, _at(clock), post)
+        watch.look(root, tmp_path / keeper.HOT, daily, _at(clock), post)
     (called,) = halt.in_force(root)
     assert (called.at, called.by, called.his) == (_at("18:00"), watch.WATCH, False)
     assert called.why.startswith("CRASH") and "SPY, on 2025-11-12, is" in called.why
     assert _names(tmp_path) == ["watch 2025-11-12 18:00 CRASH"], "lifted and called again"
+
+
+def test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear(tmp_path: Path) -> None:
+    """A halt New York's crash called is lifted only once New York, too, has ended a session
+    clear since: ends before it lift nothing, nor does New York's end unread, which is told."""
+    root, post = tmp_path / "desk", Mock(side_effect=count(1))
+
+    def look(clock: str, day: date) -> tuple[halt.Halt, ...]:
+        watch.look(root, tmp_path / keeper.HOT, _daily(day, us=True), _at(clock, day), post)
+        return halt.in_force(root)
+
+    _trade(tmp_path, YARDSTICK, {"16:25": 100})  #: London ended Wednesday clear
+    _trade(tmp_path, SPY, {"15:00": 100, "17:55": 95, "20:55": 95})  #: New York ended at its crash
+    _trade(tmp_path, YARDSTICK, {"08:25": 100, "16:25": 100}, THU)  #: and London Thursday clear
+    (called,) = look("18:00", WED)
+    _trade(tmp_path, SPY, {"17:55": 100})  #: its crash bar read again, recovered
+    assert look("18:05", WED) == (called,), "lifted mid-session by ends before the crash"
+    assert look("08:30", THU) == (called,), "lifted before New York ended a session clear"
+    assert look("21:30", THU) == (called,), "lifted on New York's end unread"
+    _trade(tmp_path, SPY, {"20:55": 100}, THU)  #: New York ended Thursday clear
+    assert look("21:35", THU) == ()
+    (lifted,) = halt.kept(root)
+    assert lifted.lifted is not None and lifted.lifted[::2] == (_at("21:00", THU), watch.WATCH)
+    assert _names(tmp_path) == [
+        "watch 2025-11-12 18:00 CRASH",
+        "watch 2025-11-13 SPY end unread",  #: he is told why it stays, once
+        "watch 2025-11-12 18:00 lifted",
+    ]
 
 
 def test_the_watch_lifts_its_own_crash_halt_only_once_the_market_ends_a_day_clear(

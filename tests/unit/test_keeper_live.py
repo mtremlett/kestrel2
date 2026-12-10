@@ -12,9 +12,9 @@ from typing import BinaryIO
 
 import pytest
 
-from desk import bars, keeper, keeper_live, live, paper
+from desk import bars, keeper, keeper_live, listing, live, paper
 from desk.bars import Five, Source
-from desk.lines import TRADED, Line
+from desk.lines import POLLED_LINES, TRADED, Line
 from desk.listing import Listing
 from desk.spans import Timed
 
@@ -190,3 +190,22 @@ def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_i
     for line, price in zip(us, (10, 20), strict=True):
         kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
         assert [(b.start.minute, int(b.close)) for b in kept] == [(0, price)]
+
+
+def test_the_resident_stream_holds_every_polled_us_line_the_watched_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Out of session the stream is handed every US line the desk polls, MSFT among them."""
+    handed: list[Line] = []
+
+    def kept(_: Path, __: datetime, lines: list[Line], ___: object) -> dict[str, str]:
+        handed.extend(lines)
+        return {line.symbol: "no definition" for line in lines}
+
+    monkeypatch.setattr(listing, "kept", kept)
+    words = keeper_live.resident(
+        tmp_path, tmp_path / keeper.HOT, datetime(2026, 11, 15, tzinfo=UTC)
+    )
+    us = [line for line in POLLED_LINES if line.venue == "US"]
+    assert handed == us and "MSFT" in [line.symbol for line in handed]
+    assert words == f"stream: 0 of {len(us)} US lines held, 0 minutes kept"

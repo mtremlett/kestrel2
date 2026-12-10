@@ -124,6 +124,43 @@ def test_every_line_asked_has_its_daily_bars_kept_though_only_the_traded_are_rou
     assert "WWW" in pretend.asked and "WWW 5m" not in pretend.asked
 
 
+def test_the_keeper_names_a_studied_line_whose_daily_bars_are_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    studied = Line("WWW", "US", "USD", 1)
+
+    def daily(line: Line, day: date) -> tuple[Bar, ...]:
+        return _bars(line, day - timedelta(7) * (line == studied))  # its bars stop a week back
+
+    keeper.keep(
+        tmp_path,
+        _at(6),
+        LINES,
+        daily,
+        Archive().five,
+        lambda: 0.0,
+        daily,
+        (),
+        None,
+        Archive().past,
+        every=(*LINES, studied),
+    )
+    monkeypatch.setattr(keeper, "TRADED", LINES)
+    monkeypatch.setattr(keeper, "POLLED_LINES", (*LINES, studied))
+
+    def unreachable(address: str) -> bytes:
+        raise OSError(f"no route to {address[:13]}")
+
+    def no_gateway(_talk: object) -> object:
+        raise ConnectionRefusedError("no gateway in a test")
+
+    monkeypatch.setattr(archive, "_ask", unreachable)
+    monkeypatch.setattr(paper, "dial", no_gateway)
+    keeper.main(tmp_path, _at(9))
+    err = capsys.readouterr().err
+    assert err.count("MISSED: stale: ") == 1 and "MISSED: stale: WWW: daily bars end" in err
+
+
 def test_a_database_not_yet_written_is_stale(tmp_path: Path) -> None:
     Archive().keep(tmp_path, _at(6))
     assert keeper.saved(tmp_path, MON, [UK])[0][UK] == _bars(UK, MON)
@@ -320,6 +357,9 @@ def test_nothing_is_asked_on_a_day_no_venue_trades_nor_once_the_calls_time_is_sp
     assert keeper.saved(tmp_path, MON, LINES)[0][UK] == _bars(UK, MON)  # ready for Monday
     assert pretend.keep(tmp_path, _at(9, 5, SAT)) == ([], []) and pretend.asked == []
     monkeypatch.setattr(keeper, "TRADED", LINES)  # the command judges these lines
+    monkeypatch.setattr(
+        keeper, "POLLED_LINES", LINES
+    )  # and keeps and judges the daily bars of these
     assert keeper.main(tmp_path, _at(9, day=SAT)) == 0  # held: nothing is owed, nothing asked
     other, pretend.refuses = tmp_path / "other", {"AAA"}
     for minute in (0, 5, 10):  # a line refused at a weekend is asked again, as on any day

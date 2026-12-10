@@ -41,6 +41,18 @@ def running(root: Path) -> bool:
         return True
 
 
+def _noted(note: Path) -> datetime:
+    """The UTC moment a note holds; a note that is not one is a ValueError naming its path."""
+    text = note.read_text()  # bounded: one timestamp
+    try:
+        since = datetime.fromisoformat(text)
+    except ValueError as err:
+        raise ValueError(f"{note} holds {text!r}, no UTC moment: {err}") from err
+    if since.utcoffset() != timedelta(0):
+        raise ValueError(f"{note} holds {text!r}, no UTC moment: it has no zone")
+    return since
+
+
 def watched(root: Path, now: datetime, say: Callable[[str, str], object]) -> bool:
     """ONE LOOK. Given back: whether the supervisor is gone longer than a restart takes, in
     which case it is told (the hour is the message's name). A supervisor found running clears
@@ -53,7 +65,7 @@ def watched(root: Path, now: datetime, say: Callable[[str, str], object]) -> boo
         return False
     if not note.exists():
         note.write_text(now.isoformat())
-    since = datetime.fromisoformat(note.read_text())  # bounded: one timestamp
+    since = _noted(note)
     if now - since < RESTART_GRACE:
         return False
     say(f"supervisor {now:%Y-%m-%d %H}", GONE_TOLD.format(since))

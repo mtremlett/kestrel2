@@ -40,6 +40,7 @@ from desk import (
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.incidents.gateway_silent import STOP_SILENT
 from desk.incidents.one_line_orders import FAULTED, one_line_orders
+from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
 from desk.incidents.unbarred import UNBARRED
 from desk.incidents.unheld import UNHELD
 from desk.lines import NO_TAX, YARDSTICK, Line
@@ -244,6 +245,7 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "orders.gap_loss": simcity.STOPS,
         "orders.gapped": simcity.STOPS,
         "kill.pull": simcity.KILLED,
+        "kill.main": simcity.KILLED,
         "kill.Killed.words": simcity.KILLED,
         "orders.Charges.total": simcity.DAY,  #: a property is a part as a method is
         "book_fills.round_trips": simcity.TRIPS,
@@ -259,7 +261,10 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
     assert census["kill.pull"] == (simcity.KILLED,), "a part put down to a scenario not its own"
     #: every name a module of the path offers, and nothing kept to itself or only a wording
     assert {part for part in census if part.startswith("kill.")} == {
-        *("kill.pull", "kill.release", "kill.drill", "kill.drilled", "kill.Killed.words")
+        *(
+            f"kill.{name}"
+            for name in ("pull", "main", "release", "drill", "drilled", "Killed.words")
+        )
     }
     assert not [part for part in census if "._" in part or part.startswith("broker.Broker.")]
 
@@ -549,6 +554,10 @@ def test_scenarios_choose_only_lines_that_have_begun_so_a_late_line_halts_and_fa
 
 def test_the_nights_events_include_the_one_line_orders_incident() -> None:
     assert (FAULTED, one_line_orders) in {*simcity.EVENTS}
+
+
+def test_the_nights_events_include_the_one_line_stops_incident() -> None:
+    assert (STOPS_FAULTED, one_line_stops) in {*simcity.EVENTS}
 
 
 def test_the_nights_events_live_the_four_data_faults(

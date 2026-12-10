@@ -39,7 +39,7 @@ from lab import (
     verdict,
 )
 from lab.batch import Bars
-from lab.cell import Cell
+from lab.cell import Cell, code_version
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
 
@@ -119,7 +119,7 @@ def _line(
     try:
         for v in variants.variants(ranged):
             firsts[v.spec.name] = verdict.ready(Cell(v.spec.name, line, *window), own, pounds, ())
-    except (ValueError, OSError) as why:  # a line that waits on data or units is named, not hidden
+    except ladder.FAILED as why:  # a line that waits on data or units is named, not hidden
         return {"line": [line.symbol, line.venue], "plateau": False, "why": f"unjudged: {why}"}
     chosen = centre(spec, firsts)
     names = {v.setting: v.spec.name for v in variants.variants(ranged)}
@@ -143,8 +143,10 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
         rows.append({"rule": spec.name} | _line(spec, MASTER[symbol, venue], window, bars, pounds))
     plan = _plan(tag)  # the register holds the set's rows and its variants: the count they cost
     judged = trials.count(folder.parent / (plan.stem + ".trials.jsonl"), plan.question)
-    data = {"set": tag, "status": "PRE-REVIEW", "trials": judged, "rows": rows}
-    out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Judged against {judged} trials.", ""]
+    code = code_version(module="lab.chain")  # the code that made it: B5
+    data = {"set": tag, "status": "PRE-REVIEW", "code": code, "trials": judged, "rows": rows}
+    out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Made by code {code}.", ""]
+    out += [f"Judged against {judged} trials.", ""]
     out += ["| rule | line | centre | depth | note |", "|---|---|---|---|---|"]
     for r in rows:
         cols = [r["rule"], "{} ({})".format(*r["line"]), r.get("centre", "-")]
