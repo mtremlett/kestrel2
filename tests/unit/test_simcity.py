@@ -40,6 +40,7 @@ from desk import (
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.incidents.gateway_silent import STOP_SILENT
 from desk.incidents.one_line_orders import FAULTED, one_line_orders
+from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
 from desk.incidents.unbarred import UNBARRED
 from desk.incidents.unheld import UNHELD
 from desk.lines import NO_TAX, YARDSTICK, Line
@@ -553,6 +554,10 @@ def test_scenarios_choose_only_lines_that_have_begun_so_a_late_line_halts_and_fa
 
 def test_the_nights_events_include_the_one_line_orders_incident() -> None:
     assert (FAULTED, one_line_orders) in {*simcity.EVENTS}
+
+
+def test_the_nights_events_include_the_one_line_stops_incident() -> None:
+    assert (STOPS_FAULTED, one_line_stops) in {*simcity.EVENTS}
 
 
 def test_the_nights_events_live_the_four_data_faults(
