@@ -244,13 +244,12 @@ def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     """The command: the set run, then each rung any cell FAULTed on said on its own line with its
     share and reason; 1, and NOT PUBLISHED said, when over 1% of its cells FAULTed (L20) or the
     set's known answer is not reproduced from its bars (`ladder_table.known`).
-    The intraday and scalping sets keep no results file (their table is all), so none is read."""
+    Its file is its `plan` in `ladder_sets.SETS`; a set with none (its table is all) is unread."""
     from lab import ladder_sets
 
     code = ladder_sets.main(env, argv)
-    sets = {"": ladder_sets.EPON, "first": FIRST}
-    sets |= {"leveraged": ladder_sets.LEV, "variants": ladder_sets.VAR}
-    plan = sets.get(argv[0] if argv else "")
+    named = ladder_sets.SETS.get(argv[0] if argv else "")
+    plan = None if named is None else named.plan
     if plan is None:
         return code
     kept = Kept(Path(env["KESTREL2_DATA"]) / FOLDER / f"{plan.stem}.jsonl")
