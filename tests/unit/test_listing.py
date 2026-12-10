@@ -246,6 +246,16 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
         listing.kept(tmp_path, at, (IITU, AAPL))
 
 
+def test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path(tmp_path: Path) -> None:
+    at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
+    path = tmp_path / listing.KEPT / "2026-11-16.json"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"IITU": ')
+    with pytest.raises(ValueError, match="cannot read") as refused:
+        listing.kept(tmp_path, at, (IITU,))
+    assert str(path) in str(refused.value)
+
+
 def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
