@@ -56,6 +56,16 @@ def test_a_line_held_under_the_desks_own_stop_for_exactly_its_shares_is_no_diffe
         )
 
 
+def test_a_line_short_in_both_the_book_and_the_account_is_no_difference() -> None:
+    """9 Dec, MSTR -1: shares compare signed, both sides; short in the book alone still differs."""
+    short = replace(TEN, shares=Decimal(-1))
+    lines = (AAPL, IITU)
+    assert clearance.differences(Account((short,), ()), LISTED, {"AAPL": -1}, lines, DOOR) == ()
+    owner = {"AAPL": book.Side.DESK}
+    alone = clearance.differences(QUIET, LISTED, {"AAPL": -1}, lines, DOOR, owners=owner)
+    assert alone and HOLDS.format(0, -1) in alone[0]
+
+
 @pytest.mark.parametrize(
     ("orders", "held", "named"),
     [

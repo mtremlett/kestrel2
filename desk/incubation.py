@@ -51,8 +51,10 @@ def rules() -> dict[str, type[Rule]]:
 def handed(root: Path) -> tuple[Incubated, ...]:
     """THE INCUBATION'S PAPER SWITCH (B6: off by default): each line of the INCUBATE_ON file, a
     rule's name then its symbols, resolved through the desk's rule tables (rules); a name they
-    lack, one named twice or with no symbol is refused by name. No file: nothing is incubated."""
+    lack, one named twice or with no symbol, or a symbol no traded line has, is refused by name.
+    No file: nothing is incubated."""
     path, known, made = root / INCUBATE_ON, rules(), dict[str, Incubated]()
+    traded = {line.symbol for line in TRADED}
     if not path.exists():
         return ()
     text = path.read_text(encoding="utf-8")  # bounded: his hand-written list of a few rules
@@ -61,6 +63,10 @@ def handed(root: Path) -> tuple[Incubated, ...]:
             raise ValueError(f"{path}: {name!r} is no rule of the desk's")
         if name in made or not symbols:
             raise ValueError(f"{path}: {name!r} is named twice or with no symbol")
+        if stray := sorted(set(symbols) - traded):
+            raise ValueError(
+                f"{path}: {name!r} names {', '.join(map(repr, stray))}, on no traded line"
+            )
         made[name] = Incubated(name, known[name], frozenset(symbols))
     return tuple(made.values())
 
