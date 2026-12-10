@@ -2056,6 +2056,17 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The transfer study fits on his held lines, so its pass can finish** (his Thu 10 Dec "Give GRID one session for the
+      A-GATE"; red record: the study's only run, 9 Dec 07:37, run 4bce32e3, scored the desk's five as published on 1,066
+      lines, 5,330 cells, 0 fits; on main today `transfer.families()` gives 36 catalogue rows a grid, 3,743 settings a
+      line, so the same pass asks about 4 million cells, some 80 times EPON's 48,594, which has never finished on this
+      PC; LAD-01): `transfer.study` tries a rule's settings only on the fit lines, his held lines (`universe.WATCHLIST`)
+      that the store holds, and scores each fitted setting on every OTHER line the store holds, as now; the five, with no
+      grid, are scored as published on every line, as now. `main` prints the cells it will ask before the first is run.
+      Gate, written first: on fit lines A and B and other lines C and D, every setting is asked on A and B only, a
+      setting fitted on A is scored on B, C and D, and the printed count equals the cells asked. Net lab lines
+      not up (128 of room). A6 blind review (the ladder's judgement). Model: sonnet.
+      {id: grid-transfer-fits-on-held-lines; outcome: ag; evidence: his-2026-12-10, ladder-transfer-2026-12-09-run-4bce32e3, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line}
 - [x] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
 - [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
