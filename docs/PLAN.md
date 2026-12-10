@@ -3229,15 +3229,21 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `.reviewed` naming a and c give "1 of 3 asked" naming a as reviewed and b as owed; without the file, "0 of 3". A6 blind
       review (the ladder's count). Model: sonnet.
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [ ] **A running ladder pass writes where each of its processes waits** (red record: Thu 10 Dec, EPON's pass wrote no cell
+- [ ] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
+      ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
+      worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
       14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
       `ladder/hang-20261205.txt`, reads "Access is denied" for both pids): `ladder_pool.run` and each worker's `_begin` call
       `faulthandler.dump_traceback_later(STACK_SECONDS, repeat=True, file=...)` into `<data>/ladder/stacks/<pid>.txt`, every
       600 seconds (one constant), the parent cancelling its own at the end of the pass; so the runner or a doctor reads where a
-      stalled pass waits without attaching to it. Nothing judged changes. Gate, written first: a pass on the pool with
+      stalled pass waits without attaching to it. Beside it, every 120 seconds (one constant) the parent writes
+      `<data>/ladder/<tag>.heartbeat.json` in one replace: the moment, the rule, rung and line of the group in hand, cells done
+      and planned, and the workers' last beat (`Yielding.beats`, already kept in memory), so the runner's stall alarm and the
+      hourly read progress, never EPON.jsonl's time. Nothing judged changes. Gate, written first: a pass on the pool with
       `STACK_SECONDS` set to a fraction of a second over a unit that sleeps leaves a `stacks/<pid>.txt` for the parent and one for
-      a worker, each holding a Python stack ("File"); the pass's rows are the same as without it. Model: sonnet.
-      {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_where_each_of_its_processes_waits_to_the_ladder_folder}
+      a worker, each holding a Python stack ("File"), and a heartbeat file naming the group's rule and its cells done of
+      planned; the pass's rows are the same as without them. Model: sonnet.
+      {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder}
 
 ## Phase 5 — the edge
 
