@@ -106,6 +106,18 @@ def test_a_restart_takes_up_where_the_last_run_stopped(tmp_path: Path, ran: list
     assert len(_lines(journal)) == len(CELLS)
 
 
+def test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line(
+    tmp_path: Path, ran: list[Cell]
+) -> None:
+    journal = tmp_path / "journal"
+    journal.write_bytes(b'{"cell": []}\nnot json\n')
+    for read in (lambda: batch.run(CELLS, _reader(), journal), lambda: batch.rows(journal)):
+        with pytest.raises(ValueError, match="line 2") as refused:
+            read()
+        assert str(journal) in str(refused.value)
+    assert ran == []
+
+
 def test_changed_code_is_refused_naming_both_versions_and_the_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

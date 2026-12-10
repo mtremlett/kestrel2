@@ -102,7 +102,18 @@ def _whole(journal: Path) -> bytes:
 
 def rows(journal: Path) -> list[dict[str, Any]]:
     """Every outcome the journal holds, oldest first: a record, or a failure and its error."""
-    return [json.loads(line) for line in _whole(journal).splitlines()]
+    return _parsed(journal, _whole(journal))
+
+
+def _parsed(journal: Path, whole: bytes) -> list[dict[str, Any]]:
+    """The journal's whole lines as rows; a garbled line is refused by journal and number."""
+    found: list[dict[str, Any]] = []
+    for number, line in enumerate(whole.splitlines(), start=1):
+        try:
+            found.append(json.loads(line))
+        except ValueError as error:
+            raise ValueError(f"journal {journal} line {number} cannot be read: {error}") from error
+    return found
 
 
 def _resume(journal: Path) -> tuple[Kept, dict[tuple[str, ...], dict[str, Any]], int]:
@@ -110,7 +121,7 @@ def _resume(journal: Path) -> tuple[Kept, dict[tuple[str, ...], dict[str, Any]],
     matches, so it is never built), each cell's last outcome there, and the journal's length
     up to a line a stop cut short."""
     whole = _whole(journal)
-    kept = [json.loads(line) for line in whole.splitlines()]
+    kept = _parsed(journal, whole)
     reusable = (r for r in kept if r["code"] == cell.LOADED and "error" not in r)
     found = {(*r["cell"], r["code"], r["data"]): r for r in reusable}
     return found, {tuple(r["cell"]): r for r in kept}, len(whole)
