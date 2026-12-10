@@ -77,15 +77,7 @@ def beside(
             decision, market, first.open, rung.rate(market, rates, first.day), settings, {}
         )
         shares = order.quantity
-        bought, buying = _leg(market, rates, shares, Leg.BUY, first.open, first)
-        sold, selling = _leg(market, rates, shares, Leg.SALE, last.close, last)
-        gain = sold - bought - buying - selling
+        bought, buying = rung.leg(market, rates, shares, Leg.BUY, first.open, first.day)
+        sold, selling = rung.leg(market, rates, shares, Leg.SALE, last.close, last.day)
+        gain = sold - bought - buying.total - selling.total
         return Beside(verdict, market, made / settings.capital, gain / settings.capital, shares)
-
-
-def _leg(
-    market: Line, rates: Rates, shares: int, leg: Leg, price: Decimal, bar: Bar
-) -> tuple[Decimal, Decimal]:
-    """A leg's value and its every cost, in pounds at the day's rate."""
-    at = rung.rate(market, rates, bar.day)
-    return shares * price * at, orders.charges(market, leg, shares, price, at).total
