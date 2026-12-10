@@ -627,7 +627,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **The keeper's broker prices a studied line's daily bars, never refusing its unit** (CLAUDE.md: IBKR first for every bar; his 30 Nov ten): `history.priced` reads units from `listing.kept(home, now, TRADED, door)`, so `history.daily` (the keeper's refresh of every polled line) and backfill's broker ask refuse each studied or watched line "its unit is unknown", and its daily bars come from the archive alone. It reads the units of `lines.POLLED_LINES`, as `history.recent` already does; a line the broker does not list is still Refused in its words.
       Gate, written first: with a fake door listing a traded and a studied line, `priced` returns both lines' bars and no unit refusal. Model: sonnet.
       {id: data-daily-broker-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit}
-- [ ] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
+- [x] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
       paper-goflat-names-shut-venue BLOCKED on it; pattern 8, one home): the names a message gives a market ("London",
       "New York") live only in PAPER's `desk/running_notes.py`, which `desk/goflat.py` cannot import without a cycle through
       `desk/day.py`. `desk/venues.py` holds each venue's spoken name beside the venue, imported by both. Gate, written first:
@@ -665,7 +665,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **A watched ticker in the research list is the instrument master's own line** (pattern 8, two homes for one fact; canon B3: one instrument master): `lab/universe.py`'s `_lines` builds its master from `(*LINES, *STUDIED)`, so MSFT, AMZN, GOOGL, META and AVGO, already in `lines.WATCHED` with their ISIN, source and underlying, enter the research list as a second, bare line without them. The master reads `lines.POLLED_LINES`; a disagreement in currency, leverage or tax still raises by name.
       Gate, written first: the research list's MSFT equals `lines.WATCHED`'s MSFT, ISIN included; it fails today. Model: haiku.
       {id: data-research-watched-master; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_a_watched_ticker_in_the_research_list_is_the_masters_own_line}
-- [ ] **The lab makes room: the FTSE review-announcement reader, which nothing feeds, goes** (room card, Thu 10 Dec 05:xx; lab/ at 20,368 of 20,500, 53 riding, room 79; canon A1.3 no dead code, A5 nothing presented as working that never runs; precedent rungs-bets-unread-go):
+- [x] **The lab makes room: the FTSE review-announcement reader, which nothing feeds, goes** (room card, Thu 10 Dec 05:xx; lab/ at 20,368 of 20,500, 53 riding, room 79; canon A1.3 no dead code, A5 nothing presented as working that never runs; precedent rungs-bets-unread-go):
       `lab/members_feed.py`'s `fetch_review` → `review` → `announced` and `lab/members.py`'s `reconcile`, `Disagreement` and `_named` have no caller in desk/, lab/ or any command: FTSE Russell offers no machine-readable
       announcement (members_feed's docstring, 23 Nov), members.py says "the FTSE reviews' announcements have no reader", and the nightly line prints "unmeasured: FTSE review announcements".
       Delete the six, their tests (`test_the_announcement_and_the_page_agree_on_joiners_and_leavers`, `test_a_fetched_review_asks_for_the_day_before_and_the_day`, `test_a_review_is_taken_when_its_announcement_and_the_page_agree_and_a_difference_is_named`,
@@ -1422,7 +1422,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       it off with his words on the record; run again, it exits 1 saying the switch is not on. Money path: A6 blind
       review. Model: sonnet.
       {id: money-kill-release-command; files: desk/kill.py, tests/unit/test_kill.py; check: tests/unit/test_kill.py::test_his_typed_release_turns_the_switch_off_in_his_words_and_refuses_when_off}
-- [ ] **SimCity's stranger drill puts shares beside a line the desk holds** (R-MONEY-50's purpose; pattern 15, the pretend
+- [x] **SimCity's stranger drill puts shares beside a line the desk holds** (R-MONEY-50's purpose; pattern 15, the pretend
       as IBKR): `simcity_night._behind` draws only from lines the desk does not hold (desk/simcity_night.py:109). That
       was because a sale beside the desk's shares took the pretend's stop down with it. So the drill never tries the case
       that matters, a stranger's shares mixed with the desk's own. And a world where the desk holds every line stops on
@@ -1447,7 +1447,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       reason (canon B5), never by a shifted index nor a second draw. one_line_store's registration is a later card. Gate, written
       first: the night's events include the one-line-stops incident. Model: sonnet.
       {id: money-draw-one-line-stops; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_stops_incident}
-- [ ] **An order the broker rejects after accepting it keeps every promise** (R-RUNNER-392, failure pattern 23; the matrix's next row
+- [x] **An order the broker rejects after accepting it keeps every promise** (R-RUNNER-392, failure pattern 23; the matrix's next row
       after #4292): `simcity_faults.PLAYS` has no cell for IBKR's 201, order rejected, so the matrix never shows that a rejected buy is
       recorded once, never resent, the book equal to the broker's and the next order sent without the kill switch. The cell
       ("201", "after accept") plays the pretend broker's `Fault.REJECT` on the line's first order (popped once, so the next order
@@ -1912,7 +1912,7 @@ his PC with the desk's own client id (222), never 4001.
       Re-cut (coordinator 508, Thu 10 Dec 07:1x; set aside after 5 runs BLOCKED on desk/running.py): `running` reads
       `gateway._uk` twice and `test_messenger`'s UK-hours test deletes it; both are PAPER's and move to `venues.uk_time` here.
       {id: paper-gateway-no-uk-wrapper; files: desk/gateway.py, desk/running.py, tests/unit/test_gateway.py, tests/unit/test_messenger.py; check: tests/unit/test_gateway.py::test_the_gateway_keeps_no_clock_of_its_own_beside_the_calendars}
-- [ ] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
+- [x] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
       paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
       the formula, a second home for the cap that turns red on any tuning of FILL_SECONDS. It asserts the step's budget
       holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
@@ -2557,7 +2557,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
       reads back with `code` equal to `cell.LOADED`, and its winners are unchanged. Model: haiku.
       {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
-- [ ] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
+- [x] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
       `trawl.board` (lab/trawl.py) asks `unproven` once a row and gives each line's row that refusal, but the row's
       `generic` is still built from no surfaces and refused "under 2 lines with a whole surface: 0", hiding the
       real reason. Root: `generic` takes the row's refusal and, when it has one, refuses the ALL row with
@@ -2579,6 +2579,30 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       written first: `combos(["rsi", "macd", "rsi", "adx"], 1)` raises naming "rsi" as repeated, and three distinct
       blocks still give their sets. Model: haiku.
       {id: grid-combos-repeat-named; files: lab/presets.py, tests/unit/test_lab_presets.py; check: tests/unit/test_lab_presets.py::test_a_block_named_twice_is_refused_naming_it}
+- [ ] **One line's stale bars never stop a set's chain** (card writer, Thu 10 Dec 07:2x; pattern 8, two homes for what may leave a cell unjudged; pattern 20, one line's fault stops every line):
+      `chain._line` (lab/chain.py) names a line unjudged only for `ValueError` and `OSError`, while the ladder's one list,
+      `ladder.FAILED` (lab/ladder_parts.py:32), holds `keeper.Stale` beside them: a line whose bars the keeper calls
+      stale raises through `report`, past `main`'s catch (Stale is a LookupError, not a KeyError), and no set is
+      chained. Root: `_line` catches `ladder.FAILED`, its words kept ("unjudged: ..."). Gate, written first: a report
+      whose first rung raises `keeper.Stale` on one line names that line unjudged with the Stale's words and still
+      judges the set's other line. Model: haiku.
+      {id: grid-chain-stale-line-named; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_whose_bars_are_stale_is_named_unjudged_and_the_set_still_chains}
+- [ ] **The transfer study names each line where a rule fitted nothing, and why** (card writer, Thu 10 Dec 07:2x; pattern 10, the silent failure; canon A4, errors say which ids):
+      `transfer.study` (lab/transfer.py) counts a line whose settings show no plateau, or whose every cell failed, in
+      `bare` alone, so the page says "2 lines with no plateau" and never which rule on which line, nor whether it was
+      no plateau or no setting scored. Root: `Study` gains `unfitted`, one "<rule> on <line>: <why>" per bare line
+      (the plateau's depth, or the first cell's failure words when no setting scored); `report` writes them under the
+      table and in its data; `bare` stays their count. Gate, written first: a study where B shows a lone peak and C
+      scores nothing names "r on B on LSE: no plateau" and C with its failure's words. Model: sonnet.
+      {id: grid-transfer-names-unfitted; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_each_line_where_a_rule_fitted_nothing_is_named_with_why}
+- [ ] **A pass refused beside a live one leaves its line in the pass log** (card writer, Thu 10 Dec 07:2x; pattern 10; canon A4 fail loudly):
+      `tune._name_the_killed` (lab/tune.py) refuses a second pass by raising before `run` enters its `try`, so
+      `passes.jsonl` holds no line for it: the hourly log shows a pass killed outright but never a trawl or a week
+      pass refused because another ran. Root: the refusal appends one line, "refused" with the live flag's last
+      renewal and the time named, through the same append the killed line uses (one writer, no new replace), then
+      raises as today. Gate, written first: a pass started beside a fresh busy flag raises, and the log's last line
+      names the refusal and the flag's time. Model: haiku.
+      {id: grid-tune-refusal-logged; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_refused_beside_a_live_one_is_written_in_the_pass_log}
 
 ### The rungs lane's book
 
@@ -3333,10 +3357,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **Rungs modules name only files that exist** (card writer, Thu 10 Dec 04:xx; docs/lanes/rungs.md Found, not fixed: "`lab/rung_fit.py`'s docstring still names `lab/bets.py`"; canon A1.3 no dead code, A4 one source of truth for names): rungs-bets-unread-go deleted `lab/bets.py` and rungs-lab-room deleted `lab/regime.py`, but `lab/rung_fit.py` (line 17) still names the first and `lab/weather.py` (line 8) the second. A reader is sent to files that are gone, and nothing catches the next one.
       Gate, written first: in `tests/unit/test_lab_weather.py`, every `lab/<name>.py` or `desk/<name>.py` path written in a module that `manifest/rungs.toml` lists exists on disk. It fails today on exactly those two. Then the two sentences are reworded to name what holds the job now: the desk's correlation gate for lines held together; the weather's own words for its labels. No code changes, only words. Model: haiku.
       {id: rungs-named-modules-exist; files: lab/rung_fit.py, lab/weather.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_every_module_a_rungs_module_names_exists}
-- [ ] **A rule goes on paper at incubation's size only when the ladder ran every rung it asks** (card writer, Thu 10 Dec 05:xx; easing 3, R-RUNNER-225; canon B6: unjudged rules never trade as evidence; canon A2: validate a ladder row once, at the boundary): `promotion.Candidate` refuses a row with any rung unrun or without `every` said, but `promotion.Incubating` asks only for INCUBATE on the pooled basket and a full trial count. `verdict.basket_answer` gives INCUBATE without reading `unrun`, so a basket whose rungs were never run can be put on paper as incubating.
+- [x] **A rule goes on paper at incubation's size only when the ladder ran every rung it asks** (card writer, Thu 10 Dec 05:xx; easing 3, R-RUNNER-225; canon B6: unjudged rules never trade as evidence; canon A2: validate a ladder row once, at the boundary): `promotion.Candidate` refuses a row with any rung unrun or without `every` said, but `promotion.Incubating` asks only for INCUBATE on the pooled basket and a full trial count. `verdict.basket_answer` gives INCUBATE without reading `unrun`, so a basket whose rungs were never run can be put on paper as incubating.
       Gate, written first: a pooled basket's row saying INCUBATE with `unrun: {"ci": "not said"}` is refused by `Incubating`, the message naming the unrun rung; the same row with no `unrun` said is refused too. Then the checks both kinds share (unrun none, trials at least the register) live once in `_OnPaper.__post_init__`, and the copies are deleted. `test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes` and every other promotion test stay unedited and green; lab/promotion.py does not grow. Model: sonnet.
       {id: rungs-incubate-every-rung-run; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper}
-- [ ] **A basket's row is made only with the rungs the ladder ran for it, never a default** (card writer, Thu 10 Dec 05:xx; canon A2: no default that masks missing data; A1.3: less code): `basket.row`'s `ran` defaults to `NONE_HANDED`, commented "as the table hands a basket today", but `lab/ladder_table.py:190` always passes the rungs it ran. Only `tests/unit/test_lab_basket.py` relies on the default, so a new caller that forgot the rungs would get a row with every rung quietly unrun, and nothing would say why.
+- [x] **A basket's row is made only with the rungs the ladder ran for it, never a default** (card writer, Thu 10 Dec 05:xx; canon A2: no default that masks missing data; A1.3: less code): `basket.row`'s `ran` defaults to `NONE_HANDED`, commented "as the table hands a basket today", but `lab/ladder_table.py:190` always passes the rungs it ran. Only `tests/unit/test_lab_basket.py` relies on the default, so a new caller that forgot the rungs would get a row with every rung quietly unrun, and nothing would say why.
       Gate, written first: `basket.row` called without `ran` raises TypeError. Then the default and `NONE_HANDED` are deleted, and each basket test passes `basket.LadderRungs(())` itself, every assertion unchanged. No row any caller makes changes, so no golden or verdict moves. Restructuring only. Model: haiku.
       {id: rungs-basket-told-its-rungs; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_baskets_row_is_never_made_without_the_rungs_the_ladder_ran}
 - [ ] **The block bootstrap keeps no key that nothing reads** (card writer, Thu 10 Dec 06:xx; STATUS RUNGS Found, not fixed, Ladder: "the ladder's cell key lacks the numpy version (`bootstrap_key` unused, #2173)"; canon A1.3 no dead code; lab/ at 20,385 of its 20,500 ceiling): `lab/rung_ci.py` `bootstrap_key` (about 15 lines) is called only by `tests/unit/test_lab_rung_bootstrap.py`, and the module's docstring says its answer is "KEYED (`bootstrap_key`)" by the numpy that draws, which no kept answer is. A reader trusts a key that is never used.
