@@ -41,9 +41,9 @@ CELLS: tuple[Cell, ...] = tuple((c, m) for c in CLASSES for m in MOMENTS)
 #: the built cells, and how the pretend broker plays each (the one send path runs them all):
 #: None, the link breaks after the broker filled the buy (Pretend link_breaks); a Fault, played
 #: on the line's first order (DISCONNECT: never received; CRASH: the desk hangs up with the
-#: broker holding it). Each link message (paper.LINK) plays at both moments.
+#: broker holding it). Each link message (paper.LINK) and the hang-up play at both moments.
 PLAYS: dict[Cell, Fault | None] = {
-    **{(c, "before transmit"): Fault.DISCONNECT for c in sorted(LINK)},
+    **{(c, "before transmit"): Fault.DISCONNECT for c in sorted({*LINK, "hang-up"})},
     **{(c, "after accept"): None for c in sorted(LINK)},
     ("hang-up", "after accept"): Fault.CRASH,
 }

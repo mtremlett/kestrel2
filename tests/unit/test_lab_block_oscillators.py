@@ -144,6 +144,32 @@ def test_stoch_rsi_mfi_and_rsi_over_known_answers(  # rsi_over: the next test
 
 
 @pytest.mark.parametrize(
+    ("name", "answer"), [("mfi_under", "001100110"), ("mfi_over", "000011001")]
+)
+def test_mfi_reads_the_typical_price_of_bars_whose_high_low_and_close_differ(
+    name: str, answer: str
+) -> None:
+    """(high, low, close) per bar, volume, 3 x typical T; n = 2, level 50:
+    T 30 34 29 32 35 32 30 36 40; volumes 1 2 3 1 2 1 3 2 1; the flow is T x volume, signed by
+    the rise or fall of T: +68 -87 +32 +70 -32 -90 +72 +40, so from bar 2 an MFI of
+    68/155 = 43.9, 32/119 = 26.9, 102/102 = 100, 70/102 = 68.6, 0/122 = 0, 72/162 = 44.4,
+    112/112 = 100. The close alone (10 12 9 12 11 10 10 12 14) falls on bar 4 where T rises
+    and holds on bar 6 where T falls, so it would give other answers."""
+    hlc = ((11, 9, 10), (13, 9, 12), (12, 8, 9), (12, 8, 12), (14, 10, 11), (13, 9, 10),
+           (13, 7, 10), (15, 9, 12), (14, 12, 14))  # fmt: skip
+    volumes = (1, 2, 3, 1, 2, 1, 3, 2, 1)
+    bars = [
+        Bar(date(2020, 1, 1) + timedelta(n), Decimal(c), Decimal(h), Decimal(lo), Decimal(c), v)
+        for n, ((h, lo, c), v) in enumerate(zip(hlc, volumes, strict=True))
+    ]
+    params = {"n": 2, "pct": 50}
+    block = BLOCKS[name].make(**params)
+    assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
+    fired = fast.Shared(bars).fires(name, params).tolist()
+    assert "".join("1" if f else "0" for f in fired) == answer
+
+
+@pytest.mark.parametrize(
     ("params", "answer", "bars"),
     [
         ({"n": 3, "pct": 75}, "0001110100100", _bars(RISE)),

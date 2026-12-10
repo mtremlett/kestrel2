@@ -35,6 +35,11 @@ class Daily:
     owed: time  #: not delivered by then, and the desk is silent
 
 
+def email_door(env: Mapping[str, str]) -> Mail | None:
+    """The one rule of the email door: no SMTP_ setting, no door (None); any set, all five."""
+    return smtp(env) if any(env.get(name, "").strip() for name in SMTP) else None
+
+
 def smtp(env: Mapping[str, str]) -> Mail:
     """THE EMAIL DOOR, from the five SMTP_ settings of the environment (one missing is refused
     by name, never shown). A server that refuses is Undelivered, in words that never hold the
@@ -42,9 +47,9 @@ def smtp(env: Mapping[str, str]) -> Mail:
     if missing := [name for name in SMTP if not env.get(name, "").strip()]:
         raise ValueError(f"no {' or '.join(missing)} in the desk's environment: his to set")
     host, given, user, secret, to = (env[name].strip() for name in SMTP)
-    if not given.isdigit():
-        raise ValueError(f"SMTP_PORT is no port number ({given!r}): his to set")
-    port = int(given)  #: judged once, on entry (A2), never at the first send
+    if not given.isdigit() or not 1 <= (port := int(given)) <= 65535:
+        raise ValueError(f"SMTP_PORT is no port number from 1 to 65535 ({given!r}): his to set")
+    # judged once, on entry (A2), never at the first send
     tls_first = port == 465
 
     def mail(subject: str, text: str) -> None:

@@ -56,6 +56,16 @@ def test_a_line_held_under_the_desks_own_stop_for_exactly_its_shares_is_no_diffe
         )
 
 
+def test_a_line_short_in_both_the_book_and_the_account_is_no_difference() -> None:
+    """9 Dec, MSTR -1: shares compare signed, both sides; short in the book alone still differs."""
+    short = replace(TEN, shares=Decimal(-1))
+    lines = (AAPL, IITU)
+    assert clearance.differences(Account((short,), ()), LISTED, {"AAPL": -1}, lines, DOOR) == ()
+    owner = {"AAPL": book.Side.DESK}
+    alone = clearance.differences(QUIET, LISTED, {"AAPL": -1}, lines, DOOR, owners=owner)
+    assert alone and HOLDS.format(0, -1) in alone[0]
+
+
 @pytest.mark.parametrize(
     ("orders", "held", "named"),
     [
@@ -142,6 +152,20 @@ def test_the_check_reads_the_desks_own_ledger(
     later = NOW + timedelta(hours=1)
     gone = (HOLDS.format(0, 10) + "; desk 10, zoo 0, inc 0", STOP.format(0, 10))
     assert _check(monkeypatch, tmp_path, later, QUIET).found == gone
+
+
+def test_a_line_held_short_reaches_the_account_check_signed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """10 Dec: the ledger one share short of a line is handed to the check, so the buy-back that
+    would flatten it is not refused; short in the ledger alone is named."""
+    rows = (",".join(book.COLUMNS), "X1,20261113-rsi2-AAPL,AAPL,-1,171.5,2026-11-13")
+    (tmp_path / book.LEDGER).write_text("\n".join(rows), encoding="utf-8")
+    short = Account((replace(TEN, shares=Decimal(-1)),), ())
+    assert _check(monkeypatch, tmp_path, NOW, short).found == ()
+    later = NOW + timedelta(hours=1)
+    alone = _check(monkeypatch, tmp_path, later, QUIET).found or ()
+    assert HOLDS.format(0, -1) in alone[0]
 
 
 def test_a_holding_gap_names_each_sides_shares_beside_the_brokers(
@@ -245,11 +269,33 @@ def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_f
     answers = iter((LISTED, bare, LISTED, bare, LISTED, odd))
     monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
     monkeypatch.setattr(paper, "read", lambda _door: next(answers))
-    mine = paper.Door(int(clearance.CONFORMANCE))
+    mine = paper.Door(int(clearance.CONFORMANCE[0]))
     assert clearance.check(tmp_path, NOW, mine).found == ()
     assert clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found == (STOP.format(0, 10),)
     wrong = clearance.check(tmp_path, NOW + timedelta(hours=2), mine).found
     assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named
+
+
+def test_the_us_conformance_runs_own_client_is_told_as_conformances_never_a_strangers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Client 232 is the US run's: its sell stop for no more than the ledger holds is told as
+    conformance's, and a check through its door settles its held lines as 223's does."""
+    desk, theirs = tmp_path / "desk", tmp_path / clearance.BESIDE
+    for folder in (desk, theirs):
+        folder.mkdir()
+    row = "C1,20261113-conf-AAPL,AAPL,10,171.5,2026-11-13"
+    (theirs / book.LEDGER).write_text(",".join(book.COLUMNS) + chr(10) + row, encoding="utf-8")
+    stop = replace(OURS, client="232", number="9")
+    held = Account((TEN,), (stop,))
+    assert _check(monkeypatch, desk, NOW, held).found == ()
+    big = Account((TEN,), (replace(stop, shares=Decimal(11)),))
+    assert len(_check(monkeypatch, desk, NOW + timedelta(hours=1), big).found or ()) == 1
+    (desk / book.LEDGER).write_text(",".join(book.COLUMNS) + chr(10) + row, encoding="utf-8")
+    answers = iter((LISTED, Account((TEN,), ())))
+    monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
+    monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+    assert clearance.check(desk, NOW + timedelta(hours=2), paper.Door(232)).found == ()
 
 
 PENDING = replace(BUYING, state="PreSubmitted", shares=Decimal(1), left=Decimal(1))

@@ -21,7 +21,7 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
 )
 
 from desk.lines import Line
-from lab import batch, plateau, presets, rulebook, sweep, trawl, trawl_board
+from lab import batch, cell, plateau, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
 from lab.plateau import Grid, Setting
 from lab.rung import Verdict
@@ -75,6 +75,16 @@ def test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is(tmp_path: Path)
     board = json.loads((tmp_path / "w.json").read_text(encoding="utf-8"))
     assert [w["setting"] for w in board["winners"]] == [["30", "30"]]
     assert [r["row"] for r in board["refused"]] == ["two", "three"]
+
+
+def test_the_board_names_the_code_that_made_it(tmp_path: Path) -> None:
+    won = _judge(_tried(), _walk, lambda v: v)
+    assert isinstance(won, Winner)
+    trawl_board.write(tmp_path / "w.json", [won])
+    board = json.loads((tmp_path / "w.json").read_text(encoding="utf-8"))
+    assert board["code"] == cell.LOADED and [w["setting"] for w in board["winners"]] == [
+        ["30", "30"]
+    ]
 
 
 def test_a_board_with_a_pair_twice_is_refused_naming_that_pair(tmp_path: Path) -> None:
@@ -140,10 +150,10 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     cells = trawl.plan(book, presets.Preset.QUICK, (one, two), *TEN_YEARS_FROM_2010).cells
     (tmp_path / "US").mkdir()
     rows = [
-        {"cell": batch.row(c), "code": "c", "data": "d", "bars": 9, "trades": []}
+        {"cell": batch.row(c), "code": cell.LOADED, "data": "d", "bars": 9, "trades": []}
         for c in cells[one]
     ]
-    rows[2] = {"cell": batch.row(cells[one][2]), "code": "c", "error": "ValueError: no bar"}
+    rows[2] = {"cell": batch.row(cells[one][2]), "code": cell.LOADED, "error": "ValueError: no bar"}
     text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
     (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
     read = trawl_board.laid(
@@ -162,11 +172,32 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
     assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
 
 
+def test_a_cell_kept_under_other_code_is_named_never_judged() -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    line = Line("AAA", "US", "USD", 1)
+    todo = trawl.plan(book, presets.Preset.QUICK, (line,), *TEN_YEARS_FROM_2010).cells[line][:1]
+    old = {"cell": batch.row(todo[0]), "code": "old", "data": "d", "bars": 9, "trades": []}
+    read = trawl_board.laid(
+        lambda _: {tuple(batch.row(todo[0])): old},
+        {line: todo},
+        book,
+        lambda _r: _verdict(PASS, "x"),
+    )
+    assert not read.tried
+    assert read.failed == (f"{todo[0].strategy} on AAA.US: kept under other code old",)
+
+
 def test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it(tmp_path: Path) -> None:
     book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
     line = Line("AAA", "US", "USD", 1)
     cells = trawl.plan(book, presets.Preset.QUICK, (line,), *TEN_YEARS_FROM_2010).cells
-    kept = {"cell": batch.row(cells[line][0]), "code": "c", "data": "d", "bars": 9, "trades": []}
+    kept = {
+        "cell": batch.row(cells[line][0]),
+        "code": cell.LOADED,
+        "data": "d",
+        "bars": 9,
+        "trades": [],
+    }
     (tmp_path / "US").mkdir()
     (tmp_path / "US" / "AAA.jsonl").write_text(json.dumps(kept) + "\n", encoding="utf-8")
     seen: list[object] = []

@@ -16,7 +16,7 @@ import pytest
 
 from desk import backfill, bars, command, quality, venues
 from desk.gateway import Known, State
-from desk.lines import LINES, POLLED_LINES
+from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 
@@ -468,6 +468,20 @@ def test_the_register_names_the_source_of_each_newest_bar(tmp_path: Path) -> Non
     with bars.writing(path, bars.Source.BACKFILL) as held:
         held.days(SPY, [bar(date(2026, 11, 17))])
     assert quality.register(path, [SPY]) == ("archive, backfilled 1", ["SPY: archive, backfilled"])
+
+
+def test_the_register_command_names_a_studied_lines_archive_bar_as_replaced(tmp_path: Path) -> None:
+    studied = STUDIED[0]
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+        for line in POLLED_LINES:
+            held.days(line, [bar(DAYS[0])])
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.BACKFILL) as held:
+        held.days(studied, [bar(DAYS[1])])
+    assert studied not in LINES
+    assert quality.registered(tmp_path) == (
+        f"sources: IBKR paper {len(POLLED_LINES) - 1}, archive, backfilled 1; "
+        f"replaced: {studied.symbol}: archive, backfilled"
+    )
 
 
 def test_a_held_close_is_checked_against_the_brokers_price_of_record(tmp_path: Path) -> None:

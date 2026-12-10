@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import multiprocessing
 import os
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -223,22 +224,27 @@ def test_a_pass_that_raises_still_logs_its_line_and_its_error(tmp_path: Path) ->
     )
 
 
-@pytest.mark.parametrize(
-    ("age", "named"), [(timedelta(minutes=25), True), (timedelta(minutes=5), False)]
-)
-def test_a_pass_killed_outright_is_named_by_the_next_pass(
-    tmp_path: Path, age: timedelta, named: bool
-) -> None:
-    renewed = SATURDAY - age
-    (tmp_path / tune.FLAG).write_text(
-        json.dumps({"busy": True, "at": renewed.isoformat()}), encoding="utf-8"
-    )
+def _busy_since(data: Path, age: timedelta) -> str:
+    renewed = (SATURDAY - age).isoformat()
+    (data / tune.FLAG).write_text(json.dumps({"busy": True, "at": renewed}), encoding="utf-8")
+    return renewed
+
+
+def test_a_pass_killed_outright_is_named_by_the_next_pass(tmp_path: Path) -> None:
+    renewed = _busy_since(tmp_path, timedelta(minutes=25))
     tune.run([], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
     lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 1 + named
-    if named:
-        assert json.loads(lines[0])["last_renewed"] == renewed.isoformat()
-        assert "killed" in json.loads(lines[0])
+    assert len(lines) == 2
+    assert json.loads(lines[0])["last_renewed"] == renewed
+    assert "killed" in json.loads(lines[0])
+
+
+def test_a_pass_started_beside_a_live_one_is_refused_by_name(tmp_path: Path) -> None:
+    renewed = _busy_since(tmp_path, timedelta(minutes=5))
+    with pytest.raises(RuntimeError, match=re.escape(renewed)):
+        tune.run(["cell"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+    assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8"))["at"] == renewed
+    assert not (tmp_path / tune.LOG).exists()
 
 
 def test_windows_refuses_a_hungry_cell_its_memory_and_the_batch_carries_on(

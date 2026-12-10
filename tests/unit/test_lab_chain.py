@@ -13,6 +13,7 @@ import pytest
 
 from desk.lines import LINES
 from lab import (
+    cell,
     chain,
     history_bars,
     ladder,
@@ -148,6 +149,33 @@ def test_the_chain_report_counts_the_trials_its_variants_added(
     assert path.name == "EPON-chain.md" and data["trials"] == 1 + added > 1
     assert data["status"] == "PRE-REVIEW" and len(data["rows"]) == 1
     assert f"Judged against {1 + added} trials." in path.read_text() and "VUSA" in path.read_text()
+
+
+def test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again(tmp_path: Path) -> None:
+    sets = tmp_path / "ladder" / "sets"
+    sets.mkdir(parents=True)
+    rows = [
+        {"rule": "donchian_channel_breakout", "cells": [{"cell": ["d", "ZZZZ", "LSE", *WINDOW]}]}
+    ]
+    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 1}))
+    _register(tmp_path, 1)
+    (sets / "EPON-chain.md").mkdir()  #: the page cannot be written
+    with pytest.raises(OSError):
+        chain.report(tmp_path, lambda _: [], {}, "EPON")
+    assert chain.stale(sets, "EPON")
+
+
+def test_a_chain_names_the_code_that_made_it(tmp_path: Path) -> None:
+    sets = tmp_path / "ladder" / "sets"
+    sets.mkdir(parents=True)
+    rows = [
+        {"rule": "donchian_channel_breakout", "cells": [{"cell": ["d", "ZZZZ", "LSE", *WINDOW]}]}
+    ]
+    (sets / "EPON.json").write_text(json.dumps({"rules": rows, "trials": 1}))
+    _register(tmp_path, 1)
+    path = chain.report(tmp_path, lambda _: [], {}, "EPON")
+    code = json.loads(path.with_suffix(".json").read_text())["code"]
+    assert code == cell.code_version(module="lab.chain") and code in path.read_text()
 
 
 def test_the_command_chains_a_new_table_once_and_a_newer_one_again(

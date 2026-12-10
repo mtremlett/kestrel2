@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from desk.lines import Line
-from lab import basket, batch, deflated, luck, plateau, variants
+from lab import basket, batch, cell, deflated, luck, plateau, variants
 from lab.cell import Cell, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
@@ -100,7 +100,8 @@ def laid(
     judge: Judge,
 ) -> Surfaces:
     """Each line's outcomes (`outcomes`) for its cells: a record judged and laid on its row's
-    surface on its line at its setting, a failure or a cell never run named."""
+    surface on its line at its setting; a failure, a cell never run and a cell kept under other
+    code than `cell.LOADED` are named, never judged."""
     named = {
         v.spec.name: (spec.name, v.setting)
         for spec in book.values()
@@ -114,6 +115,8 @@ def laid(
         for todo in made:
             row, setting = named[todo.strategy]
             found = last.get(tuple(batch.row(todo)), {"error": "never ran"})
+            if "error" not in found and found["code"] != cell.LOADED:
+                found = {"error": f"kept under other code {found['code']}"}
             if "error" in found:
                 failed.append(f"{todo.strategy} on {on}: {found['error']}")
                 continue
@@ -208,14 +211,15 @@ def _judged(
 
 
 def write(path: Path, board: list[Winner | Refused]) -> None:
-    """The board as the ladder reads it: `winners` and `refused`, each line once."""
+    """The board as the ladder reads it: `winners` and `refused`, each line once, and the `code`
+    (`cell.LOADED`) that made it."""
     lines = [f"{one.line}/{one.row}" for one in board]
     doubled = sorted(pair for pair, times in Counter(lines).items() if times > 1)
     if doubled:
         raise ValueError(f"a line and row twice on one board: {doubled}")
-    rows: dict[str, list[dict[str, object]]] = {"winners": [], "refused": []}
-    for one in board:
-        rows["winners" if isinstance(one, Winner) else "refused"].append(asdict(one))
+    winners = [asdict(one) for one in board if isinstance(one, Winner)]
+    refused = [asdict(one) for one in board if not isinstance(one, Winner)]
+    rows = {"code": cell.LOADED, "winners": winners, "refused": refused}
     path.write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 

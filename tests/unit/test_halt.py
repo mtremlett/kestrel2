@@ -230,3 +230,35 @@ def test_a_halt_cancels_working_buys_keeps_stops_and_go_flat_sells_nothing_under
     (tmp_path / goflat.FLAG).write_text("", "utf-8")
     answers = goflat.step(tmp_path, broker, room, NOW)
     assert broker.holdings() == ((held.symbol, 10),) and "kill switch" in " ".join(answers)
+
+
+def test_his_typed_command_lifts_every_halt_in_force_in_his_words(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """R-MONEY-19, R-MONEY-27: `python -m desk.halt <records folder> call|lift "<why>"`."""
+    ahead = LATER + timedelta(hours=1)  #: called after his clock: lifted at its own moment
+    for at, why, alone in ((NOW, "fell 11%", True), (NOW, "fell 5%", False), (ahead, "5%", False)):
+        halt.call(tmp_path, at, why, by="the crash watch", his=alone)
+    folder, clock = str(tmp_path), lambda: LATER
+    assert halt.main([folder, "lift", "read the market"], clock) == 0
+    assert halt.in_force(tmp_path) == ()
+    lifted = [h.lifted for h in halt.kept(tmp_path)]
+    assert lifted == [(at, "read the market", halt.OPERATOR) for at in (LATER, LATER, ahead)]
+    said = capsys.readouterr().out
+    assert said.count("HALT LIFTED at 2025-11-10 15:30 UTC (read the market)") == 2
+    assert f"Halts in force now in {tmp_path}: 0." in said
+    assert halt.main([folder, "call", "his word"], clock) == 0
+    (his,) = halt.in_force(tmp_path)
+    assert (his.at, his.why, his.by, his.his) == (LATER, "his word", halt.OPERATOR, True)
+    said = capsys.readouterr().out
+    assert "HALT IN FORCE, day 1" in said and f"{tmp_path}: 1; {his.since}." in said
+    (tmp_path / "home").mkdir()  #: a folder, never the desk's records: never guessed to be
+    for argv, named in (
+        ([folder, "lift", " "], "lift: no reason"),
+        ([folder, "pause", "his word"], "'pause'"),
+        ([str(tmp_path / "home"), "call", "his word"], "home"),
+        ([folder, "call"], "usage"),
+    ):
+        with pytest.raises(SystemExit, match=named):
+            halt.main(argv, clock)
+    assert halt.in_force(tmp_path) == (his,) and [*(tmp_path / "home").iterdir()] == []

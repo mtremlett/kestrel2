@@ -224,6 +224,24 @@ def test_a_score_that_could_not_be_judged_keeps_its_reason_in_words(
     assert score([name], BAE) == {name: "OSError: disk gone"}
 
 
+def test_one_rules_fault_on_a_line_leaves_its_other_rules_scored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _keep(tmp_path / "store", BAE)
+    score = transfer.scorer(tmp_path / bars.LIVE, tmp_path / "kept", {}, lambda _line: ())
+    bad, good = list(strategy.STRATEGIES)[:2]
+
+    def made(rule: str, _behind: object, _door: object) -> tuple[object, ...]:
+        if rule == bad:
+            raise OSError("no reproduction")
+        return ()
+
+    monkeypatch.setattr(ladder_parts, "_made", made)
+    monkeypatch.setattr(rung, "judge", lambda *_args: _verdict("1"))
+    said = score([bad, good], BAE)
+    assert said[bad] == "OSError: no reproduction" and isinstance(said[good], Verdict)
+
+
 def test_the_study_holds_no_ratio_or_breadth_row() -> None:
     held = {f.rule for f in transfer.families()}
     assert not {n for n, s in rulebook.specs().items() if s.reads is not Reads.OWN} & held
