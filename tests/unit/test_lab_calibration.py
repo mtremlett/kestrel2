@@ -19,9 +19,7 @@ from lab.rung import Answer, Priced, Verdict, noise_band
 
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
 DAY, CELLS = date(2020, 1, 1), 500
-#: The most a no-edge cell passes at, fixed from the rung as built when this loads: a rung altered
-#: afterwards (a bar lowered, a minimum dropped) drifts from it and falls out of its band.
-STATED = luck.tail(float(rung.T_PASS), rung.MIN_TRADES - 1)
+STATED = calibration.STATED
 
 
 def _cell(seed: int, edge: float, trades: int = rung.MIN_TRADES) -> Verdict:
@@ -91,7 +89,9 @@ def test_the_old_audits_defects_stay_failing_cases() -> None:
     assert not any(c.passed for c in luck.correct(noise, 0))
 
 
-def test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_them_all() -> None:
+def test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_them_all(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     worlds = 200
     count = calibration.passes(worlds)
     declared, _ = rung.found()
@@ -101,7 +101,18 @@ def test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_the
     assert all(n <= 0.10 * worlds for n in count.values()), count
     line = calibration.words(worlds)
     assert line.startswith("Calibration: first ") and f"of {worlds} noise worlds" in line
-    assert calibration.words(worlds) == line, "seeded, so repeatable"
+    assert calibration.OUT not in line
+    assert calibration.main([str(worlds)]) == 0
+    assert capsys.readouterr().out == line + "\n", "seeded, so repeatable"
+
+
+def test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(rung, "T_PASS", Decimal(-100))  #: a first rung broken to pass every world
+    low, high = noise_band(20, STATED)
+    assert calibration.main(["20"]) == 1
+    assert f"first 100.0% {calibration.OUT} {low}-{high}" in capsys.readouterr().out
 
 
 def test_the_command_takes_one_number_of_worlds_or_refuses() -> None:
