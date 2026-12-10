@@ -627,6 +627,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The keeper's broker prices a studied line's daily bars, never refusing its unit** (CLAUDE.md: IBKR first for every bar; his 30 Nov ten): `history.priced` reads units from `listing.kept(home, now, TRADED, door)`, so `history.daily` (the keeper's refresh of every polled line) and backfill's broker ask refuse each studied or watched line "its unit is unknown", and its daily bars come from the archive alone. It reads the units of `lines.POLLED_LINES`, as `history.recent` already does; a line the broker does not list is still Refused in its words.
       Gate, written first: with a fake door listing a traded and a studied line, `priced` returns both lines' bars and no unit refusal. Model: sonnet.
       {id: data-daily-broker-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit}
+- [ ] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
+      paper-goflat-names-shut-venue BLOCKED on it; pattern 8, one home): the names a message gives a market ("London",
+      "New York") live only in PAPER's `desk/running_notes.py`, which `desk/goflat.py` cannot import without a cycle through
+      `desk/day.py`. `desk/venues.py` holds each venue's spoken name beside the venue, imported by both. Gate, written first:
+      every venue the desk trades has its spoken name in `desk/venues.py`. Model: haiku.
+      {id: data-venues-spoken-names; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_every_traded_venue_has_its_spoken_name}
 - [ ] **The keeper names a studied line whose daily bars are stale** (pattern 10, the silent failure; STATUS DATA: '`stale()` judges TRADED only'): the keeper's daily refresh runs for every polled line, but `keeper.main` asks `stale(home / HOT, TRADED, now)`, so a studied or watched line whose daily bars stop is never a MISSED line. `main` asks `stale` of `lines.POLLED_LINES`; `parked_live` and `delays` stay on the traded lines.
       Gate, written first: a store whose studied line's newest daily bar is a week old; the keeper's run says `MISSED: stale:` naming that line. Model: haiku.
       Re-cut (coordinator 508, 10 Dec 05:2x; its run BLOCKED on the claim): it claims DATA's keeper tests, whose daily test called `main` three times against 38 polled lines; that test fills every polled line (or patches `POLLED_LINES` to the lines it fills), the keeper's stale judgement unchanged.
@@ -1983,7 +1989,8 @@ his PC with the desk's own client id (222), never 4001.
       with its shares and its market as he is told it (`running_notes.VENUES`), "sold at its next open", and no order is sent; a line
       on an open venue is still sold. Gate, written first: under go flat at 17:00 UTC on a Thursday, a held London line is named with
       its shares and "London" and nothing is sent for it, and a held US line is still sold. Model: sonnet.
-      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
+      Re-cut (coordinator 508, 10 Dec 05:0x; #4376 failed on an import cycle): goflat and running_notes read each venue's spoken name from `desk/venues.py` once data-venues-spoken-names lands; its built change is commit 5330b033 on lane/paper-1210-044407-s3.
+      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, desk/running_notes.py, tests/unit/test_goflat.py; after: data-venues-spoken-names; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
 - [ ] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
       canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
       mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
