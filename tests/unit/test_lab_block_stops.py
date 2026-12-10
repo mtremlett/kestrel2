@@ -10,6 +10,7 @@ import pytest
 from desk.store import Bar
 from lab.block_base import Kind
 from lab.block_stops import WALKED_STOPS
+from lab.spec import Spec
 
 D = Decimal
 #: The fixed stop: bought at the close of 100, 3 per cent under is 97, met on the third held bar.
@@ -55,3 +56,30 @@ def test_each_of_his_three_stops_exits_on_its_known_bar(
         bar = Bar(date(2020, 1, 1) + timedelta(n), c, D(str(high)), D(str(low)), c, 1000)
         fired += "1" if stop.see(bar, n > bought) else "0"
     assert fired == answer
+
+
+@pytest.mark.parametrize(
+    ("name", "params", "refused"),
+    [
+        ("fixed_stop", {"pct": 0}, "stop fixed_stop pct is 0, outside 0.1"),
+        ("atr_ratchet", {"n": 14, "k": 0, "step": 1}, "stop atr_ratchet k is 0, outside 0.1"),
+        ("support_trail", {"n": 5, "pct": 0}, None),
+        ("atr_ratchet", {"n": 14, "k": 2, "step": 0}, None),
+    ],
+)
+def test_a_stop_of_no_width_is_refused_and_a_stop_at_the_support_is_not(
+    name: str, params: dict[str, int], refused: str | None
+) -> None:
+    """A stop at the buying close sells on the first flat close: a row sweeping it counts a
+    trial that asks nothing (canon B6), so it is refused with its block and parameter named."""
+    row = {
+        **{"name": "a stop", "entry": "highest_high", "exit": "no_exit", "stop": name},
+        **{"filter": "no_filter", "source": "his backtest spec, 29 Nov"},
+        "params": {"entry": {"n": 3}, "exit": {}, "stop": params, "filter": {}},
+        "cases": [{"bars": [[11, 9, 10]] * 3, "wants": [0, 0, 0]}],
+    }
+    if refused is None:
+        assert Spec.parse(row).params["stop"] == params
+    else:
+        with pytest.raises(ValueError, match=refused):
+            Spec.parse(row)

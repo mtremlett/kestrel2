@@ -437,6 +437,16 @@ def test_a_cells_key_changes_with_the_rates_it_was_priced_with() -> None:
     assert key(pound, bars, rates=rates) == key(pound, bars, rates=mended)
 
 
+def test_a_ratio_row_given_no_ratio_is_refused_by_name() -> None:
+    mansfield = Cell("mansfield_rs_momentum", AAPL, _day(0), _day(299))
+    zweig = replace(mansfield, strategy="zweig_breadth_thrust")
+    for one in (mansfield, zweig):
+        with pytest.raises(ValueError, match=f"{one.strategy}.*a ratio row reads"):
+            cell.run(one, _bars([100] * 300))
+    with pytest.raises(ValueError, match="a ratio row reads ratio bars"):
+        key(mansfield, _bars([100] * 300))
+
+
 def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
     flat = _bars([100] * 300)
     last = len(flat) - 1

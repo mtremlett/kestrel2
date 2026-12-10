@@ -47,7 +47,7 @@ from desk.broker import Disconnected, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
 from desk.listing import Listing
-from desk.orders import Leg, Refused, charges
+from desk.orders import Refused
 from desk.paper import Resting
 from desk.rollup import Candle
 from desk.spans import Five, Timed
@@ -251,11 +251,8 @@ def _bases() -> bool:
     buy = Fill("e3", "o3", _EQQQ.symbol, 1, Decimal(310), mon)
     closes = {_LINE.symbol: Decimal(100), _EQQQ.symbol: Decimal(300)}
     last = {_LINE.symbol: Decimal(101), _EQQQ.symbol: Decimal(312)}
-    cost = charges(_EQQQ, Leg.BUY, 1, buy.price, Decimal(1)).total
-    own = 10 * (last[_LINE.symbol] - closes[_LINE.symbol]) + last[_EQQQ.symbol] - buy.price - cost
-    now, mood = datetime(2026, 11, 16, 14, tzinfo=UTC), pnl.Mood.TRADING
-    text = pnl.report(now, fri, LINES, {_LINE.symbol: 10}, [buy], closes, last, {}, Decimal(1000),
-                      mood, own=own)  # fmt: skip
+    text = pnl.report(datetime(2026, 11, 16, 14, tzinfo=UTC), fri, LINES, {_LINE.symbol: 10},
+                      [buy], closes, last, {}, Decimal(1000), pnl.Mood.TRADING)  # fmt: skip
     rows = [x for x in text.splitlines() if " sh " in x]
     return len(rows) == 2 and all("since" in x for x in rows) and "since bought" in text
 

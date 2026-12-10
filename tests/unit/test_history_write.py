@@ -15,7 +15,7 @@ import pytest
 from desk import bars, conformance_tape, history, listing
 from desk import keeper as rounds
 from desk.history_write import clashes, green, held, keeper, main, roll
-from desk.lines import LINES, TRADED, Line
+from desk.lines import LINES, POLLED_LINES, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
 from desk.store import Bar, Refused
@@ -73,13 +73,37 @@ def test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def none_listed(*_: Any) -> dict[str, listing.Unlisted]:
-        return {line.symbol: listing.Unlisted(line, "no unit") for line in TRADED}
+        return {line.symbol: listing.Unlisted(line, "no unit") for line in POLLED_LINES}
 
     monkeypatch.setattr(listing, "kept", none_listed)
     monkeypatch.setattr(history, "run", lambda asks, *_, **__: len(asks))  # never the gateway
     assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
     err = capsys.readouterr().err.splitlines()
-    assert err == [f"FAULT {line.symbol}: no unit" for line in TRADED] and err
+    assert err == [f"FAULT {line.symbol}: no unit" for line in POLLED_LINES] and err
+
+
+def test_the_history_pull_asks_and_writes_every_polled_line_studied_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studied = next(line for line in POLLED_LINES if line not in TRADED)
+    step = ((Decimal(0), Decimal("0.01")),)
+    both = {line.symbol: listing.Listing(line, "1", "SMART", 1, step) for line in (LINE, studied)}
+    asked: list[Line] = []
+
+    def fake_run(asks: Any, keep: Any, *_: Any, **__: Any) -> int:
+        asked.extend(line for line, _ in asks)
+        for line, frame in asks:
+            if frame == "1d":
+                keep(line, frame, (Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7),))
+        return len(asks)
+
+    monkeypatch.setattr(listing, "kept", lambda _root, _now, lines, *_: {
+        line.symbol: both[line.symbol] for line in lines if line.symbol in both})  # fmt: skip
+    monkeypatch.setattr(history, "run", fake_run)
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    assert {line.symbol for line in asked} == {"VUAG", studied.symbol}
+    live = tmp_path / bars.LIVE
+    assert {(LINE, "1d"), (studied, "1d")} <= held(live, [LINE, studied])
 
 
 def test_a_pulled_bar_is_turned_from_the_brokers_unit_into_the_lines_currency(
