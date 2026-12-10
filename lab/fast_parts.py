@@ -8,6 +8,7 @@ floating point can call raises `TooClose`, the desk's own engine then deciding.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from functools import partial
 
 import numpy as np
 
@@ -144,14 +145,6 @@ def _range_edge(p: Prices, params: Params, from_top: bool) -> Bools:
     return _late(n - 1, (margin >= 0) & (top > bottom), len(p.close))
 
 
-def _near_range_high(p: Prices, params: Params) -> Bools:
-    return _range_edge(p, params, from_top=True)
-
-
-def _near_range_low(p: Prices, params: Params) -> Bools:
-    return _range_edge(p, params, from_top=False)
-
-
 def _channel(p: Prices, params: Params) -> tuple[int, Floats, Floats]:
     """The n of the params, and the highest high and lowest low of the n bars before each bar."""
     n = int(params["n"])
@@ -182,14 +175,6 @@ def _keltner(p: Prices, params: Params, upper: bool) -> Bools:
     side = 3 * n * close - typical if upper else typical - 3 * n * close
     margin = _sure(p, side - 3 * spread, 3 * n * close + typical + 3 * spread, 9.0 * n * _top(p))
     return _late(n - 1, margin > 0, len(p.close))
-
-
-def _over_keltner_band(p: Prices, params: Params) -> Bools:
-    return _keltner(p, params, upper=True)
-
-
-def _under_keltner_band(p: Prices, params: Params) -> Bools:
-    return _keltner(p, params, upper=False)
 
 
 def _rsi_under(p: Prices, params: Params) -> Bools:
@@ -223,14 +208,6 @@ def _month_ends(p: Prices, months: Floats, params: Params, over: bool) -> Bools:
     return out
 
 
-def _over_month_end_average(p: Prices, months: Floats, params: Params) -> Bools:
-    return _month_ends(p, months, params, over=True)
-
-
-def _under_month_end_average(p: Prices, months: Floats, params: Params) -> Bools:
-    return _month_ends(p, months, params, over=False)
-
-
 def _month_ago(p: Prices, months: Floats, params: Params, over: bool) -> Bools:
     """On each month's first bar, whether the month before closed over the month end `n` before
     it (or, not `over`, did not); not over until `n` month ends have gone before."""
@@ -242,14 +219,6 @@ def _month_ago(p: Prices, months: Floats, params: Params, over: bool) -> Bools:
     out = np.zeros(len(p.close), dtype=np.bool_)
     out[first] = above if over else ~above
     return out
-
-
-def _over_month_ago(p: Prices, months: Floats, params: Params) -> Bools:
-    return _month_ago(p, months, params, over=True)
-
-
-def _under_month_ago(p: Prices, months: Floats, params: Params) -> Bools:
-    return _month_ago(p, months, params, over=False)
 
 
 def _ema(values: Floats, n: int) -> Floats:
@@ -302,15 +271,15 @@ FIRES: Mapping[str, Fire] = {
     "lower_run": _lower_run,
     "close_at_range_low": _at_range_low,
     "close_at_midpoint": _at_midpoint,
-    "close_over_keltner_band": _over_keltner_band,
-    "close_under_keltner_band": _under_keltner_band,
+    "close_over_keltner_band": partial(_keltner, upper=True),
+    "close_under_keltner_band": partial(_keltner, upper=False),
     "rsi_under": _rsi_under,
     "close_over_band_after_squeeze": close_over_band_after_squeeze,
     "percent_b_over": percent_b_over,
     "percent_b_under_run": percent_b_under_run,
     "close_under_close_ago": _under_close_ago,
-    "close_near_range_low": _near_range_low,
-    "close_near_range_high": _near_range_high,
+    "close_near_range_low": partial(_range_edge, from_top=False),
+    "close_near_range_high": partial(_range_edge, from_top=True),
     "close_above_average": _above_average,
     "close_at_or_under_average": _at_or_below_average,
     "big_move": _big_moves,
@@ -325,8 +294,8 @@ FIRES: Mapping[str, Fire] = {
 
 #: The blocks that need the bars' months as well as their prices, by name.
 DATED: Mapping[str, Callable[[Prices, Floats, Params], Bools]] = {
-    "month_end_over_average": _over_month_end_average,
-    "month_end_not_over_average": _under_month_end_average,
-    "month_end_over_ago": _over_month_ago,
-    "month_end_not_over_ago": _under_month_ago,
+    "month_end_over_average": partial(_month_ends, over=True),
+    "month_end_not_over_average": partial(_month_ends, over=False),
+    "month_end_over_ago": partial(_month_ago, over=True),
+    "month_end_not_over_ago": partial(_month_ago, over=False),
 }
