@@ -22,6 +22,7 @@ from lab.spec import Reads
 
 pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
 A, B, C = "VUSA", "ISF", "SPY"
+FIVE_SETTINGS = [(v,) for v in FIVE]
 #: A shows a plateau at 30 to 50, with a peak alone at 10; B only a lone peak at 30.
 EDGE = {(A, 10): PEAK, (A, 30): PASS, (A, 40): PASS, (A, 50): PASS, (B, 30): PEAK}
 
@@ -274,3 +275,28 @@ def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
             assert rulebook.rule(family.named(setting)), family.named(setting)
     assert all(rulebook.rule(one.named(s)) for s in product(*one.grid))
     assert one.named(next(iter(product(*one.grid)))).startswith("avwap_mean_revert_week[")
+
+
+def test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line() -> (
+    None
+):
+    d = "VUAG"
+    lines = [Line(s, "LSE", "GBP", 1) for s in (A, B, C, d)]
+    family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
+    published = transfer.Family("p", (), lambda _s: "pub")
+    kinds = [family, published]
+    asked: list[tuple[str, str]] = []
+
+    def counting(names: Sequence[str], ln: Line) -> dict[str, Verdict | str]:
+        asked.extend((n, ln.symbol) for n in names)
+        return {n: _score(n, ln) for n in names}
+
+    done = transfer.study(kinds, lines, counting, lines[:2])
+    every = {str(s[0]) for s in FIVE_SETTINGS}
+    assert {n for n, ln in asked if ln in (A, B)} == every | {"pub"}, "settings tried on A, B"
+    assert {n for n, ln in asked if ln in (C, d)} == {"40", "pub"}, "C, D: the fit and published"
+    assert {(r.line, r.setting) for r in done.rows if r.rule == "r"} == {
+        (f"{ln} on LSE", (40,)) for ln in (B, C, d)
+    }, "A's fit is scored on B, C and D"
+    assert done.asked == len(asked) == transfer.planned(kinds, lines, lines[:2]) + 2
+    assert f"{done.asked} cells asked" in transfer.counts(done, len(lines))

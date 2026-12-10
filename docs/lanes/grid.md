@@ -393,3 +393,7 @@ Options and choices, each with his "always go with recommended":
 ## 9 Dec: a same-day holding is one trade a day (grid-same-day-nights)
 Decision: `cell._trades` sends every holding but NEXT_OPEN to `_nights`. Options: name SAME_DAY only (breaks when a holding is added) or all but next_open (chosen, as the card says). The gate drives a stand-in member, as RUNGS adds the real one after this.
 Runner-ops order (restart the grid week, re-date grid-week's wait in docs/PLAN.md) needs docs/PLAN.md and the runner, outside this claim: not done here. His words: "always go with recommended".
+
+## 10 Dec: the transfer study fits on his held lines (grid-transfer-fits-on-held-lines)
+Decision: `transfer.study` takes `fit_on`; settings are tried only on the fit lines (`universe.WATCHLIST` held in the store), each fit is scored on every other line, the five as published on all. Options: ask every line first then drop (no saving), or two phases (chosen: other lines are asked once, after the fits, for the published rules and the fitted settings). `main` prints `planned` (the cells asked before any fit is known); `counts` ends with the cells asked.
+Runner-ops order (restart the grid week on current main, re-date grid-week's wait) needs the runner and docs/PLAN.md, outside this claim: not done here. His words: "always go with recommended".
