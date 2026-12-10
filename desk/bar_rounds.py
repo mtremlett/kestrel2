@@ -188,13 +188,14 @@ def _order(
     if d.action is Action.SELL:
         return Sale(oid, line, book.side(desk.root, held, oid)[d.symbol], session=today)
     saved = {ln.symbol: bars for ln, bars in desk.held(today)[0].items()}  #: the daily bars
-    if no := day.refusal(desk.root, oid, line, held) or trend.refusal(  #: the daily buy's own
+    mine = book.side(desk.root, held, oid)  #: a zoo's 'held already' on its side, as _zoo_buy
+    if no := day.refusal(desk.root, oid, line, mine if is_zoo(oid) else held) or trend.refusal(
         oid, line, saved.get(line.symbol, ()), saved
     ):
         return no[0]
     if (rate := desk.rates(today).get(line.currency)) is None:  #: as the daily round's Fault
         return f"{oid}: not sent, no rate in pounds for {line.currency} today"
-    buy, mine = Decision(d.strategy, d.symbol, today, d.action), book.side(desk.root, held, oid)
+    buy = Decision(d.strategy, d.symbol, today, d.action)
     level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
     try:
         return replace(
