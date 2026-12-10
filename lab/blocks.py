@@ -14,6 +14,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
+from operator import gt, le, lt
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Window
@@ -104,18 +105,14 @@ class _Closes(Block):
         return self._closes.full and self._test(bar.close, self._closes)
 
 
-class CloseLowestOf(_Closes):
-    """Fires on a close that is the lowest of the last `n` closes (Connors' Double 7's buy)."""
-
-    def __init__(self, n: int) -> None:
-        super().__init__(n, lambda close, closes: close <= closes.low())
+def _lowest(close: Decimal, closes: _Window) -> bool:
+    """Whether the close is the lowest of the window's closes."""
+    return close <= closes.low()
 
 
-class CloseHighestOf(_Closes):
-    """Fires on a close that is the highest of the last `n` closes (Connors' Double 7's sell)."""
-
-    def __init__(self, n: int) -> None:
-        super().__init__(n, lambda close, closes: close >= closes.high())
+def _highest(close: Decimal, closes: _Window) -> bool:
+    """Whether the close is the highest of the window's closes."""
+    return close >= closes.high()
 
 
 class _Average(Block):
@@ -128,27 +125,6 @@ class _Average(Block):
         """Shown the next bar: whether the block fires."""
         self._closes.add(bar.close)
         return self._closes.full and self._test(bar.close, self._closes.mean())
-
-
-class CloseAboveAverage(_Average):
-    """Fires on a close over its `n`-bar average, this bar's included. As a filter: an uptrend."""
-
-    def __init__(self, n: int) -> None:
-        super().__init__(n, lambda close, mean: close > mean)
-
-
-class CloseBelowAverage(_Average):
-    """Fires on a close under its `n`-bar average, this bar's included."""
-
-    def __init__(self, n: int) -> None:
-        super().__init__(n, lambda close, mean: close < mean)
-
-
-class CloseAtOrBelowAverage(_Average):
-    """Fires on a close at or under its `n`-bar average, this bar's included."""
-
-    def __init__(self, n: int) -> None:
-        super().__init__(n, lambda close, mean: close <= mean)
 
 
 class CloseOverRisingAverage(Block):
@@ -202,20 +178,6 @@ class _RangeEdge(Block):
         top, bottom = self._highs.high(), self._lows.low()
         gap = top - bar.close if self._from_top else bar.close - bottom
         return top > bottom and 100 * gap <= self._pct * (top - bottom)
-
-
-class CloseNearRangeLow(_RangeEdge):
-    """Fires on a close in the bottom `pct` per cent of the last `n` bars' range."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        super().__init__(n, pct, from_top=False)
-
-
-class CloseNearRangeHigh(_RangeEdge):
-    """Fires on a close in the top `pct` per cent of the last `n` bars' range."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        super().__init__(n, pct, from_top=True)
 
 
 class _Channel(Block):
@@ -336,6 +298,8 @@ _AGO = Param(int, 1, 50)
 _HEAVY = Param(int, 101, 500)
 _LOW, _HIGH = Param(int, 1, 49), Param(int, 51, 99)
 _DEVS = Param(Decimal, 1, 4)  #: a band's deviations wide: Bollinger's 2, his 1.5 to 2.5
+_above = partial(_Average, test=gt)
+_near_low, _near_high = partial(_RangeEdge, from_top=False), partial(_RangeEdge, from_top=True)
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": DAYS_RANGE}),
@@ -354,8 +318,10 @@ BLOCKS: Mapping[str, Spot] = {
     "month_end_over_ago": Spot(Kind.ENTRY, MonthEndOverAgo, {"n": _AGO}),
     "month_end_not_over_ago": Spot(Kind.EXIT, MonthEndNotOverAgo, {"n": _AGO}),
     "close_at_range_low": Spot(Kind.ENTRY, CloseAtRangeLow, {"n": DAYS_RANGE}),
-    "close_lowest_of": Spot(Kind.ENTRY, CloseLowestOf, {"n": DAYS_RANGE}),
-    "close_highest_of": Spot(Kind.EXIT, CloseHighestOf, {"n": DAYS_RANGE}),
+    #: A close the lowest of the last `n` closes (Connors' Double 7's buy).
+    "close_lowest_of": Spot(Kind.ENTRY, partial(_Closes, test=_lowest), {"n": DAYS_RANGE}),
+    #: A close the highest of the last `n` closes (Connors' Double 7's sell).
+    "close_highest_of": Spot(Kind.EXIT, partial(_Closes, test=_highest), {"n": DAYS_RANGE}),
     "close_over_keltner_band": Spot(Kind.ENTRY, partial(_Keltner, upper=True), {"n": DAYS_RANGE}),
     "close_under_keltner_band": Spot(Kind.EXIT, partial(_Keltner, upper=False), {"n": DAYS_RANGE}),
     "percent_b_under_run": Spot(
@@ -364,20 +330,25 @@ BLOCKS: Mapping[str, Spot] = {
     "percent_b_over": Spot(Kind.EXIT, PercentBOver, {"n": DAYS_RANGE, "pct": _HIGH}),
     "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": DAYS_RANGE}),
     "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": DAYS_RANGE}),
-    "close_near_range_low": Spot(Kind.ENTRY, CloseNearRangeLow, {"n": DAYS_RANGE, "pct": _PCT}),
-    "close_near_range_high": Spot(Kind.EXIT, CloseNearRangeHigh, {"n": DAYS_RANGE, "pct": _PCT}),
-    "close_over_average": Spot(Kind.EXIT, CloseAboveAverage, {"n": DAYS_RANGE}),
-    "ratio_over_average": Spot(Kind.ENTRY, CloseAboveAverage, {"n": DAYS_RANGE}),  #: on ratio bars
+    #: A close in the bottom `pct` per cent of the last `n` bars' range.
+    "close_near_range_low": Spot(Kind.ENTRY, _near_low, {"n": DAYS_RANGE, "pct": _PCT}),
+    #: A close in the top `pct` per cent of the last `n` bars' range.
+    "close_near_range_high": Spot(Kind.EXIT, _near_high, {"n": DAYS_RANGE, "pct": _PCT}),
+    #: A close over its `n`-bar average, this bar's included. As a filter: an uptrend.
+    "close_over_average": Spot(Kind.EXIT, _above, {"n": DAYS_RANGE}),
+    "ratio_over_average": Spot(Kind.ENTRY, _above, {"n": DAYS_RANGE}),  #: on ratio bars
     "rising_score": Spot(Kind.ENTRY, RisingScore, {"n": DAYS_RANGE, "pct": _PCT}),
     "big_move": Spot(Kind.STOP, BigMove, {"n": DAYS_RANGE, "pct": _PCT}),
-    "close_at_or_under_average": Spot(Kind.EXIT, CloseAtOrBelowAverage, {"n": DAYS_RANGE}),
+    #: A close at or under its `n`-bar average, this bar's included.
+    "close_at_or_under_average": Spot(Kind.EXIT, partial(_Average, test=le), {"n": DAYS_RANGE}),
     "lowest_low": Spot(Kind.EXIT, LowestLow, {"n": DAYS_RANGE}),
-    "close_below_average": Spot(Kind.EXIT, CloseBelowAverage, {"n": DAYS_RANGE}),
+    #: A close under its `n`-bar average, this bar's included.
+    "close_below_average": Spot(Kind.EXIT, partial(_Average, test=lt), {"n": DAYS_RANGE}),
     "trailing_stop": Spot(Kind.STOP, TrailingStop, {"pct": Param(Decimal, 1, 50)}),
     "time_stop": Spot(Kind.STOP, TimeStop, {"n": DAYS_RANGE}),
     "no_exit": Spot(Kind.EXIT, Never, {}),
     "no_stop": Spot(Kind.STOP, Never, {}),
-    "close_above_average": Spot(Kind.FILTER, CloseAboveAverage, {"n": DAYS_RANGE}),
+    "close_above_average": Spot(Kind.FILTER, _above, {"n": DAYS_RANGE}),
     "over_daily_ema": Spot(Kind.FILTER, OverDailyEma, {"n": DAYS_RANGE}),  #: an hourly row's day
     "close_over_emas": Spot(Kind.FILTER, CloseOverEmas, {"n": DAYS_RANGE, "slow": DAYS_RANGE}),
     "close_under_ema": Spot(Kind.EXIT, CloseUnderEma, {"n": DAYS_RANGE}),
