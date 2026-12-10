@@ -38,12 +38,13 @@ more to judge and gives the first rung's answer, measuring nothing. A trade the 
 could not judge (still held at the window's end, or sold on its last day) is not counted, so
 neither are its days: the days counted end on the day it was bought.
 
-WHICH MARKET is the caller's to say, and nothing calls this rung yet (docs/STATUS.md). It
-must trade on the line's own venue: closes hours apart, or sessions one has and the other
-has not, understate the risk taken. Refused loudly: such a market; bars that did not make the
-verdict; a market or a line that never moved; days that leave no spread to judge by. A counted
-day the market has no bar on is a data fault: the answer is FAULT and `fault` names the day;
-a cell starting on its market's first bar counts from its second, the first with a close before.
+WHICH MARKET is the caller's to say: the verdict hands it the market of the line's venue
+(`verdict.judged`), for every cell. It must trade on the line's own venue: closes hours apart,
+or sessions one has and the other has not, understate the risk taken. Refused loudly: such a
+market; bars that did not make the verdict; a market or a line that never moved; days that
+leave no spread to judge by. A counted day the market has no bar on is a data fault: the answer
+is FAULT and `fault` names the day; a cell starting on its market's first bar counts from its
+second, the first with a close before.
 """
 
 from __future__ import annotations
