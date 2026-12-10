@@ -57,7 +57,8 @@ def replay(
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
     decided again from the bars before its day with the book as the fills before it left it; a
-    zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on."""
+    zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
+    buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     for f in fills:
         name = orders.strategy_of(f.order_id)
@@ -65,7 +66,13 @@ def replay(
             mine = {s: h for s, h in holders.items() if s in held}
             found += _intraday(f, name, sessions, stops, mine)
             holders.setdefault(f.symbol, name)
-        elif f.quantity > 0 and name != "stranger":
+        elif (
+            f.quantity > 0
+            and name == orders.BUYBACK
+            and (owed := -held.get(f.symbol, 0)) != f.quantity
+        ):
+            found.append(Mismatch(f.execution_id, "size", str(f.quantity), str(owed)))
+        elif f.quantity > 0 and name not in ("stranger", orders.BUYBACK):
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             found += _one(f, name, before, stops, held, holders, room, rates)
             holders.setdefault(f.symbol, name)
