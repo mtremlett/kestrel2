@@ -639,6 +639,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The weather records the three-month VIX beside the one-month each day** (REG-07: the VIX term structure, the last market reading the weather lacks): `weather.MACRO` names T10Y2Y, BAMLH0A0HYM2 and VIXCLS. It adds VXVCLS, written as `collector.macro` knew it at that day's close; a day with no value blank, never carried forward; a second run adds nothing.
       Gate, written first: a planted raw store holding VIXCLS and VXVCLS and a later fetch; the day's row holds both as known by its close only. Model: haiku.
       {id: data-weather-vix-term; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_each_days_weather_records_the_three_month_vix_known_by_its_close}
+- [ ] **The lab makes room: the research history's month tables enter through its one command table, no wrapper each** (room card, Thu 10 Dec 04:xx; lab/ at 20,327 of 20,500, 47 riding, room 126; canon A1.3 less code, A4 one home, pattern 8):
+      `lab/universe_history.py` keeps three wrappers that say one thing each: `enter_shiller`, `enter_month_end` and `enter_month_end_price`
+      only hand `_months` a reader of `lab/shiller.py`, a line and a source, and `main`'s table then names each wrapper again beside the same
+      line. `main`'s table holds the reader, line and source of each month table itself and calls `_months` once; the three wrappers go. And
+      `fill` and `missing` each read "the days this line holds, none if never written" their own way; one `_held(path, line)` gives both.
+      Nothing else changes: every command's words, every source, every row entered stay as before; noon, bills and index untouched.
+      Gate, written first: `lab.universe_history` defines none of `enter_shiller`, `enter_month_end`, `enter_month_end_price`, and the 1901
+      line still enters once through `main(["shiller", table])` and reads back (the test's two direct calls become the command's, its
+      asserts kept); it fails today. Acceptance: lab/ falls by about 20 lines. Model: haiku.
+      {id: data-history-month-tables-one-door; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_the_month_tables_enter_through_the_one_command_table_with_no_wrapper_each}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1333,7 +1343,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       desk's own figure as before, and a records file kept before inc reads with inc blank. Money path: A6 blind review.
       Model: sonnet.
       {id: money-inc-part-kept; files: desk/day_parts.py, tests/unit/test_day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_money.py::test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart}
-- [ ] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
+- [x] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
       canon B2, the pretend behaves as IBKR does; pattern 15): `Pretend._execute` takes every sold share off the side's
       stop (desk/broker.py, the Sale branch), so with 10 bought under a stop and 5 injected beside it, selling the 5 leaves
       10 held under a stop of 5 (reproduced 10 Dec), and SimCity's stranger drill must pick lines the desk does not hold
@@ -1869,7 +1879,7 @@ his PC with the desk's own client id (222), never 4001.
       can then go in the gateway alone. Gate, written first: with `gateway._uk` removed (monkeypatch.delattr), a step after WAKES UK with no
       check made today still owes the day's check. Model: haiku.
       {id: paper-running-calendar-clock; after: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_step_after_the_wake_owes_the_check_with_no_clock_of_the_gateways}
-- [ ] **The account check knows each market's conformance run as conformance's, London's and the US's alike** (pattern 18 one id per job,
+- [x] **The account check knows each market's conformance run as conformance's, London's and the US's alike** (pattern 18 one id per job,
       pattern 8; the blocked half of paper-conformance-own-client, whose run ended BLOCKED on desk/clearance.py): `clearance.CONFORMANCE` is
       the one string "223", so a US run under its own id (232, free on main) would see its own held lines unsettled (`check`, :233) and
       its own sell stop beside the desk named a stranger's (`_its_stop`, :175). The check holds the conformance ids by market (London 223,
@@ -1958,6 +1968,36 @@ his PC with the desk's own client id (222), never 4001.
       a line with two stops, or none held, keeps its words. Gate, written first: one stop in PendingCancel for 5 held shares raises a
       ValueError naming its reference and "PendingCancel"; one resting stop still moves to the floored level. Model: haiku.
       {id: paper-restop-unmovable-named; files: desk/placing_parts.py, tests/unit/test_placing_parts.py; check: tests/unit/test_placing_parts.py::test_a_lone_stop_not_resting_is_refused_naming_its_reference_and_state}
+- [ ] **Go flat names a held line whose market is shut, never passes it in silence** (R-RUNNER-162; pattern 10, the silent failure;
+      pattern 20 names desk/goflat.py): `goflat.step` sells only lines whose venue `venues.open_at` now, so under go flat a line
+      held on a shut market (a London line at 17:00 UTC) gets no word while he is told the desk goes flat. Each such line is named
+      with its shares and its market as he is told it (`running_notes.VENUES`), "sold at its next open", and no order is sent; a line
+      on an open venue is still sold. Gate, written first: under go flat at 17:00 UTC on a Thursday, a held London line is named with
+      its shares and "London" and nothing is sent for it, and a held US line is still sold. Model: sonnet.
+      {id: paper-goflat-names-shut-venue; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones}
+- [ ] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
+      canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
+      mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
+      in silence and one cut before its moment raises `fromisoformat(None)`'s TypeError, naming neither order_times.csv nor the row,
+      and `lab/slippage.py`'s read fails with it. A row not four fields wide is a ValueError naming the record's path and row number;
+      a whole record reads as today. Gate, written first: a record whose third row holds two fields (an order id and "fill") makes
+      `first_fills` raise naming order_times.csv and row 3, and a whole record still gives each order's first fill. Model: haiku.
+      {id: paper-times-short-row-named; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_a_times_row_cut_short_is_named_by_its_file_and_row}
+- [ ] **A drills log the backup cannot read is named by its path, never a bare IndexError** (DQ-05, DQ-09; pattern 10; canon A2 validate
+      once at the file boundary; pattern 19 names desk/records_kept.py): `records_kept.drill_due` takes `read_text().split()[-1]` of
+      drills.log, so an empty log raises IndexError and a last line with no stamp raises strptime's ValueError, neither naming the
+      file, and the backup's `__main__` catches neither, so every nightly backup ends in a traceback. A log whose last line holds no
+      stamp is one ValueError naming drills.log's path; a whole log reads as today. Gate, written first: with an empty drills.log,
+      `drill_due` raises a ValueError naming that path; after a real drill, it still answers by the 92 days. Model: haiku.
+      {id: paper-drill-log-unreadable-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drills_log_with_no_moment_is_refused_naming_its_path}
+- [ ] **The rehearsal never calls an order the broker has ended still working** (pattern 20, a gate that can never open; pattern 8,
+      one home for an ended state, `placing_parts.OVER`): `paper.Resting` lists refused, cancelled and filled orders too, yet
+      `command_parts.Found.changes` reads every listed order of the rehearsal's as "still working" and judges a found one only by its
+      level, so an order the rehearsal itself cancelled, still listed Cancelled, turns a clean rehearsal NO-GO, and a found order now
+      Cancelled at its level goes unnamed. An order whose state is in `OVER` is not working: the rehearsal's own is not named, and a
+      found one now over is named ended. Gate, written first: with the rehearsal's own order listed "Cancelled" and a found order now
+      "Cancelled" at its old level, `changes` names only the found one, as ended; a working own order is still named. Model: sonnet.
+      {id: paper-rehearsal-ended-orders; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_calls_an_order_the_broker_ended_never_still_working}
 
 ## Phase 4 — the ladder
 
