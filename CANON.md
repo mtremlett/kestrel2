@@ -172,16 +172,16 @@ escape hatch is not a guard** (failure pattern 1).
   (one share, one switch, off by default): never evidence, promoted or near live (his 22 Nov).
 
 # Part C — seats, cards, memory and flow (his rulings, 22 Nov to 10 Dec)
-Every rule names its check. A lesson is done only when its gate exists; owed gates block new work (check: item 0).
+Every rule names its check. A lesson is done only when its gate exists and was seen failing (A7); a rule without one is deleted.
 - **A rule exists only as something that fails** (his 4 Dec): a test or guard in the check, a runner
   gate, or a hook that denies. A sentence in a message, handover, note or memory is not a rule until
   it is one of the three; seats churn hourly, so an order lives only as a line of the open-orders list, never
   only in a message. Check: a ruling in DECISIONS names its check (`test_every_new_ruling_names_its_check`).
 - **Rules arrive by load.** The start-up hook ticks CLAUDE.md and CANON.md against main and
   prints the agreements; a hard line is a hook that denies, never a word. Check: the hook,
-  driven stale and current; the deny hook, `hooks/guard.py` in the notes (built 22 Nov).
+  driven stale and current, a worktree's old copy too (10 Dec); the deny hook, `hooks/guard.py` (22 Nov).
 - **Two outcome numbers** (his 10 Dec): FIRST-LIGHT n of 10 and the A-GATE n of 3 head the Telegram, STATUS and
-  SCOREBOARD, each read from its one function, the week's tokens beneath; no activity number heads them. Check: `drive_hourly`.
+  SCOREBOARD, each read from its one function, the week's tokens beneath; no activity number heads them. Check: `drive_hourly`, `test_status_and_scoreboard_open_with_the_two_outcome_numbers`.
 - **One session takes one box to landed** (his 4 Dec), at most one per lane and none in a lane stood down (his 10 Dec):
   it waits for GitHub's check and fixes its own red; its PR is code and tests only with a `Ticks:` line, and the runner
   ticks the box when its check passes on main; no 'Remains:' part-landing: a box is cut to what one session lands, in
@@ -192,9 +192,9 @@ Every rule names its check. A lesson is done only when its gate exists; owed gat
   began beside six blocked PRs); every landed desk/ or lab/ change gets a blind review. Check: `test_lanes.py` (the
   wait's words), `drive_reviewcarry`.
 - **Subtract first; a card names why it exists** (his 10 Dec). The runner, notes, drives and seats only shrink, with
-  no exception file; the runner changes once a day, in one batch. A card's `evidence:` is a requirement the next outcome
-  step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner writes none; a finding is
-  one line under found, not fixed; a review ends in deletions and failing checks. Check: `test_every_rule_names_a_check_that_exists`.
+  no exception file; the runner restarts at most once an hour and four times a day (his 10 Dec, `drive_restart`); a limit rises only beside his quoted words (`test_a_budget_limit_rises_only_beside_his_quoted_words`). A card's `evidence:` is a requirement the next outcome
+  step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner's code writes none, the card-writer session it starts under two READY does, bound by the same guard (`drive_cardsupply`); a finding is
+  one line under found, not fixed; a review lands as one PR of deletions and checks seen failing, never a notes file (pattern 9). Check: `test_every_rule_names_a_check_that_exists`.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
   when no line covers it. Short leash (Karpathy): small steps, each verified; at 70% a seat writes, starts its own
-  successor session (never a scheduled task), then ends. Check: the hourly wake names a stream with no LIVE builder.
+  successor session (never a scheduled task), then ends. An alarm starts a session, never only tells a seat (9 Dec): Check: `drive_cardsupply`, `drive_ladderrestart`.
