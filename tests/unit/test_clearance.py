@@ -255,11 +255,33 @@ def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_f
     answers = iter((LISTED, bare, LISTED, bare, LISTED, odd))
     monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
     monkeypatch.setattr(paper, "read", lambda _door: next(answers))
-    mine = paper.Door(int(clearance.CONFORMANCE))
+    mine = paper.Door(int(clearance.CONFORMANCE[0]))
     assert clearance.check(tmp_path, NOW, mine).found == ()
     assert clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found == (STOP.format(0, 10),)
     wrong = clearance.check(tmp_path, NOW + timedelta(hours=2), mine).found
     assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named
+
+
+def test_the_us_conformance_runs_own_client_is_told_as_conformances_never_a_strangers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Client 232 is the US run's: its sell stop for no more than the ledger holds is told as
+    conformance's, and a check through its door settles its held lines as 223's does."""
+    desk, theirs = tmp_path / "desk", tmp_path / clearance.BESIDE
+    for folder in (desk, theirs):
+        folder.mkdir()
+    row = "C1,20261113-conf-AAPL,AAPL,10,171.5,2026-11-13"
+    (theirs / book.LEDGER).write_text(",".join(book.COLUMNS) + chr(10) + row, encoding="utf-8")
+    stop = replace(OURS, client="232", number="9")
+    held = Account((TEN,), (stop,))
+    assert _check(monkeypatch, desk, NOW, held).found == ()
+    big = Account((TEN,), (replace(stop, shares=Decimal(11)),))
+    assert len(_check(monkeypatch, desk, NOW + timedelta(hours=1), big).found or ()) == 1
+    (desk / book.LEDGER).write_text(",".join(book.COLUMNS) + chr(10) + row, encoding="utf-8")
+    answers = iter((LISTED, Account((TEN,), ())))
+    monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
+    monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+    assert clearance.check(desk, NOW + timedelta(hours=2), paper.Door(232)).found == ()
 
 
 PENDING = replace(BUYING, state="PreSubmitted", shares=Decimal(1), left=Decimal(1))
