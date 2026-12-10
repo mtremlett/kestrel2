@@ -468,14 +468,16 @@ def test_no_trading_code_calls_a_model() -> None:
 
 
 #: a test a rulebook names, and the word for a check promised but never built
-NAMED_TEST, UNBUILT = re.compile(r"\btest_[a-z0-9_]+\b"), "OW" + "ED"
+NAMED_TEST = re.compile(r"\btest_[a-z0-9_]+\b")
+UNBUILT = re.compile(r"\b" + "OW" + r"ED\b", re.IGNORECASE)
 
 
 def test_every_rule_names_a_check_that_exists() -> None:
     """A RULE EXISTS ONLY AS SOMETHING THAT FAILS (canon Part C). 42 of 76 rules did not bite on
     10 Dec, and the same five recommendations came back in review after review. Every test a
     rulebook names is a test file or a test defined in tests/, and no rulebook carries a check it
-    says is still owed: a rule with no check is deleted, never kept as a promise."""
+    says is still owed, in capitals or not (seven lower-case promises passed a capitals-only match,
+    4-week review R11, 10 Dec): a rule with no check is deleted, never kept as a promise."""
     tests = _tests()
     defined = {path.stem for path in tests} | {
         m for path in tests for m in re.findall(r"def (test_\w+)", path.read_text(encoding="utf-8"))
@@ -485,7 +487,24 @@ def test_every_rule_names_a_check_that_exists() -> None:
         text = (ROOT / name).read_text(encoding="utf-8")
         if gone := sorted({t for t in NAMED_TEST.findall(text) if t not in defined}):
             missing[name] = gone
-        if lines := [n for n, line in enumerate(text.splitlines(), 1) if UNBUILT in line]:
+        if lines := [n for n, line in enumerate(text.splitlines(), 1) if UNBUILT.search(line)]:
             owed[name] = lines
     assert not missing, f"rulebooks name tests no file defines: {missing}"
     assert not owed, f"rulebooks keep checks still owed (build or delete the rule): {owed}"
+
+
+#: the two outcome numbers every report opens with (his Thu 10 Dec), and where each is read
+OUTCOMES = ("FIRST-LIGHT", "A-GATE", "desk/streak.py", "lab.feasibility")
+
+
+def test_status_and_scoreboard_open_with_the_two_outcome_numbers() -> None:
+    """PROGRESS IS TWO NUMBERS (canon Part C): they head the Telegram, STATUS and SCOREBOARD. On
+    10 Dec STATUS still opened 'Last updated: 14 November 2026 ... Five lanes' and SCOREBOARD with
+    scenes and line counts (4-week review R21): an activity count where every session looks first.
+    The first ten lines of each name FIRST-LIGHT, the A-GATE and the function each is read from."""
+    missing = {
+        doc: [w for w in OUTCOMES if not any(w in line for line in head)]
+        for doc in ("docs/STATUS.md", "docs/SCOREBOARD.md")
+        if (head := (ROOT / doc).read_text(encoding="utf-8").splitlines()[:10])
+    }
+    assert not any(missing.values()), f"documents not opening with the outcome numbers: {missing}"

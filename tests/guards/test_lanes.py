@@ -451,25 +451,25 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
 def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
     """ONLY THE BOTTLENECK GETS WORK (his Thu 10 Dec ruling, Theory of Constraints). Every open box
     of a lane's book serves FIRST-LIGHT or the A-GATE, `outcome: fl` or `outcome: ag`, so no card
-    is written for activity (failure pattern 3). A box not on main also names `evidence:`, why it
-    exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his words
-    by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>). No reason, no
-    card: the machine never writes its own supply."""
+    is written for activity (failure pattern 3). Every open box, old or new, also names `evidence:`,
+    why it exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his
+    words by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>); seven
+    older MONEY boxes passed with none while only new ones were asked (4-week review, 10 Dec). Its
+    id starts with its book's lane. No reason, no card: the machine never writes its own supply."""
     plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    base = _git("merge-base", "HEAD", "origin/main").strip()
-    old = {n["id"][0] for n in _notes(_git("show", f"{base}:docs/PLAN.md"))}
-    aimless, unproved = [], []
+    aimless, unproved, astray = [], [], []
     for lane, boxes in _open_work(plan).items():
         for text in boxes:
             fields = _box_fields(text)
             name = f"{lane}: {(fields.get('id') or [text[:60]])[0]}"
+            if not (fields.get("id") or [""])[0].startswith(f"{lane}-"):
+                astray.append(name)
             if fields.get("outcome", []) not in [[o] for o in OUTCOMES]:
                 aimless.append(name)
-            elif (fields.get("id") or [""])[0] not in old and not any(
-                EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])
-            ):
+            elif not any(EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])):
                 unproved.append(name)
     assert not aimless, f"open boxes serving neither FIRST-LIGHT nor the A-GATE: {aimless}"
     assert (
         not unproved
-    ), f"new boxes whose `evidence:` names no requirement, words or record: {unproved}"
+    ), f"open boxes whose `evidence:` names no requirement, words or record: {unproved}"
+    assert not astray, f"open boxes whose id does not start with their book's lane: {astray}"
