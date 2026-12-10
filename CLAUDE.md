@@ -10,23 +10,24 @@ The canon above is HOW work is done; this file is WHAT this desk is. Both are ca
 Earn money for one family, as soon as it safely can. FIRST-LIGHT (the machine runs) →
 A-GATE (three strategies through the ladder) → £100/day → £1,000/day. Urgency is spent on
 scope, never on how well the remaining thing is measured.
-**Progress is one number: plan boxes ticked on main per 24 hours**, with the scenes
-(`docs/SCENES.md`, all seven pass) and strategies through the ladder beside it. Cards,
-commits, sessions and PRs are activity, never progress (failure pattern 3).
+**Progress is two numbers: FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and
+the A-GATE, strategies through the ladder of 3 (`lab.feasibility`)**, the week's tokens against
+its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3).
 
 ## Who works here
 
-Five lanes build the desk day and night: MONEY, PAPER, DATA, GRID and RUNGS. A runner on
-his PC (outside this repository, its own ratchet and drives) starts one session per lane (`BUDGET.json`;
-one desk-wide first, as the proof) in a worktree, on one card of its lane's book in `docs/PLAN.md` at a time:
-any file its lane owns (`manifest/<lane>.toml`), the next card only when the last is on main; it lands their
-PRs through one merge train. No standing seats: the runner is the loop. A chat seat answers the operator and
-starts one runner session a day for a batched change. Seats hand over at 70% context and end.
-**Four FLOW numbers**, each an alarm in the runner's hourly outcome (check: `drive_flow`, OWED). **Cards
-ahead:** 5 startable per lane, no hold only a person lifts. **Builders:** sessions building equal the
-governor's allowance; no box behind another's claim over 60 minutes. **Runner healthy:** no false halt,
-under 5% of blind reviews lost, at most 6 restarts a day, none for notes, changes live batched in one
-sweep. **Merges flow:** median handed to landed 20 minutes; no green or returned PR waits over 30.
+**Only the bottleneck gets work** (his ruling, Thu 10 Dec, Theory of Constraints). Three lanes build: MONEY and
+PAPER for FIRST-LIGHT, RUNGS for the A-GATE, one session each; DATA, GRID and RUNNER stand down at 0
+(`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
+`docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
+returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
+runner once a day in one batch, hands over at 70% and ends. **A card names why it exists:** a requirement the next
+step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
+did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
+`evidence:`; the runner writes none; the open-box ceiling stands within two of the open count
+(`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 10 Dec): the week from
+Thursday 13:00 rises evenly to eighty per cent by Monday 08:00, then evenly to 97% at the reset; above that line
+no session starts (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
 
 ## A lane session
 
@@ -36,9 +37,8 @@ sweep. **Merges flow:** median handed to landed 20 minutes; no green or returned
 3. **End.** Push, open the PR: code and tests only, never PLAN, STATUS or SCOREBOARD; its description
    holds a `Ticks:` line. The train lands it; the runner ticks the box when its check passes on main.
 
-**No one watches a lane.** A question of intended behaviour is decided by the session
-from the north star, the scenes and his rulings, written with its options and reason in
-its lane's part of `docs/DECISIONS.md`. Only his hard lines (below) wait for him.
+**No one watches a lane.** A question of intended behaviour is decided from the north star, the scenes and his
+rulings, written with its options and reason in its lane's part of `docs/DECISIONS.md`; only his hard lines wait.
 
 ## The commands
 

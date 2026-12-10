@@ -527,6 +527,10 @@ def _open_boxes(plan: str) -> int:
     return len(OPEN_BOX.findall(plan))
 
 
+#: how far the open-box ceiling may stand over the open boxes: room never kept for new cards
+SLACK = 2
+
+
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
     """WORK IN PROGRESS HAS A CEILING (his Tue 8 Dec 11:3x: 'We are adding more cards than we are
     implementing. This is the same trap as before that leads to bloat, sprawl and doom loops').
@@ -544,6 +548,10 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
     assert (
         ceiling <= was
     ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"
+    assert ceiling - now <= SLACK, (
+        f"the open-box ceiling {ceiling} stands {ceiling - now} over the {now} open boxes: lower "
+        f"it to within {SLACK} (his Thu 10 Dec ruling), so each tick takes its room with it"
+    )
 
 
 #: the documents every session reads, each under a byte ceiling (O231 (e))
