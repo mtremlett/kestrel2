@@ -9,20 +9,26 @@ THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold, never a whole line
 simulations the folds need are WARMED, one task each (rule, line, fold year), kept as tapes, so
 a group then reads tapes instead of simulating, and a pass spreads over every worker. The warm
 runs `AHEAD` rules before the group that reads them, so a rule's rows are written as it ends.
+
+A RUNNING PASS SAYS WHERE IT IS (his 10 Dec): every process dumps its own stack to
+`stacks/<pid>.txt` (it runs elevated: no outside tool can read it), and the parent writes the
+group in hand to `<tag>.heartbeat.json`, both in the ladder's folder.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import multiprocessing
 import os
 import sys
 import threading
 import time
+import traceback
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import BrokenExecutor, Future, ProcessPoolExecutor, wait
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, date, datetime
 from functools import partial
 from itertools import groupby
@@ -54,7 +60,7 @@ Task = tuple[
 ]
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
-Held = tuple[Callable[[], Bars], Rates, Path]  #: what every worker is started with
+Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
 _held: dict[str, Any] = {}  #: a worker's bars and rates, set once as it starts
 _kept = ExitStack()  #: holds the worker's tape context open
 
@@ -64,6 +70,9 @@ STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its ans
 IDLE = 1800.0  #: seconds with no cell done and no task ended before a worker is idle (O342)
 LOOK_EVERY = 1.0  #: how often a waiting parent looks at the workers' progress
 BROKE = "worker"  #: the rung a cell FAULTs at when its worker broke judging it
+STACKS = "stacks"  #: the folder in the ladder's where each process of a pass dumps its stack
+STACK_SECONDS = 600.0  #: how often each process of a pass dumps where it waits
+BEAT_SECONDS = 120.0  #: how often the parent writes the pass's heartbeat
 
 
 class Stopped(Exception):
@@ -88,16 +97,72 @@ class Broke(Faulted):
     its `rules` are only suspects."""
 
 
-class Watch:
-    """Idle is NO PROGRESS: what `progress` reads has not changed for IDLE seconds."""
+class Heart:
+    """The pass's heartbeat: at most every BEAT_SECONDS, `<tag>.heartbeat.json` written at once with
+    the moment, the group in hand (`left`'s first), its cells done of planned, the tasks ended and
+    the seconds since a worker last beat, so the runner reads progress, never the results' time."""
 
-    def __init__(self, progress: Callable[[], object], clock: Callable[[], float]) -> None:
-        self.progress, self.clock = progress, clock
+    def __init__(self, path: Path, left: list[Task], wall: Callable[[], datetime]) -> None:
+        self.path, self.left, self.wall = path, left, wall
+        self.planned, self.last = sum(len(t[0]) for t in left), -math.inf
+
+    def __call__(self, seen: tuple[int, int], now: float) -> None:
+        """Write, unless written under BEAT_SECONDS ago; always once every group is done."""
+        if self.left and now - self.last < BEAT_SECONDS:
+            return
+        self.last, (ended, beat) = now, seen
+        group = self.left[0][0] if self.left else []
+        said = {
+            "at": self.wall().isoformat(),
+            "rule": group[0].strategy if group else None,
+            "lines": sorted({c.line.symbol for c in group}),
+            "done": self.planned - sum(len(t[0]) for t in self.left),
+            "planned": self.planned,
+            "tasks_ended": ended,
+            "worker_beat_seconds_ago": (time.monotonic_ns() - beat) / 1e9 if beat else None,
+        }
+        _tell(self.path, json.dumps(said))
+
+
+def _tell(path: Path, text: str) -> None:
+    """`text` over what `path` held, in place: never swapped (a reader holding it refuses a swap,
+    pattern 19), never empty between. A write refused (a reader sharing no writing, a full disk)
+    is told on stderr, never the pass's end: the file only says where the pass is."""
+    try:
+        path.touch()
+        with path.open("r+", encoding="utf-8") as out:
+            out.write(text)
+            out.truncate()
+    except OSError as error:
+        sys.stderr.write(f"ladder: {path} not written: {error}\n")
+
+
+def _quiet(seen: object, now: float) -> None:
+    """No heartbeat: a watch with no pass's file to write."""
+
+
+class Watch:
+    """Idle is NO PROGRESS: what `progress` reads has not changed for IDLE seconds. Each look
+    is offered to `heart`."""
+
+    def __init__(
+        self,
+        progress: Callable[[], object],
+        clock: Callable[[], float],
+        heart: Callable[[Any, float], None] = _quiet,
+    ) -> None:
+        self.progress, self.clock, self.heart = progress, clock, heart
         self.seen, self.since = progress(), clock()
+        heart(self.seen, self.since)
+
+    def beat(self) -> None:
+        """Offer the heart a look between waits: a pass whose groups end fast still beats."""
+        self.heart(self.progress(), self.clock())
 
     def idle(self) -> bool:
         """Look once: any change starts the count again."""
         seen = self.progress()
+        self.heart(seen, self.clock())
         if seen != self.seen:
             self.seen, self.since = seen, self.clock()
             return False
@@ -148,7 +213,7 @@ class Yielding:
         pool: ProcessPoolExecutor,
         size: int,
         memory: Callable[[], tuple[int, int]],
-        beats: Any = None,  # noqa: ANN401 - the workers' shared heartbeat, a ctypes value
+        beats: Any = None,  #: the workers' shared heartbeat, a ctypes value
     ) -> None:
         self.pool, self.size, self.memory = pool, size, memory
         self.beats = SimpleNamespace(value=0) if beats is None else beats
@@ -257,8 +322,40 @@ def _beat() -> None:
         _held["beats"].value = time.monotonic_ns()
 
 
-def _begin(make_bars: Callable[[], Bars], pounds: Rates, tapes: Path, beats: Any) -> None:  # noqa: ANN401
-    """A worker's start: below normal priority, its own bars, its simulations kept as tapes."""
+@contextmanager
+def _stacks(folder: Path, every: float) -> Iterator[None]:
+    """While open, every `every` seconds this process's threads' stacks, the latest only, in
+    `<folder>/stacks/<pid>.txt`: a stalled pass read without attaching to it. A thread of its own
+    holding the lock (`faulthandler`'s watchdog reads a running thread's frames without it, and a
+    busy worker died mid-dump: docs/lanes/rungs.md)."""
+    (folder / STACKS).mkdir(parents=True, exist_ok=True)
+    path, ended = folder / STACKS / f"{os.getpid()}.txt", threading.Event()
+
+    def dump() -> None:
+        while not ended.wait(every):
+            said = [datetime.now(UTC).isoformat()]
+            for n, frame in sys._current_frames().items():
+                said += [f"Thread {n}:", "".join(traceback.format_stack(frame))]
+            _tell(path, "\n".join(said))
+
+    thread = threading.Thread(target=dump, name="stacks", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        ended.set()
+        thread.join()
+
+
+def _begin(
+    make_bars: Callable[[], Bars],
+    pounds: Rates,
+    folder: Path,
+    beats: Any,  #: the shared heartbeat, a ctypes value
+    every: float,
+) -> None:
+    """A worker's start: below normal priority, its own bars, its simulations kept as tapes in
+    the ladder's `folder`, its stack dumped there every `every` seconds (the parent's number)."""
     if sys.platform == "win32":
         import ctypes
 
@@ -268,7 +365,8 @@ def _begin(make_bars: Callable[[], Bars], pounds: Rates, tapes: Path, beats: Any
         os.nice(10)
     _held.update(bars=make_bars(), pounds=pounds, beats=beats)
     _beat()  #: started: a pool that never beat could not start at all
-    _kept.enter_context(tape.on(tapes))  #: for the worker's whole life
+    _kept.enter_context(tape.on(folder / tape.FOLDER))  #: for the worker's whole life
+    _kept.enter_context(_stacks(folder, every))
 
 
 def units(cells: Sequence[Cell]) -> list[Unit]:
@@ -348,7 +446,7 @@ def _rule(arg: Unit | Task) -> str:
     return head.strategy if isinstance(head, Cell) else head[0].strategy
 
 
-def _await(pool: Yielding, watch: Watch, future: Future[Any], rule: str) -> Any:  # noqa: ANN401
+def _await(pool: Yielding, watch: Watch, future: Future[Any], rule: str) -> Any:
     """A future's result, or `Faulted`: once nothing has made progress for IDLE, or `Broke` when
     the pool did, either naming the rules the workers held. Never a longer wait."""
     while not wait([future], timeout=LOOK_EVERY).done:
@@ -412,6 +510,7 @@ def _write(
     for task, rows in _read(pool, list(left), watch):
         _append(out, task, rows, tally)
         left.pop(0)
+        watch.beat()
         why = _asked(*asking)
         if why:
             pool.shutdown(wait=False, cancel_futures=True)
@@ -449,6 +548,7 @@ def _judge(
     tally: Counter[str],
     asking: tuple[Path, float],
     clocks: tuple[Callable[[], float], Callable[[], datetime]],
+    heart: Heart,
 ) -> tuple[str | None, list[str]]:
     """Every group judged, on as many pools as faults ask (pattern 20: one fault never stops the
     set). A faulted group is not asked again this pass. A break on more than one worker faults
@@ -462,7 +562,7 @@ def _judge(
         pool = fresh(1 if suspects else size)
         with pool.pool:
             try:
-                watch = Watch(pool.progress, clock)
+                watch = Watch(pool.progress, clock, heart)
                 why = _write(pool, left, out, tally, asking, watch, suspects)
                 if why:
                     return why, faults
@@ -494,7 +594,8 @@ def _pool(memory: Callable[[], tuple[int, int]], held: Held, size: int) -> Yield
     """A fresh pool of workers, each started by `_begin` with `held`, and its own heartbeat."""
     way = multiprocessing.get_context(START)
     beats = way.RawValue("q", 0)
-    inner = ProcessPoolExecutor(size, mp_context=way, initializer=_begin, initargs=(*held, beats))
+    begin = (*held, beats, STACK_SECONDS)
+    inner = ProcessPoolExecutor(size, mp_context=way, initializer=_begin, initargs=begin)
     return Yielding(inner, size, memory, beats)
 
 
@@ -520,16 +621,18 @@ def run(
     last = ladder_kept.Kept(results)  #: read once, by key; its superseded lines dropped
     last.compact()  #: 4 Dec: 814,057 lines for 29,861 cells, 1.2 GB parsed whole at each start
     stamp = now()
-    stop, began = home / ladder.FOLDER / STOP, time.time()
+    folder = home / ladder.FOLDER
+    stop, began = folder / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
-    tasks = _tasks(todo, last, ((plan.tag, count), stamp, home / ladder.FOLDER))
+    tasks = _tasks(todo, last, ((plan.tag, count), stamp, folder))
     tally: Counter[str] = Counter()
     size = size or workers()
-    held = (make_bars, pounds, home / ladder.FOLDER / tape.FOLDER)
-    fresh = partial(_pool, memory, held)
-    with results.open("ab") as out:
+    fresh = partial(_pool, memory, (make_bars, pounds, folder))
+    heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at)
+    with results.open("ab") as out, _stacks(folder, STACK_SECONDS):
         out.truncate(last.end)
-        why, faults = _judge(fresh, size, tasks, out, tally, (stop, began), (clock, faulted_at))
+        asking, clocks = (stop, began), (clock, faulted_at)
+        why, faults = _judge(fresh, size, tasks, out, tally, asking, clocks, heart)
     if why:
         raise Stopped(why)
     return (
