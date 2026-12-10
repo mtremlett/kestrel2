@@ -1837,7 +1837,7 @@ his PC with the desk's own client id (222), never 4001.
       left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
       order is sent for it, and every long line is still sold. Model: sonnet.
       {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
-- [ ] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
+- [x] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
       several of them beside STEP_MARGIN, not yet summed"): `MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS` is 7,
       but each order's conversation may also wait `CLOSE_SECONDS` (2 s) for the gateway's close, so 7 x 122 s = 854 s eats
       14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
