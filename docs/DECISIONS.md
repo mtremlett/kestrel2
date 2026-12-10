@@ -516,50 +516,10 @@ price, or a stop set from each line's own swings, he chose "Fifth each, 10% stop
 
 ## 2026-11-13 — the Telegram line is short: the phase and its step
 
-**Asked.** The operator, in chat on 13 November: "for the telegram messages, can you make
-each much shorter and to the point? just phase or sub-phases?" The line had grown to three
-sentences: the pull request's title, the scenes count, and the next objective spelled out.
-
-**Decided by the session**, as the desk's mentor (his standing ruling: sessions settle
-intended behaviour themselves and record it). One line, under sixty characters, in three
-forms:
-
-    kestrel2 · Phase 2 · step 3 of 6 done · scenes 4/7 (#16)
-    kestrel2 · Phase 2 complete · scenes 7/7 (#20)
-    kestrel2 · housekeeping · scenes 4/7 (#17)
-
-"Step 3 of 6 done" is the phase's ticked boxes out of all its boxes in `docs/PLAN.md`.
-"Housekeeping" marks a change that ticked no step: a document, a chore, a repair. Steps
-ticked in two phases by one change name both. The scenes count and the pull request's
-number stay, so he can still ask about one change by its number.
-
-**How it knows.** The line compares the plan's phase checklists just before the merge
-(main's previous commit, fetched from GitHub) with just after it, and names the phases
-whose ticked count rose. It reads the checklists, never the "Current objective" sentence,
-so the plan can give each lane its own objective without changing the line. Only a box at
-the start of a line under a `## Phase N` heading is a step; a box indented under a step is
-part of it. A plan that loses its phase checklists or its scenes count turns the job red
-rather than sending half a line, as before.
-
-**Kept.** A missing secret still fails loudly, the bot key is still checked on entry and
-never printed, and the delivery record is unchanged. The "🔔 ACTION:" he sees in front of
-each line is not sent by the desk: `announce.py` sends the line alone, so that prefix
-comes from his own Telegram client or a forwarder.
-
-**Proven.** Eleven deliberate breaks were each caught by `tests/unit/test_announce.py`: a
-ticked step read as housekeeping; an unchanged phase announced; a finished phase not
-called complete; a phase's boxes running into the next heading; an indented box counted
-as a step (missed on the first run; the tests now hold it); the plan compared with itself
-instead of the previous one; the housekeeping mark dropped; a plan with no phases sent
-anyway; the number dropped; the scenes count or the step count read from the old plan.
-
-**Reviewed.** A blind reviewer found one thing to fix: two tests expected the step in
-the live plan to be in phase 0, so ticking phase 0's last box, a documents change, would
-have turned the check red. They now hold any phase. Its minor point was taken too: when
-GitHub sends the previous plan in any form but base64 (it sends no content over 1 MB),
-the job now stops naming that cause, not a plan with no phases. Its other points are
-accepted as the design: a line naming two phases runs past sixty characters, and a box
-un-ticked, or a phase renamed, reads as "housekeeping".
+**Asked** (13 Nov): "for the telegram messages, can you make each much shorter and to the point? just phase or
+sub-phases?" Decided: one line under sixty characters, the phase's ticked steps and the scenes, read from
+`docs/PLAN.md`'s phase checklists, proven then by eleven deliberate breaks. Its head is superseded on 10 Dec
+(the two outcome numbers head every report); the full entry is in git history.
 
 ---
 
@@ -3950,3 +3910,10 @@ Check: tests/guards/test_lanes.py::test_every_open_box_names_only_files_its_lane
 ## 2026-12-10 — The zoo stood down sends him signals; the boot-supervisor box removed
 His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him: the zoo keeps deciding, sends no order, and tells him each would-be trade once. Paid for by removing paper-supervisor-windows, the last box waiting on him (an administrator console): kestrel2-runner and kestrel2-watchdog already start at boot and the runner revives the desk's jobs.
 Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
+
+## 2026-12-10 — The 4-week review lands as checks, never notes (his "mechanically never forget")
+His words, Thu 10 Dec: "For each listed item, provide elite desk recommendations, that have already been pre-mortemed, to mitigate each item via updating code, gates, goals, loops, or whatever is required to mechanically never forget." The review (26 issues, 12 Nov-10 Dec) found six earlier reviews ended as notes and fifteen recommendations were made three to seven times each (R11). So this review's rulebook edits land with three tightened guards, each a check that fails; nothing is loosened. (a) A BUDGET.json number higher than main's needs, in the same change, a DECISIONS line quoting his words that names its key (R26: lab/'s ceiling rose nine times; sessions one to three and back in a day). (b) The rulebooks carry no check still owed in any case: the old match saw capitals only, and five lower-case promises stood in CANON and FAILURE_PATTERNS (R11); each is now a named check or a *Debt:*. (c) STATUS and SCOREBOARD open with FIRST-LIGHT and the A-GATE and where each is read (R21: STATUS opened "Last updated: 14 November 2026 ... Five lanes"). CANON Part C and CLAUDE.md now say what the runner does (restarts one an hour and four a day, `drive_restart`; the card-writer session, `drive_cardsupply`; an alarm starts a session) instead of what it no longer does.
+Driven (A7), each red on its mistake and green without it: (a) `slots_per_lane.grid` planted 0 -> 1: "BUDGET.json limits rose against main with no quote of his: ['slots_per_lane:grid']"; green with a planted 'His words ... grid' line; green on the clean tree. (b) on main's own rulebooks before the edit: "rulebooks keep checks still owed ...: {'CANON.md': [175], 'docs/FAILURE_PATTERNS.md': [57, 103, 155, 204]}". (c) on main's STATUS and SCOREBOARD before the edit: "documents not opening with the outcome numbers: {'docs/STATUS.md': ['FIRST-LIGHT', 'A-GATE', ...]}".
+Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+Check: tests/guards/test_guards.py::test_status_and_scoreboard_open_with_the_two_outcome_numbers

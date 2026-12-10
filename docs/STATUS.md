@@ -2,9 +2,10 @@
 
 **Read this first, then `docs/PLAN.md`, then run `python check.py`.**
 
-Five lanes run side by side (`docs/PLAN.md`). The shared part below is changed only by a
-session the operator starts himself; each lane writes only in its own section, so that
-parallel pull requests never touch the same lines. A lane's section says where it is, its
+**Progress is two numbers** (his 10 Dec): FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and the
+A-GATE, strategies through the ladder of 3 (`lab.feasibility`); on Thu 10 Dec 0 of 10 and 0 of 3. The runner's hourly
+prints both live. MONEY, PAPER, RUNGS build one session each, DATA for its faults; GRID and RUNNER stand down.
+Each lane writes only in its own section; a lane's section says where it is, its
 next step, what it found and did not fix, and any question it holds for the operator.
 
 ## Shared
