@@ -149,9 +149,7 @@ def test_a_fill_on_a_line_the_account_held_when_the_rehearsal_began_is_not_the_r
         # a line's fills out of the order made would close a sale against a buy not yet made
         ((BUY, replace(BUY, execution_id="B", made=datetime(2026, 11, 13, 9, 22, 5))), "before"),
         ((BUY, replace(BUY, execution_id="B", made=datetime(2026, 11, 12, 16, 0))), "before"),
-        # one fill given twice, or a fill and the broker's correction of it: counted once only
-        ((BUY, SALE, BUY), "0000e859.6553f2a1.01"),
-        ((BUY, replace(BUY, execution_id="0000e859.6553f2a1.01.02")), "corrected"),
+        ((BUY, SALE, BUY), "0000e859.6553f2a1.01"),  # one fill given twice: counted once only
     ],
 )
 def test_a_fill_of_the_desks_own_that_it_cannot_give_whole_and_once_stops_the_reading(
@@ -159,6 +157,18 @@ def test_a_fill_of_the_desks_own_that_it_cannot_give_whole_and_once_stops_the_re
 ) -> None:
     with pytest.raises(ValueError, match=saying):
         reports.fills((SALE, *fills), LISTED, DOOR)
+
+
+def test_a_corrected_fill_is_read_once_at_its_latest_version_and_a_repeat_still_raises() -> None:
+    fixed = replace(
+        BUY, execution_id="0000e859.6553f2a1.01.02", price=BUY.price + 1, shares=BUY.shares + 1
+    )
+    alone = reports.fills((fixed,), LISTED, DOOR).ours
+    assert alone[0].quantity == int(BUY.shares) + 1 and alone[0].execution_id.endswith(".02")
+    for given in ((BUY, fixed), (fixed, BUY)):
+        assert reports.fills(given, LISTED, DOOR).ours == alone
+    with pytest.raises(ValueError, match="twice"):
+        reports.fills((BUY, fixed, fixed), LISTED, DOOR)
 
 
 @pytest.mark.parametrize(
