@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
+from desk import collector
 from desk.lines import Line
 from lab import (
     cell,
@@ -115,12 +116,13 @@ def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
     return go
 
 
-def weather_line(home: Path, bars: Bars, held: Sequence[Line]) -> str:
+def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date, Decimal]) -> str:
     """Run the weather contest (part 1) on the US market line (`ladder.MARKETS`) with breadth
-    over the held lines, write weather.md and .json under ladder/sets, and say it in one line.
-    A layer that joins changes no verdict yet."""
+    over the held lines and macro on `vix` (VIXCLS, REG-07; none held: macro cannot score, said),
+    write weather.md and .json under ladder/sets, and say it in one line. A layer that joins
+    changes no verdict yet."""
     us = market.line_for(ladder.MARKETS["US"])
-    entries = weather.contest(bars(us), {one.symbol: bars(one) for one in held})
+    entries = weather.contest(bars(us), {one.symbol: bars(one) for one in held}, vix=vix)
     (sets := home / FOLDER / "sets").mkdir(parents=True, exist_ok=True)
     weather.write(sets, entries)
     said = [
@@ -135,7 +137,10 @@ def weather_line(home: Path, bars: Bars, held: Sequence[Line]) -> str:
 
 
 def judge(home: Path) -> str:
-    """Set EPON on the store's bars, on the pool, then the weather contest's line."""
+    """Set EPON on the store's bars, on the pool, then the weather contest's line, its VIXCLS as
+    the collector knew it at the run's start, read first (the clock here, at the command's edge),
+    so a store that cannot answer refuses the run before it begins, never after."""
+    vix = dict(collector.macro(home, "VIXCLS", datetime.now(UTC)))
     make, pounds, held = store(home)
     said = epon(home, make(), pounds, held, go=pooled(make))
-    return said + NL + weather_line(home, make(), held)
+    return said + NL + weather_line(home, make(), held, vix)
