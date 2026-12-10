@@ -171,11 +171,11 @@ def _desk(name: str, bars: Sequence[Bar]) -> Trades:
 
 def _cell(name: str, bars: Sequence[Bar]) -> Trades:
     """The cell's trades on the series. A rule on ratio bars is handed a feed of 1s, so its
-    ratio is the series itself and its known answers are the publication's as written."""
+    ratio is the series itself and its known answers are the publication's as written; any
+    other rule is handed none, the cell's run called as it always was."""
     at = {bar.day: n for n, bar in enumerate(bars)}
-    spec = rulebook.specs().get(name)
-    one = Decimal(1)
+    spec, one = rulebook.specs().get(name), Decimal(1)
     ones = [replace(bar, open=one, high=one, low=one, close=one) for bar in bars]
-    feed = ones if spec is not None and spec.reads is Reads.RATIO else None
-    record = cell.run(Cell(name, LINES[0], bars[0].day, bars[-1].day), bars, feed)
+    fed = (ones,) if spec is not None and spec.reads is Reads.RATIO else ()
+    record = cell.run(Cell(name, LINES[0], bars[0].day, bars[-1].day), bars, *fed)
     return tuple((at[t.bought], None if t.sold is None else at[t.sold]) for t in record.trades)
