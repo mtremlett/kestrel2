@@ -1440,7 +1440,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a zoo rule's buy of VUAG is an Order of one share, and the desk's own rule's buy is still refused 'held already'. Money path:
       A6 blind review. Model: sonnet.
       {id: money-zoo-intraday-own-side; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already}
-- [ ] **SimCity draws the one-line-stops night** (O250 (A), "proven nightly"; pattern 20): `desk/incidents/one_line_stops.py` is built
+- [x] **SimCity draws the one-line-stops night** (O250 (A), "proven nightly"; pattern 20): `desk/incidents/one_line_stops.py` is built
       and tested (#3400: a stop cancelled, a second stop for shares the book lacks, a fill for an unknown line; named once, every
       other line trades), but it is not in `incidents.DRAWN` (desk/incidents/__init__.py:34), so no night lives it. Register it in
       DRAWN, as money-draw-one-line-orders did (#4275); the seeded tests that slice `simcity.EVENTS` are re-pinned by name with their
@@ -2086,7 +2086,7 @@ his PC with the desk's own client id (222), never 4001.
       today. Gate, written first: `smtp` with SMTP_PORT "0" and with "70000" each raise a ValueError naming SMTP_PORT, and "587" still
       gives a door. Model: haiku.
       {id: paper-smtp-port-in-range; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_no_server_can_have_is_refused_when_the_door_is_made}
-- [ ] **A watcher note that holds no UTC moment is named by its path, never a bare error that silences the watcher** (OPS-03; pattern 10,
+- [x] **A watcher note that holds no UTC moment is named by its path, never a bare error that silences the watcher** (OPS-03; pattern 10,
       the silent failure; canon A2 validate once at the file boundary): `watcher.watched` reads `watcher.since` with a bare
       `datetime.fromisoformat`, so a note left empty by a look killed mid-write raises "Invalid isoformat string: ''" and one holding a
       moment with no zone raises a TypeError at `now - since`, neither naming the file; every later look then dies the same way and he
