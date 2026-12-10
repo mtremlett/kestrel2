@@ -36,6 +36,15 @@ def test_two_verified_copies_then_a_drill_that_restores_and_catches_damage(tmp_p
         verify(second)
 
 
+def test_a_drill_with_no_backup_kept_names_the_folder_it_looked_in(tmp_path: Path) -> None:
+    data, _ = _desk(tmp_path)
+    with pytest.raises(FileNotFoundError, match=SECOND):
+        drill(data, NOW, tmp_path / "scratch")
+    (data.parent / SECOND).mkdir()
+    with pytest.raises(FileNotFoundError, match=SECOND):
+        drill(data, NOW, tmp_path / "scratch")
+
+
 def test_a_drills_log_with_no_moment_is_refused_naming_its_path(tmp_path: Path) -> None:
     data, _ = _desk(tmp_path)
     log = data / FIRST / "drills.log"
