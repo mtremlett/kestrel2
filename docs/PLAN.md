@@ -1402,7 +1402,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       market"` leaves no halt in force, its record names the operator and his words; `call` puts one of his in force.
       Money path: A6 blind review. Model: sonnet.
       {id: money-halt-command; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_his_typed_command_lifts_every_halt_in_force_in_his_words}
-- [ ] **His typed command releases the kill switch, in his words** (R-MONEY-7's release half; EMG-02, canon B1):
+- [x] **His typed command releases the kill switch, in his words** (R-MONEY-7's release half; EMG-02, canon B1):
       `kill.release` is "the operator's act alone", but nothing in this repository lets him type it. A switch pulled by
       a link fault (pattern 23) waits on a hand-written call. Root: `desk/kill.py` gains `main(argv)`, run as
       `python -m desk.kill <records folder> release "<why>"`. It prints the switch's record and today's drill
@@ -2463,20 +2463,20 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
       Model: haiku.
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
-- [ ] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
+- [x] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
       `cell.code_version` (lab/cell.py) hashes the files a module reaches and the root's `requirements.txt`, but not the
       interpreter, so a new Python reuses every kept cell as if nothing changed. Root: the digest takes `sys.version`
       beside the pins, once a call. Every kept cell is run again once when this lands. Gate, written first: with
       `sys.version` monkeypatched to another string, `code_version(tmp_path)` changes. Model: haiku.
       {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
-- [ ] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
+- [x] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
       `chain.report` (lab/chain.py) writes `<tag>-chain.json` and `.md` with the set, the status and the trial count, but
       not the code that made them, so a chain made by old code is read as today's. `transfer.dated` already stamps its
       study. Root: the json carries `"code": cell.code_version(module="lab.chain")` and the page's head line names it.
       Gate, written first: a report in a tmp home writes a json whose `code` is that version, and the page names it.
       Model: haiku.
       {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
-- [ ] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
+- [x] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
       `trawl_board.write` (lab/trawl_board.py) writes `winners` and `refused` only, so set TRAWL
       (`lab/ladder_set_trawl.py`, which reads `winners` alone) cannot tell a board made by other code from today's.
       Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
