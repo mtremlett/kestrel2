@@ -624,6 +624,38 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: a store whose studied line lacks a day; the monitor's run names that line, and the record run's lines are
       the traded ones only. Model: sonnet.
       {id: data-quality-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded}
+- [ ] **The four inverse funds join the research list, each with its signed factor cited** (R-RUNGS-22; R-RUNGS-21 met by
+      data-inverse-lines, #3090): SQQQ, SPXU, SH and SDS are not in `lab/universe.py`, so the ladder's leveraged study
+      (rungs-leveraged) has no inverse line to judge. Each enters `ETFS` as a US dollar line with `stated` and `cited`
+      (-3, -3, -1, -2) and `source` quoting the issuer's page with the date read, never taken from its name. Gate, written
+      first: the research list holds the four, each `inverse` with its cited factor and leverage the magnitude. Model: sonnet.
+      {id: data-inverse-research; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_the_research_list_holds_four_inverse_funds_each_with_its_cited_signed_factor}
+- [ ] **The window the desk decides on has one home: the scoped judging folds into coverage** (R-DATA-63; R-RUNNER-419
+      ticked; the lane guard now lets a lane remove its own module line, R-RUNGS-29): `desk/store_scope.py` (`REACH`,
+      `window_start`, `judge`) moves into `desk/coverage.py` beside `NEED`; keeper_round, audit and the two keeper tests
+      repoint; `test_store_scope.py`'s tests move over unchanged except for the import; the manifest line goes; `keeper.RULES`
+      hashes `coverage.py` with the store files, so a change to the window rule still re-cleans. Gate, written first:
+      a fault before the window is named on its own day and never parks, read from coverage. Model: sonnet.
+      {id: data-scope-in-coverage; files: desk/store_scope.py, desk/coverage.py, desk/keeper.py, desk/keeper_round.py, desk/audit.py, manifest/data.toml, tests/unit/test_store_scope.py, tests/unit/test_coverage.py, tests/unit/test_keeper_judge.py, tests/unit/test_keeper_withdrawn.py; check: tests/unit/test_coverage.py::test_a_fault_before_the_window_is_named_on_its_day_and_never_parks_from_coverage}
+- [ ] **Two-hour bars are written from the held half hours, like the hour and the four hours** (STATUS DATA: 'the 2h writer
+      must go through `history_write.built()`, not `rollup.rollup`'): `spans.py` defines 2h, but `history_write.HOURLY`
+      builds only 1h and 4h, so the store never holds a two-hour bar. 2h joins `HOURLY`, built by `built()` on the
+      store's UTC marks, a bar only where every half hour of its interval is held. Gate, written first: a session of held
+      30-minute bars gives its whole two-hour bars and no partial one. Model: haiku.
+      {id: data-two-hour-bars; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_the_pull_builds_two_hour_bars_from_held_half_hours_and_never_a_partial_one}
+- [ ] **A closed Gateway port is named as the cause, never as missing real-time data** (R-PAPER-44; pattern 10, the
+      silent failure): `live.minutes` and `live.newest_minutes` turn any OSError into "no IBKR real-time data on paper for
+      X", so when the paper Gateway is down the keeper's and the monitor's alarms blame the data, not the Gateway. A
+      refused connection is told as "the paper Gateway refused the connection" with the line's name; any other fault
+      keeps its words. Gate, written first: a fake `newest` raising ConnectionRefusedError gives the Gateway's words,
+      never "real-time data". Model: haiku.
+      {id: data-live-gateway-closed; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_closed_gateway_port_is_told_as_the_gateway_refusing_never_as_missing_real_time_data}
+- [ ] **The collector keeps the three-month VIX beside the VIX, for the volatility term structure** (REG-07, STATUS DATA:
+      'VIX term structure ... remain'): `collector.SERIES` asks FRED for VIXCLS alone, so the weather can never read
+      whether the curve is inverted. FRED's free VXVCLS joins `SERIES`, kept raw and read back through `collector.macro`
+      as known at a moment. Gate, written first: a fake FRED answer for VXVCLS is kept and read back dated, as VIXCLS
+      is. Model: haiku.
+      {id: data-vix-three-month; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_the_collector_keeps_the_three_month_vix_beside_the_vix}
 
 ## Phase 2 — the money path, in simulation
 
