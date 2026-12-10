@@ -174,7 +174,7 @@ def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_pa
 
 def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: Path) -> None:
     """A line the ledger and the account hold one short is bought back to flat by the day's step,
-    once, through the gate (none past flat), signal to fill, no stop, no side apart, a clean record."""
+    once, through the gate (none past flat), kept signal to fill, no stop, no side apart."""
     market, broker = _short_z(tmp_path)
     for on in DAYS[21:]:
         broker.open(on)
