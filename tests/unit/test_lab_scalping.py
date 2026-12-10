@@ -12,14 +12,14 @@ import pytest
 
 import lab.intraday as lab_intraday
 import lab.scalping as scalping
-from desk import bars, intraday, orders, venues
+from desk import bars, intraday, venues
 from desk.lines import LINES
-from desk.orders import Leg, Settings
+from desk.orders import Settings
 from desk.rollup import Candle
 from desk.spans import Timed
 from desk.strategy import Action
 from lab import ladder, rung
-from lab.scalping import MomentumBurst, VwapReversion, edge_needed, round_trip_cost, trades_of
+from lab.scalping import MomentumBurst, VwapReversion, edge_needed
 
 #: closes by bar number; bars hold 101 but for the bursts at 5, 20 and 505 (held to the end)
 CLOSES = {n: 100 for n in range(5)} | {
@@ -99,17 +99,16 @@ def test_the_vwap_is_worked_by_hand_and_the_reversion_acts_on_it() -> None:
         assert [d.action for d in again] == got[:k]
 
 
-def test_a_round_trip_costs_two_legs_and_a_trade_gaining_less_shows_a_loss() -> None:
-    isf, day = next(x for x in LINES if x.symbol == "ISF"), date(2026, 11, 16)
-    settings, price = Settings(Decimal(10000)), Decimal(100)
-    rule = MomentumBurst()
-    bars = _session()
-    trades = trades_of(rule, isf, bars, {}, settings)
-    n = trades[0].shares
-    cost = orders.charges(isf, Leg.BUY, n, price, Decimal(1)) + orders.charges(
-        isf, Leg.SALE, n, price, Decimal(1)
-    )
-    assert round_trip_cost(isf, price, day, {}, settings) == cost.total / (n * price)
+def test_the_scalp_tables_round_trip_cost_is_the_first_trades_own_charges() -> None:
+    """The cost column is the first trade's own priced charges, its sale at its own price."""
+    isf, settings = next(x for x in LINES if x.symbol == "ISF"), Settings(Decimal(10000))
+    got = intraday.run("burst", MomentumBurst(), "LSE", "ISF", _session())
+    trades = lab_intraday.priced(isf, [*got], _session(), {}, settings)
+    sold = trades[1]  # bought at 102, sold at 101: a sale's price not the buy's
+    assert sold.received != sold.paid
+    cost = sold.costs.total / sold.paid
+    edge = edge_needed(cost, trades[1:])
+    assert scalping._costs(trades[1:]) == (f"{cost:.4%}", f"{edge:.4%}")
     assert trades[0].gross == 0 and trades[0].gain < 0  # gaining nothing is a loss after cost
     assert trades[0].gain == (trades[0].gross - trades[0].costs.total) / trades[0].paid
     assert edge_needed(Decimal("0.01"), trades[:1]) is None

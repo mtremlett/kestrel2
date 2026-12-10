@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import itertools
 import json
 import math
@@ -14,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from desk import bars, messenger
+from desk import bars, collector, messenger
 from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import (
@@ -168,8 +169,8 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
         against = seen.pop()
         assert against is not None
         assert (against.line, against.bars, against.rates) == (beside, EDGE, pounds)
-    monkeypatch.setattr(weather, "contest", lambda *_: ())
-    ladder_set_epon.weather_line(tmp_path, read, [])
+    monkeypatch.setattr(weather, "contest", lambda *_, **__: ())
+    ladder_set_epon.weather_line(tmp_path, read, [], {})
     assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
@@ -203,47 +204,54 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     assert [one is made for one in behind] == [True, True]  #: each line's stress, behind them
 
 
-def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Path) -> None:
-    rules = ["a", "b", "c"]
-    rows = [
-        {
-            "cell": [r, f"L{i}", "US"],
-            "trials": 3,
-            "rungs": {"folds": ["PASS", "ok"], "cost": ["FAIL", "dear"]},
-        }
-        for r in rules
-        for i in range(2)
-    ]
-    table = verdict.write_table(tmp_path, "T", "q?", rows, rules, 3, (2, 5))
-    ladder_table.condense(table, rows, rules, ("X: not corrected",))
-    text = table.read_text(encoding="utf-8")
-    assert (
-        sum(ln.startswith("| ") for ln in text.splitlines()) == 4
-    )  #: the header and one row for each of 3 rules
-    assert "| a | cost | FAIL: dear | 2 of 2 | L0 | no |" in text
-    assert "- X: not corrected" in text
-    assert len(json.loads(table.with_suffix(".cells.json").read_text())) == 6
+def test_every_public_function_of_the_ladder_table_has_a_caller_in_the_lab() -> None:
+    """A1.3: a public function of the table that no lab/ or desk/ code calls, its own included,
+    is dead code (a `def` is never a name read)."""
+    own = Path(ladder_table.__file__)
+    tree = ast.parse(own.read_text(encoding="utf-8"))
+    public = {f.name for f in tree.body if isinstance(f, ast.FunctionDef) and f.name[0] != "_"}
+    named: set[str] = set()
+    for module in [*own.parent.glob("*.py"), *(own.parent.parent / "desk").glob("*.py")]:
+        for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
+            named |= {getattr(node, "attr", ""), getattr(node, "id", "")}
+            named |= {a.name for a in getattr(node, "names", ()) if isinstance(a, ast.alias)}
+    assert sorted(public - named) == []
 
 
-def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path: Path) -> None:
-    import math
-    from datetime import timedelta
-    from decimal import Decimal
-
-    from desk.store import Bar
-
+def test_the_weather_contest_tries_the_vix_layer_the_collector_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REG-07: the VIXCLS the collector knew at the run's start, read before the run, is the
+    fourth layer, a trial; with none held, macro says it cannot score, never dropped."""
     series = []
     for n in range(1500):
         wave = 0.1 * math.sin(n / 37) + (0.04 + 0.03 * math.sin(n / 40)) * math.sin(n / 3)
         close = Decimal(str(round(100 * math.exp(0.0004 * n + wave), 4)))
         series.append(Bar(date(2015, 1, 1) + timedelta(days=n), close, close, close, close, 1))
+    vix = tuple(
+        (b.day, Decimal(str(round(20 + 8 * math.sin(n / 29), 2)))) for n, b in enumerate(series)
+    )
     held = [Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)]
-    said = ladder_set_epon.weather_line(tmp_path, lambda _: series, held)
-    layers = json.loads((tmp_path / "ladder" / "sets" / "weather.json").read_text())["layers"]
-    assert [x["layer"] for x in layers] == ["volatility", "drawdown", "breadth"]
-    assert all(x["worst_fold"] and x["trend_worst_fold"] and x["trials"] == 3 for x in layers)
-    assert said.startswith("weather: volatility ") and said.endswith("; 3 trials")
-    assert said.count("against trend's") == 3
+    for given, said_macro in ((vix, "macro joins|macro stays out"), ((), "macro cannot score")):
+        said = ladder_set_epon.weather_line(tmp_path, lambda _: series, held, dict(given))
+        layers = json.loads((tmp_path / "ladder" / "sets" / "weather.json").read_text())["layers"]
+        assert [x["layer"] for x in layers] == ["volatility", "drawdown", "breadth", "macro"]
+        scored = layers if given else layers[:3]
+        assert all(x["worst_fold"] and x["trend_worst_fold"] and x["trials"] == 4 for x in scored)
+        assert said.startswith("weather: volatility ") and said.endswith("; 4 trials")
+        assert any(one in said for one in said_macro.split("|"))
+    asked: list[Any] = []
+
+    def planted(*a: Any) -> tuple[()]:
+        asked.append(a)
+        return ()
+
+    monkeypatch.setattr(collector, "macro", planted)
+    monkeypatch.setattr(ladder_set_epon, "store", lambda _: pytest.fail("the store before VIX"))
+    with pytest.raises(pytest.fail.Exception):
+        ladder_set_epon.judge(tmp_path)
+    ((home, name, began),) = asked  #: read once, first, at an aware moment
+    assert (home, name, began.tzinfo) == (tmp_path, "VIXCLS", UTC)
 
 
 def test_set_var_enters_no_quarry_rows_variants(
@@ -499,6 +507,7 @@ def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a
     monkeypatch.setattr(history_bars, "reader", lambda _: holed)
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     monkeypatch.setattr(history_bars, "lines", lambda _: (VUSA,))
+    monkeypatch.setattr(collector, "macro", lambda *_: ())  #: the store's other door
     phone: list[object] = []
 
     def door(keys: object) -> messenger.Post:

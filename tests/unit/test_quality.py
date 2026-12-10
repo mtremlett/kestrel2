@@ -462,6 +462,21 @@ def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_
     assert quality.cell(path, sgln, "5m", now) is None  # its quiet morning and tail are its own
 
 
+def test_a_studied_line_holding_bars_shows_the_venues_feed_ran(tmp_path: Path) -> None:
+    isf, sgln, ai3 = (
+        next(ln for ln in POLLED_LINES if ln.symbol == s) for s in ("ISF", "SGLN", "AI3")
+    )
+    price, path = Decimal(10), tmp_path / bars.LIVE
+    now, opened = datetime(2026, 11, 27, 21, tzinfo=UTC), datetime(2026, 11, 27, 8, tzinfo=UTC)
+    day = [opened + timedelta(minutes=5 * n) for n in range(102)]  # 08:00 to 16:25
+    held = {isf: day[:94], sgln: day[:94], ai3: day}  # the traded two stop at 15:45
+    with bars.writing(path, bars.Source.IBKR) as round_:
+        for line, starts in held.items():
+            round_.five(line, [Five(t, price, price, price, price, 5) for t in starts])
+    assert ai3 not in LINES and ai3.venue == isf.venue
+    assert quality.cell(path, isf, "5m", now) is None
+
+
 def test_the_register_names_the_source_of_each_newest_bar(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
     assert quality.register(path, [SPY]) == ("IBKR paper 1", [])

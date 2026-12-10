@@ -36,9 +36,11 @@ def missed(
     root: Path, day: date, archive: Mapping[Line, Sequence[Bar]], upto: date
 ) -> tuple[Missed, ...]:
     """Each signal of day the desk did not take, oldest first, with its line's close at upto
-    (its last bar on or before it); a line the archive has no bar for by then is left out."""
+    (its last bar on or before it); a line with no bar after the signal's session is left out."""
     closes = {
-        line.symbol: bars[n - 1].close for line, bars in archive.items() if (n := _upto(bars, upto))
+        line.symbol: bars[n - 1].close
+        for line, bars in archive.items()
+        if (n := _upto(bars, upto)) and bars[n - 1].day > day
     }
     return tuple(
         Missed(

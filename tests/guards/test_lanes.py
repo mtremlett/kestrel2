@@ -43,8 +43,14 @@ LEDGERS = ("docs/PLAN.md", "docs/STATUS.md", "docs/SCOREBOARD.md")
 #: Whose a ledger is, is not the lane wall's question; every lane writes its decisions here.
 SHARED = (*LEDGERS, "docs/DECISIONS.md")
 MAX_NET_PRODUCT_LINES = 300
-NOTE = re.compile(r"\{((?:id|files|after|waits|check):[^{}]*)\}")
-KEYS = ("id", "files", "after", "waits", "check")
+NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence):[^{}]*)\}")
+KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence")
+#: the two numbers a box may serve (his ruling, Thu 10 Dec): FIRST-LIGHT or the A-GATE
+OUTCOMES = ("fl", "ag")
+#: why a new card exists: his spec's requirement, a request, his words by date, or a red record
+EVIDENCE = re.compile(
+    r"[A-Z]{2,4}-\d{2}|R-[A-Z]+-\d+|his-\d{4}-\d\d-\d\d|(?:records|job|ladder|check)-[a-z0-9-]+"
+)
 ID = re.compile(r"[a-z]+-[a-z0-9-]+")
 #: what a box may wait on outside its lane: a request, a date, or the operator
 WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator")
@@ -175,15 +181,14 @@ def test_a_lane_pull_request_changes_no_plan_status_or_scoreboard() -> None:
 
 
 def test_each_lane_runs_one_session() -> None:
-    """AT MOST THREE SESSIONS A LANE (his Wed 9 Dec 07:1x 'Raise ceiling now. Stop stalling', after
-    'Open up lanes to work on these cards'; over his 8 Dec one-card go). Each session holds its own
-    card, and the runner never hands a lane a card whose files meet a card already in flight
-    (claimfile.IN_FLIGHT). No lane's slots pass three: a fourth is a loosened guard, his alone."""
+    """AT MOST ONE SESSION A LANE, NONE WHEN STOOD DOWN (his Thu 10 Dec 'Yes, build it': only the
+    bottleneck gets work). Two numbers are built for, FIRST-LIGHT and the A-GATE; a lane off that
+    path is stood down at 0 and spends no tokens. A second session in a lane is a loosened guard."""
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    many = {lane: n for lane, n in slots.items() if not 1 <= n <= 3}
-    assert not many, f"each lane runs one to three sessions, one card each (BUDGET.json): {many}"
+    many = {lane: n for lane, n in slots.items() if not 0 <= n <= 1}
+    assert not many, f"a lane runs one session at most, none when stood down (BUDGET.json): {many}"
 
 
 def _notes(plan: str) -> list[dict[str, list[str]]]:
@@ -402,3 +407,30 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
         f"boxes opened already met on main: {met}. Tick a met box instead; an open box's "
         "check names the test its work will make pass."
     )
+
+
+def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
+    """ONLY THE BOTTLENECK GETS WORK (his Thu 10 Dec ruling, Theory of Constraints). Every open box
+    of a lane's book serves FIRST-LIGHT or the A-GATE, `outcome: fl` or `outcome: ag`, so no card
+    is written for activity (failure pattern 3). A box not on main also names `evidence:`, why it
+    exists: a requirement of his spec the next outcome step needs (LAD-03, R-RUNGS-57), his words
+    by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>). No reason, no
+    card: the machine never writes its own supply."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    old = {n["id"][0] for n in _notes(_git("show", f"{base}:docs/PLAN.md"))}
+    aimless, unproved = [], []
+    for lane, boxes in _open_work(plan).items():
+        for text in boxes:
+            fields = _box_fields(text)
+            name = f"{lane}: {(fields.get('id') or [text[:60]])[0]}"
+            if fields.get("outcome", []) not in [[o] for o in OUTCOMES]:
+                aimless.append(name)
+            elif (fields.get("id") or [""])[0] not in old and not any(
+                EVIDENCE.fullmatch(e) for e in fields.get("evidence", [])
+            ):
+                unproved.append(name)
+    assert not aimless, f"open boxes serving neither FIRST-LIGHT nor the A-GATE: {aimless}"
+    assert (
+        not unproved
+    ), f"new boxes whose `evidence:` names no requirement, words or record: {unproved}"

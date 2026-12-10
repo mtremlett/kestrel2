@@ -471,8 +471,9 @@ def _held_on(path: Path, line: Line, span: str, day: date) -> set[datetime]:
 
 def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
     """The moments of the venue's session `day` on the span's marks at which the line holds no
-    bar and neither does any other line of its venue: a feed stopped for the whole venue, never
-    one line's quiet spell. One line holding the span alone cannot tell the two apart: none."""
+    bar and neither does any other polled line of its venue, a studied one too: a feed stopped
+    for the whole venue, never one line's quiet spell. One line holding the span alone cannot
+    tell the two apart: none."""
     length, hours = timedelta(seconds=SPANS[span].seconds), venues.hours(line.venue, day)
     anchor = EPOCH + timedelta(seconds=SPANS[span].anchor)
     first = anchor + (hours.open - anchor) // length * length
@@ -481,7 +482,7 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
     gone, seen = {t for t in due if t < hours.close} - own, False
     if not own or not gone:
         return []
-    for other in (o for o in LINES if o.venue == line.venue and o != line):
+    for other in (o for o in POLLED_LINES if o.venue == line.venue and o != line):
         theirs = _held_on(path, other, span, day)
         seen, gone = seen or bool(theirs), gone - theirs
         if not gone:

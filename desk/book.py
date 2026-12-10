@@ -195,7 +195,8 @@ def send(
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
     at the broker. A line the book is not the broker's on is not bought, and sells only if
-    its shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy.
+    its shares agree, as a line the ledger holds short is bought back (to flat: the gate); every
+    other line trades. Kill switch on: nothing is sent; a halt: no buy.
     Every refusal names its blocker (Stopped), as does a short answer. A place that fails
     unknown pulls the kill switch (Alarm); one that disagrees halts buying and is told (tell).
     Given the book's standing the gate also refuses a buy past a loss limit or the day's new
@@ -208,14 +209,15 @@ def send(
         order, report = replace(order, order_id=again), broker.report(again)  #: once, same gate
     if report is None:
         _unless_stopped(root, order)
-        held, differ, unsure, _ = _compare(root, broker)
-        sale = isinstance(order, Sale)
+        below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
+        held, differ, unsure, _ = _compare(root, broker, below)  #: positions hold no short
+        sale = isinstance(order, Sale) or bool(below)  #: a buy-back: the account short as well
         if order.line.symbol in (unsure if sale else differ):  #: one line never stops the others
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
-            gate(order, settings, mine, standing, exposure, moves)
+            gate(order, settings, {**mine, **below}, standing, exposure, moves)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
