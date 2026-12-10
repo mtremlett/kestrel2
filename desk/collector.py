@@ -45,7 +45,17 @@ SCHEMA = (
     " subject TEXT NOT NULL, at TEXT NOT NULL, value TEXT NOT NULL,"
     " PRIMARY KEY (kind, source, subject, at, value)) WITHOUT ROWID",
 )
-SERIES = ("DGS10", "DGS2", "T10Y2Y", "VIXCLS", "BAMLH0A0HYM2", "FEDFUNDS", "CPIAUCSL", "UNRATE")
+SERIES = (
+    "DGS10",
+    "DGS2",
+    "T10Y2Y",
+    "VIXCLS",
+    "VXVCLS",
+    "BAMLH0A0HYM2",
+    "FEDFUNDS",
+    "CPIAUCSL",
+    "UNRATE",
+)
 BLS_SERIES = ("CUUR0000SA0", "LNS14000000", "CES0000000001")  #: CPI, unemployment, payrolls
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
