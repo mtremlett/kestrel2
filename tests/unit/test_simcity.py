@@ -244,6 +244,7 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "orders.gap_loss": simcity.STOPS,
         "orders.gapped": simcity.STOPS,
         "kill.pull": simcity.KILLED,
+        "kill.main": simcity.KILLED,
         "kill.Killed.words": simcity.KILLED,
         "orders.Charges.total": simcity.DAY,  #: a property is a part as a method is
         "book_fills.round_trips": simcity.TRIPS,
@@ -259,7 +260,10 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
     assert census["kill.pull"] == (simcity.KILLED,), "a part put down to a scenario not its own"
     #: every name a module of the path offers, and nothing kept to itself or only a wording
     assert {part for part in census if part.startswith("kill.")} == {
-        *("kill.pull", "kill.release", "kill.drill", "kill.drilled", "kill.Killed.words")
+        *(
+            f"kill.{name}"
+            for name in ("pull", "main", "release", "drill", "drilled", "Killed.words")
+        )
     }
     assert not [part for part in census if "._" in part or part.startswith("broker.Broker.")]
 
