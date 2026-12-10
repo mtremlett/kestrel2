@@ -2198,6 +2198,38 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `rulebook.held_cells` leaves them (`trials.rule_hash` names no Variant). Gate, written first: a declared pass on a
       line the five declare enters each of their cells before any runs. Model: sonnet.
       {id: grid-sweep-enters-declared; after: grid-sweep-no-faults-file; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_declared_pass_enters_each_of_the_fives_cells_as_a_trial_first}
+- [ ] **The rule book is read again only when its file changes, never on every ask** (card writer, Thu 10 Dec 02:2x; re-cut of grid-rulebook-variant-once, set aside BLOCKED on RUNGS's `tests/unit/test_lab_fast.py`, whose peak test forbids keeping made variants; speed-up, pattern 26):
+      each `rulebook.rule` call goes through `_read` (lab/rulebook.py), which reads and hashes the 133 KB `catalogue.toml`
+      on every ask, and every `Cell` asks on creation. Root: `_read` keys the book by its path, size and modified time,
+      reading and hashing its bytes only when they move (a file younger than `cell.RACY_NS` read each time, as `cell._read`
+      does). Made variants are not kept, so the fast test's peak holds. Gate, written first: 1,000 asks for one rule read
+      the book's bytes once, and an edit is read again. Model: sonnet.
+      {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
+- [ ] **A chain cut off before its page is chained again, never read as done** (card writer, Thu 10 Dec 02:2x; pattern 10, a silent failure; canon A4 fail loudly):
+      `chain.report` (lab/chain.py) writes `<tag>-chain.json` first and the `.md` page after, while `chain.stale` reads the
+      json alone as the mark of a chained set: a report that dies between the two leaves a set marked done with no page,
+      never chained again. Root: the page is written first and the json, the done mark, last. Gate, written first: a
+      report whose page cannot be written leaves `stale(folder, tag)` true. Model: haiku.
+      {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
+- [ ] **The board never judges a cell kept under other code** (card writer, Thu 10 Dec 02:2x; canon B5, the same code gives the same result; pattern 10):
+      `trawl_board.laid` (lab/trawl_board.py) takes each cell's last journal row whatever code wrote it, so a line whose
+      worker died part-way through a pass has its cells left from the last pass judged as if this code made them. Root:
+      `laid` names a row whose `code` is not `cell.LOADED` among `failed` ("kept under other code"), as it names a cell
+      never run. Gate, written first: a journal row under another code reaches `failed` and no surface. Model: sonnet.
+      {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_never_judged}
+- [ ] **A changed pinned dependency changes every cell's code version** (card writer, Thu 10 Dec 02:2x; STATUS GRID found, not fixed, "cell key leaves out"; canon B5, BT-04):
+      `cell.code_version` (lab/cell.py) hashes only the repository's files a module reaches, so a new pinned numpy in
+      `requirements.txt` reuses every kept cell as if nothing changed. Root: the digest takes the root's `requirements.txt`
+      bytes beside the files reached, one read through `_read`'s size-and-time memo. Gate, written first: in a tmp root,
+      editing `requirements.txt` alone changes `code_version`. Model: haiku.
+      {id: grid-code-version-pins; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_changed_pinned_dependency_changes_the_code_version}
+- [ ] **Two passes never share the PC at once** (card writer, Thu 10 Dec 02:2x; R-GRID-1's "a pass can never take the PC down"; pattern 20):
+      `tune.run` (lab/tune.py) gives each pass 95% of the PC's memory and every free core, and a second pass (the week's,
+      a trawl) started while the first is running takes the same again: 190% between them. Root: `run` refuses by name,
+      before it touches the flag, a pass started while `autotune.json` is busy and renewed within twice REFRESH; a flag
+      older than that is a killed pass, named as today. Gate, written first: a pass started beside a fresh busy flag
+      raises naming the flag's time and runs no work. Model: sonnet.
+      {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_started_beside_a_live_one_is_refused_by_name}
 
 ### The rungs lane's book
 
