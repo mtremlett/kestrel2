@@ -33,7 +33,7 @@ class Param:
     """One parameter a block takes: its type and the closed range it must lie in."""
 
     kind: type[int] | type[Decimal]
-    low: int
+    low: int | Decimal  #: a Decimal where the least is a fraction (a stop's width)
     high: int
 
 
