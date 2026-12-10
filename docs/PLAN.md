@@ -3422,6 +3422,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: neither `lab.holding` nor `lab.intraday` defines `_leg`, and `rung.leg` on a pound line at a planted price gives shares times price and
       `orders.charges`' own costs; it fails today. Every existing test of the three modules passes unchanged. Acceptance: lab/ falls by about 16 lines. Model: haiku.
       {id: rungs-leg-one-home; files: lab/rung.py, lab/holding.py, lab/intraday.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_legs_pounds_and_costs_are_priced_only_by_the_first_rung}
+- [ ] **A ladder pass begun short of memory takes more workers when memory returns** (coordinator 508, Thu 10 Dec 09:3x;
+      his O418 'the speed up cards' first; EPON ran on ONE worker from 00:29 all morning): `ladder_pool.run` sets
+      `size = workers(*memory())` once, at the pass's start, and `Yielding` lets free memory move `allowed` only up to that
+      `size`. EPON began at 00:29 while two orphaned job trees held 36 GB, got one worker, and kept one after they were
+      ended at 09:2x: 8 of its 20 groups in nine hours. The ceiling is the cores (`cores - SPARE`), and `Yielding`'s
+      per-task memory reading (`fits`) alone decides how many run, from the first task on; a worker starts only when
+      `allowed` reaches it. Gate, written first: a pass whose memory reads room for one worker at its start and room for
+      four after its first task ends runs four tasks at once; it fails today. Model: opus.
+      {id: rungs-pool-grows-with-memory; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_begun_short_of_memory_takes_more_workers_when_it_returns}
 
 ## Phase 5 — the edge
 
