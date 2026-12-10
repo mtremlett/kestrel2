@@ -236,17 +236,20 @@ def _raised(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> li
     return falls
 
 
-def _lift(root: Path, ends: Sequence[tuple[Hours, Fall]], now: datetime) -> Owed:
+def _lift(root: Path, ends: Sequence[tuple[Line, Hours, Fall]], now: datetime) -> Owed:
     """THE WATCH LIFTS ITS OWN crash halts when every market's last session ended clear of a
-    crash: those called before the session London trades in now began, as of the last of those
-    ends, whenever the look comes. A halt that is his alone, a black swan's, is never the
-    watch's to lift. Given back: each lift's message, which says every halt still in force too."""
-    trading, told = venues.open_at(YARDSTICK.venue, now), []
-    at, said = max(hours.auction for hours, _ in ends), " ".join(end.words() for _, end in ends)
+    crash: those called in none of the markets' sessions since, as of the last of those ends,
+    whenever the look comes. So a halt called while London or New York trades waits for that
+    session's own end. A halt that is his alone, a black swan's, is never the watch's to lift.
+    Given back: each lift's message, which says every halt still in force too."""
+    told, (_, at, newest) = [], max(ends, key=lambda end: end[1].auction)
+    said = " ".join(end.words() for _, _, end in ends)
     for called in halt.in_force(root):
-        if called.by == WATCH and not called.his and not (trading and called.at >= trading.open):
-            why = f"{WATCH}: the market ended {ends[0][1].on} clear of a crash. {said}"
-            lifted = halt.lift(root, called, max(at, called.at), why, by=WATCH)
+        trading = ((venues.open_at(line.venue, called.at), last) for line, last, _ in ends)
+        since = any(then and then.auction > last.auction for then, last in trading)
+        if called.by == WATCH and not called.his and not since:
+            why = f"{WATCH}: the market ended {newest.on} clear of a crash. {said}"
+            lifted = halt.lift(root, called, max(at.auction, called.at), why, by=WATCH)
             words = " ".join(h.words(now.date()) for h in (lifted, *halt.in_force(root)))
             told.append((f"watch {called.at:%Y-%m-%d %H:%M} lifted", words))
     return told
@@ -273,7 +276,7 @@ def _halts(
     calls one. Given back: what he is owed for it."""
     owed: Owed = []
     ends, raised = _ends(hot, daily, now), _raised(hot, daily, now)
-    clear = [(last, end) for _, last, end in ends if end is not None and end.level is None]
+    clear = [(line, last, end) for line, last, end in ends if end and end.level is None]
     if len(clear) == len(_markets(daily)) and all(f.line == YARDSTICK for f in raised):
         owed += _lift(root, clear, now)
     for line, last, end in ends:
