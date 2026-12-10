@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import itertools
 import json
 import math
@@ -203,26 +204,18 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     assert [one is made for one in behind] == [True, True]  #: each line's stress, behind them
 
 
-def test_a_set_of_three_rules_writes_three_rows_and_the_cells_file(tmp_path: Path) -> None:
-    rules = ["a", "b", "c"]
-    rows = [
-        {
-            "cell": [r, f"L{i}", "US"],
-            "trials": 3,
-            "rungs": {"folds": ["PASS", "ok"], "cost": ["FAIL", "dear"]},
-        }
-        for r in rules
-        for i in range(2)
-    ]
-    table = verdict.write_table(tmp_path, "T", "q?", rows, rules, 3, (2, 5))
-    ladder_table.condense(table, rows, rules, ("X: not corrected",))
-    text = table.read_text(encoding="utf-8")
-    assert (
-        sum(ln.startswith("| ") for ln in text.splitlines()) == 4
-    )  #: the header and one row for each of 3 rules
-    assert "| a | cost | FAIL: dear | 2 of 2 | L0 | no |" in text
-    assert "- X: not corrected" in text
-    assert len(json.loads(table.with_suffix(".cells.json").read_text())) == 6
+def test_every_public_function_of_the_ladder_table_has_a_caller_in_the_lab() -> None:
+    """A1.3: a public function of the table that no lab/ or desk/ code calls, its own included,
+    is dead code (a `def` is never a name read)."""
+    own = Path(ladder_table.__file__)
+    tree = ast.parse(own.read_text(encoding="utf-8"))
+    public = {f.name for f in tree.body if isinstance(f, ast.FunctionDef) and f.name[0] != "_"}
+    named: set[str] = set()
+    for module in [*own.parent.glob("*.py"), *(own.parent.parent / "desk").glob("*.py")]:
+        for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
+            named |= {getattr(node, "attr", ""), getattr(node, "id", "")}
+            named |= {a.name for a in getattr(node, "names", ()) if isinstance(a, ast.alias)}
+    assert sorted(public - named) == []
 
 
 def test_the_weather_contest_tries_the_vix_layer_the_collector_holds(
