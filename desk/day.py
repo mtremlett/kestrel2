@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -58,7 +58,6 @@ from desk.orders import (
     Sale,
     Settings,
     expected_gain,
-    gapped,
     order_id_of,
     pennies,
     size,
@@ -195,7 +194,7 @@ def trade(
     a short line parked (_priced), bought back (_buy_back). A strategy in killed buys nothing. The
     zoo after (_zoo), then the INCUBATE rules (incubating; none: off). live: prices. step: the
     round's (R-RUNNER-576, paper.MAX_ORDERS)."""
-    _stand_down(root, archive, broker, settings, tell)
+    book.collect(root, broker, archive, settings, tell)  #: a gapped stop sale is judged here, once
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
     if made := [record.day for record in records(root) if record.day >= day]:
@@ -346,42 +345,6 @@ def _apart(
     if zoo:
         _zoo(root, broker, *told, due, archive, rates, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
-
-
-def _stand_down(
-    root: Path,
-    archive: Mapping[Line, Sequence[Bar]],
-    broker: Broker,
-    settings: Settings,
-    tell: book.Tell | None,
-) -> None:
-    """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
-    (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
-    from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
-    lines, fills = {line.symbol: line for line in archive}, book.fills(root)
-    buys, since = (
-        {f.order_id: f for f in fills if f.quantity > 0},
-        kept[-1].day if (kept := records(root)) else date.min,
-    )
-    for sale in fills:
-        buy = buys.get(sale.order_id.removesuffix("-stop"))
-        if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
-            continue
-        line = lines[sale.symbol]
-        priced = Order(
-            buy.order_id,
-            line,
-            -sale.quantity,
-            buy.price,
-            book.rate(root, line.currency, buy.day),
-            stop_under(line, buy.price),
-        )
-        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-        if gapped(priced, sale.price, settings) and why not in {h.why for h in halt.kept(root)}:
-            halt.stop(root, broker, datetime.now(UTC), why, by="gap")
-            if tell:
-                tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
 
 
 def _orders(
