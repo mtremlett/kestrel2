@@ -1874,6 +1874,20 @@ his PC with the desk's own client id (222), never 4001.
       absence from `newest`. Gate, written first: with the book's levels holding a level under "None-stop" and a held desk line with
       no buy of the desk's and no resting stop, the restart sends no stop for it and says nothing of it. Model: haiku.
       {id: paper-recover-no-none-stop; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_line_with_no_buy_of_the_desks_is_given_no_kept_stop_back_after_a_restart}
+- [ ] **A day's kept listings that cannot be read are named by their file, never a bare parse error** (pattern 10, the silent failure; canon A4
+      "errors say what failed, with which ids"; A2 validate once at the file boundary): `listing._load` reads the day's file with
+      `json.loads(path.read_text(...))` before its own try, so a file that is not JSON raises Python's "Expecting value: line 1 column 1"
+      naming neither the file nor the day, while a file of the wrong shape is already refused naming its path. Root: the read joins the
+      one refusal ("<path>: a kept listing the desk cannot read"), no second check beside it. Gate, written first: with the day's file
+      holding `{"IITU": ` (cut short), `kept` raises a ValueError naming that file's path and "cannot read"; a whole file reads as today. Model: haiku.
+      {id: paper-listing-unreadable-named; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path}
+- [ ] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
+      pattern 20's one-line re-stop fault, which carries these words into his record; canon A4 errors name their ids): `placing_parts.moved`
+      refuses with "{n} stops and {held} shares, none moved", so a line under one stop the broker holds as PendingCancel, or with no level,
+      reads "1 stops and 5 shares": the refusal hides why. The refusal names each stop's reference and state when none of them rests;
+      a line with two stops, or none held, keeps its words. Gate, written first: one stop in PendingCancel for 5 held shares raises a
+      ValueError naming its reference and "PendingCancel"; one resting stop still moves to the floored level. Model: haiku.
+      {id: paper-restop-unmovable-named; files: desk/placing_parts.py, tests/unit/test_placing_parts.py; check: tests/unit/test_placing_parts.py::test_a_lone_stop_not_resting_is_refused_naming_its_reference_and_state}
 
 ## Phase 4 — the ladder
 
