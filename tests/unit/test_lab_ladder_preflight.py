@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
 from test_lab_rung import AAPL, SHAPE, _bars
 
 from desk import lines
+from desk.store import Bar
 from lab import ladder, ladder_parts, ladder_pool, ladder_preflight, market
 from lab.cell import Cell
 
@@ -59,7 +61,7 @@ def test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set() -> None
     assert ladder_preflight.refusals(plan, [cut, clear], read, {}) == (gap,), "unnamed: refused"
     named = {"SPY": frozenset({week[1].day})}  #: no source holds it: its cell out, the rest judged
     assert ladder_preflight.refusals(plan, [cut, clear], read, named) == ()
-    why = "AAPL (US): left out, its market SPY's 1 sessions no source holds (the greenkeeper's)"
+    why = "AAPL (US): left out, its market SPY's 1 session no source holds (the greenkeeper's)"
     assert ladder_preflight.holed([cut, clear], read, named) == {
         cut: f"{why}, the first {week[1].day}"
     }
@@ -83,6 +85,18 @@ def test_the_preflight_finds_a_market_held_only_among_the_reference_lines(
     cut = Cell("breakout_20_10", AAPL, week[0].day, week[-1].day)  #: SPX, its market, holed
     known, read = {"SPX": frozenset({week[1].day})}, {spx: [week[0], *week[2:]]}
     assert ladder_preflight.holed([cut], lambda line: read.get(line, week), known) == {
-        cut: f"AAPL (US): left out, its market SPX's 1 sessions no source holds "
+        cut: f"AAPL (US): left out, its market SPX's 1 session no source holds "
         f"(the greenkeeper's), the first {week[1].day}"
     }
+
+
+def test_one_lost_session_is_said_as_one_session() -> None:
+    week = _bars(SHAPE)[3:7]  #: Monday 4 to Thursday 7 January 2010
+    cut = Cell("breakout_20_10", AAPL, week[0].day, week[-1].day)
+
+    def note(lost: Sequence[Bar]) -> str:
+        held, named = [b for b in week if b not in lost], {"AAPL": frozenset(b.day for b in lost)}
+        return ladder_preflight.holed([cut], lambda _: held, named)[cut]
+
+    assert "left out, 1 session no source holds" in note(week[1:2])
+    assert "left out, 2 sessions no source holds" in note(week[1:3])

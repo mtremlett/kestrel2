@@ -611,13 +611,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `lines.POLLED_LINES`. Gate, written first: with a fake gateway and a listing for a studied line, `recent` returns
       that line's broker bars, never the unit refusal. Model: sonnet.
       {id: data-recent-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit}
-- [ ] **The broker's history pull reaches every polled line, not only the traded twenty** (CLAUDE.md: IBKR first for
+- [x] **The broker's history pull reaches every polled line, not only the traded twenty** (CLAUDE.md: IBKR first for
       every bar; his 30 Nov ten): `python -m desk.history_write` lists units, plans asks and rolls up for `TRADED`
       alone, so his ten studied lines and 3ANT hold no deep IBKR history for the zoo and the ladder. It pulls
       `lines.POLLED_LINES`, the unlisted still named as FAULT. Gate, written first: a fake listing and broker for a
       traded and a studied line; the pull asks and writes both under IBKR. Model: sonnet.
       {id: data-history-pull-polled; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_the_history_pull_asks_and_writes_every_polled_line_studied_too}
-- [ ] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
+- [x] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
       silent failure; pattern 20, one line never stops the desk): `quality.run`, the hover and the table read `LINES`,
       so a studied line's gap is never found nor filled and the hover is green over it. They read
       `lines.POLLED_LINES`; `record_run`, which the pre-flight reads before a buy, stays on `LINES`. Gate, written
@@ -1102,12 +1102,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
 - [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
-- [ ] **desk/orders.py split by concept: sizing, costs, stop levels** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
+- [x] **desk/orders.py split by concept: sizing and stop levels first** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
       chain queues one box at a time (chat 507, 8 Dec: its `after: rungs-epon-first` dropped, as coordinator 668 ruled for
       the ladder's speed-up: it shares no file with EPON, which is held). Pure restructuring:
-      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: every caller
-      imports sizing, costs and stop levels from the concept's own module
-      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_cost.py, desk/orders_stop.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_sizing_costs_and_stop_levels_each_live_in_their_own_module}
+      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: sizing and stop
+      levels are each defined in their own module and `desk/orders.py` passes them on, every caller unchanged
+      Re-cut (coordinator 508, 10 Dec 01:2x; set aside after 11 endings, canon A8 change the approach): sizing and stop levels
+      move to `desk/orders_size.py` and `desk/orders_stop.py` (registered in `manifest/money.toml` first), `desk/orders.py` passing them
+      on so no caller changes; trading costs stay in `desk/orders.py`, since PAPER's tests/unit/test_pnl.py doubles its rates there
+      (a later card moves them once that test reads costs by their own door).
+      {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_stop.py, tests/unit/test_orders.py, manifest/money.toml; check: tests/unit/test_orders.py::test_sizing_and_stop_levels_each_live_in_their_own_module}
 - [x] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
@@ -1205,14 +1209,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       five-minute rule never trades on daily bars. The five and the zoo declare as before; nothing they trade moves.
       Gate, written first: a rule declaring five-minute bars is refused by `decide` with its name. Model: sonnet.
       {id: money-five-minute-bar; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_rule_declaring_five_minute_bars_is_refused_by_the_daily_engine}
-- [ ] **The day's currency split never prices a held line at an older close** (BIC-04; MONEY found, not fixed, #2168):
+- [x] **The day's currency split never prices a held line at an older close** (BIC-04; MONEY found, not fixed, #2168):
       `day_money.fx_split` takes each line's `bars[-1].close` (desk/day_money.py, `last = {...}`), so a held line owed
       its close by the day has its open currency gain priced at an older bar, the error `close` exists to refuse. Root:
       fx_split reads each held line through `day_money.close(archive, line, day)`, and a held line owed its close makes
       the split None (not known), as a missing rate does; the day's record goes on. Gate, written first: a held line
       owed its close gives no currency split, never one at its older price
       {id: money-fx-split-owed; files: desk/day_money.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_currency_split_with_a_held_line_owed_its_close_is_withheld_never_priced_older}
-- [ ] **A round whose venue's index line is left out says its market filter read no index** (R-MONEY-83's telling half;
+- [x] **A round whose venue's index line is left out says its market filter read no index** (R-MONEY-83's telling half;
       his 26 Nov ruling R-RUNNER-544; canon A4 fail loudly): `_fit` drops a parked or stale ISF or SPY like any line,
       so `trend.refusal` finds no index and passes every buy, and the round's note only lists the symbol among those
       left out. `rounds._round`'s note adds one sentence naming the index (`trend.INDEX[venue]`) and saying the market
@@ -1225,19 +1229,76 @@ day's trading and reconciliation are built, and any broker can stand behind them
       as `running` does, so PAPER can make `own` required. The test lives in its own new file, never the full one.
       Gate, written first: the promise's call to `pnl.report` carries a day figure. Model: sonnet.
       {id: money-bases-own-figure; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents_bases.py; check: tests/unit/test_simcity_incidents_bases.py::test_the_bases_promise_hands_the_hourly_report_its_own_day_figure}
-- [ ] **SimCity draws the one-line-orders night** (MONEY's next step in STATUS; pattern 20): `desk/incidents/one_line_orders.py`
+- [x] **SimCity draws the one-line-orders night** (MONEY's next step in STATUS; pattern 20): `desk/incidents/one_line_orders.py`
       is built and tested (a line's buy refused, part filled, or suspended: named once, every other line trades), but it
       is not in `incidents.DRAWN`, so no night lives it. Register it in DRAWN; the seeded tests that slice `simcity.EVENTS`
       by position (test_simcity.py:511) are re-pinned by name, never by a shifted index. Gate, written first: the night's
       events include the one-line-orders incident
       {id: money-draw-one-line-orders; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_orders_incident}
-- [ ] **An intraday buy meets the trend and market filters, as a daily one does** (his 26 Nov ruling R-RUNNER-544, the
+- [x] **An intraday buy meets the trend and market filters, as a daily one does** (his 26 Nov ruling R-RUNNER-544, the
       open intraday part in STATUS): `bar_rounds._order` runs the daily buy's own refusals (`day.refusal`) but never
       `trend.refusal`, so a 5- or 15-minute buy, the zoo's among them, goes in a line under its 200-day average or while
       its venue's index is under its own. `_order` asks `trend.refusal` on the saved daily bars (`desk.held(today)[0]`),
       one home, the refusal said like the daily one's. Sells untouched. Gate, written first: an intraday buy of a line
       under its 200-day average is not sent and says why
       {id: money-intraday-trend-filters; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_why}
+- [ ] **The zoo's pounds count its lines at the zoo's own buy price, never the desk's** (his 22 Nov ruling, zoo-own-side;
+      failure pattern 8; closed card money-zoo-pounds-own-buys, #4198, the 9 Dec freeze): `day_zoo._zoo_full` prices
+      each zoo holding at `last` (desk/day_zoo.py:121), the newest buy of that symbol by any side, so a desk buy of a
+      line the zoo holds moves the zoo's total and can refuse or pass a zoo buy wrongly. Root: a zoo holding is priced
+      at the zoo's own newest buy of it (`book.side_of(f.order_id) is book.Side.ZOO`), one reading, no second sum.
+      Gate, written first: a zoo share bought at 10 beside a later desk buy of the same line at 500 counts 10 pounds in
+      the zoo's total, and the next zoo buy within ZOO_DAY's capital is sent. Money path: A6 blind review. Model: sonnet.
+      {id: money-zoo-pounds-at-own-buy; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks}
+- [ ] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
+      closed card money-park-each-parker, #4198, the 9 Dec freeze): `handpark.park` writes nothing when the symbol is
+      parked already (desk/handpark.py:45-49), so his hand park of a line the crash watch parked is dropped without a
+      word, and when the watch's `_unpark` releases its own row the line is bought again though he parked it. Root: one
+      row per (symbol, who); `park` adds a row unless that same parker has one, `release` takes back only the caller's
+      rows (as now), and `parked` names every parker's words of a symbol. Gate, written first: parked by the watch, then
+      by him, then released by the watch: still parked, with his words. Model: sonnet.
+      {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
+- [ ] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
+      MONEY's own writer; closed card money-halt-own-part, #4217, the 9 Dec freeze): `halt._keep` (desk/halt.py:280)
+      writes every halt, blocker list and hand-park record to the one name `<file>.part`, so the crash watch and a desk
+      step writing at once take each other's half-written part (a corrupt record, or Windows' "Access denied"). Each
+      write makes its own part file in the same folder (a unique temporary name), then swaps it in with the one replace;
+      no retry, no sleep. The lost-update half (a reader-writer lock) stays under found, not fixed. Gate, written first:
+      a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
+      Model: sonnet.
+      {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
+- [ ] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
+      `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
+      built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
+      a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
+      does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
+      every promise and a planted resend or kill turns it red. Model: sonnet.
+      {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
+- [ ] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
+      read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
+      London's close to New York's the desk trades US lines with no crash watch. While London is shut and the US trades,
+      `_raised` reads the US index line (`trend.INDEX["US"]`, from the daily bars the look is given) on its own session's
+      five-minute bars through the same `_grave`, so a crash there calls the one crash halt. Only the raising half: the
+      watch's lift of that halt stays under found, not fixed. Gate, written first: a US fall at crash level read at 18:00
+      UK, London shut, halts buying. Model: opus, A6 blind review (money path).
+      {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
+- [ ] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
+      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
+      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
+      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
+      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
+      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
+      before. Model: sonnet.
+      {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
+- [ ] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
+      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
+      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
+      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
+      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
+      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
+      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
+      (money path). Model: sonnet.
+      {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
 
 ## Phase 3 — the money path, on paper
 
@@ -1658,7 +1719,10 @@ his PC with the desk's own client id (222), never 4001.
       14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
       CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
       each with its close, leave STEP_MARGIN whole. Model: opus (money path).
-      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
+      Re-cut (coordinator 508, 10 Dec 02:2x; #4291 red on test_bar_rounds.py): the card claims that test, whose rounds counted the
+      old cap (its third round to 20); its rounds now step by `MAX_ORDERS` until all 20 are sent, the same assertion: every
+      order sent, no round over the cap (never weakened).
+      {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
 - [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
       hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
       a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
@@ -1675,7 +1739,7 @@ his PC with the desk's own client id (222), never 4001.
       holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
       still passes. Model: haiku.
       {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
-- [ ] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading** (R-MONEY-38; pattern 20, one line never stops the desk;
+- [x] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading** (R-MONEY-38; pattern 20, one line never stops the desk;
       pattern 8, one home for a fill's version): `reports.fills` raises "fills of the desk's own given twice, or corrected by the broker" when IBKR sends a fill
       and its correction (execution id ending .01.01 then .01.02), so one corrected fill stops `placing.Paper.fills` and with it the day's `book.collect`, while
       the ledger already keeps the latest version (`book_parts2._revision`, #288). Root: the reading keeps, for each fill, its highest version as the ledger
@@ -1737,7 +1801,7 @@ his PC with the desk's own client id (222), never 4001.
       leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
       PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
-- [ ] **A rehearsal is refused while any market's fill window opens inside its longest run** (R-RUNNER-415; pattern 8, two homes for one number):
+- [x] **A rehearsal is refused while any market's fill window opens inside its longest run** (R-RUNNER-415; pattern 8, two homes for one number):
       `trading_hours.RUN` is 30 minutes, "the rehearsal's longest run", while the rehearsal runs to `command.RUN_SECONDS` (3,300 s)
       and the runner ends it at 3,600 s. On Mon 28 Dec 2026 (London shut, New York open) `trading` names no market at 08:10 UTC,
       though New York's pre-market opens at 09:00 UTC, 50 minutes into a run that may last 55, so an order it sends could fill.
@@ -1747,7 +1811,7 @@ his PC with the desk's own client id (222), never 4001.
       `desk/trading_hours.py`; decided (canon A8, the desk's safety first): with the run an hour long, a rehearsal begins
       only where its whole run ends clear of the next open, so test_command.py's 06:30 case moves to the window the code allows.
       {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py, tests/unit/test_command.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
-- [ ] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
+- [x] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
       "own temp name or one writer"): `listing.kept` writes every job's day file through one shared `<day>.tmp` before its replace, while
       the desk step, the history pulls, the keeper's round and the resident stream all ask it on the first call of a day, so one
       job's half-written copy fails another (the desk step's among them, before it trades). Root: each writer writes its own temporary
@@ -1956,7 +2020,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       pass ends, naming the error that ended it, and the error still raises. Gate, written first: a stopped pass's line
       is in `passes.jsonl` with its error named. Model: sonnet.
       {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
-- [ ] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
+- [x] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
       the trials it was picked from): `chain.sweep` enters every variant in the set's register (`ladder.begun`), then
       `chain.report` writes "judged against N trials" from the set's table, written before those variants, so each
       centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
@@ -1968,7 +2032,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
       first: a book holding a row whose rule declares 5-minute bars plans no cell and no trial of it. Model: sonnet.
       {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
-- [ ] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
+- [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
       keeps a daily and an hourly cell apart (grid-trawl-cell-span), but `batch.row` (lab/batch.py:141) names a cell by
       rule, symbol, venue and window only, so both are one journal row: `run` writes the second as a change of the
       first and every reader of the journal takes one for the other. Root: `row` adds the span for a non-daily cell
@@ -1999,7 +2063,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Gate, written first: `rungs()` over a planted tree lists each folder once and reads each file once, and gives
       the versions it gave before. Model: sonnet.
       {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
-- [ ] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
+- [x] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
       variants named; canon A2, pattern 8): `chain._walk` (lab/chain.py:63) reads `rulebook.specs()` whole, so a row
       whose rule declares other bars would be chained into variants run, and counted as trials, on daily bars, as the
       trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
@@ -2061,7 +2125,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
       asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
-- [ ] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
+- [x] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
       and Zweig fed share prices): `trawl.daily_rows` (lab/trawl.py:102) keeps every row the daily door names, and the door
       names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth), so the trawl runs them on the
       line's own prices, enters them as trials and may board a winner no ratio ever made. `lab/ladder_epon.py` already leaves
@@ -2105,7 +2169,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
       old gives none. Model: sonnet.
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
-- [ ] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
+- [x] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
       pattern 14's 5 Dec twin, fixed where the wrong value is made; canon A2): `cell._decided` (lab/cell.py) refuses a
       feed given to an own-prices row, but a row declared on ratio or breadth bars (`spec.reads`, Mansfield and Zweig)
       given no feed runs on the line's own prices and is kept as its result. Root: `_decided` refuses such a cell by
@@ -2114,14 +2178,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
       Re-cut (coordinator 508, 10 Dec 00:4x; its run BLOCKED on RUNGS's lab/published.py): its finished change is commit 37989c39 on lane/grid-1210-001351-s3; it waits for rungs-published-ratio-feed, then ships unchanged.
       {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-published-ratio-feed; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
-- [ ] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
+- [x] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
       pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
       Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
       through `trawl.daily_rows`, the grid's one list of daily rows read on their own prices. The catalogue-grids test's
       one-setting example becomes `avwap_mean_revert_week`, an own-prices row of one setting, its asserts unchanged.
       Gate, written first: `families()` holds no ratio or breadth row. Model: sonnet.
       {id: grid-transfer-own-prices-only; after: grid-trawl-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_holds_no_ratio_or_breadth_row}
-- [ ] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
+- [x] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
       which ids): `tune._log` (lab/tune.py) writes `passes.jsonl` with `died` as a count only, so the hourly log shows
       that something died but never which line, and the next session reads every journal to find it. Root: the line
       names each died item as text beside its count. Gate, written first: a pass where one item kills its worker logs a
@@ -2843,17 +2907,17 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Re-cut (coordinator 508, 9 Dec 20:3x; its 20:27 run BLOCKED on PLAN): the ticked rungs-stop-rules-desk-atr now names
       the hand signals' ATR stop test, which this card keeps unedited, so deleting the study's tests needs no PLAN change.
       {id: rungs-stop-study-unrun-go; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, manifest/rungs.toml, docs/lanes/rungs.md; check: tests/unit/test_lab_hand_signals.py::test_the_first_stop_reads_its_own_atr_window_and_no_unrun_study_is_kept}
-- [ ] **A block's days have one home** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`_DAYS` Param(int, 2, 400) has a second home"; canon A4 one home, pattern 8): `lab/blocks.py` keeps its own `_DAYS = Param(int, 2, 400)` beside `lab/block_base.py`'s `DAYS_RANGE`, so a change to how many bars a block may look back reaches some blocks and not others. Gate, written first: every block in `BLOCKS` whose parameter is a count of days (`n`, `look`, `slow` and the like) holds the one `block_base.DAYS_RANGE` object, never an equal copy; `_DAYS` goes and its users import `DAYS_RANGE`; no range moves
+- [x] **A block's days have one home** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`_DAYS` Param(int, 2, 400) has a second home"; canon A4 one home, pattern 8): `lab/blocks.py` keeps its own `_DAYS = Param(int, 2, 400)` beside `lab/block_base.py`'s `DAYS_RANGE`, so a change to how many bars a block may look back reaches some blocks and not others. Gate, written first: every block in `BLOCKS` whose parameter is a count of days (`n`, `look`, `slow` and the like) holds the one `block_base.DAYS_RANGE` object, never an equal copy; `_DAYS` goes and its users import `DAYS_RANGE`; no range moves
       {id: rungs-blocks-days-one-home; files: lab/blocks.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_every_blocks_days_are_the_one_days_range}
-- [ ] **A stop of no width is refused at the row** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "stop Params admit 0 for k, step and pct"; canon B6, every trial a real question): `lab/block_stops.py` lets `fixed_stop` take pct 0 and `atr_ratchet` take k 0, a stop at the buying close that sells on the first flat close, so a row sweeping them counts trials that ask nothing. Gate, written first: a row naming `fixed_stop` with pct 0 or `atr_ratchet` with k 0 is refused with its block and parameter named; `support_trail` pct 0 (the support itself) and `atr_ratchet` step 0 (a stop that never steps) stay admitted; his 3, 5 and 0.5, 14, 2 and 1 still hold their known bars (`Param`'s low may be a Decimal for it)
+- [x] **A stop of no width is refused at the row** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "stop Params admit 0 for k, step and pct"; canon B6, every trial a real question): `lab/block_stops.py` lets `fixed_stop` take pct 0 and `atr_ratchet` take k 0, a stop at the buying close that sells on the first flat close, so a row sweeping them counts trials that ask nothing. Gate, written first: a row naming `fixed_stop` with pct 0 or `atr_ratchet` with k 0 is refused with its block and parameter named; `support_trail` pct 0 (the support itself) and `atr_ratchet` step 0 (a stop that never steps) stay admitted; his 3, 5 and 0.5, 14, 2 and 1 still hold their known bars (`Param`'s low may be a Decimal for it)
       {id: rungs-stop-no-width; files: lab/block_stops.py, lab/block_base.py, tests/unit/test_lab_block_stops.py; check: tests/unit/test_lab_block_stops.py::test_a_stop_of_no_width_is_refused_and_a_stop_at_the_support_is_not}
-- [ ] **A line left out for one lost session says "1 session"** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Ladder: 'the note says "1 sessions"', #2551; the table is read by him): `lab/ladder_preflight.py:102` writes `{len(lost)} sessions no source holds` whatever the count, and four RUNGS tests pin the wrong word. Gate, written first: one lost session reads "1 session no source holds", two read "2 sessions"; the pinned notes in the folds, sets and survivors tests follow
+- [x] **A line left out for one lost session says "1 session"** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Ladder: 'the note says "1 sessions"', #2551; the table is read by him): `lab/ladder_preflight.py:102` writes `{len(lost)} sessions no source holds` whatever the count, and four RUNGS tests pin the wrong word. Gate, written first: one lost session reads "1 session no source holds", two read "2 sessions"; the pinned notes in the folds, sets and survivors tests follow
       {id: rungs-preflight-one-session; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_ladder_survivors.py; check: tests/unit/test_lab_ladder_preflight.py::test_one_lost_session_is_said_as_one_session}
-- [ ] **A cell whose market is stale starts from its own first bar, pinned** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Market and cells: "`_resolve` has no contract assertion for a stale market"; canon A3, a contract test per component): `ladder_parts._resolve` catches the keeper's `Stale` for the market and starts the cell at its own first bar, leaving the market's refusal to be named where it is judged (#2293), and no test holds it, so a change could stop the set or start the cell wrongly unseen. Gate, written first: a cell whose market the keeper calls stale resolves to its own line's first bar with its own bars, and its proxy where one stands in; a fresh market still moves the start to the later first bar
+- [x] **A cell whose market is stale starts from its own first bar, pinned** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Market and cells: "`_resolve` has no contract assertion for a stale market"; canon A3, a contract test per component): `ladder_parts._resolve` catches the keeper's `Stale` for the market and starts the cell at its own first bar, leaving the market's refusal to be named where it is judged (#2293), and no test holds it, so a change could stop the set or start the cell wrongly unseen. Gate, written first: a cell whose market the keeper calls stale resolves to its own line's first bar with its own bars, and its proxy where one stands in; a fresh market still moves the start to the later first bar
       {id: rungs-resolve-stale-market; files: tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar}
-- [ ] **The fast Bollinger edge is sure or refused at fifteen-digit prices** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`lab/fast_bands.py` `_past_band` sizes its comparison after cancellation (15+ digit prices)"; canon B2, a second engine matches the desk or is refused): `_past_band` forms `u` as the window's sum less n times the close, then judges `left - right` by the size `left + right`, which is sized after `u`'s cancellation, so a close on its band at large prices can be called on the wrong side without `TooClose`. Gate, written first: a planted window at 15-digit prices whose close sits on its band within float error either matches the desk block's answer bar for bar or raises `TooClose`, never the other side; the existing band variants still match the desk unchanged
+- [x] **The fast Bollinger edge is sure or refused at fifteen-digit prices** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`lab/fast_bands.py` `_past_band` sizes its comparison after cancellation (15+ digit prices)"; canon B2, a second engine matches the desk or is refused): `_past_band` forms `u` as the window's sum less n times the close, then judges `left - right` by the size `left + right`, which is sized after `u`'s cancellation, so a close on its band at large prices can be called on the wrong side without `TooClose`. Gate, written first: a planted window at 15-digit prices whose close sits on its band within float error either matches the desk block's answer bar for bar or raises `TooClose`, never the other side; the existing band variants still match the desk unchanged
       {id: rungs-fast-band-edge-sure; files: lab/fast_bands.py, tests/unit/test_lab_fast_bands.py; check: tests/unit/test_lab_fast_bands.py::test_a_close_on_its_band_at_fifteen_digit_prices_matches_the_desk_or_is_refused}
-- [ ] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
+- [x] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
       grid-cell-ratio-needs-its-feed BLOCKED on this file, pattern 16 the interface first): `lab/published.py`'s `_cell`
       proves Mansfield's published rule on one series with no index feed, so a cell that refuses a ratio rule given no
       feed fails the proof. The proof hands a ratio rule's known case a feed of 1s, so its ratio is the series and its

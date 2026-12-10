@@ -39,7 +39,9 @@ from desk import (
 )
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.incidents.gateway_silent import STOP_SILENT
+from desk.incidents.one_line_orders import FAULTED, one_line_orders
 from desk.incidents.unbarred import UNBARRED
+from desk.incidents.unheld import UNHELD
 from desk.lines import NO_TAX, YARDSTICK, Line
 from desk.orders import Settings
 from desk.simcity_census import Census, parts
@@ -471,7 +473,7 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         #: each day's profit a penny out; his limit two lines
         #: fewer; the broker fills at the saved prices, not the world's; and, with the switch
         #: the one thing done to the desk, it stops nothing
-        (Pretend, "inject", lambda *_: None, ["did not make"], 0),
+        (Pretend, "inject", lambda *_: None, ["a position the desk did not make"], 0),
         (Pretend, "report", lambda *_: None, ["reached the broker twice"], 0),
         (
             book,
@@ -507,9 +509,8 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
     first: int,
 ) -> None:
     monkeypatch.setattr(owner, name, broken_desk)
-    monkeypatch.setattr(
-        simcity, "EVENTS", simcity.EVENTS[first:-14]
-    )  #: not the unheard hour, the parked yardstick nor the data faults: each has its own test
+    names = [scenario for scenario, _ in simcity.EVENTS]  #: up to the unheld line, by name
+    monkeypatch.setattr(simcity, "EVENTS", simcity.EVENTS[first : names.index(UNHELD) + 1])
     night = busy(monkeypatch, tmp_path, (0, 1))
     for promise in promises:
         assert promise not in str(sound.broken), "broken on a sound desk"
@@ -544,6 +545,10 @@ def test_scenarios_choose_only_lines_that_have_begun_so_a_late_line_halts_and_fa
     night = simcity.run(tmp_path, young, ROOM, RATES, NOW, (3,))
     assert late.symbol in night.left
     assert not [b for b in night.broken if "FAULT" in b or "stops on" in b], night.broken
+
+
+def test_the_nights_events_include_the_one_line_orders_incident() -> None:
+    assert (FAULTED, one_line_orders) in {*simcity.EVENTS}
 
 
 def test_the_nights_events_live_the_four_data_faults(
