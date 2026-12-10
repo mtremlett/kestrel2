@@ -1275,6 +1275,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       no round over the cap, at any cap. Gate, written first: the same case at a planted cap of 6 sends 6, 12, 18 and then 20.
       Model: sonnet.
       {id: money-bar-rounds-by-cap; files: tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap}
+- [ ] **The day-standing test's watch stub is a real `watch.Look`** (coordinator 508, Thu 10 Dec 04:2x; PAPER's
+      paper-running-tells-unsent BLOCKED on it, set aside after 3 runs; the lane wall gives `test_day_*` to `desk/day.py`'s
+      lane): `tests/unit/test_day_standing.py`'s
+      `test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day` stubs `watch.look` to return a `Paper`,
+      which has no `unsent`, so a step that names its unsent messages breaks it. The stub returns a real `watch.Look`, the
+      test's assertions unchanged. Gate, written first: the stub's value is a `watch.Look`. Model: haiku.
+      {id: money-day-standing-real-look; files: tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_the_watch_stub_is_a_real_look}
 - [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
       `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
       built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
@@ -1686,7 +1693,8 @@ his PC with the desk's own client id (222), never 4001.
       money-watch-phone-down): desk/running.py:258-271 takes `watch.look`'s answer; once `Look.unsent` exists it must
       raise `Undelivered` naming them after the rounds. Root: `running.step` raises the look's `unsent` after its rounds,
       the one place a step ends.
-      {id: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; after: money-watch-phone-down; check: tests/unit/test_running.py::test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take}
+      Re-cut (coordinator 508, 10 Dec 04:2x; set aside after 3 runs on MONEY's test_day_standing.py): it waits for money-day-standing-real-look, then lands as built (#3902's change).
+      {id: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; after: money-watch-phone-down, money-day-standing-real-look; check: tests/unit/test_running.py::test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take}
 
 - [ ] His hourly message's day figure has one home, the records basis, with no second sum beside it (pattern 8):
       pnl.py:123-124 `held, gain = _gain(...)` then `day = pennies(gain if own is None else own)`; `told` always passes
