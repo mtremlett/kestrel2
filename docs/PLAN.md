@@ -658,7 +658,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
       studied line; a traded line a week stale still exits 1. Model: haiku.
       {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
-- [ ] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
+- [x] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
       outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
       among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
       while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
@@ -2037,6 +2037,16 @@ his PC with the desk's own client id (222), never 4001.
       through its IBC task with his saved login); only a refused login names his hard line, credentials. No new message,
       no retry. Gate, written first: each of the five texts, formatted, holds no ask. Model: sonnet.
       {id: paper-alerts-say-what-was-done; outcome: fl; evidence: his-2026-12-10; files: desk/gateway.py, desk/messenger.py, desk/supervisor.py, desk/watcher.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_every_alert_says_what_the_machine_did_and_asks_him_nothing}
+- [ ] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
+      17:48, the US conformance run on the paper account stopped: 'the gateway says 2157: Sec-def data farm connection is
+      broken:secdefeu', IBKR's own link up; the next run, 18:04, did all 8 steps; pattern 23): `paper.LINK` reads 2157 as a broken
+      link at any moment, so the same news in a US desk round would end the round with no order sent, and a day that sends nothing
+      never counts. 2157 is news of one lookup service, not of the link: before this connection has sent an order it leaves no
+      order unknown, so it joins the link-back codes (`LINK_BACK`, #4558): written to the log, the step reads on. After a send it
+      stays `Disconnected`, the order's note kept. One table entry, no new path, no retry, no wait. Gate, written first: a step
+      whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
+      (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
+      {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
 
 ## Phase 4 — the ladder
 

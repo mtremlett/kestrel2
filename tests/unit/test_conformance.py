@@ -510,6 +510,7 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
     root = tmp_path / "conformance"
     with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
         assert list(csv.reader(kept))[-1][1:3] == ["the run", "FAILED, at: the stop triggered"]
+    assert (root / "ended-london-20261116-1005.csv").exists()  # the desk's check is told it ended
     _run(tmp_path, MON + timedelta(minutes=30), "london")  # the loop's next: a record of its own
     assert len(list(root.glob("trades-london-*"))) == 2
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from desk import book, listing, paper, reports
+from desk import conformance_tape as tape
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.orders import Refused
@@ -66,6 +67,7 @@ def differences(
     beside: Mapping[str, int] = MappingProxyType({}),
     settling: frozenset[str] = frozenset(),
     owners: Mapping[str, book.Side] = MappingProxyType({}),
+    mid_run: str | None = None,
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -79,11 +81,12 @@ def differences(
     with no stop at all is not named as unstopped (the sale that clears it needs this check
     clean); a stop of other shares, or two, still is. owners is each line's side (book.owners): a
     holding gap of a line held or beside names each side's shares, so a gap is laid at one book's
-    door."""
+    door. mid_run: the client id of a conformance run going (its tape has no end mark): its orders
+    resting now are the run's own, so they are no difference; once it ends they are named."""
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     gaps = paper.differences(account, sums, lines)
     holdings = tuple(_by_book(f, held, owners, beside) for f in gaps)
-    ours = tuple(o for o in account.orders if not _its_stop(o, beside))
+    ours = tuple(o for o in account.orders if not _its_stop(o, beside) and o.client != mid_run)
     told = reports.orders(ours, listings, door, zoo=True)
     stops_by_side = _by_side(ours, listings, door)
     stopped = {name for name, _ in stops_by_side}
@@ -239,7 +242,11 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     held = {**book.positions(root), **{s: n for s, n in book.summed(root).items() if n < 0}}
     settling = frozenset(held) if str(door.client) in CONFORMANCE else frozenset()
     account = paper.read(door)
-    found = differences(account, listings, held, TRADED, door, theirs, settling, book.owners(root))
+    market = tape.running(root.parent / BESIDE, now) if door.client == paper.DESK else None
+    going = dict(zip(tape.MARKETS, CONFORMANCE, strict=True)).get(market or "")
+    found = differences(
+        account, listings, held, TRADED, door, theirs, settling, book.owners(root), going
+    )
     record = checks(root)
     if record[-1:] != (begun,):
         raise ValueError(f"{root / CHECKS}: another check ran beside the one begun at {now}")
