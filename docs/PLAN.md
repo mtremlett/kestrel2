@@ -1432,7 +1432,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       desk holding every line, the drill injects beside a held line, the stranger's shares are sold or named, and the
       desk's stop still rests on its own shares. Model: sonnet.
       {id: money-stranger-beside-held; after: money-stranger-sale-keeps-stop; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_the_stranger_drill_injects_beside_a_line_the_desk_holds}
-- [ ] **A zoo rule's five-minute buy of a line the desk holds is judged on the zoo's own shares** (R-MONEY-76's intraday half; pattern 8, one rule two homes; his 'one share each', 'trade freely'):
+- [x] **A zoo rule's five-minute buy of a line the desk holds is judged on the zoo's own shares** (R-MONEY-76's intraday half; pattern 8, one rule two homes; his 'one share each', 'trade freely'):
       `bar_rounds._order` (desk/bar_rounds.py:191) passes `day.refusal` the whole book's `held`, so a zoo intraday buy of any line the
       desk holds is refused 'held already', while the daily zoo's `_zoo_buy` (desk/day_zoo.py:149) reads the zoo's side (`book.side`)
       and buys beside it. Root: `_order` reads 'held already' on the order's own side for a zoo id, as the daily zoo does; the desk's
@@ -1454,7 +1454,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       trades); the table test's count moves from 12 to 13 built cells. Gate, written first: the cell keeps every promise and a planted
       resend or kill turns it red. Model: sonnet.
       {id: money-faults-order-rejected; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_promises}
-- [ ] **The signals the desk did not take, with what their lines did after** (R-PAPER-41, MSG-13; PAPER's paper-extras waits on it):
+- [x] **The signals the desk did not take, with what their lines did after** (R-PAPER-41, MSG-13; PAPER's paper-extras waits on it):
       the morning's list (`halt.morning`) and the chain records (`book.intend`/`book.chain`: id, strategy, symbol, session, close,
       filled, blocker) keep each refused signal, but nothing reads what its line did next, so the week cannot name a missed winner.
       A new module `desk/missed.py` (registered first in manifest/money.toml): `missed(root, day, archive, upto)` gives each signal of
@@ -1945,7 +1945,7 @@ his PC with the desk's own client id (222), never 4001.
       written first: with `gateway._uk` removed (monkeypatch.delattr), a London trading day's morning message and the hourly pnl keep their
       names and UK hours. Model: haiku.
       {id: paper-messenger-calendar-clock; after: paper-morning-halt-said; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_messenger_tells_his_uk_hours_with_no_clock_of_the_gateways}
-- [ ] **The step judges the morning wake on the one calendar's UK clock, never the gateway's private wrapper** (CANON B3; the other blocked
+- [x] **The step judges the morning wake on the one calendar's UK clock, never the gateway's private wrapper** (CANON B3; the other blocked
       half of paper-gateway-no-uk-wrapper, BLOCKED on desk/running.py): `running._work` (:202) reads `gateway._uk(now).time() >= gateway.WAKES`,
       the last caller outside the gateway of its private wrapper; it reads `venues.uk_time(now)` instead, no behaviour moves, so the wrapper
       can then go in the gateway alone. Gate, written first: with `gateway._uk` removed (monkeypatch.delattr), a step after WAKES UK with no
