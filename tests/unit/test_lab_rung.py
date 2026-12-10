@@ -174,7 +174,7 @@ def test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault() -> None
         assert (len(first.trades), first.answer, first.refused) == (made, Answer.THIN, False)
         (one,) = deflated.judge([first], 0)
         rungs = {**one.rungs, "costs": rung_costs.judge(first).answer}
-        rungs |= {"cpcv": rung_cpcv.judge(first).answer, "ci": rung_ci.judge(first.gains)}
+        rungs |= {"cpcv": rung_cpcv.judge(first).answer, "ci": rung_ci.RUNG.judge(first, (), {})[0]}
         assert set(rungs.values()) == {Answer.THIN}, rungs
         row = {"rungs": {name: [answer.name, ""] for name, answer in rungs.items()}}
         assert ladder_parts.faults([row]) == ([], True), "the set's FAULT share leaves it out"
