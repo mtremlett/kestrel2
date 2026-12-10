@@ -125,7 +125,7 @@ def test_a_rule_that_peeks_one_bar_ahead_is_caught() -> None:
 def test_every_catalogue_row_decides_as_its_python_rule(name: str) -> None:
     """On the fixture and on the row's own cases (R-MONEY-45); a breadth rule's row reads
     ratio bars (close = the day's advances over advances plus declines), its file the breadth.
-    An overnight row is sold by its holding at the next open, never here: compared with no sale
+    A row sold by its holding (overnight, same day) is never sold here: compared with no sale
     (its nights: `test_the_overnight_baseline_buys_every_close_and_holds_one_night`)."""
     spec, python = rulebook.specs()[name], rulebook.rules()[name]
     if _breadth(python):
@@ -135,7 +135,7 @@ def test_every_catalogue_row_decides_as_its_python_rule(name: str) -> None:
         walks = [list(_bars()), *cases]
     said = [_decisions(_spec_rule(spec), walk) for walk in walks]
     assert [_decisions(_rule(python), walk) for walk in walks] == said
-    night = spec.holding is Holding.OVERNIGHT
+    night = spec.holding is not Holding.NEXT_OPEN
     wanted = set(Action) - ({Action.SELL} if night else set())
     assert {d.action for d in chain(*said)} == wanted, f"{name}: no buy and sale compared"
 

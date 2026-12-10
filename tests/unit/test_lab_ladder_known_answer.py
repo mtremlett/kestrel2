@@ -41,7 +41,9 @@ from lab.verdict_parts import goes
 
 NAMES = "3LGO 2MU SMGB IITU VHYG 5QQQ ISF VUSA SGLN VUAG EQQQ IB1T AAPL TSLA NVDA AMD".split()
 SIXTEEN = [next(line for line in LINES if line.symbol == name) for name in NAMES]
-US = SIXTEEN[-4:]  #: the crowd's lines, beside SPY
+#: the crowd's lines, beside SPY: three, since a passing line is a hundred shuffles of its 6,200
+#: days (O410), and the folds pool a rule's lines: two leave its worst year THIN (28 trades)
+US = SIXTEEN[-4:-1]
 DAYS = 6200  #: 2010 to the end of 2026, the crowd judged on all of it: under the yearly flag
 QUIET, CROWDED = 1_000_000, 2_000_000  #: a day's volume, in shares
 STAY = {False: 0.9375, True: 0.875}  #: a spell's chance of going on a day: quiet 16 days, crowded 8

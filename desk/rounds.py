@@ -21,6 +21,7 @@ from desk import (
     incubation,
     placing,
     restop,
+    trend,
     venues,
     watch,
 )
@@ -201,11 +202,14 @@ def _round(
     bar_rounds._bar_notes(desk.root, now, venue, hourly)  #: hourly alone
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
     held = _held_out(desk.root, out, kept[1], last)
+    index = trend.INDEX[venue]  #: left out, the market filter passes every buy (R-MONEY-83)
+    blind = f" The market filter read no index this round: {index}, its index line, left out."
+    blind *= index in out
     out = [symbol for symbol in out if symbol not in held]
     left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
     name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
-    _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()))
+    _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()) + blind)
 
 
 def _held_out(

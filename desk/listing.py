@@ -12,12 +12,14 @@ UTC day and keeps the answer on its own record (kept)."""
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from desk import paper
 from desk.lines import Line
@@ -230,16 +232,16 @@ def _kept_row(listed: Listing | Unlisted) -> dict[str, object]:
     }
 
 
-def _load(path: Path, lines: tuple[Line, ...]) -> dict[str, Listing | Unlisted] | None:
-    """A day's kept answer as typed listings, checked on entry (a Listing refuses what the
-    desk cannot trust); None when none is kept or it is of other lines than these."""
+def _load(
+    path: Path, lines: tuple[Line, ...]
+) -> tuple[dict[str, dict[str, Any]], dict[str, Listing | Unlisted]]:
+    """A day's kept rows, whole, and the wanted lines among them as typed listings, checked on
+    entry (a Listing refuses what the desk cannot trust); a line not kept is simply absent."""
     if not path.exists():
-        return None
+        return {}, {}
+    rows: dict[str, dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))
-        if set(rows) != {line.symbol for line in lines}:
-            return None
-        return {
+        return rows, {
             line.symbol: Unlisted(line, rows[line.symbol]["unlisted"])
             if "unlisted" in rows[line.symbol]
             else Listing(
@@ -250,6 +252,7 @@ def _load(path: Path, lines: tuple[Line, ...]) -> dict[str, Listing | Unlisted] 
                 tuple((Decimal(low), Decimal(step)) for low, step in rows[line.symbol]["steps"]),
             )
             for line in lines
+            if line.symbol in rows
         }
     except (KeyError, TypeError, ValueError, ArithmeticError) as fault:
         raise ValueError(f"{path}: a kept listing the desk cannot read: {fault!r}") from fault
@@ -259,16 +262,20 @@ def kept(
     root: Path, now: datetime, lines: Iterable[Line], door: paper.Door | None = None
 ) -> dict[str, Listing | Unlisted]:
     """Each line as the broker lists it, asked of the broker once for the UTC day of now and
-    kept whole in the desk's root; later steps of the day use the kept answer. A reading that
-    fails keeps nothing, so the next step asks again."""
+    kept in the desk's root, a row a line: a job is served the rows it wants and the broker is
+    asked only for the lines the day's file lacks, merged in. A reading that fails keeps
+    nothing, so the next step asks again."""
     wanted = tuple(lines)
     path = root / KEPT / f"{now.astimezone(UTC).date()}.json"
-    known = _load(path, wanted)
-    if known is not None:
+    rows, known = _load(path, wanted)
+    lacking = tuple(line for line in wanted if line.symbol not in known)
+    if not lacking:
         return known
-    answer = read(wanted, door)
+    answer = read(wanted if not known else lacking, door)
+    rows.update({k: _kept_row(v) for k, v in answer.items()})
     path.parent.mkdir(parents=True, exist_ok=True)
-    written = path.with_suffix(".tmp")
-    written.write_text(json.dumps({k: _kept_row(v) for k, v in answer.items()}), encoding="utf-8")
-    written.replace(path)
-    return answer
+    handle, name = tempfile.mkstemp(suffix=".tmp", prefix=f"{path.stem}-", dir=path.parent)
+    with os.fdopen(handle, "w", encoding="utf-8") as written:
+        written.write(json.dumps(rows))
+    Path(name).replace(path)
+    return known | answer

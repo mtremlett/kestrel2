@@ -59,7 +59,7 @@ from lab.cell import run as replay
 from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.plateau import Grid, Setting
 from lab.rung import Verdict
-from lab.spec import Spec, SpecRule
+from lab.spec import Reads, Spec, SpecRule
 
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
@@ -69,6 +69,7 @@ FAULT = "fault: "  #: a board row whose judging raised: counted apart from the r
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
 #: a sum that cannot be made, a locked or broken database (`StoreWait`), a read that finds no
 #: bar (`universe.read`'s FileNotFoundError); a bug stays loud
+DIED = "its worker died running it alone"  #: a line whose worker died: no row judged
 UNTAKEN = "but set TRAWL's store does not hold the line"  #: a win the ladder cannot take
 JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error, OSError)
 
@@ -99,9 +100,10 @@ def label(cell: Cell, stop: presets.Overlay) -> str:
 
 
 def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
-    """The book's rows the one daily door names; a rule on other bars is never run or counted."""
+    """The book's rows the one daily door names and that read their own line's prices; a rule on
+    other bars (a ratio, a breadth) is never run or counted on share prices."""
     door = rulebook.daily()
-    return {name: spec for name, spec in book.items() if spec.name in door}
+    return {n: s for n, s in book.items() if s.name in door and s.reads is Reads.OWN}
 
 
 def plan(
@@ -211,29 +213,29 @@ def board(
     died: Sequence[Line],
     taken: Collection[str],
 ) -> str:
-    """The pass's board written beside its register, only when every line finished, so a pass
-    cut short never replaces the last whole board: each row on each line judged by itself
-    (`judged`), its family the row's every look in the register, as set TRAWL counts it
-    (`trials.family`). A winner on a line set TRAWL does not take (taken: its store's lines,
-    `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds one. Its one
-    line of counts is returned."""
-    if died:
-        return f"trawl board: not written, {len(died)} lines died; the last board stands"
+    """The pass's board written beside its register: each died line's rows a FAULT (its journal
+    is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
+    line judged by itself (`judged`), its family the row's every look in the register, as set
+    TRAWL counts it (`trials.family`). A winner on a line set TRAWL does not take (taken: its
+    store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
+    one. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[Line, Mapping[Setting, Verdict]]] = {}  #: each row's whole surfaces
     failed, journal = 0, partial(sweep.journal, kept)
-    rows = {  # each row's family (one read a row) and its strategies' names
-        row: (len(trials.family([register], row)), {v.spec.name for v in variants.variants(spec)})
-        if spec.ranges
-        else (0, {spec.name})
-        for row, spec in book.items()
-    }
+    rows = families(book, register)
+    refusals = {row: unproven(row) for row, spec in book.items() if spec.ranges}  # once a row
     for line, planned in cells.items():  # a line's rows together: its bars and journal read once
+        if line in died:  # its journal is partial: each row its FAULT, the other lines judged
+            on = f"{line.symbol}.{line.venue}"
+            made += [trawl_board.Refused(on, row, f"{FAULT}{DIED}") for row in rows]
+            continue
         # its journal read at its first row; a refused read is each row's own FAULT
         read = cache(partial(trawl_board.outcomes, journal(line)))
         for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy in names]
-            one, short, tried = judged(row, book[row], line, todo, read, family, judging)
+            one, short, tried = judged(
+                row, book[row], line, todo, read, family, judging, refusals.get(row)
+            )
             if tried:
                 whole.setdefault(row, {})[line] = tried
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
@@ -254,6 +256,25 @@ def board(
     )
 
 
+def families(book: Mapping[str, Spec], register: Path) -> dict[str, tuple[int, set[str]]]:
+    """Each row's family (one register read a row) and its strategies' names."""
+    return {
+        row: (len(trials.family([register], row)), {v.spec.name for v in variants.variants(spec)})
+        if spec.ranges
+        else (0, {spec.name})
+        for row, spec in book.items()
+    }
+
+
+def unproven(row: str) -> str | None:
+    """The first rung's refusal of a row's rule (`published.proven`, asked once a row), or None."""
+    try:
+        published.proven(row)
+    except ValueError as why:
+        return str(why)
+    return None
+
+
 def judged(
     row: str,
     spec: Spec,
@@ -262,20 +283,19 @@ def judged(
     read: Callable[[], trawl_board.Outcomes],
     family: int,
     judging: Judging,
+    refusal: str | None,
 ) -> tuple[trawl_board.Winner | trawl_board.Refused, int, Mapping[Setting, Verdict]]:
     """One row on one line, its cells that failed or never ran, and its whole surface (empty
-    when it has none). Refused in words: a row with
-    no ranges, a rule the first rung cannot judge (`published.proven`), a surface short of a
-    setting. A row whose judging raises (its journal or bars refused or locked, bars changed under a
-    kept cell, too few to fold) is a FAULT row naming the error, counted apart, never a refusal
-    and never the end of the board (pattern 20)."""
+    when it has none). Refused in words: a row with no ranges, a rule the first rung cannot
+    judge (its `refusal`, from `unproven`), a surface short of a setting. A row whose judging
+    raises (its journal or bars refused or locked, bars changed under a kept cell, too few to
+    fold) is a FAULT row naming the error, counted apart, never a refusal and never the end of
+    the board (pattern 20)."""
     on, (judge, walk, rerun, _) = f"{line.symbol}.{line.venue}", judging
     if not spec.ranges:
         return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0, {}
-    try:
-        published.proven(row)
-    except ValueError as why:  #: the first rung's own refusal of the rule, before any cell
-        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {why}"), 0, {}
+    if refusal is not None:  #: the first rung's own refusal of the rule, before any cell
+        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {refusal}"), 0, {}
     try:
         laid = trawl_board.laid(lambda _: read(), {line: todo}, {row: spec}, judge)
         tried = laid.tried.get((row, on), {})

@@ -21,6 +21,7 @@ import pickle
 import zlib
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -126,19 +127,19 @@ _ON: list[tuple[Path, Run]] = []
 
 
 @contextmanager
-def resamples(c: Cell, bars: Sequence[Bar]) -> Iterator[Run]:
+def resamples(c: Cell, bars: Sequence[Bar], drawn: str) -> Iterator[Run]:
     """A run for the cell's resampled histories (the shuffle rung's), its n-th call answered
-    from the n-th of one tape for the cell (S5): keyed by the rule's code, the engine's and the
-    cell's own bars, each entry kept with the data version of the history that made it, so a
-    history not the same is run again on the bare engine. Written whole as the block ends, if
-    it grew, even when the block is broken off, so what was run is kept; with no tapes on, each
-    history is run."""
+    from the n-th of one tape for the cell (S5): keyed by the rule's code, the engine's, the
+    cell's own bars and how its histories are `drawn` (the order's seed, the drawing code), since
+    a history is a pure function of those and its place: none is hashed to find it (O410). Written
+    whole as the block ends, if it grew, even when the block is broken off, so what was run is
+    kept; with no tapes on, each history is run."""
     if not _ON:
         yield lambda c, history: cell.run(c, history)
         return
     folder, run = _ON[-1][0], _ON[0][1]
     now = cell.key(c, bars)
-    text = "\n".join(("resamples", rule_code(c.strategy), now.code, now.data, str(c)))
+    text = "\n".join(("resamples", rule_code(c.strategy), now.code, now.data, str(c), drawn))
     path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.shuffles"
     held: list[tuple[str, int, tuple[Trade, ...]]] = []
     if path.exists():  # our own file, written whole by this module
@@ -148,11 +149,10 @@ def resamples(c: Cell, bars: Sequence[Bar]) -> Iterator[Run]:
 
     def resampled(c: Cell, history: Sequence[Bar]) -> Record:
         at, asked[0] = asked[0], asked[0] + 1
-        key = cell.key(c, history)
-        if at < len(held) and held[at][0] == key.data:
-            return Record(key, held[at][1], held[at][2])
+        if at < len(held):
+            return Record(replace(now, data=held[at][0]), held[at][1], held[at][2])
         made = run(c, history)
-        held[at:] = [(key.data, made.bars, made.trades)]  #: a changed history: those after too
+        held.append((made.key.data, made.bars, made.trades))
         grew[0] = True
         return made
 

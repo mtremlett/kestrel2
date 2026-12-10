@@ -25,6 +25,7 @@ from lab import (
     ladder,
     ladder_parts,
     market,
+    plateau,
     rung,
     rung_ci,
     rung_regimes,
@@ -415,6 +416,44 @@ def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyP
     assert stopped["answer"] == "THIN", "the one rule's answer: the fixture's thin folds, no PASS"
     monkeypatch.setattr(verdict, "stops", lambda *_: False)
     assert "shuffle" in _judge()["rungs"], "the judge stops a line by the one written rule"
+
+
+def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O406: a ranged rule's plateau runs its variants only for a cell no other rung failed, as a
+    failed cell is no PASS whatever its plateau: its FAIL kept, the plateau said unrun. A stress
+    FAIL stops the line before it; a graded FAIL (the sour folds) leaves it unasked alike."""
+    asked: list[str] = []
+
+    def built(rule: str, *_: object) -> plateau.Surface:
+        asked.append(rule)
+        raise ValueError("asked")
+
+    monkeypatch.setattr(plateau, "at", built)
+    monkeypatch.setattr(plateau, "of", lambda *_: plateau.Surface((), {}, ()))
+    graded = _judge(sour=True)
+    assert graded["answer"] == "FAIL" and "plateau" in graded["unrun"] and not asked, graded
+    assert graded["every"] is False, "a cell short of a PASS is never promoted, plateau unrun"
+    with monkeypatch.context() as passing:  #: a cell no other rung failed builds its plateau,
+        passing.setattr(verdict, "_folded", lambda *_: (Answer.PASS, "won"))  #: and its FAULT
+        passing.setattr(verdict, "_weathered", lambda *_: (Answer.PASS, "won"))  #: denies it
+        won = _judge()
+        assert won["rungs"]["plateau"][0] == "FAULT" and asked == [CELL.strategy], won
+        assert won["answer"] == "PASS" and won["every"] is False, "no promotion past the plateau"
+        said = {name: Answer[a] for name, (a, _) in won["rungs"].items()}  #: its FAULT among
+        assert verdict.one_answer(said, None) == "PASS", "the plateau is no input of the answer"
+        passing.setattr(verdict, "scorecard", lambda *_: "DOUBT")  #: every rung gates, no PASS
+        short = _judge()  #: (the yearly under the bills alike): its plateau unrun, never promoted
+        kept = {name: (Answer[a], why) for name, (a, why) in short["rungs"].items()}
+        assert verdict.gates(kept) and short["answer"] == "DOUBT" and len(asked) == 1, short
+        assert "plateau" in short["unrun"] and short["every"] is False, "promoted, plateau unrun"
+        passing.setattr(verdict, "shuffled", lambda *_: None)  #: every rung passed, no answer:
+        none = _judge()  #: its plateau unrun, and never promoted
+        assert "answer" not in none and "plateau" in none["unrun"] and none["every"] is False
+    monkeypatch.setattr(plateau, "of", lambda *_: plateau.Fixed("none", {}))  #: FIXED: judged
+    assert _judge(sour=True)["rungs"]["plateau"][0] == "FAULT" and len(asked) == 2, "a failed cell"
+    monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
+    stopped = _judge(sour=True)
+    assert stopped["answer"] == "FAIL" and "plateau" not in stopped["rungs"] and len(asked) == 2
 
 
 def test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three(

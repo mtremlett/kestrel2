@@ -162,6 +162,13 @@ def test_a_pass_runs_every_cell_and_a_dead_worker_costs_only_its_own_cell(tmp_pa
     assert logged["most_workers"] == report.most_workers
 
 
+def test_a_pass_log_names_each_item_whose_worker_died(tmp_path: Path) -> None:
+    cells = ["cell0", "fatal", "cell1"]
+    tune.run(cells, partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
+    logged = json.loads((tmp_path / tune.LOG).read_text(encoding="utf-8"))
+    assert (logged["died"], logged["died_items"]) == (1, ["fatal"])
+
+
 def test_the_ceiling_is_95_percent_and_load_never_stops_the_pass(tmp_path: Path) -> None:
     cells = [f"cell{n}" for n in range(4)]  # a PC with no memory free and every core busy
     pc, clock = Pc(tmp_path, free=0.0, busy=1.0), _ticking(SATURDAY, timedelta(seconds=1))
@@ -214,6 +221,24 @@ def test_a_pass_that_raises_still_logs_its_line_and_its_error(tmp_path: Path) ->
         1,
         3 * GB,
     )
+
+
+@pytest.mark.parametrize(
+    ("age", "named"), [(timedelta(minutes=25), True), (timedelta(minutes=5), False)]
+)
+def test_a_pass_killed_outright_is_named_by_the_next_pass(
+    tmp_path: Path, age: timedelta, named: bool
+) -> None:
+    renewed = SATURDAY - age
+    (tmp_path / tune.FLAG).write_text(
+        json.dumps({"busy": True, "at": renewed.isoformat()}), encoding="utf-8"
+    )
+    tune.run([], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+    lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1 + named
+    if named:
+        assert json.loads(lines[0])["last_renewed"] == renewed.isoformat()
+        assert "killed" in json.loads(lines[0])
 
 
 def test_windows_refuses_a_hungry_cell_its_memory_and_the_batch_carries_on(

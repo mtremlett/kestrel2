@@ -20,6 +20,7 @@ from lab import (
     ladder_set_trawl,
     members,
     presets,
+    published,
     rulebook,
     sweep,
     trawl,
@@ -124,8 +125,6 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path, go)
     first, _, rerun, _ = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
     taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
-    cut = trawl.board(book, made, register, kept, judging, lines[:1], taken)
-    assert cut.endswith("1 lines died; the last board stands") and not (tmp_path / BOARD).exists()
     said = trawl.board(book, made, register, kept, judging, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
@@ -161,6 +160,26 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
 
 
+def test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written(
+    tmp_path: Path,
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:2], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    trials.start(register)
+    died = lines[:1]
+    judging = trawl.judging(lambda _l: (), POUND)
+    said = trawl.board(book, made, register, tmp_path, judging, died, ())
+    assert said.startswith("trawl board: 0 winners, 4 refused, 2 faulted")  # the other line judged
+    board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    on = f"{died[0].symbol}.{died[0].venue}"
+    other = f"{lines[1].symbol}.{lines[1].venue}"
+    assert {r["line"] for r in board["refused"]} == {on, "ALL", other}
+    assert [r["reason"] for r in board["refused"] if r["line"] == on] == [
+        f"{trawl.FAULT}its worker died running it alone"
+    ] * len(ROWS)
+
+
 def _walked(v: Any) -> Walked[Any]:
     return Walked((Fold(v, v),))
 
@@ -188,6 +207,24 @@ def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
     monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
     said = trawl.board(book, made, register, tmp_path, judging, (), ())
     assert said == "trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed"
+
+
+def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    lines, register = UNIVERSE[:3], tmp_path / TRIALS
+    made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
+    judging, asked, proven = trawl.judging(lambda _l: (), POUND), list[str](), published.proven
+    trials.start(register)
+
+    def counted(row: str) -> Any:
+        asked.append(row)
+        return proven(row)
+
+    monkeypatch.setattr(published, "proven", counted)
+    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    assert sorted(asked) == sorted(ROWS) and said.startswith("trawl board: 0 winners, 8 refused")
 
 
 def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Path) -> None:
@@ -230,3 +267,16 @@ def test_a_five_minute_rule_never_enters_the_trawls_daily_plan(
     made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
     assert list(made.trials) == [f"trawl {ROWS[0]}"]
     assert not any(ROWS[1] in t for ts in made.trials.values() for t in ts)
+
+
+def test_a_ratio_or_breadth_row_never_enters_the_trawls_plan() -> None:
+    book = {
+        n: rulebook.specs()[n] for n in (ROWS[0], "mansfield_rs_momentum", "zweig_breadth_thrust")
+    }
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:1], *WINDOW)
+    assert not any(
+        k.endswith(("mansfield_rs_momentum", "zweig_breadth_thrust")) for k in made.trials
+    )
+    assert not any(
+        "mansfield" in c.strategy or "zweig" in c.strategy for cs in made.cells.values() for c in cs
+    )

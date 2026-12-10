@@ -6,14 +6,16 @@ the one engine decides on it as it decides on a Python rule.
 A row: name, entry, exit, stop, filter (block names), params (per place), source and cases
 (known answers: bars as [high, low, close], the wish after each), and may carry ranges (per
 place, a setting's values to try, lowest first, each held to its block; `lab.variants` makes
-them; a range may be written { from, to, step }, expanded here once, and the row's order,
-as "filter.n < filter.slow", keeps only the variants whose settings it holds), may name a
-size (a SIZE block, its parameters under params["size"]; never ranged), may write its filter
-as `filters`, 1 to 5 names all of which must hold (params["filters"] one per name, in order; the
-first is its `filter`, the rest `filters`, never ranged), and may name its holding (`Holding`:
-how the first rung, `lab.rung`, fills it; next_open if unnamed), and may name the bars it
-reads (`Reads`: its line's own if unnamed; "ratio" names its `index` line). A spec with no case is
-refused. Out of the market it buys when its entry fires and its every filter allows;
+them; a range may be written { from, to, step }, expanded here once, and the row's order, as
+"filter.n < filter.slow", keeps only the variants whose settings it holds), names no size (the
+desk's sizer, `desk.orders.size`, sizes every trade; a row naming one is refused), may write its
+filter as `filters`, 1 to 5 names all of which must hold (params["filters"] one per name, in
+order; the first is its `filter`, the rest `filters`, never ranged), and may name its holding
+(`Holding`: how the first rung, `lab.rung`, fills it; next_open if unnamed), and may name the
+bars it reads (`Reads`: its line's own if unnamed; "ratio" names its `index` line), and the bar
+it trades on (`span`: "1d" if unnamed, or "5m", which a session block needs; `made` builds its
+rule declaring it). A spec with
+no case is refused. Out of the market it buys when its entry fires and its every filter allows;
 in it, it sells when its exit or its stop fires.
 """
 
@@ -30,17 +32,17 @@ from typing import Any, ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, RANGES, Declared, Timeframe
+from desk.strategy import ARITHMETIC, RANGES, Declared, Rule, Timeframe
 from lab.block_base import Kind, Param
 from lab.block_oscillators import share_rsi
-from lab.blocks import BLOCKS, SIZES
+from lab.block_vwap import SESSION
+from lab.blocks import BLOCKS
 
-PLACES = tuple(kind.value for kind in Kind if kind is not Kind.SIZE)  #: the places that decide
+PLACES = tuple(kind.value for kind in Kind)  #: the places that decide
 #: One setting of a row, as (place, parameter), and the values to try, lowest first.
 Ranges = Mapping[tuple[str, str], tuple[int | Decimal, ...]]
 Order = tuple[tuple[tuple[str, str], tuple[str, str]], ...]  #: (low, high) settings, by name
 _DAY = date(2020, 1, 1)
-_KNOWN = {**BLOCKS, **SIZES}  #: every block a place may name; its kind says which place
 MOST_FILTERS = 5  #: a row's filters at most (TRAWL's combinations of 3 to 5)
 Placed = tuple[str, Mapping[str, int | Decimal]]  #: a block's name and its checked parameters
 
@@ -60,6 +62,19 @@ def _holding(row: Mapping[str, Any]) -> Holding:
     if not isinstance(named, str) or named not in known:
         raise ValueError(f"spec {row['name']}: holding {named!r} is none of {sorted(known)}")
     return known[named]
+
+
+ROW_SPANS = {"1d": Timeframe.DAILY, "5m": Timeframe.FIVE_MINUTES}  #: a row's bars
+
+
+def _bar(row: Mapping[str, Any], blocks: set[str]) -> Timeframe:
+    """The bar a row trades on, daily when it names none, or refused: a span unknown, or daily
+    for a row naming a block anchored to the session (`block_vwap.SESSION`)."""
+    if (named := row.get("span", "1d")) not in ROW_SPANS:
+        raise ValueError(f"spec {row['name']}: span {named!r} is none of {sorted(ROW_SPANS)}")
+    if ROW_SPANS[named] is Timeframe.DAILY and (session := sorted(blocks & SESSION)):
+        raise ValueError(f"spec {row['name']}: {session} read a session, intraday only; span 5m")
+    return ROW_SPANS[named]
 
 
 class Reads(enum.Enum):
@@ -112,9 +127,9 @@ def _number(where: str, param: Param, value: Any) -> int | Decimal:
 def _place(row: Mapping[str, Any], place: str) -> tuple[str, Mapping[str, int | Decimal]]:
     """The block a place names, and its parameters checked against what the block takes."""
     name = row[place]
-    spot = _KNOWN.get(name) if isinstance(name, str) else None
+    spot = BLOCKS.get(name) if isinstance(name, str) else None
     if spot is None:
-        raise ValueError(f"{place}: unknown block {name!r}; known: {sorted(_KNOWN)}")
+        raise ValueError(f"{place}: unknown block {name!r}; known: {sorted(BLOCKS)}")
     if spot.kind.value != place:
         raise ValueError(f"{place}: block {name!r} is a {spot.kind.value}, not a {place}")
     given = row["params"].get(place, {})
@@ -236,19 +251,21 @@ class Spec:
     source: str
     cases: tuple[Case, ...]
     ranges: Ranges  #: the settings `lab.variants` tries; none for a row tried as written
-    size: tuple[str, Mapping[str, int | Decimal]] | None  #: its SIZE block; None: sized as before
     holding: Holding  #: how the first rung fills it
     order: Order = ()  #: the ranges' order rules; `ordered` says whether a setting keeps them
     filters: tuple[Placed, ...] = ()  #: the filters after `filter`, each of which must hold too
     reads: Reads = Reads.OWN  #: the bars it decides on
     index: str | None = None  #: the index line a ratio row divides by; None for any other
+    span: Timeframe = Timeframe.DAILY  #: the bar it trades on, its rule's `declared.bar`
 
     @classmethod
     def parse(cls, row: Mapping[str, Any]) -> Spec:
         """The spec a row describes, or a ValueError naming what is wrong with it."""
+        if "size" in row:  # one home for a trade's size (A4, B2): the desk never imports lab/
+            raise ValueError(f"spec {row['name']}: a size; the desk's sizer sizes every trade")
         row, filters = _filters(row)
         fields = {"name", "source", "params", "cases", *PLACES}
-        extra = set(row) - fields - {"ranges", "size", "holding", "order", "reads", "index"}
+        extra = set(row) - fields - {"ranges", "holding", "order", "reads", "index", "span"}
         if fields - set(row) or extra:
             raise ValueError(
                 f"spec row: missing {sorted(fields - set(row))}, extra {sorted(extra)}"
@@ -258,9 +275,8 @@ class Spec:
             raise ValueError(f"spec {name!r}: a name and a source are written")
         if "[" in name:  # `lab.variants` names a variant `row[settings]`: one trial, one name
             raise ValueError(f"spec {name!r}: a bracket is a variant's name, never a row's")
-        named = (*PLACES, "size") if "size" in row else PLACES
-        if not isinstance(row["params"], Mapping) or set(row["params"]) - set(named):
-            raise ValueError(f"spec {name}: params are given for the places {named} only")
+        if not isinstance(row["params"], Mapping) or set(row["params"]) - set(PLACES):
+            raise ValueError(f"spec {name}: params are given for the places {PLACES} only")
         if not row["cases"]:
             raise ValueError(f"spec {name}: no known-answer case")
         chosen = {place: _place(row, place) for place in PLACES}
@@ -272,12 +288,12 @@ class Spec:
             params=MappingProxyType({place: chosen[place][1] for place in PLACES}),
             cases=tuple(_case(n, raw) for n, raw in enumerate(row["cases"])),
             ranges=ranges,
-            size=_place(row, "size") if "size" in row else None,
             holding=_holding(row),
             order=_order(row, ranges),
             filters=filters,
             reads=reads,
             index=index,
+            span=_bar(row, {n for n, _ in (*chosen.values(), *filters)}),
             **{place: chosen[place][0] for place in PLACES},
         )
         spec.hold_cases()
@@ -288,11 +304,13 @@ class Spec:
         return _holds(self.order, self.ranges, setting)
 
     def hold_cases(self) -> None:
-        """Refuse the spec unless its rule gives each of its own known answers."""
+        """Refuse the spec unless its rule gives each of its own known answers: a case's bars a
+        day each, or on five-minute bars one session's."""
+        apart = int(self.span is Timeframe.DAILY)
         for n, case in enumerate(self.cases):
             rule, holding, said = SpecRule(self), False, []
             for k, (high, low, close) in enumerate(case.bars):
-                bar = Bar(_DAY + timedelta(k), close, high, low, close, 1000)
+                bar = Bar(_DAY + timedelta(k * apart), close, high, low, close, 1000)
                 holding = rule.step(bar, holding)
                 said.append(holding)
             if tuple(said) != case.wants:
@@ -309,7 +327,6 @@ class SpecRule:
             BLOCKS[getattr(spec, place)].make(**spec.params[place])
             for place in ("entry", "exit", "stop", "filter")
         )
-        self._size = None if spec.size is None else SIZES[spec.size[0]].make(**spec.size[1])
         self._filters = tuple(BLOCKS[name].make(**params) for name, params in spec.filters)
         share_rsi((self._entry, self._exit, self._stop, self._filter, *self._filters))
         self._arithmetic = localcontext(ARITHMETIC)  #: entered each bar, built once
@@ -321,17 +338,17 @@ class SpecRule:
             entry, leave = self._entry.see(bar, holding), self._exit.see(bar, holding)
             leave = self._stop.see(bar, holding) or leave
             allowed = self._filter.see(bar, holding)
-            if self._size is not None:  # it reads the bars; its answer is never read
-                self._size.see(bar, holding)
             for block in self._filters:
                 allowed = block.see(bar, holding) and allowed
         return not leave if holding else entry and allowed
 
-    def shares(self, risk: Decimal) -> int:
-        """Shares a buy at the last close takes for this much risk, by the spec's SIZE block."""
-        if self._size is None:
-            raise ValueError("this spec names no size block")
-        return self._size.shares(risk)
+
+def made(spec: Spec) -> type[Rule]:
+    """The rule a spec makes with no arguments, declaring the bar it trades on; it is `SpecRule`
+    by module and name, so the code key is that of the engine reading rows."""
+    declared = Declared(spec.span, None, LINES, RANGES)
+    made = {"__init__": lambda self: SpecRule.__init__(self, spec), "declared": declared}
+    return type("SpecRule", (SpecRule,), made)
 
 
 def ratio_bars(counts: Mapping[date, tuple[int, int]]) -> tuple[Bar, ...]:
