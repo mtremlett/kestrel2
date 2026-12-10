@@ -17,8 +17,9 @@ these refuse it in the check, on GitHub, before anything merges:
   which ticks a box when its check passes on main, so no two landings edit one document;
 - every `{id: ...; files: ...; after: ...; waits: ...; check: ...}` note on a book's box
   parses, its id is unique, each `after` names a box that exists, and each `waits` is a
-  request number, a date or `operator`, so the runner can hand boxes out and hold back the
-  rest; every open box of a lane's book names its `check:`, the test that proves it.
+  request number, a date or `operator` beside the hard line it waits for (his Thu 10 Dec:
+  "you must run unattended"), so the runner can hand boxes out and hold back the rest;
+  every open box of a lane's book names its `check:`, the test that proves it.
 
 Ruled 13 November 2026; the one-card setup, his go, 8 December 2026 (docs/DECISIONS.md).
 """
@@ -52,8 +53,9 @@ EVIDENCE = re.compile(
     r"[A-Z]{2,4}-\d{2}|R-[A-Z]+-\d+|his-\d{4}-\d\d-\d\d|(?:records|job|ladder|check)-[a-z0-9-]+"
 )
 ID = re.compile(r"[a-z]+-[a-z0-9-]+")
-#: what a box may wait on outside its lane: a request, a date, or the operator
-WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator")
+#: what a box may wait on outside its lane: a request, a date, or the operator for a hard line
+HARD_WAITS = ("going-live", "credentials", "spend", "delete", "loosen")  #: CLAUDE.md's hard lines
+WAIT = re.compile(r"R-[A-Z]+-\d+|\d{4}-\d\d-\d\d|operator|" + "|".join(HARD_WAITS))
 BOX = re.compile(r"^- \[[ x]\] (.*(?:\n[ \t]+\S.*)*)", re.MULTILINE)  #: a box, wrapped lines too
 #: a lane book's item at any depth, its wrapped lines (never a nested box's) read with it
 ITEM = re.compile(r"^([ \t]*)- \[([ x])\] (.*(?:\n[ \t]+(?!- \[)\S.*)*)", re.MULTILINE)
@@ -219,6 +221,12 @@ def test_the_books_notes_can_be_handed_out() -> None:
     sit unworked with nobody told. Each note parses, each id is unique, and each `after`
     names an id in the plan."""
     notes = _notes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    alone = [
+        n["id"][0]
+        for n in notes
+        if ("operator" in (on := n.get("waits", []))) != any(w in HARD_WAITS for w in on)
+    ]
+    assert not alone, f"a box waits on the operator only beside a hard line, {HARD_WAITS}: {alone}"
     ids = [n["id"][0] for n in notes]
     twice = sorted({i for i in ids if ids.count(i) > 1})
     assert not twice, f"two boxes share the ids {twice}"
