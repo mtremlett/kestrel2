@@ -58,7 +58,10 @@ def stored(path: Path) -> Bars:
 def run(cells: Sequence[Cell], bars: Bars, journal: Path) -> tuple[Outcome, ...]:
     """Every cell's outcome, in order; a record the journal holds under its key is not rerun."""
     if cell.code_version() != cell.LOADED:
-        raise RuntimeError("the code on disk has changed since this process loaded it")
+        raise RuntimeError(
+            "the code on disk has changed since this process loaded it: "
+            f"loaded {cell.LOADED}, on disk {cell.code_version()}, journal {journal}"
+        )
     kept, last, whole = _resume(journal)
     outcomes: list[Outcome] = []
     with journal.open("ab") as out:
