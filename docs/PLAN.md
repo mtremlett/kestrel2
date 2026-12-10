@@ -1394,6 +1394,14 @@ day's trading and reconciliation are built, and any broker can stand behind them
       the pre-trade gate, its stops cancelled with it, and the zoo's book reads flat; a step after that sends nothing for
       the zoo. Then the switch file comes off the paper account. It goes back on only when FIRST-LIGHT reads 10 of 10.
       {id: money-zoo-stands-down; outcome: fl; evidence: records-2026-12-09-scene-6; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_sends_nothing}
+- [ ] **With its orders stood down, the zoo's rules still run and send him each would-be trade as a signal** (his Thu 10 Dec
+      17:2x: "The zoo stands down ... i need zoo to send me manual signals"; he trades by hand on poor signals today): with the
+      zoo's switch off (money-zoo-stands-down), its daily round still decides as before but sends no order; each buy or sell it
+      would have sent goes to him once through the desk's one voice (`messenger.send`, its own message name), naming the line,
+      the side, the price it decided on, the stop, the rule and that it is a signal, not a trade. Nothing reaches the paper
+      account. Gate, written first: a zoo round with the switch off whose rule buys VUAG sends no order and one message
+      naming VUAG, buy, its price, its stop and its rule; the same round again sends no second message. Model: sonnet.
+      {id: money-zoo-signals-to-him; outcome: fl; evidence: his-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order}
 
 ## Phase 3 — the money path, on paper
 
@@ -1495,11 +1503,6 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-supervised; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_seven_days_without_an_operator_action_are_counted_from_the_ledger}
 - [x] The kill drill: a test in test_supervisor.py kills the supervisor's real step child mid-run and sees it restarted with a dated receipt (G3 split, runner ops 123); never the live desk in market hours (#1993: the real `supervise` loop, the step's child killed from outside, receipts dated 08:00 and 08:05)
       {id: paper-supervised-drill; files: desk/supervisor.py, tests/unit/test_supervisor.py; after: paper-running}
-- [ ] Windows starts the supervisor and `tell` at boot: a new Windows task on his PC (his yes in chat, Sun 22 Nov 09:5x: "Yes, add it")
-      Done: `python -m desk.supervisor install ROOT` makes both schtasks, each starting in the code folder (#2102, #2110). Remains: he runs it once from an administrator console on his PC (tasks run as that user, so KESTREL2_DATA and Telegram settings are seen)
-      (plan steward, 27 Nov: his yes is recorded, after-first-light.md line 487, Sun 22 Nov 09:5x, "Yes, add it"; no question waits. The wait stays for his hand, not his answer: `schtasks /SC ONSTART` runs only from a console he opens as administrator (desk/supervisor.py:31), and no session may elevate or enter his password, hard line: credentials)
-      (coordinator 320, 28 Nov: the supervisor is the desk's one scheduler, DECISIONS 28 Nov 'one owner of the desk's schedule'; once this box ticks, the runner's `daily.py` JOBS stand-in is retired, never before)
-      {id: paper-supervisor-windows; outcome: fl; files: desk/supervisor.py, tests/unit/test_supervisor.py; waits: operator, credentials; check: tests/unit/test_supervisor.py::test_the_install_receipt_proves_both_tasks_started_at_boot}
 - [x] The running process always on main's latest code, and a money-path change reaching
       it only at a safe point, never mid-send (OPS-05, OPS-16) (#752: the supervisor pulls main fast-forward only between runs with every job's lock held; a failed pull is a receipt and the old code runs on; remains: Windows starting the supervisor)
       {id: paper-on-main; files: desk/supervisor.py, tests/unit/test_supervisor.py}
