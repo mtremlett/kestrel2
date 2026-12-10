@@ -26,7 +26,7 @@ WATCHER_NOTE = (
     "watcher.since"  #: when a look first found no supervisor, in UTC; gone when one is found
 )
 RESTART_GRACE = timedelta(minutes=10)  #: the longest a restart of the supervisor may take, untold
-GONE_TOLD = "The desk's supervisor has not been running since {:%a %d %b %H:%M} UTC: nothing runs the desk. Please look at the PC."  # noqa: E501
+GONE_TOLD = "The desk's supervisor has not been running since {:%a %d %b %H:%M} UTC: nothing runs the desk. Its Windows task starts the supervisor again at its next round."  # noqa: E501
 WATCHER_USAGE = "python -m desk.watcher ROOT"
 Clock = Callable[[], datetime]
 _now: Clock = partial(datetime.now, UTC)

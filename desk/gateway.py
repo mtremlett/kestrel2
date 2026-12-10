@@ -47,15 +47,15 @@ WAITING = (
 UNWELL = "the paper Gateway is there but did not say it is ready: {}"
 SILENT = (
     f"The paper Gateway does not answer: {{}}. This is outside the {FROM:%H:%M} to "
-    f"{UNTIL:%H:%M} the desk allows for its daily restart. Please look at the PC: if the "
-    "Gateway is showing its login, that login is yours (the desk keeps no password)."
+    f"{UNTIL:%H:%M} the desk allows for its daily restart. The Gateway is restarted through "
+    "its IBC task with his saved login, and no order is sent until it answers; only a refused "
+    "login needs his credentials (the desk keeps no password)."
 )
 WEEKLY = (
-    "Sunday: the paper Gateway's weekly login is yours today. After its weekend reset the "
-    "broker asks for the password again; the desk keeps no password and will not try. "
-    "Please close the Gateway on the PC and log in again today, even if it looks logged in; "
-    f"if you have since {RESET:%H:%M} this morning, it is done. Left undone, it may not "
-    f"come back from its {RESTART:%H:%M} restart tonight."
+    "Sunday: the paper Gateway's weekly login is due. After its weekend reset the broker asks "
+    f"for the password again: the Gateway is restarted through its IBC task after {RESET:%H:%M} "
+    "with his saved login; the desk keeps no password and tries none. Only a refused login "
+    f"needs his credentials, and the desk will say so before its {RESTART:%H:%M} restart tonight."
 )
 
 
