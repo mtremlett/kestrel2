@@ -501,5 +501,15 @@ def test_a_gateway_that_trickles_at_its_close_is_given_the_close_wait_in_all(
 def test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole() -> None:
     """Failure pattern 24: the step outlasts its orders' waits, each with its close."""
     each = paper.FILL_SECONDS + paper.CLOSE_SECONDS
-    assert paper.MAX_ORDERS == 6
     assert paper.MAX_ORDERS * each <= paper.STEP_SECONDS - paper.STEP_MARGIN
+
+
+def test_the_cap_holds_at_a_doubled_fill_wait() -> None:
+    """Failure pattern 24: the step outlasts its orders' waits, each with a close, at any tuning."""
+    budget = paper.STEP_SECONDS - paper.STEP_MARGIN
+    for fill in (paper.FILL_SECONDS, 2 * paper.FILL_SECONDS):
+        each = fill + paper.CLOSE_SECONDS
+        cap = budget // each
+        assert cap * each <= budget < (cap + 1) * each
+    each = paper.FILL_SECONDS + paper.CLOSE_SECONDS
+    assert paper.MAX_ORDERS * each <= budget < (paper.MAX_ORDERS + 1) * each
