@@ -170,3 +170,15 @@ def test_a_journal_row_reads_back_as_the_record_its_cell_ran(tmp_path: Path) -> 
     ran = batch.run((HELD,), _reader(), journal)[0]
     assert isinstance(ran, Record) and ran.trades[-1].sold is None
     assert batch.record(HELD, batch.rows(journal)[0]) == ran
+
+
+def test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows(tmp_path: Path) -> None:
+    journal, hourly = tmp_path / "journal", replace(CELLS[0], span="five-minute")
+    assert batch.row(hourly) != batch.row(CELLS[0]) and batch.row(HELD)[3:] == [
+        START.isoformat(),
+        (START + timedelta(22)).isoformat(),
+    ], "a daily cell's name changed, so its kept verdicts would be run again"
+    daily, other = batch.run((CELLS[0], hourly), _reader(), journal)
+    assert isinstance(daily, Record) and isinstance(other, Failed)
+    assert [r["cell"] for r in _lines(journal)] == [batch.row(CELLS[0]), batch.row(hourly)]
+    assert len(_lines(journal)) == 2 and batch.record(CELLS[0], _lines(journal)[0]) == daily
