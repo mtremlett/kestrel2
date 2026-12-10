@@ -390,6 +390,21 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     assert quality.announce("l", None) == "l\n"
 
 
+def test_the_hovers_cells_are_one_list_each_span_judged_once(tmp_path: Path) -> None:
+    live = seeded(tmp_path, set())
+    paths = {"long": tmp_path / bars.HISTORY, "short": live}
+    cells = quality.judged(paths, [SPY], NOW)
+    judged = [(c.db, c.span) for c in cells]
+    assert len(judged) == len(set(judged))
+    assert [d for d, s in judged if s == "1h"] == ["long"]  # the file both reach, judged once
+    assert sorted(d for d, s in judged if s == "5m") == ["long", "short"]
+    said = quality.hover(paths, [SPY], NOW)[0]
+    share = 100 * sum(c.why is None for c in cells) // len(cells)
+    assert said.startswith(f"data quality: {share}% fresh")
+    shown = quality.table(paths, [SPY], NOW)
+    assert "long/1h:" in shown and "short/1h:" not in shown and "short/5m:" in shown
+
+
 def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Path) -> None:
     path, shut = seeded(tmp_path, set()), Known(State.HIS, "the paper Gateway's port is closed")
     green = quality.hover({"live": path}, [SPY], NOW, Known(State.READY, "ready"))
