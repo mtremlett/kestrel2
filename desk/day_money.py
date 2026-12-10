@@ -157,13 +157,18 @@ def fx_split(
 ) -> tuple[Decimal, Decimal, Decimal] | None:
     """BIC-04: the closed trades' gross owed to the currency, the rest of it trading, and what
     the open holdings owe the currency, at the caller's rate. None when nothing traded or a
-    fill's day has no rate."""
+    fill's day has no rate, or a line held at the day's end is owed its close (day_money.close):
+    not known, never priced at an older bar."""
     ledger, lines = book.fills(root), tuple(archive)
     if not _all_rated(root, rate, lines, ledger):
         return None
+    held_then = book.positions(root, day)
+    try:
+        last = {x.symbol: close(archive, x, day) for x in lines if x.symbol in held_then}
+    except CloseOwed:
+        return None
     trips = book.round_trips(root, lines)
     gain = book.currency_gain(lines, trips, rate)
-    last = {line.symbol: bars[-1].close for line, bars in archive.items()}
     today = _rated(rate, {(line.currency, day) for line in lines})
     held = book.open_currency_gain(root, lines, last, day, rate) if today else Decimal(0)
     return gain, sum((t.gross for t in trips), Decimal(0)) - gain, held
