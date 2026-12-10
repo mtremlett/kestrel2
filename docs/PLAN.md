@@ -2049,6 +2049,16 @@ his PC with the desk's own client id (222), never 4001.
       whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
       (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
       {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
+- [ ] **A connection the gateway resets mid-send is a broken link, never a fault that turns the kill switch on** (red record: keeper-stream,
+      Thu 10 Dec, 7 runs ended "ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host"; the
+      same reset inside an order's conversation reaches `book._place`'s catch-all, which calls the broker's word unknown and pulls the
+      kill switch, so no more buys that day and the day cannot count; pattern 23, a link fault mid-send never pulls the switch,
+      R-RUNNER-390): the paper door turns the operating system's dropped-connection errors (reset, aborted, broken pipe) on its reads
+      and sends into `Disconnected`, once, at the door, never in each caller; the order's note is kept for the next step to settle.
+      The gateway's own unknown news stays a plain error, as now. No retry, no wait. Gate, written first: a wire whose read raises
+      ConnectionResetError raises `Disconnected` naming the reset, and a gateway news line of an unknown code is still a plain
+      ConnectionError. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-reset-is-disconnected; outcome: fl; evidence: job-keeper-stream-2026-12-10; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault}
 
 ## Phase 4 — the ladder
 
