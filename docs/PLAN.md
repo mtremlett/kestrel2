@@ -2546,6 +2546,21 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
       `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
       {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
+- [ ] **A garbled line in a pass's journal is refused naming the journal and its line** (card writer, Thu 10 Dec 05:3x; pattern 10, the silent failure; canon A4, errors say what failed with which ids):
+      `batch.rows` and `batch._resume` (lab/batch.py) each parse the journal's lines with a bare `json.loads`, so one
+      garbled line mid-journal fails every later pass on that ticker with only "Expecting value: line 1 column 1",
+      naming neither the journal nor which of its lines, and the week's `why` cannot say where to look. Root: one
+      reader of the journal's whole lines that both use (pattern 8, two homes), refusing by name a line it cannot read:
+      the journal's path and the line's number. Gate, written first: a journal whose second line is garbled makes
+      `batch.run` raise naming the journal's path and "line 2", and runs no cell. Model: haiku.
+      {id: grid-batch-garbled-line-named; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line}
+- [ ] **A filter block named twice for the trawl's sets is refused naming the block** (card writer, Thu 10 Dec 05:3x; pattern 10, a refusal in the wrong words; canon A4):
+      `presets.combos` (lab/presets.py) refuses a list holding one block twice with "combos: 4 blocks, need 3+
+      distinct", which reads as too few blocks and never says which one repeats, so the row's author cannot find it.
+      Root: the refusal names each repeated block apart from the too-few case, its words for too few kept. Gate,
+      written first: `combos(["rsi", "macd", "rsi", "adx"], 1)` raises naming "rsi" as repeated, and three distinct
+      blocks still give their sets. Model: haiku.
+      {id: grid-combos-repeat-named; files: lab/presets.py, tests/unit/test_lab_presets.py; check: tests/unit/test_lab_presets.py::test_a_block_named_twice_is_refused_naming_it}
 
 ### The rungs lane's book
 
