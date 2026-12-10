@@ -197,7 +197,8 @@ def _log(
     marks = (state.peak_cpu, state.least_free, state.most_workers)
     report = Report(started.isoformat(), ended.isoformat(), *counts, *marks, error)
     with (data / LOG).open("a", encoding="utf-8") as log:
-        log.write(json.dumps({**asdict(report), "died": len(report.died)}) + "\n")
+        named = {"died": len(report.died), "died_items": [str(item) for item in report.died]}
+        log.write(json.dumps({**asdict(report), **named}) + "\n")
     return report
 
 
