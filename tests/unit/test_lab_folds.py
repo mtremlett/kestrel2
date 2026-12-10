@@ -172,6 +172,18 @@ def test_one_lines_missing_rate_faults_that_line_never_the_rules_folds() -> None
         folds.pool([(_window(young), young), usd], TEN_K, holed, 2)
 
 
+def test_a_day_with_no_pound_rate_is_found_only_by_the_folds_rung() -> None:
+    """One home (pattern 8): the pre-flight asks the folds rung which line's window has a day
+    no pound rate prices; a missing day outside the window names nothing."""
+    walk = _walk(1, EDGE, days=40)
+    gap, c = walk[20].day, Cell("breakout_20_10", AAPL, walk[10].day, walk[-1].day)
+    rates = {bar.day: Decimal("0.8") for bar in walk if bar.day != gap}
+    said = f"AAPL: no rate of pounds per USD to price {gap} by: None"
+    assert folds.unrated(c, ((VUSA, walk), (AAPL, walk)), rates) == said
+    assert folds.unrated(replace(c, start=walk[21].day), ((AAPL, walk),), rates) is None
+    assert not hasattr(ladder_preflight, "_unrated")
+
+
 def test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two() -> None:
     """O360: clenow_momentum's 1,079 lines, each marked a Decimal a day at once, held 16.9 GB;
     each line's marks are summed into its years and let go before the next is judged. A line

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import folds, market, progress, rung
+from lab import folds, market, progress
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, _resolve
@@ -51,13 +51,14 @@ def inputs(todo: Sequence[Cell], bars: Bars) -> Iterator[tuple[Cell, Sequence[Ba
 def preflight(todo: Sequence[Cell], bars: Bars) -> None:
     """The set runner's pre-flight (L20) over every line of `inputs`: a gap in a line's bars
     refuses the set; a day with no pound rate does not, it is its cell's named reason
-    (`_unrated`), judged again once the one writer fills it from the stored DEXUSUK series
+    (`folds.unrated`), judged again once the one writer fills it from the stored DEXUSUK series
     (`desk/backfill.py`), and never hides the same line's missing session (O95 I2)."""
     folds.preflight(inputs(todo, bars))
 
 
 #: How a line the set leaves out for a hole no source holds begins its note (R-RUNNER-575).
 LEFT_OUT = "left out"
+UNRATED = "a gap in the pound's rates, to be filled from DEXUSUK: "  #: the cell's words
 
 
 def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
@@ -107,18 +108,6 @@ def _named(one: Cell, bars: Bars, known: Named) -> str | None:
     return None
 
 
-def _unrated(c: Cell, read: Sequence[tuple[Line, Sequence[Bar]]], pounds: Rates) -> str | None:
-    """The first day in the cell's window one of its lines has a bar and no rate of pounds, named
-    as a gap; None when every such day has its rate."""
-    for line, bar in ((line, bar) for line, held in read for bar in held):
-        try:
-            if c.start <= bar.day <= c.end:
-                rung.rate(line, pounds, bar.day)
-        except ValueError as gap:  #: named, never passed over: the cell's reason
-            return f"a gap in the pound's rates, to be filled from DEXUSUK: {gap}"
-    return None
-
-
 def _priced(bars: Bars, pounds: Rates, rule: str, todo: Sequence[Cell]) -> Bars:
     """The rule's lines as its pooled folds read them: a line with a day unrated in its own cell's
     window (a proxy, in the widest of the rule's) raises, so the pool leaves it out and its gap is
@@ -128,8 +117,8 @@ def _priced(bars: Bars, pounds: Rates, rule: str, todo: Sequence[Cell]) -> Bars:
     def read(line: Line) -> Sequence[Bar]:
         own = [one for one in mine if one.line == line] or mine
         span = Cell(rule, line, min(o.start for o in own), max(o.end for o in own))
-        if gap := _unrated(span, ((line, held := bars(line)),), pounds):
-            raise ValueError(gap)
+        if gap := folds.unrated(span, ((line, held := bars(line)),), pounds):
+            raise ValueError(UNRATED + gap)
         return held
 
     return read
