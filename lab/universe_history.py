@@ -122,7 +122,7 @@ def main(args: Sequence[str], data: Path) -> str:
     """`shiller`, `monthend`, `monthprice`, `bills` or `index <table.csv>`: the table let into
     the store under data, then read back from it; one line saying the rows added and held, the
     first and the last."""
-    lines = {
+    lines: dict[str, tuple[Callable[[Path, str], int], Line, str]] = {
         "shiller": (
             partial(_months, shiller.LINE, Source.SHILLER, shiller.total_return),
             shiller.LINE,
