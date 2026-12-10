@@ -1317,7 +1317,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
       (money path). Model: sonnet.
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
-- [ ] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
+- [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
       Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
       `book.Side.ZOO` (desk/day_parts.py:323), so an INCUBATE rule's day has no figure of its own and standing cannot leave
       it out of the desk's loss nor give it its own limit. Root: `PARTS` gains `inc` and `inc_worth`, `Record` their two
@@ -1932,7 +1932,7 @@ his PC with the desk's own client id (222), never 4001.
       gives none. Gate, written first: with Telegram refusing and the door record at `messenger.DOWN` strikes, a look that finds the
       supervisor gone past RESTART_GRACE emails its words once; with no SMTP_ setting the look is unchanged. Model: sonnet.
       {id: paper-watcher-mails-gone; after: paper-email-door-one-rule; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_supervisor_gone_while_telegram_refuses_is_emailed}
-- [ ] **A restart gives a line back a kept stop only under the desk's own newest buy, never under an id made of nothing** (CANON A2,
+- [x] **A restart gives a line back a kept stop only under the desk's own newest buy, never under an id made of nothing** (CANON A2,
       no default that masks missing data; pattern 20's restart recovery): `running_parts.recover` looks the lost stop up as
       `f"{newest.get(symbol)}-stop"`, so a held line with no buy of the desk's on the book is looked up as "None-stop", and finds
       nothing only because no order is called None. A line with no desk buy has no kept stop to give back (`back` None), by its
@@ -2395,14 +2395,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       older than that is a killed pass, named as today. Gate, written first: a pass started beside a fresh busy flag
       raises naming the flag's time and runs no work. Model: sonnet.
       {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_started_beside_a_live_one_is_refused_by_name}
-- [ ] **One rule's fault on a line leaves the line's other rules scored in the transfer study** (card writer, Thu 10 Dec 03:1x; pattern 20, one line's fault stops every line; canon A4 fail loudly):
+- [x] **One rule's fault on a line leaves the line's other rules scored in the transfer study** (card writer, Thu 10 Dec 03:1x; pattern 20, one line's fault stops every line; canon A4 fail loudly):
       `transfer.scorer`'s `score` (lab/transfer.py) judges every name of a line inside one `try`, so a `ladder.FAILED`
       raised by one name's `rung.judge` or `ladder_parts._made` (an unproven row, a reproduction not made) turns every
       name on that line, the five's included, into that one error. Root: the per-name judging catches `ladder.FAILED`
       for its own name, its words kept; the line-wide catch stays only for the batch run and the bars read. Gate,
       written first: a judge that raises for one name scores the line's other names as verdicts. Model: sonnet.
       {id: grid-transfer-one-rule-fault; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_one_rules_fault_on_a_line_leaves_its_other_rules_scored}
-- [ ] **The batch's refusal of changed code names both code versions and the journal** (card writer, Thu 10 Dec 03:1x; canon A4, errors say what failed with which ids; pattern 10):
+- [x] **The batch's refusal of changed code names both code versions and the journal** (card writer, Thu 10 Dec 03:1x; canon A4, errors say what failed with which ids; pattern 10):
       `batch.run` (lab/batch.py) refuses with "the code on disk has changed since this process loaded it" alone, so a
       week or trawl pass's `why` line cannot tell which code the worker held, which main brought, or which ticker it
       stopped. Root: the refusal names `cell.LOADED`, the disk's `cell.code_version()` and the journal's path, its
