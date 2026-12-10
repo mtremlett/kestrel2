@@ -370,7 +370,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
             done.append(f"five-minute delay in minutes, by line: {late}")
         missed += [f"stale: {words}" for words in stale(home / HOT, POLLED_LINES, now)]
     if done or missed:
-        keeper_receipt.write(home, now, done, missed, keeper_receipt.newest(home / HOT, TRADED))
+        keeper_receipt.write(
+            home, now, done, missed, keeper_receipt.newest(home / HOT, POLLED_LINES)
+        )
     sys.stdout.write("".join(f"{line}\n" for line in done))
     sys.stderr.write("".join(f"MISSED: {line}\n" for line in missed))
     return int(bool(missed))
