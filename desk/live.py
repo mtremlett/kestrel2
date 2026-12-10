@@ -88,7 +88,7 @@ def _door(
     wait: Wait,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
     mine: paper.Door,
-    lines: tuple[Line, ...] = TRADED,
+    lines: tuple[Line, ...] | None = None,
 ) -> Callable[[Line, datetime], listing.Listing]:
     """The one way to the gateway for a line: the live reader's door, the listing of each of
     `lines` (read once from home's kept ones) and PACING seconds between one ask and the next."""
@@ -97,7 +97,7 @@ def _door(
 
     def door(line: Line, now: datetime) -> listing.Listing:
         if not known:
-            known.update(listed(home, now, lines, mine))
+            known.update(listed(home, now, TRADED if lines is None else lines, mine))
         if (one := known.get(line.symbol)) is None:
             raise ValueError(f"{line.symbol} is not a line of the desk: the broker was not asked")
         if isinstance(one, listing.Unlisted):
