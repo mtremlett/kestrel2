@@ -131,3 +131,21 @@ def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
         **{f"polled {m}": c for m, c in live.POLLED_CLIENTS.items()},
     }
     assert len(set(ids.values())) == len(ids), ids
+
+
+def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one() -> None:
+    """The greenkeeper dials as 231 and the resident stream held 231 through the US session,
+    locking it out ('326'): the whole table is read, the greenkeeper's among it, no id twice."""
+    ids = [
+        paper.DESK,
+        paper.ZOO_CLIENT,
+        history.CLIENT,
+        live.CLIENT,
+        live.MINUTE_CLIENT,
+        live.GREEN_CLIENT,
+        live.STREAM_CLIENT,
+        *conformance.CLIENTS.values(),
+        *live.POLLED_CLIENTS.values(),
+    ]
+    assert len(set(ids)) == len(ids), ids
+    assert live.GREEN_CLIENT == 231

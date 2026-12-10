@@ -22,7 +22,8 @@ from desk.spans import Timed
 #: two jobs on one id are refused ('326'), so each job here takes its own
 CLIENT = 226  #: the keeper's five-minute round's own client id at the gateway
 MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
-STREAM_CLIENT = 231  #: the resident keeper's (`--stream`) trade streams' own client id
+GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` reads this)
+STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
 POLLED_CLIENTS = {5: 227, 15: 228, 60: 229}
 QUIET = 20.0  #: seconds a resident stream waits for the gateway before it looks at the clock
