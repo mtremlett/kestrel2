@@ -115,7 +115,7 @@ def _zoo_full(root: Path, order: Order, rates: Mapping[str, Decimal]) -> str | N
     it lacks refused by name, one whose currency has no rate today leaves the total uncounted:
     refused, never guessed."""
     zoo = book.side(root, book.positions(root), order.order_id)
-    lines = {ln.symbol: ln for ln in POLLED_LINES}
+    lines = {ln.symbol: ln for ln in (*intraday.zoo_lines(), *POLLED_LINES)}  #: master wins
     if unknown := ", ".join(sorted(set(zoo) - set(lines))):
         return f"{order.order_id}: the zoo's pounds cannot be counted, the master lacks {unknown}"
     if unrated := ", ".join(sorted({lines[s].currency for s in zoo} - set(rates))):
