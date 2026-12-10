@@ -12,7 +12,7 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, day, intraday, placing, restop, venues
+from desk import book, day, intraday, placing, restop, trend, venues
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     ZOO_DAY,
@@ -180,13 +180,17 @@ def _order(
     held: Mapping[str, int],
     candles: Sequence[Candle] = (),
 ) -> Order | Sale | str:
-    """An intraday decision's order, under its bar's id; or, of a buy refused, why (its line's
+    """An intraday decision's order, under its bar's id; or, of a buy refused, why (the daily
+    buy's refusals, its trend and market filters on the saved daily bars, and its line's
     currency with no rate in pounds today among them, before sizing). A zoo buy rests
     2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, book.side(desk.root, held, oid)[d.symbol], session=today)
-    if no := day.refusal(desk.root, oid, line, held):  #: the daily buy's own refusals
+    saved = {ln.symbol: bars for ln, bars in desk.held(today)[0].items()}  #: the daily bars
+    if no := day.refusal(desk.root, oid, line, held) or trend.refusal(  #: the daily buy's own
+        oid, line, saved.get(line.symbol, ()), saved
+    ):
         return no[0]
     if (rate := desk.rates(today).get(line.currency)) is None:  #: as the daily round's Fault
         return f"{oid}: not sent, no rate in pounds for {line.currency} today"

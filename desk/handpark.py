@@ -1,9 +1,10 @@
 """handpark - A LINE PARKED BY HAND (R-RUNNER-397): a symbol named in `parked.csv` under the
 desk's data folder (symbol, who, why; one per row) is never bought by any rule while it is
 listed. It is sold and stopped as ever. Delete its row and the next round buys it again.
-THE ONE DOOR in: `park` adds a row (a row already there stands, as written), `held` reads a
-caller's own rows, and `release` takes back the ones it names (EMG-01). The file is written
-whole and swapped in by the desk's one writer of kept rows (desk/halt.py).
+THE ONE DOOR in: one row per symbol and parker (EMG-01). `park` adds a row unless that parker has
+one (a row already there stands, as written), `held` reads a caller's own rows, and `release`
+takes back the ones it names: a line two hands parked stays parked until each has released it.
+The file is written whole and swapped in by the desk's one writer of kept rows (desk/halt.py).
 
 WHAT IS NOT THE DESK'S OWN. A rehearsal's orders carry the rehearsal prefix, an id the desk
 never makes for itself, so a fill under one is found on the account, never traded."""
@@ -38,14 +39,18 @@ def _rows(root: Path) -> list[list[str]]:
 
 
 def parked(root: Path) -> dict[str, str]:
-    """Each symbol parked by hand, with the words the buy's answer carries: who parked it, why."""
-    return {symbol: f"{who}: {why}" for symbol, who, why in _rows(root)}
+    """Each symbol parked by hand, with the words the buy's answer carries: each parker's who
+    and why, in the file's order."""
+    words: dict[str, list[str]] = {}
+    for symbol, who, why in _rows(root):
+        words.setdefault(symbol, []).append(f"{who}: {why}")
+    return {symbol: "; ".join(each) for symbol, each in words.items()}
 
 
 def park(root: Path, symbol: str, who: str, why: str) -> None:
-    """Park a symbol unless it is parked already: every row already there is kept as written."""
+    """Park a symbol unless `who` parked it already: every row already there is kept as written."""
     rows = _rows(root)
-    if all(row[0] != symbol for row in rows):
+    if all(row[:2] != [symbol, who] for row in rows):
         halt._keep(root / FILE, tuple(HEAD), [*map(tuple, rows), (symbol, who, why)])
 
 
