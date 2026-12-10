@@ -368,7 +368,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
             done.append(f"parked live, not traded: {stopped}")
         if late := delays(home / HOT, TRADED, now):
             done.append(f"five-minute delay in minutes, by line: {late}")
-        missed += [f"stale: {words}" for words in stale(home / HOT, POLLED_LINES, now)]
+        studied = [line for line in POLLED_LINES if line not in TRADED]
+        missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
+        done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]
     if done or missed:
         keeper_receipt.write(
             home, now, done, missed, keeper_receipt.newest(home / HOT, POLLED_LINES)
