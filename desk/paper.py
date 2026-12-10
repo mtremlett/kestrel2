@@ -202,7 +202,7 @@ def receive(wire: BinaryIO) -> list[str]:
     size = struct.unpack(">I", head)[0] if len(head) == 4 else 0
     body = wire.read(size)
     if len(head) < 4 or len(body) < size:
-        raise ConnectionError("the gateway hung up before its answer was whole")
+        raise Disconnected("the gateway hung up before its answer was whole")
     fields = body.decode().split("\0")[:-1]
     if not fields:
         raise ValueError("a message from the gateway cut short: it names no kind")

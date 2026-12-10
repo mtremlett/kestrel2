@@ -266,12 +266,12 @@ def test_a_sale_the_broker_falls_silent_on_is_cancelled_and_never_left_working(
         with pytest.raises(error):
             broker.place(SALE)
         assert sent[2:4] == [PLACED, CANCEL]
-    # a gateway that hangs up once a sale has gone: it may have arrived, so it is not said
-    # never to have (Disconnected); the next start asks the broker what it did with it
+    # a gateway that hangs up once a sale has gone: a broken link (Disconnected), so the desk's
+    # note of the order stays and the next start asks the broker what it did with it
     sent = _gateway(monkeypatch, [], BARE, MINE)
-    with pytest.raises(ConnectionError, match="hung up") as lost:
-        broker.place(Sale(ID, AAPL, 10, DATED))
-    assert not isinstance(lost.value, Disconnected)
+    with pytest.raises(Disconnected, match="hung up"):
+        book._place(tmp_path, broker, Sale(ID, AAPL, 10, DATED), None)
+    assert (tmp_path / book.GOING).exists(), "the order may have arrived: its note stays"
     assert sent == [b"", ACCOUNT, _msg({2: "265598", 3: "AAPL", 11: "USD", 17: "10"})]
 
 
