@@ -1,17 +1,17 @@
-"""orders - AN ORDER, SIZED FROM THE ONE CAPITAL NUMBER. It cannot exist without its stop,
-and the one pre-trade gate reads the same capital number as the sizer. THE ONE COST MODEL:
+"""orders - AN ORDER, SIZED FROM THE ONE CAPITAL NUMBER (desk.orders_size). It cannot exist
+without its stop (desk.orders_stop), and the one pre-trade gate reads the same capital number as
+the sizer; both modules' names are passed on from here, so no caller changes. THE ONE COST MODEL:
 every cost of a leg, line by line, for whoever prices a buy, a sale or a stop's sale. AND THE
 ONE ROUNDING POLICY for what is published of it."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 from operator import attrgetter
-from typing import Protocol
 
 from desk.lines import Line
 from desk.orders_parts import (
@@ -34,27 +34,29 @@ from desk.orders_parts import (
 )
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
+from desk.orders_size import HOLDINGS as HOLDINGS
+from desk.orders_size import LIQUIDITY as LIQUIDITY
+from desk.orders_size import RISK as RISK
+from desk.orders_size import TRADED_DAYS as TRADED_DAYS
+from desk.orders_size import most, risk_cap, room
+from desk.orders_size import traded_value as traded_value
+from desk.orders_stop import STOP_FALL as STOP_FALL
+from desk.orders_stop import ZOO_ATRS as ZOO_ATRS
+from desk.orders_stop import ZOO_WINDOW as ZOO_WINDOW
+from desk.orders_stop import Ranged as Ranged
+from desk.orders_stop import atr as atr
+from desk.orders_stop import stop_of
+from desk.orders_stop import stop_under as stop_under
+from desk.orders_stop import zoo_level as zoo_level
 from desk.risk import Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
 
-#: His ruling of 13 November 2026 (docs/DECISIONS.md): at most five holdings, each a fifth of
-#: the capital counted at what the line controls, and a stop where its market has fallen 10%.
-HOLDINGS = 5
-STOP_FALL = Decimal("0.10")
-ZOO_ATRS, ZOO_WINDOW = 2, 14  #: the zoo's stop: this many ATRs of this many bars under the price
-#: His 4 Dec ruling (O236): a buy sized from bars rests its stop 2 ATR(14) under the entry and
-#: risks this share of the capital (the zoo's one share needs no such share).
-RISK = Decimal("0.005")
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
 #: lose when a gap jumps its stop; the stop alone risks STOP_FALL / HOLDINGS of it (2%).
 GAP_LOSS = Decimal("0.05")
-#: SIZ-10, the one home (R-MONEY, docs/DECISIONS.md): no position above this share of its line's
-#: traded value over the last TRADED_DAYS sessions, so the desk never is the market.
-LIQUIDITY = Decimal("0.01")
-TRADED_DAYS = 20
 
 
 @dataclass(frozen=True)
@@ -226,101 +228,6 @@ def charges(line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal) -> C
     )
 
 
-def stop_under(line: Line, price: Decimal) -> Decimal:
-    """THE STOP FOR A PRICE: where the line's market has fallen 10% from it. Sizing asks it at
-    the signal close; the stop a fill is to rest at is asked at the fill's price, so a gap
-    down puts it under the fill, never above it, and a gap up keeps it 10% under its own."""
-    if STOP_FALL * line.leverage >= 1:
-        raise ValueError(f"{line.symbol}: at {line.leverage} times, a 10% fall empties the line")
-    return price * (1 - STOP_FALL * line.leverage)
-
-
-class Ranged(Protocol):
-    """A bar of any span (a daily Bar, a five-minute Candle): the range the ATR reads."""
-
-    @property
-    def high(self) -> Decimal:
-        """The bar's high."""
-        ...
-
-    @property
-    def low(self) -> Decimal:
-        """The bar's low."""
-        ...
-
-    @property
-    def close(self) -> Decimal:
-        """The bar's close."""
-        ...
-
-
-def atr(line: Line, bars: Sequence[Ranged], window: int) -> Decimal:
-    """THE DESK'S ONE ATR: the mean of the last `window` true ranges of a line's daily bars (each
-    the high less the low, widened to the prior close on a gap). Every stop reads it; a line short
-    of window + 1 bars is refused by name."""
-    if len(bars) <= window:
-        raise ValueError(f"{line.symbol}: {len(bars)} bars, an ATR({window}) needs {window + 1}")
-    last = bars[-window - 1 :]
-    ranges = (
-        max(b.high, a.close) - min(b.low, a.close) for a, b in zip(last, last[1:], strict=False)
-    )
-    return sum(ranges, Decimal(0)) / window
-
-
-def zoo_level(line: Line, price: Decimal, bars: Sequence[Ranged]) -> Decimal:
-    """THE ZOO RULE'S STOP (money-zoo-stops, his 3 Dec): a rule declaring none rests 2 ATR(14) of
-    its bars under the price, never under the 10% stop_under floor; a line short of 15 bars, or
-    whose ATR puts the level at the price or above, keeps it. The zoo's path alone calls it."""
-    floor = stop_under(line, price)
-    if len(bars) <= ZOO_WINDOW:
-        return floor
-    level = price - ZOO_ATRS * atr(line, bars, ZOO_WINDOW)
-    return level if floor < level < price else floor
-
-
-def _most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
-    """The most whole shares whose cost (paid) fits the room, 0 if one does not; one is the
-    pounds of a share, which bounds the search."""
-    fits, over = 0, int(room / one) + 2
-    while over - fits > 1:  #: cost grows with the shares, so halve the gap until it closes
-        middle = (fits + over) // 2
-        fits, over = (middle, over) if paid(middle) <= room else (fits, middle)
-    return fits
-
-
-def _stop_of(
-    line: Line,
-    price: Decimal,
-    market: Decimal | None,
-    level: Decimal | None,
-    name: str,
-    bars: Sequence[Bar] | None,
-) -> Decimal:
-    """The stop a buy rests at: 2 ATR(14) of the line's own bars under the lower of the prices (the
-    10% one where no bars are given), or a rule's level when that is tighter; a level not between
-    0 and the price is refused, as is an ATR leaving the stop at or over the entry or under 0."""
-    entry = min(price, market or price)
-    if bars is not None and len(bars) <= ZOO_WINDOW:
-        raise Refused(f"{name}: {len(bars)} bars, an ATR({ZOO_WINDOW}) needs {ZOO_WINDOW + 1}")
-    stop = (
-        stop_under(line, entry) if bars is None else entry - ZOO_ATRS * atr(line, bars, ZOO_WINDOW)
-    )
-    if not 0 < stop < entry:
-        raise Refused(
-            f"{name}: a stop of {stop} under {entry}: the ATR is nil or wider than the price"
-        )
-    if level is None:
-        return stop
-    if not 0 < level < price:
-        raise ValueError(f"{name}: a stop level of {level} is not between 0 and the price {price}")
-    return max(stop, level)
-
-
-def _risk_cap(risk: Decimal, settings: Settings, loss: Decimal, fx: Decimal) -> int:
-    """The most whole shares that lose `risk` of the capital at `loss` a share (line currency)."""
-    return int(risk * settings.capital / (loss * fx))
-
-
 def size(
     decision: Decision,
     line: Line,
@@ -343,24 +250,24 @@ def size(
     if decision.action is not Action.BUY or decision.symbol != line.symbol:
         raise ValueError(f"{line.symbol}: only a buy for this line is sized, not {decision}")
     order_id = order_id_of(decision)
-    stop = _stop_of(line, price, market, level, order_id, bars)
+    stop = stop_of(line, price, market, level, order_id, bars)
 
     def order(quantity: int) -> Order:
         return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
 
     if market is not None:
-        _above_stop(replace(order(1), stop=_stop_of(line, price, None, level, order_id, bars)))
+        _above_stop(replace(order(1), stop=stop_of(line, price, None, level, order_id, bars)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
     counted = max(price, market or price)
 
-    room = _room(line, settings)
-    fits = _most(room, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
+    space = room(line, settings)
+    fits = most(space, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
     if fits == 0:
-        raise Refused(f"{order_id}: one share costs more than the room of {room} pounds")
+        raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")
     if bars is not None:
-        fits = min(fits, _risk_cap(risk, settings, counted - stop, fx))
+        fits = min(fits, risk_cap(risk, settings, counted - stop, fx))
     already = held.get(line.symbol, 0)
     if traded is not None:
         fits = min(fits, int(LIQUIDITY * traded / (counted * fx)))
@@ -369,11 +276,6 @@ def size(
     bought = order(fits - already)
     gate(bought, settings, held, traded=traded)
     return bought
-
-
-def traded_value(bars: Sequence[Bar], fx: Decimal) -> Decimal:
-    """The pounds a line traded over its last TRADED_DAYS bars, each at its close, at fx."""
-    return sum((b.close * b.volume for b in bars[-TRADED_DAYS:]), Decimal(0)) * fx
 
 
 def expected_gain(bars: Sequence[Bar], order: Order) -> Decimal:
@@ -491,7 +393,7 @@ def gate(
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
     _liquid(whole, traded)
-    if cost(whole) > _room(order.line, settings):
+    if cost(whole) > room(order.line, settings):
         raise Refused(
             f"{order.order_id}: {cost(whole)} pounds for {whole.quantity} shares, counted "
             f"{order.line.leverage} times for what it controls, is over a fifth of the "
@@ -528,9 +430,3 @@ def _above_stop(order: Order) -> None:
             f"{order.order_id}: the emergency rule: {order.line.symbol} trades at {order.market}, "
             f"at or under the stop of {order.stop}; bought, it would be sold at once"
         )
-
-
-def _room(line: Line, settings: Settings) -> Decimal:
-    """Pounds one holding in the line may cost: a fifth of the capital, counted at what the
-    line controls."""
-    return settings.capital / settings.holdings / line.leverage
