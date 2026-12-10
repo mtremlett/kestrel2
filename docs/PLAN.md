@@ -648,7 +648,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `*_CLIENTS` id of desk.paper, desk.history, desk.conformance and desk.live, the greenkeeper's among them, finds no id
       twice; it fails today (no `GREEN_CLIENT`). The old id test keeps its name (data-keeper-own-client's check). Model: haiku.
       {id: data-green-client-own-id; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one}
-- [ ] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
+- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
       06:40, 93 of 101 keeper runs FAILED on `MISSED: stale: AI3` alone, so a real keeper failure is invisible; pattern 20, one
       line never stops the step): `keeper.main` adds `stale(home / HOT, POLLED_LINES, now)` to its misses (#4419). A traded
       line's stale daily bars stay a MISSED, exit 1; a studied or watched line's (polled, not traded) are one done line,
