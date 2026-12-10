@@ -45,6 +45,7 @@
 "desk/emergency.py" = "the three emergencies in numbers: an emergency, a crash and a black swan, each a measured fall set in advance, each with its action"
 "desk/halt.py" = "what stops the desk buying: the halt, a typed record in force until it is lifted and said every day, and the blockers, every one named, with each morning's list of the signals each blocked"
 "desk/missed.py" = "the signals the desk did not take: each refused signal of a day with what its line did after, its close then and at a later day and the move in percent (R-PAPER-41, MSG-13)"
+"desk/expected.py" = "the profit the engine expected of a paper day: the day lived again by day.run at the pretend broker from the ledger and records before it, in a scratch folder"
 "desk/watch.py" = "the crash watch: one look every five minutes reads each trading line's newest bar, and a fall that is one of the three emergencies halts all buying at once, tells him and records why; it lifts its own halt when the market ends a day clear"
 "desk/simcity.py" = "SimCity, small: one command lives the desk's whole day over all the saved data at the pretend broker with its faults and writes the night's one record, with the census of the money path's parts and the scenarios that ran them"
 "desk/simcity_world.py" = "SimCity's world and its desk: one world's pretend broker with its faults drawn and counted, one desk's life in it with the promises judged on each day, and the world's market opened by gaps from each line's own history; desk.simcity gives them to its callers"
