@@ -95,3 +95,26 @@ def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(
     )
     assert newest == {"20251110-desk-A": ("A", 10, P, MON), "20251111-zoo_in-A": ("A", 1, P, TUE)}
     assert (book.positions(tmp_path), broker.sides()) == ({"A": 1}, ((), (("A", 1),)))
+
+
+def test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zoo bought one A at 10, the desk one A after it at 500: the zoo's total counts its A at
+    its own 10 pounds, never the desk's 500 (zoo-own-side), so its next buy, one B at 4,600, is
+    within ZOO_DAY's 5,000 and sent."""
+    a, b = LINE, Line("B", "LSE", "GBP", 1)
+    prices = {(a, MON): 10, (a, TUE): 500, (b, MON): 4_600, (b, TUE): 4_600}
+    bars = {
+        ln: tuple(Bar(d, *(Decimal(p),) * 4, 10**7) for (at, d), p in prices.items() if at == ln)
+        for ln in (a, b)
+    }
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (a, b))
+    broker, sent = Pretend(bars, {}), list[book.Sent]()
+    for on, oid, price in ((MON, "20251110-zoo_in-A", 10), (TUE, "20251111-desk-A", 500)):
+        broker.open(on)
+        order = Order(oid, a, 1, *map(Decimal, (price, 1, price - 1)))
+        assert book.send(tmp_path, broker, order, Settings(Decimal(10_000))).filled == 1
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent)
+    assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
