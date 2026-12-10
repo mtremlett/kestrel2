@@ -62,7 +62,7 @@ from desk.command import CAPITAL, POUND
 from desk.lines import DOLLARS, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES
-from lab import batch, bills, cell, published, reproduce, rung, tape, trials, verdict
+from lab import batch, bills, cell, folds, published, reproduce, rung, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_kept import Kept
@@ -81,7 +81,7 @@ from lab.ladder_parts import (
     _resolve,
     faults,
 )
-from lab.ladder_preflight import _priced, _unrated, preflight
+from lab.ladder_preflight import UNRATED, _priced, preflight
 from lab.market import line_for
 from lab.rung import Answer, Rates
 
@@ -223,8 +223,8 @@ def _one(
             return was  #: kept, or failed on all of this before: it waits for its key to change
         if (first := pool.firsts.get(c)) is not None and first.refusal is not None:
             return head | {"key": key, "refused": f"refused by the desk's sizing: {first.refusal}"}
-        if gap := _unrated(c, ((c.line, own), (beside, held)), pounds):
-            raise ValueError(gap)  #: the cell's reason, kept under its key; never a FAULT
+        if gap := folds.unrated(c, ((c.line, own), (beside, held)), pounds):
+            raise ValueError(UNRATED + gap)  #: the cell's reason, kept under its key; never a FAULT
         folded = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
         look = None if first is None else pool.among(c)  #: L18, easing 1: among its family
         judged = verdict.judge(c, own, beside, held, pounds, count, made, folded, first, None, look)
