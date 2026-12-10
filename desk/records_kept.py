@@ -74,7 +74,11 @@ def drill_due(data: Path, now: datetime) -> bool:
     log = data / FIRST / DRILLS
     if not log.is_file():
         return True
-    last = datetime.strptime(log.read_text("utf-8").split()[-1], STAMP).replace(tzinfo=UTC)
+    words = log.read_text("utf-8").split()
+    try:
+        last = datetime.strptime(words[-1], STAMP).replace(tzinfo=UTC)
+    except (IndexError, ValueError) as error:
+        raise ValueError(f"{log} ends with no drill moment in the form {STAMP}") from error
     return now - last >= QUARTER
 
 
