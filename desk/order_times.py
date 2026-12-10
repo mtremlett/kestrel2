@@ -84,6 +84,17 @@ class _Watched:
         return data
 
 
+def _utc(path: Path, number: int, moment: str) -> datetime:
+    """One row's moment as UTC; one that is no moment, or has no zone, is named by file and row."""
+    try:
+        at = datetime.fromisoformat(moment)
+    except ValueError:
+        raise ValueError(f"{path} row {number}: {moment!r} is no moment") from None
+    if at.utcoffset() is None:
+        raise ValueError(f"{path} row {number}: {moment!r} has no zone")
+    return at.astimezone(UTC)
+
+
 def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
     """Each event's earliest moment per order, UTC, read once from the day's record; an order
     with none of an event is absent from it. No record raises."""
@@ -99,10 +110,7 @@ def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
                 )
             order_id, event, moment, _ = fields
             if event in firsts:
-                at = datetime.fromisoformat(moment)
-                if at.utcoffset() is None:
-                    raise ValueError(f"order {order_id}: {event} at {moment} has no zone")
-                at = at.astimezone(UTC)
+                at = _utc(path, number, moment)
                 kept = firsts[event]
                 kept[order_id] = min(at, kept.get(order_id, at))
     return firsts
