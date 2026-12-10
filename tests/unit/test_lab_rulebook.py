@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -146,6 +147,31 @@ def test_a_catalogue_rule_asked_twice_is_one_class_read_once(
     assert rulebook.specs(book) == first and parsed[0] == once, "the same text parsed again"
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     assert rulebook.specs(book)["donchian_channel_breakout"].source.startswith("R. Faith")
+
+
+def test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Speed-up, pattern 26: each ask for a rule stats the book, and reads and hashes its bytes
+    only when its size or modified time moves."""
+    book = tmp_path / "catalogue.toml"
+    text = CATALOGUE.read_text(encoding="utf-8")
+    book.write_text(text, encoding="utf-8")
+    old = (book.stat().st_atime_ns, book.stat().st_mtime_ns - 3_000_000_000)
+    os.utime(book, ns=old)  # older than a file system tick: a young file is read every time
+    monkeypatch.setattr(rulebook, "CATALOGUE", book)
+    reads, real = [0], Path.read_bytes
+
+    def counted(self: Path) -> bytes:
+        reads[0] += self == book
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counted)
+    assert len({rulebook.rule("connors_double_7") for _ in range(1000)}) == 1
+    assert reads[0] == 1, f"the book's bytes read {reads[0]} times for 1,000 asks"
+    book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
+    assert rulebook.specs()["donchian_channel_breakout"].source.startswith("R. Faith")
+    assert reads[0] == 2
 
 
 def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path) -> None:
