@@ -1422,6 +1422,36 @@ day's trading and reconciliation are built, and any broker can stand behind them
       desk holding every line, the drill injects beside a held line, the stranger's shares are sold or named, and the
       desk's stop still rests on its own shares. Model: sonnet.
       {id: money-stranger-beside-held; after: money-stranger-sale-keeps-stop; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_the_stranger_drill_injects_beside_a_line_the_desk_holds}
+- [ ] **A zoo rule's five-minute buy of a line the desk holds is judged on the zoo's own shares** (R-MONEY-76's intraday half; pattern 8, one rule two homes; his 'one share each', 'trade freely'):
+      `bar_rounds._order` (desk/bar_rounds.py:191) passes `day.refusal` the whole book's `held`, so a zoo intraday buy of any line the
+      desk holds is refused 'held already', while the daily zoo's `_zoo_buy` (desk/day_zoo.py:149) reads the zoo's side (`book.side`)
+      and buys beside it. Root: `_order` reads 'held already' on the order's own side for a zoo id, as the daily zoo does; the desk's
+      own intraday buy is unchanged (whole book, as `day._buy`). Gate, written first: with the desk holding 3 VUAG and the zoo none,
+      a zoo rule's buy of VUAG is an Order of one share, and the desk's own rule's buy is still refused 'held already'. Money path:
+      A6 blind review. Model: sonnet.
+      {id: money-zoo-intraday-own-side; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already}
+- [ ] **SimCity draws the one-line-stops night** (O250 (A), "proven nightly"; pattern 20): `desk/incidents/one_line_stops.py` is built
+      and tested (#3400: a stop cancelled, a second stop for shares the book lacks, a fill for an unknown line; named once, every
+      other line trades), but it is not in `incidents.DRAWN` (desk/incidents/__init__.py:34), so no night lives it. Register it in
+      DRAWN, as money-draw-one-line-orders did (#4275); the seeded tests that slice `simcity.EVENTS` are re-pinned by name with their
+      reason (canon B5), never by a shifted index nor a second draw. one_line_store's registration is a later card. Gate, written
+      first: the night's events include the one-line-stops incident. Model: sonnet.
+      {id: money-draw-one-line-stops; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_stops_incident}
+- [ ] **An order the broker rejects after accepting it keeps every promise** (R-RUNNER-392, failure pattern 23; the matrix's next row
+      after #4292): `simcity_faults.PLAYS` has no cell for IBKR's 201, order rejected, so the matrix never shows that a rejected buy is
+      recorded once, never resent, the book equal to the broker's and the next order sent without the kill switch. The cell
+      ("201", "after accept") plays the pretend broker's `Fault.REJECT` on the line's first order (popped once, so the next order
+      trades); the table test's count moves from 12 to 13 built cells. Gate, written first: the cell keeps every promise and a planted
+      resend or kill turns it red. Model: sonnet.
+      {id: money-faults-order-rejected; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_promises}
+- [ ] **The signals the desk did not take, with what their lines did after** (R-PAPER-41, MSG-13; PAPER's paper-extras waits on it):
+      the morning's list (`halt.morning`) and the chain records (`book.intend`/`book.chain`: id, strategy, symbol, session, close,
+      filled, blocker) keep each refused signal, but nothing reads what its line did next, so the week cannot name a missed winner.
+      A new module `desk/missed.py` (registered first in manifest/money.toml): `missed(root, day, archive, upto)` gives each signal of
+      day whose chain filled nothing under a blocker, a line not read left out, with its line's close then and at upto and the move
+      in percent, typed, oldest first. Data in, data out; no message, no file written. Gate, written first: a GATE-refused buy whose
+      line rose from 10 to 11 is named with +10%, and a filled signal of the same day is never named. Model: sonnet.
+      {id: money-missed-signals; files: desk/missed.py, tests/unit/test_missed.py, manifest/money.toml; check: tests/unit/test_missed.py::test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never}
 
 ## Phase 3 — the money path, on paper
 
