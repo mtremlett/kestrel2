@@ -254,6 +254,18 @@ def _noted(
 NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
 
 
+def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path) -> list[str]:
+    """The run's steps, however they end: the account is put back if they stop, and the desk's
+    check is told by an end mark (tape_end) that the run's orders are no longer resting."""
+    try:
+        return live(side, run, note)
+    except BaseException:  #: whatever stopped the run, the account is still put back
+        _leave(side, run)
+        raise
+    finally:
+        tape.tape_end(record).touch()
+
+
 def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
     """Said when a desk holding, as the run began, is not as it was: a FIRST-LIGHT FAULT."""
     now = {h.name: h.shares for h in paper.whole(door).holdings}
@@ -355,11 +367,7 @@ def trade(
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
-    try:
-        failed = live(side, run, note)
-    except BaseException:  #: whatever stopped the run, the account is still put back
-        _leave(side, run)
-        raise
+    failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
     counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
