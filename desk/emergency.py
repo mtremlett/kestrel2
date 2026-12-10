@@ -13,8 +13,9 @@ The market is the yardstick, and its numbers were set on the series the desk rea
 2019), in the archive to November 2026. Its worst day closed 7.2% down and its worst month
 23.4%, and within a day it read 8.7% and 26.0%, all in March 2020: a black swan is beyond
 every one of them. A crash, as defined here and read at each day's close, came on 26 days in
-six episodes (days within a month of each other are one episode). New York's own close is
-another series, with other falls, and these numbers are not its.
+six episodes (days within a month of each other are one episode). New York's own index line
+(trend.INDEX) is another series, with other falls, and these numbers were not set on it: it is
+the market on them all the same, read by the crash watch while London is shut.
 
 His words for the three name more than falls, and each has its home. A desk fault is the
 book not being the broker's, and the send path already buys nothing then. A spike in
@@ -36,6 +37,7 @@ from desk.bars import Five
 from desk.lines import YARDSTICK, Line
 from desk.orders import STOP_FALL
 from desk.store import JUMP, Bar
+from desk.trend import INDEX
 
 MONTH = 20  #: sessions: a fall "below the month's high" is below the highest close of these
 
@@ -138,8 +140,9 @@ class Fall:
 
     @property
     def market(self) -> bool:
-        """Whether this is the market's own fall: the yardstick's, whose series set the numbers."""
-        return self.line == YARDSTICK
+        """Whether this is the market's own fall: the yardstick's, whose series set the numbers,
+        or New York's index line's, the market while London is shut."""
+        return self.line == YARDSTICK or self.line.symbol == INDEX["US"]
 
     @property
     def level(self) -> Level | None:
