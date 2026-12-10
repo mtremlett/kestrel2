@@ -582,3 +582,43 @@ def test_a_break_that_does_not_come_back_faults_nothing(
     said = ladder_pool.run(tmp_path / "run", book, {}, two, CLOCK, size=2, memory=PLENTY)
     assert all("answer" in row for row in _rows(tmp_path / "run")) and "FAULT" not in said
     assert sizes[:2] == [2, 1] and "2 judged now" in said
+
+
+def _slow_book() -> Bars:
+    """What each worker makes for itself, its every cell slept on first: a pass that waits."""
+    one = ladder._one
+
+    def slow(*args: Any) -> Any:
+        time.sleep(0.5)
+        return one(*args)
+
+    ladder._one = slow  # type: ignore[assignment]
+    return _book()
+
+
+def test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
+    """His 10 Dec: EPON's processes run elevated, so no outside tool reads their stacks; each
+    writes its own, and the parent says the group in hand. Rows are judged as ever: the pool's
+    equal the serial run's with both written (the first test here)."""
+    monkeypatch.setattr(ladder_pool, "STACK_SECONDS", 0.05)
+    monkeypatch.setattr(ladder_pool, "BEAT_SECONDS", 0.0)
+    monkeypatch.setattr(ladder_pool, "LOOK_EVERY", 0.1)
+    beats: list[dict[str, Any]] = []
+    tell = ladder_pool._tell
+
+    def told(path: Path, text: str) -> None:
+        if path.suffix == ".json":
+            beats.append(json.loads(text))
+        tell(path, text)
+
+    monkeypatch.setattr(ladder_pool, "_tell", told)
+    ladder_pool.run(tmp_path, _slow_book, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY)
+    assert all("answer" in row and "error" not in row for row in _rows(tmp_path))
+    folder = tmp_path / ladder.FOLDER
+    stacks = {p.stem: p.read_text("utf-8") for p in (folder / ladder_pool.STACKS).glob("*.txt")}
+    assert str(os.getpid()) in stacks and len(stacks) == 2  #: the parent's and its worker's
+    assert all('File "' in s for s in stacks.values()), stacks
+    first = {"rule": "breakout_20_10", "lines": ["ISF", "VUSA"], "done": 0, "planned": 2}
+    assert first.items() <= beats[0].items() and beats[0]["at"]
+    last = json.loads((folder / f"{ladder.FIRST.tag}.heartbeat.json").read_text("utf-8"))
+    assert last == beats[-1] and (last["rule"], last["done"], last["planned"]) == (None, 2, 2)
