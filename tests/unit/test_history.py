@@ -325,6 +325,26 @@ def test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit(
     assert isinstance(got, list) and [b.start for b in got] == [first]
 
 
+def test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    studied = STUDIED[0]
+    rows = {
+        x.symbol: Listing(x, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),))
+        for x in (VUAG, studied)
+    }
+    monkeypatch.setattr(
+        listing,
+        "kept",
+        lambda _r, _n, lines, _d=None: {
+            k: v for k, v in rows.items() if k in {x.symbol for x in lines}
+        },
+    )
+    bar = Bar(MONDAY_NOON.date(), Decimal(1), Decimal(2), Decimal(1), Decimal(2), 1)
+    got = history.priced(tmp_path, MONDAY_NOON, {VUAG: [bar], studied: [bar]}, paper.Door(1))
+    assert all(isinstance(a, list) for a in got.values()) and set(got) == {VUAG, studied}
+
+
 def test_a_monitor_pass_that_reaches_a_desk_round_asks_the_broker_no_more(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

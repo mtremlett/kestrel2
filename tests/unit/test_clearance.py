@@ -154,6 +154,20 @@ def test_the_check_reads_the_desks_own_ledger(
     assert _check(monkeypatch, tmp_path, later, QUIET).found == gone
 
 
+def test_a_line_held_short_reaches_the_account_check_signed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """10 Dec: the ledger one share short of a line is handed to the check, so the buy-back that
+    would flatten it is not refused; short in the ledger alone is named."""
+    rows = (",".join(book.COLUMNS), "X1,20261113-rsi2-AAPL,AAPL,-1,171.5,2026-11-13")
+    (tmp_path / book.LEDGER).write_text("\n".join(rows), encoding="utf-8")
+    short = Account((replace(TEN, shares=Decimal(-1)),), ())
+    assert _check(monkeypatch, tmp_path, NOW, short).found == ()
+    later = NOW + timedelta(hours=1)
+    alone = _check(monkeypatch, tmp_path, later, QUIET).found or ()
+    assert HOLDS.format(0, -1) in alone[0]
+
+
 def test_a_holding_gap_names_each_sides_shares_beside_the_brokers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

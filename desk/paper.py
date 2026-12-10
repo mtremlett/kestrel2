@@ -51,13 +51,13 @@ SECONDS = 30
 FILL_SECONDS = 120
 #: The most, in all, the desk waits for the gateway to close its side after a good conversation:
 #: one deadline however the gateway trickles. A gateway that ignores the half-close costs this per
-#: conversation, a step's several of them beside STEP_MARGIN (pattern 24); a debt, not yet summed.
+#: conversation, so MAX_ORDERS counts it beside the fill wait (pattern 24).
 CLOSE_SECONDS = 2
 CLOSE_BYTES = 4096
 #: The desk step's time (the runner kills it after this) and the margin kept beside the fills.
 STEP_SECONDS, STEP_MARGIN = 900, 60
-#: The most market orders one round sends, each waiting FILL_SECONDS inside the step (pattern 24).
-MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS
+#: The most market orders one round sends, each waiting FILL_SECONDS and CLOSE_SECONDS in the step.
+MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // (FILL_SECONDS + CLOSE_SECONDS)
 #: The kinds of message, by the gateway's own numbers.
 ACCOUNTS, READY, NEWS, STATUS = "15", "9", "4", "3"
 HOLDING, HOLDINGS_END, ORDER, ORDERS_END = "61", "62", "5", "53"

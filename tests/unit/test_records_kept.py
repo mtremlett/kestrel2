@@ -36,6 +36,16 @@ def test_two_verified_copies_then_a_drill_that_restores_and_catches_damage(tmp_p
         verify(second)
 
 
+def test_a_drills_log_with_no_moment_is_refused_naming_its_path(tmp_path: Path) -> None:
+    data, _ = _desk(tmp_path)
+    log = data / FIRST / "drills.log"
+    log.parent.mkdir(parents=True)
+    for text in ("", "2 files restored\n"):
+        log.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="drills.log"):
+            drill_due(data, NOW)
+
+
 def test_back_up_refuses_with_nothing_to_copy_or_for_a_moment_already_kept(tmp_path: Path) -> None:
     data, root = _desk(tmp_path)
     with pytest.raises(FileNotFoundError, match="nothing to back up"):

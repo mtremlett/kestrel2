@@ -157,3 +157,29 @@ def test_a_trade_must_clear_the_bills_rate_for_its_days_held() -> None:
     assert rung_ci.cleared(first, low)[0] is Answer.PASS
     with pytest.raises(ValueError, match="no rate for December 2001"):
         rung_ci.cleared(first, {m: r for m, r in low.items() if m.month != 12})
+
+
+def test_the_cash_hurdles_planted_stop_is_charged_the_bills_and_too_few_trades_are_thin() -> None:
+    """R-RUNGS-67: a stop whose loss clears the bills only uncharged is not PASS through `cleared`;
+    the same cell without its stop is PASS; 29 trades are THIN, never asking for a bills month."""
+    buy, sale = date(2001, 1, 1), date(2002, 1, 1)
+    months = {date(2001, m, 1): Decimal(1) for m in range(1, 13)}  #: 1% a year: 0.01 a trade
+
+    def verdict(count: int, stop: str | None) -> rung.Verdict:
+        priced = tuple(
+            Priced(Trade(buy, sale), 1, Decimal(100), Decimal(103 + n % 3), FREE, (buy, sale),
+                   Decimal(stop) if stop and n == 0 else None)
+            for n in range(count)
+        )  # fmt: skip
+        return rung.verdict(Key(Cell("breakout_20_10", AAPL, buy, sale), "code", "AAPL"), priced)
+
+    stopped = verdict(60, "-0.57")
+    uncharged = (
+        *(p.gain - rung_ci.bills(p.held, months) for p in stopped.trades),
+        Decimal("-0.57"),
+    )
+    assert rung_ci.judge(uncharged) is Answer.PASS  #: the stop's own days of bills left out
+    assert rung_ci.cleared(stopped, months)[0] is not Answer.PASS
+    assert rung_ci.cleared(verdict(60, None), months)[0] is Answer.PASS
+    answer, why = rung_ci.cleared(verdict(MIN_TRADES - 1, None), {})  #: no month: never asked
+    assert answer is Answer.THIN and why.startswith(f"{MIN_TRADES - 1} trades"), why
