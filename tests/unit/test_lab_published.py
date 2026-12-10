@@ -166,3 +166,21 @@ def test_a_variant_is_held_to_its_rows_publication_and_refused_without_one() -> 
     assert published.proven(f"{row}[entry.n=40,exit.n=80]") is published.proven(row)
     with pytest.raises(ValueError, match=r"no_such_rule: no published rule on file"):
         published.proven("no_such_rule[entry.n=40]")
+
+
+def test_a_ratio_rules_proof_is_handed_a_feed_of_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+    #: Mansfield decides on the line over its index: fed 1s, its ratio is the series itself, so
+    #: its published answers stand; a rule on its own prices is handed no feed
+    fed: dict[str, Any] = {}
+    run = cell.run
+
+    def spy(at: Cell, bars: Any, feed: Any = None) -> Any:
+        fed.setdefault(at.strategy, (bars, feed))
+        return run(at, bars, feed)
+
+    monkeypatch.setattr(cell, "run", spy)
+    for name in ("mansfield_rs_momentum", BREAKOUT):
+        published.proven.__wrapped__(name)
+    bars, ones = fed["mansfield_rs_momentum"]
+    assert [(b.day, b.close) for b in ones] == [(b.day, 1) for b in bars]
+    assert fed[BREAKOUT][1] is None
