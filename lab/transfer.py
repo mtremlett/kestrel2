@@ -189,9 +189,12 @@ def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
             for name, outcome in zip(names, outcomes, strict=True):
                 if isinstance(outcome, Failed):
                     said[name] = f"the cell failed: {outcome.error}"
-                else:
+                    continue
+                try:  # one rule's fault is that rule's words; the line's other rules are scored
                     made = ladder_parts._made(name, behind, door)
                     said[name] = rung.judge(outcome, held, settings, rates, made)
+                except ladder.FAILED as error:
+                    said[name] = f"{type(error).__name__}: {error}"
             return said
         except ladder.FAILED as error:  # a line its bars or rates cannot judge: said, never guessed
             return dict.fromkeys(names, f"{type(error).__name__}: {error}")
