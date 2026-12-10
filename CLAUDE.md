@@ -17,7 +17,7 @@ its line beneath. Boxes, cards, commits, sessions and PRs are activity, never pr
 ## Who works here
 
 **Only the bottleneck gets work** (his ruling, Thu 10 Dec, Theory of Constraints). Three lanes build: MONEY and
-PAPER for FIRST-LIGHT, RUNGS for the A-GATE, one session each; DATA, GRID and RUNNER stand down at 0
+PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, one session each; GRID and RUNNER stand down at 0
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
 returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
