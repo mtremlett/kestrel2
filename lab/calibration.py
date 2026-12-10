@@ -8,9 +8,10 @@ gains after costs are normal about nothing (the walk rises by the cost while one
 falls by it between, so the line is driftless), seeded, so a night's line is repeatable. Every
 rung that reads the bars reads that world's own (never one flat fixture: pattern 10).
 The first rung and every rung the package declares (`rung.found`) judge each world, and the
-line tells how many passed. A rung that passes noise far above its stated rate is broken;
-the stated rates and the bands they must fall in are proven by each rung's own tests. The
-line is the desk's `desk.simcity` deep run's Calibration, which the desk may not compute."""
+line tells how many passed. A rung that passes noise far above its stated rate is broken:
+the first rung outside the exact band of its stated rate (`STATED`, `rung.noise_band`) is
+marked OUT with that band and the command exits 1 (pattern 10). The line is the
+desk's `desk.simcity` deep run's Calibration, which the desk may not compute."""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ from decimal import Decimal
 from desk.lines import LINES
 from desk.orders import Charges
 from desk.store import Bar
-from lab import cell, rung
+from lab import cell, luck, rung
 from lab.cell import Cell, Trade
 from lab.rung import Priced, Verdict
 
@@ -32,6 +33,10 @@ SPREAD, COST = 0.02, Decimal("0.004")  #: a trade's gain deviation, and the cost
 PAID, ZERO, START = Decimal(1000), Decimal(0), date(2010, 1, 4)
 CENT, VOLUME = Decimal("0.0001"), 10**9  #: a price's grain; a day's volume, no leg near 1% of it
 VUSA = next(x for x in LINES if x.symbol == "VUSA")
+OUT = "OUT of its band"
+#: The most a no-edge cell passes the first rung at, fixed from the rung as built when this loads:
+#: a rung altered afterwards (a bar lowered, a minimum dropped) falls out of its band.
+STATED = luck.tail(float(rung.T_PASS), rung.MIN_TRADES - 1)
 DAYS = 6 * WORLD_TRADES + 3  #: a trade each six days, held three: over the 600 the bootstrap draws
 
 
@@ -81,17 +86,22 @@ def passes(worlds: int) -> dict[str, int]:
 
 
 def words(worlds: int) -> str:
-    """The deep run's line: each rung's passes among the worlds, as a share."""
-    shares = ", ".join(f"{name} {n / worlds:.1%}" for name, n in passes(worlds).items())
+    """The deep run's line: each rung's passes among the worlds, as a share, the first rung
+    marked OUT with its band when its count lies outside it."""
+    count = passes(worlds)
+    low, high = rung.noise_band(worlds, STATED)
+    mark = {"first": "" if low <= count["first"] <= high else f" {OUT} {low}-{high}"}
+    shares = ", ".join(f"{name} {n / worlds:.1%}{mark.get(name, '')}" for name, n in count.items())
     return f"Calibration: {shares} passed of {worlds} noise worlds of {WORLD_TRADES} trades"
 
 
 def main(argv: Sequence[str]) -> int:
-    """Print the line; the one optional argument is the number of worlds."""
+    """Print the line; the one optional argument is the number of worlds. 1 when a rung is OUT."""
     if len(argv) > 1 or (argv and not argv[0].isdigit()):
         sys.exit("usage: python -m lab.calibration [worlds]")
-    sys.stdout.write(words(int(argv[0]) if argv else WORLDS) + "\n")
-    return 0
+    line = words(int(argv[0]) if argv else WORLDS)
+    sys.stdout.write(line + "\n")
+    return int(OUT in line)
 
 
 if __name__ == "__main__":
