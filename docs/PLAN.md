@@ -624,6 +624,42 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       first: a store whose studied line lacks a day; the monitor's run names that line, and the record run's lines are
       the traded ones only. Model: sonnet.
       {id: data-quality-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded}
+- [ ] **The live gateway door answers every polled line, not only the traded twenty** (CLAUDE.md: IBKR first for every
+      bar; his 30 Nov ten): `live._door` loads its listings from `listing.kept(home, now, TRADED, door)`, so the polled
+      5-, 15- and 60-minute rounds, which ask every line of `lines.POLLED_LINES`, are refused "not a line of the desk"
+      for each studied or watched line and none of their minutes come from the broker. It loads the listings of
+      `lines.POLLED_LINES`; a symbol outside them is still refused by name. Gate, written first: with a fake gateway and
+      a listing for a studied London line, `live.minutes` returns its ended one-minute bars, and an unknown symbol is
+      refused naming it. Model: sonnet.
+      {id: data-live-door-polled; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_live_door_answers_a_studied_line_and_refuses_an_unknown_one_by_name}
+- [ ] **The resident US stream holds the watched US shares beside the traded lines** (O404, CLAUDE.md: IBKR first;
+      the history farm keeps 0 of 9 in session): `keeper_live.resident` streams `TRADED`'s US lines only, so MSFT,
+      AMZN, GOOGL, META and AVGO, watched and polled, get no live minutes while the farm is broken. It streams every
+      US line of `lines.POLLED_LINES`, on the same stream client id. Gate, written first: a fake door streams trades
+      for one traded and one watched US line; both lines' ended minutes are kept, the forming one is not. Model: haiku.
+      {id: data-stream-watched-us; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_watched_us_lines_minutes_beside_a_traded_ones}
+- [ ] **The free collector covers every polled line, so a watched share's earnings day is known** (BIC-06, DAT-01:
+      history free tiers do not keep cannot be bought back; B3 facts from reference data): `collector.US` and
+      `collector.LONDON` are built from `LINES`, so the watched US shares, the lines that actually report earnings,
+      have no earnings dates and no price second opinion, and the studied London lines are never in the rotation.
+      Both are built from `lines.POLLED_LINES`. Gate, written first: a fake vendor answer naming a watched US share's
+      results day is kept and read back by `events.ahead`, and the London rotation reaches a studied line. Model: haiku.
+      {id: data-collector-polled; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_watched_shares_earnings_day_is_collected_and_a_studied_line_joins_the_london_rotation}
+- [ ] **The weather records every polled line's volatility, the market's breadth still on the traded lines** (REG-01,
+      REG-07: recorded before it acts; his ten are three-times products whose volatility is the first fact sizing
+      needs): `weather.main` reads `LINES` only, so no studied or watched line has a volatility record. It records
+      each line of `lines.POLLED_LINES` (a line never held is named, as today), and passes `record_market` the traded
+      lines alone, so breadth, advances and declines keep their meaning. Gate, written first: a store holding a
+      traded and a studied line; the command writes both volatility files, and market.jsonl's `of` counts the traded
+      line only. Model: haiku.
+      {id: data-weather-polled; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_the_command_records_every_polled_lines_volatility_and_the_breadth_on_the_traded_only}
+- [ ] **The one-minute round asks the Tier A lines the tiers decide, the watched shares among them** (DAT-01, DAT-05;
+      STATUS DATA found, not fixed: `desk/tiers.py` has no caller, so the A/B/C tiering decides no feed): `keeper
+      --live` asks `TRADED` alone, while Tier A is held, signalled and watched names within the broker's line
+      allowance. It asks the lines `tiers.place(polled, held=traded, watched=watched)` puts in Tier A, nothing else
+      changing. Gate, written first: with a fake minutes ask, `keeper.main(["--live"])` asks a watched US share in
+      session beside the traded lines, and never a studied line beyond Tier A. Model: sonnet.
+      {id: data-minute-round-tier-a; files: desk/keeper.py, tests/unit/test_keeper.py; after: data-live-door-polled; check: tests/unit/test_keeper.py::test_the_minute_round_asks_the_tier_a_lines_a_watched_share_among_them}
 
 ## Phase 2 — the money path, in simulation
 
