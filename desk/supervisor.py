@@ -76,7 +76,10 @@ HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)  #: on Windows, no window fo
 DONE, ENDED = "done", "ended {}: {}"
 OVERRAN = "was still running at its time limit, {}, and was ended"
 NOTHING = "No job is registered with the supervisor: nothing of the desk runs under it."
-LATE = "No receipt of the desk's {} {}: nothing is running it. Please look at the PC."
+LATE = (
+    "No receipt of the desk's {} {}: nothing is running it. "
+    "The supervisor's Windows task starts it again at its next round."
+)
 BADLY = "The desk's {} has not ended well since {:%a %d %b %H:%M} UTC ({} in a row). The latest {}."
 ALONE = "The desk has run {} days {} hours without him: {} days are owed (NS-01)."
 NL = chr(10)  #: one fault to a line
