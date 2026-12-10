@@ -531,31 +531,51 @@ def escalate(red_kind: str, seen: frozenset[str]) -> str:
     return "sonnet" if red_kind in seen else "opus"
 
 
-def _cells(
-    path: Path, lines: Iterable[Line], now: datetime, spans: Iterable[str] = HOVER_SPANS
-) -> list[tuple[str, Line, str | None]]:
-    """Every line x span the venue supplies, judged: (name, line, why not fresh or None)."""
-    return [
-        (f"{line.symbol}/{span}", line, cell(path, line, span, now))
-        for line in lines
-        for span in spans
-        if span not in OFFERED.get(line.symbol, ())
-    ]
+class Judged(NamedTuple):
+    """One cell of the hover: the database it is judged under, its line and span, why not fresh."""
+
+    db: str
+    line: Line
+    span: str
+    why: str | None
+
+
+def judged(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> list[Judged]:
+    """Every line x span the venue supplies, judged once: a span is judged under the first database
+    whose path reaches its file (`bars.files`), never again under another that reaches the same."""
+    held, seen, out = list(lines), set(), []
+    for db, path in paths.items():
+        for line in held:
+            for span in HOVER_SPANS:
+                home = SPANS[FIVE if span == "5m" else span].home
+                key = (bars.files(path)[home], line.symbol, span)
+                if span in OFFERED.get(line.symbol, ()) or key in seen:
+                    continue
+                seen.add(key)
+                out.append(Judged(db, line, span, cell(path, line, span, now)))
+    return out
 
 
 def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
     """The hourly table: per database and span, the share fresh, the faults and the gaps, its golden
     lines (green, or each red cell with why), then its register of sources (each newest daily
-    bar's source, lines on a replacement)."""
-    held, rows = list(lines), []
+    bar's source, lines on a replacement). A span another database already judged shows no row."""
+    held = list(lines)
+    rows, cells = [], judged(paths, held, now)
     for db, path in paths.items():
         for span in HOVER_SPANS:
-            why = [w for _, _, w in _cells(path, held, now, (span,))]
+            why = [c.why for c in cells if (c.db, c.span) == (db, span)]
+            if not why:
+                continue
             gap = sum(w == "holds no bar" for w in why)
             bad = sum(w is not None for w in why)
             fresh = 100 * (len(why) - bad) // max(len(why), 1)
             rows.append(f"{db}/{span}: {fresh}% fresh, {bad - gap} faults, {gap} gaps")
-        red = [f"{n} ({w})" for n, ln, w in _cells(path, held, now) if w and ln.symbol in GOLDEN]
+        red = [
+            f"{c.line.symbol}/{c.span} ({c.why})"
+            for c in cells
+            if c.db == db and c.why and c.line.symbol in GOLDEN
+        ]
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
@@ -635,12 +655,7 @@ def hover(
     if emptied is not None:
         gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
         return f"data quality UNKNOWN: {gone}: {emptied.why}", False
-    held = list(lines)
-    cells = [
-        (f"{db}/{name}", line, why)
-        for db, path in paths.items()
-        for name, line, why in _cells(path, held, now)
-    ]
+    cells = [(f"{c.db}/{c.line.symbol}/{c.span}", c.line, c.why) for c in judged(paths, lines, now)]
     behind = sorted(
         {n.split("/")[0] + "/" + n.split("/")[-1] for n, _, w in cells if w and kind(w) != "gap"}
     )
