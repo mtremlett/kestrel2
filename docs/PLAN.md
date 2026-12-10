@@ -2990,6 +2990,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       known answers are unchanged. Gate, written first: Mansfield's case is judged with a feed of 1s and gives its
       published answers; every other rule's proof unchanged. Model: sonnet.
       {id: rungs-published-ratio-feed; files: lab/published.py, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_a_ratio_rules_proof_is_handed_a_feed_of_ones}
+- [ ] **EPON's known answer is made on SPY's plain prices, as Connors counted, so EPON's table can publish** (rungs-epon-first's found, not fixed, 8 Dec, docs/lanes/rungs.md; canon B5, B6; A-GATE): through the ladder's data source (`history_bars.reader`, which serves a reference line with its dividends added back since #3132), Double 7 makes 158 trades, 81.01%, 0.91%, 84.37 points against the book's 153, 80.4, 0.85, 122.36, so every EPON table ends NOT PUBLISHED; on SPY's plain prices all four match. Gate, written first: a tiny SPY fixture whose dividends move its adjusted closes; the known answer made through the ladder's source counts the trades its plain-price closes give, never the adjusted ones'; every other daily cell still reads adjusted bars (`test_the_daily_reader_serves_total_return_bars` unchanged); the case states which series its author used, in one place; lab/ladder.py untouched, so no cell is re-judged
+      {id: rungs-known-on-prices; files: lab/reproduce.py, lab/ladder_table.py, lab/history_bars.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_double_7_through_the_ladders_door_is_made_on_spys_prices_never_its_total_return}
 
 ## Phase 5 — the edge
 
