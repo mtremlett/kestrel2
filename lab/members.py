@@ -34,10 +34,10 @@ Dolphin) is that company's, corrected by hand (the data lane's decisions). Its m
 quoted in euros, and two trusts the broker cannot name (`universe`), are left out of its past
 too, under every ticker they carried. Before that day the record does not reach, and
 `bias` says so. Still owed: the funds, a list this desk measured itself on one day: asked
-for them, `on` refuses. The FTSE reviews' announcements have no reader (`reconcile` joins one
-to the pages, `lab/members_feed.py`). No free source is known for the funds' past members
-(an ETF publishes today's holdings, not its history), for the FTSE 350 before 2018 by
-ticker, nor for a second 2010-2014 record of the S&P 500 and Nasdaq 100 (the index owners'
+for them, `on` refuses. The FTSE reviews' announcements have no reader. No free source is
+known for the funds' past members (an ETF publishes today's holdings, not its history), for
+the FTSE 350 before 2018 by ticker, nor for a second 2010-2014 record of the S&P 500 and
+Nasdaq 100 (the index owners'
 archives are paid): all stay unmeasured."""
 
 from __future__ import annotations
@@ -124,30 +124,6 @@ def changes(text: str) -> tuple[Change, ...]:
         else:
             made.append(Change(day, word[1:], word[0] == "+"))
     return tuple(made)
-
-
-class Disagreement(ValueError):
-    """The announcement and the page's revisions name different joiners or leavers."""
-
-
-def _named(some: set[Change]) -> list[str]:
-    return sorted(f"{'+' if c.joined else '-'}{c.symbol}" for c in some)
-
-
-def reconcile(
-    day: date, announced: tuple[Change, ...], before: frozenset[str], after: frozenset[str]
-) -> tuple[Change, ...]:
-    """A review's changes, once its announcement and the page's members before and after agree
-    on every joiner and leaver; else a Disagreement naming each one only a source saw."""
-    seen = {Change(day, s, joined=True) for s in after - before}
-    seen |= {Change(day, s, joined=False) for s in before - after}
-    said = set(announced)
-    if said != seen:
-        raise Disagreement(
-            f"{day}: only the announcement has {_named(said - seen)}, "
-            f"only the page has {_named(seen - said)}"
-        )
-    return tuple(sorted(said, key=lambda c: (not c.joined, c.symbol)))
 
 
 RECORDS = {
