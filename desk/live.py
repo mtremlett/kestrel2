@@ -15,7 +15,7 @@ from pathlib import Path
 
 from desk import bars, listing, paper, venues
 from desk.bars import Five
-from desk.lines import TRADED, Line
+from desk.lines import POLLED_LINES, TRADED, Line
 from desk.spans import Timed
 
 #: THE TABLE OF GATEWAY CLIENT IDS beside paper.DESK 222, conformance 223, ZOO 224 and history 225:
@@ -88,15 +88,16 @@ def _door(
     wait: Wait,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
     mine: paper.Door,
+    lines: tuple[Line, ...] | None = None,
 ) -> Callable[[Line, datetime], listing.Listing]:
-    """The one way to the gateway for a line: the live reader's door, the line's listing
-    (read once from home's kept ones) and PACING seconds between one ask and the next."""
+    """The one way to the gateway for a line: the live reader's door, the listing of each of
+    `lines` (read once from home's kept ones) and PACING seconds between one ask and the next."""
     known: dict[str, listing.Listing | listing.Unlisted] = {}
     asked: list[str] = []
 
     def door(line: Line, now: datetime) -> listing.Listing:
         if not known:
-            known.update(listed(home, now, TRADED, mine))
+            known.update(listed(home, now, TRADED if lines is None else lines, mine))
         if (one := known.get(line.symbol)) is None:
             raise ValueError(f"{line.symbol} is not a line of the desk: the broker was not asked")
         if isinstance(one, listing.Unlisted):
@@ -138,7 +139,7 @@ def minutes(
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
     none), in the line's own currency. Refusals are worded as the five-minute question's."""
-    door = _door(home, wait, listed, mine := paper.Door(client))
+    door = _door(home, wait, listed, mine := paper.Door(client), POLLED_LINES)
 
     def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
         one = door(line, now)
