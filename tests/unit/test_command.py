@@ -614,3 +614,23 @@ def test_the_preflight_parks_a_line_the_account_differs_on_and_stops_only_for_a_
                 ValueError, match="it is not the desk's book: VHYG: an order resting"
             ):
                 command._account(tmp_path, MON, door)
+
+
+def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def keeper_saved(
+        _home: Path, day: date, lines: Sequence[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+        if any(line.venue == "US" for line in lines):
+            raise keeper.Stale(f"{lines[0].symbol}: no US bars before {day} are held", (day,))
+        return {line: (_flat(day, "50"),) for line in lines}, set()
+
+    monkeypatch.setattr(keeper, "saved", keeper_saved)
+    held, parked = command._desk(tmp_path, Mock(), tmp_path).held(MON.date())
+    london = {line for line in TRADED if line.venue == "LSE"}
+    us = {line.symbol for line in TRADED if line.venue == "US"}
+    assert set(held) == london and set(parked) == us
+    command._desk(tmp_path, Mock(), tmp_path).held(MON.date())
+    (note,) = running_notes.notes(tmp_path)
+    assert note.what == "trouble US not readied" and "no US bars" in note.words

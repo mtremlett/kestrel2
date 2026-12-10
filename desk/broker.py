@@ -184,8 +184,9 @@ class Pretend:
     def place(self, order: Order | Sale) -> Report:
         """Receive an order at the market: it fills at the day's open. A repeated order id is
         taken as a new order, as IBKR does. A buy leaves its stop
-        resting for the shares filled, one stop a line and side at the newest level; a sale
-        takes its shares off its own side's stop, the desk's or the zoo's."""
+        resting for the shares filled, one stop a line and side at the newest level; after a
+        sale its own side's stop, the desk's or the zoo's, guards the lesser of its shares and
+        those still held beyond the other side's stop: shares sold beside it leave it whole."""
         bar = None if self._day is None else self._bars.get((order.line.symbol, self._day))
         fault = None if bar is None else self._faults.pop(order.line.symbol, None)
         if fault is Fault.DISCONNECT:
@@ -296,10 +297,12 @@ class Pretend:
         reason = None if filled == wanted else f"{order.order_id}: {filled} of {wanted} filled"
         if isinstance(order, Sale):
             fill = self._fill(order.order_id, symbol, -filled, bar.open, bar.day)
-            stops = self._side(is_zoo(order.order_id))
-            stop = stops.pop(symbol, None)
-            if stop is not None and stop.shares > filled:
-                stops[symbol] = replace(stop, shares=stop.shares - filled)
+            zoo = is_zoo(order.order_id)
+            stops, other = self._side(zoo), self._side(not zoo).get(symbol)
+            stop = stops.pop(symbol, None)  #: it guards no more than is held beyond the other's
+            left = self._held[symbol] - (other.shares if other else 0)
+            if stop is not None and min(stop.shares, left) > 0:
+                stops[symbol] = replace(stop, shares=min(stop.shares, left))
             return Report(order.order_id, (fill,), reason)
         fill = self._fill(order.order_id, symbol, filled, bar.open, bar.day)
         zoo = is_zoo(order.order_id)

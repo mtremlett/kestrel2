@@ -45,6 +45,24 @@ def test_back_up_refuses_with_nothing_to_copy_or_for_a_moment_already_kept(tmp_p
         back_up(root, NOW, data)
 
 
+def test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data, root = _desk(tmp_path)
+    stamp = NOW.strftime("%Y%m%dT%H%M%SZ")
+    leftover = data / FIRST / f"{stamp}.partial"
+    leftover.mkdir(parents=True)
+
+    def refuse(path: Path, ignore_errors: bool = False) -> None:
+        if not ignore_errors:
+            raise PermissionError(13, "held open", str(path))
+
+    monkeypatch.setattr("desk.records_kept.shutil.rmtree", refuse)
+    with pytest.raises(PermissionError, match=r"\.partial"):
+        back_up(root, NOW, data)
+    assert not (data.parent / SECOND).exists()
+
+
 def test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records(
     tmp_path: Path,
 ) -> None:

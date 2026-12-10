@@ -215,3 +215,28 @@ def test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count() -> No
         peaks.append(tracemalloc.get_traced_memory()[1])
         tracemalloc.stop()
     assert len(made) == 9 and peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
+
+
+def test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """rungs-fast-peak-bounded: a variant is made from its name (`variants.find`), never by
+    building every variant of its row, so a cell of a row of 1,000 peaks as one of 10 does."""
+    raw = tomllib.loads(rulebook.CATALOGUE.read_text(encoding="utf-8"))["connors_rsi2"]
+    wide = {"entry": {"pct": list(range(5, 15))}, "exit": {"n": list(range(3, 13))}}
+    bars, peaks = _walk(1, 2000), []
+    for ranges in ({"entry": wide["entry"]}, {**wide, "filter": {"n": list(range(195, 205))}}):
+        spec = Spec.parse({"name": "connors_rsi2", **raw, "ranges": ranges})
+        book: tuple[Any, ...] = ({spec.name: raw}, {spec.name: spec}, {})  # one row, unread
+        monkeypatch.setattr(rulebook, "_read", lambda _, kept=book: kept)
+        made = variants.variants(spec)
+        at = {(10,), (10, 5, 200)}  # the row's published settings
+        one = next(v.spec.name for v in made if v.setting in at)
+        held = Cell(one, LINES[0], bars[0].day, bars[-1].day)
+        cell.run(held, bars)  # caches filled
+        gc.collect()  # the collector's count where each run below leaves it
+        tracemalloc.start()
+        cell.run(held, bars)
+        peaks.append((len(made), tracemalloc.get_traced_memory()[1]))
+        tracemalloc.stop()
+    assert peaks[0][0] == 10 and peaks[1][0] == 1000 and peaks[1][1] < peaks[0][1] * 1.1, peaks
