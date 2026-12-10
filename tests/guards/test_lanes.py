@@ -419,7 +419,7 @@ def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
         for text in boxes:
             fields = _box_fields(text)
             name = f"{lane}: {(fields.get('id') or [text[:60]])[0]}"
-            if fields.get("outcome") not in ([o] for o in OUTCOMES):
+            if fields.get("outcome", []) not in [[o] for o in OUTCOMES]:
                 aimless.append(name)
             elif (fields.get("id") or [""])[0] not in old and not fields.get("evidence"):
                 unproved.append(name)
