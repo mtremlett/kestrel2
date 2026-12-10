@@ -19,6 +19,7 @@ import pytest
 from test_lab_rung import _walk
 
 import lab
+from desk import bars as store
 from desk import keeper, lines, venues
 from desk.lines import LINES, Line
 from desk.orders import Settings
@@ -26,6 +27,7 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import (
     cell,
+    history_bars,
     ladder,
     ladder_parts,
     ladder_table,
@@ -464,3 +466,42 @@ def test_the_epon_table_publishes_only_behind_connors_double_7_reproduced_on_spy
     assert "NOT PUBLISHED: breakout_20_10 not reproduced: VUSA: no bars are held" in said
     first = ladder_table.publish(tmp_path, _door({}), {}, judged, "n", ladder.FIRST, 1)
     assert "NOT PUBLISHED" not in first  #: the first set publishes as it did
+
+
+def test_double_7_through_the_ladders_door_is_made_on_spys_prices_never_its_total_return(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Connors counted SPY's prices as traded: his figure says so (`Figure.traded`), and the
+    known answer made through the ladder's own door reads them, while every cell reads SPY on
+    total return. Planted: the dividend paid at bar 33 halves the adjusted bars before it, so its
+    18 never falls under bar 31's low and the second trade is still held: one trade, not two."""
+    (double_7,) = (f for f in reproduce.FIGURES if f.strategy == reproduce.KNOWN)
+    assert double_7.traded and not any(f.traded for f in reproduce.FIGURES if f != double_7)
+    spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
+    days = venues.sessions("US", date(2020, 1, 2), date(2020, 3, 31))[: len(CLOSES)]
+    plain = [replace(bar, day=day) for bar, day in zip(_bars(), days, strict=True)]
+    half = [
+        replace(b, open=b.open / 2, high=b.high / 2, low=b.low / 2, close=b.close / 2)
+        for b in plain
+    ]
+    with store.writing(tmp_path / store.LIVE) as opened:
+        opened.days(spy, plain)
+        opened.days(
+            next(a for a in lines.ADJUSTED if a.symbol == f"SPY{lines.TAG}"),
+            [*half[:33], *plain[33:]],
+        )
+    door = history_bars.reader(tmp_path)
+    assert [b.close for b in door(spy)][31:] == [
+        Decimal("9.5"),
+        Decimal("12.5"),
+        *(Decimal(18),) * 2,
+    ]
+    planted = replace(_figure(Fill.CLOSE, *AT_CLOSE), line=spy, start=days[0], end=days[-1])
+    monkeypatch.setattr(reproduce, "KNOWN", planted.strategy)
+    for traded, made in ((True, "trades 2.00 "), (False, "trades 1.00 ")):
+        monkeypatch.setattr(reproduce, "FIGURES", (replace(planted, traded=traded),))
+        said, met = ladder_table.known(door)
+        assert (made in said, met) == (True, traded), said
+    monkeypatch.setattr(reproduce, "FIGURES", (replace(planted, traded=True),))
+    said, met = ladder_table.known(lambda line: door(line))  #: no prices as traded: refused
+    assert not met and said.endswith("its author counted prices as traded; none here"), said

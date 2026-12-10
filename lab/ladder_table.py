@@ -13,7 +13,7 @@ from pathlib import Path
 
 from desk import keeper
 from desk.store import Bar
-from lab import basket, batch, ladder, market, reproduce, tape, trials, verdict
+from lab import basket, batch, history_bars, ladder, market, reproduce, tape, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
@@ -87,12 +87,23 @@ def known(bars: Bars) -> tuple[str, bool]:
     it was reproduced: missed, or its bars not held, the table is NOT PUBLISHED by that line, and
     the command ends 1 (`ladder.door`)."""
     try:
-        made = _made(reproduce.KNOWN, {}, bars)
+        made = _made(reproduce.KNOWN, {}, _priced(bars))
     except FAILED as refused:  #: named in the table and its reply, never a table behind nothing
         return f"{NOT_PUBLISHED}: {reproduce.KNOWN} not reproduced: {refused}", False
     (one,) = made  #: the known answer is one figure on file; none or two is a bug, raised
     said = reproduce.said(one)
     return (said, True) if one.reproduced else (f"{NOT_PUBLISHED}: {said}", False)
+
+
+def _priced(bars: Bars) -> Bars:
+    """The door the known answer is made from: the history's prices as traded where its figure
+    says its author counted on them (`Figure.traded`), else the set's own; a traded figure
+    handed a door holding no prices as traded is refused, never made on another series."""
+    if not any(f.traded for f in reproduce.FIGURES if f.strategy == reproduce.KNOWN):
+        return bars
+    if not isinstance(bars, history_bars.Daily):
+        raise ValueError(f"{reproduce.KNOWN}: its author counted prices as traded; none here")
+    return bars.traded
 
 
 def _authors(rules: Sequence[str]) -> list[str]:
