@@ -15,7 +15,7 @@ import pytest
 from desk import conformance_tape, history, listing, live, paper
 from desk.bars import Five
 from desk.history import Busy
-from desk.lines import LINES, POUND, Line
+from desk.lines import LINES, POUND, STUDIED, Line
 from desk.listing import Listing
 from desk.rollup import Candle
 from desk.store import Bar, Refused
@@ -304,6 +304,27 @@ def test_the_monitors_broker_gives_finished_bars_in_pounds_and_refuses_in_words(
     assert "not asked" in str(history.recent(MONDAY_NOON.replace(hour=8), tmp_path)(VUAG, "5m"))
 
 
+def test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    studied = STUDIED[0]
+    first = datetime(2026, 11, 16, 11, 0, tzinfo=UTC)
+    rows = {studied.symbol: Listing(studied, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),))}
+    monkeypatch.setattr(
+        listing,
+        "kept",
+        lambda _r, _n, lines, _d=None: {
+            k: v for k, v in rows.items() if k in {x.symbol for x in lines}
+        },
+    )
+    wire = conversation(TAPE.replace("20261112", str(int(first.timestamp()))))
+    monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
+    got = history.recent(MONDAY_NOON + timedelta(minutes=20), tmp_path, lambda _: None)(
+        studied, "30m"
+    )
+    assert isinstance(got, list) and [b.start for b in got] == [first]
+
+
 def test_a_monitor_pass_that_reaches_a_desk_round_asks_the_broker_no_more(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -362,3 +383,8 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
     with pytest.raises(Busy, match="09:00-09:30"):
         history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))
+
+
+def test_the_history_client_keeps_no_unused_lacks_question() -> None:
+    """The archive question `lacks` had no caller since #751: the client defines none."""
+    assert not hasattr(history, "lacks")

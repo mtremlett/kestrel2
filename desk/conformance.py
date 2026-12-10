@@ -115,7 +115,10 @@ from desk.orders import Order
 from desk.paper import Resting
 from desk.running_notes import VENUES
 
-CLIENT = 223  #: the conformance desk's own client id at the gateway: the desk's is paper.DESK
+#: each market's run has its own client id at the gateway (both trade 14:30-16:30 UK; one id
+#: refused the other, 326): London's, and the US's from a free row of the gateway's table
+CLIENTS = {"london": 223, "us": 232}
+CLIENT = CLIENTS["london"]  #: the read-only `why` and the London run
 ROOT, HEAD = tape.RUNS_HOME, ("at", "step", "real", "pretend", "it said")
 WHOLE = "the run"
 LEFT_OVER = "an earlier run's order settled"  #: its row: what it left at the broker, cancelled
@@ -323,7 +326,7 @@ def trade(
     run is SEEDED: its line drawn by its moment in whole seconds, said, so it can be run again."""
     now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
     seed, home = (int(now.timestamp()) if seeded else None), root.parent
-    door = paper.Door(CLIENT)  #: this run's own client; its apart set once the desk's share is read
+    door = paper.Door(CLIENTS[market])  #: this market's own client; its apart set later
     if barred := _barred(root, market, now, door):
         return barred
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail

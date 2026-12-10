@@ -199,6 +199,25 @@ def test_a_lines_bars_are_hashed_once_per_end_and_the_keys_are_the_same(
     assert cell.key(cells[0], moved).data != fresh[0].data
 
 
+def test_a_lines_prices_are_made_once_for_all_five_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    bars, made = _bars(SHAPE), list[int]()
+    cells = [_cell(0, 24, name) for name in strategy.STRATEGIES]
+    cell._PRICED.clear()
+    fresh = [cell.run(c, bars) for c in cells]
+    real = grid.prices
+
+    def counted(read: Sequence[Bar]) -> Any:
+        made.append(len(read))
+        return real(read)
+
+    monkeypatch.setattr(grid, "prices", counted)
+    cell._PRICED.clear()
+    assert [cell.run(c, bars) for c in cells] == fresh and len(strategy.STRATEGIES) == 5
+    assert made == [25]  #: one making for the five, not five
+    cell.run(cells[0], _bars(SHAPE))
+    assert made == [25, 25]  #: other bars make them anew
+
+
 def test_the_data_memo_holds_only_the_last_lines_bars() -> None:
     """Pattern 26 (EPON, 8 Dec): a worker keyed on three lines holds the third line's bars alone."""
     lines = [line for line in LINES if line.symbol != "AAPL"][:2] + [AAPL]
@@ -416,6 +435,16 @@ def test_a_cells_key_changes_with_the_rates_it_was_priced_with() -> None:
     assert key(c, bars, rates=mended).rung("lab.rung").rates == key(c, bars, rates=mended).rates
     pound = replace(c, line=next(one for one in LINES if one.currency == "GBP"))
     assert key(pound, bars, rates=rates) == key(pound, bars, rates=mended)
+
+
+def test_a_ratio_row_given_no_ratio_is_refused_by_name() -> None:
+    mansfield = Cell("mansfield_rs_momentum", AAPL, _day(0), _day(299))
+    zweig = replace(mansfield, strategy="zweig_breadth_thrust")
+    for one in (mansfield, zweig):
+        with pytest.raises(ValueError, match=f"{one.strategy}.*a ratio row reads"):
+            cell.run(one, _bars([100] * 300))
+    with pytest.raises(ValueError, match="a ratio row reads ratio bars"):
+        key(mansfield, _bars([100] * 300))
 
 
 def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:

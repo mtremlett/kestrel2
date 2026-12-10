@@ -232,6 +232,19 @@ def test_the_weather_is_written_beside_the_set_naming_its_three_layers(tmp_path:
     assert said.count("against trend's") == 3
 
 
+def test_set_var_enters_no_quarry_rows_variants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B6, one family per question: a ranged QUARRY row (`ladder_epon.QUARRY`) is never VAR's."""
+    published, old = [s for s in rulebook.specs().values() if s.ranges][:2]
+    quarry = replace(old, source=f"{ladder_epon.QUARRY} the old desk's family")
+    monkeypatch.setattr(rulebook, "specs", lambda *_: {s.name: s for s in (published, quarry)})
+    made = len(variants.variants(published))
+    assert ladder_set_var.entered(tmp_path).startswith(f"SET VAR: {made} variants entered, {made}")
+    register = tmp_path / "ladder" / "VAR.trials.jsonl"
+    assert trials.count(register, ladder_set_var.VAR.question) == made
+
+
 def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -262,7 +275,9 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     assert "SET SCALP: stub\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
-    made = variants.family(rulebook.specs())  #: every ranged row's variants, each a trial
+    quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
+    published = {n: s for n, s in rulebook.specs().items() if not s.source.startswith(quarry)}
+    made = variants.family(published)  #: every ranged published row's variants, each a trial
     assert len(made) > 12 and len({v.spec.name for v in made}) == len(made)
     for _ in range(2):  #: entered again, counted once
         assert ladder.door(env, ["variants"]) == 0  #: VAR's own results, never EPON's
@@ -317,7 +332,7 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
     named.write_text('{"VUSA": ["2010-01-05"]}', "utf-8")
     said = judged()  #: the set runs, VUSA left out (never judged across its hole), ISF judged
     assert [c.line for c in ran[0]] == [ISF] and "; 1 left out, a hole no source holds" in said
-    note = "VUSA (LSE): left out, 1 sessions no source holds (the greenkeeper's), the first 2010"
+    note = "VUSA (LSE): left out, 1 session no source holds (the greenkeeper's), the first 2010"
     assert note in (tmp_path / "ladder" / "sets" / "EPON.md").read_text()
     for bad in ('{"VUSA": "2010-01-05"}', '{"VUSA": ["5 Jan"]}', '{"VUSA": ['):
         named.write_text(bad, "utf-8")
@@ -371,6 +386,12 @@ def test_epon_publishes_with_under_one_percent_faults() -> None:
     assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
 
 
+FOLDED = (
+    END.year - 1 - folds.YEARS + 1
+)  #: the first of the five fold years (END falls before 31 Dec)
+EARLIEST = date(FOLDED, 1, 1) - timedelta(378)  #: the least warm-up a rule needs to trade in it
+
+
 def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     """A line every EPON rule trades in every year to the window's end: a slow wave (a year's
     momentum turns), a fast one (new highs, pullbacks, undercut lows), every 90 days 30 still
@@ -393,6 +414,14 @@ def _waves(seed: int, first: date) -> tuple[Bar, ...]:
     return tuple(out)
 
 
+def test_the_canary_judges_no_day_before_its_five_folds_need() -> None:
+    """O410: a canary line begins no earlier than its first fold year less the warm-up the rules
+    need (the folds rung's own YEARS), and each wave's first day is that one."""
+    assert date(END.year, 12, 31) > END
+    assert date(2019, 12, 20) == EARLIEST
+    assert _waves(9, EARLIEST)[0].day == EARLIEST
+
+
 def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -409,7 +438,7 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     known = replace(_figure(reproduce.Fill.CLOSE, *AT_CLOSE), line=sgln)
     monkeypatch.setattr(reproduce, "FIGURES", (*reproduce.FIGURES, known))
     monkeypatch.setattr(reproduce, "KNOWN", known.strategy)
-    book = {VUSA: _waves(9, date(2019, 10, 1)), ISF: _waves(10, date(2020, 4, 18))}
+    book = {VUSA: _waves(9, EARLIEST), ISF: _waves(10, EARLIEST + timedelta(200))}
     never = cell.run(Cell("raschke_swing", ISF, book[ISF][0].day, END), book[ISF])
     assert never.trades[-1].sold is None
     door = _door(book | {sgln: _bars()})  #: the known answer's line, never a cell of the set

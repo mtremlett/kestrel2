@@ -59,7 +59,7 @@ from lab.cell import run as replay
 from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.plateau import Grid, Setting
 from lab.rung import Verdict
-from lab.spec import Spec, SpecRule
+from lab.spec import Reads, Spec, SpecRule
 
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
@@ -100,9 +100,10 @@ def label(cell: Cell, stop: presets.Overlay) -> str:
 
 
 def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
-    """The book's rows the one daily door names; a rule on other bars is never run or counted."""
+    """The book's rows the one daily door names and that read their own line's prices; a rule on
+    other bars (a ratio, a breadth) is never run or counted on share prices."""
     door = rulebook.daily()
-    return {name: spec for name, spec in book.items() if spec.name in door}
+    return {n: s for n, s in book.items() if s.name in door and s.reads is Reads.OWN}
 
 
 def plan(

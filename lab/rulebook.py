@@ -23,7 +23,7 @@ import desk
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
 from lab import universe, variants
 from lab.blocks import BLOCKS
-from lab.spec import PLACES, Ranges, Spec, SpecRule
+from lab.spec import PLACES, Ranges, Spec, made
 
 if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types only
     from lab.cell import Cell
@@ -57,6 +57,7 @@ def eponymous(folder: Path | None = None) -> dict[str, type[Rule]]:
 #: classes they make, keyed by the file and its bytes' sha256, so an edited file is read again
 #: and never served stale, and a rule asked twice is one class (R-RUNGS-64).
 _Book = tuple[dict[str, Any], dict[str, Spec], dict[str, type[Rule]]]
+_made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
 
@@ -87,15 +88,6 @@ def row(name: str, book: Path | None = None) -> bytes:
     if (base := name.partition("[")[0]) not in table:
         raise ValueError(f"no catalogue row is called {base!r}")
     return json.dumps(table[base], sort_keys=True, default=str).encode()
-
-
-def _made(spec: Spec) -> type[Rule]:
-    """The rule a spec makes with no arguments, `SpecRule` by module and name (as a variant's)."""
-    return type(
-        "SpecRule",
-        (SpecRule,),
-        {"__init__": lambda self: SpecRule.__init__(self, spec), "__module__": SpecRule.__module__},
-    )
 
 
 def rules(folder: Path | None = None) -> dict[str, type[Rule]]:

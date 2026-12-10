@@ -214,8 +214,9 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     return (*filter(None, reasons), *(() if known else (known.words,)))
 
 
-def _state(root: Path) -> str:
-    """What the desk holds, by its ledger, and the last day it published a record of."""
+def _state(root: Path, today: date | None = None) -> str:
+    """What the desk holds, by its ledger, and the last day it published a record of; with
+    today given (the evening), a day not yet on record is said so before that last day."""
     held = ", ".join(f"{symbol} {shares}" for symbol, shares in book.positions(root).items())
     now = f"📒 Held: {held or 'nothing'}"
     kept = day.records(root)
@@ -231,7 +232,11 @@ def _state(root: Path) -> str:
             f"{_made('Holding the market', last.market)}"
         )
     verdict = f"{'counts' if last.counts else 'does not count'} · {streak.count(kept).says()}"
-    return f"{now}\n📅 Last day on record {last.day:%a %d %b}{since}\n{told}\n🏁 Verdict: {verdict}"
+    open_ = (
+        f"\n📅 Today {today:%a %d %b} is not yet recorded" if today and last.day != today else ""
+    )
+    told = f"{now}{open_}\n📅 Last day on record {last.day:%a %d %b}{since}\n{told}"
+    return f"{told}\n🏁 Verdict: {verdict}"
 
 
 def _gate(root: Path) -> str:
@@ -332,7 +337,7 @@ def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | N
     )
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
-    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root)}"
+    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root, today)}"
     return send(root, now, name, told, post)
 
 
