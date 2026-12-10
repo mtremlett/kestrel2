@@ -7,15 +7,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from datetime import timedelta
-from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 import pytest
 from numpy.lib.stride_tricks import sliding_window_view
-from test_lab_rung import AAPL, VUSA, _walk
+from test_lab_rung import VUSA, _walk
 
 from desk.command import CAPITAL
 from desk.orders import Settings
@@ -114,7 +112,7 @@ def test_under_thirty_blocks_is_thin_and_a_block_off_the_end_goes_on_from_the_st
 
 
 def test_the_rung_reads_the_cells_tape_and_is_keyed_by_the_tape_this_code_and_the_rates(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     edge, noise = _walk(1, 0.012, 0.012, days=3100), _walk(2, 0, 0, days=3100)
     c = Cell("breakout_20_10", VUSA, edge[0].day, edge[-1].day)
@@ -140,18 +138,11 @@ def test_the_rung_reads_the_cells_tape_and_is_keyed_by_the_tape_this_code_and_th
     assert _drawn(young, edge) == Redrawn(0, None, Answer.THIN)
     with pytest.raises(ValueError, match="did not make the first rung's verdict"):
         rung_ci.bootstrap(rung.judge(made, edge, Settings(CAPITAL), {}), noise, {})
-    key, rate = rung_ci.bootstrap_key, {edge[5].day: Decimal("0.8")}
-    dollars = Record(cell.key(Cell(c.strategy, AAPL, c.start, c.end), edge), 0, ())
-    engine, bars = replace(made.key, code="another engine"), replace(made.key, data="other bars")
-    parts = [made, young, dollars, Record(engine, 0, ()), Record(bars, 0, ())]
-    keys = [key(one, {}) for one in parts] + [key(dollars, rate)]
-    late = rate | {c.end + timedelta(1): Decimal("0.9")}  #: a day after the window prices nothing
-    assert key(made, rate) == keys[0] and key(dollars, late) == keys[-1] and len(set(keys)) == 6
-    monkeypatch.setitem(cell.RUNGS, rung_ci.__name__, "this module edited")
-    keys += [key(made, {})]
-    monkeypatch.setattr(tape, "rule_code", lambda _: "the rule edited")
-    keys += [key(made, {})]
-    monkeypatch.setattr(np, "__version__", "another numpy")  #: whose draws need not be the same
-    keys += [key(made, {})]
-    monkeypatch.setattr(rung_ci, "CAPITAL", CAPITAL * 2)  #: every trade sized again
-    assert len({*keys, key(made, {})}) == 10, "this code, the rule's, the draw's, the capital's"
+
+
+def test_the_block_bootstrap_keeps_no_key_that_nothing_reads() -> None:
+    """Its answer is kept in the ladder's row, by the first rung's record and this module's text
+    (`Rung.code`), never by a key of its own that nothing reads, nor said to be keyed by numpy."""
+    said = rung_ci.__doc__ or ""
+    assert not hasattr(rung_ci, "bootstrap_key") and "`Rung.code`" in said
+    assert "numpy" not in said and "bootstrap_key" not in said

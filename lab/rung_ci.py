@@ -32,9 +32,9 @@ rule whose luck lasts for months is the folds' and the regimes' to catch, not th
 
 IT READS THE FIRST RUNG'S VERDICT, as every declared rung does (`rung.Rung`): the trades a
 tape holds, priced once, beside the bars that made them; it prices and simulates nothing.
-KEYED (`bootstrap_key`) by what keys the tape (the rule's code, the engine's, the bars, the
-window), by this module's code and all it reaches (the cost model with it), by the capital the
-trades were sized at, by the numpy that draws, and by each day's rate for a line not in pounds.
+KEPT by no key of its own: its answer stands in the ladder's row, whose key (`lab/ladder.py`)
+holds the first rung's record's and this module's own text, found as a declared rung
+(`rung.found`, `Rung.code`); the rest of that key is the ladder's to name.
 
 FAILING FAIRLY (LAD-06). Where the first rung found too few trades, or none, the answer is the
 first rung's and nothing is drawn; days too few to fill BLOCKS blocks are THIN, never a fail.
@@ -56,11 +56,9 @@ from decimal import Decimal, localcontext
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from desk.command import CAPITAL
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import cell, market, rung, tape
-from lab.cell import Record
+from lab import cell, market, rung
 from lab.rung import MIN_TRADES, T_PASS, Answer, Rates, Rung
 
 
@@ -162,23 +160,6 @@ def bootstrap(first: rung.Verdict, bars: Sequence[Bar], rates: Rates) -> Redrawn
     begun, ended = min(made), max(made)  #: its first judged buy's fill, and its last sale's
     days = [float(made.get(bar.day, 0)) for bar in bars if begun <= bar.day <= ended]
     return redrawn(days, int(hashlib.sha256(str(c).encode()).hexdigest()[:16], 16))
-
-
-def bootstrap_key(record: Record, rates: Rates) -> str:
-    """What made the answer: the parts of the tape's key, this module's code with them, the
-    numpy whose draws they are, and the rates a line not in pounds is priced at."""
-    made, c = record.key, record.key.cell
-    days = sorted(day for day in rates if day <= c.end and c.line.currency != "GBP")
-    parts = [
-        tape.rule_code(c.strategy),
-        made.rung(__name__).code,
-        made.data,
-        str(c),
-        np.__version__,
-    ]
-    parts += [f"capital {CAPITAL}"]  #: the first rung sized every trade at it
-    parts += [f"{day} {rates[day]}" for day in days]
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
 def _drawn(first: rung.Verdict, bars: Sequence[Bar], rates: Rates) -> tuple[Answer, str]:
