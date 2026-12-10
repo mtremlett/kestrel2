@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import watcher
+from desk import messenger, watcher
 from desk.supervisor import _only
 
 T0 = datetime(2026, 11, 22, 8, tzinfo=UTC)
@@ -44,6 +44,28 @@ def test_a_look_tells_him_once_of_a_daily_message_never_delivered(tmp_path: Path
         sent = post.call_count
         assert not watcher.look(tmp_path, evening + timedelta(minutes=5), post)
     assert post.call_count == sent  # told once, never again
+
+
+def test_a_supervisor_gone_while_telegram_refuses_is_emailed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refusing = Mock(side_effect=messenger.Undelivered("no"))
+    mail = Mock()
+    monkeypatch.setattr(messenger, "telegram", Mock(return_value=refusing))
+    monkeypatch.setattr(messenger, "smtp", Mock(return_value=mail))
+    env = {"SMTP_HOST": "mail.example"}
+    for _ in range(messenger.DOWN):  # the door record already at DOWN strikes
+        with pytest.raises(messenger.Undelivered):
+            watcher.doors(env, tmp_path, T0)("earlier")
+    mail.reset_mock()
+    watcher.watched(tmp_path, T0, Mock())  # first look: noted
+    gone = T0 + watcher.RESTART_GRACE
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(messenger.Undelivered):  # the command a human runs reaches the email door
+        watcher.main([str(tmp_path)], clock=lambda: gone)
+    assert mail.call_count == 1 and "Sun 22 Nov 08:00" in mail.call_args.args[1]
+    assert watcher.doors({}, tmp_path, gone) is refusing  # no SMTP_ setting: Telegram alone
 
 
 def test_the_command_refuses_other_words_and_a_local_moment(tmp_path: Path) -> None:
