@@ -99,7 +99,8 @@ def _named(one: Cell, bars: Bars, known: Named) -> str | None:
         for line, held, whose in read():
             named = known.get(line.symbol, ())  #: the pre-flight's own window (`market.holes`)
             if lost := [day for day in market.holes(line, held, c.start, to) if day in named]:
-                said = f"{len(lost)} sessions no source holds (the greenkeeper's), the first "
+                count = f"{len(lost)} session{'s' * (len(lost) > 1)}"
+                said = f"{count} no source holds (the greenkeeper's), the first "
                 return f"{one.line.symbol} ({one.line.venue}): {LEFT_OUT}, {whose}{said}{lost[0]}"
     except FAILED:
         return None  #: its market cannot be read: its cell's to say
