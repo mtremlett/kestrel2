@@ -272,6 +272,16 @@ def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
     assert f"no chosen rule: {other.symbol} " in words
 
 
+def test_a_chosen_lines_zoo_events_are_each_told_once(tmp_path: Path) -> None:
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(LINE, SERIES[:31])
+    _choose(tmp_path, {LINE.symbol: RULE})
+    hand_signals.run(tmp_path / "records", tmp_path, LATE, Mock(side_effect=range(1, 100)))
+    (told,) = [d.name.splitlines() for d in messenger.deliveries(tmp_path / "records")]
+    assert len(told) == len(set(told))  #: no line of the one delivery twice, the zoo's included
+    assert any(n.split()[2].startswith("zoo_") and n.endswith("BUY") for n in told)
+
+
 def test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message(
     tmp_path: Path,
 ) -> None:
