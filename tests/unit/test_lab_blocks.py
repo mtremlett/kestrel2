@@ -20,7 +20,7 @@ from desk.eponymous_clenow_momentum import score
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import fast
-from lab.block_base import Block, Kind
+from lab.block_base import DAYS_RANGE, Block, Kind
 from lab.block_oscillators import RsiReader, share_rsi
 from lab.block_stops import WALKED_STOPS
 from lab.blocks import BLOCKS, LogSlope
@@ -151,6 +151,11 @@ def test_block_fires_on_the_bars_its_definition_fixes(
 def test_every_block_has_its_kind_and_parameters_in_range() -> None:
     assert {s.kind for s in BLOCKS.values()} == set(Kind)
     assert all(p.low < p.high for s in BLOCKS.values() for p in s.params.values())
+
+
+def test_every_blocks_days_are_the_one_days_range() -> None:
+    days = [p for s in BLOCKS.values() for p in s.params.values() if p == DAYS_RANGE]
+    assert days and all(p is DAYS_RANGE for p in days)
 
 
 def _ran(*steps: Callable[[], object]) -> int:

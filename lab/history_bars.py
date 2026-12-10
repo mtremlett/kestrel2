@@ -10,9 +10,9 @@ from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
-from typing import overload
+from typing import TypeVar, overload
 
 from desk import bars
 from desk.lines import Line
@@ -23,6 +23,7 @@ from lab.batch import Bars
 
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
+T = TypeVar("T")
 READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 
@@ -43,6 +44,27 @@ def lines(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, 
     return tuple(line for line in among if (line.venue, line.symbol) in kept)
 
 
+class Daily:
+    """The ladder's daily door: called, a line's bars on total return (`bars.total_return`: a
+    reference line's dividend-adjusted twin), as every cell reads them; `traded`, its prices as
+    traded, for an author who counted on them (`reproduce.Figure.traded`). Each up to the
+    window's end (`ladder.END`); a line the store lacks is a ValueError naming it."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._read = lru_cache(maxsize=4)(partial(self._held, bars.total_return))
+
+    def __call__(self, line: Line) -> Sequence[Bar]:
+        return self._read(line)
+
+    def traded(self, line: Line) -> Sequence[Bar]:
+        """The line's daily bars as traded, dividends never added back."""
+        return self._held(bars.daily, line)
+
+    def _held(self, served: Callable[[Path, Line], Sequence[Bar]], line: Line) -> Sequence[Bar]:
+        return _named(lambda: [bar for bar in served(self.path, line) if bar.day <= ladder.END])
+
+
 @overload
 def reader(home: Path) -> Bars:
     """Each line's daily bars, the ladder's, typed as a set reads them."""
@@ -56,27 +78,32 @@ def reader(home: Path, span: str) -> Callable[[Line], Sequence[Bar | Five | Time
 def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
     """Each line's bars of one span, 5m to 1wk, each span's window as the store holds it, up to
     the window's end point in time (a bar not finished by `ladder.END`'s close is never served),
-    daily bars on total return (`bars.total_return`: a reference line's dividend-adjusted twin),
-    as a worker makes them for itself; a span or a line the store lacks is the reading cell's
-    failure, a ValueError naming it (`ladder.FAILED`), and a span outside `READS` (one under five
-    minutes, or one no store holds) is refused here, naming the spans it reads (B3, LAD-13)."""
+    daily bars through `Daily`, as a worker makes them for itself; a span or a line the store
+    lacks is the reading cell's failure, a ValueError naming it (`ladder.FAILED`), and a span
+    outside `READS` (one under five minutes, or one no store holds) is refused here, naming the
+    spans it reads (B3, LAD-13)."""
     if span not in READS:
         raise ValueError(f"{span!r} is no span the ladder reads: one of {', '.join(READS)}")
     path = database(home)
+    if span == bars.DAILY:
+        return Daily(path)
     until = datetime.combine(ladder.END + timedelta(1), time(), UTC)
     last = until - timedelta(seconds=SPANS[span].seconds)  #: the last start finished by then
 
-    def read(line: Line) -> Sequence[Bar | Five | Timed]:
-        try:
-            if span == bars.DAILY:
-                return [bar for bar in bars.total_return(path, line) if bar.day <= ladder.END]
-            if span == bars.FIVE:
-                return bars.five(path, line, EPOCH, last + timedelta(seconds=1))
-            return bars.timed(path, line, span, EPOCH, last + timedelta(seconds=1))
-        except LookupError as lacked:  #: the store's word for a line or span it never held
-            raise ValueError(str(lacked)) from lacked
+    def read(line: Line) -> Sequence[Five | Timed]:
+        if span == bars.FIVE:
+            return _named(lambda: bars.five(path, line, EPOCH, last + timedelta(seconds=1)))
+        return _named(lambda: bars.timed(path, line, span, EPOCH, last + timedelta(seconds=1)))
 
     return lru_cache(maxsize=4)(read)
+
+
+def _named(read: Callable[[], T]) -> T:
+    """What a read gives, the store's word for a line or span it never held a ValueError."""
+    try:
+        return read()
+    except LookupError as lacked:
+        raise ValueError(str(lacked)) from lacked
 
 
 def holes(home: Path) -> dict[Line, tuple[date, ...]]:

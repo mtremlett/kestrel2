@@ -20,3 +20,15 @@ def test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named(
     kept.write_text("symbol,who,why\r\nVOD,him\r\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"parked\.csv.*\['VOD', 'him'\]"):
         handpark.parked(tmp_path)
+
+
+def test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it(tmp_path: Path) -> None:
+    """Each parker keeps its own row (EMG-01): the watch's release leaves his park standing."""
+    handpark.park(tmp_path, "VOD", "watch", "fell 30%")
+    handpark.park(tmp_path, "VOD", "him", "earnings")
+    handpark.park(tmp_path, "VOD", "him", "again")  #: one row per parker: his first stands
+    assert handpark.parked(tmp_path) == {"VOD": "watch: fell 30%; him: earnings"}
+    handpark.release(tmp_path, "watch", {"VOD"})
+    assert handpark.parked(tmp_path) == {"VOD": "him: earnings"}, "his park outlives the watch's"
+    handpark.release(tmp_path, "him", {"VOD"})
+    assert handpark.parked(tmp_path) == {}

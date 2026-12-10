@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from desk.lines import Line
+from desk.spans import DAILY
 from desk.store import Bar
 from lab import cell, universe
 from lab.cell import Cell, Key, Record, Trade
@@ -57,7 +58,10 @@ def stored(path: Path) -> Bars:
 def run(cells: Sequence[Cell], bars: Bars, journal: Path) -> tuple[Outcome, ...]:
     """Every cell's outcome, in order; a record the journal holds under its key is not rerun."""
     if cell.code_version() != cell.LOADED:
-        raise RuntimeError("the code on disk has changed since this process loaded it")
+        raise RuntimeError(
+            "the code on disk has changed since this process loaded it: "
+            f"loaded {cell.LOADED}, on disk {cell.code_version()}, journal {journal}"
+        )
     kept, last, whole = _resume(journal)
     outcomes: list[Outcome] = []
     with journal.open("ab") as out:
@@ -139,9 +143,11 @@ def _load(row: dict[str, Any]) -> tuple[int, tuple[Trade, ...]]:
 
 
 def row(todo: Cell) -> list[str]:
-    """A cell as the journal names it: its strategy, its line by symbol and venue, its window."""
+    """A cell as the journal names it: its strategy, its line by symbol and venue, its window,
+    and its span when not daily (so every daily row keeps its name, an hourly one is its own)."""
     line, window = todo.line, [todo.start.isoformat(), todo.end.isoformat()]
-    return [todo.strategy, line.symbol, line.venue, *window]
+    named = [todo.strategy, line.symbol, line.venue, *window]
+    return named if todo.span == DAILY else [*named, todo.span]
 
 
 def _day(day: date | None) -> str | None:

@@ -36,7 +36,18 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Settings
 from desk.strategy import STRATEGIES
-from lab import batch, cell, history_bars, ladder, ladder_parts, plateau, rulebook, rung, sweep
+from lab import (
+    batch,
+    cell,
+    history_bars,
+    ladder,
+    ladder_parts,
+    plateau,
+    rulebook,
+    rung,
+    sweep,
+    trawl,
+)
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
@@ -99,9 +110,12 @@ def families() -> tuple[Family, ...]:
 
     made = [Family(name, (), published(name)) for name in STRATEGIES]
     book = rulebook.specs()
-    for name in rulebook.daily():
-        row = book.get(name)  # a row with an order rule is no chain grid: the book cannot name it
-        grid = rulebook.ranges(row) if row and not row.order and name not in STRATEGIES else {}
+    for name, row in trawl.daily_rows(
+        book
+    ).items():  # own prices only: a ratio rule is never fitted on shares
+        grid = (
+            rulebook.ranges(row) if not row.order and name not in STRATEGIES else {}
+        )  # an order rule is no chain grid
         if grid:
             made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
     return tuple(made)
@@ -175,9 +189,12 @@ def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
             for name, outcome in zip(names, outcomes, strict=True):
                 if isinstance(outcome, Failed):
                     said[name] = f"the cell failed: {outcome.error}"
-                else:
+                    continue
+                try:  # one rule's fault is that rule's words; the line's other rules are scored
                     made = ladder_parts._made(name, behind, door)
                     said[name] = rung.judge(outcome, held, settings, rates, made)
+                except ladder.FAILED as error:
+                    said[name] = f"{type(error).__name__}: {error}"
             return said
         except ladder.FAILED as error:  # a line its bars or rates cannot judge: said, never guessed
             return dict.fromkeys(names, f"{type(error).__name__}: {error}")

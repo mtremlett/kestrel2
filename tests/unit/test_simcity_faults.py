@@ -1,5 +1,6 @@
-"""simcity_faults: the matrix names every class and moment; its seven built cells (the Friday
-blip, 1100-1102, hang-up) keep their promises; a planted resend or kill turns one red."""
+"""simcity_faults: the matrix names every class and moment; its twelve built cells (the Friday
+blip, 1100-1102, a hang-up after accept or before the send, link news before the send) keep
+their promises; a planted resend or kill turns one red."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from desk import simcity_faults as faults
-from desk.broker import Crash, Disconnected
+from desk.broker import Crash, Disconnected, Fault
 from desk.lines import Line
 from desk.orders import Order, Settings
 from desk.store import Bar
@@ -38,12 +39,18 @@ def _run(cell: faults.Cell, root: Path, plant: str = "") -> list[str]:
     return faults.run(cell, root, broker, ORDER, Settings(Decimal(10_000)))
 
 
+def _keeps_its_promises_and_a_plant_turns_it_red(cell: faults.Cell, tmp_path: Path) -> None:
+    assert _run(cell, tmp_path / "ok") == []
+    assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
+    assert faults.PROMISES[3] in _run(cell, tmp_path / "kill", "kill")[0]
+
+
 def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -> None:
     for name in ("1100", "1101", "1102", "2110", "2103", "2157", "2158", "201", "202", "10147"):
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 7 and "7 of 325 cells built" in faults.summary()
+    assert len(faults.BUILT) == 12 and "12 of 325 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -53,9 +60,20 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
 def test_a_built_cell_keeps_its_promises_and_a_planted_resend_or_kill_turns_it_red(
     tmp_path: Path, cell: faults.Cell
 ) -> None:
-    assert _run(cell, tmp_path / "ok") == []
-    assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
-    assert faults.PROMISES[3] in _run(cell, tmp_path / "kill", "kill")[0]
+    _keeps_its_promises_and_a_plant_turns_it_red(cell, tmp_path)
+
+
+@pytest.mark.parametrize("link", ["1100", "1101", "1102", "2110", "2157"])
+def test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises(
+    tmp_path: Path, link: str
+) -> None:
+    assert faults.PLAYS[(link, "before transmit")] is Fault.DISCONNECT
+    _keeps_its_promises_and_a_plant_turns_it_red((link, "before transmit"), tmp_path)
+
+
+def test_a_hang_up_before_the_send_is_built_and_keeps_its_promises(tmp_path: Path) -> None:
+    assert faults.PLAYS[("hang-up", "before transmit")] is Fault.DISCONNECT
+    _keeps_its_promises_and_a_plant_turns_it_red(("hang-up", "before transmit"), tmp_path)
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

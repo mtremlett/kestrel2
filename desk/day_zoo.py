@@ -109,16 +109,18 @@ def _zoo(
 
 
 def _zoo_full(root: Path, order: Order, rates: Mapping[str, Decimal]) -> str | None:
-    """Why the zoo's total would pass its pounds with this order (each zoo line held, at its last
-    buy's price and the day's rate, and the order); None while within ZOO_DAY's capital. A zoo line
-    held whose currency has no rate today leaves the total uncounted: refused, never guessed."""
+    """Why the zoo's total would pass its pounds with this order (each zoo line held, at the zoo's
+    own newest buy's price, never the desk's, and the day's rate, and the order); None while within
+    ZOO_DAY's capital. A zoo line held whose currency has no rate today leaves the total uncounted:
+    refused, never guessed."""
     zoo = book.side(root, book.positions(root), order.order_id)
     lines = {ln.symbol: ln for ln in intraday.zoo_lines()}
     if unrated := ", ".join(sorted({lines[s].currency for s in zoo if s in lines} - set(rates))):
         return (
             f"{order.order_id}: the zoo's pounds cannot be counted, no rate in pounds for {unrated}"
         )
-    last = {f.symbol: f.price for f in book.fills(root) if f.quantity > 0}
+    zoos = (f for f in book.fills(root) if book.side_of(f.order_id) is book.Side.ZOO)
+    last = {f.symbol: f.price for f in zoos if f.quantity > 0}
     spent = sum(
         (n * last[s] * rates[lines[s].currency] for s, n in zoo.items() if s in lines),
         start=Decimal(0),

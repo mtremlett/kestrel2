@@ -111,19 +111,23 @@ def _flag(data: Path, state: dict[str, Any]) -> None:
 
 
 def _name_the_killed(data: Path, now: datetime) -> None:
-    """A flag still busy and older than twice REFRESH is a pass killed outright (no `finally`
-    ran): the next pass says so in the log, with the last time it renewed the flag."""
+    """A busy flag renewed within twice REFRESH is a pass still running: a second is refused by
+    name. An older one is a pass killed outright (no `finally` ran): the next pass says so in the
+    log, with the last time it renewed the flag."""
     flag = data / FLAG
     text = flag.read_text(encoding="utf-8") if flag.exists() else "{}"  # bounded: one line
     state = json.loads(text)
-    if state.get("busy") and now - datetime.fromisoformat(state["at"]) > 2 * REFRESH:
-        line = {
-            "killed": "a pass killed outright",
-            "last_renewed": state["at"],
-            "named": now.isoformat(),
-        }
-        with (data / LOG).open("a", encoding="utf-8") as log:
-            log.write(json.dumps(line) + "\n")
+    if not state.get("busy"):
+        return
+    if now - datetime.fromisoformat(state["at"]) <= 2 * REFRESH:
+        raise RuntimeError(f"another pass is running: {FLAG} busy, last renewed {state['at']}")
+    line = {
+        "killed": "a pass killed outright",
+        "last_renewed": state["at"],
+        "named": now.isoformat(),
+    }
+    with (data / LOG).open("a", encoding="utf-8") as log:
+        log.write(json.dumps(line) + "\n")
 
 
 @dataclass
@@ -197,7 +201,8 @@ def _log(
     marks = (state.peak_cpu, state.least_free, state.most_workers)
     report = Report(started.isoformat(), ended.isoformat(), *counts, *marks, error)
     with (data / LOG).open("a", encoding="utf-8") as log:
-        log.write(json.dumps({**asdict(report), "died": len(report.died)}) + "\n")
+        named = {"died": len(report.died), "died_items": [str(item) for item in report.died]}
+        log.write(json.dumps({**asdict(report), **named}) + "\n")
     return report
 
 

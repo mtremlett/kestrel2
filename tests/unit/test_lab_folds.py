@@ -148,7 +148,7 @@ def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
         ladder_preflight.preflight(todo, lambda line: door.get(line, week))
     named = {"AAPL": frozenset({week[1].day})}  #: asked of every source, none holds it
     left = ladder_preflight.holed(todo, lambda line: door.get(line, week), named)
-    said = f"1 sessions no source holds (the greenkeeper's), the first {week[1].day}"
+    said = f"1 session no source holds (the greenkeeper's), the first {week[1].day}"
     assert left == {todo[0]: f"AAPL (US): left out, {said}"}, "named by line, the same window"
 
 

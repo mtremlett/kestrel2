@@ -275,6 +275,13 @@ def test_the_code_version_is_every_desk_and_lab_module_the_cell_reaches(tmp_path
         reached = cell.code_version(tmp_path)
 
 
+def test_a_changed_pinned_dependency_changes_the_code_version(tmp_path: Path) -> None:
+    _tree(tmp_path, {"lab/__init__.py": "", "lab/cell.py": "", "requirements.txt": "numpy==1.0"})
+    before = cell.code_version(tmp_path)
+    _tree(tmp_path, {"requirements.txt": "numpy==2.0"})
+    assert cell.code_version(tmp_path) != before
+
+
 def test_the_code_version_reaches_the_strategies() -> None:
     reached = cell.reached(cell.ROOT)
     assert {"lab/__init__.py", "lab/cell.py", "desk/strategy.py", "desk/store.py"} <= set(reached)
@@ -435,6 +442,16 @@ def test_a_cells_key_changes_with_the_rates_it_was_priced_with() -> None:
     assert key(c, bars, rates=mended).rung("lab.rung").rates == key(c, bars, rates=mended).rates
     pound = replace(c, line=next(one for one in LINES if one.currency == "GBP"))
     assert key(pound, bars, rates=rates) == key(pound, bars, rates=mended)
+
+
+def test_a_ratio_row_given_no_ratio_is_refused_by_name() -> None:
+    mansfield = Cell("mansfield_rs_momentum", AAPL, _day(0), _day(299))
+    zweig = replace(mansfield, strategy="zweig_breadth_thrust")
+    for one in (mansfield, zweig):
+        with pytest.raises(ValueError, match=f"{one.strategy}.*a ratio row reads"):
+            cell.run(one, _bars([100] * 300))
+    with pytest.raises(ValueError, match="a ratio row reads ratio bars"):
+        key(mansfield, _bars([100] * 300))
 
 
 def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
