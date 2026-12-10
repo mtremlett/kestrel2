@@ -617,7 +617,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       `lines.POLLED_LINES`, the unlisted still named as FAULT. Gate, written first: a fake listing and broker for a
       traded and a studied line; the pull asks and writes both under IBKR. Model: sonnet.
       {id: data-history-pull-polled; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_the_history_pull_asks_and_writes_every_polled_line_studied_too}
-- [ ] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
+- [x] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
       silent failure; pattern 20, one line never stops the desk): `quality.run`, the hover and the table read `LINES`,
       so a studied line's gap is never found nor filled and the hover is green over it. They read
       `lines.POLLED_LINES`; `record_run`, which the pre-flight reads before a buy, stays on `LINES`. Gate, written
@@ -2000,7 +2000,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       pass ends, naming the error that ended it, and the error still raises. Gate, written first: a stopped pass's line
       is in `passes.jsonl` with its error named. Model: sonnet.
       {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
-- [ ] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
+- [x] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
       the trials it was picked from): `chain.sweep` enters every variant in the set's register (`ladder.begun`), then
       `chain.report` writes "judged against N trials" from the set's table, written before those variants, so each
       centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
@@ -2012,7 +2012,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
       first: a book holding a row whose rule declares 5-minute bars plans no cell and no trial of it. Model: sonnet.
       {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
-- [ ] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
+- [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
       keeps a daily and an hourly cell apart (grid-trawl-cell-span), but `batch.row` (lab/batch.py:141) names a cell by
       rule, symbol, venue and window only, so both are one journal row: `run` writes the second as a change of the
       first and every reader of the journal takes one for the other. Root: `row` adds the span for a non-daily cell
@@ -2105,7 +2105,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
       asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
-- [ ] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
+- [x] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
       and Zweig fed share prices): `trawl.daily_rows` (lab/trawl.py:102) keeps every row the daily door names, and the door
       names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth), so the trawl runs them on the
       line's own prices, enters them as trials and may board a winner no ratio ever made. `lab/ladder_epon.py` already leaves
@@ -2897,7 +2897,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-resolve-stale-market; files: tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar}
 - [x] **The fast Bollinger edge is sure or refused at fifteen-digit prices** (card writer, Wed 9 Dec 23:xx; STATUS RUNGS Found, not fixed, Blocks: "`lab/fast_bands.py` `_past_band` sizes its comparison after cancellation (15+ digit prices)"; canon B2, a second engine matches the desk or is refused): `_past_band` forms `u` as the window's sum less n times the close, then judges `left - right` by the size `left + right`, which is sized after `u`'s cancellation, so a close on its band at large prices can be called on the wrong side without `TooClose`. Gate, written first: a planted window at 15-digit prices whose close sits on its band within float error either matches the desk block's answer bar for bar or raises `TooClose`, never the other side; the existing band variants still match the desk unchanged
       {id: rungs-fast-band-edge-sure; files: lab/fast_bands.py, tests/unit/test_lab_fast_bands.py; check: tests/unit/test_lab_fast_bands.py::test_a_close_on_its_band_at_fifteen_digit_prices_matches_the_desk_or_is_refused}
-- [ ] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
+- [x] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
       grid-cell-ratio-needs-its-feed BLOCKED on this file, pattern 16 the interface first): `lab/published.py`'s `_cell`
       proves Mansfield's published rule on one series with no index feed, so a cell that refuses a ratio rule given no
       feed fails the proof. The proof hands a ratio rule's known case a feed of 1s, so its ratio is the series and its
