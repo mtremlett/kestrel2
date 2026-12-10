@@ -357,6 +357,37 @@ def test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does() -
     )
 
 
+def test_every_open_box_names_only_files_its_lane_may_change() -> None:
+    """A CARD ITS SESSION CAN FINISH (4-week review, 10 Dec: 147 of 174 lane runs with no pull
+    request, 3-10 Dec, ended BLOCKED on a file outside the lane; failure pattern 21). Before a
+    session is spent, each open box of a lane's book names only files that lane may change
+    (`test_a_lane_changes_only_its_own_files`'s wall); a file not yet made is named only by a
+    box that also names its lane's manifest file, where it is registered first (canon A4), or
+    comes after the box that does."""
+    wrong = []
+    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
+        if lane == RUNNER:
+            continue
+        owned, fragment = _owned(lane), f"manifest/{lane}.toml"
+        named = {f.get("id", [""])[0]: f.get("files", []) for f in map(_box_fields, boxes)}
+        for text in boxes:
+            fields = _box_fields(text)
+            before = (p for a in fields.get("after", []) for p in named.get(a, []))
+            files = [*fields.get("files", []), *before]
+            wrong += [
+                f"{lane}: {(fields.get('id') or [text[:60]])[0]} names {path}"
+                for path in files
+                if path not in SHARED
+                and path != fragment
+                and not any(fnmatch(path, p) for p in owned)
+                and ((ROOT / path).exists() or fragment not in files)
+            ]
+    assert not wrong, (
+        "open boxes naming files their lane may not change, so their session cannot finish "
+        f"(move the box to the lane that owns the file, or register a new module first): {wrong}"
+    )
+
+
 def _checks(plan: str) -> dict[str, list[str]]:
     """Each open lane box's id with the tests its note names (a RUNNER box's drive is run by
     the runner's pre-flight, never here)."""
