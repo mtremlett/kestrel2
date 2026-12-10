@@ -1267,6 +1267,21 @@ day's trading and reconciliation are built, and any broker can stand behind them
       a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
       Model: sonnet.
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
+- [ ] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
+      `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
+      built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
+      a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
+      does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
+      every promise and a planted resend or kill turns it red. Model: sonnet.
+      {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
+- [ ] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
+      read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
+      London's close to New York's the desk trades US lines with no crash watch. While London is shut and the US trades,
+      `_raised` reads the US index line (`trend.INDEX["US"]`, from the daily bars the look is given) on its own session's
+      five-minute bars through the same `_grave`, so a crash there calls the one crash halt. Only the raising half: the
+      watch's lift of that halt stays under found, not fixed. Gate, written first: a US fall at crash level read at 18:00
+      UK, London shut, halts buying. Model: opus, A6 blind review (money path).
+      {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
 
 ## Phase 3 — the money path, on paper
 
