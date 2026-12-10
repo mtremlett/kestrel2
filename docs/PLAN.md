@@ -1238,6 +1238,31 @@ day's trading and reconciliation are built, and any broker can stand behind them
       one home, the refusal said like the daily one's. Sells untouched. Gate, written first: an intraday buy of a line
       under its 200-day average is not sent and says why
       {id: money-intraday-trend-filters; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_why}
+- [ ] **The zoo's pounds count its lines at the zoo's own buy price, never the desk's** (his 22 Nov ruling, zoo-own-side;
+      failure pattern 8; closed card money-zoo-pounds-own-buys, #4198, the 9 Dec freeze): `day_zoo._zoo_full` prices
+      each zoo holding at `last` (desk/day_zoo.py:121), the newest buy of that symbol by any side, so a desk buy of a
+      line the zoo holds moves the zoo's total and can refuse or pass a zoo buy wrongly. Root: a zoo holding is priced
+      at the zoo's own newest buy of it (`book.side_of(f.order_id) is book.Side.ZOO`), one reading, no second sum.
+      Gate, written first: a zoo share bought at 10 beside a later desk buy of the same line at 500 counts 10 pounds in
+      the zoo's total, and the next zoo buy within ZOO_DAY's capital is sent. Money path: A6 blind review. Model: sonnet.
+      {id: money-zoo-pounds-at-own-buy; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks}
+- [ ] **A line parked by two hands stays parked until each has released it** (EMG-01, R-RUNNER-397; canon B1, fail safe;
+      closed card money-park-each-parker, #4198, the 9 Dec freeze): `handpark.park` writes nothing when the symbol is
+      parked already (desk/handpark.py:45-49), so his hand park of a line the crash watch parked is dropped without a
+      word, and when the watch's `_unpark` releases its own row the line is bought again though he parked it. Root: one
+      row per (symbol, who); `park` adds a row unless that same parker has one, `release` takes back only the caller's
+      rows (as now), and `parked` names every parker's words of a symbol. Gate, written first: parked by the watch, then
+      by him, then released by the watch: still parked, with his words. Model: sonnet.
+      {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
+- [ ] **Two writers of the halt records never share one part file** (failure pattern 19; R-PAPER-17's mechanism in
+      MONEY's own writer; closed card money-halt-own-part, #4217, the 9 Dec freeze): `halt._keep` (desk/halt.py:280)
+      writes every halt, blocker list and hand-park record to the one name `<file>.part`, so the crash watch and a desk
+      step writing at once take each other's half-written part (a corrupt record, or Windows' "Access denied"). Each
+      write makes its own part file in the same folder (a unique temporary name), then swaps it in with the one replace;
+      no retry, no sleep. The lost-update half (a reader-writer lock) stays under found, not fixed. Gate, written first:
+      a `.part` file another writer left beside the halts is never taken or swapped in, and the record is written whole.
+      Model: sonnet.
+      {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
 
 ## Phase 3 — the money path, on paper
 
