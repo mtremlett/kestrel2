@@ -36,10 +36,10 @@
   "max_lines_per_function": 50,
   "max_bytes_per_doc": {"docs/PLAN.md": 554824, "docs/STATUS.md": 142514, "docs/DECISIONS.md": 347987},
   "bytes_why": "O231 (e), his 4 Dec: the documents every session reads; set 9 Dec at their size plus 2%, only falling",
-  "max_open_plan_boxes": 128,
+  "max_open_plan_boxes": 31,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
-  "slots_per_lane": {"money": 3, "data": 3, "paper": 3, "grid": 3, "rungs": 3, "runner": 1},
-  "slots_why": "up to three sessions a lane, each on its own card with disjoint files (his Wed 9 Dec 07:1x: 'Raise ceiling now. Stop stalling', after 'Open up lanes to work on these cards')",
+  "slots_per_lane": {"money": 1, "data": 0, "paper": 1, "grid": 0, "rungs": 1, "runner": 0},
+  "slots_why": "his Thu 10 Dec 'Yes, build it' (Theory of Constraints): one session a lane on FIRST-LIGHT (money, paper) and the A-GATE (rungs); data, grid and runner stood down at 0",
   "counted": "*.py in desk/ and lab/, blank lines and comments included - the honest number"
 }

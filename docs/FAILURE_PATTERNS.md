@@ -17,9 +17,10 @@ predecessor's 2,000-line core stayed inside its cap while its runner grew to rea
 
 **3. Progress counted in activity.** Cards landed, commits made, tests added — all rising
 while the thing that matters does not move. The predecessor landed about 1,100 work cards
-in six weeks and proved 10 of 64 requirements.
-→ *Caught by:* the only progress number is plan boxes ticked on main per 24 hours, from one
-function, and the plan requires a batch adding net lines to name the scene it advances.
+in six weeks and proved 10 of 64 requirements. Twin, 3-10 Dec: "boxes ticked" became the activity, 504 ticked, 488
+written by the runner's own card writer, FIRST-LIGHT 0 of 10 and the A-GATE 0 of 3 (the week's tokens gone in 3 days).
+→ *Caught by:* the progress numbers are FIRST-LIGHT n of 10 and the A-GATE n of 3, from their functions; a box names its
+outcome and a new one its red record (`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`).
 
 **4. The set-aside test.** A test fails, is added to a known-failures list "for now", and
 is never fixed. The predecessor carried 2,221.
@@ -34,8 +35,7 @@ Twin: `lab/ladder_pool.py` forked on GitHub, spawned on the PC (I11): `test_the_
 session that wrote it. The predecessor had 1,218 session-named test files.
 → *Caught by:* a guard on file names. Git is the archive.
 
-**7. Repairing forward on a broken tree.** A change breaks something; the next change
-tries to fix the symptom; the fix needs its own fix.
+**7. Repairing forward on a broken tree.** A change breaks something; the next change tries to fix the symptom; the fix needs its own fix.
 → *Caught by:* the stop rules. A passing scene that fails stops all other work, and if one
 attempt does not restore it the commit is reverted, never patched over.
 
@@ -135,7 +135,7 @@ report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#22
 `desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
 hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov); `desk/live.py`'s gateway client ids, picked by hand per job, met two jobs on one id live (#2321; 7 Dec 226: London 0 of 13 kept, #3476).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`. *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv said OWED for G46/G47 after their boxes were ticked (5 Dec).
+edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`. *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv listed G46/G47 as unbuilt after their boxes were ticked (5 Dec).
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): `desk/halt.py`'s writers took one halt file between them (26e21141, e048495a); `desk/records_kept.py` cleared a held leftover with errors ignored, so its copy failed later unexplained (eff38141, 61f2399a, paper-backup-leftover-named); the store's daily files, a

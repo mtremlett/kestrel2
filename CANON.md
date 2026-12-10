@@ -171,7 +171,7 @@ escape hatch is not a guard** (failure pattern 1).
   peak; a daily Sharpe over 2 is a red flag. Unjudged rules trade only as a paper MACHINERY TEST
   (one share, one switch, off by default): never evidence, promoted or near live (his 22 Nov).
 
-# Part C — seats, cards, memory and flow (his rulings, 22 Nov to 8 Dec)
+# Part C — seats, cards, memory and flow (his rulings, 22 Nov to 10 Dec)
 Every rule names its check. A lesson is done only when its gate exists; owed gates block new work (check: item 0).
 - **A rule exists only as something that fails** (his 4 Dec): a test or guard in the check, a runner
   gate, or a hook that denies. A sentence in a message, handover, note or memory is not a rule until
@@ -180,21 +180,21 @@ Every rule names its check. A lesson is done only when its gate exists; owed gat
 - **Rules arrive by load.** The start-up hook ticks CLAUDE.md and CANON.md against main and
   prints the agreements; a hard line is a hook that denies, never a word. Check: the hook,
   driven stale and current; the deny hook, `hooks/guard.py` in the notes (built 22 Nov).
-- **One outcome number** and four FLOW alarms (`CLAUDE.md`), each read from one function by the Telegram, STATUS
-  and SCOREBOARD; a fifth alarm replaces one. Check: the runner's hourly table; `drive_flow` and the shared function OWED.
-- **One session takes one box to landed** (his 4 Dec), one session per lane, its next box when its last is on main
-  (his go, 8 Dec): it waits for GitHub's check and fixes its own red; its PR is code and tests only with a `Ticks:`
-  line, and the runner ticks the box when its check passes on main; no carry, no scribe, no 'Remains:' part-landing: a
-  box is cut to what one session lands, in any file its lane owns (pattern 21); a box handed twice with no new green
-  test is set aside; READY comes from the plan's boxes; every open box names its `check:`. Check: `test_lanes.py`,
-  `drive_fastcheck`, `drive_k1`; the runner's pre-flight, endings and set-aside drives, OWED.
-- **Nothing waits on a person** (his 8 Dec). A wait lives only on its card (`waits:`) and an event lifts it: no
-  hold by date or by hand beside it. A returned PR is its lane's first work, never parked; every landed desk/ or
-  lab/ change gets a blind review. Check: `test_lanes.py` (the wait's words), `drive_reviewcarry`; `drive_flow` OWED.
-- **Subtract first.** The runner, notes, drives and seats only shrink unless he rules, and the runner changes once a day,
-  in one batch (`drive_flow`, OWED); a review ends in deletions and failing checks, never in new cards. A finding made
-  while building is one line under found, not fixed, never a new card; a new card only for an uncarded requirement or a
-  fault that stops trading (check: max_open_plan_boxes only falls). Check: RUNNER_BUDGET only down; the notes OWED.
+- **Two outcome numbers** (his 10 Dec): FIRST-LIGHT n of 10 and the A-GATE n of 3 head the Telegram, STATUS and
+  SCOREBOARD, each read from its one function, the week's tokens beneath; no activity number heads them. Check: `drive_hourly`.
+- **One session takes one box to landed** (his 4 Dec), at most one per lane and none in a lane stood down (his 10 Dec):
+  it waits for GitHub's check and fixes its own red; its PR is code and tests only with a `Ticks:` line, and the runner
+  ticks the box when its check passes on main; no 'Remains:' part-landing: a box is cut to what one session lands, in
+  any file its lane owns (pattern 21); a box handed twice with no new green test is set aside; every open box names its
+  `check:` and `outcome:`. Check: `test_each_lane_runs_one_session`, `test_every_open_box_names_its_check`.
+- **Nothing waits on a person** (his 8 Dec). A wait lives only on its card (`waits:`) and an event lifts it. A returned
+  PR is its lane's next session, before any new box, after a pause or a restart too (10 Dec 13:08: eight new boxes
+  began beside six blocked PRs); every landed desk/ or lab/ change gets a blind review. Check: `test_lanes.py` (the
+  wait's words), `drive_reviewcarry`.
+- **Subtract first; only a red outcome makes a card** (his 10 Dec). The runner, notes, drives and seats only shrink,
+  with no exception file; the runner changes once a day, in one batch. A card names its red record in `evidence:` (a
+  day that did not count, a failed trading job, a blocked ladder run, a red main); the runner writes none; a finding is
+  one line under found, not fixed; a review ends in deletions and failing checks. Check: `test_every_rule_names_a_check_that_exists`.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
   when no line covers it. Short leash (Karpathy): small steps, each verified; at 70% a seat writes, starts its own
   successor session (never a scheduled task), then ends. Check: the hourly wake names a stream with no LIVE builder.

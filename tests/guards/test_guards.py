@@ -445,3 +445,47 @@ def test_live_trading_cannot_be_reached() -> None:
         if bad:
             offenders[str(path.relative_to(ROOT))] = bad
     assert not offenders, f"the live port is named without a refusal: {offenders}"
+
+
+#: a model client imported, or the model's command started, in one line: the words in pieces
+MODEL_CALL = re.compile(
+    r"^\s*(?:import|from)\s+" + "anth" + "ropic" + r"\b|[\"']" + "cla" + "ude" + r"[\"']"
+)
+
+
+def test_no_trading_code_calls_a_model() -> None:
+    """TRADING NEEDS NO TOKENS (his Thu 10 Dec: 'normal trading processes must not require
+    tokens'). The week's model budget ran out at 07:14 and the build stopped; the desk's day, its
+    conformance and its keeper must never stop with it. No line of desk/ or lab/ imports a model
+    client or starts the model's command, judged a line at a time (failure pattern 1)."""
+    offenders = {
+        f"{path.relative_to(ROOT)}:{number}": line.strip()
+        for path in _product()
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if MODEL_CALL.search(line)
+    }
+    assert not offenders, f"trading or research code reaches a model: {offenders}"
+
+
+#: a test a rulebook names, and the word for a check promised but never built
+NAMED_TEST, UNBUILT = re.compile(r"\btest_[a-z0-9_]+\b"), "OW" + "ED"
+
+
+def test_every_rule_names_a_check_that_exists() -> None:
+    """A RULE EXISTS ONLY AS SOMETHING THAT FAILS (canon Part C). 42 of 76 rules did not bite on
+    10 Dec, and the same five recommendations came back in review after review. Every test a
+    rulebook names is a test file or a test defined in tests/, and no rulebook carries a check it
+    says is still owed: a rule with no check is deleted, never kept as a promise."""
+    tests = _tests()
+    defined = {path.stem for path in tests} | {
+        m for path in tests for m in re.findall(r"def (test_\w+)", path.read_text(encoding="utf-8"))
+    }
+    missing, owed = {}, {}
+    for name in ("CLAUDE.md", "CANON.md", "docs/FAILURE_PATTERNS.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        if gone := sorted({t for t in NAMED_TEST.findall(text) if t not in defined}):
+            missing[name] = gone
+        if lines := [n for n, line in enumerate(text.splitlines(), 1) if UNBUILT in line]:
+            owed[name] = lines
+    assert not missing, f"rulebooks name tests no file defines: {missing}"
+    assert not owed, f"rulebooks keep checks still owed (build or delete the rule): {owed}"
