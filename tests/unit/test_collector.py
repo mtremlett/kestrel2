@@ -218,6 +218,17 @@ def test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment(tmp_path: P
         collector.macro(tmp_path, "VIXCLS", NOW.replace(tzinfo=None))
 
 
+def test_the_collector_keeps_the_three_month_vix_beside_the_one_month(tmp_path: Path) -> None:
+    def _fred(address: str) -> bytes:
+        value = "19.5" if "VXVCLS" in address else "16.2"
+        rows = [{"date": "2026-11-12", "value": "."}, {"date": "2026-11-13", "value": value}]
+        return json.dumps({"observations": rows}).encode()
+
+    assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, NOW, _fred) == 0
+    assert collector.macro(tmp_path, "VXVCLS", NOW) == ((date(2026, 11, 13), Decimal("19.5")),)
+    assert collector.macro(tmp_path, "VIXCLS", NOW) == ((date(2026, 11, 13), Decimal("16.2")),)
+
+
 def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_still_land(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
