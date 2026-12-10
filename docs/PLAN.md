@@ -1318,7 +1318,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       desk's own figure as before, and a records file kept before inc reads with inc blank. Money path: A6 blind review.
       Model: sonnet.
       {id: money-inc-part-kept; files: desk/day_parts.py, tests/unit/test_day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_money.py::test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart}
-- [ ] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
+- [x] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
       canon B2, the pretend behaves as IBKR does; pattern 15): `Pretend._execute` takes every sold share off the side's
       stop (desk/broker.py, the Sale branch), so with 10 bought under a stop and 5 injected beside it, selling the 5 leaves
       10 held under a stop of 5 (reproduced 10 Dec), and SimCity's stranger drill must pick lines the desk does not hold
@@ -1854,7 +1854,7 @@ his PC with the desk's own client id (222), never 4001.
       can then go in the gateway alone. Gate, written first: with `gateway._uk` removed (monkeypatch.delattr), a step after WAKES UK with no
       check made today still owes the day's check. Model: haiku.
       {id: paper-running-calendar-clock; after: paper-running-tells-unsent; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_step_after_the_wake_owes_the_check_with_no_clock_of_the_gateways}
-- [ ] **The account check knows each market's conformance run as conformance's, London's and the US's alike** (pattern 18 one id per job,
+- [x] **The account check knows each market's conformance run as conformance's, London's and the US's alike** (pattern 18 one id per job,
       pattern 8; the blocked half of paper-conformance-own-client, whose run ended BLOCKED on desk/clearance.py): `clearance.CONFORMANCE` is
       the one string "223", so a US run under its own id (232, free on main) would see its own held lines unsettled (`check`, :233) and
       its own sell stop beside the desk named a stranger's (`_its_stop`, :175). The check holds the conformance ids by market (London 223,
