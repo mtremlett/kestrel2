@@ -210,6 +210,17 @@ def test_an_answer_the_desk_cannot_trust_stops_the_reading(
         _read(*messages)
 
 
+@pytest.mark.parametrize(
+    "messages",
+    [(_but(IITU_IS, 30, "x"), ENDS[0]), (IITU_IS, ENDS[0], _but(PENCE, 2, "x"))],
+)
+def test_a_count_the_broker_gives_as_no_number_is_refused_as_a_shape_never_a_bare_int(
+    messages: tuple[Sequence[str], ...],
+) -> None:
+    with pytest.raises(ValueError, match="shape the desk does not read"):
+        _read(*messages)
+
+
 def test_the_lines_are_asked_through_the_one_door(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[bytes] = []
     wire = io.BytesIO(_frame(*OPEN, IITU_IS, ENDS[0], PENCE))
@@ -244,6 +255,16 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
     (tmp_path / listing.KEPT / "2026-11-16.json").write_text('{"IITU": {}, "AAPL": {}}')
     with pytest.raises(ValueError, match="cannot read"):
         listing.kept(tmp_path, at, (IITU, AAPL))
+
+
+def test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path(tmp_path: Path) -> None:
+    at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
+    path = tmp_path / listing.KEPT / "2026-11-16.json"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"IITU": ')
+    with pytest.raises(ValueError, match="cannot read") as refused:
+        listing.kept(tmp_path, at, (IITU,))
+    assert str(path) in str(refused.value)
 
 
 def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today(

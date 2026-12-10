@@ -25,7 +25,10 @@ from desk.paper import Account, Resting
 
 CHECKS = "checks.csv"
 COLUMNS = ("at", "result", "found")
-BESIDE, CONFORMANCE = "conformance", "223"  #: its folder beside the desk, its client id
+BESIDE, CONFORMANCE = (
+    "conformance",
+    ("223", "232"),
+)  #: its folder; its client ids, London's, the US's
 BEGUN, CLEAN, DIFFERS = "begun", "clean", "differs"  #: a check's result, as the record words it
 NOT_OURS = "not the desk's own"  #: how a finding words an order of anyone else's: the account's
 WORKING = frozenset({"MKT", "LMT"})  #: the kinds of own order that wait for a fill, not a stop
@@ -85,7 +88,11 @@ def differences(
     stops_by_side = _by_side(ours, listings, door)
     stopped = {name for name, _ in stops_by_side}
     waiting = _waiting(told.unsettled, stops_by_side, held)
-    kept = {s: n + waiting.get(s, 0) for s, n in held.items() if s not in settling or s in stopped}
+    kept = {  # a short line has no sell stop to name: its holding was compared signed above
+        s: n + waiting.get(s, 0)
+        for s, n in held.items()
+        if n > 0 and (s not in settling or s in stopped)
+    }
     stops = paper.named(kept, stops_by_side, "the desk's own stop resting at the broker is for")
     idle = (
         _order(o, "the desk's own, and no stop the broker is holding")
@@ -172,7 +179,7 @@ def _by_side(
 
 def _its_stop(o: Resting, beside: Mapping[str, int]) -> bool:
     """A sell stop of the conformance desk's, for no more than its ledger holds of the line."""
-    stop = (o.client, o.action, o.kind) == (CONFORMANCE, "SELL", "STP")
+    stop = (o.action, o.kind) == ("SELL", "STP") and o.client in CONFORMANCE
     return stop and o.shares <= beside.get(o.symbol, 0)
 
 
@@ -229,8 +236,8 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     _keep(root, (*checks(root), begun))
     listings = listing.kept(root, now, TRADED, door)
     theirs = book.positions(root.parent / BESIDE) if door.client == paper.DESK else {}
-    held = book.positions(root)
-    settling = frozenset(held) if str(door.client) == CONFORMANCE else frozenset()
+    held = {**book.positions(root), **{s: n for s, n in book.summed(root).items() if n < 0}}
+    settling = frozenset(held) if str(door.client) in CONFORMANCE else frozenset()
     account = paper.read(door)
     found = differences(account, listings, held, TRADED, door, theirs, settling, book.owners(root))
     record = checks(root)

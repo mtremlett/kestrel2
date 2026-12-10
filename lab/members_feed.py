@@ -1,27 +1,24 @@
-"""members_feed - THE FTSE REVIEWS READ IN: a quarterly review's announced joiners and leavers
-(FTSE Russell's text) and the members of a Wikipedia list page in the revision either side of
-it (the MediaWiki API's JSON), handed to `members.reconcile`, which names every disagreement.
+"""members_feed - THE FTSE PAGES READ IN: the members of a Wikipedia list page in a revision
+(the MediaWiki API's JSON).
 
-Announcement text: a line `Joiners: A, B` and a line `Leavers: C`, tickers as the page writes
-them. Page text: the wikitext table `constituents` (or the first table), rows split on `|-`, the
+Page text: the wikitext table `constituents` (or the first table), rows split on `|-`, the
 ticker the second cell of each row, one line (`|Co|| EPIC || Sector`) or one cell a line. Nothing
 here dials out except `fetch`, one fixed public address family; parsing takes text, so every
 test runs on committed fixtures. The shape of the live answers is read once from the first
 real fetch; a shape that differs raises, never guesses. First real fetch, 23 Nov 2026: the pages
 "FTSE 100 Index" and "FTSE 250 Index" read through `revision_url` give 100 and 250 tickers at
 2025-03-25, 2026-06-01 and 2026-09-22; FTSE Russell's own site offers no stable machine-readable
-announcement, so `announced` still reads text handed to it."""
+announcement, so no announcement is read."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from lab import members, universe
-from lab.members import Change
+from lab import universe
 
 API = "https://en.wikipedia.org/w/api.php"  #: keyless, public
 
@@ -58,32 +55,6 @@ def page_members(answer: str) -> frozenset[str]:
         if len(cells) >= 2 and not cells[0].startswith("!"):
             tickers.add(cells[1])
     return frozenset(tickers)
-
-
-def announced(day: date, text: str) -> tuple[Change, ...]:
-    """The joiners and leavers an announcement names, from day."""
-    made: list[Change] = []
-    for line in text.splitlines():
-        head, _, names = line.partition(":")
-        if head.strip() in ("Joiners", "Leavers"):
-            joined = head.strip() == "Joiners"
-            made += [Change(day, n.strip(), joined) for n in names.split(",") if n.strip()]
-    return tuple(made)
-
-
-def review(day: date, text: str, before: str, after: str) -> tuple[Change, ...]:
-    """One review's changes, the announcement joined to the page's two revisions; a
-    `members.Disagreement` where they differ."""
-    return members.reconcile(day, announced(day, text), page_members(before), page_members(after))
-
-
-def fetch_review(
-    page: str, day: date, text: str, get: Callable[[str], str] = fetch
-) -> tuple[Change, ...]:
-    """One review read from the page's last revision the day before and on day; `get` is
-    `fetch`, or a fixture's answer in tests."""
-    before = get(revision_url(page, day - timedelta(days=1)))
-    return review(day, text, before, get(revision_url(page, day)))
 
 
 PAGES = ("FTSE 100 Index", "FTSE 250 Index")

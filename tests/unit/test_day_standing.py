@@ -236,8 +236,8 @@ def test_currency_and_interest_are_read_back_unchanged_and_older_files_still_rea
     both = replace(_rec(TUE, 7), currency=Decimal("1.50"), interest=Decimal("0.25"))
     _keep(tmp_path, kept, both)
     assert day.records(tmp_path) == (kept, both)
-    old = [*day.HEADER[:11], *day.HEADER[17:]]  #: the header written before FX, by place
-    rows: list[Sequence[object]] = [old, [*day._row(kept)[:11], *day._row(kept)[17:]]]
+    fx, row = len(day_parts.MONEY) - len(day_parts.FX), day._row(kept)  #: written before FX
+    rows: list[Sequence[object]] = [day_parts.BEFORE_FX, [*row[:fx], *row[day_parts.HALTS_AT :]]]
     book._write(tmp_path / day.RECORDS, rows)
     assert day.records(tmp_path) == (kept,)
 
@@ -614,6 +614,19 @@ def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
     return asked
 
 
+def _watch_stub(*_: Any, door: Any, **__: Any) -> watch.Look:
+    """The crash watch's look: opens the broker's door, as the real one does, answers a Look."""
+    door()
+    return watch.Look(at=datetime(2025, 11, 9, 15, tzinfo=UTC), falls=(), unread={})
+
+
+def test_the_watch_stub_is_a_real_look() -> None:
+    """A step that names the unsent messages reads them off the look: the stub's value is a Look."""
+    seen = _watch_stub(door=Mock())
+    assert isinstance(seen, watch.Look)
+    assert seen.unsent == {}
+
+
 def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -651,7 +664,7 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     assert zoox in keeper.saved.call_args.kwargs.get("lines", ())  # type: ignore[attr-defined]
     listed = _listings_asked(monkeypatch)
     monkeypatch.setattr(gateway, "known", lambda *_, **__: running.UNASKED)  # no round is owed
-    monkeypatch.setattr(watch, "look", lambda *_, door, **__: door())
+    monkeypatch.setattr(watch, "look", _watch_stub)
     monkeypatch.setattr(running, "_say", lambda *_: None)
     running.step(desk, sunday)  # the crash watch's broker
     history.priced(tmp_path / "history", sunday, {}, paper.Door(history.CLIENT))  # the bar pulls

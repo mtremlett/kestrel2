@@ -128,6 +128,20 @@ class _OnPaper:
         """The rule the ladder judged, as its own line names it."""
         return str((self.ladder.get("cell") or [""])[0])
 
+    def __post_init__(self) -> None:
+        """Refused unless the ladder ran every rung it asks and judged at the register's count."""
+        unrun = self.ladder.get("unrun")
+        if not isinstance(unrun, Mapping):
+            raise ValueError(f"{self.rule} has not passed the ladder: no rungs unrun said")
+        if unrun:
+            raise ValueError(f"{self.rule} has not passed the ladder: unrun {unrun}")
+        judged = self.ladder.get("trials")
+        if not isinstance(judged, int) or self.register < 1 or judged < self.register:
+            raise ValueError(
+                f"{self.rule} was judged against {judged} trials, its set's register "
+                f"{self.register}: its luck test is owed at the full count"
+            )
+
 
 @dataclass(frozen=True)
 class Candidate(_OnPaper):
@@ -142,17 +156,7 @@ class Candidate(_OnPaper):
         if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
         _basket(self.strategy, self.ladder)
-        unrun = self.ladder.get("unrun")
-        if not isinstance(unrun, Mapping):
-            raise ValueError(f"{self.strategy} has not passed the ladder: no rungs unrun said")
-        if unrun:
-            raise ValueError(f"{self.strategy} has not passed the ladder: unrun {unrun}")
-        judged = self.ladder.get("trials")
-        if not isinstance(judged, int) or self.register < 1 or judged < self.register:
-            raise ValueError(
-                f"{self.strategy} was judged against {judged} trials, its set's register "
-                f"{self.register}: its luck test is owed at the full count"
-            )
+        super().__post_init__()
         rungs, said = self.ladder.get("rungs", {}), self.ladder.get("answer")
         graded = {name: _graded(rungs.get(name, [""])[0]) for name in READ}
         answers = {name: said for name, said in graded.items() if said is not None}
@@ -217,7 +221,7 @@ def _graded(name: object) -> Answer | None:
 @dataclass(frozen=True)
 class Incubating(_OnPaper):
     """A rule on paper at incubation's small size: its pooled basket's line of the ladder saying
-    INCUBATE, and its kill condition first. Never a candidate: the ladder did not pass it."""
+    INCUBATE, every rung run, and its kill condition first. Never a candidate: it did not pass."""
 
     @property
     def strategy(self) -> str:
@@ -233,12 +237,7 @@ class Incubating(_OnPaper):
                 f"{self.rule}: {said} on {cell[1:3]} is not the ladder's {INCUBATE} on its "
                 "pooled basket"
             )
-        judged = self.ladder.get("trials")
-        if not isinstance(judged, int) or self.register < 1 or judged < self.register:
-            raise ValueError(
-                f"{self.rule} was judged against {judged} trials, its set's register "
-                f"{self.register}: its luck test is owed at the full count"
-            )
+        super().__post_init__()
 
 
 @dataclass(frozen=True)

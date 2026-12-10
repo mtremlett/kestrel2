@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
 from desk import messenger
 from desk.messenger import Post
+from desk.messenger_parts import SMTP
 from desk.supervisor import Held, _only
 
 WATCHER_NOTE = (
@@ -40,6 +41,18 @@ def running(root: Path) -> bool:
         return True
 
 
+def _noted(note: Path) -> datetime:
+    """The UTC moment a note holds; a note that is not one is a ValueError naming its path."""
+    text = note.read_text()  # bounded: one timestamp
+    try:
+        since = datetime.fromisoformat(text)
+    except ValueError as err:
+        raise ValueError(f"{note} holds {text!r}, no UTC moment: {err}") from err
+    if since.utcoffset() != timedelta(0):
+        raise ValueError(f"{note} holds {text!r}, no UTC moment: it has no zone")
+    return since
+
+
 def watched(root: Path, now: datetime, say: Callable[[str, str], object]) -> bool:
     """ONE LOOK. Given back: whether the supervisor is gone longer than a restart takes, in
     which case it is told (the hour is the message's name). A supervisor found running clears
@@ -52,7 +65,7 @@ def watched(root: Path, now: datetime, say: Callable[[str, str], object]) -> boo
         return False
     if not note.exists():
         note.write_text(now.isoformat())
-    since = datetime.fromisoformat(note.read_text())  # bounded: one timestamp
+    since = _noted(note)
     if now - since < RESTART_GRACE:
         return False
     say(f"supervisor {now:%Y-%m-%d %H}", GONE_TOLD.format(since))
@@ -68,11 +81,21 @@ def look(root: Path, now: datetime, post: Post) -> bool:
     return gone
 
 
+def doors(env: Mapping[str, str], root: Path, now: datetime) -> Post:
+    """HIS PHONE, and (paper-email-door-one-rule) behind it the email door whenever any SMTP_
+    setting is set, as the desk's own step does; Telegram alone when none is."""
+    post = messenger.telegram(env)
+    if not any(env.get(name, "").strip() for name in SMTP):
+        return post
+    return messenger.with_mail(root, now, post, messenger.smtp(env))
+
+
 def main(argv: Sequence[str], clock: Clock = _now) -> int:
     """THE COMMAND LINE (WATCHER_USAGE): one look; 1 when the supervisor is gone and he is told."""
     match argv:
         case [root]:
-            return int(look(Path(root), clock(), messenger.telegram(os.environ)))
+            now = clock()
+            return int(look(Path(root), now, doors(os.environ, Path(root), now)))
         case _:
             raise SystemExit(WATCHER_USAGE)
 

@@ -412,6 +412,12 @@ def register(path: Path, lines: Iterable[Line]) -> tuple[str, list[str]]:
     return ", ".join(f"{name} {n}" for name, n in sorted(counts.items())), replaced
 
 
+def registered(home: Path) -> str:
+    """The register command's line, over every polled line (traded, watched, studied)."""
+    counts, replaced = register(home / keeper.HOT, POLLED_LINES)
+    return f"sources: {counts}; replaced: {'; '.join(replaced) or 'none'}"
+
+
 def against_record(path: Path, line: Line, record: Bar) -> list[str]:
     """Red when the store's close for the broker's bar day differs from the broker's close (the
     price of record) by more than the sources' agreement (store.AGREE),
@@ -761,8 +767,7 @@ if __name__ == "__main__":
         sys.stdout.write(announce(said, told))
         sys.exit(0 if ok else 1)
     if sys.argv[1:] == ["register"]:
-        counts, replaced = register(home / keeper.HOT, LINES)
-        sys.stdout.write(f"sources: {counts}; replaced: {'; '.join(replaced) or 'none'}\n")
+        sys.stdout.write(registered(home) + "\n")
         sys.exit(0)
     if sys.argv[1:] == ["record"]:
         said = record_run(home, backfill._broker(home, now), now)

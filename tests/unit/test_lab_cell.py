@@ -275,6 +275,22 @@ def test_the_code_version_is_every_desk_and_lab_module_the_cell_reaches(tmp_path
         reached = cell.code_version(tmp_path)
 
 
+def test_a_changed_pinned_dependency_changes_the_code_version(tmp_path: Path) -> None:
+    _tree(tmp_path, {"lab/__init__.py": "", "lab/cell.py": "", "requirements.txt": "numpy==1.0"})
+    before = cell.code_version(tmp_path)
+    _tree(tmp_path, {"requirements.txt": "numpy==2.0"})
+    assert cell.code_version(tmp_path) != before
+
+
+def test_another_python_changes_the_code_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _tree(tmp_path, {"lab/__init__.py": "", "lab/cell.py": ""})
+    before = cell.code_version(tmp_path)
+    monkeypatch.setattr("sys.version", "9.99.0 (another)")
+    assert cell.code_version(tmp_path) != before
+
+
 def test_the_code_version_reaches_the_strategies() -> None:
     reached = cell.reached(cell.ROOT)
     assert {"lab/__init__.py", "lab/cell.py", "desk/strategy.py", "desk/store.py"} <= set(reached)

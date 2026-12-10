@@ -73,7 +73,10 @@ def moved(listed: Listing, held: Decimal, stops: Sequence[Resting], level: Decim
     exactly one stop resting, or none held, is an error: there is nothing to move."""
     rests = [o for o in stops if o.state in reports.HELD and o.level is not None]
     if len(rests) != 1 or len(stops) != 1 or held <= 0:
-        raise ValueError(f"{listed.line.symbol}: {len(stops)} stops and {held} shares, none moved")
+        why = f"{len(stops)} stops and {held} shares, none moved"
+        if len(stops) == 1 and held > 0:
+            why += f": {stops[0].ref} is {stops[0].state}, not resting"
+        raise ValueError(f"{listed.line.symbol}: {why}")
     return Stop(held, listed.floor(level), rests[0].ref)
 
 

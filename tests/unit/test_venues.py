@@ -222,3 +222,11 @@ def test_the_fed_and_boe_decision_days_are_known_from_2019() -> None:
             days = (date(year, 1, 1) + timedelta(n) for n in range(365 + (year % 4 == 0)))
             held = [day for day in days if venues.BANKS[venue] in venues.events(venue, day)]
             assert len(held) == 8, (venue, year)
+
+
+def test_every_traded_venue_has_its_spoken_name() -> None:
+    """Each venue the calendar knows is named once, here, for every message."""
+    from desk import running_notes
+
+    assert set(venues.SPOKEN) == set(venues.CALENDAR_YEARS) == set(running_notes.VENUES)
+    assert venues.SPOKEN == {"LSE": "London", "US": "New York"}

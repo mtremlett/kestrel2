@@ -143,6 +143,21 @@ def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: P
     assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
 
 
+def test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already(
+    tmp_path: Path,
+) -> None:
+    desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    held, close = {"VUAG": 3}, Decimal(40)  # the desk's 3 VUAG, the zoo's none: as the daily zoo
+    buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
+    zoo = bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", close, held)
+    assert isinstance(zoo, Order), zoo  # bought beside the desk's shares (one: _rule_round)
+    mine = bar_rounds._order(desk, desk.room, buy, YARDSTICK, "1-flip-VUAG-0805B", close, held)
+    assert isinstance(mine, str) and "held already" in mine  # the desk's own: the whole book
+    book._record(tmp_path, [Fill("z.1", "1-zoo_flip-VUAG-0800B", "VUAG", 1, close, MON.date())])
+    again = bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", close, held)
+    assert isinstance(again, str) and "held already" in again  # the zoo's own share: refused
+
+
 def test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles(tmp_path: Path) -> None:
     desk, at, D40 = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open, Decimal(40)
     candles = [
@@ -199,8 +214,9 @@ def test_a_dear_zoo_buy_is_judged_by_the_zoo_day_and_its_total_never_passes_the_
     assert words == ["over the zoo's pounds"] and not sent.called
 
 
-def test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_rest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("cap", [6, paper.MAX_ORDERS])
+def test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cap: int
 ) -> None:
     desk, at = replace(_desk(tmp_path)[0], zoo=True), venues.hours("LSE", MON.date()).open
     lines = tuple(replace(YARDSTICK, symbol=f"Z{i}") for i in range(20))
@@ -226,7 +242,8 @@ def test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_
             return object() if order_id in placed else None
 
     monkeypatch.setattr(book, "send", fake)
-    for want in (paper.MAX_ORDERS, 2 * paper.MAX_ORDERS, 20):
+    monkeypatch.setattr(paper, "MAX_ORDERS", cap)
+    for want in [*range(cap, 20, cap), 20]:  # the cap each round, then the rest
         bar_rounds._intraday(desk, Broker(), "LSE", at, [])  # type: ignore[arg-type]
         assert len(placed) == want and len(set(placed)) == want  # the rest wait, none twice
 

@@ -39,23 +39,25 @@ class Variant:
     spec: Spec  #: the row with these settings, named by them
 
 
+def _variant(spec: Spec, setting: tuple[int | Decimal, ...]) -> Variant:
+    """The row with one setting of its ranges, in their order, named by it."""
+    params = {place: dict(spec.params[place]) for place in PLACES}
+    for (places, param), value in zip(spec.ranges, setting, strict=True):
+        for place in places.split("+"):  # a shared setting moves in every place it is
+            params[place][param] = value
+    label = ",".join(
+        f"{place}.{param}={v}" for (place, param), v in zip(spec.ranges, setting, strict=True)
+    )
+    frozen = MappingProxyType({place: MappingProxyType(p) for place, p in params.items()})
+    named = f"{spec.name}[{label}]"  # a variant is tried as written: no ranges of its own
+    return Variant(setting, replace(spec, name=named, params=frozen, ranges={}, order=()))
+
+
 def variants(spec: Spec) -> tuple[Variant, ...]:
     """Every combination of the row's ranges as a spec of its own; a row without is refused."""
     if not spec.ranges:
         raise ValueError(f"spec {spec.name}: no ranges, so no variants")
-    made = []
-    for setting in filter(spec.ordered, product(*spec.ranges.values())):
-        params = {place: dict(spec.params[place]) for place in PLACES}
-        for (places, param), value in zip(spec.ranges, setting, strict=True):
-            for place in places.split("+"):  # a shared setting moves in every place it is
-                params[place][param] = value
-        label = ",".join(
-            f"{place}.{param}={v}" for (place, param), v in zip(spec.ranges, setting, strict=True)
-        )
-        frozen = MappingProxyType({place: MappingProxyType(p) for place, p in params.items()})
-        named = f"{spec.name}[{label}]"  # a variant is tried as written: no ranges of its own
-        made.append(Variant(setting, replace(spec, name=named, params=frozen, ranges={}, order=())))
-    return tuple(made)
+    return tuple(_variant(spec, s) for s in filter(spec.ordered, product(*spec.ranges.values())))
 
 
 def family(book: Mapping[str, Spec]) -> tuple[Variant, ...]:
@@ -65,12 +67,20 @@ def family(book: Mapping[str, Spec]) -> tuple[Variant, ...]:
 
 def find(specs: Mapping[str, Spec], name: str) -> Spec:
     """The variant of that name made again from its row, so a cell named by it can be run; a
-    name no row's ranges make is refused."""
-    row = specs.get(name.rpartition("[")[0])
-    made = {v.spec.name: v.spec for v in variants(row)} if row and row.ranges else {}
-    if name not in made:
-        raise ValueError(f"no variant is called {name!r}")
-    return made[name]
+    name no row's ranges make is refused. Its settings are read from the name, so asking costs
+    the same whatever the row's variant count (rungs-fast-peak-bounded: building all 1,000 of a
+    row to find one raised a cell's peak twentyfold)."""
+    base, _, label = name.rpartition("[")
+    row, said = specs.get(base), label.removesuffix("]").split(",")
+    if row and row.ranges and name.endswith("]") and len(said) == len(row.ranges):
+        written = [
+            {f"{places}.{param}={v}": v for v in values}.get(part)
+            for ((places, param), values), part in zip(row.ranges.items(), said, strict=True)
+        ]
+        setting = tuple(v for v in written if v is not None)
+        if len(setting) == len(said) and row.ordered(setting):
+            return _variant(row, setting).spec
+    raise ValueError(f"no variant is called {name!r}")
 
 
 def rule(specs: Mapping[str, Spec], name: str) -> type[Rule]:
