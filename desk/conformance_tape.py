@@ -24,6 +24,7 @@ RUNS_HOME = "conformance"  #: its records' folder, beside the desk's (command.RO
 MARKETS = {"london": "LSE", "us": "US"}  #: the command's word for each venue
 MARKET_NAMES = {"london": "UK", "us": "US"}  #: each market, as his message names it
 NOTHING, BARRED = "CONFORMANCE {}: nothing done, {}.", "CONFORMANCE {} NOT BEGUN, nothing sent: "
+NOT_MADE = " FAULT: no run was made."  #: ends a NOTHING line for a run it could not make
 RUN_STOPPED = "CONFORMANCE {} FAULT, the run stopped: "  #: a run ended by an error: its ledger row
 FAULT_MARKS = (" Its fault: ", "nothing sent: ", "FIRST-LIGHT FAULT: ", "the run stopped: ")
 EVERY = timedelta(minutes=15)  #: the runner's round of each soak (its daily.py: every=900)
@@ -131,7 +132,8 @@ def _fault(said: str) -> str:
 
 def streaks(root: Path) -> dict[str, Streak]:
     """THE ONE FUNCTION: each market's clean runs in a row, its newest run begun and its newest
-    fault, from the soak ledger. A round that did nothing (NOTHING) is neither; every other row
+    fault, from the soak ledger. A round that did nothing for a ruled reason (NOTHING) is
+    neither; every other row
     that is not a run done clean is a fault, and the count starts again."""
     path, kept = root / LEDGER, {m: Streak(0, None, None) for m in MARKETS}
     if not path.exists():
@@ -144,7 +146,7 @@ def streaks(root: Path) -> dict[str, Streak]:
 
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     """A market's streak after one more round of the ledger."""
-    if said.startswith(NOTHING.format(market, "")[:-3]):
+    if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
         return was
     done = " steps done on " in said
     if done and not any(word in said for word in ("FAILED", "FAULT")):
