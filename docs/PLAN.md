@@ -687,7 +687,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
       finished 20 minutes ago is still set aside. Model: haiku.
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
-- [ ] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
+- [x] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
       job-keeper-2026-12-11-0806: from 08:04 every LSE round kept 0 of 13 lines, each "no IBKR real-time data on paper for VUAG:
       bars.<locals>.talk waited 30 s at each step: timed out"; data-hover RED from 08:07. Measured 08:27-08:31 from a fresh client:
       the gateway named eufarm and euhmds OK, and every history question took 30.2 s whatever its size, 10 minutes, 30 minutes or two
