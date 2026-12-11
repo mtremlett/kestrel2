@@ -1529,6 +1529,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       gap and fails. Gate, written first: a world whose every gap night finds no resting stop ends red naming the owed gap; one
       with a stop on its second night lives it and is green. Model: sonnet.
       {id: money-gap-owed-named; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, desk/simcity_census.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails}
+- [ ] **Every share the fills sold is closed by a round trip, in every SimCity world**
+      (red record: job-deep-2026-12-11, SIMCITY RED, "the round trips close every share the fills sold" broken in world 6;
+      his-2026-12-11 "fix in code, in gates ... so we do not forget"): `book_fills.round_trips` leaves out some sold shares
+      in one seeded world, so a sale is told with no round trip and its profit is missing from the trade list. Root: found from
+      world 6 of the deep (its seed), fixed where the trips are made. Gate, written first: world 6's fills, replayed into the
+      book, give round trips whose sold shares equal the fills' sold shares. Model: sonnet.
+      {id: money-round-trips-close-every-sale; outcome: fl; evidence: job-deep-2026-12-11; files: desk/book_fills.py, tests/unit/test_book_invariants.py; check: tests/unit/test_book_invariants.py::test_the_round_trips_close_every_share_the_fills_sold_in_simcity_world_six}
 - [ ] **SimCity plays a link break after a part fill, for every link message, and keeps its four promises** (red record:
       pattern 23, 20 Nov 08:27, 195 ISF working at the broker with no record in the book; R-RUNNER-392's matrix, 13 of 325 cells
       built, none at 'after a part fill'; root-blocker row 17 (notes register); his Fri 11 Dec 11:47): the moments live faults
@@ -2194,6 +2201,13 @@ his PC with the desk's own client id (222), never 4001.
       route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
       False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
+- [ ] **A rehearsal step whose gateway read times out is named, and the next step still runs**
+      (red record: job-deep-2026-12-11, SIMCITY RED four nights running, 8-11 Dec: this promise broken in 19-20 of 20 worlds;
+      his-2026-12-11 "fix in code, in gates ... so we do not forget"): `command._live` no longer names a step that raised
+      TimeoutError and runs the next; SimCity's `slow_step` (desk/simcity_incidents.py) sees it ended. Root: the rehearsal's
+      loop treats a step's TimeoutError as the failed step's finding again, whatever named fault type now wraps it. Gate,
+      written first: a two-step rehearsal whose first step times out names that step and runs the second. Model: sonnet.
+      {id: paper-rehearsal-timeout-step-runs-on; outcome: fl; evidence: job-deep-2026-12-11; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs}
 - [ ] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
       record: Thu 10 Dec 16:14, IBKR's link news ended conformance-london and conformance-us in the same second as desk-day, so
       every later step of both runs went unproven; pattern 23, the broker fault matrix's first row; his Fri 11 Dec conformance

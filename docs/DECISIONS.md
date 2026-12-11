@@ -1022,19 +1022,12 @@ misses told at once even at night, and its return held for the morning.
 **Why.** Four drains this evening each idled lanes for up to 45 minutes while the last
 sessions finished: the opposite of the pace he asked for.
 
-**How.** Each session now writes its output to a file, not to the runner, and each slot keeps
-a record of its session on disk (process, output, work, branch, phase). `restart.cmd` (or
-`runner.py restart`) ends the runner once no merge, push or launch is half done, without
-touching a session; the next runner adopts each recorded slot and lands its pull request as usual.
-A stop still ends every session.
-
-**Driven.** 15 stand-in cases and a blind review (eleven faults, all fixed); live at 21:30 a
-restart took 11 seconds and adopted five slots, starting nothing twice.
+**How.** A restart ends the runner once nothing is half done; the next runner adopts each
+recorded session and lands its pull request. Driven: 15 cases and a blind review.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
-option, gives it to the lane's next session to act on and record, restarts the lane, and
-sends him one line saying what was chosen and why. Going live, credentials and spending
+option, restarts the lane and tells him in one line why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
 Driven: 11 cases.
 
@@ -3887,4 +3880,8 @@ Check: drive: drive_restart
 
 ## 2026-12-11 — The ladder judged faster: a first-rung FAIL ends a cell; a cell keyed by its rungs
 His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — SimCity's two broken promises carded, so a red night is not forgotten
+His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, max_open_plan_boxes 29 -> 31.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
