@@ -62,6 +62,7 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
+    SKIPPED,
     Unpriced,
     known,
 )
@@ -243,7 +244,9 @@ def _noted(
             beside.update(pretend(run, at, not stopped, bought, sold, frozenset(none)))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
-        broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only
+        broken = any(
+            row[2].startswith((FAILED, UNTRIED, SKIPPED)) for row in rows[1:]
+        )  #: compared only
         same = action(real, "") == action(beside.get(step, ""), "")
         if not (broken or same or step == WHOLE):
             differ.append(step)
@@ -293,7 +296,9 @@ def _told(
 ) -> str:
     """The run's one line: steps done, its soak's seed, what failed, the account's state and the
     first fault in its own words (the broker's, where it spoke)."""
-    state = NOT_AS_FOUND if rows[-2][2].startswith(FAILED) else AS_FOUND  #: the last step's row
+    state = (
+        NOT_AS_FOUND if rows[-2][2].startswith((FAILED, SKIPPED)) else AS_FOUND
+    )  #: the last step's row
     said = DONE.format(*counts) + SEEDED.format(seed) * (seed is not None)
     first = next((row[2] for row in rows[1:] for f in failed[:1] if f.startswith(row[1])), "")
     return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
