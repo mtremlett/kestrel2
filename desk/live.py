@@ -8,6 +8,7 @@ so, never filled from anywhere else."""
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -40,6 +41,8 @@ PACING = (
     3.0  #: seconds between asks: 20 lines a round, 40 asks in ten minutes, inside the limit of 60
 )
 HEAL = 24  #: bars asked, two hours: a round missed heals at the next
+#: the gateway's word that a history farm is down: its code (2103, 2105) and the farm named
+FARM_DOWN = re.compile(r"says (?P<code>210[35]):.*?(?P<farm>\b[a-z]+hmds\b)")
 BAR = timedelta(minutes=5)
 MINUTE = timedelta(minutes=1)
 Newest = Callable[[Line, str, str, int, paper.Door], tuple[Five, ...]]
@@ -59,10 +62,12 @@ def ibkr(
     wait: Wait = time.sleep,
     newest: Newest = paper.newest,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
+    history: Newest | None = None,
 ) -> Callable[[Line, datetime], tuple[Five, ...]]:
     """The question of a line's ended bars at a moment, in the line's own currency. The broker's
-    listings are read once, from the desk's kept ones in home. Its words are the refusal when the
-    broker gives no bar: no real-time data on paper is said, never replaced."""
+    listings are read once, from the desk's kept ones in home. A line the answer leaves silent is
+    asked once for IBKR's history bar (`history`, else the same question), returned as `History`;
+    one whose farm the gateway reports down is a `Gap`; else the refusal says no real-time data."""
     free: queue.LifoQueue[paper.Door] = queue.LifoQueue()  # a lone asker keeps CLIENT
     for client in reversed(ROUND_CLIENTS):
         free.put(paper.Door(client))
@@ -74,17 +79,11 @@ def ibkr(
             free.get()
         )  # at most SIDE_BY_SIDE asks run at once (`keeper_live.together`), so one is always free
         try:
-            got = newest(line, one.contract, one.exchange, HEAL, mine)
-        except (OSError, ValueError) as fault:
-            raise ValueError(
-                f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-            ) from fault
+            got = _answered(line, one, mine, newest, history or newest)
         finally:
             free.put(mine)
-        if not got:
-            raise ValueError(f"no IBKR real-time data on paper for {line.symbol}: no bars")
         scale = one.magnifier
-        return tuple(
+        out = tuple(
             replace(
                 b,
                 open=b.open / scale,
@@ -97,8 +96,40 @@ def ibkr(
             and (session := venues.open_at(line.venue, b.start))
             and b.start < session.close
         )
+        return History(out) if isinstance(got, History) else out
 
     return ask
+
+
+class History(tuple[Five, ...]):
+    """Bars that are IBKR's history bar of the five minutes, asked after the line's first answer
+    was silent: marked, so the round says so."""
+
+
+class Gap(ValueError):
+    """The gateway reports the line's history farm down: a named gap, with the farm and its code,
+    for the backfill's ranked sources to fill; no bar is written."""
+
+
+def _answered(
+    line: Line, one: listing.Listing, mine: paper.Door, newest: Newest, history: Newest
+) -> tuple[Five, ...]:
+    """A line's bars as the broker gives them; if silent, its history bar asked once, and marked."""
+    words = f"no IBKR real-time data on paper for {line.symbol}"
+    try:
+        if got := newest(line, one.contract, one.exchange, HEAL, mine):
+            return got
+        fault: Exception = ValueError("no bars")
+    except (OSError, ValueError) as err:
+        fault = err
+    if down := FARM_DOWN.search(str(fault)):
+        raise Gap(f"{words}: gap, {down['farm']} reports {down['code']} (down)") from fault
+    try:
+        if got := history(line, one.contract, one.exchange, HEAL, mine):
+            return History(got)
+    except (OSError, ValueError) as err:
+        raise ValueError(f"{words}: {fault}; history: {err}") from err
+    raise ValueError(f"{words}: {fault}")
 
 
 def _door(
