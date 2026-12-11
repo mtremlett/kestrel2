@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import BinaryIO, TypeVar
+from typing import BinaryIO, Generic, TypeVar
 
 from desk import book
 from desk.bars import Five
@@ -336,13 +336,27 @@ def _drain(link: socket.socket) -> None:
             return
 
 
+@dataclass(frozen=True)
+class Slow(Generic[T]):
+    """A conversation the gateway answers slowly (a bars question): its talk, and how long `dial`
+    waits at each step of it. Any other talk waits SECONDS."""
+
+    talk: Callable[[BinaryIO, Send], T]
+    seconds: float = HISTORY_SECONDS
+
+    def __call__(self, wire: BinaryIO, send: Send) -> T:
+        """Hold the talk."""
+        return self.talk(wire, send)
+
+
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
     knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
-    seconds = SECONDS if seconds is None else seconds
+    if seconds is None:
+        seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     with (
         socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
@@ -360,7 +374,7 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError) as dropped:
             raise Disconnected(f"the link dropped mid-conversation: {dropped!r}") from dropped
         except TimeoutError as silent:
-            name = getattr(talk, "__qualname__", repr(talk))
+            name = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
 
 
@@ -431,7 +445,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(talk, HISTORY_SECONDS)
+    return dial(Slow(talk))
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
