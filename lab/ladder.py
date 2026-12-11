@@ -242,8 +242,8 @@ def _one(
 
 def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     """The command: the set run, then each rung any cell FAULTed on said on its own line with its
-    share and reason; 1, and NOT PUBLISHED said, when over 1% of its cells FAULTed (L20) or the
-    set's known answer is not reproduced from its bars (`ladder_table.known`).
+    share and reason; 1, and NOT PUBLISHED said, when over 1% of its pass's planned cells FAULTed
+    (L20, never an old kept cell) or the known answer is not reproduced (`ladder_table.known`).
     Its file is its `plan` in `ladder_sets.SETS`; a set with none (its table is all) is unread."""
     from lab import ladder_sets
 
@@ -254,7 +254,10 @@ def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
         return code
     kept = Kept(Path(env["KESTREL2_DATA"]) / FOLDER / f"{plan.stem}.jsonl")
     kept.compact()  #: once the set is judged, never while a run holds the file
-    said, shown = faults(kept.rows())
+    plans = kept.path.with_name(f"{plan.stem}.planned.json")
+    run = json.loads(plans.read_text()) if plans.exists() else None  # bounded: one pass's keys
+    mine = None if run is None else {tuple(k) for k in run["keys"]}
+    said, shown = faults(r for r in kept.rows() if mine is None or tuple(r["cell"]) in mine)
     if plan.known:
         from lab import history_bars, ladder_table
 

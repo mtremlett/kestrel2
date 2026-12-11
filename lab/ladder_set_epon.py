@@ -1,9 +1,7 @@
-"""ladder_set_epon - SET EPON (R-RUNNER-81): every rule of every `desk/eponymous_*.py` on every
-line the research store holds but the grid's (`GRID`), each line only over its member days
-(`lab/ladder_survivors.py`), judged by the cell engine of `lab/ladder.py` on the pool, in its own
-register and results file, its table written by `lab/ladder_table.py`, then the weather contest's
-line. `epon` is the set runner every eponymous set shares, its plan named by the set.
-"""
+"""ladder_set_epon - SET EPON (R-RUNNER-81): every `desk/eponymous_*.py` rule on every line
+the store holds but the grid's (`GRID`), each over its member days (`lab/ladder_survivors.py`),
+judged by `lab/ladder.py`'s cell engine on the pool, its table by `lab/ladder_table.py`, then the
+weather contest's line; `epon` is the runner every eponymous set shares."""
 
 from __future__ import annotations
 
@@ -18,6 +16,7 @@ from typing import NamedTuple
 from desk import collector
 from desk.lines import Line
 from lab import (
+    batch,
     cell,
     history_bars,
     ladder,
@@ -42,8 +41,7 @@ GRID = frozenset(universe.RUSSELL)
 
 
 class Store(NamedTuple):
-    """What a set reads of the history database: a maker of each line's bars, the pound per
-    dollar and the lines held."""
+    """What a set reads of the history database: a bars maker, pounds, the lines held."""
 
     make: Callable[[], Bars]
     pounds: dict[date, Decimal]
@@ -87,13 +85,13 @@ def epon(
     return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
 
 
-def planned(home: Path, plan: Plan, began: datetime, cells: int) -> None:
-    """At a run's start, one line beside its results, `<stem>.planned.json`: its run id (the
-    start), the code it judges with (`cell.LOADED`) and its cells planned, so the runner's watch
-    reads cells written against cells planned (rungs-epon-planned-cells)."""
+def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> None:
+    """At a run's start, `<stem>.planned.json` beside the results: run id, code sha, the cells
+    planned and their keys (the watch counts them; the command judges faults on them only)."""
     (folder := home / FOLDER).mkdir(parents=True, exist_ok=True)
-    line = {"run": began.isoformat(), "sha": cell.LOADED, "cells": cells}
-    (folder / f"{plan.stem}.planned.json").write_text(json.dumps(line) + "\n")
+    keys = [batch.row(c) for c in todo]
+    line = {"run": began.isoformat(), "sha": cell.LOADED, "cells": len(keys), "keys": keys}
+    (folder / f"{plan.stem}.planned.json").write_text(json.dumps(line) + chr(10))
 
 
 def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
@@ -110,7 +108,7 @@ def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
         plan: Plan = ladder.FIRST,
     ) -> str:
         ladder_preflight.preflight(todo, make())
-        planned(home, plan, began := now(), len(todo))  #: a refused set writes nothing
+        planned(home, plan, began := now(), todo)  #: a refused set writes nothing
         return ladder_pool.run(home, make, pounds, todo, lambda: began, plan)  #: one run id
 
     return go

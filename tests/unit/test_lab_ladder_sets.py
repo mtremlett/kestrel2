@@ -114,6 +114,33 @@ def test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file(
     assert {ladder.door({"KESTREL2_DATA": str(tmp_path)}, [w]) for w in ("gap", "no")} == {3}
 
 
+def test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Three FAULT rows outside the plan and three FAIL rows inside it end green; one FAULT row
+    inside the plan ends red, naming its rung."""
+
+    def kept(answers: list[str]) -> list[dict[str, object]]:
+        return [
+            {"cell": ["r", f"L{i}"], "rungs": {"folds": [a, "no years"]}}
+            for i, a in enumerate(answers)
+        ]
+
+    folder = tmp_path / "ladder"
+    folder.mkdir()
+    monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
+    planned = [["r", f"L{i}"] for i in range(3, 6)]
+    (folder / "EPON.planned.json").write_text(json.dumps({"cells": 3, "keys": planned}))
+    for answers, code in ((["FAULT"] * 3 + ["FAIL"] * 3, 0), (["FAULT"] * 3 + ["FAULT"] * 3, 1)):
+        rows = "".join(json.dumps(r) + chr(10) for r in kept(answers))
+        (folder / "EPON.jsonl").write_text(rows)
+        monkeypatch.setattr(ladder_table, "known", lambda _: ("", True))
+        assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, []) == code
+        said = capsys.readouterr().out
+        assert ("FAULT: 3 of 3 cells at rung folds" in said) == bool(code)
+    assert "6 of 6" not in said
+
+
 def test_set_lev_holds_inverse_leveraged_lines() -> None:
     def fund(symbol: str, factor: int) -> Line:
         return Line(symbol, "US", "USD", abs(factor), stated=factor, cited=factor, source="page")
