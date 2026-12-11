@@ -65,7 +65,7 @@ def test_a_polled_round_opens_its_own_client_never_the_live_one(
     monkeypatch.setattr(keeper, "polled", lambda *_: "polled")
     now = datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
     keeper.main(tmp_path, now, ["--polled", str(minutes)])
-    assert opened == [live.POLLED_CLIENTS[minutes]] and live.CLIENT not in opened
+    assert opened == list(live.POLLED_CLIENTS[minutes]) and live.CLIENT not in opened
 
 
 HIS_TEN = "AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU".split()
