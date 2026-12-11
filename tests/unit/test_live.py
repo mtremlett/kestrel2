@@ -51,6 +51,33 @@ def test_the_brokers_bars_are_ended_ones_in_pounds_and_its_silence_is_said(
     assert waits == [live.PACING] * 2  # the second ask waited, the first did not
 
 
+def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap(
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def silent(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"real-time {line.symbol}")
+        if line.symbol == "AAA":
+            raise ConnectionError(
+                "the gateway says 2105: HMDS data farm connection is broken:ushmds"
+            )
+        return ()
+
+    def history(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"history {line.symbol}")
+        return (_bar(0, "250"),)
+
+    ask = live.ibkr(
+        tmp_path, lambda _s: None, silent, lambda *_: {"BBB": PENCE, "AAA": PENCE}, history
+    )
+    got = ask(UK, NOW)
+    assert isinstance(got, live.History) and [b.close for b in got] == [Decimal("2.5")]
+    with pytest.raises(live.Gap, match="ushmds reports 2105"):
+        ask(replace(UK, symbol="AAA"), NOW)
+    assert asked == ["real-time BBB", "history BBB", "real-time AAA"]  # a down farm: no bar asked
+
+
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
     tmp_path: Path,
 ) -> None:
@@ -170,7 +197,11 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         return (_bar(0, "250"),)
 
     ask = live.ibkr(
-        tmp_path, lambda _s: None, newest, lambda *_: {ln.symbol: PENCE for ln in lines}
+        tmp_path,
+        lambda _s: None,
+        newest,
+        lambda *_: {ln.symbol: PENCE for ln in lines},
+        lambda *_: (),  # the history farm is as silent for L07, at once
     )
     started = time.monotonic()
     got = keeper_live.together(lines, NOW, ask)
