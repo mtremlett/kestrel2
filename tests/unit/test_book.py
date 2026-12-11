@@ -708,6 +708,29 @@ def test_a_link_lost_while_asking_an_orders_report_ends_that_send_and_the_next_o
     assert _send(tmp_path, broker, "o-2").filled == 10
 
 
+class _BlippingHoldings(Pretend):
+    blip = True
+
+    def holdings(self) -> Any:
+        """The gateway's 2110 on the first read of the account, before o-1 is placed."""
+        if self.blip:
+            self.blip = False
+            raise Disconnected("the gateway says 2110")
+        return super().holdings()
+
+
+def test_a_link_lost_while_reading_the_account_before_the_place_ends_that_send_and_the_next_order_goes(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    broker = _BlippingHoldings(WEEK, {})
+    broker.open(MON)
+    sent = _send(tmp_path, broker)
+    assert (sent.order_id, sent.filled, sent.blocker) == ("o-1", 0, Blocker.BROKER)
+    assert "2110" in str(sent.reason)
+    assert broker.submitted() == () and not (tmp_path / book.GOING).exists()
+    assert _send(tmp_path, broker, "o-2").filled == 10
+
+
 class _Gapping(Pretend):
     def fills(self) -> tuple[Fill, ...]:
         """The broker's fills, and a stop that sold the buy's shares far under its price."""
