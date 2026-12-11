@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import io
 import re
+import socket
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -117,3 +119,41 @@ def test_a_sec_def_farm_broken_before_any_send_ends_no_step(
         paper.converse(again, lambda _: None)
     with pytest.raises(Disconnected, match=code):
         next(parts.told(wire, ("41",), paper.Door(paper.DESK)))
+
+
+def test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault() -> None:
+    """A reset, abort or broken pipe at the door is a broken link; unknown news stays plain."""
+
+    class Link:
+        """A socket that is only a context manager with a file to read."""
+
+        def __enter__(self) -> Link:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def makefile(self, _mode: str) -> io.BytesIO:
+            return io.BytesIO()
+
+        def sendall(self, _data: bytes) -> None:
+            return None
+
+    def talk(error: Exception) -> Callable[[object, object], None]:
+        def go(_wire: object, _send: object) -> None:
+            raise error
+
+        return go
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(socket, "create_connection", lambda *_a, **_k: Link())
+        for dropped in (
+            ConnectionResetError(10054, "reset"),
+            BrokenPipeError(),
+            ConnectionAbortedError(),
+        ):
+            with pytest.raises(Disconnected, match="link dropped"):
+                paper.dial(talk(dropped))
+        with pytest.raises(ConnectionError) as plain:
+            paper.dial(talk(ConnectionError("the gateway says 9999: odd")))
+        assert not isinstance(plain.value, Disconnected)
