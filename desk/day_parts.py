@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
 from desk import book, day_money, halt, venues
 from desk.book_parts import Rows, read_once
@@ -239,14 +240,9 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     kept = records(root)
     old = any(r.own is None and r.zoo is None for r in kept)  #: only these need the trips
     made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
-    iso, this = day.isocalendar()[:2], list[Decimal]()
-    for r in reversed(kept):  #: in day order: the week's are read back from the last
-        if (on := r.day.isocalendar()[:2]) < iso:
-            break
-        this += [_part(r, zoo, made)] if on == iso else []
-    this = this[::-1] or [Decimal(0)]
-    lost = -this[-1]
-    week = sum(this, Decimal(0))
+    this = _week_losses(kept, day, zoo, made)
+    lost = -this[-1].pounds if this else Decimal(0)
+    week = sum((m.pounds for m in this), Decimal(0))
     bought = {
         f.symbol
         for f in fills
@@ -257,7 +253,28 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         max(-week, Decimal(0)),
         len(bought),
         _fall(root, day, kept, zoo, made),
+        this[-1].day if this and lost > 0 else None,
     )
+
+
+class _Made(NamedTuple):
+    """One record's pounds for one side, and the session they were made in."""
+
+    day: date
+    pounds: Decimal
+
+
+def _week_losses(
+    kept: Sequence[Record], day: date, zoo: bool, made: Mapping[date, Decimal]
+) -> list[_Made]:
+    """The pounds each record of day's ISO week made up to day, by their own dates, in day order:
+    the day limit reads the last of them and no other day's, the week limit sums them."""
+    iso = day.isocalendar()[:2]
+    return [
+        _Made(r.day, _part(r, zoo, made))
+        for r in kept
+        if r.day <= day and r.day.isocalendar()[:2] == iso
+    ]
 
 
 def _release(text: str) -> date:
