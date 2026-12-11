@@ -220,3 +220,16 @@ def test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_s
     due, number = keeper_round._due(last, [ai3, sox4, other], NOW)
     assert due == [ai3] and number == keeper_round.TRIES + 1
     assert not list(tmp_path.iterdir())  # asking who is due writes nothing
+
+
+def test_a_line_the_broker_refused_names_ibkrs_own_words_beside_its_archive_bar(
+    tmp_path: Path,
+) -> None:
+    def shut(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
+        return {line: Refused("the broker was not asked: gateway closed") for line in lines}
+
+    words = keeper.keep(
+        tmp_path, NOW, (UK,), _bars, lambda *_: (), lambda: 0.0, series=(), broker=shut
+    )[0]
+    said = "archive (IBKR refused: the broker was not asked: gateway closed): BBB"
+    assert said in words[0], words

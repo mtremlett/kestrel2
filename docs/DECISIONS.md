@@ -1022,24 +1022,14 @@ misses told at once even at night, and its return held for the morning.
 **Why.** Four drains this evening each idled lanes for up to 45 minutes while the last
 sessions finished: the opposite of the pace he asked for.
 
-**How.** Each session now writes its output to a file, not to the runner, and each slot keeps
-a record of its session on disk (process, output, work, branch, phase). `restart.cmd` (or
-`runner.py restart`) ends the runner once no merge, push or launch is half done, without
-touching a session; the next runner holds each recorded slot's claim before any slot takes
-work, waits for the session to end, reads its output, and lands its pull request as usual.
-A session is known by its program file and its start time, so an update between runners,
-or a process number Windows reused, is not mistaken for it. A stop still ends every session.
-A drain is needed only for a change to how sessions are launched.
-
-**Driven.** 15 stand-in cases and a blind review (eleven faults, all fixed); live at 21:30 a
-restart took 11 seconds and adopted five slots, starting nothing twice.
+**How.** A restart ends the runner once nothing is half done; the next runner adopts each
+recorded session and lands its pull request. Driven: 15 cases.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
-option, gives it to the lane's next session to act on and record, restarts the lane, and
-sends him one line saying what was chosen and why. Going live, credentials and spending
+option, restarts the lane and tells him in one line why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
-Sessions follow the same ruling for their own questions. Driven: 11 cases.
+Driven: 11 cases.
 
 ## 2026-11-14 — boxes that wait; requests the runner opens; the desk's jobs; the check's turns
 
@@ -1310,11 +1300,7 @@ the delayed kind; the data lane proves that first, read-only.
 
 ## 2026-11-14 — phase 3 begins: phase 2's scenes all pass
 
-**Found.** At 08:00 on Saturday 14 November, scenes passed 7 of 7: phase 2's goal, the money
-path in simulation, is met. The desk had 5,421 of phase 2's 7,000 lines and was growing about
-320 lines an hour across twelve sessions, so the ceiling would have turned every money, paper
-and data change red within about five hours. The paper lane has worked in phase 3 since his
-ruling of 13 November.
+**Found.** 08:00 Sat 14 Nov, scenes 7 of 7: phase 2's goal is met; desk near its ceiling.
 
 **Decided.** `BUDGET.json` names `3-money-paper`, whose ceilings (9,000 lines of desk code in
 55 files) were agreed before phase 0 began. Its lab ceiling is set to 7,000, not the 1,500
@@ -3887,3 +3873,15 @@ Check: drive: drive_relay
 ## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
+
+## 2026-12-11 — The ladder judged faster: a first-rung FAIL ends a cell; a cell keyed by its rungs
+His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — SimCity's red promises and EPON's one worker carded
+His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 19 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — US conformance stopped by one share: carded
+His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". paper-conformance-own-book-follows-fills; max_open_plan_boxes 23 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls

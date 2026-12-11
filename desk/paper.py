@@ -490,7 +490,10 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(Slow(talk, HISTORY_SECONDS))
+    try:
+        return dial(Slow(talk, HISTORY_SECONDS))
+    except TimeoutError as silent:
+        raise TimeoutError(f"{line.symbol}: no bars answer: {silent}") from silent
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:

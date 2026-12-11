@@ -233,6 +233,20 @@ def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline
     server.close()
 
 
+def test_a_gateway_that_accepts_and_never_answers_ends_the_bars_question_at_its_deadline() -> None:
+    """A gateway that says nothing: the question ends at its deadline, naming the line."""
+    server = socket.create_server(("127.0.0.1", 0))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "SECONDS", 0.3)
+        patch.setattr(paper, "HISTORY_SECONDS", 0.5)
+        began = time.monotonic()
+        with pytest.raises(TimeoutError, match=LINES[0].symbol):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f)
+        assert time.monotonic() - began < 2.0
+    server.close()
+
+
 def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
     link = {"1100", "1101", "1102", "2110", "2157"}
     for code, kind in paper.ANSWERS.items():
