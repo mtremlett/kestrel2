@@ -99,7 +99,7 @@ UNSHUFFLED = (Answer.FAULT, Answer.THIN)  #: a first rung too short of trades to
 #: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
 HARD = ("first", "deflated", "folds", "shuffle")
 SOFT = ("market", "regime", "stress")
-LATER = ("reproduce", "folds", *SOFT, "shuffle", "plateau")
+LATER = ("luck", "deflated", "yearly", "reproduce", "folds", *SOFT, "shuffle", "plateau")
 FIRST_FAILED = "NOT RUN: FIRST FAILED"
 #: The rungs the scorecard reads: SOFT, the declared two-windows rung (graded like the weather
 #: rung, so its DOUBT is a WEAK counted, never nowhere: O314) and a basket's retail rung.

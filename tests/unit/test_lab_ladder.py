@@ -606,5 +606,5 @@ def test_a_cell_that_fails_the_first_rung_runs_no_later_rung(
     )
     assert judged["answer"] == "FAIL" and judged["every"] is False
     assert set(judged["rungs"]) == {"first"}
-    assert set(judged["unrun"]) == {*verdict.SOFT, "reproduce", "folds", "shuffle", "plateau"}
+    assert set(judged["unrun"]) == set(verdict.LATER)
     assert set(judged["unrun"].values()) == {verdict.FIRST_FAILED}
