@@ -443,3 +443,34 @@ def test_nothing_is_sent_without_a_drill_a_clean_day_a_ready_gateway_and_the_sto
     monkeypatch.setattr(paper, "dial", Mock(side_effect=ConnectionRefusedError))
     with pytest.raises(Disconnected, match="port is closed"):  # never received: sent next time
         _paper(ready).place(BUY_IT)
+
+
+def test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker, zid = _paper(_ready(tmp_path)), "20261113-zoo_down-IITU"
+    zoo = str(paper.ZOO_CLIENT)
+    mine = _order("7", "SELL STP", f"{zid}-stop", "PreSubmitted", client=zoo)
+    held = _account([HELD], *mine)
+    flat = _account([_but(FLAT, 14, "5")])
+    sale = replace(SALE, order_id=zid)
+    # the zoo's stop is the zoo's own: its sale cancels it first, and is then sent and filled
+    zold = _but(_but(SOLD, 26, zid), 22, zoo)  # the zoo's own fill
+    sold: list[Said] = [[_but(MINE[1], 2, "Filled")], flat, [DONE, ("102",)], [zold, END], flat]
+    as_zoo = [[_but(m, 9, zoo) if len(m) == 12 else m for m in said] for said in sold]  # its client
+    sent = _gateway(monkeypatch, [], held, [_but(ENDED_7, 9, zoo)], BARE, *as_zoo)
+    assert broker.place(sale).fills[0].quantity == -26
+    assert CANCEL_7 in sent
+    # a stranger's working order on the line still refuses the sale
+    theirs = _order("8", "BUY MKT", "x", "Submitted", client="31")
+    _gateway(monkeypatch, [], _account([HELD], *mine, *theirs))
+    with pytest.raises(Refused, match="open at the broker on IITU"):
+        broker.place(sale)
+    # a zoo stop resting under the desk's client id, by its zoo name: the desk's door cancels it
+    desks = _order("7", "SELL STP", f"{zid}-stop", "PreSubmitted")
+    sent = _gateway(monkeypatch, [], _account([HELD], *desks), [ENDED_7], BARE, *as_zoo)
+    assert broker.place(sale).fills[0].quantity == -26 and CANCEL_7 in sent
+    # the shares moved as it was cancelled: refused, and the stop put back for what is held
+    _gateway(monkeypatch, [], _account([HELD], *desks), [ENDED_7], flat, flat)
+    with pytest.raises(Refused, match="its stop ended"):
+        broker.place(sale)
