@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from enum import Enum
 from typing import BinaryIO, Generic, TypeVar
 
 from desk import book
@@ -85,18 +86,35 @@ UNSET_PRICE = "0E-16"  #: the price the gateway writes in an RTVolume entry that
 RT_TRADES = "233"  #: the generic tick that streams every trade with its millisecond moment
 BARS = "17"  #: the answer to a question of bars: one message, the bars all in it
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
-#: News of the gateway's price feeds, which this door does not read; any other news stops
-#: it, that it cannot look lines up (2157) included: nothing it then says of a line is sound.
-FEEDS = frozenset({"2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"})
-#: News that the gateway's own link broke or came back (1100, 1101, 1102, 2110, 2157): what it did
-#: with an order sent just before is unknown, so it is Disconnected, never a plain error (that
-#: turns the kill switch on), unless the link is back (LINK_BACK) and nothing was sent yet.
-LINK = frozenset({"1100", "1101", "1102", "2110", "2157"})
-#: The link news that leaves nothing unknown when nothing of this connection was sent: the link
-#: came back (1101, 1102), or one lookup service broke (2157, news of no order). The rest (the
-#: link is down) is Disconnected at any moment.
-LINK_BACK = frozenset({"1101", "1102", "2157"})
-CANCELLED = "202"  #: its notice that an order was cancelled: news of an order, and no fault
+
+
+class Kind(Enum):
+    """What a gateway code means to the door, and so what the door does with it."""
+
+    FEED = "a price feed's news: passed over"
+    LINK_DOWN = "the link is down: an order sent just before is unknown (Disconnected)"
+    LINK_BACK = "the link is back, or one lookup broke: Disconnected only if an order was sent"
+    CANCELLED = "an order was cancelled: news of an order, and no fault"
+    NO_LISTING = "the gateway lists nothing under a name: the listing's own answer"
+    NO_DATA = "the gateway has no data for the question: a refusal, named"
+    REFUSED = "the gateway refused an order or its cancel: a refusal, named"
+
+
+#: IBKR's answers, each code with its one kind: the only home of what a code means. A code not
+#: here is a fault named in IBKR's words (2157, that it cannot look lines up, is LINK_BACK: no
+#: order's news, but what it did with an order sent just before is unknown).
+ANSWERS = {
+    **dict.fromkeys(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"), Kind.FEED),
+    **dict.fromkeys(("1100", "2110"), Kind.LINK_DOWN),
+    **dict.fromkeys(("1101", "1102", "2157"), Kind.LINK_BACK),
+    "202": Kind.CANCELLED,
+    "200": Kind.NO_LISTING,
+    **dict.fromkeys(("162", "10197"), Kind.NO_DATA),
+    **dict.fromkeys(("201", "10147"), Kind.REFUSED),
+}
+CANCELLED = "202"  #: its notice that an order was cancelled
+#: The codes that are news of the link (read by the fault plays of SimCity, never a second list).
+LINK = frozenset(c for c, k in ANSWERS.items() if k in (Kind.LINK_DOWN, Kind.LINK_BACK))
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one
 T = TypeVar("T")
@@ -218,6 +236,21 @@ def receive(wire: BinaryIO) -> list[str]:
     return fields
 
 
+def _news(fields: list[str], sent: bool) -> None:
+    """The gateway's news by its table: passed over, Disconnected, or a fault in its words."""
+    code, words = fields[3], fields[4]
+    meant = ANSWERS.get(code)
+    if meant in (Kind.FEED, Kind.CANCELLED):
+        return
+    if meant is Kind.LINK_BACK and not sent:
+        sys.stderr.write(f"the gateway says {code}: {words}; nothing was sent, reading on\n")
+    elif meant in (Kind.LINK_DOWN, Kind.LINK_BACK):
+        raise Disconnected(f"the gateway says {code}: {words}")
+    else:
+        what = "a code the desk's table lacks" if meant is None else meant.value
+        raise ConnectionError(f"the gateway says {code}: {words} ({what})")
+
+
 def other(fields: list[str], sent: bool = True) -> str:
     """A message that answers no question of the desk's, and its kind: every account it
     names must be a paper one, its news may be of the price feeds only, and a kind the desk
@@ -232,14 +265,8 @@ def other(fields: list[str], sent: bool = True) -> str:
     if kind == ACCOUNTS:
         for code in fields[2].split(","):
             only(code)
-    elif kind == NEWS and fields[3] in LINK_BACK and not sent:
-        sys.stderr.write(
-            f"the gateway says {fields[3]}: {fields[4]}; nothing was sent, reading on\n"
-        )
-    elif kind == NEWS and fields[3] in LINK:
-        raise Disconnected(f"the gateway says {fields[3]}: {fields[4]}")
-    elif kind == NEWS and fields[3] != CANCELLED and fields[3] not in FEEDS:
-        raise ConnectionError(f"the gateway says {fields[3]}: {fields[4]}")
+    elif kind == NEWS:
+        _news(fields, sent)
     elif kind not in (NEWS, READY, STATUS, HOLDINGS_END, ORDERS_END, ORDER, FEE) and (
         fields[:2] != [FILL, UNASKED]
     ):
