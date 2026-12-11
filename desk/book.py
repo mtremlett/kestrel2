@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 
@@ -206,8 +207,9 @@ def send(
     and given the daily returns of the line and the lines held (moves), one correlated with a
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
+    judged = partial(collect, lines=(order.line,), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
-        order, report = _cleared(root, broker, order, settings, standing, exposure, moves)
+        order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -217,8 +219,8 @@ def send(
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
-        collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day
-    except Disconnected as lost:  #: placed and answered: its fills are written at the next collect
+        judged(root, broker)  #: a stop sold on its buy's day
+    except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
@@ -231,6 +233,7 @@ def _cleared(
     standing: Standing | None,
     exposure: Exposure | None,
     moves: Mapping[str, tuple[float, ...]] | None,
+    judged: Callable[[Path, Broker], None],
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
@@ -239,7 +242,7 @@ def _cleared(
     if report is None:
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
-        held, differ, unsure, _ = _compare(root, broker, below)  #: positions hold no short
+        held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
         sale = isinstance(order, Sale) or bool(below)  #: a buy-back: the account short as well
         if order.line.symbol in (unsure if sale else differ):  #: one line never stops the others
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
@@ -395,14 +398,18 @@ def reconcile(root: Path, broker: Broker) -> tuple[str, ...]:
 
 
 def _compare(
-    root: Path, broker: Broker, beside: Mapping[str, int] = MappingProxyType({})
+    root: Path,
+    broker: Broker,
+    beside: Mapping[str, int] = MappingProxyType({}),
+    collecting: Callable[[Path, Broker], None] = collect,
 ) -> Reckoning:
     """One reading: the book, the names it is not the broker's on, those whose shares differ,
     the stops that are not the book's. beside is another book's share at the same broker
     (conformance's): the holdings must be the two added, the stops the desk's alone.
     The broker is asked fills, stops, holdings in that order,
-    so a stop that sells between the last two shows as shares gone, never still there."""
-    collect(root, broker)
+    so a stop that sells between the last two shows as shares gone, never still there.
+    collecting reads the fills: the send's judges a gap on the order's line (STP-10)."""
+    collecting(root, broker)
     ours = positions(root)
     stops = differences(ours, broker.stops())
     both = {s: ours.get(s, 0) + beside.get(s, 0) for s in ours.keys() | beside.keys()}
