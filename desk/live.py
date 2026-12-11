@@ -107,7 +107,7 @@ def _door(
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
     mine: paper.Door,
     lines: tuple[Line, ...] | None = None,
-) -> Callable[[Line, datetime], listing.Listing]:
+) -> Callable[..., listing.Listing]:  # (line, now, via: the door to ask on, default its own)
     """The one way to the gateway for a line: the live reader's door, the listing of each of
     `lines` (read once from home's kept ones) and PACING seconds between one ask and the next."""
     known: dict[str, listing.Listing | listing.Unlisted] = {}
@@ -115,10 +115,10 @@ def _door(
 
     turn = threading.Lock()  # the round's lines ask side by side: one reads the listings, once
 
-    def door(line: Line, now: datetime) -> listing.Listing:
+    def door(line: Line, now: datetime, via: paper.Door | None = None) -> listing.Listing:
         with turn:
             if not known:
-                known.update(listed(home, now, TRADED if lines is None else lines, mine))
+                known.update(listed(home, now, TRADED if lines is None else lines, via or mine))
             if (one := known.get(line.symbol)) is None:
                 raise ValueError(
                     f"{line.symbol} is not a line of the desk: the broker was not asked"
@@ -173,17 +173,18 @@ def minutes(
     door = _door(home, wait, listed, doors[0], POLLED_LINES)
 
     def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
-        one = door(line, now)
         mine = free.get()  # the caller asks at most len(clients) at once, so one is free
-        back = now - timedelta(seconds=MOST)
-        held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
-        since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
-        try:
-            got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
-        except (OSError, ValueError) as fault:
-            raise ValueError(
-                f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-            ) from fault
+        try:  # the id is put back whatever fails, and the listing is read on it too
+            one = door(line, now, mine)
+            back = now - timedelta(seconds=MOST)
+            held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
+            since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
+            try:
+                got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
+            except (OSError, ValueError) as fault:
+                raise ValueError(
+                    f"no IBKR real-time data on paper for {line.symbol}: {fault}"
+                ) from fault
         finally:
             free.put(mine)
         scale = one.magnifier

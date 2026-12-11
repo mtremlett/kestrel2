@@ -8,14 +8,14 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import pytest
 
 from desk import bars, keeper, keeper_live, listing, live, paper
 from desk.bars import Five, Source
 from desk.lines import POLLED_LINES, TRADED, Line
-from desk.listing import Listing
+from desk.listing import Listing, Unlisted
 from desk.spans import Timed
 
 
@@ -240,6 +240,7 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
     slow, now = 2.0, datetime(2026, 11, 17, 10, tzinfo=UTC)
     hot, lines = tmp_path / keeper.HOT, [Line(f"M{n}", "LSE", "GBP", 1) for n in range(2)]
     seen: list[int] = []
+    listed_on: list[int] = []  # the listing is read on an id the round holds, never a spare one
 
     def newest(line: Line, _c: str, _r: str, _n: int, door: paper.Door) -> tuple[Timed, ...]:
         time.sleep(slow)
@@ -249,18 +250,16 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
         price = Decimal(250)
         return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
 
-    ask = live.minutes(
-        tmp_path,
-        hot,
-        lambda _s: None,
-        newest,
-        lambda *_: {
+    def listed(*args: Any) -> dict[str, Listing | Unlisted]:
+        listed_on.append(args[-1].client)
+        return {
             ln.symbol: Listing(ln, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),)) for ln in lines
-        },
-    )
+        }
+
+    ask = live.minutes(tmp_path, hot, lambda _s: None, newest, listed)
     started = time.monotonic()
     words, stale = keeper_live.minute_round(hot, lines, now, ask)
     assert time.monotonic() - started < slow * 1.5
     assert len(stale) == 1 and stale[0].startswith("M1:") and "1 stale" in words
-    assert sorted(seen) == sorted(live.MINUTE_CLIENTS)
+    assert sorted(seen) == sorted(live.MINUTE_CLIENTS) and set(listed_on) <= set(seen)
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
