@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, day, venues
+from desk import book, day, simcity, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report
 from desk.lines import STAMP_DUTY, YARDSTICK, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings, charges, leg_of, pennies
@@ -227,3 +227,25 @@ def test_in_any_world_of_orders_faults_and_restarts_the_money_adds_up(
         for _ in range(world.rng.randrange(8)):
             world.step(on)
         world.dusk(on)
+
+
+def test_the_round_trips_close_every_share_the_fills_sold_in_simcity_world_six(
+    tmp_path: Path,
+) -> None:
+    """10 Dec, SimCity world 6: a stop sale on a day with no dollar rate kept (26 Dec 2019) is owed
+    its rate, so it makes no trip until the rate is kept; the promise counted it as left open."""
+    first, second = DAYS[0], DAYS[1]
+    u = Line("U", "US", "USD", 1)
+    book.record_rates(tmp_path, first, {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    book.record_rates(tmp_path, second, {"GBP": Decimal(1)})
+    made = [
+        Fill("x1", "b-1", "U", 10, Decimal(50), first),
+        Fill("x2", "b-1-stop", "U", -10, Decimal(40), second),
+    ]
+    book._record(tmp_path, made)
+    trips = book.round_trips(tmp_path, (u,))
+    assert trips == () and simcity._shut(tmp_path, (u,), trips, made), "an owed sale is not open"
+    book.record_rates(tmp_path, second, {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    trips = book.round_trips(tmp_path, (u,))
+    assert [t.sell.quantity for t in trips] == [-10] and simcity._shut(tmp_path, (u,), trips, made)
+    assert not simcity._shut(tmp_path, (u,), (), made), "a sale closed by no trip, none owed"
