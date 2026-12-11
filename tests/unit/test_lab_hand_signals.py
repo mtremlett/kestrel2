@@ -16,7 +16,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import bars, messenger
+from desk import bars, intraday, messenger
 from desk.spans import Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
@@ -188,7 +188,7 @@ def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -
     assert f"hand 3LGO {RULE} 1h 2026-03-03 06:00 UTC TP1" in told  #: the hour's, beside the day's
     again = hand_signals.run(records, tmp_path, LATE + timedelta(hours=1), post)
     assert post.call_count == 1
-    missing = len(universe.WATCHLIST) - 1
+    missing = len(hand_signals.TOLD_LINES) - 1
     assert f"1 lines read, {len(told)} events sent" in first and "0 events sent" in again
     assert universe.WATCHLIST[1].symbol in first and f"{missing} lines missing" in first
     assert f"no 1h bars: {universe.WATCHLIST[1].symbol}" in first
@@ -312,3 +312,17 @@ def test_two_hours_finished_before_one_round_both_reach_the_message(tmp_path: Pa
     told = _newest(LINE, hours, over + timedelta(minutes=59))
     assert _mine(told) == [(Event.BUY, hours[30].start)]
     assert not _mine(_newest(LINE, hours, over + timedelta(hours=1)))
+
+
+def test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal(tmp_path: Path) -> None:
+    watched = {ln.symbol for ln in universe.WATCHLIST}
+    off = next(ln for ln in intraday.zoo_lines() if ln.symbol not in watched)
+    symbols = [ln.symbol for ln in hand_signals.TOLD_LINES]
+    assert len(symbols) == len(set(symbols))  #: a line on both lists is read once
+    assert set(symbols) == watched | {ln.symbol for ln in intraday.zoo_lines()}
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(off, SERIES[:31])
+    _choose(tmp_path, {})
+    hand_signals.run(tmp_path / "records", tmp_path, LATE, Mock(side_effect=range(1, 100)))
+    (told,) = [d.name.splitlines() for d in messenger.deliveries(tmp_path / "records")]
+    assert f"hand {off.symbol} zoo_breakout_20_10 2026-02-04 BUY" in told  #: names the rule
