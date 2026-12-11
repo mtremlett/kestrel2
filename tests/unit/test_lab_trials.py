@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tracemalloc
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -184,10 +185,34 @@ def test_a_stop_part_way_loses_no_whole_line_and_damage_is_refused(register: Pat
         with pytest.raises(ValueError, match="line 5: not a trial"):
             trials.count(register, ASKED)
     #: and a writer that finds the register changed under it adds nothing
+    register.write_bytes(whole[:-1])
+    seen = trials._read(register)[2]  # noqa: SLF001 - the stale read itself
     register.write_bytes(whole)
     with pytest.raises(RuntimeError, match="another process"):
-        trials._append(register, whole[:-1], [{"question": "late"}])  # noqa: SLF001 - the stale read itself
+        trials._append(register, seen, [{"question": "late"}])  # noqa: SLF001 - the stale read itself
     assert register.read_bytes() == whole
+
+
+def test_the_register_of_trials_is_read_a_line_at_a_time_never_whole(register: Path) -> None:
+    """A register of megabytes is read, and added to, a line at a time (pattern 26)."""
+    trials.ask(register, LONDON, ["fam"])
+    line = json.dumps({"question": ASKED, "trial": "one look, entered again and again"})
+    with register.open("a", encoding="utf-8") as out:
+        out.write(
+            f"{line}\n" * 100_000 + '{"question": "which dai'
+        )  #: 7 MB, a half line at its end
+    tracemalloc.start()
+    try:
+        assert (
+            trials.enter(register, LONDON, ["fam on AAPL"]) == 1 == trials.count(register, LONDON)
+        )
+        held = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert held < 1_000_000, f"{held} bytes held to read a 7 MB register"
+    book, families, _ = trials._read(register)  # noqa: SLF001 - the book itself
+    assert book == {ASKED: {"one look, entered again and again"}, LONDON: {"fam on AAPL"}}
+    assert families == {LONDON: ("fam",)} and register.read_bytes().endswith(b'AAPL"}\n')
 
 
 def test_a_preregistered_family_counts_only_its_own_trials(register: Path) -> None:
