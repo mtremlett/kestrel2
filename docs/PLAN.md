@@ -2132,6 +2132,16 @@ his PC with the desk's own client id (222), never 4001.
       the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
       review (the paper broker's path). Model: sonnet.
       {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
+- [ ] **A price question to the paper broker ends by its own deadline, naming its line, never a reply's wait past its caller's time** (red record
+      job-keeper-live 11 Dec: 44 runs in 24 h ended "no end after 55 seconds" inside socket readinto, after paper-history-own-wait
+      gave each reply of a bars question 120 s of silence, so one line the history farm left quiet ended every LSE five-minute round
+      unnamed, 0 of 13 lines kept; pattern 24, a wait added inside a step, its caller's timeout left; `trades`' `within` is likewise
+      checked only between replies): `paper.bars` takes `within` seconds for the whole question (default `HISTORY_SECONDS`, so no
+      caller changes), and `dial` waits at each reply only the time left, so a silent gateway is a TimeoutError naming the line and
+      its seconds by `within`; `trades` ends by the same deadline. Gate, written first, scaled down: a fake gateway that knocks and
+      then stays silent makes `bars(..., within=0.5)` raise TimeoutError naming the line in under a second, with HISTORY_SECONDS at
+      1.5 s; a bars answer after 0.3 s is still read whole. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-bars-whole-deadline; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_ends_by_its_own_deadline_naming_its_line_never_a_steps_wait_past_it}
 
 ## Phase 4 — the ladder
 
