@@ -30,6 +30,7 @@ HALTS, BLOCKED = "halts.csv", "blocked"  #: the one record of halts; a folder, a
 WOULD = "would_have_halted.csv"  #: beside it, what a halt would have been on paper: no halt
 COLUMNS = ("called", "why", "by", "may_lift", "lifted", "lifted_why", "lifted_by")
 OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
+GAP_CALLER = "gap"  #: who calls the halt for a stop's sale that gapped past the loss limit
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
 LISTED = ("order_id", "blocker", "filled", "reason")
 HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
@@ -199,6 +200,16 @@ def _row(halt: Halt) -> tuple[str, ...]:
 def in_force(root: Path) -> tuple[Halt, ...]:
     """The halts in force now, called and not lifted: the send path asks before every buy."""
     return tuple(halt for halt in kept(root) if halt.lifted is None)
+
+
+def gap_why(order_id: str, price: object) -> str:
+    """The reason of a gap halt: the stop's sale order id, then its words (one home)."""
+    return f"{order_id}: the stop sold at {price}, a gap past the loss limit"
+
+
+def gaps_on(root: Path, order_id: str) -> bool:
+    """A gap halt called for this sale order, by its caller and its id, never its words."""
+    return any(h.by == GAP_CALLER and h.why.partition(":")[0] == order_id for h in kept(root))
 
 
 def on(root: Path, day: date) -> tuple[Halt, ...]:

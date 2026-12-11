@@ -380,8 +380,8 @@ def collect(
             gaps.append(sale)
     _record(root, told)
     for sale in gaps:
-        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-        halt.stop(root, broker, datetime.now(UTC), why, by="gap")
+        why = halt.gap_why(sale.order_id, sale.price)
+        halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
         if tell:
             tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
 

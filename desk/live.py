@@ -67,7 +67,7 @@ def ibkr(
     """The question of a line's ended bars at a moment, in the line's own currency. The broker's
     listings are read once, from the desk's kept ones in home. A line the answer leaves silent is
     asked once for IBKR's history bar (`history`, else the same question), returned as `History`;
-    one whose farm the gateway reports down is a `Gap`; else the refusal says no real-time data."""
+    one whose farm the gateway reports down is a `Gap`; else the refusal names the history wait."""
     free: queue.LifoQueue[paper.Door] = queue.LifoQueue()  # a lone asker keeps CLIENT
     for client in reversed(ROUND_CLIENTS):
         free.put(paper.Door(client))
@@ -115,7 +115,7 @@ def _answered(
     line: Line, one: listing.Listing, mine: paper.Door, newest: Newest, history: Newest
 ) -> tuple[Five, ...]:
     """A line's bars as the broker gives them; if silent, its history bar asked once, and marked."""
-    words = f"no IBKR real-time data on paper for {line.symbol}"
+    words = _unanswered(line, "5 mins")
     try:
         if got := newest(line, one.contract, one.exchange, HEAL, mine):
             return got
@@ -128,8 +128,14 @@ def _answered(
         if got := history(line, one.contract, one.exchange, HEAL, mine):
             return History(got)
     except (OSError, ValueError) as err:
-        raise ValueError(f"{words}: {fault}; history: {err}") from err
+        raise ValueError(f"{words}: {fault}; asked again: {err}") from err
     raise ValueError(f"{words}: {fault}")
+
+
+def _unanswered(line: Line, size: str) -> str:
+    """The words of a line the gateway left unanswered: the line, IBKR's history question at its
+    bar size, never a missing real-time subscription (`paper.newest` asks the history request)."""
+    return f"IBKR history question ({size} bars) for {line.symbol} unanswered"
 
 
 def _door(
@@ -155,9 +161,7 @@ def _door(
                     f"{line.symbol} is not a line of the desk: the broker was not asked"
                 )
             if isinstance(one, listing.Unlisted):
-                raise Untradeable(
-                    f"no IBKR real-time data on paper for {line.symbol}: {one.reason}"
-                )
+                raise Untradeable(f"{line.symbol} has no IBKR definition to ask: {one.reason}")
             paced = bool(asked)
             asked.append(line.symbol)
         if paced:
@@ -213,9 +217,7 @@ def minutes(
             try:
                 got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
             except (OSError, ValueError) as fault:
-                raise ValueError(
-                    f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-                ) from fault
+                raise ValueError(f"{_unanswered(line, '1 min')}: {fault}") from fault
         finally:
             free.put(mine)
         scale = one.magnifier
