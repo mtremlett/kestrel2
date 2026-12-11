@@ -1025,11 +1025,8 @@ sessions finished: the opposite of the pace he asked for.
 **How.** Each session now writes its output to a file, not to the runner, and each slot keeps
 a record of its session on disk (process, output, work, branch, phase). `restart.cmd` (or
 `runner.py restart`) ends the runner once no merge, push or launch is half done, without
-touching a session; the next runner holds each recorded slot's claim before any slot takes
-work, waits for the session to end, reads its output, and lands its pull request as usual.
-A session is known by its program file and its start time, so an update between runners,
-or a process number Windows reused, is not mistaken for it. A stop still ends every session.
-A drain is needed only for a change to how sessions are launched.
+touching a session; the next runner adopts each recorded slot and lands its pull request as usual.
+A stop still ends every session.
 
 **Driven.** 15 stand-in cases and a blind review (eleven faults, all fixed); live at 21:30 a
 restart took 11 seconds and adopted five slots, starting nothing twice.
@@ -1039,7 +1036,7 @@ to attend". When the doctor finds a halt is a decision for him, it takes the rec
 option, gives it to the lane's next session to act on and record, restarts the lane, and
 sends him one line saying what was chosen and why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
-Sessions follow the same ruling for their own questions. Driven: 11 cases.
+Driven: 11 cases.
 
 ## 2026-11-14 — boxes that wait; requests the runner opens; the desk's jobs; the check's turns
 
@@ -3887,3 +3884,7 @@ Check: drive: drive_relay
 ## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
+
+## 2026-12-11 — The ladder judged faster: a first-rung FAIL ends a cell; a cell keyed by its rungs
+His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls

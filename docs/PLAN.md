@@ -3540,6 +3540,22 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
       its phase, with a second `make()` and a whole re-read of the results file forbidden. Model: sonnet.
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
+- [ ] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
+      (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: EPON judges about 5,900 cells an hour on 8 cores at 100%, a
+      pass about 7 h, and its table of 20 Nov shows a first-rung FAIL still run through folds, market, regime and stress): every rung
+      runs on every cell whatever the first answered. Root: the cell's judgement stops at a first-rung FAIL (the rule does not earn
+      after costs) and names the rest NOT RUN: FIRST FAILED; the cell is still entered in the register before it is judged, so every
+      trial is counted and every verdict corrected for the whole count, as now. Gate, written first: a cell whose first rung FAILs
+      calls no later rung (each later rung's function forbidden in the test), and its one answer is the same FAIL as today. Model: sonnet.
+      {id: rungs-first-fail-stops-the-cell; outcome: ag; evidence: his-2026-12-11; files: lab/ladder.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_that_fails_the_first_rung_runs_no_later_rung}
+- [ ] **A kept cell is judged again only when its own rungs' code or its own bars change, never because the register grew or another rung changed**
+      (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: a kept cell's key holds the code the whole ladder module
+      reaches and the trials counted, so each new trial and each lab/ change re-judges all 39,300 cells and no pass has ever finished):
+      Root: the key holds the code of the rungs the cell ran and its bars, rates and reproductions; the count of trials is applied
+      when the verdict is read, from the kept cell's own numbers, never by judging it again. Gate, written first: a set judged, then
+      its register grown by one trial and an unrelated lab/ module changed, judges no cell again and gives every verdict corrected
+      for the new count. Model: sonnet.
+      {id: rungs-kept-cell-keyed-by-its-own-rungs; outcome: ag; evidence: his-2026-12-11; files: lab/ladder.py, lab/ladder_kept.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_a_grown_register_and_an_unrelated_change_judge_no_kept_cell_again}
 
 ## Phase 5 — the edge
 
