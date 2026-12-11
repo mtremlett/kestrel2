@@ -210,7 +210,7 @@ def test_each_cell_is_judged_on_every_rung_and_kept_with_its_reasons_and_trials(
         "shuffle": "THIN",
     }
     assert (won["answer"], won["every"], lost["answer"]) == ("THIN", False, "FAIL")
-    assert (lost["rungs"]["first"][0], lost["rungs"]["market"][0]) == ("FAIL", "DOUBT")
+    assert list(lost["rungs"]) == ["first"] and "market" in lost["unrun"], "stopped at the first"
     assert won["unrun"] == {}  #: no rung module is off the path
     assert won["rungs"]["reproduce"][1].startswith("no author's figure: judged on determinism")
     assert won["rungs"]["plateau"][1].startswith("NOT APPLICABLE: breakout_20_10")
@@ -589,3 +589,22 @@ def test_superseded_lines_compact_to_one_per_cell_and_a_stop_mid_rewrite_leaves_
     after = ladder_kept.Kept(file)
     assert after.lines == 2 and {k: after.get(k) for k in after.at} == last
     assert file.read_bytes().count(b"\n") == 2
+
+
+def test_a_cell_that_fails_the_first_rung_runs_no_later_rung(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """His 11 Dec: a first-rung FAIL, whatever its mean, calls no later rung; each is NOT RUN."""
+    own = Cell("breakout_20_10", VUSA, EDGE[0].day, ladder.END)
+    first = replace(verdict.ready(own, EDGE, {}, ()), answer=Answer.FAIL, t=Decimal("0.5"))
+    for later in ("_reproduced", "_folded", "_weathered", "_stressed", "shuffled", "_plateaued"):
+        monkeypatch.setattr(verdict, later, lambda *_a, later=later: pytest.fail(f"{later} ran"))
+    monkeypatch.setattr(market, "judge", lambda *_: pytest.fail("market ran"))
+    (look,) = deflated.judge([first], 5)
+    judged = verdict.judge(
+        own, EDGE, ISF, NOISE, {}, 6, (), lambda: pytest.fail("folds"), first, None, look
+    )
+    assert judged["answer"] == "FAIL" and judged["every"] is False
+    assert set(judged["rungs"]) == {"first"}
+    assert set(judged["unrun"]) == {*verdict.SOFT, "reproduce", "folds", "shuffle", "plateau"}
+    assert set(judged["unrun"].values()) == {verdict.FIRST_FAILED}

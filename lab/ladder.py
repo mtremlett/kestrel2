@@ -19,11 +19,6 @@ line (UNRUN). Nothing goes to paper before all eleven.
 The rung map, and its count of rungs built, are `lab/ladder_map.py`'s (R-RUNNER-571): a new rung
 adds its row there, never here.
 
-RARE LARGE LOSSES (G2, R-RUNNER-103). The first rung counts ONE MORE trade the rule did not make: a
-loss at its own stop, the least any judged trade would have made, in the standard errors and all
-read from them and in no count of the 30 asked. A loss that GAPS THROUGH the stop is not covered:
-the blind review (R-RUNNER-40) passed such noise at the first rung on up to 19 lines in 100.
-
 A PROXY (R-RUNNER-95): a line with less history than its named proxy is judged on the proxy's
 bars, labelled `proxy: SPY for VUAG`. REFUSED (R-RUNNER-108): a line the desk's sizing refuses
 is a judged outcome (`refused by the desk's sizing: <reason>`), kept, counted apart from errors.

@@ -123,9 +123,9 @@ def test_a_planted_edge_goes_forward_and_planted_noise_is_refused(
     #: to the breakout, which carries no settings; reproduce is judged on determinism.
     said = [row["answer"] for row in edge]
     assert said.count("THIN") > len(said) // 2 and not any(r["every"] for r in edge)
-    assert {row["rungs"]["folds"][0] for row in edge} == {"PASS"}
-    assert edge[0]["unrun"] == {}  #: no author's figure: judged on determinism
-    assert {row["rungs"]["plateau"][0] for row in edge} == {"PASS"}
+    run = [row for row in edge if row["rungs"]["first"][0] != "FAIL"]  #: a first FAIL runs no more
+    assert {row["rungs"]["folds"][0] for row in run} == {"PASS"} and run[0]["unrun"] == {}
+    assert {row["rungs"]["plateau"][0] for row in run} == {"PASS"}
 
 
 def test_a_planted_edge_reads_pass_through_the_whole_ladder(
