@@ -197,3 +197,27 @@ def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_
             paper.whole()
     thread.join(5)
     server.close()
+
+
+def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
+    link = {"1100", "1101", "1102", "2110", "2157"}
+    for code, kind in paper.ANSWERS.items():
+        tape = paper.message("4", "2", "-1", code, "the gateway's words")
+        fields = paper.receive(io.BytesIO(tape))
+        if kind in (paper.Kind.FEED, paper.Kind.CANCELLED):
+            assert paper.other(fields) == paper.NEWS
+        elif code in link:
+            with pytest.raises(Disconnected, match=code):
+                paper.other(fields)
+            if kind is paper.Kind.LINK_BACK:  # nothing sent yet: nothing is unknown
+                assert paper.other(fields, sent=False) == paper.NEWS
+            else:
+                with pytest.raises(Disconnected):
+                    paper.other(fields, sent=False)
+        else:  # no listing, no data, refused: a named refusal that is no link fault
+            with pytest.raises(ConnectionError, match=f"{code}.*{re.escape(kind.value)}") as got:
+                paper.other(fields)
+            assert not isinstance(got.value, Disconnected)
+    assert link == paper.LINK
+    with pytest.raises(ConnectionError, match="9999.*the desk's table lacks"):
+        paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", "9999", "new"))))
