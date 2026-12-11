@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -73,6 +74,17 @@ def unfolded(lines: Sequence[Line], now: datetime) -> tuple[list[Line], list[Lin
     return ([], mine) if now < opened.open + live.BAR + live.MINUTE + STRAGGLE else (mine, [])
 
 
+def together(
+    lines: Sequence[Line], now: datetime, ask: Ask
+) -> dict[Line, tuple[Five, ...] | Refused]:
+    """Every line's bars asked `live.SIDE_BY_SIDE` at a time, each on its own client id
+    (`live.ibkr`'s ask takes one per call): a slow history farm costs a round one wait, not one
+    per line; a line is refused alone."""
+    with ThreadPoolExecutor(max_workers=live.SIDE_BY_SIDE) as pool:
+        asked = [pool.submit(archive.gather, [line], now, ask) for line in lines]
+    return {line: got.result()[line] for line, got in zip(lines, asked, strict=True)}
+
+
 def round_(
     hot: Path,
     mine: Sequence[Line],
@@ -89,7 +101,7 @@ def round_(
         line: fives for line in ordered if (fives := folded(line, held[line]))
     }
     mute, waits = unfolded([ln for ln in ordered if ln not in made], now)
-    answers = archive.gather(
+    answers = together(
         [ln for ln in ordered if ln not in made and ln not in mute and ln not in waits], now, ask
     )
     answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
