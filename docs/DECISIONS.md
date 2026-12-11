@@ -3883,5 +3883,5 @@ His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNG
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-11 — SimCity's red promises and EPON's one worker carded
-His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 29 -> 33.
+His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 19 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
