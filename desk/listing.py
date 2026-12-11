@@ -5,9 +5,9 @@ broker changes its steps, and it prices some London lines in pence and others in
 
 Only questions are sent. A line the broker does not list exactly once as the desk's own
 (its name, a share or fund, its currency, an exchange of its venue) is named Unlisted with
-the reason, and the other lines carry on; an answer the desk cannot read or cannot trust
-stops the reading. The broker's answer does not change within a day, so a desk asks once a
-UTC day and keeps the answer on its own record (kept)."""
+the reason, and the other lines carry on; an answer the desk cannot read stops the reading, and
+a kept row it cannot trust is named on its line. The broker's answer does not change within a
+day, so a desk asks once a UTC day and keeps the answer on its own record (kept)."""
 
 from __future__ import annotations
 
@@ -232,27 +232,33 @@ def _kept_row(listed: Listing | Unlisted) -> dict[str, object]:
     }
 
 
+def _kept_listing(line: Line, row: dict[str, Any]) -> Listing | Unlisted:
+    """One kept row as a typed listing; a listing the desk cannot trust is that line's own
+    named fault (Unlisted, the refusal's words), never an end to every line's reading."""
+    if "unlisted" in row:
+        return Unlisted(line, row["unlisted"])
+    steps = tuple((Decimal(low), Decimal(step)) for low, step in row["steps"])
+    try:
+        return Listing(line, row["contract"], row["exchange"], row["magnifier"], steps)
+    except ValueError as untrusted:
+        return Unlisted(line, str(untrusted))
+
+
 def _load(
     path: Path, lines: tuple[Line, ...]
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Listing | Unlisted]]:
     """A day's kept rows, whole, and the wanted lines among them as typed listings, checked on
-    entry (a Listing refuses what the desk cannot trust); a line not kept is simply absent."""
+    entry (a Listing refuses what the desk cannot trust); a line not kept, or kept for another
+    venue's line of the same symbol, is simply absent."""
     if not path.exists():
         return {}, {}
     try:
         rows: dict[str, dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
         return rows, {
-            line.symbol: Unlisted(line, rows[line.symbol]["unlisted"])
-            if "unlisted" in rows[line.symbol]
-            else Listing(
-                line,
-                rows[line.symbol]["contract"],
-                rows[line.symbol]["exchange"],
-                rows[line.symbol]["magnifier"],
-                tuple((Decimal(low), Decimal(step)) for low, step in rows[line.symbol]["steps"]),
-            )
+            line.symbol: _kept_listing(line, rows[line.symbol])
             for line in lines
             if line.symbol in rows
+            and rows[line.symbol].get("exchange") in {None, *EXCHANGES[line.venue]}
         }
     except (KeyError, TypeError, ValueError, ArithmeticError) as fault:
         raise ValueError(f"{path}: a kept listing the desk cannot read: {fault!r}") from fault

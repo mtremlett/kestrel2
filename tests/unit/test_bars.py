@@ -300,6 +300,27 @@ def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothin
         assert after.execute("SELECT name FROM sqlite_master ORDER BY name").fetchall() == before
 
 
+ENDLESS = (  # a read that never ends, with the five values a read is given
+    "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 4000000000)"
+    " SELECT x, x, x, x, x, x FROM c WHERE x < 0"
+    " AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL"
+)
+
+
+def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, days = tmp_path / bars.LIVE, _days(3)
+    with bars.writing(store) as round_:
+        round_.daily(US, days)
+    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    began = timeit.default_timer()
+    with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
+        bars.daily(store, US, what=ENDLESS)
+    assert timeit.default_timer() - began < 0.4
+    assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
+
+
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:
     store = tmp_path / "bars.db"
     with pytest.raises(FileNotFoundError, match="market_history.db"):
