@@ -1,6 +1,6 @@
-"""simcity_faults: the matrix names every class and moment; its thirteen built cells (the Friday
-blip, 1100-1102, a hang-up after accept or before the send, link news before the send, 201 after
-accept) keep their promises; a planted resend or kill turns one red."""
+"""simcity_faults: the matrix names every class and moment; its eighteen built cells (the Friday
+blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
+part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 13 and "13 of 325 cells built" in faults.summary()
+    assert len(faults.BUILT) == 18 and "18 of 325 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -69,6 +69,19 @@ def test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_p
 ) -> None:
     assert faults.PLAYS[(link, "before transmit")] is Fault.DISCONNECT
     _keeps_its_promises_and_a_plant_turns_it_red((link, "before transmit"), tmp_path)
+
+
+@pytest.mark.parametrize("link", ["1100", "1101", "1102", "2110", "2157"])
+def test_link_news_after_a_part_fill_is_built_for_every_link_class_and_keeps_its_promises(
+    tmp_path: Path, link: str
+) -> None:
+    assert faults.PLAYS[(link, "after a part fill")] is Fault.PARTIAL
+    broker = faults.pretend((link, "after a part fill"), {A: (BAR,)})
+    broker.open(MON)
+    with pytest.raises(Disconnected):  #: half the buy filled, then the link broke
+        broker.place(ORDER)
+    assert [f.quantity for f in broker.fills()] == [ORDER.quantity // 2]
+    _keeps_its_promises_and_a_plant_turns_it_red((link, "after a part fill"), tmp_path)
 
 
 def test_a_hang_up_before_the_send_is_built_and_keeps_its_promises(tmp_path: Path) -> None:

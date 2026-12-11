@@ -744,6 +744,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       no sleep. Gate, written first: a fake store locked for one minute of three leaves the stream running, names the refused
       minute, and keeps that minute's bar at the next round. Model: sonnet.
       {id: data-stream-locked-minute-named; outcome: fl; evidence: job-keeper-stream-2026-12-11; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next}
+- [ ] **A line the live round cannot get says it was IBKR's history question that went unanswered, and the gateway's words, never "no real-time data"** (re-cuts the set-aside data-live-silent-line-named: its premise, "ask the history bar when real-time is silent", was false, because `paper.newest` already asks IBKR's history request; the "no IBKR real-time data on paper" wording in `desk/live.py` misnamed about 390 history waits and refusals since 23 Nov as a missing subscription, and the down-farm half (2105) is read inside `desk/paper.py`, PAPER's file, where the box was BLOCKED twice; red record job-keeper-2026-12-11 "13 refused by the broker (ValueError: no IBKR real-time data on paper for VUAG ... timed out)"; his ruling, IBKR first for every bar): every refusal `live.ibkr`, its door and `live.minutes` raise names the line, the history question asked (its bar size) and the gateway's own fault, timed out or refused, and the `Untradeable` class stays as it is. Gate, written first: a fake gateway that times out on VUAG's five-minute question raises words naming VUAG, "IBKR history" and "timed out", and no refusal's words contain "real-time". Model: haiku.
+      {id: data-live-refusal-names-history; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data}
 
 ## Phase 2 — the money path, in simulation
 
@@ -3512,7 +3514,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
       the same run again tells nothing. Model: haiku.
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
-- [ ] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
+- [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
       record: #2217, #2353, the basket's own date lookup; pattern 18's debt, 'the basket on the one calendar'; root-blocker row 20
       (notes register); his Fri 11 Dec 11:47): `basket.days` takes the market's bars as its calendar, so a session whose market bar
       is missing reads as a shut day and the sale's pounds land silently on the next bar. Root: `booked` asks `venues.sessions` for
