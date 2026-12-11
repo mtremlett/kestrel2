@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import struct
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
@@ -265,6 +266,24 @@ def test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path(tmp_pa
     with pytest.raises(ValueError, match="cannot read") as refused:
         listing.kept(tmp_path, at, (IITU,))
     assert str(path) in str(refused.value)
+
+
+def test_one_untrusted_kept_listing_is_named_on_its_line_and_every_other_line_reads(
+    tmp_path: Path,
+) -> None:
+    #: 10 Dec 22:39: NXT's kept row (prices 100 times the currency) ended every line's read
+    at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
+    path = tmp_path / listing.KEPT / "2026-11-16.json"
+    path.parent.mkdir(parents=True)
+    odd = {"contract": "957975", "exchange": "NASDAQ", "magnifier": 100, "steps": [["0", "0.01"]]}
+    path.write_text(json.dumps({"IITU": listing._kept_row(IN_PENCE), "AAPL": odd}))
+    read = listing.kept(tmp_path, at, (IITU, AAPL))
+    assert read["IITU"] == IN_PENCE
+    unlisted = read["AAPL"]
+    assert (
+        isinstance(unlisted, Unlisted)
+        and "AAPL: a listing the desk cannot trust" in unlisted.reason
+    )
 
 
 def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kept_today(
