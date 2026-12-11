@@ -150,6 +150,20 @@ def test_the_halt_file_is_swapped_in_whole_under_its_lock_and_a_held_lock_is_nam
     assert {*tmp_path.iterdir()} == {path, tmp_path / f"{halt.HALTS}.lock"}, "no part left"
 
 
+def test_a_writer_beside_a_held_lock_is_refused_naming_the_file_and_the_halts_stay_whole(
+    tmp_path: Path,
+) -> None:
+    """Failure pattern 19: with the lock held from outside, `call` raises Held naming halts.csv,
+    the file's bytes are unchanged and no part file is left."""
+    halt.call(tmp_path, NOW, "his word")
+    path = tmp_path / halt.HALTS
+    whole = path.read_bytes()
+    with halt._locked(path, write=True), pytest.raises(halt.Held, match="halts.csv"):
+        halt.call(tmp_path, NOW + timedelta(hours=1), "another")
+    assert path.read_bytes() == whole
+    assert {*tmp_path.iterdir()} == {path, tmp_path / f"{halt.HALTS}.lock"}
+
+
 def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole(
     tmp_path: Path,
 ) -> None:
