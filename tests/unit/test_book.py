@@ -16,7 +16,7 @@ from unittest.mock import Mock
 import pytest
 
 from desk import book, book_fills, book_parts, book_parts2, day, halt, orders
-from desk.broker import Broker, Crash, Fault, Fill, Pretend
+from desk.broker import Broker, Crash, Disconnected, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings
@@ -686,6 +686,26 @@ def test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller(
     else:
         _stood_down(tmp_path, stub, tell)
     assert bool(halt.in_force(tmp_path)) is stands_down and bool(told) is stands_down
+
+
+class _Blipping(Pretend):
+    def report(self, order_id: str) -> Any:
+        """The gateway's 2110 while the desk asks after o-1."""
+        if order_id == "o-1":
+            raise Disconnected("the gateway says 2110")
+        return super().report(order_id)
+
+
+def test_a_link_lost_while_asking_an_orders_report_ends_that_send_and_the_next_order_goes(
+    tmp_path: Path,
+) -> None:
+    broker = _Blipping(WEEK, {})
+    broker.open(MON)
+    sent = _send(tmp_path, broker)
+    assert (sent.order_id, sent.filled, sent.blocker) == ("o-1", 0, Blocker.BROKER)
+    assert "2110" in str(sent.reason)
+    assert broker.submitted() == () and not (tmp_path / book.GOING).exists()
+    assert _send(tmp_path, broker, "o-2").filled == 10
 
 
 class _Gapping(Pretend):
