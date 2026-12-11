@@ -687,8 +687,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
       finished 20 minutes ago is still set aside. Model: haiku.
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
-- [ ] **A store round refused for a locked database names the round that took it last** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who holds `market_live.db`, so the collision cannot be found or fixed. The begin of a round (journal mode, BEGIN IMMEDIATE) moves from `desk/bars.py` into `desk/bars_parts.py` with `NoRound`, re-exported as `StoreWait` is. A round that takes a store writes a note beside it (pid, job name, UTC time). A round refused for a lock raises `NoRound` naming that note as the last round begun, or "holder unknown" with no note. `desk/bars.py` only loses lines. Test first: one round holds the store, a second is refused, and its `NoRound` names the first's pid and job. A6 blind review. Model: sonnet.
-      {id: data-locked-round-names-last-taker; outcome: fl; evidence: job-keeper; files: desk/bars_parts.py, desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_refused_round_names_the_last_round_begun_on_its_store}
 - [ ] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
       job-keeper-2026-12-11-0806: from 08:04 every LSE round kept 0 of 13 lines, each "no IBKR real-time data on paper for VUAG:
       bars.<locals>.talk waited 30 s at each step: timed out"; data-hover RED from 08:07. Measured 08:27-08:31 from a fresh client:
@@ -707,6 +705,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       caller names that line and goes on. No retry, no sleep. Gate, written first: a read held past the deadline raises StoreWait
       naming VUAG within twice the deadline; a quick read returns its rows unchanged. Model: sonnet.
       {id: data-store-read-deadline; outcome: fl; evidence: job-greenkeeper-2026-12-11; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_read_past_its_deadline_raises_storewait_naming_the_line}
+- [ ] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute** (red record
+      job-keeper-2026-12-11: "no IBKR real-time data on paper" on VUAG, AAPL, IDTL and others about 390 times since 23 Nov,
+      intermittent, so never a subscription; the US history farm ushmds reports 2105, down, at every handshake on 11 Dec;
+      root-blocker row 1 (notes register); his ruling, IBKR first for every bar, free archives fill gaps only through the one writer): in
+      `live.ibkr`'s round, a line the real-time answer leaves silent is asked once for IBKR's history bar of the same five
+      minutes, kept and marked as from history; a line whose farm the gateway reports down (2105, the farm named) is kept as a
+      named gap with the farm's code, which the backfill's ranked sources fill through the one writer (`desk/backfill.py`). The
+      live round never writes another source's bar. After data-london-round-side-by-side. Gate, written first: a fake gateway
+      silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
+      naming ushmds and writes no bar. Model: sonnet.
+      {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
 
 ## Phase 2 — the money path, in simulation
 
