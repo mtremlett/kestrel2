@@ -21,6 +21,7 @@ from desk import bars, strategy
 from desk.lines import LINES, POUND
 from desk.store import Bar
 from lab import (
+    batch,
     cell,
     grid,
     history_bars,
@@ -250,4 +251,5 @@ def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     two = ladder_set_lev.TREND[:2]
     todo = [Cell(rule, line, ladder.START, ladder.END) for rule in two for line in (VUSA, ISF)]
     ladder_set_epon.pooled(lambda: door)(tmp_path, door, {}, todo, lambda: began, epon)
-    assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4}]
+    keys = [[str(part) for part in batch.row(c)] for c in todo]
+    assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4, "keys": keys}]
