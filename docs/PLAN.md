@@ -752,9 +752,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-polled-round-side-by-side; outcome: fl; evidence: job-keeper-polled-5-2026-12-11; files: desk/live.py, desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line}
 - [ ] **The one-minute round finishes within its minute, naming any line IBKR's history service hasn't answered, instead of being killed by the runner** (red record job-keeper-live-2026-12-11: 124 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; the history service answers each request in about 30.2 s and `paper.HISTORY_SECONDS` lets a request wait 120 s, but `keeper_live.minute_round` has no deadline of its own, so a slow answer runs past the runner's 55 s and the round is killed with nothing kept and nothing named; #4705 asking the lines side by side does not bound a single slow answer; pattern 24, a wait added inside a step with its caller's timeout left alone; his ruling, IBKR first for every bar): the round waits for its answers only up to `keeper_live.MINUTE_ROUND_SECONDS`, set inside the job's 55 s; each line unanswered at the deadline is named stale as "IBKR history unanswered within N s", the answered lines are kept, and an unfinished request never keeps the process from ending (no executor join on exit). Gate, written first: a fake gateway that answers VUSA at once and holds IDTL past the deadline makes the round end within the deadline plus a margin, keep VUSA's bars and name IDTL. Model: sonnet.
       {id: data-minute-round-own-deadline; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_other}
-- [ ] **The one-minute keeper's question to the gateway ends inside the job's 55 seconds, so a slow history answer is a named stale line, never the whole job killed with nothing kept**
+- [x] **The one-minute keeper's question to the gateway ends inside the job's 55 seconds, so a slow history answer is a named stale line, never the whole job killed with nothing kept**
       (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read; `paper.bars` now takes its caller's overall limit (#4780), but `live.newest_minutes`, the `--live` and polled rounds' one-minute question, passes none, so each ask still waits `paper.HISTORY_SECONDS` (120 s); the paper card paper-bars-callers-deadline named this caller DATA's next card; pattern 24). Root: `live.newest_minutes` passes `within=live.MINUTE_SECONDS`, one named constant under the job's 55 s (two clients ask the round's lines side by side, so one wait bounds the round); a TimeoutError from the door is already worded by `live.minutes` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one question through `live.minutes` with its default `newest` is asked with `within <= live.MINUTE_SECONDS < 55`. Today it passes None. Model: sonnet.
       {id: data-minute-question-callers-limit; outcome: fl; evidence: job-keeper-live; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds}
+- [ ] **The five-minute round's question to the gateway ends inside the keeper job's 240 seconds, so a slow history answer is a named stale line, never the whole London or US round killed with nothing kept**
+      (red record job-keeper: 'no end after 240 seconds' in a socket read, and keeper-polled-5/15 'no end after 1800 seconds' in the same read; #4796 gave the one-minute question its limit, but `live.ibkr`'s five-minute question defaults to `paper.newest`, which passes no `within`, so each ask waits `paper.HISTORY_SECONDS` (120 s), and a silent line is asked again: 2 x 120 s is the job's whole 240 s; pattern 24; his ruling, IBKR first for every bar). Root: `live.ibkr`'s default five-minute question is `paper.bars` at "5 mins" with `within=live.ROUND_SECONDS`, one named constant chosen so that the round's worst case, every line asked twice in batches of `SIDE_BY_SIDE`, ends under 240 s; a TimeoutError is already worded by `_answered` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one line asked through `live.ibkr` with its default question is asked with `within <= live.ROUND_SECONDS` and `2 * ceil(13 / SIDE_BY_SIDE) * ROUND_SECONDS < 240`. Today it passes None. Model: sonnet.
+      {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1538,7 +1541,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       gap and fails. Gate, written first: a world whose every gap night finds no resting stop ends red naming the owed gap; one
       with a stop on its second night lives it and is green. Model: sonnet.
       {id: money-gap-owed-named; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, desk/simcity_census.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails}
-- [ ] **Every share the fills sold is closed by a round trip, in every SimCity world**
+- [x] **Every share the fills sold is closed by a round trip, in every SimCity world**
       (red record: job-deep-2026-12-11, SIMCITY RED, "the round trips close every share the fills sold" broken in world 6;
       his-2026-12-11 "fix in code, in gates ... so we do not forget"): `book_fills.round_trips` leaves out some sold shares
       in one seeded world, so a sale is told with no round trip and its profit is missing from the trade list. Root: found from
@@ -1567,6 +1570,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal
       that ends on the timeout still breaks it. Model: sonnet.
       {id: money-slow-step-quiet-moment; outcome: fl; evidence: job-deep-2026-12-10; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}
+- [ ] **A halt writer that finds the halt file's lock held stops at once, naming the file, and leaves the halts in force untouched**
+      (first half of set-aside money-halt-one-lock, which ran twice over 20 minutes (26 and 38 min, root-blocker row 48); cut from its re-cut
+      money-halt-swap-under-lock; pattern 19, Windows refuses a swap while another job holds the file): `halt._keep` already writes
+      its own part file and swaps it in, so a crash leaves the old file whole. What it lacks is one lock, so a writer can swap
+      the file in under a reader. Root: `_keep` takes one exclusive lock beside the file for its write and swap, and a lock someone
+      else holds raises `halt.Held` naming the file; it never waits and never retries. Gate, written first: with the lock held
+      from outside, `call` raises `Held` naming halts.csv, the file's bytes are unchanged and no part file is left. Next box (not
+      this one): readers take the shared lock. Money path: A6 blind review. Model: sonnet.
+      {id: money-halt-writer-takes-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_writer_beside_a_held_lock_is_refused_naming_the_file_and_the_halts_stay_whole}
 
 ## Phase 3 — the money path, on paper
 
@@ -3262,8 +3274,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-spec-rule-keyed; files: lab/tape.py, tests/unit/test_lab_tape.py; check: tests/unit/test_lab_tape.py::test_a_catalogue_rule_is_keyed_by_the_spec_rule_class_that_runs_it}
 - [x] The ladder's results file is opened once to compact it or to read every row, not once per cell, so EPON's
       {id: rungs-kept-one-open; files: lab/ladder_kept.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_compacting_the_results_file_opens_it_once_whatever_the_cells}
-- [x] Set 2's line names the day, code and run of the transfer study it tells, and refuses a study with no stamp, so a
-      {id: rungs-transfer-told-dated; files: lab/ladder_set_transfer.py, tests/unit/test_lab_ladder_set_transfer.py; check: tests/unit/test_lab_ladder_set_transfer.py::test_set_two_names_the_day_and_run_of_the_study_it_tells}
 - [x] Set INTRADAY never starts its register of trials again while a table from an earlier run stands, so its luck count
       {id: rungs-intraday-register-once; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again}
 

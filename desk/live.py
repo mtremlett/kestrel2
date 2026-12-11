@@ -55,6 +55,9 @@ Wait = Callable[[float], object]  #: what lets time pass between asks
 NewestMinutes = Callable[[Line, str, str, int, paper.Door], tuple[Timed, ...]]
 MINUTES = "1m"  #: the span of the one-minute bars
 FIRST = 3600  #: seconds of one-minute bars asked of a line with none held
+#: seconds one minute question may wait in all: under the keeper job's 55, so a slow answer is a
+#: named stale line, never the whole job killed (the lines ask side by side, so one wait bounds all)
+MINUTE_SECONDS = 45.0
 MOST = 86400  #: the most one question of one-minute bars may reach back
 
 
@@ -192,7 +195,7 @@ def newest_minutes(
 ) -> tuple[Timed, ...]:
     """The line's one-minute bars of the last `seconds` (the last may still be forming) from the
     paper gateway, oldest first, trades only: `paper.bars` at a minute's size."""
-    return paper.bars(line, contract, route, "1 min", seconds, _minute, mine)
+    return paper.bars(line, contract, route, "1 min", seconds, _minute, mine, within=MINUTE_SECONDS)
 
 
 def minutes(

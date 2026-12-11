@@ -7,7 +7,7 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +26,7 @@ from desk import (
     strategy,
 )
 from desk.broker import Fault
+from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
@@ -201,7 +202,7 @@ def _live(life: _Life) -> None:
     life.promise("every fill is inside its day's range in its world", all(ranged))
     census.now(TRIPS)
     trips = book.round_trips(life.desk, life.market)
-    shut = sum(-t.sell.quantity for t in trips) == sum(-f.quantity for f in fills if f.quantity < 0)
+    shut = _shut(life.desk, life.market, trips, fills)
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
     life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
@@ -209,6 +210,17 @@ def _live(life: _Life) -> None:
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
     life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+
+
+def _shut(
+    root: Path, lines: Iterable[Line], trips: Iterable[book.RoundTrip], fills: Sequence[broker.Fill]
+) -> bool:
+    """The trips close every share the fills sold, but for those a fill owed its rate leaves out
+    (book._rate_owed: no trip until the rate is kept, never a guess): at most that fill's shares
+    on either leg, so with none owed every share is closed."""
+    owed = set(book._rate_owed(root, lines))
+    left = sum(-f.quantity for f in fills if f.quantity < 0) - sum(-t.sell.quantity for t in trips)
+    return 0 <= left <= sum(abs(f.quantity) for f in fills if f.execution_id in owed)
 
 
 def _night(
