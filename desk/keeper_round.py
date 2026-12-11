@@ -115,7 +115,7 @@ def _due(last: Kept | None, lines: Sequence[Line], now: datetime) -> tuple[list[
     """The lines asked on this call and its number: all on a date's first, else those still owed."""
     if last is None or last.at.date() != now.date():
         return list(lines), 1
-    again = last.refused
-    if last.tries < TRIES or len(last.parked) == len(lines):  # as a parked line: TRIES calls
-        again |= last.unasked | set(last.parked)
+    again = last.refused | last.unasked  # a line the broker never answered: asked on every call
+    if last.tries < TRIES or len(last.parked) == len(lines):  # a parked line: TRIES calls
+        again |= set(last.parked)
     return [line for line in lines if line.symbol in again], last.tries + 1
