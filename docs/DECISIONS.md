@@ -2081,8 +2081,7 @@ self-approved loosening of guards against his hard lines; and FAILURE_PATTERNS.m
 session with no cap. Changes: CANON.md gains Part C (seats, cards and memory: every rule names its check
 or is marked OWED), A6 Ready holds a card to ten minutes with its exact files and failing test, A8 decides
 by rule and absorbs A9; CLAUDE.md names one outcome number (plan boxes ticked on main per 24 h), the seats,
-the 70% handover, IBKR first for prices, and makes loosening a guard his alone, default no. No rule was
-dropped to make room: each was merged or moved (A7's story is failure pattern 1).
+the 70% handover, IBKR first for prices, and makes loosening a guard his alone, default no.
 
 The failure patterns are capped at today's 221 lines, down-only (a tightening). Guard proven (A7):
 with the cap at 220, `test_the_rulebooks_stay_short` failed; at 221 it passed.
@@ -3888,3 +3887,7 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-11 — His four recommendations: OPS-11 and TST-11 now, STR-05 and REG-02 after FIRST-LIGHT
 His words, Fri 11 Dec 11:47: "yes, take all four recommendations". OPS-11: a secret scan in the check, every tracked file, one line at a time, naming file, line and kind, never the secret. No lane owns tests/guards, so this seat built it. Driven (A7): a private key and AWS, GitHub, model, Slack, Telegram and Google keys planted in README.md, red naming 7 lines; removed, green. TST-11: standing, met by the duplicate-body and unused-definition ratchets. STR-05 and REG-02 return after FIRST-LIGHT 10 of 10, not the A-GATE.
 Check: tests/guards/test_guards.py::test_no_secret_is_committed
+
+## 2026-12-11 — Seats hand over at 55% (his five token savings)
+His words, Fri 11 Dec 12:3x: "yes, take all five token savings". A seat hands over at 55%, not 70: each turn re-reads its history. No Fable unless he names it. Driven: drive_relay red 3 on 70, green on 55.
+Check: drive: drive_relay
