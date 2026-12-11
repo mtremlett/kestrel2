@@ -15,7 +15,8 @@ from desk.lines import Line
 from desk.orders import Order, Settings
 from desk.store import Bar
 
-A, MON, TUE = Line("A", "LSE", "GBP", 1), date(2025, 11, 10), date(2025, 11, 11)
+A, B = Line("A", "LSE", "GBP", 1), Line("B", "LSE", "GBP", 1)
+MON, TUE = date(2025, 11, 10), date(2025, 11, 11)
 
 
 def _bar(day: date, low: int) -> Bar:
@@ -34,10 +35,12 @@ class _GapAndBlip(Pretend):
         return (*told, Fill("9.9.01", "o-1-stop", "A", -3, Decimal(20), TUE)) if told else told
 
 
-def test_a_gap_unjudged_by_a_blip_after_the_place_is_judged_by_the_next_send_of_its_line(
-    tmp_path: Path,
+def test_a_gap_unjudged_by_a_blip_after_the_place_is_judged_by_the_next_send_of_any_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    broker = _GapAndBlip({A: (_bar(MON, 49), _bar(TUE, 44))}, {})
+    monkeypatch.setattr(book, "TRADED", (A, B))
+    bars = (_bar(MON, 49), _bar(TUE, 44))
+    broker = _GapAndBlip({A: bars, B: bars}, {})
     broker.open(TUE)
     book.record_rates(tmp_path, TUE, {"GBP": Decimal(1)})
     settings = Settings(Decimal(1000))  #: limit 5% = 50; lost 90
@@ -45,5 +48,5 @@ def test_a_gap_unjudged_by_a_blip_after_the_place_is_judged_by_the_next_send_of_
     assert "2110" in str(book.send(tmp_path, broker, order, settings).reason)
     assert not halt.in_force(tmp_path)
     with pytest.raises(Stopped):
-        book.send(tmp_path, broker, Order("o-2", A, 3, *map(Decimal, (50, 1, 45))), settings)
+        book.send(tmp_path, broker, Order("o-2", B, 3, *map(Decimal, (50, 1, 45))), settings)
     assert halt.in_force(tmp_path)

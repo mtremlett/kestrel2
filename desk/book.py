@@ -82,7 +82,7 @@ from desk.book_parts2 import (
 )
 from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
-from desk.lines import Line
+from desk.lines import TRADED, Line
 from desk.orders import (
     Order,
     Refused,
@@ -207,7 +207,7 @@ def send(
     and given the daily returns of the line and the lines held (moves), one correlated with a
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
-    judged = partial(collect, lines=(order.line,), settings=settings, tell=tell)
+    judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
     except Disconnected as lost:
@@ -220,7 +220,9 @@ def send(
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
-    except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
+    except (
+        Disconnected
+    ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
@@ -408,7 +410,7 @@ def _compare(
     (conformance's): the holdings must be the two added, the stops the desk's alone.
     The broker is asked fills, stops, holdings in that order,
     so a stop that sells between the last two shows as shares gone, never still there.
-    collecting reads the fills: the send's judges a gap on the order's line (STP-10)."""
+    collecting reads the fills: the send's judges a gap on every traded line (STP-10)."""
     collecting(root, broker)
     ours = positions(root)
     stops = differences(ours, broker.stops())
