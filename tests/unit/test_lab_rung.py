@@ -19,7 +19,17 @@ from desk.broker import Pretend
 from desk.lines import LINES, Line
 from desk.orders import BROKER, Charges, Order, Settings
 from desk.store import Bar
-from lab import cell, published, rulebook, rung
+from lab import (
+    cell,
+    deflated,
+    ladder_parts,
+    published,
+    rulebook,
+    rung,
+    rung_ci,
+    rung_costs,
+    rung_cpcv,
+)
 from lab.cell import Cell, Trade
 from lab.rung import Answer
 from lab.spec import Holding
@@ -148,13 +158,28 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
                 ValueError, match=f"AAPL: no rate of pounds per USD to price {needed}"
             ):
                 _judge(bars, 24, "AAPL", given)
-    #: no trades at all is a fault in the test, and says nothing of the rule: bought on the last
-    #: close, its buy never fills inside the window
-    assert (_judge(bars, 20).trades, _judge(bars, 20).answer) == ((), Answer.FAULT)
     assert (_judge(bars, 24).answer, _judge(bars, 24).t) == (Answer.THIN, None), "one trade"
     assert _judge(bars, 24).broker == BROKER
     cell_key = cell.key(Cell("breakout_20_10", VUSA, bars[0].day, bars[24].day), bars)
     assert _judge(bars, 24).key == cell_key.rung("lab.rung") != cell_key, "stamped by this rung"
+
+
+def test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault() -> None:
+    """LAD-06 (EPON, 10 Dec: 743 cells FAULT for 0 trades withheld the table): a buy on the
+    window's last close never fills, and a buy still held at its end is marked, each THIN at
+    every rung, so the set's FAULT share counts neither; only the sizing's refusal is a FAULT."""
+    bars = _bars(SHAPE)
+    for end, made in ((20, 0), (22, 1)):  #: bought on the last close; bought, never sold
+        first = _judge(bars, end)
+        assert (len(first.trades), first.answer, first.refused) == (made, Answer.THIN, False)
+        (one,) = deflated.judge([first], 0)
+        rungs = {**one.rungs, "costs": rung_costs.judge(first).answer}
+        rungs |= {"cpcv": rung_cpcv.judge(first).answer, "ci": rung_ci.RUNG.judge(first, (), {})[0]}
+        assert set(rungs.values()) == {Answer.THIN}, rungs
+        row = {"rungs": {name: [answer.name, ""] for name, answer in rungs.items()}}
+        assert ladder_parts.faults([row]) == ([], True), "the set's FAULT share leaves it out"
+    refused = _judge(_bars([c * 999 for c in SHAPE]), 24, room=Settings(Decimal(2000)))
+    assert (refused.answer, rung_cpcv.judge(refused).answer) == (Answer.FAULT, Answer.FAULT)
 
 
 def _nights(

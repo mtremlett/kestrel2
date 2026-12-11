@@ -47,7 +47,7 @@ No sample holds the loss that has not come yet: that loss is the first rung's to
 and with it planted at the size of the rare loss the two rungs together passed under 1 in 32
 on every shape measured. No rule passes the ladder by this rung alone.
 
-FAILING FAIRLY (LAD-06). No judged trade is a FAULT in the test. Under `rung.MIN_TRADES` left
+FAILING FAIRLY (LAD-06). Only the sizing's refusal is a FAULT. Under `rung.MIN_TRADES` left
 in the stretches, or a stretch with none, is THIN: the rung could not have passed it.
 
 READS THE TAPE, KEYED BY IT. It is handed the first rung's verdict on a tape (`lab/tape.py`),
@@ -144,7 +144,7 @@ def judge(verdict: Verdict) -> Crossed:
     spans = _spans(verdict.trades)
     whole = [lo for lo, hi, _ in spans if lo == hi]
     splits: tuple[Split, ...] = ()
-    if not verdict.trades:
+    if verdict.refused:  #: the sizing's refusal; no trades at all is THIN, as the first rung's
         answer = Answer.FAULT
     elif len(whole) < rung.MIN_TRADES or set(whole) != set(range(STRETCHES)):
         answer = Answer.THIN

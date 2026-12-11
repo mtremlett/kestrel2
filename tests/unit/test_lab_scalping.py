@@ -152,7 +152,7 @@ def test_set_scalp_lists_its_lines_and_writes_its_table_through_the_intraday_doo
         sum(f"| {r} | {x.symbol} (LSE) |" in table for r in scalping.RULES for x in (one, two)) == 4
     )
     assert (table.count("THIN"), table.count("FAULT")) == (
-        2,
-        2,
+        4,
+        0,
     )  # the burst trades, too few; VWAP none
     assert table.count("%") == 4  # a cost and an edge for each burst line, trades being three
