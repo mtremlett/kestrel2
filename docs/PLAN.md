@@ -3575,6 +3575,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       as one task each (or a few), `ladder.Shared` made once per group, the rows gathered in the serial order. Gate, written
       first: a group of six cells on a three-worker pool keeps all three busy, its rows equal to the serial run's. Model: sonnet.
       {id: rungs-group-cells-across-the-pool; outcome: ag; evidence: ladder-epon-2026-12-11-one-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_rows}
+- [ ] **The pool's workers share one read-only copy of the bars, so a pass runs a worker per core, not per 5 GB free**
+      (red record: ladder-epon-2026-12-11-memory-bound: at 19:24 Fri 11 Dec EPON ran on an 8-core PC with one worker at 6.6 GB,
+      22 GB free of 64; `workers` = (free - 20%) // PEAK 5 GB, so the pool is sized by memory and each worker loads every bar
+      itself; his-2026-12-11 "Can epon go even faster ?"): Root: the store's bars are written once per pass to one read-only
+      memory-mapped file the workers open, never loaded per worker; `PEAK` falls to what a worker holds beyond the bars, so
+      `workers` reaches the cores less one. Gate, written first: three workers judging one set map one bars file, their rows equal
+      to a pool whose workers each load the bars, and `workers` on 8 cores with 22 GB free is 7. Model: sonnet.
+      {id: rungs-pool-bars-shared; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_three_workers_share_one_bars_file_and_write_the_rows_of_workers_that_each_load_them}
 - [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
       39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
       05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
