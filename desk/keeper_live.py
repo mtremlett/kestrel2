@@ -321,13 +321,15 @@ def hold(
     found: dict[Line, listing.Listing],
     clock: Callable[[], datetime],
     over: Callable[[datetime], bool],
-) -> int:
+) -> tuple[int, list[str]]:
     """THE RESIDENT STREAM: one conversation as the stream's own client (live.STREAM_CLIENT)
     asks every trade of each listed line (RTVolume, read-only) and holds them in memory; each
     time the clock reaches a new minute `streamed_round` keeps the ended ones as one-minute
-    bars, until `over(now)`; the streams are stopped and the rounds made are given. A quiet
-    gateway is no fault (a step's wait ends); a hung-up or odd one is, and ends the process."""
-    tape = Tape(found)
+    bars, until `over(now)`; the streams are stopped and the rounds kept given, with each minute
+    the store refused (`bars.NoRound`, its holder named) in words: its trades stay in the tape, and
+    the next round asks from the newest kept minute's end, so keeps them. A quiet gateway is no
+    fault (a step's wait ends); a hung-up or odd one is, and ends the process."""
+    tape, refused = Tape(found), []
 
     def talk(wire: BinaryIO, send: paper.Send) -> int:
         paper.start(wire, send, paper.Door(live.STREAM_CLIENT))
@@ -337,13 +339,18 @@ def hold(
             with suppress(TimeoutError):  # reason: a quiet gateway; the minute may have turned
                 tape.take(paper.receive(wire))
             if (this := now.replace(second=0, microsecond=0)) > minute:
-                minute, rounds = this, rounds + 1
-                streamed_round(hot, list(found), now, tape.since)
+                minute = this
+                try:
+                    streamed_round(hot, list(found), now, tape.since)
+                except bars.NoRound as busy:  # a locked store costs this minute's write, no more
+                    refused.append(f"{this:%H:%M} {busy}")
+                else:
+                    rounds += 1
         for number in tape.by_id:
             send(paper.message(paper.STOP_TRADES, 1, number))
         return rounds
 
-    return paper.dial(talk, seconds=live.QUIET)
+    return paper.dial(talk, seconds=live.QUIET), refused
 
 
 def resident(home: Path, hot: Path, now: datetime) -> str:
@@ -356,8 +363,11 @@ def resident(home: Path, hot: Path, now: datetime) -> str:
     def over(at: datetime) -> bool:
         return not (venues.open_at("US", at) or venues.open_at("US", at - live.MINUTE - STRAGGLE))
 
-    rounds = hold(hot, found, lambda: datetime.now(UTC), over) if not over(now) else 0
-    return f"stream: {len(found)} of {len(us)} US lines held, {rounds} minutes kept"
+    rounds, refused = (
+        hold(hot, found, lambda: datetime.now(UTC), over) if not over(now) else (0, [])
+    )
+    told = f"; {len(refused)} minutes refused by the store: {'; '.join(refused)}" if refused else ""
+    return f"stream: {len(found)} of {len(us)} US lines held, {rounds} minutes kept{told}"
 
 
 NEW = (  #: each changed day's bars from a moment on that the long one lacks, every span the short
