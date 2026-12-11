@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, MARKET, NOW, RATES, ROOM, SHORT
+from test_simcity import BRIEF, MARKET, NOW, RATES, SHORT, WIDE
 
 from desk import (
     bars,
@@ -78,7 +78,7 @@ from desk.store import Bar
 def night(patch: pytest.MonkeyPatch, root: Path) -> simcity.Night:
     patch.setattr(simcity, "EVENTS", ((HOLE, hole),))
     patch.setattr(simcity, "EVENTFUL", 1)
-    return simcity.run(root, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    return simcity.run(root, SHORT, WIDE, RATES, NOW, (1, 2, 3))
 
 
 def test_a_held_line_with_no_bar_refuses_the_day_by_name_and_the_census_counts_it(
@@ -113,7 +113,7 @@ def test_shares_beside_the_book_under_a_stop_are_left_under_it_and_the_census_co
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((LEFT, beside),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(SOLD in broken for broken in result.broken)
     assert LEFT in result.census["day.run"]
 
@@ -129,7 +129,7 @@ def test_selling_the_stopped_shares_on_top_of_the_stop_is_red(
     monkeypatch.setattr(book, "strangers", old)
     monkeypatch.setattr(simcity, "EVENTS", ((LEFT, beside),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(SOLD in broken for broken in result.broken)
 
 
@@ -138,7 +138,7 @@ def cancelled_night(
 ) -> simcity.Night:
     patch.setattr(simcity, "EVENTS", ((CANCELLED, cancelled),))
     patch.setattr(simcity, "EVENTFUL", 1)
-    return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
+    return simcity.run(root, SHORT, WIDE, RATES, NOW, worlds)
 
 
 def test_an_order_cancelled_unfilled_is_named_and_the_book_stays_the_brokers(
@@ -180,7 +180,7 @@ def test_a_halt_a_line_outside_an_isa_and_a_parked_yardstick_are_lived_and_kept(
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((words, scenario),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(words in broken for broken in result.broken)
     assert words in result.census["day.run"]
 
@@ -191,7 +191,7 @@ def test_without_refusing_a_gapped_yardstick_the_scenario_is_red(
     monkeypatch.setattr(day_money, "close", lambda a, line, _upto: a[line][-1].close)
     monkeypatch.setattr(simcity, "EVENTS", ((PARKED, parked),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(PARKED in broken for broken in result.broken)
 
 
@@ -201,11 +201,11 @@ def test_a_store_a_session_short_is_refused_and_without_the_refusal_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((STALE, stale),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     assert not any(
-        REFUSED in b for b in simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1,)).broken
+        REFUSED in b for b in simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1,)).broken
     )
     monkeypatch.setattr(keeper, "_short", lambda *_a: False)
     monkeypatch.setattr(bars, "daily", lambda _hot, _line: ())
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1,))
+    red = simcity.run(tmp_path / "red", SHORT, WIDE, RATES, NOW, (1,))
     assert any(REFUSED in b for b in red.broken)
 
 
@@ -214,11 +214,11 @@ def test_a_market_unheard_is_told_once_in_each_hour_and_without_the_telling_is_r
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((DEAF, deaf),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    kept = simcity.run(tmp_path / "a", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    kept = simcity.run(tmp_path / "a", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(DEAF in broken for broken in kept.broken) and DEAF in kept.census["day.run"]
     monkeypatch.setattr(watch.Look, "blind", property(lambda _self: None))
     assert any(
-        DEAF in b for b in simcity.run(tmp_path / "b", SHORT, ROOM, RATES, NOW, (1, 2, 3)).broken
+        DEAF in b for b in simcity.run(tmp_path / "b", SHORT, WIDE, RATES, NOW, (1, 2, 3)).broken
     )
 
 
@@ -227,10 +227,10 @@ def test_lines_whose_minute_just_ended_are_not_stale_and_with_a_zero_grace_all_a
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((LIVE, minutes),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    kept = simcity.run(tmp_path / "a", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    kept = simcity.run(tmp_path / "a", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(LIVE in broken for broken in kept.broken) and LIVE in kept.census["day.run"]
     monkeypatch.setattr(keeper_live, "LATE", timedelta(seconds=-1))
-    red = simcity.run(tmp_path / "b", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path / "b", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(LIVE in b for b in red.broken)
 
 
@@ -239,10 +239,10 @@ def test_unheld_minute_bars_are_named_stale_and_without_starting_the_lines_it_is
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTS", ((UNHELD, unheld),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    kept = simcity.run(tmp_path / "a", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    kept = simcity.run(tmp_path / "a", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(UNHELD in broken for broken in kept.broken)
     monkeypatch.setattr(bars.Round, "timed", lambda *_a: 0)  #: no line is started, none kept
-    red = simcity.run(tmp_path / "b", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path / "b", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(UNHELD in broken for broken in red.broken)
 
 
@@ -256,7 +256,7 @@ def test_a_plan_with_no_bar_of_the_session_before_is_red_when_it_sizes_from_an_o
         "_last",
         lambda _x, day_, _h: store.Bar(day_, *(Decimal(1),) * 4, 1),
     )
-    red = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(UNBARRED in broken for broken in red.broken)
 
 
@@ -266,7 +266,7 @@ def test_without_the_refusal_by_name_a_locked_store_scenario_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((LOCKED, locked),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     monkeypatch.setattr(bars, "NoRound", type("Quiet", (Exception,), {}))
-    red = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1,))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1,))
     assert red.deaths or any(LOCKED in b for b in red.broken)
 
 
@@ -276,7 +276,7 @@ def test_without_the_kill_switch_a_silent_broker_scenario_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((SILENT, silent),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     monkeypatch.setattr(book, "turn", lambda *_a: None)  #: the switch is never written
-    red = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(SILENT in b for b in red.broken)
 
 
@@ -286,7 +286,7 @@ def test_with_each_order_waiting_too_long_the_slow_broker_scenario_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((SLOW, slow),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     monkeypatch.setattr(paper, "FILL_SECONDS", 3600)  #: the 19 November wait, made past the step
-    red = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(SLOW in b for b in red.broken)
 
 
@@ -296,7 +296,7 @@ def test_without_putting_the_account_back_a_silent_gateway_scenario_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((STOP_SILENT, gateway_silent),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     monkeypatch.setattr(conformance_parts, "_leave", lambda _side, _run: "left")
-    red = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert red.deaths or any(STOP_SILENT in b for b in red.broken)
 
 
@@ -304,11 +304,11 @@ def test_a_closed_gateway_port_is_refused_by_name_and_without_the_refusal_is_red
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: the closed port is lived beside the draw
-    kept = simcity.run(tmp_path / "a", SHORT, ROOM, RATES, NOW, (1,))
+    kept = simcity.run(tmp_path / "a", SHORT, WIDE, RATES, NOW, (1,))
     assert not any(SHUT in broken for broken in kept.broken) and SHUT in kept.census["day.run"]
     monkeypatch.setattr(gateway, "known", lambda *_a, **_k: gateway.Known(gateway.State.READY, ""))
     with pytest.raises(ConnectionRefusedError, match="4002"):  #: the run goes on to a dead door
-        simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1,))
+        simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1,))
 
 
 def test_a_world_lives_past_a_withdrawn_day_and_meets_its_later_scenarios(
@@ -320,7 +320,7 @@ def test_a_world_lives_past_a_withdrawn_day_and_meets_its_later_scenarios(
         simcity, "EVENTS", ((simcity_incidents.OLD, simcity_incidents.old_records),)
     )
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, archive, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, archive, WIDE, RATES, NOW, (1, 2, 3))
     assert not [b for b in result.broken if "stops on" in b], result.broken
     assert simcity_incidents.OLD in result.census["day.run"], "the scenario never met"
 
@@ -353,7 +353,7 @@ def test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_
     on day 1,703: "LSE does not trade on 2025-12-26: it has no hours")."""
     boxing = date(2024, 12, 26)
     assert venues.sessions("US", boxing, boxing) and not venues.sessions("LSE", boxing, boxing)
-    life = simcity._Life(tmp_path, MARKET, ROOM, RATES, 1, Census(simcity.PATH))
+    life = simcity._Life(tmp_path, MARKET, WIDE, RATES, 1, Census(simcity.PATH))
     assert incident(life, boxing) is False, "drawn on a day London is shut, and not still owed"
     assert [r.day for r in life.records] == [boxing], "the day not lived"
 
@@ -373,11 +373,11 @@ def test_records_kept_before_the_fx_columns_are_read_and_without_that_the_scenar
     event = ((simcity_incidents.OLD, simcity_incidents.old_records),)
     monkeypatch.setattr(simcity, "EVENTS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.OLD not in str(result.broken)
     assert simcity_incidents.OLD in result.census["day.run"]
     monkeypatch.setattr(day_parts, "BEFORE_FX", ["the read of 16 November is gone"])
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.OLD in broken for broken in result.broken)
 
 
@@ -389,11 +389,11 @@ def test_a_line_the_broker_cannot_define_is_untradeable_not_missed_and_without_t
         simcity, "EVENTS", ((simcity_incidents.UNDEFINED, simcity_incidents.undefined_line),)
     )
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.UNDEFINED not in str(result.broken)
     assert simcity_incidents.UNDEFINED in result.census["day.run"]
     monkeypatch.setattr(keeper_live, "NONE", "the handling of #2031 is gone:")
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.UNDEFINED in broken for broken in result.broken)
 
 
@@ -406,7 +406,7 @@ def test_a_link_lost_as_the_day_reads_the_broker_ends_that_day_by_name_and_goes_
         simcity, "EVENTS", ((simcity_incidents.LINK_LOST, simcity_incidents.link_lost),)
     )
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.LINK_LOST not in str(result.broken)
     assert simcity_incidents.LINK_LOST in result.census["day.run"]
 
@@ -420,7 +420,7 @@ def test_a_link_lost_read_as_a_broker_that_agrees_is_red(
         simcity, "EVENTS", ((simcity_incidents.LINK_LOST, simcity_incidents.link_lost),)
     )
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     promise = f"{simcity_incidents.LINK_LOST} (in 3 worlds"
     assert any(broken.startswith(promise) for broken in result.broken), result.broken
 
@@ -431,12 +431,12 @@ def test_a_venue_never_refreshed_is_refused_naming_its_line_and_without_that_is_
     """24 November: desk-day Stale, AAPL: no US bars held, never refreshed; the census counts it."""
     never = simcity_incidents.NEVER
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: lived on a plain morning
-    kept = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    kept = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert never not in str(kept.broken) and never in kept.census["day.run"]
     fresh = Kept(NOW.date(), NOW, 1, {}, frozenset())
     monkeypatch.setattr(keeper, "_kept", lambda _folder: fresh)
     monkeypatch.setattr(bars, "daily", lambda _hot, _line: ())
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path / "red", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(never in broken for broken in red.broken)
 
 
@@ -457,11 +457,11 @@ def test_a_slow_reason_read_never_ends_the_conformance_round_and_without_that_is
     event = ((simcity_incidents.SLOW_REASON, simcity_incidents.slow_reason),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.SLOW_REASON not in str(result.broken)
     assert simcity_incidents.SLOW_REASON in result.census["day.run"]
     monkeypatch.setattr(conformance, "TimeoutError", KeyError, raising=False)  #: the handling gone
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SLOW_REASON in broken for broken in result.broken)
 
 
@@ -472,11 +472,11 @@ def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
     event = ((simcity_incidents.SHUT_WAIT, simcity_incidents.shut_wait),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.SHUT_WAIT not in str(result.broken)
     assert simcity_incidents.SHUT_WAIT in result.census["day.run"]
     monkeypatch.setattr(placing, "SHUT_SECONDS", paper.FILL_SECONDS)  #: the short wait gone
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)
 
 
@@ -487,12 +487,12 @@ def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_
     event = ((simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.SLOW_STEP not in str(result.broken)
     assert simcity_incidents.SLOW_STEP in result.census["day.run"]
     monkeypatch.setattr(command, "NAMED", (KeyError,), raising=False)
     monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
 
 
@@ -503,11 +503,11 @@ def test_the_rates_asked_for_a_thousand_times_are_read_once_and_a_read_an_ask_is
     event = ((simcity_incidents.ONE_READ, simcity_incidents.one_read),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.ONE_READ not in str(result.broken)
     assert simcity_incidents.ONE_READ in result.census["day.run"]
     monkeypatch.setattr(book_parts, "read_once", lambda path, parse: parse(path))  #: no keeping
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.ONE_READ in broken for broken in result.broken)
 
 
@@ -554,7 +554,7 @@ def test_every_incident_that_plans_a_conformance_run_holds_a_price_of_today(
     as the live keeper would, so it runs and keeps its promise, each alone in its night."""
     _strict(monkeypatch)
     said = _alone(monkeypatch, when, event)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert True in said and event[0] not in str(result.broken)
 
 
@@ -568,7 +568,7 @@ def test_unbarred_sized_from_an_older_bar_holds_a_price_of_today_so_its_promise_
     monkeypatch.setattr(
         conformance_parts, "_last", lambda _x, day_, _h: store.Bar(day_, *(Decimal(1),) * 4, 1)
     )
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert True in said and any(UNBARRED in broken for broken in result.broken)
 
 
@@ -587,7 +587,7 @@ def test_a_day_opened_under_the_stop_leaves_an_incidents_conformance_run_still_o
     monkeypatch.setattr(simcity_incidents, "opening", gapped)
     monkeypatch.setattr(gateway_silent_module, "opening", gapped)
     said = _alone(monkeypatch, when, event)
-    result = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     owed = [broken for broken in result.broken if event[0] in broken]  #: only ever owed, named
     assert False in said and True not in said and owed in ([], [f"never happened: {event[0]}"])
 
@@ -599,12 +599,12 @@ def test_an_audit_reader_behind_a_held_write_is_refused_by_name_and_without_that
     event = ((simcity_incidents.AUDIT_WAIT, simcity_incidents.audit_waits),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.AUDIT_WAIT not in str(result.broken)
     assert simcity_incidents.AUDIT_WAIT in result.census["day.run"]
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):  #: the bare lock ends the night
-        simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+        simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
 
 
 def test_a_client_id_the_gateway_still_holds_is_never_met_and_without_the_close_wait_is_red(
@@ -614,11 +614,11 @@ def test_a_client_id_the_gateway_still_holds_is_never_met_and_without_the_close_
     event = ((simcity_incidents.ID_FREED, simcity_incidents.client_id_kept),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.ID_FREED not in str(result.broken)
     assert simcity_incidents.ID_FREED in result.census["day.run"]
     monkeypatch.setattr(paper, "_drain", lambda _link: None)  #: the desk hangs up and walks away
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.ID_FREED in broken for broken in result.broken)
 
 
@@ -629,11 +629,11 @@ def test_a_line_trading_under_its_stop_is_left_out_of_a_run_and_without_that_is_
     event = ((simcity_incidents.GAPPED_LINE, simcity_incidents.gapped_line),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.GAPPED_LINE not in str(result.broken)
     assert simcity_incidents.GAPPED_LINE in result.census["day.run"]
     monkeypatch.setattr(orders, "_above_stop", lambda _order: None)  #: the emergency rule removed
-    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "without", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.GAPPED_LINE in str(result.broken)
 
 
@@ -644,11 +644,11 @@ def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that
     event = ((simcity_incidents.NO_LINE, simcity_incidents.no_plain_line),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.NO_LINE not in str(result.broken)
     assert simcity_incidents.NO_LINE in result.census["day.run"]
     monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row never written
-    result = simcity.run(tmp_path / "refused", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
 
 
@@ -659,13 +659,13 @@ def test_a_cancel_refused_on_a_working_order_is_named_and_without_that_is_red(
     event = ((simcity_incidents.REFUSED_CANCEL, simcity_incidents.refused_cancel),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.REFUSED_CANCEL not in str(result.broken)
     assert simcity_incidents.REFUSED_CANCEL in result.census["day.run"]
     monkeypatch.setattr(
         placing.Paper, "_cancelled", lambda _self, working: dict.fromkeys(working, "x")
     )
-    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "without", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.REFUSED_CANCEL in broken for broken in result.broken)
 
 
@@ -704,12 +704,12 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
         return lived(life, on, promise, named, money)
 
     monkeypatch.setattr(one_line_prices_module, "_lived", seen)
-    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    run = simcity.run(tmp_path / "green", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     odd = (ONE_LINE, NO_BAR, NO_RATE, NO_PRICE)
     assert not any(w in broken for broken in run.broken for w in odd)
     assert spoiled == {"zero", "below", "10"}  #: the night ran, each of its three prices
     monkeypatch.setattr(day, "_sane", lambda *_a: True)  #: the desk trades a price it should refuse
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path / "red", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(NO_PRICE in broken for broken in red.broken)
 
 
@@ -735,12 +735,12 @@ def test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades(
 
     monkeypatch.setattr(simcity, "EVENTS", ((FAULTED, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    run = simcity.run(tmp_path / "green", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    run = simcity.run(tmp_path / "green", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert not any(FAULTED in broken for broken in run.broken)
     assert True in owed
     assert met == set(FAULT_NIGHTS)  #: each of the three nights met a buy
     monkeypatch.setattr(halt, "morning", lambda *_a: dict.fromkeys(halt.Blocker, ()))
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    red = simcity.run(tmp_path / "red", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert any(FAULTED in broken for broken in red.broken)
 
 
@@ -764,7 +764,7 @@ def _nights(
 
     monkeypatch.setattr(simcity, "EVENTS", ((title, lived),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), market, ROOM, RATES, NOW, seeds)
+    simcity.run(home := tmp_path / str(len([*tmp_path.iterdir()])), market, WIDE, RATES, NOW, seeds)
     every = sorted({b.day for x in market.values() for b in x if b.day > market[YARDSTICK][0].day})
     assert all([r.day for r in day.records(home / "worlds" / str(s))] == every for s in seeds)
     return {met: all(each) for met, each in kept.items()}

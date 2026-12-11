@@ -73,9 +73,11 @@ from desk.book_parts2 import (
     _record,
     _revision,
     adopt,
+    at_risk,
     fills,
     found,
     levels,
+    rest,
 )
 from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
@@ -202,7 +204,8 @@ def send(
     Given the book's standing the gate also refuses a buy past a loss limit or the day's new
     lines, and, given the pounds controlled per underlying (exposure), one past its market's cap,
     and given the daily returns of the line and the lines held (moves), one correlated with a
-    held line past the cap (orders.gate)."""
+    held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
+    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
     _settle(root, broker)
     report = broker.report(order.order_id)
     if again := retry_id(root, order.order_id, report, datetime.now(UTC).date()):
@@ -217,7 +220,8 @@ def send(
             raise Stopped(Blocker.BOOK, words)
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves)
+            risk = at_risk(root, mine, order, kind)
+            gate(order, settings, {**mine, **below}, standing, exposure, moves, at_risk=risk)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
@@ -233,9 +237,8 @@ def send(
 def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -> Report:
     """The order goes to the broker, the desk's note of it kept until it has the last answer."""
     going = root / GOING
-    name, kept = f"{order.order_id}-stop", levels(root)  #: the broker may lose a buy's stop
-    if isinstance(order, Order) and name not in kept:
-        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop)])
+    if isinstance(order, Order):  #: the broker may lose a buy's stop; its rate prices its risk
+        rest(root, order)
     keep(going, [(order.order_id,)])
     try:
         report = broker.place(order)
