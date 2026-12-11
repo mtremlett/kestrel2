@@ -380,14 +380,15 @@ class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
-    def __init__(self, link: socket.socket, wire: BinaryIO, seconds: float) -> None:
-        self.link, self.wire, self.end = link, wire, time.monotonic() + seconds
+    def __init__(self, link: socket.socket, wire: BinaryIO, step: float, limit: float) -> None:
+        self.link, self.wire, self.step = link, wire, step
+        self.end = time.monotonic() + limit
 
     def read(self, size: int) -> bytes:
         """Read from the wire, or time out once the one limit is spent."""
         if (left := self.end - time.monotonic()) <= 0:
             raise TimeoutError("the overall time limit of the conversation is spent")
-        self.link.settimeout(left)
+        self.link.settimeout(min(left, self.step))
         return self.wire.read(size)
 
 
@@ -396,19 +397,18 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
-    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after.
+    Every talk also ends at one overall limit: `Slow.seconds`, else FILL_SECONDS + SECONDS."""
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
+    limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
     with (
         socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
     ):
         link.settimeout(seconds)
         try:
-            held = (
-                cast(BinaryIO, _Deadline(link, wire, seconds)) if isinstance(talk, Slow) else wire
-            )
-            answer = talk(held, link.sendall)
+            answer = talk(cast(BinaryIO, _Deadline(link, wire, seconds, limit)), link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.

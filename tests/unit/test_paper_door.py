@@ -233,6 +233,40 @@ def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline
     server.close()
 
 
+def test_an_account_read_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
+    """Farm-OK news every 0.1 s, never the holdings' end: the account read ends at its limit."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                for _ in range(40):
+                    threading.Event().wait(0.1)
+                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
+            except OSError:  # the desk hung up, as it should
+                return
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "SECONDS", 0.5)
+        patch.setattr(paper, "FILL_SECONDS", 0.5)
+        began = time.monotonic()
+        with pytest.raises(TimeoutError, match="whole"):
+            paper.whole()
+        assert time.monotonic() - began < 2.0
+    thread.join(5)
+    server.close()
+
+
 def test_a_gateway_that_accepts_and_never_answers_ends_the_bars_question_at_its_deadline() -> None:
     """A gateway that says nothing: the question ends at its deadline, naming the line."""
     server = socket.create_server(("127.0.0.1", 0))
