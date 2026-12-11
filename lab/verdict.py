@@ -495,7 +495,7 @@ def named(verdict: Verdict, one: Deflated, family: str | None = None) -> Judged:
     first = (
         f"{len(verdict.trades)} trades judged, their mean gain after every cost "
         f"({verdict.broker}) {_n(verdict.t)} standard errors above nothing; "
-        f"{rung.MIN_TRADES} trades and {rung.T_PASS} asked{verdict.unclosed}"
+        f"{rung.MIN_TRADES} trades and {rung.T_PASS} asked{_unclosed(verdict)}"
     )
     of = "" if family is None else f" of the {family} family"
     why = {
@@ -509,6 +509,15 @@ def named(verdict: Verdict, one: Deflated, family: str | None = None) -> Judged:
     if verdict.answer in (Answer.FAULT, Answer.THIN):  #: no rung has more to judge than the first
         why = dict.fromkeys(why, first)
     return {name: (answer, why[name]) for name, answer in one.rungs.items()}
+
+
+def _unclosed(verdict: Verdict) -> str:
+    """A buy still held at the window's end with no trade closed, named in the first rung's reason
+    (EPON, 10 Dec: a rule that never sells read as a quiet line); else nothing."""
+    if not verdict.trades or verdict.marked < len(verdict.trades):
+        return ""
+    bought, end = verdict.trades[0].held[0], verdict.key.cell.end
+    return f"; bought {bought}, still held at {end}: no trade closed"
 
 
 def shuffled(
