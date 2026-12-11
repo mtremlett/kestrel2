@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import BinaryIO, TypeVar
+from typing import BinaryIO, Generic, TypeVar
 
 from desk import book
 from desk.bars import Five
@@ -38,6 +38,11 @@ VERSION = "176"  #: the one version of the gateway's language the desk reads
 #: whole account read 0.1 s warm, 0.14 and 0.18 s with 24 busy processes: 30 s is a hundredfold,
 #: and still well inside one five-minute step for a dead gateway.
 SECONDS = 30
+#: How long a bars question waits at each step: IBKR's history farm answers a question in 30.2 to
+#: 30.3 s whatever its span (a VUAG one of 10 minutes, 30 minutes, two hours; an hour 21.5 s,
+#: measured 11 Dec 08:27-08:31, eufarm and euhmds OK), so SECONDS, measured for an account read,
+#: failed every LSE five-minute round from 08:04. Only a bars question waits so (pattern 24).
+HISTORY_SECONDS = 120
 #: How long an order at the market is given to fill, in silence, once sent (desk/placing.py): it is
 #: cancelled and told as withdrawn only after this. Three market buys in London were cancelled at
 #: 30 s with nothing filled (16 Nov 08:06, 19 Nov 08:10 VHYG, 19 Nov 08:35 VUSA; the tape
@@ -331,15 +336,32 @@ def _drain(link: socket.socket) -> None:
             return
 
 
-def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
+@dataclass(frozen=True)
+class Slow(Generic[T]):
+    """A conversation the gateway answers slowly (a bars question): its talk, and how long `dial`
+    waits at each step of it. Any other talk waits SECONDS."""
+
+    talk: Callable[[BinaryIO, Send], T]
+    seconds: float = HISTORY_SECONDS
+
+    def __call__(self, wire: BinaryIO, send: Send) -> T:
+        """Hold the talk."""
+        return self.talk(wire, send)
+
+
+def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
-    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec)."""
+    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    if seconds is None:
+        seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     with (
-        socket.create_connection((HOST, PORT), timeout=seconds) as link,
+        socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
     ):
+        link.settimeout(seconds)
         try:
             answer = talk(wire, link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
@@ -352,7 +374,7 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError) as dropped:
             raise Disconnected(f"the link dropped mid-conversation: {dropped!r}") from dropped
         except TimeoutError as silent:
-            name = getattr(talk, "__qualname__", repr(talk))
+            name = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
 
 
@@ -423,7 +445,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(talk)
+    return dial(Slow(talk))
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
