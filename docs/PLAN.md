@@ -2202,7 +2202,7 @@ his PC with the desk's own client id (222), never 4001.
       the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
       review (the paper broker's path). Model: sonnet.
       {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
-- [ ] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
+- [x] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
       #2498, #3865, a share only the zoo held got a second, desk stop on VHYG, MSTR, NVDA; pattern 20's debt, 'Paper.restop keeps
       a second copy of the covered sum'; root-blocker row 12 (notes register); his Fri 11 Dec 11:47): `placing.Paper.restop`
       takes `held - paper.covered(...)` and `running_parts` takes `max(shares - zoo, 0)`, two homes for one sum that have already
