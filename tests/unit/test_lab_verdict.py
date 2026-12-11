@@ -253,11 +253,10 @@ def test_the_scorecard_grades_every_rung_after_a_soft_fail_and_stops_at_a_negati
 
     soft = judged("1.5")  #: failing only the confidence interval, its mean above nothing
     assert soft["rungs"]["first"][0] == "FAIL" and soft["answer"] == "FAIL"
-    assert bool(ran) is eased and ("not run" in soft["rungs"]["shuffle"][1]) is not eased
-    assert soft["rungs"]["stress"][0] == "PASS" and soft["every"] is False
-    assert soft["rungs"]["deflated"][0] == ("WEAK" if eased else "DOUBT"), "DOUBT is graded WEAK"
+    assert not ran and list(soft["rungs"]) == ["first"] and soft["every"] is False, "stopped"
+    assert set(soft["unrun"]) == set(verdict.LATER), "the first's FAIL runs no later rung"
     hard = judged("-0.5")  #: a negative mean: stops at once
-    assert (list(hard["rungs"]) == ["first"]) is eased and hard["answer"] == "FAIL"
+    assert list(hard["rungs"]) == ["first"] and hard["answer"] == "FAIL"
 
 
 @pytest.mark.parametrize("eased", [False, True])
