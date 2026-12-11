@@ -2210,7 +2210,7 @@ his PC with the desk's own client id (222), never 4001.
       other side's resting sell stops), called by both. Gate, written first: a line held 10 with the zoo's stop on 4: the restop
       and the restart each size the desk's stop at 6 through the one function; the zoo's on 12 gives 0, never negative. Model: sonnet.
       {id: paper-one-uncovered-sum; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/placing.py, desk/running_parts.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart}
-- [ ] **IBKR's answers live in one table, each code with its one typed meaning, replayed through the paper door and the
+- [x] **IBKR's answers live in one table, each code with its one typed meaning, replayed through the paper door and the
       listing** (red record: pattern 15's debt, 'no table of IBKR's answers', each broker behaviour met live: #435, #2264, #2492,
       'RR.' 28 Nov; root-blocker row 16 (notes register); his Fri 11 Dec 11:47): each gateway code the paper door and the
       listing meet (1100-1102, 2103-2158, 162, 200, 201, 202, 10147, 10197, 2105) is read where it is met, one at a time. Root: one
