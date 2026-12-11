@@ -403,7 +403,7 @@ def _compare(
     root: Path,
     broker: Broker,
     beside: Mapping[str, int] = MappingProxyType({}),
-    collecting: Callable[[Path, Broker], None] = collect,
+    collecting: Callable[[Path, Broker], None] | None = None,
 ) -> Reckoning:
     """One reading: the book, the names it is not the broker's on, those whose shares differ,
     the stops that are not the book's. beside is another book's share at the same broker
@@ -411,7 +411,7 @@ def _compare(
     The broker is asked fills, stops, holdings in that order,
     so a stop that sells between the last two shows as shares gone, never still there.
     collecting reads the fills: the send's judges a gap on every traded line (STP-10)."""
-    collecting(root, broker)
+    (collecting or collect)(root, broker)
     ours = positions(root)
     stops = differences(ours, broker.stops())
     both = {s: ours.get(s, 0) + beside.get(s, 0) for s in ours.keys() | beside.keys()}
