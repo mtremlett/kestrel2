@@ -583,9 +583,10 @@ SLACK = 2
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
     """WORK IN PROGRESS HAS A CEILING (his Tue 8 Dec 11:3x: 'We are adding more cards than we are
     implementing. This is the same trap as before that leads to bloat, sprawl and doom loops').
-    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling never
-    rises against main: a new card is paid for by a tick, a merge or a deleted box, so finishing
-    always outruns carding. Cutting one box into pieces deletes the box it cuts."""
+    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling rises
+    against main only beside his quoted words naming it (his Fri 11 Dec 11:5x: "as a rule, raise it
+    when it is justified"): otherwise a new card is paid for by a tick, a merge or a deleted box, so
+    finishing outruns carding. Cutting one box into pieces deletes the box it cuts."""
     budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
     ceiling = budget["max_open_plan_boxes"]
     now = _open_boxes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
@@ -594,9 +595,11 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
         "max_open_plan_boxes): finish, merge or delete a box for each one you add"
     )
     was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_open_plan_boxes", ceiling)
-    assert (
-        ceiling <= was
-    ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"
+    assert ceiling <= was or "max_open_plan_boxes" not in _unquoted_rises(), (
+        f"the open-box ceiling rose from {was} on main to {ceiling} with no quote of his: it "
+        "rises only beside a docs/DECISIONS.md line 'His words, <date>: \"...\"' naming "
+        "max_open_plan_boxes, in the same change"
+    )
     assert ceiling - now <= SLACK, (
         f"the open-box ceiling {ceiling} stands {ceiling - now} over the {now} open boxes: lower "
         f"it to within {SLACK} (his Thu 10 Dec ruling), so each tick takes its room with it"
@@ -635,12 +638,9 @@ def _numbers(value: Any, path: str = "") -> dict[str, float]:
     return {path.lstrip(":"): float(value)} if number else {}
 
 
-def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
-    """LOOSENING IS HIS ALONE (CLAUDE.md), and a sentence did not hold it: lab/'s ceiling rose nine
-    times from 15 Nov and the lanes' sessions went from one to three and back in a day (4-week
-    review, 10 Dec, R26). A number in BUDGET.json that stands higher than on main is a loosening:
-    the same change adds a line to docs/DECISIONS.md that names its key and quotes his words
-    ("His words ..."). A number that falls, or a new key, needs nothing."""
+def _unquoted_rises() -> list[str]:
+    """Each BUDGET.json number that stands higher than on main with no line this change adds to
+    docs/DECISIONS.md that quotes him ("His words ...") and names its key."""
     now = _numbers(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8")))
     was = _numbers(json.loads(_git("show", f"{_base()}:BUDGET.json")))
     risen = sorted(k for k, n in now.items() if k in was and n > was[k])
@@ -650,7 +650,16 @@ def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
         for line in (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8").splitlines()
         if line not in before and "His words" in line
     ]
-    unquoted = [k for k in risen if not any(k.rsplit(":", 1)[-1] in line for line in added)]
+    return [k for k in risen if not any(k.rsplit(":", 1)[-1] in line for line in added)]
+
+
+def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
+    """LOOSENING IS HIS ALONE (CLAUDE.md), and a sentence did not hold it: lab/'s ceiling rose nine
+    times from 15 Nov and the lanes' sessions went from one to three and back in a day (4-week
+    review, 10 Dec, R26). A number in BUDGET.json that stands higher than on main is a loosening:
+    the same change adds a line to docs/DECISIONS.md that names its key and quotes his words
+    ("His words ..."). A number that falls, or a new key, needs nothing."""
+    unquoted = _unquoted_rises()
     assert not unquoted, (
         f"BUDGET.json limits rose against main with no quote of his: {unquoted}. Loosening is "
         "his alone: add to docs/DECISIONS.md, in this change, a line 'His words, <date>: \"...\"' "

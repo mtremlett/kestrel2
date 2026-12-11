@@ -716,6 +716,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
       naming ushmds and writes no bar. Model: sonnet.
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
+- [ ] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
+      '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 on 5 Dec; pattern 10's debt, no test reads a down
+      gateway as RED; root-blocker row 15 (notes register); his Fri 11 Dec 11:47 'they need to be top priority'): `quality.hover`
+      answers "data quality UNKNOWN: broker unreachable since ..." and exits 0, so a down gateway never rings the RED alarm.
+      Root: a broker unreachable past its daily restart window is RED with the time it went and the gateway's own words, exit 1,
+      and the alarm speaks once; inside the restart window it stays UNKNOWN. Gate, written first: a gateway unreachable since
+      09:18 at 09:40 reads 'data quality RED: broker unreachable since 09:18' and the hover exits 1; the same at 03:05 inside the
+      restart reads UNKNOWN. Model: sonnet.
+      {id: data-hover-gateway-down-red; outcome: fl; evidence: his-2026-12-11; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1473,6 +1482,50 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-round-start-blip-sends-none; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_reading_the_fills_at_the_rounds_start_sends_nothing_and_lists_each_signal_under_the_broker}
 - [x] **A gateway blip while the desk looks for shares it did not buy ends that look alone, never the paper day** (red record job-desk-day: 3 failures in 24 h on "desk.broker.Disconnected: the gateway says 2110"; pattern 20, one fault never stops the desk): #4608, #4611 and #4627 made a blip on the round's first fills read and before each place end that step alone, but `day._strangers` then calls `book.strangers` (the broker's stops and holdings) with no `Disconnected` catch, so a 2110 there ends every line's orders, `restop.move` and `publish`, and the day does not count. Root: a `Disconnected` from that read sells no stranger this round and names it once on the morning's list as `<day>-strangers` under BROKER with the gateway's words (read again next round). The desk's orders go on, each behind its own pre-place catch. The catch lives in `_strangers`; `trade` stands at 49 of 50 lines. No retry, no wait, no second path. Gate, written first: a `trade(..., strangers=True)` whose broker's `stops` raises Disconnected("the gateway says 2110") once returns, sends the day's VUAG buy, and lists `-strangers` under BROKER naming 2110. Money path: A6 blind review. Model: sonnet.
       {id: money-strangers-blip-one-look; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_looking_for_shares_the_desk_did_not_buy_names_it_and_the_rounds_orders_go}
+- [ ] **A loss carries its date, so one day's loss can never refuse another day's buy** (red record: Mon 23 Nov,
+      Friday's loss refused every Monday buy, #2039; pattern 27's debt, 'a loss has no date'; root-blocker row 11 (notes register);
+      his Fri 11 Dec 11:47 'they need to be top priority'): `day_parts.standing` takes the day's loss as 'the pounds the week's
+      last record lost', a bare Decimal found by its place in the list, so which day it belongs to is never checked. Root: a typed
+      loss, the session it was made in and its pounds, made once from a Record; the day limit compares only the loss dated the
+      session `risk.loss_limit` guards, and the week limit sums the losses dated in the week. No date guessed from position. Gate,
+      written first: a Friday record losing past the day limit and a Monday with no record yet: Monday's buy passes and the
+      standing names Friday's loss by its date under the week; a Monday record past the limit refuses Monday's next buy.
+      Money path: A6 blind review. Model: sonnet.
+      {id: money-loss-carries-its-date; outcome: fl; evidence: his-2026-12-11; files: desk/day_parts.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy}
+- [ ] **SimCity's gap promise reads the desk's halt by its type, never its words and a rebuilt order** (red record: #2799, a
+      gap's loss from an old buy price; pattern 20's debt, 'SimCity's promises match text and their own sums, not the desk's
+      types'; root-blocker row 18 (notes register); his Fri 11 Dec 11:47): `simcity_checks._through` finds the halt by
+      `h.why.startswith(order id)` and re-decides `orders.gapped` from an Order it rebuilds from the buy, a second home for what the
+      desk decided. Root: the promise reads the halt record's own fields (its order id and its Blocker kind) and the day's typed
+      Record, and judges the desk's decision against the bar, never re-sums it. Gate, written first: a planted halt whose words
+      change but whose order id and kind do not keeps the promise; a desk that halts on the wrong order breaks it. Model: sonnet.
+      {id: money-simcity-gap-reads-types; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_the_gap_promise_reads_the_halt_by_its_order_and_kind_never_its_words}
+- [ ] **A gap night SimCity drew but could not live is named on the world's census, never passed as owed** (red record: O364,
+      the Fable audit of Tue 8 Dec, `desk/simcity_checks.py:36` 'the gap still owed'; root-blocker row 19 (notes register); his
+      Fri 11 Dec 11:47): `_through` answers False when no stop rests on a line trading that night, the day is lived plain and the
+      gap is 'still owed' with nothing counting it, so a world can end with its gap scenario never run and read green. Root: an
+      owed gap is a typed entry on the world's census, lived on the next night a stop rests; a world that ends owing it names the
+      gap and fails. Gate, written first: a world whose every gap night finds no resting stop ends red naming the owed gap; one
+      with a stop on its second night lives it and is green. Model: sonnet.
+      {id: money-gap-owed-named; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, desk/simcity_census.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails}
+- [ ] **SimCity plays a link break after a part fill, for every link message, and keeps its four promises** (red record:
+      pattern 23, 20 Nov 08:27, 195 ISF working at the broker with no record in the book; R-RUNNER-392's matrix, 13 of 325 cells
+      built, none at 'after a part fill'; root-blocker row 17 (notes register); his Fri 11 Dec 11:47): the moments live faults
+      came at, a part fill then the link news, are unbuilt, so `book.send`'s edge there is met live first. Root: `PLAYS` gains
+      the cells (each `paper.LINK` message, 'after a part fill'), the pretend broker filling part of the buy and then breaking
+      the link; the one send path runs them. Gate, written first: each such cell keeps 'no order sent twice', 'the book equals
+      the broker after the next step', 'trading resumes without the operator' and 'the kill switch only for a true unknown';
+      a planted resend turns it red; the summary counts the new cells built. Money path: A6 blind review. Model: sonnet.
+      {id: money-faults-after-part-fill; outcome: fl; evidence: R-RUNNER-392; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_after_a_part_fill_is_built_for_every_link_class_and_keeps_its_promises}
+- [ ] **The halt file is written in place under one lock, so a reader never meets a file being replaced** (red record:
+      26e21141, e048495a, `desk/halt.py`'s writers took one halt file between them, Windows 'Access denied'; pattern 19's debt,
+      'one way to read and write each shared file, readers and writer under one lock'; root-blocker row 29 (notes register); his
+      Fri 11 Dec 11:47): every job reads the halt file and its writer swaps it with a replace, which Windows refuses while any
+      reader holds it. Root: `halt`'s one reader and one writer take one lock file beside it; the writer writes in place under the
+      lock and the replace goes (`test_file_replaces_never_rise` falls by one); no retry, no sleep. Gate, written first: a writer
+      called while a reader holds the lock is refused naming the holder, the file whole; the halt module makes no replace call.
+      Money path: A6 blind review. Model: sonnet.
+      {id: money-halt-one-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named}
 
 ## Phase 3 — the money path, on paper
 
@@ -2130,6 +2183,23 @@ his PC with the desk's own client id (222), never 4001.
       the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
       review (the paper broker's path). Model: sonnet.
       {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
+- [ ] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
+      #2498, #3865, a share only the zoo held got a second, desk stop on VHYG, MSTR, NVDA; pattern 20's debt, 'Paper.restop keeps
+      a second copy of the covered sum'; root-blocker row 12 (notes register); his Fri 11 Dec 11:47): `placing.Paper.restop`
+      takes `held - paper.covered(...)` and `running_parts` takes `max(shares - zoo, 0)`, two homes for one sum that have already
+      disagreed. Root: one function in `desk/paper.py`, the shares a side's stop is for on a contract (the line's held less the
+      other side's resting sell stops), called by both. Gate, written first: a line held 10 with the zoo's stop on 4: the restop
+      and the restart each size the desk's stop at 6 through the one function; the zoo's on 12 gives 0, never negative. Model: sonnet.
+      {id: paper-one-uncovered-sum; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/placing.py, desk/running_parts.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart}
+- [ ] **IBKR's answers live in one table, each code with its one typed meaning, replayed through the paper door and the
+      listing** (red record: pattern 15's debt, 'no table of IBKR's answers', each broker behaviour met live: #435, #2264, #2492,
+      'RR.' 28 Nov; root-blocker row 16 (notes register); his Fri 11 Dec 11:47): each gateway code the paper door and the
+      listing meet (1100-1102, 2103-2158, 162, 200, 201, 202, 10147, 10197, 2105) is read where it is met, one at a time. Root: one
+      table in `desk/paper.py`, each code with its kind (link news, farm down, refused, no data, unknown) and the typed answer
+      the door gives; `listing` reads its codes from it; an unknown code is a named fault in IBKR's words, never a pass. Gate,
+      written first: every code in the table, replayed through a recorded-tape fake gateway, gives its one typed answer; a code
+      not in the table is named. Model: sonnet.
+      {id: paper-gateway-answer-table; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/listing.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer}
 
 ## Phase 4 — the ladder
 
@@ -3420,6 +3490,21 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
       the same run again tells nothing. Model: haiku.
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
+- [ ] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
+      record: #2217, #2353, the basket's own date lookup; pattern 18's debt, 'the basket on the one calendar'; root-blocker row 20
+      (notes register); his Fri 11 Dec 11:47): `basket.days` takes the market's bars as its calendar, so a session whose market bar
+      is missing reads as a shut day and the sale's pounds land silently on the next bar. Root: `booked` asks `venues.sessions` for
+      the market's venue; a sale on a shut day books to the next session, a sale on a session without its bar is a named hole
+      that leaves that cell out. Gate, written first: ISF missing its bar on an open London Tuesday makes a Tuesday sale a hole
+      naming ISF and the day; a sale on Easter Monday books to Tuesday. Model: sonnet.
+      {id: rungs-basket-one-calendar; outcome: ag; evidence: his-2026-12-11; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar}
+- [ ] **The register of trials is read a line at a time, never whole** (red record: pattern 26, the ladder held 12.8 GB re-reading
+      every verdict at start, EPON idle nine hours on 21 Nov; R-RUNNER-432, the stores streamed, ladder first; root-blocker row 28
+      (notes register); his Fri 11 Dec 11:47): `trials._read` takes the whole register with `read_bytes` at every count, and the
+      register grows with every trial the ladder ever looks at. Root: the register is read a line at a time, its head checked on
+      the first line, the half line at its end left as now; the whole-file read count falls by two. Gate, written first: a
+      register read with whole-file reads forbidden gives the same book and families as today. Model: sonnet.
+      {id: rungs-trials-register-streamed; outcome: ag; evidence: R-RUNNER-432; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_the_register_of_trials_is_read_a_line_at_a_time_never_whole}
 
 ## Phase 5 — the edge
 
@@ -3502,13 +3587,18 @@ DQ-07 EMG-06 FIL-03 FIL-06 GOV-01 GOV-02 GOV-04 GOV-05 GOV-06 GOV-10 GOV-14 LAD-
 LAD-07 LAD-12 LIV-06 MIG-02 MSG-08 NS-08 NS-11 NS-12 OPS-08 OPS-09 OPS-12 OPS-14 SIZ-01
 SIZ-06 SIZ-11 STP-02 STP-06 STP-08 STP-09 STR-01 STR-02 STR-04 STR-08 STR-16 TRD-02 TRD-04
 TRD-07 TRD-08 TRD-13 TRD-15 TST-01 TST-10 TST-12 TST-13 TST-17 TST-19 UNI-02 UNI-04 UNI-06
+OPS-11 (no secret in a tracked file: `tests/guards/test_guards.py::test_no_secret_is_committed`) TST-11 (dead and
+duplicate code: `tests/guards/test_ratchets.py::test_duplicate_function_bodies_never_rise` and
+`::test_unused_definitions_never_rise`, every change), both his Fri 11 Dec 'take all four recommendations'
 
 **Deferred by his Thu 10 Dec ruling ("Yes, build it", `docs/DECISIONS.md`): their boxes left this plan
 (git keeps them) until FIRST-LIGHT reads 10 of 10 and the A-GATE 1 of 3; a card for one comes back
 only from a red outcome record:** BIC-07 BIC-08 BIC-09 BIC-10 CODE-04 FIL-01 FIL-07 LIV-01 LIV-02
-LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14 OPS-11
+LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14
 OPS-15 REG-02 REG-04 REG-05 REG-08 REG-09 SIZ-02 SIZ-03 SIZ-08 STP-05 STR-05 STR-07 STR-13 TRD-05
-TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker). The expected day's gap (money-expected-gap, after money-expected-registered) and SimCity's lost-stop census (money-restop-census, after money-restop): removed 11 Dec 09:2x, each behind an unbuilt box, to pay for paper-conformance-nothing-done-fails and data-store-read-deadline; they return when the box before them lands. The expected day's replay (money-expected-registered, outcome ag): removed 11 Dec 11:2x to pay for paper-conformance-link-drop-skips; it returns with money-expected-gap after the A-GATE's first strategy.
+TST-23 UNI-01 (STR-05, a shadow book per strategy, and REG-02, the day's bull, bear or chop label on every trade, come
+back as the first cards after FIRST-LIGHT reads 10 of 10, not after the A-GATE: both need history gathered before it, his Fri
+11 Dec 'take all four recommendations'). Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker). The expected day's gap (money-expected-gap, after money-expected-registered) and SimCity's lost-stop census (money-restop-census, after money-restop): removed 11 Dec 09:2x, each behind an unbuilt box, to pay for paper-conformance-nothing-done-fails and data-store-read-deadline; they return when the box before them lands. The expected day's replay (money-expected-registered, outcome ag): removed 11 Dec 11:2x to pay for paper-conformance-link-drop-skips; it returns with money-expected-gap after the A-GATE's first strategy.
 
 ---
 

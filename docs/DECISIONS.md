@@ -636,12 +636,6 @@ deleted. The ruleset still lists no one who may bypass it.
 **The cost.** Each lane's merge can make the other lanes' open pull requests wait for one
 more check run, about two minutes each.
 
-## 2026-11-13 — the lanes stop at 80% of the plan's week
-
-Chosen 13 November ("Yes, pause at 80%"); superseded on 10 Dec: only 97% of the week stops a
-start (the governor, CLAUDE.md). Driven then on a stand-in reading 85%: the lane paused, logged
-it and sent one line, and ran again after the reset.
-
 ## 2026-11-13 — the lanes' models: quality first, then measure
 
 **His ruling**, from options: "Quality first, then measure (Recommended)". Every lane run
@@ -789,18 +783,6 @@ data, or be removed (canon B2).
 **Driven.** Within the same fifteen: the lab importing numpy passed; the desk importing
 numpy and the lab importing pandas were each refused by the wall.
 
-## 2026-11-13 — the lab's ceiling raised to 7,000 lines
-
-**His ruling**, to the question asked as a guard loosening: "Yes, to 7,000 now
-(Recommended)". In `BUDGET.json`, phase `2-money-sim`'s `lab_lines` goes from 1,500 to
-7,000: the phase 4 figure agreed before phase 0. Nothing else in the budget changes. The
-change travels alone, in its own pull request with his words in its description. A session
-may not arm a guard's loosening on a yes relayed through another session, so he merges
-that pull request himself. Until he does, the lab's ceiling stays at 1,500.
-
-**Driven.** With the ceiling at 7,000, a lab of exactly 7,000 lines passed, and one more
-line failed it.
-
 ## 2026-11-13 — the research universe: about 1,500 tickers first
 
 **His ruling**, from options: "About 1,500 first (Recommended)". The S&P 500, the Nasdaq
@@ -870,28 +852,6 @@ hours: a market buy at the open; the resting stop placed, triggered, and cancell
 sale; a partial fill if the paper broker gives one; a rejection. Each real result is
 recorded beside the pretend broker's, and the pretend broker is fixed where they differ.
 A small matrix, not the old desk's 48 cells.
-
-## 2026-11-13 — Fable first, then Opus; and when to press a reset
-
-**His rulings**, refining the two above on models and Fable. Every lane runs on Claude Fable
-5.2 while Fable's allowance is under about 45%, then on Claude Opus 5.5 (high effort on
-MONEY and PAPER, medium on the others) until a Fable reset refills it. Fable's use can be
-given back by his two Fable resets; Opus's cannot. A session refused on Fable's allowance
-carries on on Opus. The usage log keeps tokens per landed change per model, so the two can
-be compared on quality and cost.
-
-He presses the resets himself; the runner tells him when, by these rules:
-- "Press the Fable reset now" when Fable's allowance is at 45% or more and the week's reset
-  is more than 36 hours away;
-- "Press the weekly reset now" when every lane waits at the 80% pause and the week's reset
-  is more than 36 hours away;
-- within 36 hours of the week's reset, never: the lanes wait;
-- once, a week before 10 December, a reminder that the weekly reset expires unused.
-
-After any reset the runner reads the new usage and the new reset time from the plan, and
-never assumes the reset stays on Thursday. While the lanes wait at the cap, it reads the
-plan again every quarter of an hour, so a reset he presses lets them carry on at once.
-(The 45% figures above were read on the wrong scale: see the next entry.)
 
 ## 2026-11-13 — Fable's figure is a share of Fable's own allowance: switch at 97%
 
@@ -3920,3 +3880,11 @@ Check: gate: rungs-no-trade-is-thin
 ## 2026-12-11 — Every new debt names its actor (his "every old failure")
 Driven (A7): "*Debt:* a planted hole nobody acts on." in pattern 27: 19 unnamed became 20, red; naming paper-zoo-stop-is-the-zoos-own, green. 19 name none on 11 Dec.
 Check: tests/guards/test_ratchets.py::test_debts_that_name_no_card_or_check_never_rise
+
+## 2026-12-11 — The root blockers carded; the open-box ceiling rises beside his words (seat #853)
+His words, Fri 11 Dec 2026 11:5x in chat: "as a rule, raise it when it is justified. in this case it is correctly justified to raise. remember this. if a card is justified and enables us to reach our goals and north star then always add." max_open_plan_boxes 23 -> 31, for the root blockers he called "top priority" (11:47). Ten boxes: data-hover-gateway-down-red (row 15), money-loss-carries-its-date (11), money-simcity-gap-reads-types (18), money-gap-owed-named (19), money-faults-after-part-fill (17), money-halt-one-lock (29), paper-one-uncovered-sum (12), paper-gateway-answer-table (16), rungs-basket-one-calendar (20), rungs-trials-register-streamed (28). Boxes say "root-blocker row n": an RB id reads as an unknown spec id to test_every_id_the_plan_names_is_known. Rows 30, 31, 33, 37 are no lane's files (hooks, tests/guards): coordinator orders. Rows 12 and 16 go to PAPER, 20 and 28 to RUNGS, 29 to MONEY: the lanes that own the files. The ceiling test now lets the ceiling rise only beside such a line. Driven (A7): ceiling 31 with no quote, both ceiling tests red; with this line, green.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — His four recommendations: OPS-11 and TST-11 now, STR-05 and REG-02 after FIRST-LIGHT
+His words, Fri 11 Dec 11:47: "yes, take all four recommendations". OPS-11: a secret scan in the check, every tracked file, one line at a time, naming file, line and kind, never the secret. No lane owns tests/guards, so this seat built it. Driven (A7): a private key and AWS, GitHub, model, Slack, Telegram and Google keys planted in README.md, red naming 7 lines; removed, green. TST-11: standing, met by the duplicate-body and unused-definition ratchets. STR-05 and REG-02 return after FIRST-LIGHT 10 of 10, not the A-GATE.
+Check: tests/guards/test_guards.py::test_no_secret_is_committed
