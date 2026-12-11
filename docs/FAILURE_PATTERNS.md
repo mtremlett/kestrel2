@@ -63,7 +63,7 @@ able to stop the week for good in #125. Three changes in a row to one file.
 → *Caught by:* `lab/sweep.py`'s tests run a compressed week (minutes for days) through the
 same code, a hung pass among them, so a defect shows there before the real run (twin: `lab/tune.py`'s pass log met each way a pass ends one at a time: ef1b8605 died, 16707e41 killed outright, grid-tune-names-died its died items; the ending is one typed record); and the
 runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
-→ *Debt:* that halt reads the change's title, and #125 was titled `feat` (the daily audit caught it).
+→ that halt read only the title, and #125 was titled `feat`; it now reads the files a fix touched (`drive_recurfix`).
 Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live
 (#1334, #1597; I14, a line the database lacks: `test_a_line_missing_from_history_is_a_named_fault_never_a_stop`).
 
@@ -135,7 +135,7 @@ report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#22
 `desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
 hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov); `desk/live.py`'s gateway client ids, picked by hand per job, met two jobs on one id live (#2321; 7 Dec 226: London 0 of 13 kept, #3476).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
-edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`. *Debt:* trading path from imports; the basket on the one calendar; agreements.tsv listed G46/G47 as unbuilt after their boxes were ticked (5 Dec).
+edges; the roll copies all spans; Unlisted holes named (O142); one id per job, `test_every_job_that_talks_to_the_gateway_has_its_own_client_id`; an agreements.tsv row whose check is gone starts RUNNER (`drive_agreedrift`; G46/G47, 5 Dec). *Debt:* trading path from imports; the basket on the one calendar.
 
 **19. Replaced while read (Windows).** A writer replaces a file while a reader holds it
 open, and Windows refuses ("Access denied", PermissionError): `desk/halt.py`'s writers took one halt file between them (26e21141, e048495a); `desk/records_kept.py` cleared a held leftover with errors ignored, so its copy failed later unexplained (eff38141, 61f2399a, paper-backup-leftover-named); the store's daily files, a
@@ -210,7 +210,7 @@ Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk
 line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's). `desk/strategy.py` kept each rule's replay for tomorrow by copying every bar it had seen (#1687, #2410, #3415; the Sat deep night timed out in its deepcopy): its state is now the last bar and a count, `test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind`.
 Twin: `lab/batch.py` rebuilt every code's records on a resume (433f1f53, 1.4 GB) and its journal met each field late (e340d7b5, grid-journal-names-span). → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
 (grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
-stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule). Twin, the PC: orphan job trees held 36 GB and 47 idle model engines 13.4 GB (10 Dec), so EPON froze at 91-97% memory each trading step; *Debt:* the runner's census names orphans and ends none (its batch 2).
+stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule). Twin, the PC: orphan job trees held 36 GB and 47 idle model engines 13.4 GB (10 Dec), so EPON froze at 91-97% memory each trading step; the runner's census ends an orphan in its own job copies (`drive_censusends`, its batch 2).
 
 **27. The folder guessed from another.** `rates` read the store above the records folder
 `desk/command.py` gave it: true live, false in the rehearsal (records two deeper), so Monday read
