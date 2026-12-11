@@ -407,7 +407,7 @@ SECRETS = {
         ("GitHub token", r"\bgh" + r"[pousr]_[A-Za-z0-9]{36}|github" + r"_pat_\w{82}"),
         ("model key", r"\bsk" + r"-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}"),
         ("Slack token", r"\bxox" + r"[abprs]-[A-Za-z0-9-]{10,}"),
-        ("Telegram bot token", r"\b\d{8,10}:" + r"AA[A-Za-z0-9_-]{33}\b"),
+        ("Telegram bot token", r"\b\d{8,10}:" + r"[A-Za-z0-9_-]{35}\b"),
         ("Google key", r"\bAI" + r"za[0-9A-Za-z_-]{35}\b"),
     )
 }
