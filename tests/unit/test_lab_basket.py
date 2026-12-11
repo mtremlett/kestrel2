@@ -15,6 +15,7 @@ from test_lab_rung import FREE, POUND, _bars
 
 from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK
+from desk.store import Bar
 from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
@@ -245,15 +246,25 @@ def test_judge_fails_fairly_and_loudly() -> None:
         standing([0.01] * 30)
 
 
+def _sold(bought: date, sold: date) -> Verdict:
+    """A basket of one trade bought and sold on those days, 50 pounds made."""
+    trade = Priced(Trade(bought, sold), 1, Decimal(100), Decimal(150), FREE, (bought, sold), None)
+    window = Cell("breakout_20_10", YARDSTICK, bought, sold)
+    return Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
+
+
+def _on(*days: date) -> tuple[Bar, ...]:
+    """Closes 100, 110, 99, ... on those days: market days +10%, -10%."""
+    closes = _bars([100, 110, 99][: len(days)])
+    return tuple(replace(b, day=d) for b, d in zip(closes, days, strict=True))
+
+
 @pytest.mark.usefixtures("eased_off")  #: the first assert is of the switch off
 def test_days_pair_the_sale_days_pounds_with_the_markets_closes_and_grade_waits_for_the_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    bars = _bars([100, 110, 99])  #: closes 100, 110, 99: market days +10%, -10%
-    sale = (bars[0].day, bars[2].day)
-    trade = Priced(Trade(*sale), 1, Decimal(100), Decimal(150), FREE, sale, None)
-    window = Cell("breakout_20_10", YARDSTICK, *sale)
-    b = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
+    bars = _on(date(2010, 1, 4), date(2010, 1, 5), date(2010, 1, 6))  #: three London sessions
+    b = _sold(bars[0].day, bars[2].day)
     against = Against(YARDSTICK, bars, POUND)
     #: one sale on the third day: 150 - 100 = 50 pounds, a part of the capital; none on the second
     assert basket.days(b, against) == pytest.approx(([0.0, float(50 / CAPITAL)], [0.1, -0.1]))
@@ -262,20 +273,27 @@ def test_days_pair_the_sale_days_pounds_with_the_markets_closes_and_grade_waits_
     assert (basket.grade(b, against) or (None,))[0] is Answer.THIN
 
 
-def test_a_sale_on_a_day_the_market_is_shut_is_booked_to_its_next_bar() -> None:
-    """A London line judged on a US proxy sells on a UK bank holiday, New York open: ISF has
-    no bar that day, so the sale's pounds land on ISF's next bar; after its last, refused."""
-    bars = _bars([100, 110, 99, 99])
-    shut = bars[:2] + bars[3:]  #: the market has no bar on the third day
-    sale = (bars[0].day, bars[2].day)
-    trade = Priced(Trade(*sale), 1, Decimal(100), Decimal(150), FREE, sale, None)
-    window = Cell("breakout_20_10", YARDSTICK, *sale)
-    b = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
-    assert basket.days(b, Against(YARDSTICK, shut, POUND)) == pytest.approx(
-        ([0.0, float(50 / CAPITAL)], [0.1, -0.1])
+def test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """London is shut on Good Friday and Easter Monday 2010 (2 and 5 April): a sale on Easter
+    Monday books to Tuesday's bar. ISF missing Tuesday's bar, an open session, makes a Tuesday
+    sale a hole naming ISF and the day, never Wednesday's bar; after its last bar, refused."""
+    isf = next(line for line in LINES if line.symbol == "ISF")
+    held = _on(date(2010, 4, 1), date(2010, 4, 6))  #: Thursday, then Tuesday
+    easter = _sold(held[0].day, date(2010, 4, 5))
+    assert basket.days(easter, Against(isf, held, POUND)) == pytest.approx(
+        ([float(50 / CAPITAL)], [0.1])
     )
+    holed = Against(isf, _on(date(2010, 4, 1), date(2010, 4, 7)), POUND)  #: no Tuesday bar
+    monkeypatch.setattr(verdict, "EASED", True)
+    for sold in (date(2010, 4, 5), date(2010, 4, 6)):
+        with pytest.raises(basket.Hole, match="ISF holds no bar on 2010-04-06"):
+            basket.days(_sold(held[0].day, sold), holed)
+        said, why = basket.grade(_sold(held[0].day, sold), holed) or (None, "")
+        assert said is Answer.FAULT and "ISF holds no bar on 2010-04-06" in why
     with pytest.raises(ValueError, match="no bar on or after"):
-        basket.days(b, Against(YARDSTICK, bars[:2], POUND))
+        basket.days(easter, Against(isf, held[:1], POUND))
 
 
 def test_the_scorecard_rule_over_the_rungs() -> None:
