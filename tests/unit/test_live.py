@@ -122,7 +122,7 @@ def test_one_minute_bars_off_a_five_minute_mark_are_kept_and_the_five_minute_ask
 def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
     """The five-minute round and the minute round once shared 226 and refused each other
     ('326: client id already in use'): each caller's id is read and no two are alike."""
-    default = inspect.signature(live.minutes).parameters["client"].default
+    default = inspect.signature(live.minutes).parameters["clients"].default[0]
     ids = {
         "desk": paper.DESK,
         "zoo": paper.ZOO_CLIENT,
@@ -143,7 +143,7 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         paper.ZOO_CLIENT,
         history.CLIENT,
         live.CLIENT,
-        live.MINUTE_CLIENT,
+        *live.MINUTE_CLIENTS,
         live.GREEN_CLIENT,
         live.STREAM_CLIENT,
         *conformance.CLIENTS.values(),
