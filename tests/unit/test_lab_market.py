@@ -82,7 +82,7 @@ def test_a_rule_that_only_rides_its_market_fails_and_an_edge_of_its_own_passes(
     assert _t(faint)[0] > 2.1 and 1.97 < _t(faint)[1] < 2 and faint.answer is Answer.DOUBT
     assert 2 < min(_t(just)) < max(_t(just)) < 2.05 and just.answer is Answer.PASS
     none = _against(_bars(SHAPE), _rising(0), 20)  #: bought on the last close, never filled
-    assert none.answer is Answer.FAULT, "no trade: a fault in the test"
+    assert none.answer is Answer.THIN, "no trade on the line: not enough evidence (his 11 Dec)"
 
 
 def test_a_market_one_session_short_is_refused_by_the_preflight_never_faulted_in_the_cell() -> None:

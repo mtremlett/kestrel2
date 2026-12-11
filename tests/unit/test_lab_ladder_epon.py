@@ -90,8 +90,8 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
         and plain_vusa["rungs"]["reproduce"][1].startswith(verdict.DETERMINED)
     )
     #: the trend rule made no trade at all in 2022 over the two lines it was pooled on: a
-    #: year with none is a FAULT, and the worst year is the verdict's
-    assert plain_vusa["answer"] == "FAULT" and set(plain_vusa["rungs"]) >= {
+    #: year with none is THIN (his 11 Dec), and the worst year is the verdict's
+    assert plain_vusa["answer"] == "THIN" and set(plain_vusa["rungs"]) >= {
         "first",
         "luck",
         "market",

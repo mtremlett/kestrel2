@@ -111,14 +111,14 @@ def test_the_worst_fold_is_the_fewest_standard_errors_up_and_too_few_trades_is_l
     assert thin.worst.outside is good and not thin.passed
     assert Folded((Fold(many, good), Fold(many, poor))).worst.outside is poor
     assert Folded((Fold(lost, many), Fold(one, many))).passed, "every fold passed"
-    #: failing fairly: a thin fold is not enough evidence, never a fail; a fold that failed
-    #: on enough trades is worse; and a fold with no trades at all is a fault in the test
+    #: failing fairly: a thin fold is not enough evidence, never a fail, and so is a fold with
+    #: no trade at all (his 11 Dec); a fold that failed on enough trades is worse than either
     failed, empty = _verdict(*["0.01", "-0.02", "0.01"] * 10), _verdict()
-    assert (thin.answer, failed.answer, empty.answer) == (Answer.THIN, Answer.FAIL, Answer.FAULT)
+    assert (thin.answer, failed.answer, empty.answer) == (Answer.THIN, Answer.FAIL, Answer.THIN)
     fair = Folded((Fold(many, good), Fold(many, failed), Fold(many, lost)))
     assert fair.worst.outside is failed and fair.answer is Answer.FAIL and _t(lost) < _t(failed)
-    faulty = Folded((Fold(many, failed), Fold(many, empty), Fold(empty, many)))
-    assert faulty.worst.outside is empty and faulty.answer is Answer.FAULT and not faulty.passed
+    quiet = Folded((Fold(many, many), Fold(many, empty), Fold(empty, good)))
+    assert quiet.worst.outside is empty and quiet.answer is Answer.THIN and not quiet.passed
 
 
 def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions() -> None:
@@ -204,3 +204,16 @@ def test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two() -> None:
     pinned += [(2013, 6, 18, "4.195445", "6.361133", Answer.THIN)]
     got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}", y.answer) for y in six]
     assert got == pinned and {y.answer for y in two} == {Answer.THIN}
+
+
+def test_a_rule_that_trades_on_no_line_of_its_pool_is_a_fault_on_every_cell() -> None:
+    """His ruling, 11 Dec ("Yes, unless never trades"): a line with no trade is THIN at the first
+    rung, but a rule that trades on no line of its set (its code broken, its entry never met) is
+    the folds rung's FAULT, a HARD rung, so the set's FAULT share still withholds its table."""
+    flat, walk = _bars([10] * 800), _walk(1, EDGE, days=800)  #: 2010 and 2011 the folds
+    dead = folds.pool([(_window(flat), flat)], TEN_K, POUND, 2)
+    assert (dead.traded, dead.answer) == (0, Answer.FAULT), "no line traded: the rule's fault"
+    assert dead.reason == "no judged trade on any line of the rule over its window"
+    alive = folds.pool([(_window(flat), flat), (_window(walk), walk)], TEN_K, POUND, 2)
+    assert alive.traded > 0 and alive.answer is not Answer.FAULT, alive.reason
+    assert Answer.FAULT not in {y.answer for y in alive.years}

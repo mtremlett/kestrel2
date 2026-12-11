@@ -148,9 +148,6 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
                 ValueError, match=f"AAPL: no rate of pounds per USD to price {needed}"
             ):
                 _judge(bars, 24, "AAPL", given)
-    #: no trades at all is a fault in the test, and says nothing of the rule: bought on the last
-    #: close, its buy never fills inside the window
-    assert (_judge(bars, 20).trades, _judge(bars, 20).answer) == ((), Answer.FAULT)
     assert (_judge(bars, 24).answer, _judge(bars, 24).t) == (Answer.THIN, None), "one trade"
     assert _judge(bars, 24).broker == BROKER
     cell_key = cell.key(Cell("breakout_20_10", VUSA, bars[0].day, bars[24].day), bars)
@@ -341,3 +338,24 @@ def test_a_legs_pounds_and_costs_are_priced_only_by_the_first_rung() -> None:
     price, leg = Decimal("12.34"), orders.Leg.BUY
     value, costs = rung.leg(VUSA, POUND, 7, leg, price, date(2020, 1, 2))
     assert (value, costs) == (7 * price, orders.charges(VUSA, leg, 7, price, Decimal(1)))
+
+
+def test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault() -> None:
+    """His ruling, 11 Dec ("Yes, unless never trades"): no trade on a line is not enough evidence
+    (LAD-06), on every rung and as the row's one answer, so the set's FAULT share leaves it out;
+    a rule that trades on no line of the set is the folds rung's FAULT (`test_lab_folds.py`)."""
+    from lab import deflated, verdict  # noqa: PLC0415 - lab.verdict reads lab.market, read here
+
+    bars = _bars(SHAPE)
+    #: bought on the last close, its buy never fills; and its one buy still held at the end
+    for end, trades in ((20, 0), (22, 1)):
+        first = _judge(bars, end)
+        assert (len(first.trades), first.answer) == (trades, Answer.THIN), end
+        (one,) = deflated.judge([first], 1)
+        said = {name: a for name, (a, _) in verdict.named(first, one).items()}
+        said |= {r.name: r.judge(first, bars, POUND)[0] for r in rung.found()[0]}
+        assert Answer.FAULT not in said.values(), (end, said)
+        assert verdict.answered(said, one.yearly) == Answer.THIN.name, (end, said)
+    #: the desk's sizing refusing the line is still a FAULT: one share costs more than the room
+    refused = _judge(_bars([c * 999 for c in SHAPE]), 24, room=Settings(Decimal(2000)))
+    assert refused.refused and refused.answer is Answer.FAULT

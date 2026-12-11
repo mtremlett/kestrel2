@@ -3,6 +3,7 @@ actions, and the rule future-blind (decisions on the first k bars are the first 
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -148,6 +149,15 @@ def test_the_gains_are_judged_by_the_rungs_rule_thin_and_refused_without_spread(
     assert lab_intraday.judged(two) is Answer.THIN
     with pytest.raises(ValueError, match="no spread"):
         lab_intraday.judged((two[0], two[0]))
+    #: his 11 Dec: a line with none is THIN unless its rule traded on no line of the set
+    rows = [
+        ("a", "X", "0 trades", "THIN"),
+        ("a", "Y", "2 trades", "THIN"),
+        ("b", "X", "0 trades", "THIN"),
+    ]
+    rows += [("b", "Y", lab_intraday.UNSERVED, "why")]
+    said = lab_intraday.unless_never(rows, Counter(a=2))
+    assert [row[3] for row in said] == ["THIN", "THIN", "FAULT", "why"]
 
 
 def test_the_set_runs_two_rules_on_two_lines_and_counts_every_trial_before_judging(
