@@ -98,7 +98,7 @@ def test_a_line_that_never_moved_on_its_held_days_is_thin_never_a_fault_or_a_nan
 def test_a_rule_the_first_rung_did_not_pass_keeps_its_answer() -> None:
     assert rung_fit.RUNG.judge(_first(RECORD, SOLD, -0.02), BARS, {})[0] is Answer.FAIL
     assert rung_fit.RUNG.judge(_first(RECORD, SOLD[:5]), BARS, {})[0] is Answer.THIN
-    assert rung_fit.RUNG.judge(rung.verdict(RECORD.key, ()), BARS, {})[0] is Answer.FAULT
+    assert rung_fit.RUNG.judge(rung.verdict(RECORD.key, ()), BARS, {})[0] is Answer.THIN
 
 
 def test_the_running_rules_are_the_desks_five_and_never_the_zoos_machinery() -> None:

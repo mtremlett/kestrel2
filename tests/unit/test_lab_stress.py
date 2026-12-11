@@ -137,7 +137,7 @@ def test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested() -
     assert "untested" not in _stress(early).judged()[1]
     assert _stress(lehman).judged()[1].endswith(f"; untested: {GFC}")
     none = _stress(_bars(SHAPE[:21]))
-    assert (none.verdict.answer, none.gap, none.worst) == (Answer.FAULT, None, None)
+    assert (none.verdict.answer, none.gap, none.worst) == (Answer.THIN, None, None)
     #: a window that starts after the line's first bar could leave out a trade held into it
     for start in (1, 124):
         cut = Cell("breakout_20_10", VUSA, bars[start].day, bars[-1].day)

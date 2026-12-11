@@ -12,10 +12,9 @@ a trade bought before its start is not its own. A trade still held at a fold's e
 rung's: marked open, sold at the fold's last close with a sale's costs (`lab/rung.py`).
 
 The verdict is given on the worst fold, and it is that fold's own answer (`rung.Answer`).
-Thirty trades are asked of every fold. A fold with no trade at all is worst: the history
-was cut too fine for the rule to trade in each part, a fault in the test. Then a fold that
-failed on enough trades; then one with too few, which is not enough evidence and never a
-fail; then one that passed. Among folds of one answer, the worst is the one whose
+Thirty trades are asked of every fold. A fold that failed on enough trades is worst; then one
+with too few, none among them, which is not enough evidence and never a fail (his 11 Dec); then
+one that passed. Among folds of one answer, the worst is the one whose
 out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
 trades standing lowest. The strategy passes this rung when that fold passes the first
 rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
@@ -163,6 +162,7 @@ class Pooled:
     """The rule's years, pooled over its lines, and the one answer on the worst of them."""
 
     years: tuple[Year, ...]  #: oldest first
+    traded: int  #: judged trades over every pooled line's whole window, not its years alone
     unrated: tuple[str, ...] = ()  #: each line left out of the pool: its first day with no rate
 
     @property
@@ -172,13 +172,16 @@ class Pooled:
 
     @property
     def answer(self) -> Answer:
-        """The worst year's answer: the rule's, on every line."""
-        return self.worst.answer
+        """The worst year's answer: the rule's, on every line; FAULT when it traded on none of
+        them, its code broken or its entry never met (his 11 Dec: "Yes, unless never trades")."""
+        return self.worst.answer if self.traded else Answer.FAULT
 
     @property
     def reason(self) -> str:
         """The worst year named, with its pooled figures and the history before it."""
         w = self.worst
+        if not self.traded:
+            return "no judged trade on any line of the rule over its window" + _left(self.unrated)
         return (
             f"the worst of {len(self.years)} yearly folds, {w.year}: {w.trades} trades pooled "
             f"over {w.lines} lines, their mean day {_t(w.t)} standard errors from nothing; "
@@ -204,7 +207,8 @@ def pool(
     close. In each year every line's trades bought inside it are pooled, and its days summed
     over the lines as the market rung marks them, so trades held together are not bets apart.
     With 30 judged trades or more a year passes if its mean day earned after costs, fails at 2
-    standard errors under nothing and is in doubt between; fewer is THIN, none a FAULT."""
+    standard errors under nothing and is in doubt between; fewer is THIN, none among them, but
+    no trade on any line over its window is the rule's FAULT."""
     if len({c.strategy for c, _ in cells}) != 1:
         raise ValueError("pooled cells must be one rule's")
     named = {c: why for c, bars in cells if (why := unrated(c, ((c.line, bars),), rates))}
@@ -224,8 +228,10 @@ def pool(
         y: (_Stretch(None, date(y - 1, 12, 31)), _Stretch(date(y, 1, 1), date(y, 12, 31)))
         for y in range(first, last + 1)
     }
+    traded = 0
     for c, bars in cells:  #: one line's marks at a time, summed into each year and let go (O360)
         marked = _marks(c, bars, settings, rates, reproduced)
+        traded += len(marked[2])
         for stretch in (s for two in folded.values() for s in two):
             stretch.add(*marked)
 
@@ -233,7 +239,8 @@ def pool(
         lines, trades, t, mean = out.figures()
         return Year(y, lines, trades, t, inside.figures()[2], _answer(trades, t, mean))
 
-    return Pooled(tuple(year(y, *two) for y, two in folded.items()), tuple(named.values()))
+    years = tuple(year(y, *two) for y, two in folded.items())
+    return Pooled(years, traded, tuple(named.values()))
 
 
 def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
@@ -265,10 +272,8 @@ def published(faults: int, cells: int) -> bool:
 
 
 def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:
-    if not trades:
-        return Answer.FAULT
-    if t is None or trades < rung.MIN_TRADES:
-        return Answer.THIN
+    if (first := rung.decide(trades, t)) is Answer.THIN or t is None:
+        return first
     return Answer.PASS if mean > 0 else rung.band(t)
 
 

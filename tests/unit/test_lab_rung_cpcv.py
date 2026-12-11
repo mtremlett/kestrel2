@@ -167,8 +167,8 @@ def test_a_trade_across_a_cut_between_two_in_sample_stretches_is_kept_in_sample(
     assert (got.trades, got.purged, got.answer, got.chosen, got.lost) == (30, 2, Answer.FAIL, 9, 1)
 
 
-def test_it_fails_fairly_too_few_trades_or_an_empty_stretch_is_thin_and_none_a_fault() -> None:
-    assert rung_cpcv.judge(_tape([])).answer is Answer.FAULT
+def test_it_fails_fairly_too_few_trades_none_or_an_empty_stretch_is_thin() -> None:
+    assert rung_cpcv.judge(_tape([])).answer is Answer.THIN, "his 11 Dec: no trade is THIN"
     few = rung_cpcv.judge(_tape(_monthly(EDGE[:29])))
     assert (few.answer, few.splits, few.consistency) == (Answer.THIN, (), None)
     #: thirty judged, one bought on the embargo's last day: twenty-nine are left, too few

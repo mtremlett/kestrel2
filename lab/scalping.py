@@ -12,6 +12,7 @@ bars for, every session it holds, enters every trial in the register first, and 
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -27,7 +28,7 @@ from desk.orders import Settings
 from desk.rollup import Candle
 from lab import history_bars, rung
 from lab import intraday as lab_intraday
-from lab.intraday import judged, priced
+from lab.intraday import UNSERVED, judged, priced
 from lab.rung import Priced, Rates
 
 LOOKBACK = 3  #: bars the rise is measured over
@@ -161,15 +162,18 @@ def judge_set(home: Path, rates: Rates) -> str:
     todo = [(rule, line) for rule in RULES for line in held]
     named = [lab_intraday.trial(RULES, rule, line, "one-minute") for rule, line in todo]
     entered = lab_intraday.register(home, TAG, QUESTION, named)
-    path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
+    path, settings, traded = history_bars.database(home), Settings(CAPITAL), Counter[str]()
+    rows: list[tuple[str, ...]] = []
     for rule, line in todo:
         where = f"{line.symbol} ({line.venue})"
         try:
             trades = _line_trades(path, rule, line, rates, settings)
             cost, edge = _costs(trades)
+            traded[rule] += len(trades)
             rows.append((rule, where, f"{len(trades)} trades", judged(trades).name, cost, edge))
         except (ValueError, LookupError) as refusal:
-            rows.append((rule, where, "refused", str(refusal).replace("|", "/"), "-", "-"))
+            rows.append((rule, where, UNSERVED, str(refusal).replace("|", "/"), "-", "-"))
+    rows = lab_intraday.unless_never(rows, traded)
     head = ("rule", "line", "trades", "answer", "round-trip cost", "edge needed")
     said = lab_intraday.written(home, TAG, QUESTION, entered, head, rows)
     return f"SET {TAG}: {len(RULES)} rules, {said}"
