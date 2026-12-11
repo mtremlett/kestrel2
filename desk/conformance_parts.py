@@ -15,7 +15,7 @@ from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
-from desk.broker import Broker, Pretend, Restopping
+from desk.broker import Broker, Disconnected, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
@@ -34,6 +34,7 @@ def known() -> tuple[Line, ...]:
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
 BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
+SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = (
     "no fill",
     "not tried: no fill",
@@ -303,8 +304,9 @@ def live(
     """A RUN AT ONE BROKER: each step noted as it is done; the names of those that failed. A buy
     the broker left unfilled (or, at the pretend, one given as unfilled) is a named no-fill, and
     the step that needs its fill is not tried: no fill is the broker's, never a failure."""
-    steps, failed, empty = _steps(run), list[str](), set(unfilled)
+    steps, failed, empty, skipped = _steps(run), list[str](), set(unfilled), list[str]()
     buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
+    ids = {**buys, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
     for name, act in steps:
         since, said = len(book.fills(side.root)), UNTRIED
         try:
@@ -318,11 +320,17 @@ def live(
                     empty.add(name)
                     said = said if name in unfilled else f"{NO_FILL}: {said}"
                 said = f"{said}; {_seen(side, since)}"
+        except (
+            Disconnected
+        ) as lost:  #: unknown whether it left: this step only is skipped, the rest go on
+            said = f"{SKIPPED}{lost} (order {getattr(ids.get(name), 'order_id', 'none')})"
+            skipped.append(name)
+            empty.add(name)
         except Exception as fault:  # noqa: BLE001 - a step that fails is the run's finding, named
             said = f"{FAILED}{type(fault).__name__}: {fault}"
             failed.append(name)
         note(name, said)
-    return failed
+    return failed + skipped
 
 
 def pretend(
