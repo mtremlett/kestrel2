@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from desk import book, book_parts, day, restop, venues
-from desk.broker import Fill, Pretend
+from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Order, Settings
@@ -297,3 +297,32 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
         [0, 3] if size == 9 else []
     ), "told on the day with no market"
     assert broker.resting_stops()["A"][1] == (10 if size == 9 else 9)
+
+
+def test_a_link_lost_moving_one_lines_stop_names_that_line_and_every_other_stop_moves(
+    tmp_path: Path,
+) -> None:
+    """Pattern 20: a gateway blip (2110) while A's stop moves keeps no level for A, names A's stop
+    once on the round's answers, and B's stop still moves; with no round it is raised after."""
+    fills = [
+        Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0]),
+        Fill("x-2", "d-rule-2", "B", 5, Decimal(10), DAYS[0]),
+    ]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    (tmp_path / book.STOPS).write_text("stop,level\nd-rule-2-stop,8\n", encoding="utf-8")
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5), ("B", 5)], []]
+    broker.restop.side_effect = [None] + [Disconnected("the gateway says 2110")] * 3
+    flat = {
+        ln: [Bar(DAYS[0], *(Decimal(10),) * 4, 10**7)] for ln in (LINE, Line("B", "LSE", "GBP", 1))
+    }
+    told = list[book.Sent]()
+    moves = [restop.move(tmp_path, broker, flat, None, ROOM, told) for _ in range(2)]
+    assert moves == [{"A": Decimal(9)}, {}] and "d-rule-1-stop" in book.levels(tmp_path)
+    assert book.levels(tmp_path)["d-rule-2-stop"] == 8 and "d-rule-2-risk" not in book.levels(
+        tmp_path
+    ), "a stop not moved keeps its first level and no R is measured by it"
+    assert [(s.order_id, s.blocker) for s in told] == [("d-rule-2-stop", Blocker.BROKER)]
+    assert "2110" in str(told[0].reason)
+    with pytest.raises(ValueError, match="2110"):
+        restop.move(tmp_path, broker, flat)

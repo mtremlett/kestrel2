@@ -14,7 +14,7 @@ from pathlib import Path
 from desk import book, day_send
 from desk.bars_form import PLACES
 from desk.book_parts import keep
-from desk.broker import Restopping
+from desk.broker import Disconnected, Restopping
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
@@ -214,14 +214,21 @@ def _rest(
     broker: Restopping,
     kept: dict[str, Decimal],
     due: Mapping[str, tuple[str, str, Decimal, bool]],
+    lost: dict[str, str],
 ) -> dict[str, Decimal]:
     """Each due stop rested at its level on its buy's own side (never the other's) and kept, one
-    raised to the trail marked so; the lines moved, by symbol, with the new level."""
+    raised to the trail marked so; the lines moved, by symbol, with the new level. A link lost
+    moving a line's stop keeps no level for it (it is due again next step) and is put in `lost`,
+    by its stop's name, with the gateway's words; the other lines still move."""
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
     for symbol, name, level, trailed in due.values():
         if symbol in sides[is_zoo(name)]:
-            broker.restop(symbol, level, *(True,) * is_zoo(name))
+            try:
+                broker.restop(symbol, level, *(True,) * is_zoo(name))
+            except Disconnected as blip:
+                lost[name] = str(blip)
+                continue
             kept[name] = level
             if trailed:
                 kept[name.replace("-stop", "-trail")] = level
@@ -261,14 +268,17 @@ def move(
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})
-    moved = _rest(root, broker, kept, due)
+    lost: dict[str, str] = {}
+    moved = _rest(root, broker, kept, due, lost)
     if settings is not None:
-        _risks(root, kept, held)  #: after the fill's own stop is rested: R is its first stop's
+        #: after the fill's own stop is rested: R is its first stop's (a stop not moved has none)
+        _risks(root, kept, {o: h for o, h in held.items() if f"{o}-stop" not in lost})
     if settings is not None and bars:
         if round_ is None or day is None:
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
         _profits(root, broker, held, named, bars, settings, round_, day, tell)
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
+    _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.items()})
     return moved
 
 
@@ -276,9 +286,23 @@ def _unlisted(round_: list[book.Sent] | None, unlisted: Mapping[str, str]) -> No
     """A held line the list no longer names (pattern 20): one fault on the round's answers, by its
     newest buy's stop, named once however often the step runs; its stop is left where the broker
     holds it. With no round to name it in, it is said by name (the other stops already moved)."""
-    for symbol, order_id in unlisted.items():
-        words = f"{symbol}: held but no longer in LINES: its stop left where the broker holds it"
+    _named(
+        round_,
+        {
+            f"{order_id}-stop": (
+                f"{symbol}: held but no longer in LINES: its stop left where the broker holds it",
+                Blocker.UNREAD,
+            )
+            for symbol, order_id in unlisted.items()
+        },
+    )
+
+
+def _named(round_: list[book.Sent] | None, faults: Mapping[str, tuple[str, Blocker]]) -> None:
+    """Each fault, by its stop's id, once on the round's answers; with no round to name it in,
+    raised by its words (every other stop has moved already)."""
+    for order_id, (words, blocker) in faults.items():
         if round_ is None:
             raise ValueError(f"restop.move: {words}, and no round's answers to name it in")
-        if all(sent.order_id != f"{order_id}-stop" for sent in round_):
-            round_.append(book.Sent(f"{order_id}-stop", 0, words, Blocker.UNREAD))
+        if all(sent.order_id != order_id for sent in round_):
+            round_.append(book.Sent(order_id, 0, words, blocker))
