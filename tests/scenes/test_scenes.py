@@ -139,8 +139,10 @@ def test_scene_4_the_order_is_sent_and_the_stop_rests_at_the_broker(tmp_path: Pa
     broker.open(LAST)
 
     sent: dict[str, book.Sent] = {}
+    #: five orders of ten, each about 167 pounds to its stop: a capital whose 3% holds them all
+    wide = orders.Settings(capital=Decimal(100_000))
     for symbol in ("L01", "L02", "L03", "L04"):
-        sent[symbol] = book.send(tmp_path, broker, _order(symbol), SETTINGS)
+        sent[symbol] = book.send(tmp_path, broker, _order(symbol), wide)
     assert sent["L01"].filled == 10 and sent["L01"].reason is None
     assert 0 < sent["L03"].filled < 10
     for symbol in ("L02", "L03", "L04"):
@@ -151,8 +153,8 @@ def test_scene_4_the_order_is_sent_and_the_stop_rests_at_the_broker(tmp_path: Pa
     assert "o-L05" not in broker.submitted(), "an order went round the pre-trade gate"
 
     with pytest.raises(Crash):
-        book.send(tmp_path, broker, _order("L06"), SETTINGS)
-    book.send(tmp_path, broker, _order("L06"), SETTINGS)  #: the desk restarts and sends again
+        book.send(tmp_path, broker, _order("L06"), wide)
+    book.send(tmp_path, broker, _order("L06"), wide)  #: the desk restarts and sends again
     assert broker.submitted().count("o-L06") == 1, "an order was sent twice"
 
     assert book.fills(tmp_path) == broker.fills(), "the ledger is not the broker's fills"
@@ -259,4 +261,5 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
         sum((t.costs.total for t in trips), Decimal(0)).quantize(penny),
         sum((r.market for r in records), Decimal(0)),
     )
-    assert golden == (310, 52, 31, Decimal("-98.60"), Decimal("330.23"), Decimal("783.73"))
+    #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
+    assert golden == (310, 63, 39, Decimal("1316.58"), Decimal("377.58"), Decimal("783.73"))

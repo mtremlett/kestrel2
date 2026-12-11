@@ -48,7 +48,7 @@ from desk.orders_stop import atr as atr
 from desk.orders_stop import stop_of
 from desk.orders_stop import stop_under as stop_under
 from desk.orders_stop import zoo_level as zoo_level
-from desk.risk import Exposure, Standing, fall_limit, open_risk_limit
+from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -362,7 +362,7 @@ def gate(
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
-    at_risk: Mapping[str, Decimal] | None = None,
+    at_risk: AtRisk | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
     held is the book (book.positions): a sale, or a buy-back of a line held short, meets its
@@ -420,9 +420,7 @@ def _shares(order: Order | Sale, held: Mapping[str, int]) -> bool:
     return isinstance(order, Order) and has < 0
 
 
-def _within_open_risk(
-    order: Order, settings: Settings, at_risk: Mapping[str, Decimal] | None
-) -> None:
+def _within_open_risk(order: Order, settings: Settings, at_risk: AtRisk | None) -> None:
     """Refuses a buy whose own pounds at risk, quantity x (price - stop), take the book's past
     settings.open_risk of the capital; None checks nothing. Stops and sales never come here."""
     added = order.quantity * (order.price - order.stop) * order.fx
