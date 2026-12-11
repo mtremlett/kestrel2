@@ -3912,3 +3912,7 @@ Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_n
 ## 2026-12-10 — The grid lane back at one session, A-GATE cards only
 His words, Thu 10 Dec in chat: "Give GRID one session for the A-GATE". slots_per_lane grid 0 -> 1. GRID owns the ladder's cell and grid (`lab/cell.py`, `lab/sweep.py`). Options: every grid card; `outcome: ag` only. Chosen: the last, as DATA's return was bound to `fl`. Its book holds no open box today.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+
+## 2026-12-11 — No trade on a line is THIN; no trade anywhere stays FAULT (RUNGS; his "Yes, unless never trades")
+Asked: no trades on a line, THIN or FAULT (ruling #112, 13 Nov: FAULT)? He chose the middle: THIN per line, FAULT when the rule trades on no line.
+Check: gate: rungs-no-trade-is-thin
