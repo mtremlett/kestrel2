@@ -24,6 +24,8 @@ from desk.spans import Timed
 #: two jobs on one id are refused ('326'), so each job here takes its own
 CLIENT = 226  #: the keeper's five-minute round's own client id at the gateway
 MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
+#: the `--live` round's two lines ask side by side, one client id each: its own and one more
+MINUTE_CLIENTS = (MINUTE_CLIENT, 240)
 GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` reads this)
 STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
@@ -159,14 +161,20 @@ def minutes(
     wait: Wait = time.sleep,
     newest: NewestMinutes = newest_minutes,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
-    client: int = MINUTE_CLIENT,
+    clients: tuple[int, ...] = MINUTE_CLIENTS,
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
-    none), in the line's own currency. Refusals are worded as the five-minute question's."""
-    door = _door(home, wait, listed, mine := paper.Door(client), POLLED_LINES)
+    none), in the line's own currency. Refusals are worded as the five-minute question's. Up to
+    len(clients) questions may run at once, each on its own client id."""
+    doors = [paper.Door(client) for client in clients]
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()
+    for spare in reversed(doors):
+        free.put(spare)
+    door = _door(home, wait, listed, doors[0], POLLED_LINES)
 
     def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
         one = door(line, now)
+        mine = free.get()  # the caller asks at most len(clients) at once, so one is free
         back = now - timedelta(seconds=MOST)
         held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
         since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
@@ -176,6 +184,8 @@ def minutes(
             raise ValueError(
                 f"no IBKR real-time data on paper for {line.symbol}: {fault}"
             ) from fault
+        finally:
+            free.put(mine)
         scale = one.magnifier
         return tuple(
             replace(

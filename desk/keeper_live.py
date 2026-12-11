@@ -161,14 +161,16 @@ def due(lines: Sequence[Line], now: datetime) -> tuple[Line, ...]:
 
 
 def _asked(
-    hot: Path, mine: Sequence[Line], now: datetime, ask: Minutes
+    hot: Path, mine: Sequence[Line], now: datetime, ask: Minutes, side: int = 1
 ) -> tuple[list[str], list[str]]:
     """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
     newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
     with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
-    answers = archive.gather(mine, now, ask)
+    with ThreadPoolExecutor(max_workers=side) as pool:  # `side` ids at the gateway, one per ask
+        asked = [pool.submit(archive.gather, [line], now, ask) for line in mine]
+    answers = {line: got.result()[line] for line, got in zip(mine, asked, strict=True)}
     with bars.writing(hot, bars.Source.IBKR) as kept:
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
@@ -190,7 +192,7 @@ def minute_round(
     """One run of `--live`: the due lines in session asked for their one-minute bars, kept as
     IBKR's; the words, and each line whose newest bar is later than LATE or was refused."""
     mine = [line for line in due(lines, now) if venues.open_at(line.venue, now)]
-    stale, none = _asked(hot, mine, now, ask)
+    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS))
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
     return (
