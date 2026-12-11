@@ -206,11 +206,33 @@ def send(
     and given the daily returns of the line and the lines held (moves), one correlated with a
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
-    _settle(root, broker)
-    try:
-        order, report = _asked(root, broker, order)
-    except Disconnected as lost:  #: nothing placed by this send: it ends alone, the book unwritten
+    try:  #: every broker read before the place: nothing placed by this send, it ends alone
+        order, report = _cleared(root, broker, order, settings, standing, exposure, moves)
+    except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
+    if report is None:
+        try:
+            report = _place(root, broker, order, tell)
+        except Disconnected as lost:  #: never received: stated, and sent again next time
+            return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
+    collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day: no answer
+    filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
+    return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+def _cleared(
+    root: Path,
+    broker: Broker,
+    order: Order | Sale,
+    settings: Settings,
+    standing: Standing | None,
+    exposure: Exposure | None,
+    moves: Mapping[str, tuple[float, ...]] | None,
+) -> tuple[Order | Sale, Report | None]:
+    """Every broker read before the place: the order's report, the account; the gate and the kill
+    switch. A refusal raises Stopped; a report found means nothing is to be sent."""
+    _settle(root, broker)
+    order, report = _asked(root, broker, order)
     if report is None:
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
@@ -226,13 +248,7 @@ def send(
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
-        try:
-            report = _place(root, broker, order, tell)
-        except Disconnected as lost:  #: never received: stated, and sent again next time
-            return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-    collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day: no answer
-    filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
-    return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+    return order, report
 
 
 def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:
