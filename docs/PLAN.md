@@ -2224,6 +2224,15 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **A conversation with the gateway ends at one overall time limit, however slowly the gateway sends, never a job left hanging on a read**
       (red record: job-keeper-live failed 53 times in 24 h, last killed after 55 seconds inside a socket read; `paper.dial` only limits the wait between messages, so a gateway that keeps sending news but never the bars holds the read open indefinitely; pattern 24)
       {id: paper-dial-one-whole-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline}
+- [ ] **An account read the gateway keeps sending news into ends at one overall time limit, never a desk step left hanging on a read**
+      (red record: job-keeper-live, 99 kills in 24 h inside a socket read; #4718 put one overall time limit on a bars question
+      alone, so `paper.whole`, the account read behind every desk step, the day's check, conformance and the restart recovery,
+      still waits 30 s per message: a gateway that trickles news but never ends the holdings list holds it open until the
+      runner kills the step and the day does not count; pattern 24): the account read uses the overall deadline that bars
+      questions already use (`_Deadline`), its limit `SECONDS` in all. Gate, written first: a fake gateway that sends news
+      every 0.1 s and never the end of the holdings list, `SECONDS` patched to 0.6: `paper.whole()` raises TimeoutError
+      within 2 s. Model: sonnet.
+      {id: paper-account-read-one-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_an_account_read_the_gateway_trickles_news_into_ends_at_its_one_deadline}
 
 ## Phase 4 — the ladder
 
