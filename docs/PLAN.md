@@ -687,10 +687,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
       finished 20 minutes ago is still set aside. Model: haiku.
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
-- [ ] **A refused store round names the job that holds the store** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who held `market_live.db`, so the real collision can't be found or fixed. A round that takes the write lock leaves a note beside the database (pid and job) and clears it when the round ends; a round refused for a locked store raises `NoRound` naming that holder, or "holder unknown" when there is no note. Test first: one round holds the store, a second is refused, and its `NoRound` names the first round's pid. Model: sonnet.
-      {id: data-refused-round-names-holder; outcome: fl; evidence: job-keeper; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_round_refused_by_a_held_store_names_the_round_that_holds_it}
 - [ ] **A store round refused for a locked database names the round that took it last** The keeper failed 109 times in 24 h and headstart 6 times on "no round begun: database is locked", which never says who holds `market_live.db`, so the collision cannot be found or fixed. The begin of a round (journal mode, BEGIN IMMEDIATE) moves from `desk/bars.py` into `desk/bars_parts.py` with `NoRound`, re-exported as `StoreWait` is. A round that takes a store writes a note beside it (pid, job name, UTC time). A round refused for a lock raises `NoRound` naming that note as the last round begun, or "holder unknown" with no note. `desk/bars.py` only loses lines. Test first: one round holds the store, a second is refused, and its `NoRound` names the first's pid and job. A6 blind review. Model: sonnet.
       {id: data-locked-round-names-last-taker; outcome: fl; evidence: job-keeper; files: desk/bars_parts.py, desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_refused_round_names_the_last_round_begun_on_its_store}
+- [ ] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
+      job-keeper-2026-12-11-0806: from 08:04 every LSE round kept 0 of 13 lines, each "no IBKR real-time data on paper for VUAG:
+      bars.<locals>.talk waited 30 s at each step: timed out"; data-hover RED from 08:07. Measured 08:27-08:31 from a fresh client:
+      the gateway named eufarm and euhmds OK, and every history question took 30.2 s whatever its size, 10 minutes, 30 minutes or two
+      hours; so a round asking 13 lines one after another needs over six minutes inside a five-minute round): `live.ibkr`'s round
+      asks its lines side by side, each on its own client id from the one table in `desk/live.py` (a few ids, never 222 to 233), so a
+      round's lines wait together and the round ends within one history wait plus the pacing; each line is still refused alone in the
+      gateway's words. After paper-history-own-wait. Gate, written first: a round of 13 lines whose fake gateway answers each after
+      the same delay ends within twice that delay and keeps all 13; one line refused leaves the other 12 kept. Model: sonnet.
+      {id: data-london-round-side-by-side; outcome: fl; evidence: job-keeper-2026-12-11-0806; after: paper-history-own-wait; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -2033,7 +2041,7 @@ his PC with the desk's own client id (222), never 4001.
       a wire that ends inside a message's body, and one that ends inside its length, each make `receive` raise `Disconnected` matching
       "hung up". A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-hangup-is-disconnected; outcome: fl; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault}
-- [ ] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
+- [x] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
       own link flapped 16:10-16:30 with the PC's internet fine; the gateway's 1102 'restored - data maintained' ended desk-day,
       conformance-us and conformance-london in the same second, then 2110 three more steps; pattern 23): `paper.LINK` raises
       `Disconnected` for every link code because an order sent just before is of unknown fate. That holds while an order of this
@@ -2041,7 +2049,7 @@ his PC with the desk's own client id (222), never 4001.
       reads on and the news is written to its log. 1100, 2110 and 2157 (the link is down) stay `Disconnected` at any moment; no
       retry, no wait added. Gate, written first: a step whose first answer is 1102 places its orders, each once; the same 1102
       after a send still raises `Disconnected` with the order's note kept. A6 blind review (the paper broker's path). Model: sonnet.
-      {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_link_news_that_the_gateway_is_back_before_any_send_ends_no_step}
+      {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
 - [x] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
       15:26:08, checks.csv 'differs': the London conformance run, 15:25-15:27 on IDTL as client 223, had a market buy and its stop
       resting when the desk's step checked the account, so that step was refused; 15:31 clean): the check already settles a held
@@ -2087,6 +2095,15 @@ his PC with the desk's own client id (222), never 4001.
       is not JSON at all still raises. Gate, written first: a kept file holding NXT's untrusted row beside a sound VUAG row reads VUAG's
       listing and NXT as unlisted naming the fault; a file of broken JSON still raises. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-one-listing-fault-named; outcome: fl; evidence: job-greenkeeper-2026-12-10-2239; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_one_untrusted_kept_listing_is_named_on_its_line_and_every_other_line_reads}
+- [ ] **A history question waits as long as IBKR's history farm answers, never the account read's 30 s** (red record
+      job-keeper-2026-12-11-0806: every LSE five-minute round from 08:04 failed "bars.<locals>.talk waited 30 s at each step:
+      timed out"; measured 08:27-08:31, eufarm and euhmds OK: a VUAG question of 10 minutes, 30 minutes and two hours each answered
+      in 30.2 to 30.3 s, one of an hour in 21.5 s; `paper.SECONDS` was measured on 15 Nov for an account read, 0.1 s, and is applied
+      to every conversation; pattern 24, one job's wait given to another): `paper.bars` waits its own `HISTORY_SECONDS`, named
+      beside `SECONDS` with today's measurement as its reason, at each step of a bars question only; the knock and every account or
+      order conversation keep `SECONDS`. Gate, written first: a fake gateway that answers a bars question after 31 s of silence is
+      read whole; an account read silent for 31 s still times out. A6 blind review (the paper broker's path). Model: sonnet.
+      {id: paper-history-own-wait; outcome: fl; evidence: job-keeper-2026-12-11-0806; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out}
 
 ## Phase 4 — the ladder
 
