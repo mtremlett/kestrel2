@@ -310,6 +310,21 @@ def _own(root: Path) -> dict[str, int]:
     return {paper.own(x): held[x.symbol] for x in known() if x.symbol in held}
 
 
+def _caught_up(root: Path, broker: placing.Paper) -> tuple[str, ...]:
+    """The run's own book brought to the broker's word: a fill of the run's own orders on a line it
+    holds, which a read that timed out never recorded, is entered, and each is said."""
+    held, seen = book.positions(root), {f.execution_id for f in book.fills(root)}
+    new = [
+        f
+        for f in broker.fills()
+        if f.symbol in held and f.execution_id not in seen and "conf" in f.order_id
+    ]
+    book._record(root, new)
+    return tuple(
+        f"{f.symbol} settled from the broker's fills: {f.order_id} {f.quantity:+}" for f in new
+    )
+
+
 def _left(root: Path) -> tuple[str, ...]:
     """What an earlier run's own book still holds, each said: the account is not quiet of it."""
     return tuple(
@@ -350,6 +365,7 @@ def trade(
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
     account = paper.whole(door)
+    caught = _caught_up(root, placing.Paper(listings, root, clock, door))
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
@@ -373,7 +389,7 @@ def trade(
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
-    rows, differ, note = _noted(root, record, run, beside, clock, door, settled)
+    rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
