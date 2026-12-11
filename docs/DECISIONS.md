@@ -1031,23 +1031,15 @@ A session is known by its program file and its start time, so an update between 
 or a process number Windows reused, is not mistaken for it. A stop still ends every session.
 A drain is needed only for a change to how sessions are launched.
 
-**Driven.** With stand-in sessions in a scratch home, 15 cases: a restart during three
-sessions (none killed, all three adopted, finished and landed, none started twice); during
-the pull requests' watch; with the sessions ending between runners; after an update between
-runners; with a reused process number; between a session's legs (its own session resumed);
-and a stop ending adopted sessions. A blind review found eleven faults, all fixed. Live at
-21:30: `runner.py restart` took 11 seconds; the new runner adopted five slots (three
-sessions still running, two pull requests being watched), started nothing twice, and the
-first adopted pull request landed four seconds later.
+**Driven.** 15 stand-in cases and a blind review (eleven faults, all fixed); live at 21:30 a
+restart took 11 seconds and adopted five slots, starting nothing twice.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
 option, gives it to the lane's next session to act on and record, restarts the lane, and
 sends him one line saying what was chosen and why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
-Sessions follow the same ruling for their own questions. Driven: 11 cases. While his ruling
-raising the unit-test budget to 1.5 times the product (#90) lands, a pull request red on
-that budget alone is not counted toward a halt.
+Sessions follow the same ruling for their own questions. Driven: 11 cases.
 
 ## 2026-11-14 — boxes that wait; requests the runner opens; the desk's jobs; the check's turns
 
@@ -3891,3 +3883,7 @@ Check: tests/guards/test_guards.py::test_no_secret_is_committed
 ## 2026-12-11 — Seats hand over at 55% (his five token savings)
 His words, Fri 11 Dec 12:3x: "yes, take all five token savings". A seat hands over at 55%, not 70: each turn re-reads its history. No Fable unless he names it. Driven: drive_relay red 3 on 70, green on 55.
 Check: drive: drive_relay
+
+## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
+His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
+Check: drive: drive_restart
