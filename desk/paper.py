@@ -38,6 +38,11 @@ VERSION = "176"  #: the one version of the gateway's language the desk reads
 #: whole account read 0.1 s warm, 0.14 and 0.18 s with 24 busy processes: 30 s is a hundredfold,
 #: and still well inside one five-minute step for a dead gateway.
 SECONDS = 30
+#: How long a bars question waits at each step: IBKR's history farm answers a question in 30.2 to
+#: 30.3 s whatever its span (a VUAG one of 10 minutes, 30 minutes, two hours; an hour 21.5 s,
+#: measured 11 Dec 08:27-08:31, eufarm and euhmds OK), so SECONDS, measured for an account read,
+#: failed every LSE five-minute round from 08:04. Only a bars question waits so (pattern 24).
+HISTORY_SECONDS = 120
 #: How long an order at the market is given to fill, in silence, once sent (desk/placing.py): it is
 #: cancelled and told as withdrawn only after this. Three market buys in London were cancelled at
 #: 30 s with nothing filled (16 Nov 08:06, 19 Nov 08:10 VHYG, 19 Nov 08:35 VUSA; the tape
@@ -331,15 +336,18 @@ def _drain(link: socket.socket) -> None:
             return
 
 
-def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
+def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
-    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec)."""
+    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    seconds = SECONDS if seconds is None else seconds
     with (
-        socket.create_connection((HOST, PORT), timeout=seconds) as link,
+        socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
     ):
+        link.settimeout(seconds)
         try:
             answer = talk(wire, link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
@@ -423,7 +431,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(talk)
+    return dial(talk, HISTORY_SECONDS)
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
