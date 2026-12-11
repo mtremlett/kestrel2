@@ -699,7 +699,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       gateway's words. After paper-history-own-wait. Gate, written first: a round of 13 lines whose fake gateway answers each after
       the same delay ends within twice that delay and keeps all 13; one line refused leaves the other 12 kept. Model: sonnet.
       {id: data-london-round-side-by-side; outcome: fl; evidence: job-keeper-2026-12-11-0806; after: paper-history-own-wait; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line}
-- [ ] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it** (red
+- [x] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it** (red
       record: Fri 11 Dec, the greenkeeper's hourly passes killed at 3,300 s since 01:00, their last frame `desk/bars.py:319`, the
       `fetchall` of `_read`, a store read with no deadline; the data stuck at 69% fresh; pattern 24, a wait with no end): a reader
       the one opener makes (`bars.opened(reader=True)`) carries a deadline, `bars.READ_SECONDS`, named with its measured reason; a
