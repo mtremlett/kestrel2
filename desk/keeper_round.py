@@ -28,7 +28,9 @@ def _source(kept: Sequence[Bar], answer: store.Answer, broker: store.Answer | No
     day = kept[-1].day if kept else None
     if day in (gave[0] or ()):
         return "IBKR"
-    why = "not asked" if gave[0] is None else "gave none"
+    why = "gave none" if gave[0] is not None else "not asked"
+    if isinstance(broker, Refused):
+        why = f"refused: {broker.reason}"
     return f"archive (IBKR {why})" if day in (gave[1] or ()) else "the shelf, or none"
 
 
