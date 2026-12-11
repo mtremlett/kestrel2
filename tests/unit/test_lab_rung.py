@@ -359,3 +359,18 @@ def test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault() -> None
     #: the desk's sizing refusing the line is still a FAULT: one share costs more than the room
     refused = _judge(_bars([c * 999 for c in SHAPE]), 24, room=Settings(Decimal(2000)))
     assert refused.refused and refused.answer is Answer.FAULT
+
+
+def test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason() -> None:
+    """EPON, 10 Dec: a rule that bought once and never sold reads as a quiet line no more; its
+    reason names the buy and the window's end, and no answer changes."""
+    from lab import deflated, verdict  # noqa: PLC0415 - lab.verdict reads lab.market, read here
+
+    rising = [10] * 20 + [10.4 + n / 10 for n in range(10)]
+    for closes, bought in ((rising, True), ([10] * 30, False)):
+        bars = _bars(closes)
+        first = _judge(bars, 29)  #: bought at bar 21's open, held rising to bar 29's close
+        reason = verdict.named(first, deflated.judge([first], 1)[0])["first"][1]
+        held = f"bought {bars[21].day}, still held at {bars[29].day}: no trade closed"
+        assert first.answer is Answer.THIN
+        assert (held in reason, "bought" in reason) == (bought, bought), reason

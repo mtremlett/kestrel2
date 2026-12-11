@@ -2086,7 +2086,7 @@ his PC with the desk's own client id (222), never 4001.
       is not JSON at all still raises. Gate, written first: a kept file holding NXT's untrusted row beside a sound VUAG row reads VUAG's
       listing and NXT as unlisted naming the fault; a file of broken JSON still raises. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-one-listing-fault-named; outcome: fl; evidence: job-greenkeeper-2026-12-10-2239; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_one_untrusted_kept_listing_is_named_on_its_line_and_every_other_line_reads}
-- [ ] **A history question waits as long as IBKR's history farm answers, never the account read's 30 s** (red record
+- [x] **A history question waits as long as IBKR's history farm answers, never the account read's 30 s** (red record
       job-keeper-2026-12-11-0806: every LSE five-minute round from 08:04 failed "bars.<locals>.talk waited 30 s at each step:
       timed out"; measured 08:27-08:31, eufarm and euhmds OK: a VUAG question of 10 minutes, 30 minutes and two hours each answered
       in 30.2 to 30.3 s, one of an hour in 21.5 s; `paper.SECONDS` was measured on 15 Nov for an account read, 0.1 s, and is applied
