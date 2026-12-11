@@ -1565,6 +1565,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-halt-one-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named}
 - [ ] **A halt is never lost to a crash or to another job's read: the halt file is swapped in whole while one lock is held, and a held lock names its file** (re-cuts set-aside money-halt-one-lock, whose premise "write in place, no replace" every blind review blocked: writing in place empties the file first, so a crash can lose a halt in force, #4773, #4784; pattern 19's debt; root-blocker row 29; his Fri 11 Dec 11:47): Windows refuses the swap while a reader holds the file. Root: `halt`'s one reader and one writer take one lock beside the file. The writer still writes its own part file and swaps it in, all under the exclusive lock; a reader takes the shared lock. #4773's approved head (9795fab8) is this design. Gate, written first: while a reader holds the lock, a writer is refused with `Held` naming the file and the file stays whole; a write that dies half way leaves the old file whole and no part file. Found, not fixed (in the PR): `call` reads and writes under two separate locks, and a refused halt call. Money path: A6 blind review. Model: sonnet.
       {id: money-halt-swap-under-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_swapped_in_whole_under_its_lock_and_a_held_lock_is_named}
+- [ ] **SimCity's slow-step promise is judged at a moment no market is near, so the deep night is green on any day its world draws**
+      (red record: job-deep-2026-12-10, SIMCITY RED in 20 of 20 worlds since 8 Dec, "a rehearsal step whose gateway read times
+      out is named, and the next step still runs"; pattern 20, a promise judging the day by its own reading): `slow_step` sets the
+      rehearsal's clock to midnight UTC of the world's day, which in the US winter is 19:00 in New York, inside its extended hours,
+      so `command._live` rightly stops with "New York near" before any step and the promise reads that as broken (reproduced:
+      5 Mar 2024 stops, 11 May 2020 keeps it). Root: the scenario takes its moment from the desk's one calendar (`command.trading`
+      empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal
+      that ends on the timeout still breaks it. Model: sonnet.
+      {id: money-slow-step-quiet-moment; outcome: fl; evidence: job-deep-2026-12-10; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}
 
 ## Phase 3 — the money path, on paper
 
