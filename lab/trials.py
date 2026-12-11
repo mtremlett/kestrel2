@@ -155,7 +155,7 @@ def ask(
     """The question opened, with no trial yet; refused if it has been asked before. Given a
     family, its trials are those rules' alone, each never tried nor another family's (B6), in
     this register or in the others the caller hands, as `family` takes them: one a set (#3081)."""
-    entered, held, text = _read(register)
+    entered, held, seen = _read(register)
     books: list[Mapping[str, Iterable[str]]] = [entered, held]
     for other in others:
         books += _read(other)[:2]
@@ -168,13 +168,13 @@ def ask(
     #: a variant is tried, or another family's, when its row is, as `family` counts it
     if met := sorted({r for t in _all(*books) for r in family if _of(t, r.split("[")[0])}):
         raise ValueError(f"{question!r}: {met} tried before, or another family's: one each")
-    _append(register, text, [{"question": question} | ({"family": [*family]} if family else {})])
+    _append(register, seen, [{"question": question} | ({"family": [*family]} if family else {})])
 
 
 def enter(register: Path, question: str, trials: Iterable[str]) -> int:
     """These trials counted under the question, each once however often it is entered; the
     question's count after them."""
-    entered, families, text = _read(register)
+    entered, families, seen = _read(register)
     known = _asked(entered, question)
     names = tuple(trials)
     if isinstance(trials, str) or not all(trial.strip() for trial in names):
@@ -183,7 +183,7 @@ def enter(register: Path, question: str, trials: Iterable[str]) -> int:
     if own and (strangers := [t for t in names if not any(_of(t, r) for r in own)]):
         raise ValueError(f"{question!r}: {strangers} not of the family {list(own)}")
     new = [trial for trial in dict.fromkeys(names) if trial not in known]
-    _append(register, text, [{"question": question, "trial": trial} for trial in new])
+    _append(register, seen, [{"question": question, "trial": trial} for trial in new])
     return len(known) + len(new)
 
 
@@ -366,44 +366,58 @@ def _asked(entered: dict[str, set[str]], question: str) -> set[str]:
     return entered[question]
 
 
-def _read(register: Path) -> tuple[dict[str, set[str]], dict[str, tuple[str, ...]], bytes]:
-    """Each question's trials, each pre-registered family's rules, and the register as read."""
+Seen = tuple[int, bytes]  #: where the last whole line read ends; the digest of all read
+
+
+def _read(register: Path) -> tuple[dict[str, set[str]], dict[str, tuple[str, ...]], Seen]:
+    """Each question's trials, each pre-registered family's rules, and the register as read: a
+    line at a time, for it grows with every trial ever looked at (pattern 26)."""
     if not register.exists():
         raise FileNotFoundError(
             f"no register of trials at {register}: a count is never begun again without a "
             "word; if this is truly the first, start one with trials.start"
         )
-    text = register.read_bytes()
-    lines = text[: text.rfind(b"\n") + 1].splitlines(keepends=True)
-    if lines[:1] != [HEAD]:
-        raise ValueError(f"{register}: not a register of trials; it is damaged or was emptied")
-    book: dict[str, set[str]] = {}
-    families: dict[str, tuple[str, ...]] = {}
-    for n, line in enumerate(lines[1:], 2):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            row = None
-        match row:
-            case {"question": str(q), "trial": str(t)} if len(row) == 2 and q in book and t.strip():
-                book[q].add(t)
-            case {"question": str(q)} if len(row) == 1 and q.strip() and q not in book:
-                book[q] = set()
-            case {"question": str(q), "family": list(rules)} if (
-                len(row) == 2 and q.strip() and q not in book and rules and all(map(_plain, rules))
-            ):
-                book[q], families[q] = set(), tuple(map(str, rules))
-            case _:
+    book, families = dict[str, set[str]](), dict[str, tuple[str, ...]]()
+    with register.open("rb") as lines:
+        if lines.readline() != HEAD:
+            raise ValueError(f"{register}: not a register of trials; it is damaged or was emptied")
+        digest, end = hashlib.sha256(HEAD), len(HEAD)
+        for n, line in enumerate(lines, 2):
+            digest.update(line)
+            if not line.endswith(b"\n"):
+                break  #: the half line a stop left is an entry that never finished: cut off
+            end += len(line)
+            if not _entered(line, book, families):
                 raise ValueError(f"{register}, line {n}: not a trial; the register is damaged")
-    return book, families, text
+    return book, families, (end, digest.digest())
 
 
-def _append(register: Path, text: bytes, rows: Sequence[Mapping[str, object]]) -> None:
+def _entered(line: bytes, book: dict[str, set[str]], families: dict[str, tuple[str, ...]]) -> bool:
+    """The line entered in the book, if it is a question or a trial; else nothing is."""
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return False
+    match row:
+        case {"question": str(q), "trial": str(t)} if len(row) == 2 and q in book and t.strip():
+            book[q].add(t)
+        case {"question": str(q)} if len(row) == 1 and q.strip() and q not in book:
+            book[q] = set()
+        case {"question": str(q), "family": list(rules)} if (
+            len(row) == 2 and q.strip() and q not in book and rules and all(map(_plain, rules))
+        ):
+            book[q], families[q] = set(), tuple(map(str, rules))
+        case _:
+            return False
+    return True
+
+
+def _append(register: Path, seen: Seen, rows: Sequence[Mapping[str, object]]) -> None:
     """The rows written after the last whole line of the register as it was read."""
     with register.open("r+b") as out:
-        if out.read() != text:
+        if hashlib.file_digest(out, "sha256").digest() != seen[1]:
             raise RuntimeError(f"{register}: written by another process meanwhile; nothing added")
-        out.seek(text.rfind(b"\n") + 1)
+        out.seek(seen[0])
         out.truncate()
         out.write(b"".join(json.dumps(row).encode() + b"\n" for row in rows))
         out.flush()
