@@ -475,11 +475,20 @@ def _strangers(
     list when it cannot be sold), booked at its line's last close, sold at the market as the
     round's first sales, under its one cap, their answers added to sold. A name in no line of
     the desk's is left for a hand."""
-    lines, found = {line.symbol: line for line in archive}, dict(book.strangers(root, broker))
+    try:  #: a blip sells no stranger this round, named once; the desk's orders go on
+        found = dict(book.strangers(root, broker))
+    except Disconnected as lost:
+        name = f"{day:%Y%m%d}-strangers"
+        halt.note(root, day, [halt.Blocked(name, Blocker.BROKER, 0, f"{name}: {lost}")])
+        return
+    lines = {line.symbol: line for line in archive}
     listed = halt.morning(root, day).values() if halt.stopped(root, day) is not None else ()
     old = [b.order_id for blocked in listed for b in blocked if "-stranger-" in b.order_id]
     idle = [b.order_id for blocked in listed for b in blocked if "not reached" in b.reason]
-    halt.note(root, day, (), idle + [i for i in old if i.split("-stranger-")[1] not in found])
+    gone = [i for i in old if i.split("-stranger-")[1] not in found]
+    halt.note(
+        root, day, (), idle + gone + [f"{day:%Y%m%d}-strangers"]
+    )  #: a read again clears a blip
     for name, shares in found.items():
         tell and tell("stranger", f"{name}: {shares} shares the desk did not buy; selling them")
         if (line := lines.get(name)) and archive[line]:
