@@ -1527,7 +1527,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Record, and judges the desk's decision against the bar, never re-sums it. Gate, written first: a planted halt whose words
       change but whose order id and kind do not keeps the promise; a desk that halts on the wrong order breaks it. Model: sonnet.
       {id: money-simcity-gap-reads-types; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_the_gap_promise_reads_the_halt_by_its_order_and_kind_never_its_words}
-- [ ] **A gap night SimCity drew but could not live is named on the world's census, never passed as owed** (red record: O364,
+- [x] **A gap night SimCity drew but could not live is named on the world's census, never passed as owed** (red record: O364,
       the Fable audit of Tue 8 Dec, `desk/simcity_checks.py:36` 'the gap still owed'; root-blocker row 19 (notes register); his
       Fri 11 Dec 11:47): `_through` answers False when no stop rests on a line trading that night, the day is lived plain and the
       gap is 'still owed' with nothing counting it, so a world can end with its gap scenario never run and read green. Root: an
