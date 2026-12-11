@@ -86,7 +86,7 @@ STEP = Decimal("0.03")
 #: hard fail (`stops`) or a first-rung FAIL stops a line; every other rung is graded.
 EASED = True
 #: EASING 6 AS REGISTERED, ITS ONE HOME: the hard fails, the only rungs whose FAIL stops a line
-#: (the first's on a negative after-cost mean, a failed reproduction, stress over its limit).
+#: (the first's, whatever its mean; a failed reproduction, stress over its limit).
 HARD_FAILS = ("first", "reproduce", "stress")
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
@@ -191,7 +191,7 @@ def judge(
     settings = Settings(CAPITAL)
     one = _charged(c, verdict, count, among)
     rungs = named(verdict, one, c.strategy if EASED else None)
-    if rungs["first"][0] is Answer.FAIL or stops(rungs, verdict.t):  #: the first rung failed:
+    if rungs["first"][0] == Answer.FAIL:  #: the first rung failed:
         return _stopped(verdict, {"first": rungs["first"]}, dict.fromkeys(LATER, FIRST_FAILED), one)
     said = _reproduced(c, own, pounds, verdict, made)  #: None: its author's figure is owed
     unrun, rungs = ({}, rungs | {"reproduce": said}) if said else ({"reproduce": NO_FIGURE}, rungs)

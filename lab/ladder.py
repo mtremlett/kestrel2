@@ -18,6 +18,7 @@ line (UNRUN). Nothing goes to paper before all eleven.
 
 The rung map, and its count of rungs built, are `lab/ladder_map.py`'s (R-RUNNER-571): a new rung
 adds its row there, never here.
+The first rung counts ONE MORE trade, a loss at its own stop (R-RUNNER-103); a gap past it is not.
 
 A PROXY (R-RUNNER-95): a line with less history than its named proxy is judged on the proxy's
 bars, labelled `proxy: SPY for VUAG`. REFUSED (R-RUNNER-108): a line the desk's sizing refuses

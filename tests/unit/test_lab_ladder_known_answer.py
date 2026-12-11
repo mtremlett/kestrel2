@@ -124,6 +124,7 @@ def test_a_planted_edge_goes_forward_and_planted_noise_is_refused(
     said = [row["answer"] for row in edge]
     assert said.count("THIN") > len(said) // 2 and not any(r["every"] for r in edge)
     run = [row for row in edge if row["rungs"]["first"][0] != "FAIL"]  #: a first FAIL runs no more
+    assert len(run) == 15, f"{len(run)} of {len(edge)} lines passed the first rung, not 15"
     assert {row["rungs"]["folds"][0] for row in run} == {"PASS"} and run[0]["unrun"] == {}
     assert {row["rungs"]["plateau"][0] for row in run} == {"PASS"}
 
