@@ -507,6 +507,29 @@ def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.M
     assert len(cell._HASHED) == 20
 
 
+def test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rule's cells go to the pool in one slice a worker (a barrier of three holds each slice
+    until all three are in): the rows are the serial run's, in its order."""
+    (one,) = _cells(VUSA)
+    group = [replace(one, end=one.end - timedelta(days=k)) for k in range(6)]
+    task: Any = (group, group, (1, 1), [None] * 6, FAULT_AT, Path("unused"))
+    meet = threading.Barrier(3, timeout=30)
+    monkeypatch.setitem(ladder_pool._held, "bars", _book())
+    monkeypatch.setitem(ladder_pool._held, "pounds", {})
+    monkeypatch.setattr(ladder_pool, "_warm", lambda _: None)
+    monkeypatch.setattr(ladder, "_one", lambda c, *_: {"cell": batch.row(c)})
+    real = ladder_pool._group
+    serial = real(task)
+    monkeypatch.setattr(ladder_pool, "_group", lambda t: (meet.wait(), real(t))[1])
+    with ThreadPoolExecutor(3) as inner:
+        pool = ladder_pool.Yielding(inner, 3, PLENTY)  # type: ignore[arg-type]
+        watch = ladder_pool.Watch(pool.progress, lambda: 0.0)
+        ((_, rows),) = ladder_pool._read(pool, [task], watch)
+    assert rows == serial and pool.most == 3 and pool.ended >= 3
+
+
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:
     (mine,) = _cells(VUSA)
     other = mine.__class__("trend_50_200", mine.line, mine.start, mine.end)
