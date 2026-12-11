@@ -2107,7 +2107,7 @@ his PC with the desk's own client id (222), never 4001.
       the zoo's stop sells it with the stand-down's sale, the stop cancelled first and the sale filled; a second zoo stop for that
       share leaves one stop resting; a stranger's working order on the line still refuses the sale. A6 blind review (the paper
       broker's path). Model: sonnet.
-      {id: paper-zoo-stop-is-the-zoos-own; outcome: fl; evidence: records-2026-12-11-zoo-down-refused; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop}
+      {id: paper-zoo-stop-is-the-zoos-own; outcome: fl; evidence: records-2026-12-10, records-2026-12-11-zoo-down-refused; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop}
 - [ ] **A conformance run that did nothing is a failed run, never a green one** (red record: Fri 11 Dec 09:08,
       conformance-london reported done with "CONFORMANCE london: nothing done, no line has a price of today: VHYG: the store holds
       no price of today", and every 15-minute run since London's five-minute data went RED at 08:07 the same: a broker behaviour
