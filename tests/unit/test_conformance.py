@@ -30,7 +30,7 @@ from desk import (
     placing,
 )
 from desk import conformance_parts as parts
-from desk.broker import Fill, Pretend, Report
+from desk.broker import Disconnected, Fill, Pretend, Report
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
@@ -202,6 +202,23 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
     )
     assert (broker.holdings(), broker.stops(), book.positions(tmp_path)) == ((), (), {})
     assert not any("SPY" in sent for sent in broker.submitted())
+
+
+def test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def dropped(*_: object) -> None:
+        raise Disconnected("2110")
+
+    run, said = _plan(monkeypatch), dict[str, str]()
+    broker = _market(run, VUAG)
+    monkeypatch.setattr(broker, "restop", dropped)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    moved = "its stop moved, then the share sold"
+    assert conformance.live(side, run, said.__setitem__) == [moved]
+    assert said[moved] == f"{parts.SKIPPED}2110 (order {ZOO.format(5)})"
+    assert not said["a buy of the desk's size, a part fill if given"].startswith("not tried")
+    assert said["the account left as found"].startswith(ID.format(9))
 
 
 def test_no_order_goes_while_the_check_names_anything_and_after_a_step_fails_only_the_last_is_tried(

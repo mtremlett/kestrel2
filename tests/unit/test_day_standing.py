@@ -83,6 +83,17 @@ def test_a_lost_day_is_the_standing_that_makes_the_send_path_refuse_a_buy(tmp_pa
         raise AssertionError("a buy past the day's loss limit was sent")
 
 
+def test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy(tmp_path: Path) -> None:
+    fri, wed, xmas = date(2025, 11, 7), date(2025, 11, 12), date(2025, 12, 24)
+    _keep(tmp_path, _rec(fri, -500))
+    assert day.standing(tmp_path, MON).day_loss == 0  # Friday's loss is last week's
+    _keep(tmp_path, _rec(fri, -500), _rec(MON, -500))
+    assert [day.standing(tmp_path, d).day_loss for d in (MON, TUE, wed)] == [500, 500, 0]
+    assert day.standing(tmp_path, wed).week_loss == 500  # no Tuesday record: Monday's is no 'last'
+    _keep(tmp_path, _rec(xmas, -500))  # then every venue shut on the 25th
+    assert day.standing(tmp_path, date(2025, 12, 26)).day_loss == 500
+
+
 def test_a_held_leveraged_lines_exposure_is_at_its_leverage_and_caps_the_next_buy(
     tmp_path: Path,
 ) -> None:

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import BinaryIO, Generic, TypeVar
+from typing import BinaryIO, Generic, TypeVar, cast
 
 from desk import book
 from desk.bars import Five
@@ -376,6 +376,21 @@ class Slow(Generic[T]):
         return self.talk(wire, send)
 
 
+class _Deadline:
+    """The gateway's wire under one overall time limit: each read waits only what is left of it,
+    so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
+
+    def __init__(self, link: socket.socket, wire: BinaryIO, seconds: float) -> None:
+        self.link, self.wire, self.end = link, wire, time.monotonic() + seconds
+
+    def read(self, size: int) -> bytes:
+        """Read from the wire, or time out once the one limit is spent."""
+        if (left := self.end - time.monotonic()) <= 0:
+            raise TimeoutError("the overall time limit of the conversation is spent")
+        self.link.settimeout(left)
+        return self.wire.read(size)
+
+
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
@@ -390,7 +405,10 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     ):
         link.settimeout(seconds)
         try:
-            answer = talk(wire, link.sendall)
+            held = (
+                cast(BinaryIO, _Deadline(link, wire, seconds)) if isinstance(talk, Slow) else wire
+            )
+            answer = talk(held, link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
@@ -472,7 +490,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(Slow(talk))
+    return dial(Slow(talk, HISTORY_SECONDS))
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
