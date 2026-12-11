@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import audit, bars
+from desk import audit, bars, bars_parts
 from desk.bars import Five, Source
 from desk.bars_form import form
 from desk.lines import LINES, REFERENCE, TAG, YARDSTICK, Line
@@ -270,7 +270,7 @@ def test_a_refused_round_names_the_last_round_begun_on_its_store(
         ):
             second.five(US, _fives(2))
         for file in bars.files(store).values():
-            bars.note(file).unlink()  # a hold with no note beside it
+            bars_parts.note(file).unlink()  # a hold with no note beside it
         with (
             pytest.raises(bars.NoRound, match=r"held by: holder unknown"),
             bars.writing(store, Source.ARCHIVE) as second,
