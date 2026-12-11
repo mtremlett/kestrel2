@@ -21,7 +21,7 @@ PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS (GRID for its cards) for the 
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
 returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
-runner in one batch, hands over at 70% and ends. **A card names why it exists:** a requirement the next
+runner in one batch, hands over at 55% and ends. **A card names why it exists:** a requirement the next
 step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
 did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
 `evidence:`; the runner's code writes none (a card-writer session it starts, `drive_cardsupply`, is bound alike); the open-box ceiling stands within two of the open count

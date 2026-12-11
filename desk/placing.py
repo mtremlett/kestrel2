@@ -410,8 +410,8 @@ class Paper:
         listed = side._listed(symbol, "moved")
         account = paper.read(side._door)
         held, stops = on(account, listed, side._door)
-        covered = paper.covered(account, listed.contract, other, reports.HELD)
-        side.settle(listed, held, stops, parts.moved(listed, held - covered, stops, level))
+        mine = paper.uncovered(account, listed.contract, held, other, reports.HELD)
+        side.settle(listed, held, stops, parts.moved(listed, mine, stops, level))
 
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
         """CANCEL ONE SIDE'S STOP on the line, the other side's resting as it was. A stop that
