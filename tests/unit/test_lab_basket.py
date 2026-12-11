@@ -119,7 +119,9 @@ def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_mar
     monkeypatch.setattr(verdict, "EASED", True)
     assert "retail" not in basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)["rungs"]
     row = basket.row(7, RULE, lines, 50, Answer.PASS, against, UNRUN)
-    assert row["rungs"]["retail"][0] == "FAULT"  #: no trade to set beside the market: inherited
+    #: no trade to set beside the market: the first rung's THIN inherited, said WEAK (his 11 Dec);
+    #: a rule that trades on no line is FAULT by the folds the set hands its basket
+    assert row["rungs"]["retail"][0] == "WEAK"
 
 
 def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(

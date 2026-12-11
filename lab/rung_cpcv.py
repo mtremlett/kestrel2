@@ -47,8 +47,8 @@ No sample holds the loss that has not come yet: that loss is the first rung's to
 and with it planted at the size of the rare loss the two rungs together passed under 1 in 32
 on every shape measured. No rule passes the ladder by this rung alone.
 
-FAILING FAIRLY (LAD-06). No judged trade is a FAULT in the test. Under `rung.MIN_TRADES` left
-in the stretches, or a stretch with none, is THIN: the rung could not have passed it.
+FAILING FAIRLY (LAD-06). Under `rung.MIN_TRADES` left in the stretches, none among them (his
+11 Dec), or a stretch with none, is THIN: the rung could not have passed it.
 
 READS THE TAPE, KEYED BY IT. It is handed the first rung's verdict on a tape (`lab/tape.py`),
 the tape's trades priced, and runs no simulation. Its result's key is the tape's record's,
@@ -101,8 +101,8 @@ class Crossed:
     key: Key  #: the tape's key, made this rung's by its code
     trades: int  #: the judged trades each wholly in one stretch
     purged: int  #: the judged trades spanning a cut, purged only where a split cuts them
-    splits: tuple[Split, ...]  #: every split; none where the answer is THIN or FAULT
-    answer: Answer  #: PASS, FAIL, THIN or FAULT: this rung never answers DOUBT
+    splits: tuple[Split, ...]  #: every split; none where the answer is THIN
+    answer: Answer  #: PASS, FAIL or THIN: this rung never answers DOUBT
 
     @property
     def chosen(self) -> int:
@@ -144,9 +144,7 @@ def judge(verdict: Verdict) -> Crossed:
     spans = _spans(verdict.trades)
     whole = [lo for lo, hi, _ in spans if lo == hi]
     splits: tuple[Split, ...] = ()
-    if not verdict.trades:
-        answer = Answer.FAULT
-    elif len(whole) < rung.MIN_TRADES or set(whole) != set(range(STRETCHES)):
+    if len(whole) < rung.MIN_TRADES or set(whole) != set(range(STRETCHES)):
         answer = Answer.THIN
     else:
         with localcontext(ARITHMETIC):
