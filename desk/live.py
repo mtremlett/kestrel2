@@ -7,6 +7,8 @@ so, never filled from anywhere else."""
 
 from __future__ import annotations
 
+import queue
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -26,6 +28,11 @@ GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` re
 STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
 POLLED_CLIENTS = {5: 227, 15: 228, 60: 229}
+#: the five-minute round's lines ask side by side, one client id each: its own CLIENT and six more
+ROUND_CLIENTS = (CLIENT, 234, 235, 236, 237, 238, 239)
+SIDE_BY_SIDE = len(
+    ROUND_CLIENTS
+)  #: lines asked at once: a slow history farm costs the round one wait
 QUIET = 20.0  #: seconds a resident stream waits for the gateway before it looks at the clock
 PACING = (
     3.0  #: seconds between asks: 20 lines a round, 40 asks in ten minutes, inside the limit of 60
@@ -54,16 +61,24 @@ def ibkr(
     """The question of a line's ended bars at a moment, in the line's own currency. The broker's
     listings are read once, from the desk's kept ones in home. Its words are the refusal when the
     broker gives no bar: no real-time data on paper is said, never replaced."""
-    door = _door(home, wait, listed, mine := paper.Door(CLIENT))
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()  # a lone asker keeps CLIENT
+    for client in reversed(ROUND_CLIENTS):
+        free.put(paper.Door(client))
+    door = _door(home, wait, listed, paper.Door(CLIENT))
 
     def ask(line: Line, now: datetime) -> tuple[Five, ...]:
         one = door(line, now)
+        mine = (
+            free.get()
+        )  # at most SIDE_BY_SIDE asks run at once (`keeper_live.together`), so one is always free
         try:
             got = newest(line, one.contract, one.exchange, HEAL, mine)
         except (OSError, ValueError) as fault:
             raise ValueError(
                 f"no IBKR real-time data on paper for {line.symbol}: {fault}"
             ) from fault
+        finally:
+            free.put(mine)
         if not got:
             raise ValueError(f"no IBKR real-time data on paper for {line.symbol}: no bars")
         scale = one.magnifier
@@ -96,16 +111,24 @@ def _door(
     known: dict[str, listing.Listing | listing.Unlisted] = {}
     asked: list[str] = []
 
+    turn = threading.Lock()  # the round's lines ask side by side: one reads the listings, once
+
     def door(line: Line, now: datetime) -> listing.Listing:
-        if not known:
-            known.update(listed(home, now, TRADED if lines is None else lines, mine))
-        if (one := known.get(line.symbol)) is None:
-            raise ValueError(f"{line.symbol} is not a line of the desk: the broker was not asked")
-        if isinstance(one, listing.Unlisted):
-            raise Untradeable(f"no IBKR real-time data on paper for {line.symbol}: {one.reason}")
-        if asked:
+        with turn:
+            if not known:
+                known.update(listed(home, now, TRADED if lines is None else lines, mine))
+            if (one := known.get(line.symbol)) is None:
+                raise ValueError(
+                    f"{line.symbol} is not a line of the desk: the broker was not asked"
+                )
+            if isinstance(one, listing.Unlisted):
+                raise Untradeable(
+                    f"no IBKR real-time data on paper for {line.symbol}: {one.reason}"
+                )
+            paced = bool(asked)
+            asked.append(line.symbol)
+        if paced:
             wait(PACING)
-        asked.append(line.symbol)
         return one
 
     return door
