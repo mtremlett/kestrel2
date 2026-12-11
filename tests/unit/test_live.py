@@ -138,6 +138,23 @@ def test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_s
     assert within[0] is not None and within[0] <= live.MINUTE_SECONDS < 55
 
 
+def test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[float | None] = []
+
+    def bars(*_: Any, within: float | None = None) -> tuple[Five, ...]:
+        seen.append(within)
+        return ()
+
+    monkeypatch.setattr(paper, "bars", bars)
+    ask = live.ibkr(tmp_path, lambda _s: None, listed=lambda *_: {"BBB": PENCE})
+    with pytest.raises(ValueError, match="no bars"):
+        ask(UK, NOW)
+    assert len(seen) == 2 and all(w is not None and w <= live.ROUND_SECONDS for w in seen)
+    assert 2 * -(-13 // live.SIDE_BY_SIDE) * live.ROUND_SECONDS < 240
+
+
 def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path: Path) -> None:
     studied = next(x for x in POLLED_LINES if x not in TRADED and x.venue == "US")
     noon = NOW.replace(hour=15, minute=10)
