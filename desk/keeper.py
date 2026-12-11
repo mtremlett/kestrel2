@@ -357,7 +357,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done = [keeper_live.resident(home, home / HOT, now)]
     elif len(args) == 2 and args[0] == "--polled":
         minutes = int(args[1])
-        ask = live.minutes(home, home / HOT, clients=(live.POLLED_CLIENTS[minutes],))
+        ask = live.minutes(home, home / HOT, clients=live.POLLED_CLIENTS[minutes])
         done = [polled(home, now, minutes, ask)]
     else:
         done, missed = keep(

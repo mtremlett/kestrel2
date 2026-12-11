@@ -59,6 +59,31 @@ def test_a_polled_round_counts_its_requests_and_a_pacing_refusal_halves_the_rate
     )
 
 
+def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """Every history question took 30 s on 11 Dec and 38 polled lines asked one by one outran the
+    runner's 1800 s: the lines ask side by side, one id each; a refused line leaves the rest."""
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
+    lines, slow = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)], 0.05
+    width = len(live.POLLED_CLIENTS[5])
+
+    def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
+        time.sleep(slow)
+        if one.symbol == "S07":
+            raise ValueError("no data farm")
+        price = Decimal(5)
+        return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
+
+    started = time.monotonic()
+    words, requests, _ = keeper_live.polled_round(hot, lines, now, ask, 5, 38, keeper.SETTLED)
+    assert time.monotonic() - started < (38 / width + 1) * slow * 2 and requests == 38
+    assert "1 stale" in words
+    for line in lines:
+        held = bars.timed(hot, line, "1m", now - timedelta(hours=1), now)
+        assert len(held) == (line.symbol != "S07")
+
+
 def test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time(
     tmp_path: Path,
 ) -> None:
@@ -206,7 +231,7 @@ def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_i
     )
     assert (rounds, refused) == (1, [])
     assert paper.message(paper.START, 2, live.STREAM_CLIENT, "") in b"".join(sent)
-    others = [paper.DESK, paper.ZOO_CLIENT, live.CLIENT, *live.POLLED_CLIENTS.values()]
+    others = [paper.DESK, paper.ZOO_CLIENT, live.CLIENT, *sum(live.POLLED_CLIENTS.values(), ())]
     assert live.STREAM_CLIENT not in others
     for line, price in zip(us, (10, 20), strict=True):
         kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))

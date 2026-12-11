@@ -180,7 +180,7 @@ def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
         "history": history.CLIENT,
         "five-minute round": live.CLIENT,
         "minute round": default,
-        **{f"polled {m}": c for m, c in live.POLLED_CLIENTS.items()},
+        **{f"polled {m}": c[0] for m, c in live.POLLED_CLIENTS.items()},
     }
     assert len(set(ids.values())) == len(ids), ids
 
@@ -197,7 +197,7 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         live.GREEN_CLIENT,
         live.STREAM_CLIENT,
         *conformance.CLIENTS.values(),
-        *live.POLLED_CLIENTS.values(),
+        *sum(live.POLLED_CLIENTS.values(), ()),
         *live.ROUND_CLIENTS[1:],
     ]
     assert len(set(ids)) == len(ids), ids
