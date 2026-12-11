@@ -26,7 +26,6 @@ from desk.lines import Line
 
 ASK_LINE, ASK_STEPS = 9, 91  #: what this module sends: two questions, neither places an order
 LISTED, LISTED_END, STEPS = "10", "52", "93"  #: the answers, by the gateway's own numbers
-UNKNOWN = "200"  #: the gateway's notice that it lists nothing under a name
 ROUTE = "SMART"  #: where the desk's orders will go: the broker's own router
 #: The broker's names for the exchanges of each of the desk's venues, each seen from the
 #: gateway on one of the desk's lines (London's shares on LSE, New York's on NYSE and BATS: the
@@ -108,6 +107,16 @@ class Unlisted:
     reason: str
 
 
+def _lists_none(fields: list[str], number: str) -> bool:
+    """Whether a message is the gateway's notice (by its table): no listing."""
+    return (
+        fields[0] == paper.NEWS
+        and fields[2] == number
+        and len(fields) > 4
+        and paper.ANSWERS.get(fields[3]) is paper.Kind.NO_LISTING
+    )
+
+
 def _contracts(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> list[list[str]] | str:
     """Every contract the broker lists under the line's name and currency, as it sent them;
     or its own words when it says it lists none."""
@@ -137,7 +146,7 @@ def _contracts(wire: BinaryIO, send: paper.Send, number: str, line: Line) -> lis
             found.append(fields)
         elif fields[0] == LISTED_END and fields[2:] == [number]:
             return found
-        elif fields[0] == paper.NEWS and fields[2:4] == [number, UNKNOWN] and len(fields) > 4:
+        elif _lists_none(fields, number):
             return fields[4]
         else:
             paper.other(fields)
