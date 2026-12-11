@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import sqlite3
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -129,8 +130,24 @@ def priced(
 
 
 def judged(trades: Sequence[Priced]) -> Answer:
-    """The first rung's one rule on the trades' gains: THIN under MIN_TRADES; no spread refused."""
+    """The first rung's one rule on the trades' gains: THIN under MIN_TRADES, none among them;
+    no spread refused."""
     return rung.decide(len(trades), rung.standard_errors([p.gain for p in trades]))
+
+
+UNSERVED = "refused"  #: a row's trades column where the store could not serve the line whole
+
+
+def unless_never(rows: Sequence[tuple[str, ...]], traded: Counter[str]) -> list[tuple[str, ...]]:
+    """His 11 Dec ("Yes, unless never trades"): a line with no trade is THIN (`judged`), but a
+    rule that traded on no line of the set, its code broken or its entry never met, is FAULT on
+    every line it was judged on, so the set's table says so."""
+    return [
+        (*row[:3], Answer.FAULT.name, *row[4:])
+        if not traded[row[0]] and row[2] != UNSERVED
+        else row
+        for row in rows
+    ]
 
 
 TAG = "INTRADAY"
@@ -231,13 +248,15 @@ def judge_set(home: Path, rates: Rates) -> str:
     todo = [(rule, line) for rule in RULES for line in held]
     named = [trial(RULES, rule, line, "five-minute") for rule, line in todo]
     entered = register(home, TAG, QUESTION, named)
-    path, settings, rows = history_bars.database(home), Settings(CAPITAL), []
+    path, settings, traded = history_bars.database(home), Settings(CAPITAL), Counter[str]()
+    rows: list[tuple[str, ...]] = []
     for rule, line in todo:
         where = f"{line.symbol} ({line.venue})"
         try:
             trades = _line_trades(path, rule, line, rates, settings)
+            traded[rule] += len(trades)
             rows.append((rule, where, f"{len(trades)} trades", judged(trades).name))
         except (ValueError, LookupError) as refusal:
-            rows.append((rule, where, "refused", str(refusal).replace("|", "/")))
-    head = ("rule", "line", "trades", "answer")
+            rows.append((rule, where, UNSERVED, str(refusal).replace("|", "/")))
+    head, rows = ("rule", "line", "trades", "answer"), unless_never(rows, traded)
     return f"SET {TAG}: {len(RULES)} rules, {written(home, TAG, QUESTION, entered, head, rows)}"

@@ -98,9 +98,9 @@ def test_a_planted_edge_passes_and_one_that_dies_when_costs_double_does_not() ->
     assert rung.verdict(KEY, tuple(cells(0.010, 0.005, 0.006, 60, 2))).passed
 
 
-def test_too_few_trades_are_thin_and_none_a_fault_never_a_fail() -> None:
+def test_too_few_trades_or_none_are_thin_never_a_fail() -> None:
     assert judged(cells(0.003, 0.02, 0.004, 29, 3)).answer is Answer.THIN  #: LAD-03: luck on few
-    assert judged([]).answer is Answer.FAULT and judged([]).breakeven is None
+    assert judged([]).answer is Answer.THIN and judged([]).breakeven is None, "his 11 Dec"
 
 
 def stated_rate_of_noise(mean: float, n: int = 500) -> int:
