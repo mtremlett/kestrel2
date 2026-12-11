@@ -207,9 +207,10 @@ def send(
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
     _settle(root, broker)
-    report = broker.report(order.order_id)
-    if again := retry_id(root, order.order_id, report, datetime.now(UTC).date()):
-        order, report = replace(order, order_id=again), broker.report(again)  #: once, same gate
+    try:
+        order, report = _asked(root, broker, order)
+    except Disconnected as lost:  #: nothing placed by this send: it ends alone, the book unwritten
+        return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
@@ -232,6 +233,14 @@ def send(
     collect(root, broker, (order.line,), settings, tell)  #: a stop sold on its buy's day: no answer
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:
+    """The order, and the broker's report of it: asked again once under a fresh id (same gate)."""
+    report = broker.report(order.order_id)
+    if again := retry_id(root, order.order_id, report, datetime.now(UTC).date()):
+        return replace(order, order_id=again), broker.report(again)
+    return order, report
 
 
 def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -> Report:
