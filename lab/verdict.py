@@ -82,13 +82,11 @@ MIN_BARS = 200 + WINDOW_BARS
 #: Units change between two sessions, so the day's OPEN stands at the same step: a session that
 #: opens near the close before it and then falls has made its move itself (a crash), and is judged.
 STEP = Decimal("0.03")
-#: THE LADDER'S ONE SWITCH (R-RUNNER-225, 230; the scorecard, easing 6 of DECISIONS). Off: the first
-#: rung to fail keeps the shuffle unrun and every answer is the rung's own. On: only a hard fail
-#: (`stops`) stops a line; every other rung is run and graded PASS, WEAK or FAIL, and none stops
-#: it. On since card ease-switch-on (R-RUNNER-231), once.
+#: THE LADDER'S ONE SWITCH (R-RUNNER-225, 230; easing 6 of DECISIONS), on since ease-switch-on: a
+#: hard fail (`stops`) or a first-rung FAIL stops a line; every other rung is graded.
 EASED = True
 #: EASING 6 AS REGISTERED, ITS ONE HOME: the hard fails, the only rungs whose FAIL stops a line
-#: (the first's on a negative after-cost mean, a failed reproduction, stress over its limit).
+#: (the first's, whatever its mean; a failed reproduction, stress over its limit).
 HARD_FAILS = ("first", "reproduce", "stress")
 T_INCUBATE = Decimal(1)  #: a basket's mean this many standard errors above nothing, or over
 WEAK = (Answer.THIN, Answer.DOUBT)  #: a scorecard's WEAK: neither a win nor a loss
@@ -101,6 +99,8 @@ UNSHUFFLED = (Answer.FAULT, Answer.THIN)  #: a first rung too short of trades to
 #: SHARPE_STOP is a hard stop, whatever the rungs say. The luck rung is reported, never ruled.
 HARD = ("first", "deflated", "folds", "shuffle")
 SOFT = ("market", "regime", "stress")
+LATER = ("luck", "deflated", "yearly", "reproduce", "folds", *SOFT, "shuffle", "plateau")
+FIRST_FAILED = "NOT RUN: FIRST FAILED"
 #: The rungs the scorecard reads: SOFT, the declared two-windows rung (graded like the weather
 #: rung, so its DOUBT is a WEAK counted, never nowhere: O314) and a basket's retail rung.
 SCORED = (*SOFT, rung_regimes.RUNG.name, "retail")
@@ -191,8 +191,8 @@ def judge(
     settings = Settings(CAPITAL)
     one = _charged(c, verdict, count, among)
     rungs = named(verdict, one, c.strategy if EASED else None)
-    if stops(rungs, verdict.t):  #: a hard fail at the first rung: a negative after-cost mean
-        return _stopped(verdict, {"first": rungs["first"]}, {}, one)
+    if rungs["first"][0] == Answer.FAIL:  #: the first rung failed:
+        return _stopped(verdict, {"first": rungs["first"]}, dict.fromkeys(LATER, FIRST_FAILED), one)
     said = _reproduced(c, own, pounds, verdict, made)  #: None: its author's figure is owed
     unrun, rungs = ({}, rungs | {"reproduce": said}) if said else ({"reproduce": NO_FIGURE}, rungs)
     if stops(rungs, verdict.t):  #: a hard fail: a verdict unlike its own re-run

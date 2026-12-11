@@ -135,6 +135,10 @@ def _declared(
     if "trades" not in judged:
         return judged
     modules = ", ".join(name.rpartition(".")[2] for name in waiting)
+    if verdict.FIRST_FAILED in judged["unrun"].values():  #: stopped at the first: no rung more
+        return judged | {
+            "unrun": judged["unrun"] | {one.name: verdict.FIRST_FAILED for one in declared}
+        }
     unrun = judged["unrun"] | ({"unwired": f"{UNWIRED}: {modules}"} if waiting else {})
     rungs, added = dict(judged["rungs"]), {}
     for one in declared:
