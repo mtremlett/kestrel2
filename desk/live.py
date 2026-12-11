@@ -24,6 +24,8 @@ from desk.spans import Timed
 #: two jobs on one id are refused ('326'), so each job here takes its own
 CLIENT = 226  #: the keeper's five-minute round's own client id at the gateway
 MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
+#: the `--live` round's two lines ask side by side, one client id each: its own and one more
+MINUTE_CLIENTS = (MINUTE_CLIENT, 240)
 GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` reads this)
 STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
@@ -105,7 +107,7 @@ def _door(
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
     mine: paper.Door,
     lines: tuple[Line, ...] | None = None,
-) -> Callable[[Line, datetime], listing.Listing]:
+) -> Callable[..., listing.Listing]:  # (line, now, via: the door to ask on, default its own)
     """The one way to the gateway for a line: the live reader's door, the listing of each of
     `lines` (read once from home's kept ones) and PACING seconds between one ask and the next."""
     known: dict[str, listing.Listing | listing.Unlisted] = {}
@@ -113,10 +115,10 @@ def _door(
 
     turn = threading.Lock()  # the round's lines ask side by side: one reads the listings, once
 
-    def door(line: Line, now: datetime) -> listing.Listing:
+    def door(line: Line, now: datetime, via: paper.Door | None = None) -> listing.Listing:
         with turn:
             if not known:
-                known.update(listed(home, now, TRADED if lines is None else lines, mine))
+                known.update(listed(home, now, TRADED if lines is None else lines, via or mine))
             if (one := known.get(line.symbol)) is None:
                 raise ValueError(
                     f"{line.symbol} is not a line of the desk: the broker was not asked"
@@ -159,23 +161,32 @@ def minutes(
     wait: Wait = time.sleep,
     newest: NewestMinutes = newest_minutes,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
-    client: int = MINUTE_CLIENT,
+    clients: tuple[int, ...] = MINUTE_CLIENTS,
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
-    none), in the line's own currency. Refusals are worded as the five-minute question's."""
-    door = _door(home, wait, listed, mine := paper.Door(client), POLLED_LINES)
+    none), in the line's own currency. Refusals are worded as the five-minute question's. Up to
+    len(clients) questions may run at once, each on its own client id."""
+    doors = [paper.Door(client) for client in clients]
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()
+    for spare in reversed(doors):
+        free.put(spare)
+    door = _door(home, wait, listed, doors[0], POLLED_LINES)
 
     def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
-        one = door(line, now)
-        back = now - timedelta(seconds=MOST)
-        held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
-        since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
-        try:
-            got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
-        except (OSError, ValueError) as fault:
-            raise ValueError(
-                f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-            ) from fault
+        mine = free.get()  # the caller asks at most len(clients) at once, so one is free
+        try:  # the id is put back whatever fails, and the listing is read on it too
+            one = door(line, now, mine)
+            back = now - timedelta(seconds=MOST)
+            held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
+            since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
+            try:
+                got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
+            except (OSError, ValueError) as fault:
+                raise ValueError(
+                    f"no IBKR real-time data on paper for {line.symbol}: {fault}"
+                ) from fault
+        finally:
+            free.put(mine)
         scale = one.magnifier
         return tuple(
             replace(
