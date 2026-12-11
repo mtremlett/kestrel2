@@ -705,7 +705,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       caller names that line and goes on. No retry, no sleep. Gate, written first: a read held past the deadline raises StoreWait
       naming VUAG within twice the deadline; a quick read returns its rows unchanged. Model: sonnet.
       {id: data-store-read-deadline; outcome: fl; evidence: job-greenkeeper-2026-12-11; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_read_past_its_deadline_raises_storewait_naming_the_line}
-- [ ] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute** (red record
+- [x] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute** (red record
       job-keeper-2026-12-11: "no IBKR real-time data on paper" on VUAG, AAPL, IDTL and others about 390 times since 23 Nov,
       intermittent, so never a subscription; the US history farm ushmds reports 2105, down, at every handshake on 11 Dec;
       root-blocker row 1 (notes register); his ruling, IBKR first for every bar, free archives fill gaps only through the one writer): in
