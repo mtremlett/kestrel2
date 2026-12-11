@@ -80,6 +80,7 @@ class _Life:
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
+        self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
     def begun(self, on: date) -> list[Line]:
@@ -87,6 +88,11 @@ class _Life:
         return sorted(
             (x for x, bars in self.market.items() if bars[0].day < on), key=lambda x: x.symbol
         )
+
+    def settle(self, scenario: str, ran: bool) -> None:
+        """A drawn scenario lived is done; one that could not run today stays owed."""
+        self.done |= {scenario} if ran else set()
+        self.owing = self.owing - {scenario} if ran else self.owing | {scenario}
 
     def promise(self, words: str, kept: bool) -> None:
         self.kept[words] = kept and self.kept.get(words, True)
