@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import inspect
 import io
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -13,10 +14,11 @@ from typing import Any
 
 import pytest
 
-from desk import conformance, history, listing, live, paper
+from desk import conformance, history, keeper_live, listing, live, paper
 from desk.bars import Five
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.spans import Timed
+from desk.store import Refused
 
 BAR = live.BAR
 UK, NOW = Line("BBB", "LSE", "GBP", 1), datetime(2026, 11, 16, 9, 10, tzinfo=UTC)
@@ -146,6 +148,33 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         live.STREAM_CLIENT,
         *conformance.CLIENTS.values(),
         *live.POLLED_CLIENTS.values(),
+        *live.ROUND_CLIENTS[1:],
     ]
     assert len(set(ids)) == len(ids), ids
-    assert live.GREEN_CLIENT == 231
+    assert live.GREEN_CLIENT == 231 and live.ROUND_CLIENTS[0] == live.CLIENT
+
+
+def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line(
+    tmp_path: Path,
+) -> None:
+    """A history farm that takes `slow` seconds for each question cost a 13-line round 13 waits
+    (08:04, 11 Dec: 0 of 13 kept): the lines ask side by side, each on its own client id."""
+    slow, lines = 0.3, [Line(f"L{n:02d}", "LSE", "GBP", 1) for n in range(13)]
+    seen: list[int] = []
+
+    def newest(line: Line, _c: str, _r: str, _n: int, door: Any) -> tuple[Five, ...]:
+        time.sleep(slow)
+        seen.append(door.client)
+        if line.symbol == "L07":
+            raise ValueError("no market data")
+        return (_bar(0, "250"),)
+
+    ask = live.ibkr(
+        tmp_path, lambda _s: None, newest, lambda *_: {ln.symbol: PENCE for ln in lines}
+    )
+    started = time.monotonic()
+    got = keeper_live.together(lines, NOW, ask)
+    assert time.monotonic() - started < slow * 3  # two waves of WIDTH lines, never thirteen waits
+    assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
+    assert sum(not isinstance(a, Refused) for a in got.values()) == 12
+    assert set(seen) <= set(live.ROUND_CLIENTS) and len(set(seen)) == live.SIDE_BY_SIDE
