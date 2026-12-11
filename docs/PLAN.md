@@ -724,8 +724,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] Sizing from one capital number; stops set at entry; a leveraged line sized by what
       it controls (his rulings, 13 November: a fifth each, a stop where the market has
       fallen 10%) - **scene 3 passes**
-- [ ] **Scenes 2 to 7 pass in simulation**, by the money lane's book below; the data
-      lane's lengthened rehearsal data (phase 1) comes first
+- [x] **Scenes 2 to 7 pass in simulation**, by the money lane's book below; the data
+      lane's lengthened rehearsal data (phase 1) comes first (met: `python check.py --scenes` 8 of 8 on main 86620d4a, 11 Dec)
 
 ### The money lane's book — scenes 4 to 7, in order
 
@@ -1459,13 +1459,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
       in percent, typed, oldest first. Data in, data out; no message, no file written. Gate, written first: a GATE-refused buy whose
       line rose from 10 to 11 is named with +10%, and a filled signal of the same day is never named. Model: sonnet.
       {id: money-missed-signals; files: desk/missed.py, tests/unit/test_missed.py, manifest/money.toml; check: tests/unit/test_missed.py::test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never}
-- [ ] **Each paper day lived again at the pretend broker gives the profit the engine expected** (Q1; re-cut of
-      money-expected-day, card writer 10 Dec: its claim lacked `manifest/money.toml`, so the new module could not be
-      registered before it was made, canon A4): `desk/expected.py`, registered first, copies the ledger's fills before
-      the day into a scratch root and runs `day.run` there against `Pretend` on the same bars, settings and rates. The
-      expected profit is that record's profit, with no second engine (B2). Gate, written first: a day whose real buy
-      filled above the pretend's fill expects more than its record, by that slip times the shares
-      {id: money-expected-registered; outcome: ag; evidence: his-2026-11-15; files: desk/expected.py, tests/unit/test_expected.py, manifest/money.toml; check: tests/unit/test_expected.py::test_a_day_whose_buy_filled_above_the_close_expects_more_than_its_record_by_the_slip}
 - [x] **A parked list saved by Excel or Notepad is read, never refused** (R-RUNNER-397, EMG-01; canon A2, validate once at the boundary): he writes `parked.csv` by hand on Windows, and Excel's "CSV UTF-8" and Notepad can put a byte-order mark before its first field. `handpark._rows` reads with `encoding="utf-8"`, so the head reads `\ufeffsymbol`, does not match HEAD, and the file is refused as "not a list of lines parked by hand". `day_send.refusal` reads it for every buy, so his one saved file stops every buy of the day (pattern 20). Root: `_rows` reads with `utf-8-sig`, which reads a file with or without the mark the same way; the desk's own writer (`halt._keep`) is unchanged. Gate, written first: a parked.csv written with a byte-order mark parks its symbol with his who and why. Model: sonnet.
       {id: money-handpark-bom; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_parked_file_saved_with_a_byte_order_mark_parks_its_symbol}
 - [x] **A gateway blip while the desk asks the broker about an order ends that order's send, never the paper day** (red record job-desk-day: 3 failures in 24 h on "desk.broker.Disconnected: the gateway says 2110"; pattern 20, one fault never stops the desk): `book.send` asks `broker.report` for the order's id before it is sent, outside the `Disconnected` catch that `_place` has, and `day_send` and `day.run` catch neither, so one blip ends every line's round. Root: a `Disconnected` from that report read (nothing placed yet) answers `Sent(order_id, 0, words, Blocker.BROKER)`, as a lost place already does, and the order goes again at the next round. Gate, written first: a broker whose report raises Disconnected for o-1 gives o-1 a BROKER answer naming 2110, with no fill and no note in the book, and o-2 sent after it fills. Money path: A6 blind review. Model: sonnet.
@@ -2127,6 +2120,16 @@ his PC with the desk's own client id (222), never 4001.
       route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
       False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
+- [ ] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
+      record: Thu 10 Dec 16:14, IBKR's link news ended conformance-london and conformance-us in the same second as desk-day, so
+      every later step of both runs went unproven; pattern 23, the broker fault matrix's first row; his Fri 11 Dec conformance
+      dial-up, item 9): a `Disconnected` from the paper door inside one conformance step marks that step SKIP in the run's tape,
+      naming the gateway's words and the order's id. The order's fate is the next step's to read, through the same reconcile
+      the run already makes, and the run's remaining steps go on, or the run ends as BARRED if the link stays down. A SKIP is
+      never counted whole and never pulls the kill switch. Gate, written first: a fake broker raising Disconnected("2110") on
+      the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
+      review (the paper broker's path). Model: sonnet.
+      {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
 
 ## Phase 4 — the ladder
 
@@ -3405,6 +3408,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
       Model: sonnet.
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
+- [ ] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
+      TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
+      without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
+      (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
+      is still told once (`tell`'s delivered names), in the line's own currency sign. His words replace O239's one line.
+      Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
+      the same run again tells nothing. Model: haiku.
+      {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
 
 ## Phase 5 — the edge
 
@@ -3493,7 +3504,7 @@ TRD-07 TRD-08 TRD-13 TRD-15 TST-01 TST-10 TST-12 TST-13 TST-17 TST-19 UNI-02 UNI
 only from a red outcome record:** BIC-07 BIC-08 BIC-09 BIC-10 CODE-04 FIL-01 FIL-07 LIV-01 LIV-02
 LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14 OPS-11
 OPS-15 REG-02 REG-04 REG-05 REG-08 REG-09 SIZ-02 SIZ-03 SIZ-08 STP-05 STR-05 STR-07 STR-13 TRD-05
-TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker). The expected day's gap (money-expected-gap, after money-expected-registered) and SimCity's lost-stop census (money-restop-census, after money-restop): removed 11 Dec 09:2x, each behind an unbuilt box, to pay for paper-conformance-nothing-done-fails and data-store-read-deadline; they return when the box before them lands.
+TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker). The expected day's gap (money-expected-gap, after money-expected-registered) and SimCity's lost-stop census (money-restop-census, after money-restop): removed 11 Dec 09:2x, each behind an unbuilt box, to pay for paper-conformance-nothing-done-fails and data-store-read-deadline; they return when the box before them lands. The expected day's replay (money-expected-registered, outcome ag): removed 11 Dec 11:2x to pay for paper-conformance-link-drop-skips; it returns with money-expected-gap after the A-GATE's first strategy.
 
 ---
 
