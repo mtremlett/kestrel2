@@ -554,11 +554,25 @@ def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_
     broker = _world(monkeypatch)
     both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
     monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
-    assert _run_soak(tmp_path, MON, "london") == 0
+    assert _run_soak(tmp_path, MON, "london") == 1  #: a run it could not make is a failed run
     said = capsys.readouterr().out
     assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
     assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
-    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is None
+    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is not None
+
+
+def test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O380, 8 Dec; 11 Dec 09:08 a green 'nothing done' all day. No line priced today fails."""
+    _world(monkeypatch)
+    monkeypatch.setattr(bars, "five", lambda *_: ())
+    assert _run(tmp_path, MON, "london") == 1
+    said = capsys.readouterr().out
+    assert "nothing done, no line has a price of today" in said and "ISF" in said and "VUAG" in said
+    assert not list(tmp_path.rglob("trades-*"))  #: no order sent, no record begun
+    assert _run(tmp_path, MON.replace(hour=2), "london") == 0  #: the venue shut: a pass
+    assert "nothing done" in capsys.readouterr().out
 
 
 def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(

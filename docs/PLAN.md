@@ -725,8 +725,25 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       09:18 at 09:40 reads 'data quality RED: broker unreachable since 09:18' and the hover exits 1; the same at 03:05 inside the
       restart reads UNKNOWN. Model: sonnet.
       {id: data-hover-gateway-down-red; outcome: fl; evidence: his-2026-12-11; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when}
-- [ ] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day** (red record job-keeper-2026-12-11: 57 misses in 24 h, "stale: AI3: daily bars end 2026-12-09, not the LSE 2026-12-10"; the LSE record at 06:33 shows 6 tries with all 24 lines unasked, the gateway silent; his ruling, IBKR first for every bar): `keeper_round._due` puts a line the broker never heard (`last.unasked`) back on the list only while `tries < TRIES`, the limit meant for a line set aside for a fault. So a gateway that is silent for the first six calls leaves every studied London line on the archive's bars, a day behind, until midnight. Root: an unasked line is due on every call until the broker answers it, like a refused one. Only a set-aside line keeps the `TRIES` limit. Gate, written first: a record of 6 tries with AI3 unasked and SOX4 set aside makes the seventh call ask AI3 and not SOX4. Model: haiku.
+- [x] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day** (red record job-keeper-2026-12-11: 57 misses in 24 h, "stale: AI3: daily bars end 2026-12-09, not the LSE 2026-12-10"; the LSE record at 06:33 shows 6 tries with all 24 lines unasked, the gateway silent; his ruling, IBKR first for every bar): `keeper_round._due` puts a line the broker never heard (`last.unasked`) back on the list only while `tries < TRIES`, the limit meant for a line set aside for a fault. So a gateway that is silent for the first six calls leaves every studied London line on the archive's bars, a day behind, until midnight. Root: an unasked line is due on every call until the broker answers it, like a refused one. Only a set-aside line keeps the `TRIES` limit. Gate, written first: a record of 6 tries with AI3 unasked and SOX4 set aside makes the seventh call ask AI3 and not SOX4. Model: haiku.
       {id: data-unasked-daily-asked-again; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not}
+- [ ] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
+      45 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; every IBKR history question took 30.2 s on 11 Dec,
+      so `--live`'s two lines asked one after another, PACING 3 s apart, need 63 s inside a 55 s run; pattern 24, the same cause
+      data-london-round-side-by-side fixed for the five-minute round): `keeper_live.minute_round` asks its lines side by side through
+      `keeper_live.together`, each on its own client id from the one table in `desk/live.py` (MINUTE_CLIENT and one more), so a
+      round ends within one history wait plus the pacing; each line is still refused alone in the gateway's words. Gate, written
+      first: a minute round of two lines whose fake gateway answers each after the same delay ends within one and a half delays and
+      keeps both; one refused leaves the other kept. Model: sonnet.
+      {id: data-minute-round-side-by-side; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps_both}
+- [ ] **A minute the live store refuses is named and the resident stream goes on, its held trades kept for the next minute**
+      (red record job-keeper-stream-2026-12-11: 3 failures, "desk.bars.NoRound: market_live.db: no round begun: database is locked";
+      pattern 20, one refused write ending every US line's stream and dropping the trades held in memory): in `keeper_live.hold`,
+      a minute's `streamed_round` refused by the store (`bars.NoRound`) is counted and named in the stream's words, holder included;
+      the tape keeps its trades, and the next minute's round keeps them as bars, since it asks from the newest kept minute's end. No retry,
+      no sleep. Gate, written first: a fake store locked for one minute of three leaves the stream running, names the refused
+      minute, and keeps that minute's bar at the next round. Model: sonnet.
+      {id: data-stream-locked-minute-named; outcome: fl; evidence: job-keeper-stream-2026-12-11; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next}
 
 ## Phase 2 — the money path, in simulation
 
@@ -2150,7 +2167,7 @@ his PC with the desk's own client id (222), never 4001.
       order conversation keep `SECONDS`. Gate, written first: a fake gateway that answers a bars question after 31 s of silence is
       read whole; an account read silent for 31 s still times out. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-history-own-wait; outcome: fl; evidence: job-keeper-2026-12-11-0806; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out}
-- [ ] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
+- [x] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
       records: Fri 11 Dec 09:03 and 09:15, running.csv 'zoo LSE': the stand-down's sale was refused on 6 of the zoo's 7 shares, e.g.
       "20261210-zoo_down-EQQQ: not sent, open at the broker on EQQQ: ['20261204-zoo_vwap_reversion_5m-EQQQ-1610B-stop
       (PreSubmitted)']", so the zoo cannot stand down; and the records of 8, 9 and 10 Dec differ from the broker on MSTR and NVDA,
@@ -2165,7 +2182,7 @@ his PC with the desk's own client id (222), never 4001.
       share leaves one stop resting; a stranger's working order on the line still refuses the sale. A6 blind review (the paper
       broker's path). Model: sonnet.
       {id: paper-zoo-stop-is-the-zoos-own; outcome: fl; evidence: records-2026-12-10, records-2026-12-11-zoo-down-refused; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop}
-- [ ] **A conformance run that did nothing is a failed run, never a green one** (red record: Fri 11 Dec 09:08,
+- [x] **A conformance run that did nothing is a failed run, never a green one** (red record: Fri 11 Dec 09:08,
       conformance-london reported done with "CONFORMANCE london: nothing done, no line has a price of today: VHYG: the store holds
       no price of today", and every 15-minute run since London's five-minute data went RED at 08:07 the same: a broker behaviour
       unproven all day under a green tick; his Fri 11 Dec 09:0x 'false greens'; pattern 10, a check that cannot fail):
@@ -3475,7 +3492,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
 - [x] **A rule still holding its one buy at the window's end says so, never "0 trades judged"** (red record: EPON, Thu 10 Dec: Turtle Soup closed no trade on 430 of 2,256 lines; on AVGO its entry fires 49 times, the same as a hand count, but it bought in 2009 and held 4,223 of 4,347 days, because the catalogue row's only sale is a close under the buying day's low; its reason reads "0 trades judged", the same as a line where nothing ever happened, so a rule that never sells looks like a quiet line): the first rung's reason for a cell with no closed trade names any position still open, "bought <day>, still held at <window end>: no trade closed". Gate, written first: on a rising walk where the rule buys once and never sells, the reason names that buy's day and the window's end. On a walk where it never buys, the reason names no buy. No answer changes. Model: haiku.
       {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
-- [ ] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
+- [x] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
       manual signals", again Fri 11 Dec 09:0x: buy, sell and TP1 to TP3 across the zoo's tickers and rules; its orders stood down
       08:59; folds in money-zoo-signals-to-him, which would have built a second voice in `desk/day_zoo.py`): `lab/hand_signals.py`
       reads only `universe.WATCHLIST`, 23 lines holding 10 of the zoo's 19, so 9 zoo lines never signal. Its lines become

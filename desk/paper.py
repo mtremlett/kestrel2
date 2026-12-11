@@ -559,6 +559,15 @@ def covered(account: Account, contract: object, client: int, held: Iterable[str]
     )
 
 
+def uncovered(
+    account: Account, contract: object, shares: Decimal, other: int, held: Iterable[str]
+) -> Decimal:
+    """THE SHARES A SIDE'S STOP IS FOR on a contract: the line's shares less what the other
+    side's (client id other) resting sell stops cover, never below nothing. The one home of
+    this sum, for the stop's move and the restart alike."""
+    return max(shares - covered(account, contract, other, held), Decimal(0))
+
+
 def own(line: Line) -> str:
     """The name a holding of the desk's line goes under (Holding.name): a share or a fund,
     in the line's currency."""

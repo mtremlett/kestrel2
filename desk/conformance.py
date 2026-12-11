@@ -107,7 +107,7 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     settle as settle,
 )
-from desk.conformance_tape import BARRED, MARKETS, NOTHING
+from desk.conformance_tape import BARRED, MARKETS, NOT_MADE, NOTHING
 from desk.ended import action, reasons
 from desk.lines import REFERENCE, Line
 from desk.listing import Listing
@@ -358,11 +358,13 @@ def trade(
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
-        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
-    try:  #: a data outage is data-hover's to say; with no price of today nothing can be sized
+        return False, NOTHING.format(
+            market, NO_LINE_FREE
+        ) + NOT_MADE  #: a run it could not make is a failure
+    try:  #: with no price of today nothing can be sized: the run was not made, so it fails
         run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     except Unpriced as unpriced:
-        return True, NOTHING.format(market, unpriced)
+        return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"

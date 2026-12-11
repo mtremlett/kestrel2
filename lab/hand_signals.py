@@ -4,8 +4,8 @@ each of four trend rules, the events of the newest finished bar of each span rea
 1h, and of each hour over within `ROUND_REACH` (so a day like 3ANT's +43% is seen inside the
 day, and two hours before one round are both told). Each round's new events go to him by
 Telegram in ONE message through `messenger.send` (O239, his 4 Dec "option c."): a line per
-ticker, its action, symbol and price alone, each event told once. An hour is said only once it
-is over, from the bars closed by then (B3).
+ticker, its action, symbol, price and rule, a BUY's stop and TP1-3 too (his 11 Dec), each event
+told once. An hour is said only once it is over, from the bars closed by then (B3).
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
 TP2, TP3 at 1R, 2R and 3R. While the trade is open the stop is a chandelier trail: the highest
@@ -153,9 +153,15 @@ class Signal:
 
     @property
     def said(self) -> str:
-        """His one line for it (O239): the action, the ticker and the price, nothing else."""
+        """His one line for it (his 11 Dec, O239's grown): the action, the ticker and the price;
+        a BUY's first stop and TP1-3 beside it; then the rule that fired, in the line's sign."""
         sign = SIGNS[self.line.currency]
-        return f"{self.action:<4} {self.line.symbol} {sign}{_price(self.price)}"
+        words = [f"{self.action:<4} {self.line.symbol} {sign}{_price(self.price)}"]
+        if self.event is Event.BUY:
+            marks = ("stop", *(target.name for target in TARGETS))
+            held = zip(marks, (self.levels.stop, *self.levels.targets), strict=True)
+            words += (f"{name} {sign}{_price(at)}" for name, at in held)
+        return " ".join((*words, self.rule))
 
 
 @dataclass(frozen=True)
