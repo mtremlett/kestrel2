@@ -2205,6 +2205,15 @@ his PC with the desk's own client id (222), never 4001.
       route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
       False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
+- [ ] **A run whose last read timed out leaves its own book as the broker's fills say, so the next run begins**
+      (red record: job-conformance-us-2026-12-11-1817: TSLA's run ended "the account left as found ... TimeoutError ... waited 30 s";
+      every run from 18:22 to 18:53, seven in a row, NOT BEGUN: "TSLA: the broker holds 0, this run's own book 1"; US conformance
+      stopped for the evening by one line, pattern 20): the run's own book keeps a share the broker no longer holds, and the
+      start refuses for good. Root: at start, a line where the run's own book and the broker differ is settled from the
+      broker's own fills for the run's order ids (`own_shares`), said on the tape, then the run begins; it refuses only when
+      the broker's fills cannot explain the difference. Gate, written first: an own book of 1 TSLA whose sale the broker filled
+      begins its run, naming TSLA settled. Model: sonnet.
+      {id: paper-conformance-own-book-follows-fills; outcome: fl; evidence: job-conformance-us-2026-12-11-1817; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins}
 - [ ] **A rehearsal step whose gateway read times out is named, and the next step still runs**
       (red record: job-deep-2026-12-11, SIMCITY RED four nights running, 8-11 Dec: this promise broken in 19-20 of 20 worlds;
       his-2026-12-11 "fix in code, in gates ... so we do not forget"): `command._live` no longer names a step that raised
