@@ -716,7 +716,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
       naming ushmds and writes no bar. Model: sonnet.
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
-- [ ] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
+- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
       '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 on 5 Dec; pattern 10's debt, no test reads a down
       gateway as RED; root-blocker row 15 (notes register); his Fri 11 Dec 11:47 'they need to be top priority'): `quality.hover`
       answers "data quality UNKNOWN: broker unreachable since ..." and exits 0, so a down gateway never rings the RED alarm.
