@@ -727,7 +727,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-hover-gateway-down-red; outcome: fl; evidence: his-2026-12-11; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when}
 - [x] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day** (red record job-keeper-2026-12-11: 57 misses in 24 h, "stale: AI3: daily bars end 2026-12-09, not the LSE 2026-12-10"; the LSE record at 06:33 shows 6 tries with all 24 lines unasked, the gateway silent; his ruling, IBKR first for every bar): `keeper_round._due` puts a line the broker never heard (`last.unasked`) back on the list only while `tries < TRIES`, the limit meant for a line set aside for a fault. So a gateway that is silent for the first six calls leaves every studied London line on the archive's bars, a day behind, until midnight. Root: an unasked line is due on every call until the broker answers it, like a refused one. Only a set-aside line keeps the `TRIES` limit. Gate, written first: a record of 6 tries with AI3 unasked and SOX4 set aside makes the seventh call ask AI3 and not SOX4. Model: haiku.
       {id: data-unasked-daily-asked-again; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not}
-- [ ] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
+- [x] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
       45 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; every IBKR history question took 30.2 s on 11 Dec,
       so `--live`'s two lines asked one after another, PACING 3 s apart, need 63 s inside a 55 s run; pattern 24, the same cause
       data-london-round-side-by-side fixed for the five-minute round): `keeper_live.minute_round` asks its lines side by side through
@@ -2194,7 +2194,7 @@ his PC with the desk's own client id (222), never 4001.
       route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
       False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
-- [ ] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
+- [x] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
       record: Thu 10 Dec 16:14, IBKR's link news ended conformance-london and conformance-us in the same second as desk-day, so
       every later step of both runs went unproven; pattern 23, the broker fault matrix's first row; his Fri 11 Dec conformance
       dial-up, item 9): a `Disconnected` from the paper door inside one conformance step marks that step SKIP in the run's tape,
