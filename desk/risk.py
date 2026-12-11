@@ -6,8 +6,7 @@ The pre-trade gate refuses a new entry past either, and the paper desk alerts on
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass
 from decimal import Decimal
 
 
@@ -19,7 +18,6 @@ class Standing:
     week_loss: Decimal  #: since the week's open
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
-    lost_on: date | None = field(default=None, compare=False)  #: the session day_loss was made in
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
