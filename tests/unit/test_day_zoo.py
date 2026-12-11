@@ -213,3 +213,23 @@ def test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_s
     assert steps == [[("20251111-zoo_down-A", 1)], []]
     assert book.side(tmp_path, book.positions(tmp_path), "20251111-zoo_in-A") == {}
     assert (book.positions(tmp_path), broker.sides()) == ({"A": 10}, ((("A", 10),), ()))
+
+
+def test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the switch off a zoo rule that buys A sends no order and one message naming the line,
+    side, price, stop and rule as a signal; the same round again tells him nothing twice."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    broker, told, sent = Pretend(BARS, {}), dict[str, str](), list[book.Sent]()
+
+    def tell(name: str, text: str) -> None:
+        told.setdefault(name, text)  #: messenger's once: a name told is not told again
+
+    broker.open(TUE)
+    for _ in range(2):
+        day._apart(False, (), tmp_path, broker, (TUE, tell), {"A": LINE}, BARS, {}, sent)
+    ((name, text),) = told.items()
+    assert "zoo_in" in name and "buy A at 50" in text and "stop" in text and "SIGNAL" in text
+    assert sent == [] and book.positions(tmp_path) == {} and broker.sides() == ((), ())

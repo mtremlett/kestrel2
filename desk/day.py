@@ -46,6 +46,7 @@ from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
+from desk.day_zoo import _signals
 from desk.day_zoo import _stand_down as _stand_down_zoo
 from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
@@ -347,6 +348,7 @@ def _apart(
     if zoo:
         _zoo(root, broker, *told, due, archive, rates, sent)
     else:
+        _signals(root, told, due, archive)
         _stand_down_zoo(root, broker, told, archive, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
 

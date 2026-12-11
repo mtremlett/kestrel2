@@ -4,7 +4,7 @@ on its lines, one share a buy, within the zoo's own pounds."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
@@ -91,6 +91,47 @@ def _stand_down(
             sent.append(answer)
 
 
+def _decided(
+    root: Path, day: date, due: Mapping[str, Line], archive: Mapping[Line, Sequence[Bar]]
+) -> Iterator[tuple[Decision, Line, Mapping[str, int]]]:
+    """Each zoo daily rule's non-HOLD decision on each zoo line due today, with its line and the
+    zoo's own shares (book.side): the one place the zoo's rules are asked."""
+    lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
+    held, holders = book.positions(root), _holders(root, book.Side.ZOO)
+    for name, rule in intraday.ZOO_DAILY.items():
+        for symbol in lines:
+            own = book.side(root, held, order_id_of(Decision(name, symbol, day, Action.HOLD)))
+            line, (holder, opened) = due[symbol], holders.get(symbol, ("", None))
+            with localcontext(strategy.ARITHMETIC):
+                *_, d = strategy._run(name, rule(), symbol, archive[line], holder == name, opened)
+            if d.action is not Action.HOLD:
+                yield d, line, own
+
+
+def _signals(
+    root: Path,
+    told: tuple[date, book.Tell | None],
+    due: Mapping[str, Line],
+    archive: Mapping[Line, Sequence[Bar]],
+) -> None:
+    """THE STOOD-DOWN ZOO SENDS HIM SIGNALS (his Thu 10 Dec 17:2x): its rules decide as before, no
+    order goes; each buy or sell is told once (the message's name holds the day, rule, side, line)
+    with its price, stop and rule, as a signal, never a trade. Nothing reaches the paper account."""
+    (day, tell), seen = told, set()
+    for d, line, _ in _decided(root, day, due, archive):
+        bars = archive[line]
+        price, side = bars[-1].close, d.action.name.lower()
+        stop = zoo_level(line, price, bars) if d.action is Action.BUY else None
+        name = f"zoo signal {day} {d.strategy} {side} {d.symbol}"
+        if tell is not None and name not in seen:
+            seen.add(name)
+            tell(
+                name,
+                f"Zoo SIGNAL, not a trade: {side} {d.symbol} at {price}, stop "
+                f"{'none' if stop is None else stop}, rule {d.strategy}",
+            )
+
+
 def _zoo(
     root: Path,
     broker: Broker,
@@ -107,32 +148,19 @@ def _zoo(
     share, refused as the desk's are, through the one gate on the zoo's own allowance (ZOO_DAY,
     standing of the zoo alone). Each answer is added to the round's (sent), after the desk's,
     under the round's one cap (_send)."""
-    lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
-    held, holders = book.positions(root), _holders(root, book.Side.ZOO)
     by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
-    for name, rule in intraday.ZOO_DAILY.items():
-        for symbol in lines:
-            own = book.side(root, held, order_id_of(Decision(name, symbol, day, Action.HOLD)))
-            line, (holder, opened) = due[symbol], holders.get(symbol, ("", None))
-            with localcontext(strategy.ARITHMETIC):
-                *_, d = strategy._run(name, rule(), symbol, archive[line], holder == name, opened)
-            if d.action is Action.HOLD:
-                continue
-            made = book.intend(
-                root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1]
-            )
-            if d.action is Action.SELL:
-                sale = Sale(order_id_of(d), line, own[symbol], session=d.day)  #: the zoo's alone
-                answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
-            elif no := trend.refusal(order_id_of(d), line, archive[line], by_symbol):
-                answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
-            else:
-                close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(
-                    root, broker, d, line, close, archive[line], day, tell, sent, rates
-                )
-            book.chain(root, made, answer)
-            sent.append(_answer(root, day, answer))
+    for d, line, own in _decided(root, day, due, archive):
+        made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
+        if d.action is Action.SELL:
+            sale = Sale(order_id_of(d), line, own[d.symbol], session=d.day)  #: the zoo's alone
+            answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
+        elif no := trend.refusal(order_id_of(d), line, archive[line], by_symbol):
+            answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
+        else:
+            close = archive[line][-1].close, rates[line.currency]
+            answer = _zoo_buy(root, broker, d, line, close, archive[line], day, tell, sent, rates)
+        book.chain(root, made, answer)
+        sent.append(_answer(root, day, answer))
 
 
 def _zoo_full(root: Path, order: Order, rates: Mapping[str, Decimal]) -> str | None:
