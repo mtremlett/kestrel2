@@ -2118,6 +2118,16 @@ his PC with the desk's own client id (222), never 4001.
       route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
       False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
+- [ ] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
+      record: Thu 10 Dec 16:14, IBKR's link news ended conformance-london and conformance-us in the same second as desk-day, so
+      every later step of both runs went unproven; pattern 23, the broker fault matrix's first row; his Fri 11 Dec conformance
+      dial-up, item 9): a `Disconnected` from the paper door inside one conformance step marks that step SKIP in the run's tape,
+      naming the gateway's words and the order's id. The order's fate is the next step's to read, through the same reconcile
+      the run already makes, and the run's remaining steps go on, or the run ends as BARRED if the link stays down. A SKIP is
+      never counted whole and never pulls the kill switch. Gate, written first: a fake broker raising Disconnected("2110") on
+      the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
+      review (the paper broker's path). Model: sonnet.
+      {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
 
 ## Phase 4 — the ladder
 
@@ -3396,6 +3406,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
       Model: sonnet.
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
+- [ ] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
+      TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
+      without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
+      (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
+      is still told once (`tell`'s delivered names), in the line's own currency sign. His words replace O239's one line.
+      Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
+      the same run again tells nothing. Model: haiku.
+      {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
 
 ## Phase 5 — the edge
 
