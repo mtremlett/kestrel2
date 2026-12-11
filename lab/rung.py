@@ -143,6 +143,15 @@ class Verdict:
     def passed(self) -> bool:
         return self.answer is Answer.PASS
 
+    @property
+    def unclosed(self) -> str:
+        """A buy still held at the window's end with no trade closed, named in the reason (EPON,
+        10 Dec: a rule that never sells read "0 trades judged", as a quiet line); else nothing."""
+        if not self.trades or self.marked < len(self.trades):
+            return ""
+        bought, end = self.trades[0].held[0], self.key.cell.end
+        return f"; bought {bought}, still held at {end}: no trade closed"
+
 
 def judge(
     record: Record,

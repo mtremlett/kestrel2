@@ -495,7 +495,7 @@ def named(verdict: Verdict, one: Deflated, family: str | None = None) -> Judged:
     first = (
         f"{len(verdict.trades)} trades judged, their mean gain after every cost "
         f"({verdict.broker}) {_n(verdict.t)} standard errors above nothing; "
-        f"{rung.MIN_TRADES} trades and {rung.T_PASS} asked"
+        f"{rung.MIN_TRADES} trades and {rung.T_PASS} asked{verdict.unclosed}"
     )
     of = "" if family is None else f" of the {family} family"
     why = {
