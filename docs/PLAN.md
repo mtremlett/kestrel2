@@ -2055,7 +2055,7 @@ his PC with the desk's own client id (222), never 4001.
       whose first answer is 2157 places its orders, each once; the same 2157 after a send raises `Disconnected`. A6 blind review
       (the paper broker's path): confirm a line the gateway then cannot look up is refused by its own answer, never the kill switch. Model: sonnet.
       {id: paper-secdef-farm-before-send-reads-on; outcome: fl; evidence: job-conformance-us-2026-12-10-1748; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
-- [ ] **A connection the gateway resets mid-send is a broken link, never a fault that turns the kill switch on** (red record: keeper-stream,
+- [x] **A connection the gateway resets mid-send is a broken link, never a fault that turns the kill switch on** (red record: keeper-stream,
       Thu 10 Dec, 7 runs ended "ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host"; the
       same reset inside an order's conversation reaches `book._place`'s catch-all, which calls the broker's word unknown and pulls the
       kill switch, so no more buys that day and the day cannot count; pattern 23, a link fault mid-send never pulls the switch,
