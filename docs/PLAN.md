@@ -2202,7 +2202,7 @@ his PC with the desk's own client id (222), never 4001.
       the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
       review (the paper broker's path). Model: sonnet.
       {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
-- [ ] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
+- [x] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
       #2498, #3865, a share only the zoo held got a second, desk stop on VHYG, MSTR, NVDA; pattern 20's debt, 'Paper.restop keeps
       a second copy of the covered sum'; root-blocker row 12 (notes register); his Fri 11 Dec 11:47): `placing.Paper.restop`
       takes `held - paper.covered(...)` and `running_parts` takes `max(shares - zoo, 0)`, two homes for one sum that have already
@@ -2219,6 +2219,9 @@ his PC with the desk's own client id (222), never 4001.
       written first: every code in the table, replayed through a recorded-tape fake gateway, gives its one typed answer; a code
       not in the table is named. Model: sonnet.
       {id: paper-gateway-answer-table; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/listing.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer}
+- [ ] **A conversation with the gateway ends at one overall time limit, however slowly the gateway sends, never a job left hanging on a read**
+      (red record: job-keeper-live failed 53 times in 24 h, last killed after 55 seconds inside a socket read; `paper.dial` only limits the wait between messages, so a gateway that keeps sending news but never the bars holds the read open indefinitely; pattern 24)
+      {id: paper-dial-one-whole-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline}
 
 ## Phase 4 — the ladder
 
