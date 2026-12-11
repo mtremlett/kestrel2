@@ -156,6 +156,17 @@ def test_a_second_pass_on_a_folder_a_pass_holds_is_refused_in_this_process_or_an
     assert sweep.unbroken(tmp_path) == timedelta(0)
 
 
+def test_a_pass_refused_for_a_held_folder_names_the_pid_that_holds_it(tmp_path: Path) -> None:
+    held = rf"held by pid {os.getpid()} since 20\d\d-"
+    with sweep.alone(tmp_path), pytest.raises(RuntimeError, match=held):
+        sweep.alone(tmp_path)
+    (tmp_path / sweep.HOLDER).unlink()
+    with sweep.alone(tmp_path / "other"):
+        (tmp_path / "other" / sweep.HOLDER).unlink()
+        with pytest.raises(RuntimeError, match="holder unknown"):
+            sweep.alone(tmp_path / "other")
+
+
 def test_a_week_is_pass_after_pass_and_its_log_shows_how_long_without_stopping(
     tmp_path: Path,
 ) -> None:

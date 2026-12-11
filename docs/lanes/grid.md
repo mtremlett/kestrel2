@@ -397,3 +397,9 @@ Runner-ops order (restart the grid week, re-date grid-week's wait in docs/PLAN.m
 ## 10 Dec: the transfer study fits on his held lines (grid-transfer-fits-on-held-lines)
 Decision: `transfer.study` takes `fit_on`; settings are tried only on the fit lines (`universe.WATCHLIST` held in the store), each fit is scored on every other line, the five as published on all. Options: ask every line first then drop (no saving), or two phases (chosen: other lines are asked once, after the fits, for the published rules and the fitted settings). `main` prints `planned` (the cells asked before any fit is known); `counts` ends with the cells asked.
 Runner-ops order (restart the grid week on current main, re-date grid-week's wait) needs the runner and docs/PLAN.md, outside this claim: not done here. His words: "always go with recommended".
+
+## 11 Dec — grid-week restart and re-dating (his "always go with recommended")
+Options: restart the grid week job and re-date its wait in PLAN (runner ops), or leave it. Recommended: restart
+from current main and re-date to restart date + 7 days. This lane session cannot do it: it needs the runner's
+job control and `docs/PLAN.md`, both outside the claim. Left for the runner; this change only lands
+grid-pass-names-holder (`pass.holder` beside the lock names the holder's pid and UTC start).
