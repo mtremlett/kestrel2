@@ -3601,7 +3601,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
       its phase, with a second `make()` and a whole re-read of the results file forbidden. Model: sonnet.
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
-- [ ] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
+- [x] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
       (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: EPON judges about 5,900 cells an hour on 8 cores at 100%, a
       pass about 7 h, and its table of 20 Nov shows a first-rung FAIL still run through folds, market, regime and stress): every rung
       runs on every cell whatever the first answered. Root: the cell's judgement stops at a first-rung FAIL (the rule does not earn
