@@ -1023,7 +1023,7 @@ misses told at once even at night, and its return held for the morning.
 sessions finished: the opposite of the pace he asked for.
 
 **How.** A restart ends the runner once nothing is half done; the next runner adopts each
-recorded session and lands its pull request. Driven: 15 cases and a blind review.
+recorded session and lands its pull request. Driven: 15 cases.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
@@ -3882,6 +3882,6 @@ Check: drive: drive_restart
 His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-11 — SimCity's two broken promises carded, so a red night is not forgotten
-His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, max_open_plan_boxes 29 -> 31.
+## 2026-12-11 — SimCity's red promises and EPON's one worker carded
+His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 29 -> 33.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
