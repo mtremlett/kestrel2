@@ -1560,6 +1560,19 @@ day's trading and reconciliation are built, and any broker can stand behind them
       called while a reader holds the lock is refused naming the holder, the file whole; the halt module makes no replace call.
       Money path: A6 blind review. Model: sonnet.
       {id: money-halt-one-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named}
+- [ ] **Every share the fills sold is in a round trip or named open with why, so SimCity's deep says which sale no trade closed**
+      (red record: job-deep-2026-12-11, SIMCITY RED, "the round trips close every share the fills sold" broken in world 6;
+      the first step of money-round-trips-close-every-sale, which cannot be fixed until world 6's cause is named; pattern 10,
+      the silent failure): `book_fills.round_trips` drops a trip with no word when one of its legs has no pound rate kept
+      (`continue` at "a leg owed its rate", its bought lot still used up). A sale past flat stays open short until it is bought
+      back. `simcity._lived` only compares the two share totals, so the deep cannot say which sale was missed or why. Root:
+      one typed `book.unclosed(root, lines)` gives each sold share no trip closes, with the sale's execution id, its shares
+      and why (OWED_RATE or SHORT_OPEN), read from the same lot matching as `round_trips`, never a second matcher. The
+      promise passes when the trips' sold shares plus the unclosed shares equal the fills' sold shares, and every unclosed
+      share is named by execution id. Gate, written first: in the 25 seeded invariant worlds, plus a USD sale on a day with
+      no rate kept and a sale 10 past flat, each sold share is in a trip or named by its execution id with its why. Money
+      path: A6 blind review. Model: sonnet.
+      {id: money-unclosed-sales-named; outcome: fl; evidence: job-deep-2026-12-11; files: desk/book_fills.py, desk/simcity.py, tests/unit/test_book_invariants.py; check: tests/unit/test_book_invariants.py::test_every_share_sold_is_in_a_round_trip_or_named_open_with_why}
 
 ## Phase 3 — the money path, on paper
 
