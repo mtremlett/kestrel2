@@ -3512,7 +3512,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
       the same run again tells nothing. Model: haiku.
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
-- [ ] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
+- [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
       record: #2217, #2353, the basket's own date lookup; pattern 18's debt, 'the basket on the one calendar'; root-blocker row 20
       (notes register); his Fri 11 Dec 11:47): `basket.days` takes the market's bars as its calendar, so a session whose market bar
       is missing reads as a shut day and the sale's pounds land silently on the next bar. Root: `booked` asks `venues.sessions` for
