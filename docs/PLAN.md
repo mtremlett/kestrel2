@@ -3529,21 +3529,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-trials-register-streamed; outcome: ag; evidence: R-RUNNER-432; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_the_register_of_trials_is_read_a_line_at_a_time_never_whole}
 - [ ] **The ladder command judges a set's faults on the cells its pass judged, never on old kept cells its plan no longer holds** (red record: EPON's results file, Fri 11 Dec 11:40: 48,594 kept cells against the pass's 39,300 planned; 8,096 are rows from older code, their unrun note naming rung modules long deleted, and 2,432 of them FAULT; L20; pattern 8, two homes for one rule): `ladder.door` runs the 1% NOT PUBLISHED rule over `Kept.rows()`, every row the file ever kept, while `ladder_table` runs it over the pass's own cells only. So the command says NOT PUBLISHED, and exits 1, because of cells no pass judges any more, and no EPON rule can reach the A-GATE while that holds. The door's FAULT lines and its exit read the same cells the set's table judged, one home for the rule. Gate, written first: a results file holding three FAULT rows for cells outside the set's plan and three FAIL rows for its planned cells exits 0, with no FAULT line; a FAULT row on a planned cell still exits 1 and names its rung. A6 blind review (the ladder's judgement). Model: sonnet.
       {id: rungs-door-faults-own-cells; outcome: ag; evidence: ladder-epon-2026-12-11-stale-cells-fault; files: lab/ladder.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell}
-- [ ] **A pass publishing its table keeps its heartbeat, so the runner never ends a set that judged every cell** (red record:
-      EPON judged all 39,300 cells by 11:40 Fri 11 Dec, then wrote no heartbeat while publishing and was ended at 12:46 as
-      stalled; 05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42
-      (notes register); runner side dd6027f): the pool's heartbeat stops when its workers end, and `ladder_table.publish` and the
-      weather line run after it silent. Root: the heartbeat goes on through publishing at its BEAT_SECONDS, naming its phase
-      ("publishing", then "weather"). Gate, written first: a pass whose publish takes three beats writes three beats naming its
-      phase. Model: sonnet.
+- [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
+      39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
+      05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
+      register); runner side dd6027f spares a publishing pass 4 h): `judge` builds the store's bars twice through `make()`,
+      publish re-reads the 98 MB results file, and the pool's heartbeat stops with its workers. Root: the heartbeat goes on
+      through publishing at its BEAT_SECONDS naming its phase ("publishing", "weather"); the set's cells come from the pass in
+      hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
+      its phase, with a second `make()` and a whole re-read of the results file forbidden. Model: sonnet.
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
-- [ ] **Publishing a set reads its results and its bars once** (red record: EPON's publish ran past 65 min on 11 Dec, its
-      dumps stopped at 11:38 in `ladder_set_epon.publish` then `weather_line`; `judge` builds the store's bars twice through
-      `make()` and publish re-reads the 98 MB results file; root-blocker row 42): a publish past the runner's 4 h spare is ended
-      again. Root: the set's cells come from the pass in hand, its bars from one `make()`; find and remove any other whole re-read.
-      Gate, written first: publishing a set with a second `make()` and a whole re-read of its results file forbidden gives today's
-      table. Model: sonnet.
-      {id: rungs-epon-publish-once; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_set_epon.py, lab/ladder_table.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_publishing_a_set_builds_its_bars_once_and_never_rereads_its_results_whole}
 
 ## Phase 5 — the edge
 
