@@ -400,7 +400,9 @@ def test_bars_the_desk_cannot_trust_stop_the_reading(
 def test_a_wait_that_runs_out_names_the_call_and_its_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    link = SimpleNamespace(makefile=lambda _mode: nullcontext(None), sendall=print)
+    link = SimpleNamespace(
+        makefile=lambda _mode: nullcontext(None), sendall=print, settimeout=print
+    )
     monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
 
     def silent(_wire: object, _send: object) -> None:
@@ -440,7 +442,8 @@ class _Gateway(io.BytesIO):
         return self.read(size)
 
     def settimeout(self, seconds: float) -> None:
-        self.waits.append(seconds)
+        if self.shut:  # the close's waits only; the steps' own is set before
+            self.waits.append(seconds)
 
     def shutdown(self, _how: int) -> None:
         self.shut = True  # the desk's side is closed: only now does the gateway close its own

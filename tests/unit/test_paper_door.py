@@ -139,6 +139,8 @@ def test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault() -
         def sendall(self, _data: bytes) -> None:
             return None
 
+        settimeout = sendall  # takes one argument and does nothing, as the dial needs
+
     def talk(error: Exception) -> Callable[[object, object], None]:
         def go(_wire: object, _send: object) -> None:
             raise error
@@ -157,3 +159,41 @@ def test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault() -
         with pytest.raises(ConnectionError) as plain:
             paper.dial(talk(ConnectionError("the gateway says 9999: odd")))
         assert not isinstance(plain.value, Disconnected)
+
+
+def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out() -> (  # noqa: E501  # reason: the card names it
+    None
+):
+    """The history farm's 30 s answer is waited for (HISTORY_SECONDS); an account read keeps
+    SECONDS. Scaled down: SECONDS 0.3 s, HISTORY_SECONDS 1.5 s, a gateway silent for 0.5 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m)
+        for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41"), ("62", "1")]
+    )
+
+    def gateway() -> None:
+        for answer in (paper.message(paper.BARS, "1", "1", "s", "0"), b""):
+            link, _ = server.accept()
+            with link:
+                link.sendall(told)
+                threading.Event().wait(0.5)
+                link.sendall(answer)
+                while link.recv(4096):
+                    pass
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    port = server.getsockname()[1]
+    line = LINES[0]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", port)
+        patch.setattr(paper, "SECONDS", 0.3)
+        patch.setattr(paper, "HISTORY_SECONDS", 1.5)
+        assert paper.bars(line, "1", "SMART", "5 mins", 300, lambda f: f) == ()
+        with pytest.raises(TimeoutError, match="waited 0.3 s"):
+            paper.whole()
+    thread.join(5)
+    server.close()
