@@ -5,6 +5,7 @@ evening's five-minute bars enter through the daily store's checks, for good (DAT
 from __future__ import annotations
 
 import itertools
+import os
 import sqlite3
 import timeit
 from collections.abc import Callable, Iterator
@@ -253,6 +254,29 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
             round_.five(US, fives)
     with pytest.raises(LookupError, match="five-minute bars for BA on US"):
         bars.five(store, US, fives[0].start, NEXT)
+
+
+def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    monkeypatch.setattr(bars, "WAIT", 0.05)
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    with bars.writing(store, Source.ARCHIVE) as first:
+        first.five(US, _fives(2))
+        with (
+            pytest.raises(bars.NoRound, match=r"held by: pid 4242 job .* source archive"),
+            bars.writing(store, Source.ARCHIVE) as second,
+        ):
+            second.five(US, _fives(2))
+        for file in bars.files(store).values():
+            bars._note(file).unlink()  # a hold with no note beside it
+        with (
+            pytest.raises(bars.NoRound, match=r"held by: holder unknown"),
+            bars.writing(store, Source.ARCHIVE) as second,
+        ):
+            second.five(US, _fives(2))
+    assert not list(tmp_path.glob("*.holder"))  # the round's end cleared its notes
 
 
 def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
