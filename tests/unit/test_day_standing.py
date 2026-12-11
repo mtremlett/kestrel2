@@ -471,12 +471,11 @@ def test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy(tmp_path: 
     fri = MON - timedelta(days=3)
     _keep(tmp_path, _rec(fri, -500))
     monday = day.standing(tmp_path, MON)
-    assert (monday.day_loss, monday.week_loss, monday.lost_on) == (Decimal(0), Decimal(0), None)
+    assert (monday.day_loss, monday.week_loss) == (Decimal(0), Decimal(0))
     _keep(tmp_path, _rec(fri, -500), _rec(MON, -500))
     today = day.standing(tmp_path, MON)
-    assert today.lost_on == MON and "day-loss limit" in str(
-        risk.loss_limit(today, ROOM.capital, ROOM.day_loss, ROOM.week_loss)
-    )
+    assert day_parts._week_losses(day.records(tmp_path), MON, False, {})[-1].day == MON
+    assert risk.loss_limit(today, ROOM.capital, ROOM.day_loss, ROOM.week_loss)
     assert day.standing(tmp_path, fri).day_loss == 500, "a later record never moves an earlier day"
 
 

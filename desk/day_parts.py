@@ -253,7 +253,6 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         max(-week, Decimal(0)),
         len(bought),
         _fall(root, day, kept, zoo, made),
-        this[-1].day if this and lost > 0 else None,
     )
 
 
