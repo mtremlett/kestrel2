@@ -1560,6 +1560,23 @@ day's trading and reconciliation are built, and any broker can stand behind them
       called while a reader holds the lock is refused naming the holder, the file whole; the halt module makes no replace call.
       Money path: A6 blind review. Model: sonnet.
       {id: money-halt-one-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named}
+- [ ] **SimCity plays a link break while the new holding's stop is being placed, for every link message, and keeps its four promises**
+      (red record job-desk-day: "desk.broker.Disconnected: the gateway says 2110" on the paper day; R-RUNNER-392's matrix, 18 of 325
+      cells built, none at 'while resting the stop'; pattern 23's debt): a buy that filled while its stop never reached the broker is
+      a holding with no protection overnight, and nothing tests that moment before it happens for real. Root: `PLAYS` gains each
+      `paper.LINK` message at 'while resting the stop', where the pretend broker fills the buy, then breaks the link before the stop rests
+      (one new `Fault` in `desk/broker.py`). The one send path runs it, with no second path. Gate, written first: each such cell keeps 'no order
+      sent twice', 'the book equals the broker after the next step' (the stop rests by then), 'trading resumes without the operator'
+      and 'the kill switch only for a true unknown'; a planted resend turns it red; the summary counts the new cells. Money path: A6
+      blind review. Model: sonnet.
+      {id: money-faults-while-resting-stop; outcome: fl; evidence: R-RUNNER-392; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_while_resting_the_stop_is_built_for_every_link_class_and_keeps_its_promises}
+- [ ] **SimCity plays a buy the broker cancels after accepting it (202), and the desk keeps its four promises**
+      (R-RUNNER-392's matrix: 201 after accept is built, 202 is not; pattern 23, what the desk knows of the orders the broker holds,
+      including one it did not cancel itself): an accepted buy that the broker then cancels must leave no fill in the book, must never
+      be sent twice the same round, and must not pull the kill switch. Root: `PLAYS` gains ("202", "after accept"), the pretend broker
+      accepting the buy and then answering it Cancelled with nothing filled; the one send path runs it. Gate, written first: the cell
+      keeps the four promises, a planted resend turns it red, and the summary counts it. Money path: A6 blind review. Model: sonnet.
+      {id: money-faults-cancelled-after-accept; outcome: fl; evidence: R-RUNNER-392; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; after: money-faults-while-resting-stop; check: tests/unit/test_simcity_faults.py::test_an_order_the_broker_cancels_after_accepting_it_is_built_and_keeps_its_promises}
 
 ## Phase 3 — the money path, on paper
 
