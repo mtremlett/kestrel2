@@ -3504,7 +3504,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
       Model: sonnet.
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
-- [ ] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
+- [x] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
       TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
       without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
       (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
