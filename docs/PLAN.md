@@ -3607,6 +3607,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `workers` reaches the cores less one. Gate, written first: three workers judging one set map one bars file, their rows equal
       to a pool whose workers each load the bars, and `workers` on 8 cores with 22 GB free is 7. Model: sonnet.
       {id: rungs-pool-bars-shared; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_three_workers_share_one_bars_file_and_write_the_rows_of_workers_that_each_load_them}
+- [ ] **A rule's lines are pooled once for all its slices, and reading each line counts as progress, so no rule is failed whole as idle while it works**
+      (red record: ladder-epon-2026-12-11-pool-idle: the pass begun 23:01 Fri 11 Dec wrote its first 1,965 cells, all of
+      donchian_channel_breakout, as "no progress for 1800 s, worker idle"; root-blocker row 69): since #4754 a rule is cut to a slice a
+      worker, and each slice's own `Shared` makes `ladder_parts._pool` read every one of the rule's lines again, four workers at
+      once, with no beat until its first cell is judged. Root: a rule's pool is made once and every slice reads that one, and each
+      line read into it beats. `IDLE` stays 1800 s: a worker that truly stops is still ended. lab/ is at its line ceiling, so the
+      change adds no line net. Gate, written first: a rule cut to three slices reads each of its lines for the pool once, its rows
+      equal to one slice's; with a planted clock a pool whose whole read passes `IDLE`, a line at a time, is judged, and one whose
+      single read stops for `IDLE` is still the FAULT. Model: sonnet.
+      {id: rungs-pool-made-once-and-beats; outcome: ag; evidence: ladder-epon-2026-12-11-pool-idle; files: lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_rule_cut_to_slices_pools_its_lines_once_and_a_slow_pool_is_never_idle}
 - [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
       39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
       05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
