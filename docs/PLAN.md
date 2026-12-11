@@ -3335,7 +3335,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `.reviewed` naming a and c give "1 of 3 asked" naming a as reviewed and b as owed; without the file, "0 of 3". A6 blind
       review (the ladder's count). Model: sonnet.
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [ ] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
+- [x] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
       ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
       worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
       14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
