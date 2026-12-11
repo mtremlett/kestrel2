@@ -1565,6 +1565,15 @@ day's trading and reconciliation are built, and any broker can stand behind them
       empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal
       that ends on the timeout still breaks it. Model: sonnet.
       {id: money-slow-step-quiet-moment; outcome: fl; evidence: job-deep-2026-12-10; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}
+- [ ] **A halt writer that finds the halt file's lock held stops at once, naming the file, and leaves the halts in force untouched**
+      (first half of set-aside money-halt-one-lock, which ran twice over 20 minutes (26 and 38 min, root-blocker row 48); cut from its re-cut
+      money-halt-swap-under-lock; pattern 19, Windows refuses a swap while another job holds the file): `halt._keep` already writes
+      its own part file and swaps it in, so a crash leaves the old file whole. What it lacks is one lock, so a writer can swap
+      the file in under a reader. Root: `_keep` takes one exclusive lock beside the file for its write and swap, and a lock someone
+      else holds raises `halt.Held` naming the file; it never waits and never retries. Gate, written first: with the lock held
+      from outside, `call` raises `Held` naming halts.csv, the file's bytes are unchanged and no part file is left. Next box (not
+      this one): readers take the shared lock. Money path: A6 blind review. Model: sonnet.
+      {id: money-halt-writer-takes-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_writer_beside_a_held_lock_is_refused_naming_the_file_and_the_halts_stay_whole}
 
 ## Phase 3 — the money path, on paper
 
