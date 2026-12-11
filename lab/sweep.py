@@ -70,6 +70,7 @@ else:
 PAUSE = timedelta(hours=1)  #: from one pass's start to the next's, in the week
 LIMIT = timedelta(hours=48)  #: the longest a pass may run: a full sweep fits a weekend (LAD-10)
 WEEK, LOCK, TRIALS = "week.jsonl", "pass.lock", "held.trials.jsonl"
+HOLDER = "pass.holder"  #: beside the lock: the holding pass's process id and UTC start
 HIS_ASKED = "His held lines, each by every daily rule of the book: the grid's pass"  #: the question
 HOME = Path(__file__).parents[1]  #: the clone whose code a pass runs
 COUNTS = ("cells", "ran", "kept", "failed", "undone")
@@ -194,7 +195,12 @@ def alone(kept: Path) -> IO[bytes]:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as held:
         lock.close()
-        raise RuntimeError(f"another pass is at work on {kept}") from held
+        note = kept / HOLDER
+        who = note.read_text("utf-8").strip() if note.exists() else ""  # bounded: one short line
+        raise RuntimeError(
+            f"another pass is at work on {kept}: held by {who or 'holder unknown'}"
+        ) from held
+    (kept / HOLDER).write_text(f"pid {os.getpid()} since {datetime.now(UTC).isoformat()}", "utf-8")
     return lock
 
 
