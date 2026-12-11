@@ -363,7 +363,7 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
 
     ran: list[tuple[Cell, ...]] = []
 
-    def pool(*a: Any) -> str:
+    def pool(*a: Any, **_: Any) -> str:
         ran.append(a[3])
         return ladder.run(a[0], a[1](), *a[2:])
 
@@ -397,7 +397,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     from lab.cell import Cell
 
     ran: list[object] = []
-    monkeypatch.setattr(ladder_pool, "run", lambda *a: ran.append(a))  #: the pool never begun
+    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ran.append(a))  #: the pool never begun
     rule = ["trend_50_200"]
     holed = _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]})  #: ISF lacks a session (L20)
     with pytest.raises(folds.Gaps, match="refuses to start, first ISF has no bar on 2010-01-05"):
@@ -414,7 +414,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     with pytest.raises(folds.Gaps, match="refuses to start, first AAPL has no bar on 2010-01-05"):
         ladder_set_epon.pooled(lambda: both)(tmp_path, both, pounds, todo)
     assert not ran
-    monkeypatch.setattr(ladder_pool, "run", lambda *a: ladder.run(a[0], a[1](), *a[2:]))
+    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ladder.run(a[0], a[1](), *a[2:]))
     whole = _door({VUSA: EDGE, ISF: NOISE})
     said = ladder_set_epon.epon(
         tmp_path, whole, {}, [VUSA, ISF], rules=rule, go=ladder_set_epon.pooled(lambda: whole)

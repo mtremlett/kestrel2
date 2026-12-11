@@ -622,3 +622,45 @@ def test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_wai
     assert first.items() <= beats[0].items() and beats[0]["at"]
     last = json.loads((folder / f"{ladder.FIRST.tag}.heartbeat.json").read_text("utf-8"))
     assert last == beats[-1] and (last["rule"], last["done"], last["planned"]) == (None, 2, 2)
+
+
+def test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Red record 11 Dec: EPON judged all its cells, then published beatless for an hour. Publishing
+    is three beats long here and the bars are made once, the results read once, for the judge."""
+    monkeypatch.setattr(ladder_pool, "BEAT_SECONDS", 0.05)
+    beats: list[dict[str, Any]] = []
+    tell = ladder_pool._tell
+
+    def told(path: Path, text: str) -> None:
+        beats.append(json.loads(text))
+        tell(path, text)
+
+    monkeypatch.setattr(ladder_pool, "_tell", told)
+
+    def slow(*_: Any) -> str:
+        time.sleep(0.18)
+        return "published"
+
+    monkeypatch.setattr(ladder_set_epon, "publish", slow)
+    assert (
+        ladder_set_epon.epon(tmp_path, _book(), {}, [], rules=[], go=lambda *_: "") == "published"
+    )
+    assert len(beats) >= 3 and {b["phase"] for b in beats} == {"publishing"}
+    made, kept = list[int](), ladder_kept.Kept._read
+
+    def read(k: ladder_kept.Kept) -> None:
+        made.append(1)
+        kept(k)
+
+    def book() -> Bars:
+        made.append(0)
+        return _book()
+
+    monkeypatch.setattr(ladder_kept.Kept, "_read", read)
+    monkeypatch.setattr(ladder_set_epon, "store", lambda _: ladder_set_epon.Store(book, {}, ()))
+    monkeypatch.setattr(ladder_set_epon, "weather_line", lambda *_: "weather")
+    monkeypatch.setattr(ladder_set_epon, "epon", lambda *_, **__: "set")
+    monkeypatch.setattr(ladder_set_epon, "collector", SimpleNamespace(macro=lambda *_: {}))
+    assert ladder_set_epon.judge(tmp_path) == "set" + chr(10) + "weather" and made == [0, 1]
