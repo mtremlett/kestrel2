@@ -223,7 +223,7 @@ def test_a_desk_that_died_mid_send_has_what_it_left_working_cancelled_before_it_
     monkeypatch.setattr(broker, "place", Mock(side_effect=Refused("the door's own word")))
     with pytest.raises(Refused, match="the door's own word"):  #: it sent nothing: no death
         _send(tmp_path, broker, "o-6")
-    assert {p.name for p in tmp_path.iterdir()} == {
+    assert {p.name for p in tmp_path.iterdir()} - {halt.LOCK, halt.HOLDER} == {
         book.LEDGER,
         book.STOPS,
         book.CANCELS,

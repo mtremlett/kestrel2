@@ -14,13 +14,15 @@ or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every
 from __future__ import annotations
 
 import csv
+import os
+import sqlite3
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from uuid import uuid4
 
 from desk.broker import Broker
 from desk.orders import Refused, Settings
@@ -32,8 +34,38 @@ COLUMNS = ("called", "why", "by", "may_lift", "lifted", "lifted_why", "lifted_by
 OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
 GAP_CALLER = "gap"  #: who calls the halt for a stop's sale that gapped past the loss limit
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
+LOCK, HOLDER = "halts.lock", "halts.holder"  #: the one lock beside the record, and who holds it
 LISTED = ("order_id", "blocker", "filled", "reason")
 HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
+
+
+class Held(RuntimeError):
+    """The records are in another's hands: a reader or a writer holds the one lock."""
+
+
+@contextmanager
+def _held(root: Path, writing: bool = False) -> Iterator[None]:
+    """THE ONE LOCK of the halt file and the mornings' lists, taken by every reader (shared
+    with other readers) and every writer (alone), held until left or until the process is
+    gone, and refused at once, naming its holder, when it cannot be had: no retry, no sleep.
+    A folder not there has nothing to read."""
+    if writing:
+        root.mkdir(parents=True, exist_ok=True)
+    if not root.is_dir():
+        yield
+        return
+    with closing(sqlite3.connect(root / LOCK, timeout=0, isolation_level=None)) as lock:
+        try:
+            lock.execute("BEGIN EXCLUSIVE" if writing else "BEGIN")
+            lock.execute("SELECT count(*) FROM sqlite_master").fetchall()  #: a read: shared
+        except sqlite3.OperationalError as refused:
+            if refused.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            held = root / HOLDER
+            who = held.read_text("utf-8") if held.is_file() else "another process"  # bounded: a pid
+            raise Held(f"the halt records in {root} are held by {who}") from None
+        (root / HOLDER).write_text(f"process {os.getpid()}", encoding="utf-8")
+        yield
 
 
 class Blocker(Enum):
@@ -118,9 +150,11 @@ def call(root: Path, at: datetime, why: str, by: str = OPERATOR, his: bool = Tru
     lift: called by hand it is his own. No well-made halt is refused for what the record
     holds; one already in force from that caller for that moment and reason is the same
     halt, and is not kept twice."""
-    record, halt = kept(root), Halt(at, why, None, by, his)
-    if halt not in record:
-        _keep(root / HALTS, COLUMNS, map(_row, (*record, halt)))
+    halt = Halt(at, why, None, by, his)
+    with _held(root, writing=True):
+        record = _kept(root)
+        if halt not in record:
+            _keep(root / HALTS, COLUMNS, map(_row, (*record, halt)))
     return halt
 
 
@@ -162,18 +196,25 @@ def lift(root: Path, halt: Halt, at: datetime, why: str, by: str = OPERATOR) -> 
 def _lifted(root: Path, lifts: dict[Halt, Halt]) -> tuple[Halt, ...]:
     """Each halt lifted as it stands in force, all in one write, or none: one not in force is
     an error, and nothing is written."""
-    record = kept(root)
-    for halt in lifts:
-        if halt.lifted is not None or halt not in record:
-            raise ValueError(f"no halt {halt.since} is in force: none of {len(lifts)} lifted")
-    if lifts:
-        _keep(root / HALTS, COLUMNS, (_row(lifts.get(halt, halt)) for halt in record))
+    with _held(root, writing=True):
+        record = _kept(root)
+        for halt in lifts:
+            if halt.lifted is not None or halt not in record:
+                raise ValueError(f"no halt {halt.since} is in force: none of {len(lifts)} lifted")
+        if lifts:
+            _keep(root / HALTS, COLUMNS, (_row(lifts.get(halt, halt)) for halt in record))
     return tuple(lifts.values())
 
 
 def kept(root: Path) -> tuple[Halt, ...]:
     """Every halt ever called, oldest first, lifted or not. No record is a desk never halted;
     one that is there and is not exactly as the desk writes it is an error, never no halt."""
+    with _held(root):
+        return _kept(root)
+
+
+def _kept(root: Path) -> tuple[Halt, ...]:
+    """The record as it stands, read under the lock its caller holds."""
     path = root / HALTS
     return tuple(_halt(path, row) for row in _rows(path, COLUMNS)) if path.exists() else ()
 
@@ -230,8 +271,9 @@ def note(root: Path, day: date, blocked: Iterable[Blocked], whole: Iterable[str]
     nothing. The list is there from the first call, for a morning on which none is blocked."""
     path, blocked = root / BLOCKED / f"{day}.csv", list(blocked)
     gone = {*whole, *(b.order_id for b in blocked)}
-    listed = [b for b in _listed(path) if b.order_id not in gone] + blocked
-    _keep(path, LISTED, ((b.order_id, b.blocker.name, b.filled, b.reason) for b in listed))
+    with _held(root, writing=True):
+        listed = [b for b in _listed(path) if b.order_id not in gone] + blocked
+        _keep(path, LISTED, ((b.order_id, b.blocker.name, b.filled, b.reason) for b in listed))
 
 
 def _listed(path: Path) -> list[Blocked]:
@@ -248,7 +290,8 @@ def stopped(root: Path, day: date) -> int | None:
     """The signals a morning's list holds under the kill switch or a halt: what the send path
     did, whatever moments the halts were given. None for a day whose orders were never sent."""
     path, stops = root / BLOCKED / f"{day}.csv", (Blocker.KILL, Blocker.HALT)
-    return sum(b.blocker in stops for b in _listed(path)) if path.exists() else None
+    with _held(root):
+        return sum(b.blocker in stops for b in _listed(path)) if path.exists() else None
 
 
 def morning(root: Path, day: date) -> dict[Blocker, tuple[Blocked, ...]]:
@@ -258,7 +301,8 @@ def morning(root: Path, day: date) -> dict[Blocker, tuple[Blocked, ...]]:
     path = root / BLOCKED / f"{day}.csv"
     if not path.exists():
         raise ValueError(f"{day}: no list of blockers, its orders were never sent")
-    found = _listed(path)
+    with _held(root):
+        found = _listed(path)
     return {blocker: tuple(b for b in found if b.blocker is blocker) for blocker in Blocker}
 
 
@@ -280,9 +324,10 @@ def drawdown(root: Path, at: datetime, standing: Standing, settings: Settings) -
         return None
     why = f"would have halted at {reached}; paper, so the desk still trades"
     path, row = root / WOULD, (at.isoformat(), why)
-    kept_rows = _rows(path, ("at", "why")) if path.exists() else []
-    if list(row) not in kept_rows:
-        _keep(path, ("at", "why"), [*map(tuple, kept_rows), row])
+    with _held(root, writing=True):
+        kept_rows = _rows(path, ("at", "why")) if path.exists() else []
+        if list(row) not in kept_rows:
+            _keep(path, ("at", "why"), [*map(tuple, kept_rows), row])
     return f"DRAWDOWN ALERT: {why}."
 
 
@@ -296,17 +341,12 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. Each
-    write has its own part, so two writers at once (the crash watch and a desk step) never take or
-    swap in each other's half-written one (failure pattern 19)."""
+    """Written in place, whole, under the one lock its caller holds: no reader meets the file
+    while it is written, and no file is swapped in, so Windows has nothing to refuse
+    (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f"{path.name}.{uuid4().hex}.part")  #: one per writer, never shared
-    try:
-        with part.open("w", newline="", encoding="utf-8") as out:
-            csv.writer(out).writerows([names, *rows])
-        part.replace(path)
-    finally:
-        part.unlink(missing_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows([names, *rows])
 
 
 def main(argv: Sequence[str], clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:

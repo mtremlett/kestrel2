@@ -4,7 +4,8 @@ listed. It is sold and stopped as ever. Delete its row and the next round buys i
 THE ONE DOOR in: one row per symbol and parker (EMG-01). `park` adds a row unless that parker has
 one (a row already there stands, as written), `held` reads a caller's own rows, and `release`
 takes back the ones it names: a line two hands parked stays parked until each has released it.
-The file is written whole and swapped in by the desk's one writer of kept rows (desk/halt.py).
+The file is written whole, in place, by the desk's one writer of kept rows (desk/halt.py), and
+read and written under that module's one lock.
 
 WHAT IS NOT THE DESK'S OWN. A rehearsal's orders carry the rehearsal prefix, an id the desk
 never makes for itself, so a fill under one is found on the account, never traded."""
@@ -23,6 +24,12 @@ REHEARSAL = "rehearsal-"  #: the front of every order id a rehearsal makes
 
 
 def _rows(root: Path) -> list[list[str]]:
+    """The file's rows, read under the one lock."""
+    with halt._held(root):
+        return _read(root)
+
+
+def _read(root: Path) -> list[list[str]]:
     """The file's own rows under its head, as written. No file means none, a blank line is no
     row. A file with another head, or a row not of three fields, is an error naming it."""
     path = root / FILE
@@ -49,9 +56,10 @@ def parked(root: Path) -> dict[str, str]:
 
 def park(root: Path, symbol: str, who: str, why: str) -> None:
     """Park a symbol unless `who` parked it already: every row already there is kept as written."""
-    rows = _rows(root)
-    if all(row[:2] != [symbol, who] for row in rows):
-        halt._keep(root / FILE, tuple(HEAD), [*map(tuple, rows), (symbol, who, why)])
+    with halt._held(root, writing=True):
+        rows = _read(root)
+        if all(row[:2] != [symbol, who] for row in rows):
+            halt._keep(root / FILE, tuple(HEAD), [*map(tuple, rows), (symbol, who, why)])
 
 
 def held(root: Path, who: str) -> dict[str, str]:
@@ -61,10 +69,11 @@ def held(root: Path, who: str) -> dict[str, str]:
 
 def release(root: Path, who: str, symbols: Collection[str]) -> None:
     """Take back the rows `who` parked of the symbols named; every other row stands."""
-    rows = _rows(root)
-    kept = [row for row in rows if row[1] != who or row[0] not in symbols]
-    if kept != rows:
-        halt._keep(root / FILE, tuple(HEAD), map(tuple, kept))
+    with halt._held(root, writing=True):
+        rows = _read(root)
+        kept = [row for row in rows if row[1] != who or row[0] not in symbols]
+        if kept != rows:
+            halt._keep(root / FILE, tuple(HEAD), map(tuple, kept))
 
 
 def is_foreign(order_id: str) -> bool:

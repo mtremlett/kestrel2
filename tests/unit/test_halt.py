@@ -4,6 +4,7 @@ blocker with the signals it blocked."""
 
 from __future__ import annotations
 
+import ast
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -122,7 +123,7 @@ def test_a_record_of_halts_that_cannot_be_read_is_an_error_and_never_no_halt(
 def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole(
     tmp_path: Path,
 ) -> None:
-    """Failure pattern 19: the crash watch and a desk step each write through their own part."""
+    """Failure pattern 19: a stray part is never read, and ours leaves no part, only the lock."""
     torn = "at,why\n2025-11-10T09:30:00+00:00,half"  #: another writer's, mid-write
     left = [tmp_path / name for name in ("halts.part", "halts.csv.part")]
     for part in left:
@@ -130,7 +131,8 @@ def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_writte
     called = halt.call(tmp_path, NOW, "his word")
     assert halt.kept(tmp_path) == (called,), "the record is written whole, never their part"
     assert [part.read_text("utf-8") for part in left] == [torn, torn], "theirs is left as it was"
-    assert {*tmp_path.iterdir()} == {tmp_path / halt.HALTS, *left}, "no part of ours is left"
+    locks = {tmp_path / halt.LOCK, tmp_path / halt.HOLDER}
+    assert {*tmp_path.iterdir()} == {tmp_path / halt.HALTS, *left, *locks}, "no part of ours"
 
 
 def test_while_a_halt_is_in_force_the_desk_says_so_every_day_and_louder_by_the_day(
@@ -262,3 +264,34 @@ def test_his_typed_command_lifts_every_halt_in_force_in_his_words(
         with pytest.raises(SystemExit, match=named):
             halt.main(argv, clock)
     assert halt.in_force(tmp_path) == (his,) and [*(tmp_path / "home").iterdir()] == []
+
+
+def test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named(
+    tmp_path: Path,
+) -> None:
+    first = halt.call(tmp_path, NOW, "his word")
+    whole = (tmp_path / halt.HALTS).read_bytes()
+    with halt._held(tmp_path):  #: a reader holds the one lock: readers share it, writers wait
+        assert halt.kept(tmp_path) == (first,)
+        for refused in (
+            lambda: halt.call(tmp_path, LATER, "another"),
+            lambda: halt.lift(tmp_path, first, LATER, "calm"),
+            lambda: halt.note(tmp_path, MON, ()),
+        ):
+            with pytest.raises(halt.Held, match=r"held by process \d+"):
+                refused()
+    with halt._held(tmp_path, writing=True):  #: a writer holds it alone
+        for blocked in (lambda: halt.kept(tmp_path), lambda: halt.call(tmp_path, LATER, "x")):
+            with pytest.raises(halt.Held, match=r"held by process \d+"):
+                blocked()
+    assert (tmp_path / halt.HALTS).read_bytes() == whole, "a refused writer left the file whole"
+    assert halt.lift(tmp_path, first, LATER, "calm").lifted is not None
+    swaps = [
+        node
+        for node in ast.walk(ast.parse(Path(halt.__file__).read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in ("replace", "rename")
+        and len(node.args) == 1
+    ]
+    assert swaps == [], "the halt module swaps no file in: it writes in place under the lock"
