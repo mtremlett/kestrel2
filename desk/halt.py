@@ -14,7 +14,6 @@ or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every
 from __future__ import annotations
 
 import csv
-import io
 import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -23,6 +22,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
+from uuid import uuid4
 
 from desk.broker import Broker
 from desk.orders import Refused, Settings
@@ -319,13 +319,18 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written in place, whole and in one write, under the file's lock: no reader meets it
-    half written, and nothing is replaced under a reader's hand (failure pattern 19)."""
+    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. The
+    swap is made holding the file's exclusive lock, so no reader has it open and none meets it
+    half written; each write has its own part, never another writer's (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = io.StringIO(newline="")
-    csv.writer(text).writerows([names, *rows])
-    with _locked(path, write=True), path.open("w", newline="", encoding="utf-8") as out:
-        out.write(text.getvalue())
+    part = path.with_name(f"{path.name}.{uuid4().hex}.part")  #: one per writer, never shared
+    with _locked(path, write=True):
+        try:
+            with part.open("w", newline="", encoding="utf-8") as out:
+                csv.writer(out).writerows([names, *rows])
+            part.replace(path)
+        finally:
+            part.unlink(missing_ok=True)
 
 
 def main(argv: Sequence[str], clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:

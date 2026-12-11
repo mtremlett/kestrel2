@@ -119,11 +119,18 @@ def test_a_record_of_halts_that_cannot_be_read_is_an_error_and_never_no_halt(
             halt.on(tmp_path, MON)
 
 
-def test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named(
+class _Dies:
+    """A row whose text cannot be written: the writer dies half way."""
+
+    def __str__(self) -> str:
+        raise RuntimeError("writer dies")
+
+
+def test_the_halt_file_is_swapped_in_whole_under_its_lock_and_a_held_lock_is_named(
     tmp_path: Path,
 ) -> None:
     """Failure pattern 19: a reader holding the lock refuses a writer, naming the file, and the
-    file stays whole; the module makes no replace call."""
+    file stays whole; a write that dies half way leaves the old file whole, no part behind."""
     first = halt.call(tmp_path, NOW, "his word")
     path = tmp_path / halt.HALTS
     whole = path.read_text("utf-8")
@@ -136,7 +143,11 @@ def test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_nam
         halt.kept(tmp_path)
     second = halt.call(tmp_path, NOW + timedelta(hours=1), "another")
     assert halt.kept(tmp_path) == (first, second)
-    assert ".replace(" not in Path(halt.__file__).read_text("utf-8"), "no replace call"
+    whole = path.read_text("utf-8")
+    with pytest.raises(RuntimeError, match="dies"):
+        halt._keep(path, ("at", "why"), [(NOW, _Dies())])
+    assert path.read_text("utf-8") == whole, "a crash mid-write leaves the old file whole"
+    assert {*tmp_path.iterdir()} == {path, tmp_path / f"{halt.HALTS}.lock"}, "no part left"
 
 
 def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole(
