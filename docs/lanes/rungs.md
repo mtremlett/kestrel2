@@ -645,10 +645,7 @@ The Blind review line was restored alone on its own line (the runner reads it ex
 - intraday's `register` takes the tag and question as arguments, no defaults (canon A2: no defaults that mask a missing value).
 
 ### 2026-12-04 — hand signals said short (#3070)
-- The proof phrase. Options: the choice file's full walk sentence (his complaint); nothing; "NOT proven (luck x.xx)" from the row's corrected chance. Took the last, as his example asks; always "NOT proven", since no rule here has passed the ladder (B6).
-- Times. Options: UK time; UTC, labelled. Took UTC: one convention across the desk (B3), and the label makes the age unambiguous.
-- Prices keep the existing rule (pennies at 10 and over, four places under 10), not a second rounding rule.
-- A SELL carries no price on line 1: the signal holds no exit price, and adding one would grow the trade model beyond this card. Not pinned by the test; targets lack a currency sign (blind review, non-blocking).
+- The proof phrase "NOT proven (luck x.xx)", always NOT proven (B6); times UTC, labelled. Its line form is superseded by O239 (#3113) and rungs-hand-message-full; git keeps every word.
 
 ### 2026-12-04 — Double 7's close-only blocks (#3074)
 - The 7-close window. Options: include today's close with ties counting (close <= the 7-close low buys; close >= the 7-close high sells); strict comparison; the 7 closes before today. Took the first: the hand-worked known answer (buys on 200, sells on 202) requires it; the others change that answer.
@@ -798,3 +795,6 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-11 — every zoo line gets his hand signals, by the zoo's daily rules (rungs-hand-zoo-all-lines, his 10 and 11 Dec)
 - His words: "i need zoo to send me manual signals" (Thu 10 Dec 17:2x, again Fri 11 Dec 09:0x). The hand signals read `TOLD_LINES`: `universe.WATCHLIST` in its order, then each `intraday.zoo_lines()` line off it, each symbol once (9 zoo lines added: SMGB ISF VUSA SGLN EQQQ IDTL AAPL TSLA MSTR). A zoo line off his list has no row in `lab.hand_choice`'s file (it chooses on WATCHLIST alone), so it is told the zoo's daily rules only and named under 'no chosen rule'. Options: (a) widen `hand_choice` to the zoo's lines too (a ladder walk per line, more compute, a second card); (b) leave the choice on his lines. Took (b): the card's ask is the zoo's signals, which every line now gets; a chosen rule for a zoo line waits for a card that asks for it. Named `TOLD_LINES`, not `LINES`: `desk.lines.LINES` is another list (pattern 8's guard). Check: `test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal`.
+
+### 2026-12-11 — a hand BUY says its stop, TP1-3 and rule (rungs-hand-message-full, his Fri 11 Dec 09:0x)
+- His words replace O239's one line: "manual buy, sell and TP1 to TP3 signals he can trade by hand". A BUY reads `BUY  VUAG £100.00 stop £96.00 TP1 £104.00 TP2 £108.00 TP3 £112.00 breakout_20_10`; a TP or SELL its price and rule. Options for the stop: (a) the first stop fixed at the BUY (`Levels.stop`, entry less 2 x ATR(20)); (b) the trail. Took (a): at the BUY bar they are equal, and the first stop is the R the targets are measured from. Options for the rule: its catalogue name; a plain-English gloss. Took the name: one home for it, and it matches the delivery record. Check: `test_a_buy_signal_names_its_stop_three_targets_and_its_rule`.
