@@ -2167,7 +2167,7 @@ his PC with the desk's own client id (222), never 4001.
       order conversation keep `SECONDS`. Gate, written first: a fake gateway that answers a bars question after 31 s of silence is
       read whole; an account read silent for 31 s still times out. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-history-own-wait; outcome: fl; evidence: job-keeper-2026-12-11-0806; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out}
-- [ ] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
+- [x] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
       records: Fri 11 Dec 09:03 and 09:15, running.csv 'zoo LSE': the stand-down's sale was refused on 6 of the zoo's 7 shares, e.g.
       "20261210-zoo_down-EQQQ: not sent, open at the broker on EQQQ: ['20261204-zoo_vwap_reversion_5m-EQQQ-1610B-stop
       (PreSubmitted)']", so the zoo cannot stand down; and the records of 8, 9 and 10 Dec differ from the broker on MSTR and NVDA,
@@ -3492,7 +3492,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
 - [x] **A rule still holding its one buy at the window's end says so, never "0 trades judged"** (red record: EPON, Thu 10 Dec: Turtle Soup closed no trade on 430 of 2,256 lines; on AVGO its entry fires 49 times, the same as a hand count, but it bought in 2009 and held 4,223 of 4,347 days, because the catalogue row's only sale is a close under the buying day's low; its reason reads "0 trades judged", the same as a line where nothing ever happened, so a rule that never sells looks like a quiet line): the first rung's reason for a cell with no closed trade names any position still open, "bought <day>, still held at <window end>: no trade closed". Gate, written first: on a rising walk where the rule buys once and never sells, the reason names that buy's day and the window's end. On a walk where it never buys, the reason names no buy. No answer changes. Model: haiku.
       {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
-- [ ] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
+- [x] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
       manual signals", again Fri 11 Dec 09:0x: buy, sell and TP1 to TP3 across the zoo's tickers and rules; its orders stood down
       08:59; folds in money-zoo-signals-to-him, which would have built a second voice in `desk/day_zoo.py`): `lab/hand_signals.py`
       reads only `universe.WATCHLIST`, 23 lines holding 10 of the zoo's 19, so 9 zoo lines never signal. Its lines become
