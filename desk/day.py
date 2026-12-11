@@ -384,9 +384,9 @@ def _stand_down(
             book.rate(root, line.currency, buy.day),
             stop_under(line, buy.price),
         )
-        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-        if gapped(priced, sale.price, settings) and why not in {h.why for h in halt.kept(root)}:
-            halt.stop(root, broker, datetime.now(UTC), why, by="gap")
+        why = halt.gap_why(sale.order_id, sale.price)
+        if gapped(priced, sale.price, settings) and not halt.gaps_on(root, sale.order_id):
+            halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
             if tell:
                 tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
     return None
