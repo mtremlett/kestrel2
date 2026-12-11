@@ -459,12 +459,14 @@ def bars(
     seconds: int,
     read: Callable[[list[str]], T],
     door: Door | None = None,
+    within: float | None = None,
 ) -> tuple[T, ...]:
     """THE READ-ONLY QUESTION OF BARS AT ANY SIZE: the line's bars of the last `seconds`, each
     `size` long ("1 min", "5 mins"; the last may still be forming) as the paper gateway gives
     them, oldest first, trades only, outside regular hours too, each read from its first six
     fields by `read`. contract is the broker's number for the line (desk/listing.py), route
-    where it is priced. It places nothing, and it dials the paper port alone (`dial`)."""
+    where it is priced. It places nothing, and it dials the paper port alone (`dial`). It ends
+    within `within` seconds in all (HISTORY_SECONDS unless the caller has less to give)."""
     ask = message(
         ASK_BARS,
         1,
@@ -491,7 +493,7 @@ def bars(
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
     try:
-        return dial(Slow(talk, HISTORY_SECONDS))
+        return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
         raise TimeoutError(f"{line.symbol}: no bars answer: {silent}") from silent
 
