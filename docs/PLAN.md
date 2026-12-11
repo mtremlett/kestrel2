@@ -718,6 +718,15 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       account. Gate, written first: a zoo round with the switch off whose rule buys VUAG sends no order and one message
       naming VUAG, buy, its price, its stop and its rule; the same round again sends no second message. Model: sonnet.
       {id: money-zoo-signals-to-him; outcome: fl; evidence: his-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order}
+- [ ] **A stood-down zoo's lines agree with the broker on the day's record, so the day can count** (red record: the records of
+      8, 9 and 10 Dec each differ from the broker on MSTR, NVDA and VHYG, so FIRST-LIGHT stays 0 of 10; MSTR and NVDA read one share
+      short in the zoo's ledger since two stops each sold its one share on 8 Dec, VHYG the desk's 24 beside the zoo's 1; pattern 8, one
+      share kept in two ledgers): with the zoo stood down (money-zoo-stands-down), the day's reconcile finds no difference on a line
+      only because the zoo's ledger and the broker part: the cause is fixed where the wrong count is made (the second stop's sell booked
+      against a share already gone), never by editing the record afterwards. Gate, written first: a zoo holding one MSTR whose two
+      stops both fire books one sell and a flat line, and the step's reconcile names no line; with the zoo stood down and its VHYG share
+      sold, the desk's 24 VHYG reconcile clean. A6 blind review (the money path). Model: sonnet.
+      {id: money-zoo-ledger-agrees-with-broker; outcome: fl; evidence: records-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, desk/book.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_share_two_stops_sell_is_booked_once_and_the_step_reconciles_clean}
 - [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades** (red record 9 Dec: the zoo's MSTR and NVDA read one share short after two stops each sold its one share on 8 Dec, and the 8 Dec step stopped on "the ledger sells more than it bought of ['MSTR']"; pattern 20, one line never stops the desk): the zoo's daily round reads its own side of the book (`book.side`); a line that side holds below zero gets no zoo order of any kind, buy or sell, until the one buy-back (money-short-line-buyback, #4437) has made it flat. The round says it once by name, and every other zoo line trades as before. Gate, written first: a zoo side short one MSTR share whose rule says sell sends no MSTR order and names MSTR once, and its VUAG buy still goes. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-short-line-left-alone; outcome: fl; evidence: records-2026-12-09-mstr-nvda-zoo-short; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade}
 - [x] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's** (red record 7 Dec: VHYG differed on every record from 7 Dec with the desk holding 24 and the zoo 1, so no day counted; pattern 8, one line, two sides' stops): when the zoo's daily round sells its one VHYG share at the pretend broker, only the zoo's stop on VHYG is cancelled. The desk's 24 shares keep their one resting stop for 24, and `book.reconcile` names no line after the step. Gate, written first: with the desk holding 24 VHYG under its stop and the zoo 1 under its own, a zoo sell of VHYG leaves 24 shares under the desk's stop for 24, the zoo's stop gone, and the step's reconcile empty. Money path: A6 blind review. Model: sonnet.
@@ -3361,61 +3370,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       day, or from the day it passed the ladder if that is later; and up to ten candidates
       run side by side, each named here before its first paper day, the luck test counting
       every one of them as a trial, a candidate dropped still counted.
-- [ ] Side-by-side candidates on one paper account: each with its own capital number and
-      its own book in the ledger, the gate applied per candidate, and the broker's account
-      reconciled against the sum of their books every day
-
-## Phase 6 — the operator's own account, and widening
-
-
-## Phase 7 — going live
-
-
----
-
-## The machine, then the desk — his mandate of 15 November
-
-"Do not make the same mistakes as the previous kestrel repo and mark_the_trend repo."
-Reviews of both found the same mechanisms: tools outgrowing the product, activity counted
-as progress, status committed as history, suppressions in bulk, documents breeding. From
-Tuesday 17 November, STOP THE LINE: no feature card starts until the first block below is
-green on main. Designs, pre-mortems and planted breaks: the runner's notes,
-`tuesday-designs.md`. Each box is done only when its planted break is seen failing on main.
-
-**Stop the line (first, in this order)**
-- [x] G2 suppressions: never rising (168 in desk/ and lab/ on 7 Dec, not 80), the reasonless only falling; no skip or xfail (chat 507)
-      check: tests/guards/test_ratchets.py::test_suppressions_never_rise_and_never_without_a_reason; tests/guards/test_guards.py::test_no_test_is_skipped_or_expected_to_fail
-
-**Design gates (inside the one check, every change)**
-
-**Keeping it honest, every week**
-- [x] **A lane's inner loop takes seconds** (O352, his Mon 7 Dec 19:3x 'I need the tests to take seconds'):
-  `python check.py --changed` runs the fast check, then only the unit tests of the modules changed against
-  origin/main (`tests/unit/test_<stem>*.py`, `test_lab_<stem>*.py`), across all cores; the unit step names its
-  slowest 20 tests with their seconds, and a `BUDGET.json` ceiling on the slowest one (100 s on 7 Dec: GitHub
-  run 47907852521 read 91.6 s, `test_lab_ladder.py::test_a_run_skips_what_is_kept...`; then 74.3 s EPON files,
-  74.0 s known answers) fails the step above it, only lowered. Then RUNGS cards cut each test over 20 s, each
-  lowering the ceiling. Owner: an operator seat (check.py and BUDGET.json are guards: tightening only).
-  check: tests/guards/test_workflow.py::test_changed_runs_only_the_tests_of_the_changed_modules
-  Done (chat 507): #3528 --changed (two modules' tests in 5 s), #3532 the ceiling (its first figure set above
-  GitHub's measured swing of one test, 83.7 s to 128.8 s), in the lane brief by runner ops 808 (1882050).
-
-**The best small desk (after FIRST-LIGHT, each traced to a scene)**
-- [x] Q6 each strategy beside simply holding its market (on main: every cell carries `holding`, `verdict._held`
-  -> `holding.beside`, 34,044 EPON rows, e.g. '-4.63% strategy, +139.34% holding SPY'; each basket's retail rung
-  `basket.judge`; the paper-days half is the A-GATE's)
-
-### The runner lane's book — the runner hands out its own work (design item 8, O113)
-
-The runner's own changes are boxes here, handed out by its RUNNER slot (one session at a
-time, in its own worktree of the runner's repository, never this one), so the build needs no
-seat to start a builder. A box names only `runner:<path>` (the runner's repository) and
-`drives:<path>` (its drives) files, and its check is the drive that proves it: the runner
-runs it on master before a hand-out (green is a tick), and a box reaches master only green,
-then goes live through the go-live gate. The runner's ratchet holds it under its ceiling, so a box subtracts before it adds.
-
-- [x] The runner hands out RUNNER boxes and lands what they build: `RUNNER` joins its
-      {id: runner-lane; files: runner:runner.py, runner:hooks/covering.py, drives:drive_runnerlane.py; check: drives:drive_runnerlane.py}
 - [x] Pre-flight for a RUNNER box runs its `drives:` check on an export of master, never
       {id: runner-preflight; files: runner:preflight.py, drives:drive_runnerpreflight.py; check: drives:drive_runnerpreflight.py}
 - [x] A runner commit may name a RUNNER box id of main's plan beside an O, G or item id
@@ -3427,7 +3381,7 @@ then goes live through the go-live gate. The runner's ratchet holds it under its
 - [x] A batch never stalls on an approval its members still hold (chat 498, Thu 3 Dec 16:37): BATCH #2845 (#2832 #2830
       {id: runner-batch-behind; files: runner:train.py, drives:drive_batchbehind.py; check: drives:drive_batchbehind.py}
 - [x] The tick: the runner opens the PLAN tick pull request for a RUNNER box only when the
-      {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; after: runner-lane; check: drives:drive_runnertick.py}
+      {id: runner-tick; files: runner:rounds.py, drives:drive_runnertick.py; check: drives:drive_runnertick.py}
 - [x] More alarms (his Sun 29 Nov 19:0x "add multiple alarms"): a job's `missed` news reaches his Telegram through
       {id: runner-missed-alarm; files: runner:hourly.py, drives:drive_missedalarm.py; check: drives:drive_missedalarm.py}
 - [x] Pre-flight prices a head once: a box whose check names a test not collected at that head is red without a
@@ -3488,7 +3442,7 @@ TRD-07 TRD-08 TRD-13 TRD-15 TST-01 TST-10 TST-12 TST-13 TST-17 TST-19 UNI-02 UNI
 only from a red outcome record:** BIC-07 BIC-08 BIC-09 BIC-10 CODE-04 FIL-01 FIL-07 LIV-01 LIV-02
 LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14 OPS-11
 OPS-15 REG-02 REG-04 REG-05 REG-08 REG-09 SIZ-02 SIZ-03 SIZ-08 STP-05 STR-05 STR-07 STR-13 TRD-05
-TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named).
+TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker).
 
 ---
 
