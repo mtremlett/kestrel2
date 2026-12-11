@@ -1,6 +1,6 @@
 # Failure patterns
 
-Each is a way this desk went wrong and the check that catches it (none: an open debt, said).
+Each is a way this desk went wrong and the check that catches it (none: an open debt, said, naming its card, test or drive: `test_debts_that_name_no_card_or_check_never_rise`).
 Each "guard" is a `tests/guards/` test driven against a planted violation (`docs/DECISIONS.md`).
 
 **1. The guard that excuses a whole file.** A check searches a file for an escape word

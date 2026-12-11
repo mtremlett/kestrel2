@@ -349,6 +349,8 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
                 link.shutdown(socket.SHUT_WR)
                 _drain(link)
             return answer
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError) as dropped:
+            raise Disconnected(f"the link dropped mid-conversation: {dropped!r}") from dropped
         except TimeoutError as silent:
             name = getattr(talk, "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent

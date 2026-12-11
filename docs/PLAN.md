@@ -699,6 +699,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       gateway's words. After paper-history-own-wait. Gate, written first: a round of 13 lines whose fake gateway answers each after
       the same delay ends within twice that delay and keeps all 13; one line refused leaves the other 12 kept. Model: sonnet.
       {id: data-london-round-side-by-side; outcome: fl; evidence: job-keeper-2026-12-11-0806; after: paper-history-own-wait; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line}
+- [ ] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it** (red
+      record: Fri 11 Dec, the greenkeeper's hourly passes killed at 3,300 s since 01:00, their last frame `desk/bars.py:319`, the
+      `fetchall` of `_read`, a store read with no deadline; the data stuck at 69% fresh; pattern 24, a wait with no end): a reader
+      the one opener makes (`bars.opened(reader=True)`) carries a deadline, `bars.READ_SECONDS`, named with its measured reason; a
+      read past it is interrupted (sqlite's progress handler) and raises `StoreWait` naming the store, the line and the span, so its
+      caller names that line and goes on. No retry, no sleep. Gate, written first: a read held past the deadline raises StoreWait
+      naming VUAG within twice the deadline; a quick read returns its rows unchanged. Model: sonnet.
+      {id: data-store-read-deadline; outcome: fl; evidence: job-greenkeeper-2026-12-11; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_read_past_its_deadline_raises_storewait_naming_the_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -718,23 +726,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       the pre-trade gate, its stops cancelled with it, and the zoo's book reads flat; a step after that sends nothing for
       the zoo. Then the switch file comes off the paper account. It goes back on only when FIRST-LIGHT reads 10 of 10.
       {id: money-zoo-stands-down; outcome: fl; evidence: records-2026-12-09-scene-6; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_sends_nothing}
-- [ ] **With its orders stood down, the zoo's rules still run and send him each would-be trade as a signal** (his Thu 10 Dec
-      17:2x: "The zoo stands down ... i need zoo to send me manual signals"; he trades by hand on poor signals today): with the
-      zoo's switch off (money-zoo-stands-down), its daily round still decides as before but sends no order; each buy or sell it
-      would have sent goes to him once through the desk's one voice (`messenger.send`, its own message name), naming the line,
-      the side, the price it decided on, the stop, the rule and that it is a signal, not a trade. Nothing reaches the paper
-      account. Gate, written first: a zoo round with the switch off whose rule buys VUAG sends no order and one message
-      naming VUAG, buy, its price, its stop and its rule; the same round again sends no second message. Model: sonnet.
-      {id: money-zoo-signals-to-him; outcome: fl; evidence: his-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_stood_down_zoo_sends_its_would_be_buy_to_him_as_one_signal_and_no_order}
-- [ ] **A stood-down zoo's lines agree with the broker on the day's record, so the day can count** (red record: the records of
-      8, 9 and 10 Dec each differ from the broker on MSTR, NVDA and VHYG, so FIRST-LIGHT stays 0 of 10; MSTR and NVDA read one share
-      short in the zoo's ledger since two stops each sold its one share on 8 Dec, VHYG the desk's 24 beside the zoo's 1; pattern 8, one
-      share kept in two ledgers): with the zoo stood down (money-zoo-stands-down), the day's reconcile finds no difference on a line
-      only because the zoo's ledger and the broker part: the cause is fixed where the wrong count is made (the second stop's sell booked
-      against a share already gone), never by editing the record afterwards. Gate, written first: a zoo holding one MSTR whose two
-      stops both fire books one sell and a flat line, and the step's reconcile names no line; with the zoo stood down and its VHYG share
-      sold, the desk's 24 VHYG reconcile clean. A6 blind review (the money path). Model: sonnet.
-      {id: money-zoo-ledger-agrees-with-broker; outcome: fl; evidence: records-2026-12-10; after: money-zoo-stands-down; files: desk/day_zoo.py, desk/book.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_share_two_stops_sell_is_booked_once_and_the_step_reconciles_clean}
 - [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades** (red record 9 Dec: the zoo's MSTR and NVDA read one share short after two stops each sold its one share on 8 Dec, and the 8 Dec step stopped on "the ledger sells more than it bought of ['MSTR']"; pattern 20, one line never stops the desk): the zoo's daily round reads its own side of the book (`book.side`); a line that side holds below zero gets no zoo order of any kind, buy or sell, until the one buy-back (money-short-line-buyback, #4437) has made it flat. The round says it once by name, and every other zoo line trades as before. Gate, written first: a zoo side short one MSTR share whose rule says sell sends no MSTR order and names MSTR once, and its VUAG buy still goes. Money path: A6 blind review. Model: sonnet.
       {id: money-zoo-short-line-left-alone; outcome: fl; evidence: records-2026-12-09-mstr-nvda-zoo-short; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade}
 - [x] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's** (red record 7 Dec: VHYG differed on every record from 7 Dec with the desk holding 24 and the zoo 1, so no day counted; pattern 8, one line, two sides' stops): when the zoo's daily round sells its one VHYG share at the pretend broker, only the zoo's stop on VHYG is cancelled. The desk's 24 shares keep their one resting stop for 24, and `book.reconcile` names no line after the step. Gate, written first: with the desk holding 24 VHYG under its stop and the zoo 1 under its own, a zoo sell of VHYG leaves 24 shares under the desk's stop for 24, the zoo's stop gone, and the step's reconcile empty. Money path: A6 blind review. Model: sonnet.
@@ -955,9 +946,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-restop; outcome: fl; evidence: STP-02, R-MONEY-18; files: desk/day.py, desk/book.py, desk/book_parts2.py, tests/unit/test_day.py, tests/unit/test_restop.py,
       tests/unit/test_book.py, desk/broker.py, tests/unit/test_broker.py;
       after: money-working; waits: R-MONEY-53; check: tests/unit/test_day.py::test_a_stop_cancelled_by_hand_is_put_back_the_same_day}
-- [ ] SimCity's census counts no session held with no stop once a stop cancelled by hand is put back the same day (found by
-      SimCity: 98 sessions held with no stop; split from money-restop by hub-split, 28 Nov)
-      {id: money-restop-census; outcome: fl; evidence: STP-02; files: desk/simcity.py, desk/simcity_world.py, tests/unit/test_simcity.py; after: money-restop; check: tests/unit/test_simcity.py::test_the_census_finds_no_session_held_with_no_stop}
 - [x] A stop is moved only on its buy's own side: one line whose side rests no stop never stops
       {id: money-restop-own-side; files: desk/restop.py, desk/broker.py, desk/placing.py, tests/unit/test_restop.py, tests/unit/test_rounds_restop.py, tests/unit/test_day.py, tests/unit/test_day_standing.py; check: tests/unit/test_restop.py::test_a_buy_whose_side_rests_no_stop_is_left_and_every_other_line_still_moves}
 - [x] Emergencies in numbers: an emergency, a crash and a black swan each defined by measured
@@ -1192,9 +1180,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
 
 - [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
       {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
-- [ ] **The gap between the real and the expected day, tracked** (Q1; 804): for each record, real less expected,
-      with its running sum and the worst day, in pounds. Gate, written first
-      {id: money-expected-gap; outcome: ag; evidence: his-2026-11-15; files: desk/expected.py, tests/unit/test_expected.py; after: money-expected-registered; check: tests/unit/test_expected.py::test_the_gap_is_real_less_expected_each_day_with_its_running_sum_and_worst_day}
 - [x] **An intraday buy meets the exposure and correlation caps** (Q4 desk-wide risk, R-PAPER-36; 804):
       {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
 - [x] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
@@ -1482,6 +1467,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-restop-blip-one-line; outcome: fl; evidence: job-desk-day; files: desk/restop.py, tests/unit/test_restop.py; check: tests/unit/test_restop.py::test_a_link_lost_moving_one_lines_stop_names_that_line_and_every_other_stop_moves}
 - [ ] **A gateway blip while the desk reads an order's fills after it went ends that send alone, its filled shares counted, never the paper day** (red record job-desk-day: 3 failures in 24 h on "desk.broker.Disconnected: the gateway says 2110"; pattern 20, one fault never stops the desk): #4608 and #4611 made a blip before the place end that send alone, but `book.send` then calls `collect` (the broker's fills, written to the ledger) outside any `Disconnected` catch, so a 2110 there, with the order already placed and answered, ends every line's round. Root: a `Disconnected` from that post-place `collect` answers `Sent(order_id, filled, words, ...)` with the shares the broker's report already gave and the gateway's words; the ledger records the fill at the next send's own `collect` (`_compare` reads fills first); no note is left (`_place` removed it). No retry, no wait, no second path. Gate, written first: a broker whose `fills` raises Disconnected("the gateway says 2110") once, on its first read after o-1 is placed, gives o-1 its 10 filled shares with 2110 in its reason, and o-2 sent after it fills, the ledger then holding both (20 shares). Money path: A6 blind review. Model: sonnet.
       {id: money-collect-blip-one-order; outcome: fl; evidence: job-desk-day; files: desk/book.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_link_lost_reading_the_fills_after_the_place_ends_that_send_its_fill_counted_and_the_next_order_goes}
+- [ ] **A gateway blip while the round first reads the broker's fills sends nothing that round and names it, never ending the paper day** (red record job-desk-day: 3 failures in 24 h on "desk.broker.Disconnected: the gateway says 2110"; pattern 20, one fault never stops the desk; canon B1 fail safe): the open card money-collect-blip-one-order catches the fills read after a place, but `day.trade` first runs `_stand_down`, whose `book.collect` reads `broker.fills()` to judge overnight stop sales against the gap limit (STP-10) before any order, with no `Disconnected` catch, so a 2110 there ends the round, `restop.move` and `publish`, and the day does not count. Root: a `Disconnected` from that round-start collect, nothing yet sent, sends nothing this round (a gap unjudged lets no buy go; the stops resting at the broker still guard every holding): each decided signal goes on the morning's list under BROKER with the gateway's words, as `day_parts._unreached` does for a dead desk, decided again next round, and `trade` returns no answers so the day goes on. No retry, no wait, no second path. `trade` stands at 49 of 50 lines and `tests/unit/test_day.py` at 798 of 800: the catch lives in `_stand_down`, the test in `test_day_send.py`. Gate, written first: a broker whose `fills` raises Disconnected("the gateway says 2110") once, on the round's first read, gives a round that buys VUAG no order sent, VUAG on the morning's list under BROKER naming 2110, and the call returns. Money path: A6 blind review. Model: sonnet.
+      {id: money-round-start-blip-sends-none; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_reading_the_fills_at_the_rounds_start_sends_nothing_and_lists_each_signal_under_the_broker}
 
 ## Phase 3 — the money path, on paper
 
@@ -2104,6 +2091,31 @@ his PC with the desk's own client id (222), never 4001.
       order conversation keep `SECONDS`. Gate, written first: a fake gateway that answers a bars question after 31 s of silence is
       read whole; an account read silent for 31 s still times out. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-history-own-wait; outcome: fl; evidence: job-keeper-2026-12-11-0806; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out}
+- [ ] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
+      records: Fri 11 Dec 09:03 and 09:15, running.csv 'zoo LSE': the stand-down's sale was refused on 6 of the zoo's 7 shares, e.g.
+      "20261210-zoo_down-EQQQ: not sent, open at the broker on EQQQ: ['20261204-zoo_vwap_reversion_5m-EQQQ-1610B-stop
+      (PreSubmitted)']", so the zoo cannot stand down; and the records of 8, 9 and 10 Dec differ from the broker on MSTR and NVDA,
+      where two IBKR executions, each its own id and price, sold the zoo's one share: two stops rested under it. Re-cut of
+      money-zoo-ledger-agrees-with-broker, BLOCKED 11 Dec 08:35: its blind review found the cause in PAPER's door, never MONEY's
+      ledger): `placing._before` takes only the desk's own stops as a line's stop, so a zoo stop on the zoo's shares is "another
+      order open at the broker", which refuses the zoo's sale, and is never seen when a second stop is placed for the same share.
+      Root: the stop resting under a side's shares (`book.Side`, by its order id) is that side's own: that side's sale cancels it
+      first, as R-MONEY-17 does for the desk's; a stop placed for a side already resting one on the line replaces it, never rests
+      beside it. Anyone else's working order still refuses. Gate, written first: a paper account holding the zoo's one EQQQ under
+      the zoo's stop sells it with the stand-down's sale, the stop cancelled first and the sale filled; a second zoo stop for that
+      share leaves one stop resting; a stranger's working order on the line still refuses the sale. A6 blind review (the paper
+      broker's path). Model: sonnet.
+      {id: paper-zoo-stop-is-the-zoos-own; outcome: fl; evidence: records-2026-12-11-zoo-down-refused; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop}
+- [ ] **A conformance run that did nothing is a failed run, never a green one** (red record: Fri 11 Dec 09:08,
+      conformance-london reported done with "CONFORMANCE london: nothing done, no line has a price of today: VHYG: the store holds
+      no price of today", and every 15-minute run since London's five-minute data went RED at 08:07 the same: a broker behaviour
+      unproven all day under a green tick; his Fri 11 Dec 09:0x 'false greens'; pattern 10, a check that cannot fail):
+      `conformance.run`'s two NOTHING answers that stand for a run it could not make, no line free (`NO_LINE_FREE`) and no price of
+      today (`Unpriced`), answer False with their words, so the job fails and its streak counts it; NOTHING for a ruled reason
+      (the venue shut, a desk round near) stays a pass. The zoo stood down (his Fri 11 Dec 08:59 'Yes, turn it off'), the run's
+      route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
+      False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
+      {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
 
 ## Phase 4 — the ladder
 
@@ -3352,7 +3364,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `.reviewed` naming a and c give "1 of 3 asked" naming a as reviewed and b as owed; without the file, "0 of 3". A6 blind
       review (the ladder's count). Model: sonnet.
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [ ] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
+- [x] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
       ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
       worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
       14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
@@ -3371,6 +3383,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
 - [ ] **A rule still holding its one buy at the window's end says so, never "0 trades judged"** (red record: EPON, Thu 10 Dec: Turtle Soup closed no trade on 430 of 2,256 lines; on AVGO its entry fires 49 times, the same as a hand count, but it bought in 2009 and held 4,223 of 4,347 days, because the catalogue row's only sale is a close under the buying day's low; its reason reads "0 trades judged", the same as a line where nothing ever happened, so a rule that never sells looks like a quiet line): the first rung's reason for a cell with no closed trade names any position still open, "bought <day>, still held at <window end>: no trade closed". Gate, written first: on a rising walk where the rule buys once and never sells, the reason names that buy's day and the window's end. On a walk where it never buys, the reason names no buy. No answer changes. Model: haiku.
       {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
+- [ ] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
+      manual signals", again Fri 11 Dec 09:0x: buy, sell and TP1 to TP3 across the zoo's tickers and rules; its orders stood down
+      08:59; folds in money-zoo-signals-to-him, which would have built a second voice in `desk/day_zoo.py`): `lab/hand_signals.py`
+      reads only `universe.WATCHLIST`, 23 lines holding 10 of the zoo's 19, so 9 zoo lines never signal. Its lines become
+      WATCHLIST and `intraday.zoo_lines()` together, each once; a zoo line is read by its chosen rule and by the zoo's daily rules
+      (`intraday.ZOO_DAILY`), each event naming its rule. No order is sent. Gate, written first: a zoo line off WATCHLIST whose
+      zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
+      Model: sonnet.
+      {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
 
 ## Phase 5 — the edge
 
@@ -3459,7 +3480,7 @@ TRD-07 TRD-08 TRD-13 TRD-15 TST-01 TST-10 TST-12 TST-13 TST-17 TST-19 UNI-02 UNI
 only from a red outcome record:** BIC-07 BIC-08 BIC-09 BIC-10 CODE-04 FIL-01 FIL-07 LIV-01 LIV-02
 LIV-03 LIV-04 LIV-05 LIV-07 LIV-09 MIG-01 MIG-03 MIG-04 MIG-05 MIG-06 NS-03 NS-07 NS-14 OPS-11
 OPS-15 REG-02 REG-04 REG-05 REG-08 REG-09 SIZ-02 SIZ-03 SIZ-08 STP-05 STR-05 STR-07 STR-13 TRD-05
-TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker).
+TST-11 TST-23 UNI-01 Q4 desk-wide risk (drawdown, correlation, volatility sizing; after FIRST-LIGHT, its box removed 10 Dec 22:4x to pay for paper-one-listing-fault-named). Side-by-side candidates on one paper account (after the A-GATE; its RUNNER box removed 11 Dec 08:2x to pay for money-zoo-ledger-agrees-with-broker). The expected day's gap (money-expected-gap, after money-expected-registered) and SimCity's lost-stop census (money-restop-census, after money-restop): removed 11 Dec 09:2x, each behind an unbuilt box, to pay for paper-conformance-nothing-done-fails and data-store-read-deadline; they return when the box before them lands.
 
 ---
 

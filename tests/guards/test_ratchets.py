@@ -366,6 +366,54 @@ def test_the_plans_prose_remainders_never_rise() -> None:
     )
 
 
+#: a debt of docs/FAILURE_PATTERNS.md: its words, up to the next catch, debt, twin or paragraph
+DEBT = re.compile(r"\*Debt:\*(.*?)(?=\*Caught by:\*|\*Debt:\*|\bTwins?\b|\n\n|\Z)", re.DOTALL)
+#: what may act on a debt: an open card's id, a test the tree defines, or a runner drive
+ACTOR = re.compile(r"[a-z]+-[a-z0-9-]+|\btest_[a-z0-9_]+\b|\bdrive_[a-z0-9_]+\b")
+#: an open box of docs/PLAN.md, up to the next box or heading, its id from its braces
+OPEN_WORK = re.compile(r"^- \[ \] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
+
+
+def _inside(words: str) -> str:
+    """A debt's words up to the bracket that closes the one it was written inside, if any."""
+    depth = 0
+    for at, char in enumerate(words):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth < 0:
+            return words[:at]
+    return words
+
+
+def _unnamed_debts(patterns: str, actors: set[str]) -> list[str]:
+    """The debts that name no actor: no open card, no test of the tree, no runner drive."""
+    return [
+        " ".join(words.split())[:70]
+        for words in map(_inside, DEBT.findall(patterns))
+        if not (set(ACTOR.findall(words)) & actors or "drive_" in words)
+    ]
+
+
+def test_debts_that_name_no_card_or_check_never_rise() -> None:
+    """DETECTION NEEDS AN ACTOR (his Fri 11 Dec: every old failure a check that fails on a
+    breach). A debt in docs/FAILURE_PATTERNS.md is a known hole; one naming no card and no
+    check is a promise nothing keeps (the debts of patterns 9 to 27, 21 of them on 11 Dec,
+    lost with the seats that wrote them). Each debt names an open box's id in docs/PLAN.md, a
+    test the tree defines, or the runner drive that keeps it; a change may name or close a
+    debt, never add one naming nothing."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    actors = {m for box in OPEN_WORK.findall(plan) for m in BOX_ID.findall(box)} | {
+        m
+        for path in sorted((ROOT / "tests").rglob("*.py"))
+        for m in re.findall(r"def (test_\w+)", path.read_text(encoding="utf-8"))
+    }
+    _never_rise(
+        "debts in docs/FAILURE_PATTERNS.md that name no open card, test or runner drive",
+        _unnamed_debts(_git("show", f"{_base()}:docs/FAILURE_PATTERNS.md"), actors),
+        _unnamed_debts((ROOT / "docs" / "FAILURE_PATTERNS.md").read_text(encoding="utf-8"), actors),
+        "Name the open card (its id), the test or the runner drive that acts on the debt.",
+    )
+
+
 #: the carriage return, built from its code so this source never holds the byte it hunts
 CR = chr(13)
 

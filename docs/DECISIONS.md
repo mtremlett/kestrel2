@@ -3893,11 +3893,11 @@ Check: tests/guards/test_lanes.py::test_the_books_notes_can_be_handed_out
 
 ## 2026-12-10 — A card names only files its lane may change, before a session is spent (4-week review; his "convert these rules ... to code, to gates")
 His words, Thu 10 Dec ~16:40: "we must convert these rules/checks/lessons to code, to gates, to goals, to loops, to whatever is required to never forget that lesson". The 4-week review measured 147 of 174 lane runs with no pull request, 3-10 Dec, ending BLOCKED on a file outside the lane (pattern 21): the lane wall refused the change only after the session was spent. Now an open box naming a file its lane does not own fails on main, before it is handed out; a file not yet made is allowed only where the box, or the box it comes after, names its lane's manifest file. Options weighed: a runner refusal at hand-out (a second home for the wall's list) or this guard reading the same `_owned` as the wall (chosen, one home).
-Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it. Its first run on main also named money-expected-gap's desk/expected.py, made by the box it comes after, which the rule now reads.
+Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it.
 Check: tests/guards/test_lanes.py::test_every_open_box_names_only_files_its_lane_may_change
 
 ## 2026-12-10 — The zoo stood down sends him signals; the boot-supervisor box removed
-His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him: the zoo keeps deciding, sends no order, and tells him each would-be trade once. Paid for by removing paper-supervisor-windows, the last box waiting on him (an administrator console): kestrel2-runner and kestrel2-watchdog already start at boot and the runner revives the desk's jobs.
+His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him, folded 11 Dec into rungs-hand-zoo-all-lines (his hand signals, every zoo line). Paid for by removing paper-supervisor-windows (an administrator console): runner and watchdog already start at boot.
 Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
 
 ## 2026-12-10 — The 4-week review lands as checks, never notes (his "mechanically never forget")
@@ -3916,3 +3916,7 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 ## 2026-12-11 — No trade on a line is THIN; no trade anywhere stays FAULT (RUNGS; his "Yes, unless never trades")
 Asked: no trades on a line, THIN or FAULT (ruling #112, 13 Nov: FAULT)? He chose the middle: THIN per line, FAULT when the rule trades on no line.
 Check: gate: rungs-no-trade-is-thin
+
+## 2026-12-11 — Every new debt names its actor (his "every old failure")
+Driven (A7): "*Debt:* a planted hole nobody acts on." in pattern 27: 19 unnamed became 20, red; naming paper-zoo-stop-is-the-zoos-own, green. 19 name none on 11 Dec.
+Check: tests/guards/test_ratchets.py::test_debts_that_name_no_card_or_check_never_rise
