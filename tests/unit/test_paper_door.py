@@ -281,6 +281,18 @@ def test_a_gateway_that_accepts_and_never_answers_ends_the_bars_question_at_its_
     server.close()
 
 
+def test_a_bars_question_given_its_callers_limit_ends_within_it() -> None:
+    """A caller with 1 s to spare is answered inside it, though the door's own wait is 120 s."""
+    server = socket.create_server(("127.0.0.1", 0))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        began = time.monotonic()
+        with pytest.raises(TimeoutError, match=LINES[0].symbol):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f, within=1)
+        assert time.monotonic() - began < 2.0
+    server.close()
+
+
 def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
     link = {"1100", "1101", "1102", "2110", "2157"}
     for code, kind in paper.ANSWERS.items():
