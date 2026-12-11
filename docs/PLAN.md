@@ -1142,7 +1142,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop, paper-capital-234k, money-atr-home; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
 - [x] **Each held line's pounds at risk are known from its kept stop** (O236 (d), cut by coordinator 836 Tue 8 Dec from
       {id: money-heat-cap-at-risk; files: desk/book_parts2.py, desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_each_held_line_is_at_risk_its_shares_times_buy_less_kept_stop}
-- [ ] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551; re-cut 836, O387):
+- [x] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551; re-cut 836, O387):
       `book.send` passes `at_risk` to the one pre-trade gate, which refuses a new entry taking open risk past 3% of CAPITAL;
       stops and sales still go through. The cap refuses the room-sized buys (10% stops, 2% each) that fixtures and the
       golden run make, so they are re-pinned here with the reason in the MONEY part of DECISIONS (B5), from branch
