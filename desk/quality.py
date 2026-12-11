@@ -646,12 +646,12 @@ def hover(
 ) -> tuple[str, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
     saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
-    whether it is green: every golden line fresh at every span its venue supplies. When the broker
-    could not be reached, or the keeper's last round kept no line, the line says UNKNOWN, in the
-    words given and since when, never green."""
+    whether it is green: every golden line fresh at every span its venue supplies. A broker out of
+    reach says RED (UNKNOWN inside its restart), a round that kept no line UNKNOWN: never green."""
     if broker is not None and not broker.ready:
-        began = (since or now).isoformat()
-        return f"data quality UNKNOWN: broker unreachable since {began}: {broker.words}", False
+        red = "UNKNOWN" if broker.state is gateway.State.RESTARTING else "RED"
+        began = f"{since or now:%H:%M}"
+        return f"data quality {red}: broker unreachable since {began}: {broker.words}", False
     if emptied is not None:
         gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
         return f"data quality UNKNOWN: {gone}: {emptied.why}", False
@@ -684,6 +684,7 @@ def alarm(
             else f"back to green, red for {(now - since) // timedelta(minutes=1)} minutes"
         )
         return None, None, told
+    why = why.removeprefix("data quality RED: ")  # a line already red says so once
     if since is None or sent is None:
         return now, now, f"data quality RED: {why}"
     if now - sent >= REMIND:
@@ -699,10 +700,10 @@ def announce(said: str, told: str | None) -> str:
 
 def woken(said: str, seen: frozenset[str]) -> tuple[str, str]:
     """The kind of the worst red cell in a freshness line and the model it wakes."""
-    found = re.search(r"worst \S+ \((\w+)\):", said) or re.match(r"data quality (UNKNOWN)", said)
-    if not found:
+    found = re.search(r"worst \S+ \((\w+)\):", said)
+    if not found and not re.match(r"data quality (UNKNOWN|RED: broker unreachable)", said):
         raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
-    red_kind = found.group(1).lower()
+    red_kind = found[1].lower() if found else "unknown"
     return red_kind, escalate(red_kind, seen)
 
 
