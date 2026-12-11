@@ -65,7 +65,8 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
         with path.open(newline="", encoding="utf-8") as rows:
             mine = {row[0] for row in csv.reader(rows) if row[1:] == [now.date().isoformat()]}
     if (root / halt.BLOCKED / f"{now.date()}.csv").exists():  #: R-RUNNER-473: the round cap's own
-        mine |= {b.order_id for b in halt.morning(root, now.date())[halt.Blocker.CARRIED]}
+        listed = halt.morning(root, now.date())  #: BROKER: a link lost at the round's start
+        mine |= {b.order_id for k in (halt.Blocker.CARRIED, halt.Blocker.BROKER) for b in listed[k]}
     done = {note.what for note in notes(root) if note.at.date() == now.date()}
     filled = {fill.order_id for fill in book.fills(root) if fill.day == now.date()}
     out = dict[str, set[str]]()
