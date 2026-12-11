@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import re
 import socket
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -195,6 +196,39 @@ def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_
         assert paper.bars(line, "1", "SMART", "5 mins", 300, lambda f: f) == ()
         with pytest.raises(TimeoutError, match="waited 0.3 s"):
             paper.whole()
+    thread.join(5)
+    server.close()
+
+
+def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
+    """News every 0.1 s, never the bars: the question ends near HISTORY_SECONDS, 0.6 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                for _ in range(30):
+                    threading.Event().wait(0.1)
+                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
+            except OSError:  # the desk hung up, as it should
+                return
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "HISTORY_SECONDS", 0.6)
+        began = time.monotonic()
+        with pytest.raises(TimeoutError):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f)
+        assert time.monotonic() - began < 2.0
     thread.join(5)
     server.close()
 
